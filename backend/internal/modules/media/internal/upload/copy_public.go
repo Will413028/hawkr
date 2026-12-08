@@ -15,9 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// CopyPublic 把一份已確認（ACTIVE）的公開資產複製成新的資產：物件位元組原樣寫到新的 public/ key，建資產列（STAGED）與 READY 的暫存列並回 token，
-// 之後由呼叫方在自己的 transaction 內 Confirm，與 PutPublic 的結果同形。來源資產不存在、不是 ACTIVE 或是機敏資產回 NotFound；來源只被讀取，
-// 不改它的狀態。不得在 transaction 內呼叫。
 func (s *Service) CopyPublic(ctx context.Context, uploader model.Uploader, sourceID uuid.UUID) (PublicPutResult, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return PublicPutResult{}, err

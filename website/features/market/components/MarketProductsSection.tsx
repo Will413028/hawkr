@@ -1,16 +1,3 @@
-/**
- * Server-owned product loader for `/market/products`.
- *
- * Split out of `MarketProductsListPage` so the per-filter fetch stays isolated
- * from the layout code. The route's persistent root boundary commits the
- * sidebar and grid data together; the client layout renders the grid from
- * serialisable props so no Server Component node crosses that boundary.
- *
- * The follow tab is viewer-aware (needs the buyer JWT, only reachable from
- * the BFF), so SSR skips the fetch and lets the client `MarketProductsList`
- * request page 1 on mount.
- */
-
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
 import { fetchProducts } from "@/lib/api";
 import { getCachedProductsFirstPage } from "@/lib/api/cached";

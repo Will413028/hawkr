@@ -40,11 +40,6 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-/**
- * 案件詳情頁的詢問賣家（3c-b-5）：詢問區塊的卡片與按鈕（只看伺服器的 can_*）、讀取失敗只影響詢問區塊、
- * 詢問／回覆（附件上傳）／撤回三個對話框的請求、頁首的等賣家與結案提示。
- */
-
 const Page = requireFromTest(
 	"../src/app/admin/violation-reports/cases/[id]/page",
 ).default as unknown;
@@ -107,7 +102,6 @@ function inquiry(
 	});
 }
 
-/** 請求的純資料（去掉 protobuf 的 $typeName），測試只看欄位。 */
 const plain = (value: unknown) =>
 	JSON.parse(
 		JSON.stringify(value, (key, v) => (key === "$typeName" ? undefined : v)),

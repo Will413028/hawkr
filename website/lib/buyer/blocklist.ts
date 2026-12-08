@@ -1,8 +1,3 @@
-/**
- * 買家的封鎖名單（`BuyerAppService.ListBlockedStores`／`ListBlockedBuyers`／`UnblockStore`／`UnblockBuyer`）：
- * 店家與買家兩段各自分頁，新到舊。解除封鎖在本來就沒有封鎖時也成功。
- */
-
 import type {
 	BlockedBuyer,
 	BlockedStore,
@@ -11,7 +6,6 @@ import { buyerAppClient } from "../connect/buyer";
 
 type BuyerClient = ReturnType<typeof buyerAppClient>;
 
-/** 一頁的筆數（契約預設 20，上限 100）。 */
 export const BLOCKLIST_PAGE_SIZE = 20;
 
 export interface BlockedPage<T> {

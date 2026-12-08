@@ -12,9 +12,6 @@ import (
 
 const statsConsumer = "../../../services/java/product-service/src/main/java/io/github/will413028/hawkr/product/mq/ReviewStatsConsumer.java"
 
-// Java product 的 ReviewStatsConsumer 是 review.created 與 review.hidden 的消費者：product_id 缺會被當成壞 payload 直接 ACK
-// （統計不更新），product_avg_rating、product_review_count 缺或不是 JSON 數字會進 DLQ。這裡先確認 Java 原始碼仍讀這三個 key，
-// 再確認兩個事件在「有評價」與「零評價」兩種情況都送出它們，而且型別與值能讓 consumer 的判斷通過。
 func TestProductStatsConsumerContract(t *testing.T) {
 	src, err := os.ReadFile(filepath.Clean(statsConsumer))
 	if err != nil {

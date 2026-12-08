@@ -45,9 +45,6 @@ func TestAdminProductCertificationRoutesMountedUnderRequireAdmin(t *testing.T) {
 	}
 }
 
-// reverify 必須是 POST 而且**只有** POST：它會打政府開放資料平台（有每日配額）並寫 DB。
-// 做成 GET 會被瀏覽器預抓、代理快取與 prefetch 重放，配額在沒有人按下任何按鈕的情況下
-// 被燒光（19 §9.3）。
 func TestReverifyRouteIsPostOnly(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -70,11 +67,6 @@ func TestReverifyRouteIsPostOnly(t *testing.T) {
 	}
 }
 
-// /admin/certifications* 與 GET /admin/sellers/:store_id 是商家實名認證（KYC，`docs/modules/seller.md` §13）的前綴，KYC 審核在單體
-// （SellerAdminService.GetKYCApplication、ApproveKYC、RejectKYC…），商品認證刻意不佔用同一段（路由前綴共用會讓 gin 的
-// param 衝突在啟動時才爆，或安靜地讓其中一組蓋住另一組）。這條測試守「不會復活」：gateway 不得註冊 KYC 的後台路由
-// （一旦有人在 /admin/certifications 底下加路由，不論是不是商品認證，同一份申請就有兩個審核入口），
-// 商品認證只在自己的 product_certification_applications 底下。
 func TestLegacyKYCAdminRoutesStayDeleted(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

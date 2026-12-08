@@ -24,19 +24,11 @@ import { useQueryIdentity } from "./useQueryIdentity";
 interface UseSellerSelfResult {
 	data: MyStore | null;
 	loading: boolean;
-	/** Raw fetch error, kept as the Error object (not a string) so callers can
-	 * introspect it — `isStoreMissing` reads it to mean "no store yet". */
+
 	error: Error | null;
 	refresh: () => Promise<void>;
 }
 
-/**
- * `GetMyStore` as a single TanStack-managed server-state. The navbar, seller-center
- * shell, `useCertGate` and each seller page all mount this; TanStack collapses the
- * concurrent reads into one identity-scoped request + shared cache. After a
- * profile / cert / image mutation, invalidate `queryKeys.seller.self` (see
- * `useInvalidateSellerSelf`) so every consumer refetches.
- */
 export function useSellerSelf(): UseSellerSelfResult {
 	const { hasSeller, status } = useAuth();
 	const scope = useSellerDataScope();
@@ -60,10 +52,6 @@ export function useSellerSelf(): UseSellerSelfResult {
 	};
 }
 
-/**
- * Returns a callback that invalidates the store, KYC-flow and onboarding-summary queries so all
- * consumers refetch — call it after a profile / cert / logo / cover mutation.
- */
 export function useInvalidateSellerSelf(): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();
@@ -82,7 +70,6 @@ export function useInvalidateSellerSelf(): () => Promise<void> {
 }
 
 interface UseMyKycResult {
-	/** 目前的申請；沒有申請（或已取消）是 null。 */
 	application: KYCApplication | null;
 	loading: boolean;
 	error: Error | null;
@@ -105,10 +92,6 @@ function useMyKycQuery<T>(
 	});
 }
 
-/**
- * KYC 申請（`GetMyKYC`）。停權與等待刪除的店家照樣讀得到（CAP_ACCOUNT_SELF_READ）；
- * 代行工作區沒有這個資料來源，不發查詢。
- */
 export function useMyKyc(options?: { enabled?: boolean }): UseMyKycResult {
 	const query = useMyKycQuery((app) => app, options?.enabled);
 	return {
@@ -118,10 +101,6 @@ export function useMyKyc(options?: { enabled?: boolean }): UseMyKycResult {
 	};
 }
 
-/**
- * 把伺服器剛回的申請寫進快取（存檔、送出、取消的回應就是最新的申請），並讓開通摘要重讀
- * （平台審核任務的狀態由申請推導，摘要由伺服器算）。
- */
 export function useSetMyKyc(): (application: KYCApplication | null) => void {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
@@ -134,14 +113,12 @@ export function useSetMyKyc(): (application: KYCApplication | null) => void {
 }
 
 interface UseMyPaymentAccountResult {
-	/** 還沒有收款帳戶（平台審核還沒核准）是 null。 */
 	account: PaymentAccount | null;
 	loading: boolean;
 	error: Error | null;
 	refetch: () => Promise<unknown>;
 }
 
-/** 收款帳戶（`GetMyPaymentAccount`）。代行工作區沒有這個資料來源，不發查詢。 */
 export function useMyPaymentAccount(options?: {
 	enabled?: boolean;
 }): UseMyPaymentAccountResult {
@@ -164,17 +141,12 @@ export function useMyPaymentAccount(options?: {
 }
 
 interface UseMyOnboardingResult {
-	/** 開通任務摘要；還沒讀到或讀取失敗是 null。 */
 	onboarding: GetMyOnboardingResponse | null;
 	loading: boolean;
 	error: Error | null;
 	refetch: () => Promise<unknown>;
 }
 
-/**
- * 開通任務摘要（`GetMyOnboarding`）：必要任務的狀態、下一步與句子都是伺服器的答案。停權與等待刪除的店家照樣
- * 讀得到；代行工作區沒有這個資料來源，不發查詢。
- */
 export function useMyOnboarding(options?: {
 	enabled?: boolean;
 }): UseMyOnboardingResult {
@@ -196,10 +168,6 @@ export function useMyOnboarding(options?: {
 	};
 }
 
-/**
- * 同步重讀收款帳戶（`RefreshMyPaymentAccount`）再重新讀開通摘要與收款帳戶（`confirmPaymentReturn`）：
- * 進入認證頁與回跳共用的一條路徑。重讀失敗不丟出，照常讀。
- */
 export function useRefreshPaymentAccount(): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();

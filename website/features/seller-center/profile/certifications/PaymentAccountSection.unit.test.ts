@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
 	navigate: vi.fn(),
 	refetch: vi.fn(),
 	summaryRefetch: vi.fn(),
-	/** useRefreshPaymentAccount 回的函式：回跳與狀態按鈕共用（重讀、再讀摘要與帳戶）。 */
+
 	refreshAndReload: vi.fn(),
 }));
 
@@ -116,7 +116,6 @@ function account(
 	});
 }
 
-/** 開通摘要的收款帳戶任務：按鈕與說明句只讀它。 */
 function paymentTask(
 	state: OnboardingTaskState,
 	action: OnboardingAction,

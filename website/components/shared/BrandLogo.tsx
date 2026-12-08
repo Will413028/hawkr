@@ -1,7 +1,7 @@
 import { brandAssets } from "@/lib/media/public-assets";
 
 type BrandLogoVariant = "horizontal" | "mark" | "grass";
-/** `fill` stretches the logo to the parent box, which then owns the size. */
+
 type BrandLogoSize = "xs" | "sm" | "md" | "lg" | "xl" | "fill";
 type BrandLogoSurface = "plain" | "soft" | "pill" | "solid";
 
@@ -11,17 +11,7 @@ interface BrandLogoProps {
 	size?: BrandLogoSize;
 	surface?: BrandLogoSurface;
 	className?: string;
-	/**
-	 * Defaults to the browser's own scheduling (eager). Lazy is opt-in per call
-	 * site, never the default: an eagerly loaded logo is at worst a little
-	 * bandwidth, while a lazy one that turns out to be in the first render is a
-	 * real defect — site-stability fails every non-progressive public route over
-	 * it ("left an initially-rendered image lazy after ready"), which is how
-	 * this shipped to main and blocked four production deploys.
-	 *
-	 * The lockup already declares `fetchPriority="low"`, so eager here does not
-	 * compete with the LCP candidate.
-	 */
+
 	loading?: "eager" | "lazy";
 }
 
@@ -29,7 +19,7 @@ const SOURCES: Record<
 	BrandLogoVariant,
 	{
 		src: string;
-		/** Wheat-cream variant — rendered when `[data-theme="dark"]`. */
+
 		darkSrc?: string;
 		alt: string;
 		width: number;
@@ -57,25 +47,6 @@ const SOURCES: Record<
 	},
 };
 
-/**
- * Renders the official brand lockup. Variants come straight from the Figma
- * design tokens file (node 17:252 horizontal, 17:262 vertical, 17:233 mark,
- * 17:245 horizontal-light wheat variant).
- *
- * Dark-mode swap: when a `darkSrc` is available we render BOTH images
- * stacked and let CSS pick which one is visible based on
- * `[data-theme="dark"]`. This way the swap happens with no JS / no
- * hydration flash.
- *
- * Accessible name: it lives on the DEFAULT lockup and the dark twin stays
- * `aria-hidden`, in both themes. That is deliberate — the swap is an `opacity`
- * change (02-reset-layout.css), not `display`, so the default image never
- * leaves the accessibility tree and the lockup is named exactly once. Putting
- * `alt` on both would announce Hawkr twice in dark mode.
- *
- * The legacy `tone` prop still works — passing `tone="light"` forces the
- * wheat variant regardless of theme (used by the Footer dark slab).
- */
 export default function BrandLogo({
 	tone = "dark",
 	variant = "horizontal",

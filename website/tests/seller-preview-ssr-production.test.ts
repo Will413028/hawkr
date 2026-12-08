@@ -100,23 +100,6 @@ function startApiStub(sellerId: string): Server {
 	});
 }
 
-/**
- * `/seller-center/*` is gated twice on the client before any route child — and
- * therefore before `StorefrontPreviewBoundary` — can mount:
- *
- *  1. `WorkspaceAlign` (components/shared/WorkspaceAlign.tsx) renders the workspace
- *     skeleton until the stored workspace is the seller one.
- *  2. `SellerCenterShell` (features/seller-center/components/SellerCenterShell.tsx)
- *     redirects to `/seller/onboarding` whenever `useSellerIdentity()` reports
- *     `setupIncomplete`, and that flag is true for any `GetMyStore` response
- *     whose store has not completed onboarding (components/shared/useSellerIdentity.ts).
- *
- * A catch-all `{records: []}` therefore made the stubbed seller look like a
- * half-registered account, so the whole workspace was replaced by the 開店申請
- * form and the read-only boundary never mounted. Answer the two identity
- * endpoints with the shape the real services return (session over REST,
- * the store over the seller Connect API).
- */
 function browserStubPayload(pathname: string, sellerId: string): unknown {
 	if (pathname.endsWith("/app/auth/session")) {
 		return { accountId: 2, accountType: 2, loginRole: 0 };
@@ -205,37 +188,6 @@ interface ReadonlyProbe {
 	outsidePrevented: boolean | null;
 }
 
-/**
- * `StorefrontPreviewBoundary`'s contract is behavioural: its `onClickCapture`
- * cancels product / post / forum / pagination clicks before any child handler
- * runs, so a seller inspecting their own storefront cannot actually buy, follow
- * or comment. Asserting only that `data-storefront-preview-readonly` is
- * attached would stay green if someone deleted those capture handlers and left
- * the attribute behind — "the marker is still there, the guard is not" is
- * precisely the failure shape this file exists to catch.
- *
- * Synthetic anchors instead of fixture elements: under the empty-record stub
- * three of the four routes render zero interactive descendants, so a probe that
- * depended on real links would silently assert nothing on those routes. The
- * anchor is appended, clicked and removed within a single synchronous task, so
- * React never observes it.
- *
- * The outside probe is a control, not decoration: without it, "the click was
- * cancelled" cannot be distinguished from "nothing on this page is clickable".
- * It is mounted in `main.page-content`, which contains the boundary but is not
- * inside it.
- *
- * `<button>` rather than `<a href>` — both are in the guard's selector list, and
- * buttons are what the real buyer actions (加入購物車 / 追蹤 / 送出留言) use, but
- * only the anchor carries a navigating default action. A synthetic click on an
- * anchor runs "follow the hyperlink" even though the event is untrusted, so the
- * uncancelled control would navigate the page away mid-test. A button has no
- * such default action, which lets the verdict come straight from
- * `dispatchEvent`'s return value: false iff something cancelled the event.
- * Reading `defaultPrevented` from a listener instead would depend on where
- * React attaches its root listener and in which phase it dispatches — an
- * ordering assumption this test has no reason to take on.
- */
 async function probeReadonlyBoundary(page: Page): Promise<ReadonlyProbe> {
 	return page.evaluate(() => {
 		const boundary = document.querySelector(
@@ -263,13 +215,6 @@ async function probeReadonlyBoundary(page: Page): Promise<ReadonlyProbe> {
 	});
 }
 
-/**
- * A bare `locator.waitFor` timeout reports only the selector, discarding the
- * `pageerror` / `console.error` output collected for exactly this moment and
- * hiding whatever the client gates rendered instead. Surface both before
- * rethrowing — that difference is what separates "the guard is missing" from
- * "the stub sent the workspace to onboarding".
- */
 async function waitAttachedOrExplain(
 	page: Page,
 	selector: string,

@@ -227,7 +227,6 @@ func (f *fixture) wantViolates(t *testing.T, name, constraint, sql string, args 
 	}
 }
 
-// 分案：判定平台判定類別，掛到這家店那個類別進行中的案件，沒有就開一個（必須給嚴重度）；已有進行中的案件時不可以再給嚴重度。
 func TestTriageOpensTheCaseForTheStoreAndCategoryAndLaterReportsJoinIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -331,8 +330,6 @@ func TestTriageOpensTheCaseForTheStoreAndCategoryAndLaterReportsJoinIt(t *testin
 	f.assertCaseInvariants(t)
 }
 
-// 設定結果：不開案件直接結掉只能設定除了已採取措施以外的四個；已採取措施只能設在案件裡的通報，而且案件要有導出的措施或已有成員的結果是已採取措施；
-// 結果設定後不能修改；每筆通報各發一次 ReportResolved。
 func TestResolveRulesFollowTheCaseAndItsMeasures(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -405,7 +402,6 @@ func TestResolveRulesFollowTheCaseAndItsMeasures(t *testing.T) {
 	}
 }
 
-// 移動：改平台判定類別，通報移到這家店那個類別的案件；留紀錄；移走最後一筆時原案件以沒有通報關閉（不算決定、不發事件）。
 func TestMoveReportsBetweenCasesKeepsARecordAndClosesAnEmptiedCase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -477,7 +473,6 @@ func TestMoveReportsBetweenCasesKeepsARecordAndClosesAnEmptiedCase(t *testing.T)
 	_ = ctx
 }
 
-// 移動的前置條件：已有結果、不在進行中的案件、是認定的來源、案件有導出的措施而它是最後一筆，都是 failed_precondition，而且什麼都不寫。
 func TestMoveIsBlockedByTheReportsStateItsFindingsAndTheCasesMeasures(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -521,7 +516,6 @@ func sameUUIDPtr(a, b *uuid.UUID) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-// 決定即結案：結案時還沒有結果的通報帶入決定的預設結果與說明，每筆各發一個 ReportResolved；已經有結果的不受影響；結案是終態。
 func TestDecideClosesTheCaseAndCarriesTheDefaultOutcomeIntoUnresolvedReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -583,8 +577,6 @@ func (f *fixture) resolveWithNote(t *testing.T, reportID uuid.UUID, outcome Outc
 	return r
 }
 
-// 決定與導出的措施一致（Q1）：「採取措施」要有導出的措施（不論狀態）或已有成員的結果是已採取措施；「不採取措施」要沒有未撤銷的導出措施，也沒有成員的結果是已採取措施。
-// 審查 B1 的情境（措施 → 成員設為已採取措施 → 措施被撤銷）不會讓案件卡住：每個進行中的案件至少有一個可以選的決定。
 func TestDecideFollowsTheDerivedMeasuresAndNeverLeavesACaseWithoutAChoice(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -647,7 +639,6 @@ func (f *fixture) firstReportOf(t *testing.T, caseID uuid.UUID) uuid.UUID {
 	return id
 }
 
-// 改嚴重度必須附原因：原因寫成案件的一則內部註記，改前改後記在那則註記上；只限進行中、新的嚴重度必須不同。
 func TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -709,7 +700,6 @@ func TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 案件註記：只新增、不帶 etag、不改案件的版本與 updated_at；案件不存在 NotFound；驗證；舊到新分頁。
 func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -771,8 +761,6 @@ func (f *fixture) anotherStore(t *testing.T) Store {
 	return s
 }
 
-// 分案與移動的去處由伺服器輸出（設計審查 #1）：只有此刻能分案或能移動的通報帶 triage_targets；每個可判定的類別一筆（順序同政策分類），
-// 這家店該類別有進行中的案件就帶它的 id、嚴重度與版本（加入），沒有就是開新案件；移動時不含目前的類別；別家店的案件不會出現。
 func TestReportDetailListsTheTriageTargetsOfTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -847,8 +835,6 @@ func TestAdminCasesFilterRejectsCommunityOnlyCategory(t *testing.T) {
 	}
 }
 
-// 「有新的補充」記在通報上（設計審查 #8）：分案、移動記下「管理員看過這筆通報的補充」；設定結果的通報有了結果就不再提醒；對別的成員設定結果、改案件嚴重度不算；
-// 案件的標示是「有成員的補充沒被看過」，所以對成員 A 設定結果不會把成員 B 還沒看過的補充標成看過；有了結果的通報不再提醒。
 func TestSupplementsAreSeenOnlyWhenTheAdminActsOnThatReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -911,8 +897,6 @@ func TestSupplementsAreSeenOnlyWhenTheAdminActsOnThatReport(t *testing.T) {
 	}
 }
 
-// 明確的已讀（MarkReportSupplementsSeen）：帶讀到補充時的 etag，只記下這筆通報的補充已看過，**不讓通報或案件的版本前進**；冪等；etag 過時（讀到之後又有新的補充）
-// 回版本衝突、不記；有了結果的通報不寫入。版本衝突的 metadata 說是通報還是案件。
 func TestMarkReportSupplementsSeenRecordsOnlyTheMarkerAndNeverAdvancesTheVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -994,8 +978,6 @@ func (f *fixture) resolveNextMinute(t *testing.T, id uuid.UUID) {
 	f.mustResolve(t, id, OutcomeNoViolation)
 }
 
-// 「有新的補充」不依賴時鐘（設計審查 #8 的最後一輪）：已看過的標記是補充的編號，不是時間。補充晚到的時鐘比標記記下時還早（多實例的時鐘不同步）、
-// 或與標記同一個時間，都仍然是沒看過；看過之後記下的編號等於當時最新一則。
 func TestUnseenSupplementsDoNotDependOnTheClock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1037,8 +1019,6 @@ func TestUnseenSupplementsDoNotDependOnTheClock(t *testing.T) {
 	}
 }
 
-// Go 的「有新的補充」（Report.HasUnseenSupplements）與 SQL（案件的 unseen_supplement_reports、MarkReportSupplementsSeen）是同一個定義：比最新一則的編號，
-// 不比則數。DB 只保證編號 1..10、每筆通報內唯一，不保證連號，所以直接寫入不連號的補充（2、5）：則數 2 小於看過的編號 3，比則數會判成「看過了」。
 func TestUnseenSupplementsCompareTheLatestSeqNotTheCount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

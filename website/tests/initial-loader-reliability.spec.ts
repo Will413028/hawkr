@@ -116,18 +116,6 @@ async function loaderBlocksPointer(page: import("@playwright/test").Page) {
 	});
 }
 
-/**
- * 上一支測試的每次導航預算是**從 MIN_SHOWN_MS／FADE_MS 推導**的，那讓它不會因為
- * 常數微調而 flake —— 但也讓它**對那兩個常數本身的退化完全免疫**：把 MIN_SHOWN_MS
- * 改成 3000，預算也跟著變成 3610，測試照樣綠。（實測過，確實如此。）
- *
- * 所以那個上限必須由**這裡**獨立守住：splash 依設計佔用指標輸入的總時間，不得
- * 超過一個與常數無關的天花板。1.5 秒是產品面的宣稱 —— 使用者按不到東西超過這個
- * 長度就不是「避免閃爍」而是「卡住」了。
- *
- * 它與 INITIAL_LOADER_WATCHDOG_MS（6s，真正的失效線）是兩件事：watchdog 管的是
- * 「壞掉時多久強制放開」，本上限管的是「正常時最多佔用多久」。
- */
 test("the splash's designed hold never exceeds the interaction ceiling", {
 	tag: ["@ui"],
 }, () => {

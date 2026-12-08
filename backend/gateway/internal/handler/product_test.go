@@ -179,13 +179,6 @@ func TestGetProductList_GrpcError(t *testing.T) {
 	assertCode(t, resp, 503)
 }
 
-// TestGetProductList_FollowedFilterGating pins the behavior change reviewed
-// in phase 2: h.resolveBuyerID(c) is only consulted when followed_product_only
-// or followed_seller_only is active, and the resolved buyer_id (never the raw
-// account_id) is what reaches GetProductListRequest.ViewerBuyerId. Uses
-// favoriteTestAccountID/favoriteTestBuyerID (defined in favorite_test.go,
-// deliberately different values) so a regression that forwards the raw
-// account_id instead of the resolved buyer_id is actually caught.
 func TestGetProductList_FollowedFilterGating(t *testing.T) {
 	t.Run("NoFilter_ViewerBuyerIdZero_ResolverNotCalled", func(t *testing.T) {
 		productMock := &mockProductServiceClient{
@@ -262,19 +255,6 @@ func TestGetProductList_FollowedFilterGating(t *testing.T) {
 	})
 }
 
-// TestGetProductList_FavoritesAggregation proves the isFavorited aggregation
-// in GetProductList resolves account_id -> buyer_id via the soft-fail path
-// (h.BuyerID.CurrentBuyerID, never h.resolveBuyerID which would write 401/403
-// to c) before calling BatchCheckFavorites, and that the raw account_id is
-// never forwarded downstream. favoriteTestAccountID/favoriteTestBuyerID
-// (defined in favorite_test.go) are deliberately different values so a
-// grandfather resolver (buyer_id == account_id) could not accidentally pass
-// this assertion — same rationale as TestGetFavoriteList_Success.
-//
-// It also proves an account with no current buyer stint (ErrNoCurrentBuyer)
-// degrades cleanly: the list still returns 200 with every item's
-// isFavorited=false and BatchCheckFavorites is never called, instead of
-// panicking or writing an error response.
 func TestGetProductList_FavoritesAggregation(t *testing.T) {
 	productMock := &mockProductServiceClient{
 		GetProductListFn: func(_ context.Context, _ *productpb.GetProductListRequest, _ ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -363,12 +343,6 @@ func TestGetProductList_FavoritesAggregation(t *testing.T) {
 	})
 }
 
-// TestGetProductList_RestockSubscribedAggregation mirrors
-// TestGetProductList_FavoritesAggregation for the isRestockSubscribed
-// aggregation (BatchCheckRestockSubscriptions is now buyer_id-first too,
-// sharing the same soft-fail buyerID resolved for favorites — see
-// product.go's comment on the shared `buyerID, berr :=` above both
-// aggregations).
 func TestGetProductList_RestockSubscribedAggregation(t *testing.T) {
 	productMock := &mockProductServiceClient{
 		GetProductListFn: func(_ context.Context, _ *productpb.GetProductListRequest, _ ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -518,10 +492,6 @@ func TestGetProductDetailByID_Success(t *testing.T) {
 	}
 }
 
-// TestGetProductList_SellerLogoURLField proves the nested seller object in
-// /public/products list responses exposes the seller logo as the canonical
-// camelCase pair logoKey/logoUrl (49 §6.1). snake_case logo_key/logo_url is
-// never emitted.
 func TestGetProductList_SellerLogoURLField(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetProductListFn: func(ctx context.Context, in *productpb.GetProductListRequest, opts ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
@@ -575,10 +545,6 @@ func TestGetProductList_SellerLogoURLField(t *testing.T) {
 	}
 }
 
-// TestGetProductDetailByID_SellerLogoURLField proves the nested seller object
-// in /public/products/:id detail responses exposes the seller logo as the
-// canonical camelCase pair logoKey/logoUrl (49 §6.1). snake_case
-// logo_key/logo_url is never emitted.
 func TestGetProductDetailByID_SellerLogoURLField(t *testing.T) {
 	mock := &mockProductServiceClient{
 		GetPublicProductFn: func(ctx context.Context, in *productpb.GetPublicProductRequest, opts ...grpc.CallOption) (*productpb.GetProductResponse, error) {
@@ -624,12 +590,6 @@ func TestGetProductDetailByID_SellerLogoURLField(t *testing.T) {
 	}
 }
 
-// TestGalleryAssetIDVisibility 驗證 gallery / description 內部資產識別碼在各端的可見性紅線（02 §2.2.2）：
-// 賣家 / Admin（convertToProductDetail）保留 assetId + objectKey 供編輯 round-trip；
-// 公開（convertToPublicProductDetail）兩處都換成不含 assetId 的公開型別（PublicGalleryItem /
-// PublicDescriptionBlock），objectKey 與 url 一律保留——
-// objectKey 是 public/ 前綴的公開路徑，同一份回應的 imageKeys 早已列出全部 gallery objectKey，
-// 清掉它保護不到任何東西，卻讓前端（尤其 objectKey 不在 imageKeys 內的描述內嵌圖）只能載原圖。
 func TestGalleryAssetIDVisibility(t *testing.T) {
 	const base = "https://media.test"
 	galleryURL := mediaurl.BuildURL(base, "public/p/1.jpg")
@@ -721,11 +681,6 @@ func TestGalleryAssetIDVisibility(t *testing.T) {
 	}
 }
 
-// TestPublicDTOFieldParity 釘死「公開型別＝賣家型別減掉 assetId」這條不變式。
-//
-// 型別分離（而非執行期清欄位）讓 swagger 宣告等於實際輸出，代價是新增欄位得改兩處。
-// 這個測試讓漏掉的那一處當場轉紅，而不是等前端發現公開端少一個欄位——那正是 C5 一開始
-// 反過來出事的形狀（宣告有、輸出沒有），只是方向相反。
 func TestPublicDTOFieldParity(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -858,15 +813,6 @@ func TestGetProductDetailByID_SellerWithNoCurrentStore_FallsBackToRawAccountID(t
 	}
 }
 
-// TestGetProductDetailByID_FavoriteAggregation proves the isFavorited and
-// isRestockSubscribed aggregations in the PDP share a single soft-fail
-// buyer_id resolution (h.BuyerID.CurrentBuyerID, never h.resolveBuyerID which
-// would write 401/403 to c) before calling CheckFavorite / BatchCheckRestockSubscriptions,
-// and that the raw account_id is never forwarded downstream to either. It
-// also proves an account with no current buyer stint (ErrNoCurrentBuyer)
-// degrades cleanly: detail.isFavorited and detail.isRestockSubscribed both
-// stay false and neither sibling goroutine's RPC is called, while the PDP
-// still returns a normal 200 response (no error written).
 func TestGetProductDetailByID_FavoriteAggregation(t *testing.T) {
 	const pdpProductID = "9001"
 	productMock := &mockProductServiceClient{
@@ -1069,8 +1015,6 @@ func TestPurgeProductCache_ListScope_ResolvesAccountIDToCurrentSurrogate(t *test
 	}
 }
 
-// scope=list、accountId=0（不篩選特定帳號，清全部列表快取）：不該呼叫 resolver，
-// 也要維持 accountId=0 直接送給 product-service。
 func TestPurgeProductCache_ListScope_ZeroAccountID_SkipsResolver(t *testing.T) {
 	var called bool
 	mock := &mockProductServiceClient{
@@ -1096,7 +1040,6 @@ func TestPurgeProductCache_ListScope_ZeroAccountID_SkipsResolver(t *testing.T) {
 	}
 }
 
-// scope=detail：accountId 語意跟 list 無關，不該觸發 resolver。
 func TestPurgeProductCache_DetailScope_SkipsResolver(t *testing.T) {
 	var gotProductID string
 	mock := &mockProductServiceClient{
@@ -1119,9 +1062,6 @@ func TestPurgeProductCache_DetailScope_SkipsResolver(t *testing.T) {
 	}
 }
 
-// 該帳號目前沒有現任店（已刪店未重開）→ 沒有對應的 list bucket 可清，回成功
-// 0 筆，呼應 SearchAdminProducts 對同一情境回空清單的處理；product-service
-// 不該被呼叫（沒有 store_id 可送）。
 func TestPurgeProductCache_ListScope_NoCurrentSeller_ReturnsZeroPurged(t *testing.T) {
 	mock := &mockProductServiceClient{
 		PurgeProductCacheFn: func(context.Context, *productpb.PurgeProductCacheRequest, ...grpc.CallOption) (*productpb.PurgeProductCacheResponse, error) {
@@ -1165,18 +1105,6 @@ func certificationRequestWithType(certType, certNo string) *http.Request {
 	return httptest.NewRequest(http.MethodGet, u, nil)
 }
 
-// TestVerifyCertification_RejectsNonWhitelistedCertNo
-//
-// cert_no 一路從這裡傳到 product-service 的 GovCertificationService.buildGovApiUrl，在那裡
-// 原字未編碼串進農業部 API 的查詢字串，後面緊接著 &api_key=<真實金鑰>。修這條之前，
-// 入口只擋空字串，因此任何人送一個含 URI 保留字元的 cert_no 就能讓上游的 URI 解析失敗、
-// 把整條含金鑰的 URL 逼進例外訊息——不需要任何外部服務先壞掉，可反覆觸發。
-//
-// 斷言「gRPC 沒有被呼叫」是重點：只看 HTTP 狀態碼的話，「先送出去再回 400」的實作照樣會過，
-// 而外洩發生在送出去的那一刻。
-//
-// 這些案例一律用可線上驗證的 type=3701——白名單只在那三型生效（cert_no 只有那三型會被串進
-// 政府 API URL）。不可線上驗證的三型見 TestVerifyCertification_NonVerifiableTypeSkipsWhitelist。
 func TestVerifyCertification_RejectsNonWhitelistedCertNo(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -1240,8 +1168,6 @@ func TestVerifyCertification_RejectsEmptyCertNo(t *testing.T) {
 	assertHTTPStatus(t, w, http.StatusBadRequest)
 }
 
-// TestVerifyCertification_AcceptsWhitelistedCertNo 白名單不得過度收緊：
-// 樣本取自設計書 19 §3/§7.1 與 infra/seed-data/04-product.sql 的實際認證編號。
 func TestVerifyCertification_AcceptsWhitelistedCertNo(t *testing.T) {
 	for _, certNo := range []string{
 		"1-008-131005",
@@ -1275,15 +1201,6 @@ func TestVerifyCertification_AcceptsWhitelistedCertNo(t *testing.T) {
 	}
 }
 
-// TestVerifyCertification_NonVerifiableTypeSkipsWhitelist 白名單不得溢出到不可線上驗證的三型。
-//
-// HACCP/ISO/GMP（3704/3705/3706）的 cert_no 永遠不會被 product-service 串進農業部 API 的
-// 查詢字串——那三型在 product-service 端先短路成 3003「此認證類型暫不支援線上驗證」，
-// cert_no 根本不離開系統。對它們套白名單零安全效益，卻會把 `ISO 22000:2018` 這種該類型的
-// 常見合法編號從 3003 誤判成 400，等於無故改掉設計書 19 §13 測試計畫第 4 條的對外契約。
-//
-// 這裡斷言「請求有送到 gRPC、且 cert_no 逐字不變」：把判斷權留給 product-service 才是正解，
-// gateway 不該替不會外洩的類型代擋。
 func TestVerifyCertification_NonVerifiableTypeSkipsWhitelist(t *testing.T) {
 	cases := []struct {
 		name     string

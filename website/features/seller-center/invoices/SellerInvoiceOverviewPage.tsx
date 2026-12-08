@@ -1,18 +1,5 @@
 "use client";
 
-/**
- * S01｜發票與稅籍總覽（58A §S01）。端點 16 是本頁唯一的資料源。
- *
- * 權限：`CapInvoiceManage`／停權 **BLOCK**（不進白名單）——`useSellerInvoiceOverview`
- * 在查詢發出之前就 gate（§B-2.3 (3)）。本頁**沒有任何 mutation**，所以沒有冪等鍵、
- * 沒有二次確認。
- *
- * ⚠️ S03（AMEGO 串接）已於 2026-09-01 接上，卡 2 的 CTA 因此打開。
- * S04（自行開票責任條款）同批落地。S05（收據代製授權）走端點 28／29
- * （`GetSellerReceiptAuthorization`／`ConfirmSellerReceiptAuthorization`），入口是
- * 連結；誰看得到它由 `showsReceiptAuth` 決定。
- */
-
 import * as React from "react";
 import Link from "@/components/shared/Link";
 import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion";
@@ -45,13 +32,6 @@ const DOCUMENTS_HREF = "/seller-center/invoices/documents";
 const AMEGO_HREF = "/seller-center/invoices/amego";
 const RECEIPT_AUTH_HREF = "/seller-center/invoices/receipt-authorization";
 
-/**
- * 端點 29 的 allowed-from，逐值抄自 invoice-service 的
- * `receiptAuthEligibleStatuses`（`internal/usecase/receipt_authorization.go`）。
- *
- * 🔴 兩邊漂移的後果不對稱、而且都難查：這裡多一個值 ⇒ 賣家看得到入口、點進去撞
- * gate；少一個值 ⇒ 那個狀態的賣家永遠找不到入口，且不會有任何錯誤指向這裡。
- */
 const RECEIPT_AUTH_ENTRY_STATUSES = new Set<string>([
 	SellerTaxReviewStatus.SUBMITTED,
 	SellerTaxReviewStatus.UNDER_REVIEW,
@@ -60,20 +40,6 @@ const RECEIPT_AUTH_ENTRY_STATUSES = new Set<string>([
 	SellerTaxReviewStatus.APPROVED_INVOICE_EXEMPT,
 ]);
 
-/**
- * S05 的入口要不要出現。
- *
- * 端點 16 沒有直接的 `eligible` 旗標，所以從兩個既有欄位推：稅務身分落在端點 29
- * 的 allowed-from（審核進行中的四個狀態 ＋ 已核定免用統一發票），或目前就走平台
- * 代製收據（`invoiceMode`）。
- *
- * 🔴 為什麼審核中就要開（DEC-20260905-015836 選 A）：核定完成到賣家實際簽授權之間
- * 的每一筆已付訂單，收據都會卡成待人工處理。讓他在等審核時就先簽，那個窗口才會
- * 消失——「等核定了再說」不是保守，是把成本轉嫁給客服。
- *
- * ⚠️ 這是**入口的可見性**，不是授權資格本身——真正的判準在端點 28 的 `eligible`，
- * S05 頁面自己會擋。所以這裡逐值對齊後端，不自己另外放寬或收緊。
- */
 export function showsReceiptAuth(overview: {
 	taxReviewStatus: string;
 	invoiceMode: string;
@@ -259,8 +225,7 @@ function StatusCard({
 	value: string;
 	note?: string;
 	noteTone?: "danger";
-	/** 有落地頁、且這位賣家真的用得到時才給連結。渲染一顆點下去撞 gate 或 404 的
-	 *  連結，比維持唯讀狀態列更糟。 */
+
 	href?: string;
 	hrefLabel?: string;
 }) {

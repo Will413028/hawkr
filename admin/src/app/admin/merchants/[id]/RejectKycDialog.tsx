@@ -23,31 +23,25 @@ import {
 	validateRejectDraft,
 } from "./kyc-application";
 
-/** 不能退回的橫幅在伺服器的句子之後的固定一句。 */
 export const REJECT_BLOCKED_KEEP_INPUT_TEXT =
 	"你輸入的內容還在，可以關閉視窗後確認申請的狀態。";
 
 interface RejectKycDialogProps {
-	/** 草稿（問題、總理由、內部備註）由頁面持有：送出失敗（含版本衝突）、或對話框重開時輸入都還在。 */
 	draft: ReviewDraft;
 	onDraftChange: (draft: ReviewDraft) => void;
-	/** 這份申請可以指出問題的欄位。 */
+
 	options: readonly IssueFieldOption[];
-	/** 可以指定的文件（申請上的公司補充文件）。 */
+
 	choices: readonly DocumentChoice[];
-	/** 伺服器說此刻不能退回的原因（`reject_unavailabilities` 第一個原因的句子，本身是完整一句）；有值時保留輸入，但不能再送出。 */
+
 	blockedReason: string | undefined;
 	onClose: () => void;
-	/** 送出退回；失敗時回傳錯誤文字，對話框留在原地顯示。 */
+
 	onConfirm: () => Promise<ActionResult>;
 }
 
 let issueSeq = 0;
 
-/**
- * 退回申請（RejectKYC）：逐項指出問題（欄位、原因碼、給賣家看的說明；文件類欄位可以指定某一張，缺件只標欄位），
- * 加上必填的總理由（賣家看得到）與選填的內部備註（只有後台看得到）。2b-0 契約：issues 至少一項。
- */
 export default function RejectKycDialog({
 	draft,
 	onDraftChange,

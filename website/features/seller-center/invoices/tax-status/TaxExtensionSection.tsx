@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * S02｜申請延長審核期限（端點 20）。
- *
- * 🔴 **能不能申請只看後端的 `canRequestExtension`**，不自己算 `extensionCount`：
- * 後端的條件不只「延長過幾次」，還包含期限剩餘天數。自己算會在兩種方向上出錯，
- * 而且都不會轉紅——多開一顆必定失敗的鍵，或少開一顆賣家其實按得動的鍵，
- * 後者的代價是**資格逾期失效**。
- *
- * ⚠️ 60 天是**平台的資料補件期限**，不是法定開票寬限期。這一區的文案不得暗示
- * 「延長了就可以晚點開發票」。
- */
-
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";

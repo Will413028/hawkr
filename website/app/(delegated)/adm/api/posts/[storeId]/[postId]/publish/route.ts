@@ -11,12 +11,6 @@ import {
 	scheduleOf,
 } from "../../../_post-wire";
 
-/**
- * `POST /adm/api/posts/{storeId}/{postId}/publish`（`posts.publish`）：
- * body 帶 `publishMode: "scheduled"` 與 `scheduledPublishAt` 時打 `ScheduleStorePost`（排程），否則打
- * `PublishStorePost`（立即發布）；稽核動作由伺服器依呼叫的方法決定。
- */
-
 type RouteContext = { params: Promise<{ storeId: string; postId: string }> };
 
 export async function POST(

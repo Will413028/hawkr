@@ -6,16 +6,6 @@ import {
 	parseAnomalyHandoff,
 } from "../src/features/delegated-operations/anomaly-handoff";
 
-/**
- * 代行工作區 → 平台異常處置的交接（產品需求 §6.7）。
- *
- * 上游是 `hawkr-website` 的 `delegatedAnomalyUrl`，它組出
- * `/admin/anomalies?tab=orders&store_id=…&order_no=…&status=…`。**鍵名是跨 repo
- * 契約**：任何一個對不上，這裡照樣 200、照樣渲染，只是帶過來的訂單完全沒有落點，
- * 而畫面上看不出來（與 website `delegated-adm-rail-audit-entry.test.ts` 修掉的死
- * fragment 是同一種壞法）。兩邊各釘一支測試。
- */
-
 const PAGE = "src/app/admin/anomalies/page.tsx";
 
 function source(path: string): string {

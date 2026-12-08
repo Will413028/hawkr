@@ -47,13 +47,6 @@ export const dynamic = "force-dynamic";
 type UnknownRecord = Record<string, unknown>;
 const MAX_START_REQUEST_BYTES = 16 * 1024;
 
-/**
- * 這支 route 的唯一呼叫者是瀏覽器的**頂層表單導覽**：工作區在另一個 host，
- * 操作者必須跟著 303 走過去，而 `fetch` 讀不到 3xx 的 `Location`
- * （redirect: "manual" 得到的是 opaqueredirect，狀態 0、標頭全空）。
- * 因此成功與失敗一律以 303 作答（POST/Redirect/GET），失敗把機器可讀的碼
- * 帶回商家頁由入口元件顯示。
- */
 const REDIRECT_HEADERS: Record<string, string> = {
 	"Cache-Control": "no-store",
 };
@@ -85,14 +78,6 @@ interface StartFailure {
 	traceId?: string;
 }
 
-/**
- * 失敗導回該商家頁並帶上原因碼；未兌換的請求保留 idempotency key，讓對帳失敗
- * 後能查回同一個 session。已兌換的請求不帶 key，重新開始時建立新的請求。
- *
- * 只有「已經認得出目標店家」的失敗走這條；表單本身不成形（媒體型別、長度、
- * 欄位解析）的失敗沒有可歸屬的店家，以狀態碼直接作答 —— 那些從自家表單走
- * 不到，導回一個沒有上下文的列表頁只會讓每一列都跳出同一則錯誤。
- */
 function startFailure(failure: StartFailure): Response {
 	const query = new URLSearchParams({
 		delegation_error: String(failure.code),
@@ -142,17 +127,6 @@ function optionalField(form: URLSearchParams, name: string): string | null {
 	return raw === null || raw.trim().length === 0 ? null : raw.trim();
 }
 
-/**
- * 工作階段列表（治理回看，56 §11.3 P1）。與同檔的 POST 是同一條上游路徑的兩個方法，
- * 但性質相反：POST 建立一次代行授權，GET 只回看已經發生的事。
- *
- * ⚠️ 身分只有 ADM session，**不得**接受 operation credential（`adminUpstreamFetch` 這裡
- * 不傳 `operationSession`）：這一支列得出全平台的代行活動，交給憑證持有者等於讓被治理
- * 的人自己讀治理視角。
- *
- * ⚠️ 篩選值不合法時回 400 而不是落地成「不篩選」：後者會回全平台的工作階段，而操作者
- * 以為畫面上這一頁已經縮到他打的那一家店了。
- */
 export async function GET(request: NextRequest) {
 	const adminToken = await adminSession.token(request);
 	if (!adminToken) return unauthorized();

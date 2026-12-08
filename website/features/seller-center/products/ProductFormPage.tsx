@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * Single-page product create/edit form, ported from the seller App's
- * multi-page wizard onto a single Web surface (web migration plan §6.2
- * Flow C). State, validation, AI patch merging, and submit live in
- * `useProductForm`; this file is the JSX composition.
- *
- * Layout: a Shopify-style two-column grid — the left main column holds the
- * content the seller crafts (基本資訊含產地 / 圖片 / 規格); the right rail keeps
- * secondary trust and advanced settings in compact cards.
- */
-
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
@@ -29,12 +18,6 @@ interface Props {
 	productId?: number | string;
 }
 
-/**
- * Mobile wizard steps. Desktop ignores these (the two-column form shows every
- * section at once); on ≤960px the `.product-form-wizard[data-wizard-step]`
- * CSS hides all `[data-step]` sections except the active one. The numbers map
- * to the mobile DOM stacking order so each step's sections stay contiguous.
- */
 const WIZARD_STEPS = [
 	{ step: 1, label: "基本" },
 	{ step: 2, label: "規格" },

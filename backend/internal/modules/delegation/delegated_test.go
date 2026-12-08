@@ -124,7 +124,6 @@ func TestAuthorizeDelegatedLeavesAnAllowedRequestUnrecorded(t *testing.T) {
 	}
 }
 
-// 讀取：店家不可代行寫 FAILED（session 與能力由 interceptor 的 AuthorizeDelegated 檢查） 且不執行讀取；成功的讀取不寫。
 func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	for name, tc := range map[string]struct {
 		c      DelegatedCaller
@@ -176,8 +175,6 @@ func (r *recorder) LookupOperation(_ context.Context, in model.OperationAuditInp
 	return model.AuditLog{}, false, nil
 }
 
-// 店家此刻不可代行在呼叫資源模組之前判斷，被拒絕時 do 不執行並另寫一列 FAILED（訂閱者在 social 的 transaction 內還會再檢查一次）；
-// FAILED 列帶著請求已知的資源名稱、ID、request_id 與操作原因。
 func TestDelegatedWriteChecksTheStoreBeforeTheWriteAndRecordsTheFailure(t *testing.T) {
 	op := DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}
 	w := DelegatedWrite{Op: op, PayloadHash: "h", ResourceName: "預覽", ResourceID: "r-1"}
@@ -199,8 +196,6 @@ func TestDelegatedWriteChecksTheStoreBeforeTheWriteAndRecordsTheFailure(t *testi
 	}
 }
 
-// 沒有能力的 session 在呼叫資源模組之前就被拒絕：do 不執行（資源模組的業務驗證不得先於授權），並寫一列 CAPABILITY_DENIED 的 FAILED。
-// 拿掉呼叫 do 之前的 CheckSession，do 會被執行，這個測試失敗。
 func TestDelegatedWriteChecksSessionAndCapabilityBeforeTheWrite(t *testing.T) {
 	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
 	rec := &recorder{}
@@ -218,8 +213,6 @@ func TestDelegatedWriteChecksSessionAndCapabilityBeforeTheWrite(t *testing.T) {
 	}
 }
 
-// 重送回第一次的結果，與店家此刻的狀態無關（AIP-155）：店家已關閉也成功，不呼叫 do、不寫 FAILED。
-// 拿掉呼叫 do 之前的 LookupOperation，重送會呼叫 do（或在已關閉的店家被拒絕），這個測試失敗。
 func TestDelegatedWriteReplayReturnsTheFirstResultWhateverTheStoreState(t *testing.T) {
 	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
 	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
@@ -243,8 +236,6 @@ func TestDelegatedWriteReplayReturnsTheFirstResultWhateverTheStoreState(t *testi
 	}
 }
 
-// delegation 不開 transaction 包住資源模組的寫入（A7-D26，單體規則 3、5）：do 拿到的 ctx 沒有 transaction，代行者是明確的參數（A7-D27，不經 ctx）；
-// Module 沒有資料庫欄位，重新加上外層 InTx 會在這裡 panic 或讓 do 看到 transaction。
 func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
 	op := DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求", NotifySeller: true}
 	v := int64(3)
@@ -273,7 +264,6 @@ func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
 	}
 }
 
-// 並行的重送：訂閱者撞唯一鍵、回 ErrOperationKeyTaken 讓 social 的 transaction rollback，元件重讀稽核列並收斂成重送；不寫 FAILED。
 func TestDelegatedWriteConvergesOnAConcurrentReplay(t *testing.T) {
 	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
 	rec := &recorder{}
@@ -287,7 +277,6 @@ func TestDelegatedWriteConvergesOnAConcurrentReplay(t *testing.T) {
 	}
 }
 
-// 資源模組的寫入成功卻沒有稽核列（沒有訂閱者或事件沒發）是內部錯誤，並寫 FAILED。
 func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
 	rec := &recorder{noAuditRow: true}
@@ -298,7 +287,6 @@ func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 	}
 }
 
-// do 的失敗（業務失敗）原樣回傳並另寫一列 FAILED。
 func TestDelegatedWriteBusinessFailureRecordsAFailedRow(t *testing.T) {
 	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
 	rec := &recorder{}
@@ -310,7 +298,6 @@ func TestDelegatedWriteBusinessFailureRecordsAFailedRow(t *testing.T) {
 	}
 }
 
-// 請求內容雜湊空白：INVALID_COMMAND，不進稽核的寫入（也不被 reason／notify_seller 的包裝蓋掉）。
 func TestDelegatedWriteRejectsAnEmptyPayloadHash(t *testing.T) {
 	rec := &recorder{}
 	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求", NotifySeller: true}}
@@ -320,7 +307,6 @@ func TestDelegatedWriteRejectsAnEmptyPayloadHash(t *testing.T) {
 	}
 }
 
-// DelegatedRead 自己檢查 session 與能力（公開 API 不信任呼叫方已授權）：被拒絕不執行讀取並寫 FAILED。
 func TestDelegatedReadChecksTheSessionAndCapabilityItself(t *testing.T) {
 	for name, tc := range map[string]struct {
 		c      DelegatedCaller
@@ -338,7 +324,6 @@ func TestDelegatedReadChecksTheSessionAndCapabilityItself(t *testing.T) {
 	}
 }
 
-// 內容雜湊綁定操作原因與 notify_seller：同一把 request_id 帶不同的原因或通知設定不是重送（AIP-155）。
 func TestAuditPayloadHashCoversTheReasonAndNotifySeller(t *testing.T) {
 	base := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "原因", NotifySeller: true}, PayloadHash: "h"}
 	h := auditPayloadHash(base)
@@ -369,7 +354,6 @@ func TestAuditPayloadHashCoversTheReasonAndNotifySeller(t *testing.T) {
 	}
 }
 
-// 請求的 ctx 已取消仍要留下 FAILED 列：寫入時的 ctx 不帶取消，但有期限。
 func TestFailureIsRecordedEvenWhenTheRequestContextIsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -395,7 +379,6 @@ func (r *ctxRecorder) RecordFailure(ctx context.Context, _ model.FailureAuditInp
 	return nil
 }
 
-// 店家不可代行的三個觸發點（停權、關店、等待刪除）先取消該店的排程，再動 delegation 的列：取消失敗時 session 不被碰（這裡的 session 是 nil，碰了就 panic）。
 func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 	boom := errors.New("cancel failed")
 	for name, trigger := range map[string]func(*Module) error{
@@ -413,7 +396,6 @@ func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 	}
 }
 
-// 合法的操作原因：去除首尾空白後 1 到 100 字、不含控制字元；不合法的值 FAILED 列不寫。
 func TestLegalOperationReason(t *testing.T) {
 	for in, ok := range map[string]bool{"店家要求": true, "  店家要求 ": true, "": false, "   ": false, "a\x07b": false, "a\nb": false, strings.Repeat("字", 100): true, strings.Repeat("字", 101): false} {
 		if _, got := model.LegalOperationReason(in); got != ok {
@@ -471,8 +453,6 @@ func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
 	}
 }
 
-// 訂閱者依事件種類決定稽核的動作與能力（事件不帶 delegation 的宣告字串，A7-D27）；店家一致、可代行才寫 SUCCEEDED；
-// 不一致或店家不可代行回錯誤（social 的 transaction rollback），不寫稽核；沒有代行者（店主自己的寫入）略過、不寫稽核。
 func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *testing.T) {
 	post := uuid.New()
 	actor := &delegatedactor.Actor{
@@ -547,7 +527,6 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 
 var mediaUploadMethod = DelegatedMethod{Capability: CapabilityMediaUpload, Action: AuditMediaUpload, Resource: ResourceMedia}
 
-// 缺 media.upload 的代行被拒絕並寫一列 FAILED（動作 MEDIA_UPLOAD、資源 MEDIA）；上傳不執行。有能力時放行、成功的上傳不寫任何稽核（B1-D16）。
 func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 	for name, caps := range map[string][]Capability{
 		"只有貼文與店面能力": {CapabilityPostsWrite, CapabilityStorefrontWrite},

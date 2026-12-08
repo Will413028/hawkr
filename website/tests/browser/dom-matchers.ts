@@ -30,7 +30,6 @@ function describe(received: unknown): string {
 	return String(received);
 }
 
-/** 與 jest-dom 相同：收到的不是元素就丟錯，`not` 也不會讓它通過。 */
 function element(received: unknown, matcher: string): Element {
 	if (!(received instanceof Element)) {
 		throw new TypeError(

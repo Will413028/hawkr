@@ -41,7 +41,6 @@ function useCreateMeasureNote(measureId: string) {
 	};
 }
 
-/** 措施的內部註記（區塊本體在 governance/NotesSection，措施與案件共用）。 */
 export default function MeasureNotesSection({
 	measureId,
 }: {

@@ -74,7 +74,6 @@ func newResolver(r TaxonomyReader, syn Synonyms) *Resolver {
 	return New(r, syn, func() time.Time { return time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC) })
 }
 
-// AD3：買家的原詞有命中分類時，同義詞不被查閱，也不覆寫買家的詞。
 func TestSynonymNeverOverridesTheBuyersOwnTerm(t *testing.T) {
 	syn := Synonyms{"外套": {"夾克"}}
 	got, err := newResolver(&fakeReader{nodes: tree}, syn).Resolve(context.Background(), " 外套 ")
@@ -89,7 +88,6 @@ func TestSynonymNeverOverridesTheBuyersOwnTerm(t *testing.T) {
 	}
 }
 
-// 原詞沒有命中時才查同義詞；BuyerTerm 仍是原詞。
 func TestSynonymIsUsedOnlyWhenTheBuyersTermMatchesNothing(t *testing.T) {
 	syn := Synonyms{"耳麥": {"耳機"}}
 	got, err := newResolver(&fakeReader{nodes: tree}, syn).Resolve(context.Background(), "耳麥")
@@ -126,7 +124,6 @@ func TestEmptyTermAndReaderFailure(t *testing.T) {
 	}
 }
 
-// 分類樹經 TTL 快取：TTL 內只讀一次，過期後再讀。
 func TestTreeIsCachedForTheTTL(t *testing.T) {
 	reader := &fakeReader{nodes: tree}
 	clk := newClock()
@@ -175,7 +172,6 @@ func (g *gateReader) count() int {
 	return g.calls
 }
 
-// 慢的分類服務下，N 個並行解析只讀一次：先確定 N 個呼叫都已經等在共用的讀取上，才放行並斷言讀取次數。
 func TestConcurrentResolvesShareOneLoad(t *testing.T) {
 	g := &gateReader{started: make(chan struct{}, 16), release: make(chan struct{}), nodes: tree}
 	r := newResolver(g, nil)
@@ -200,7 +196,6 @@ func TestConcurrentResolvesShareOneLoad(t *testing.T) {
 	}
 }
 
-// 等待者的 ctx 結束就立即離開，不等讀取完成。
 func TestCancelledContextReturnsWithoutWaitingForTheLoad(t *testing.T) {
 	g := &gateReader{started: make(chan struct{}, 2), release: make(chan struct{}), nodes: tree}
 	r := newResolver(g, nil)
@@ -216,7 +211,6 @@ func TestCancelledContextReturnsWithoutWaitingForTheLoad(t *testing.T) {
 	waitIdle(r)
 }
 
-// R2-4：TTL 過期後有舊樹就立即回舊樹，不等重讀；重讀在背景完成後換成新樹，同時只有一次讀取。
 func TestStaleTreeIsServedImmediatelyWhileReloadingInTheBackground(t *testing.T) {
 	g := &gateReader{started: make(chan struct{}, 4), release: make(chan struct{}, 4), nodes: tree}
 	clk := newClock()
@@ -249,7 +243,6 @@ func TestStaleTreeIsServedImmediatelyWhileReloadingInTheBackground(t *testing.T)
 	}
 }
 
-// 重讀失敗時繼續用舊樹。
 func TestFailedReloadKeepsServingTheOldTree(t *testing.T) {
 	reader := &fakeReader{nodes: tree}
 	clk := newClock()
@@ -270,7 +263,6 @@ func TestFailedReloadKeepsServingTheOldTree(t *testing.T) {
 	}
 }
 
-// R2-4：重讀失敗後 RetryBackoff 內不再發起讀取（有舊樹時）；退避過了才再試。
 func TestFailedReloadBacksOffWithAnOldTree(t *testing.T) {
 	reader := &fakeReader{nodes: tree}
 	clk := newClock()
@@ -299,7 +291,6 @@ func TestFailedReloadBacksOffWithAnOldTree(t *testing.T) {
 	}
 }
 
-// R2-4：沒有舊樹時讀取失敗，退避期內直接回上一次的錯誤，不再發起讀取。
 func TestFailedFirstLoadBacksOffWithoutATree(t *testing.T) {
 	boom := errors.New("boom")
 	reader := &fakeReader{err: boom}
@@ -324,7 +315,6 @@ type panicReader struct{}
 
 func (panicReader) CategoryTree(context.Context) ([]Node, error) { panic("reader exploded") }
 
-// R2-7：reader panic 不能殺掉進程；沒有舊樹時 Resolve 回錯誤。
 func TestReaderPanicBecomesAnError(t *testing.T) {
 	r := newResolver(panicReader{}, nil)
 	if _, err := r.Resolve(context.Background(), "外套"); err == nil {
@@ -333,7 +323,6 @@ func TestReaderPanicBecomesAnError(t *testing.T) {
 	waitIdle(r)
 }
 
-// R2-7：有舊樹時背景重讀 panic，繼續服務舊樹。
 func TestReaderPanicOnReloadKeepsServingTheOldTree(t *testing.T) {
 	clk := newClock()
 	var reader switchReader

@@ -9,17 +9,15 @@ import (
 type CheckoutValidateDataResponse struct {
 	DeliveryTempIntersection []string                          `json:"deliveryTempIntersection"`
 	Errors                   []CheckoutValidationErrorResponse `json:"errors"`
-	UnavailableItems         []UnavailableItemResponse         `json:"unavailableItems"` // row 級不可購買清單（DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）。非空 → valid=false
+	UnavailableItems         []UnavailableItemResponse         `json:"unavailableItems"`
 	Valid                    bool                              `json:"valid"`
 }
 
-// CheckoutValidationErrorResponse 驗證錯誤項
 type CheckoutValidationErrorResponse struct {
 	ErrorCode    string `json:"errorCode"`
 	ErrorMessage string `json:"errorMessage"`
 }
 
-// CheckoutPreviewDataResponse 結帳預覽回應
 type CheckoutPreviewDataResponse struct {
 	CheckoutID          string                      `json:"checkoutId"`
 	TotalOriginalAmount string                      `json:"totalOriginalAmount"`
@@ -27,23 +25,16 @@ type CheckoutPreviewDataResponse struct {
 	TotalDiscount       string                      `json:"totalDiscount"`
 	TotalActualAmount   string                      `json:"totalActualAmount"`
 	OrderGroups         []OrderGroupPreviewResponse `json:"orderGroups"`
-	UnavailableItems    []UnavailableItemResponse   `json:"unavailableItems,omitempty"` // row 級不可購買清單。非空 → envelope code=4001
-	// 結帳頁的發票區（58 §6.2.4 order ②、58A §B01）。
-	// 🔴 omitempty ＋ 指標：invoice-service 拿不到時 order 不設這一欄，前端據此**不渲染**發票區，
-	// 而不是渲染一個空的。回 `{}` 與「沒有這個 key」對前端是兩件事。
+	UnavailableItems    []UnavailableItemResponse   `json:"unavailableItems,omitempty"`
+
 	Invoice *CheckoutInvoicePreviewResponse `json:"invoice,omitempty"`
 }
 
-// CheckoutInvoicePreviewResponse 是 58A §B01 的資料來源。
-//
-// 逐欄取自 proto，不在 gateway 做任何推導：invoiceMode 決定四個分支、disclosure 決定
-// 顯示哪一段告知、intakeLimit.blocked 決定不可下單 banner —— 三者都是發票服務的判定。
 type CheckoutInvoicePreviewResponse struct {
-	// InvoiceFulfillmentMode：AMEGO_AUTO / PLATFORM_RECEIPT / SELLER_SELF_ISSUE / LEGACY_MANUAL
 	InvoiceMode string `json:"invoiceMode"`
-	// 由 order-service 覆蓋（I-50：它是 snapshot_version 的唯一寫入者）
+
 	SnapshotVersion string `json:"snapshotVersion"`
-	// ISO 8601 UTC；前端不得自算 TTL
+
 	PreviewExpiresAt string                          `json:"previewExpiresAt"`
 	Amount           *CheckoutInvoiceAmountResponse  `json:"amount,omitempty"`
 	Disclosure       *CheckoutInvoiceDisclosureResp  `json:"disclosure,omitempty"`
@@ -51,19 +42,14 @@ type CheckoutInvoicePreviewResponse struct {
 	IntakeLimit      *CheckoutInvoiceIntakeResponse  `json:"intakeLimit,omitempty"`
 }
 
-// CheckoutInvoiceAmountResponse 發票金額拆解。
-// ⚠️ 四欄逐字對齊 58A §B01 的明細列；前端**不得**拿 totalActualAmount 充當 invoiceAmount
-// （兩者在 Phase 1 相等是業務決策不是恆等式）。
 type CheckoutInvoiceAmountResponse struct {
 	ProductAmount  string `json:"productAmount"`
 	ShippingAmount string `json:"shippingAmount"`
-	DiscountAmount string `json:"discountAmount"` // 正數；前端顯示為 −NT$ X
+	DiscountAmount string `json:"discountAmount"`
 	InvoiceAmount  string `json:"invoiceAmount"`
 	TaxCategory    string `json:"taxCategory"`
 }
 
-// CheckoutInvoiceDisclosureResp 法定告知。
-// ⚠️ required 自 2026-08-31（DEC-20260831-210934）起**只決定要不要顯示**，不再是付款前置條件。
 type CheckoutInvoiceDisclosureResp struct {
 	Required     bool   `json:"required"`
 	TermsVersion string `json:"termsVersion"`
@@ -71,8 +57,6 @@ type CheckoutInvoiceDisclosureResp struct {
 	Body         string `json:"body"`
 }
 
-// CheckoutInvoiceProfileResponse 買家的預設常用發票資料。
-// displayValue 是**遮罩後**的字串（DB 存密文，明碼永不出服務邊界）。
 type CheckoutInvoiceProfileResponse struct {
 	ProfileID    string `json:"profileId"`
 	CarrierType  string `json:"carrierType"`
@@ -83,7 +67,6 @@ type CheckoutInvoiceProfileResponse struct {
 	Label        string `json:"label,omitempty"`
 }
 
-// CheckoutInvoiceIntakeResponse 賣家待審期間的接單額度；blocked=true ⇒ B01 顯示不可下單 banner（9326）。
 type CheckoutInvoiceIntakeResponse struct {
 	OrderCountUsed  string `json:"orderCountUsed"`
 	OrderCountLimit string `json:"orderCountLimit"`
@@ -141,12 +124,11 @@ func convertCheckoutInvoicePreview(in *pb.CheckoutInvoicePreview) *CheckoutInvoi
 	return out
 }
 
-// OrderGroupPreviewResponse 訂單分組預覽
 type OrderGroupPreviewResponse struct {
 	GroupIndex             string                        `json:"groupIndex"`
 	StoreID                string                        `json:"storeId"`
 	SellerName             string                        `json:"sellerName"`
-	StoreCode              string                        `json:"storeCode"` // 賣家 canonical 短碼；storeId 是內部代理鍵，賣家頁連結走 store_code。與 sellerName 同源
+	StoreCode              string                        `json:"storeCode"`
 	DeliveryTemp           string                        `json:"deliveryTemp"`
 	ShippingFee            string                        `json:"shippingFee"`
 	SubtotalOriginalAmount string                        `json:"subtotalOriginalAmount"`
@@ -154,63 +136,56 @@ type OrderGroupPreviewResponse struct {
 	Items                  []CheckoutItemPreviewResponse `json:"items"`
 }
 
-// CheckoutItemPreviewResponse 結帳商品預覽
 type CheckoutItemPreviewResponse struct {
 	SkuID           string `json:"skuId"`
 	ProductID       string `json:"productId"`
 	SkuName         string `json:"skuName"`
 	Quantity        string `json:"quantity"`
-	Price           string `json:"price"`                     // 實際成交單價（特價優先）
-	ListPrice       string `json:"listPrice,omitempty"`       // 原價快照（給前端 strike-through）
-	SalePrice       string `json:"salePrice,omitempty"`       // 特價（無特價=空字串）
-	ShareDiscount   string `json:"shareDiscount,omitempty"`   // 該品項分攤的優惠券折扣
-	ActualPayAmount string `json:"actualPayAmount,omitempty"` // 該品項最終實付（= subtotal − shareDiscount）
+	Price           string `json:"price"`
+	ListPrice       string `json:"listPrice,omitempty"`
+	SalePrice       string `json:"salePrice,omitempty"`
+	ShareDiscount   string `json:"shareDiscount,omitempty"`
+	ActualPayAmount string `json:"actualPayAmount,omitempty"`
 	Subtotal        string `json:"subtotal"`
 	StockQty        string `json:"stockQty"`
 	Temperature     string `json:"temperature"`
 }
 
-// CheckoutConfirmDataResponse 確認結帳回應
 type CheckoutConfirmDataResponse struct {
 	CheckoutID       string                    `json:"checkoutId"`
 	TotalPayAmount   string                    `json:"totalPayAmount"`
 	OrderNos         []string                  `json:"orderNos"`
-	UnavailableItems []UnavailableItemResponse `json:"unavailableItems,omitempty"` // 取代舊 insufficientItems。row 級不可購買清單（DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）
+	UnavailableItems []UnavailableItemResponse `json:"unavailableItems,omitempty"`
 }
 
-// PriceChangedDetailResponse 金額變動明細（code=4091 時回傳）
 type PriceChangedDetailResponse struct {
-	OldTotalAmount string `json:"oldTotalAmount"` // Preview 時顯示的實付金額
-	NewTotalAmount string `json:"newTotalAmount"` // Confirm 重算後的實付金額
-	ChangeReasons  string `json:"changeReasons"`  // 變動原因（逗號分隔，如 "PRODUCT_PRICE,SHIPPING_FEE"）
-	NewSubtotal    string `json:"newSubtotal"`    // 重算後商品小計
-	NewShippingFee string `json:"newShippingFee"` // 重算後運費
-	NewDiscount    string `json:"newDiscount"`    // 重算後折扣
+	OldTotalAmount string `json:"oldTotalAmount"`
+	NewTotalAmount string `json:"newTotalAmount"`
+	ChangeReasons  string `json:"changeReasons"`
+	NewSubtotal    string `json:"newSubtotal"`
+	NewShippingFee string `json:"newShippingFee"`
+	NewDiscount    string `json:"newDiscount"`
 }
 
-// UnavailableItemResponse row 級不可購買明細（Validate / Preview / Confirm 共用）
 type UnavailableItemResponse struct {
 	SkuID        string `json:"skuId"`
-	SkuName      string `json:"skuName"`      // 商品名稱（cart_items.sku_name_snapshot；lookup 失敗時前端可 fallback「商品已下架」）
-	Reason       string `json:"reason"`       // CartItemUnavailableReason value（DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）
-	RequestedQty string `json:"requestedQty"` // 買家本次勾選量
-	AvailableQty string `json:"availableQty"` // 即時可購買量；INSUFFICIENT_STOCK 時 0<available<requested；OUT_OF_STOCK 時 "0"；DELISTED/LOOKUP_FAILED 時空字串
+	SkuName      string `json:"skuName"`
+	Reason       string `json:"reason"`
+	RequestedQty string `json:"requestedQty"`
+	AvailableQty string `json:"availableQty"`
 }
 
-// CheckoutValidateRequest 結帳驗證請求
 type CheckoutValidateRequest struct {
 	Items []CheckoutItemRequest `json:"items" binding:"required"`
 }
 
-// CheckoutPreviewRequest 結帳預覽請求
 type CheckoutPreviewRequest struct {
 	DeliveryTemp     string                `json:"deliveryTemp" binding:"required"`
-	CouponTemplateID string                `json:"couponTemplateId"` // 使用者選擇的優惠券模板 ID
+	CouponTemplateID string                `json:"couponTemplateId"`
 	Items            []CheckoutItemRequest `json:"items" binding:"required"`
-	Consolidated     bool                  `json:"consolidated,omitempty"` // 是否為和單（多賣家合併結帳）。default false=單賣家；多店結帳的設計在 B8 重做
+	Consolidated     bool                  `json:"consolidated,omitempty"`
 }
 
-// CheckoutConfirmRequest 確認結帳請求
 type CheckoutConfirmRequest struct {
 	CheckoutID       string                `json:"checkoutId" binding:"required"`
 	DeliveryTemp     string                `json:"deliveryTemp" binding:"required"`
@@ -219,29 +194,20 @@ type CheckoutConfirmRequest struct {
 	ShippingAddress  string                `json:"shippingAddress"`
 	ShippingNote     string                `json:"shippingNote"`
 	OrderRemark      string                `json:"orderRemark"`
-	CouponTemplateID string                `json:"couponTemplateId"` // 使用者選擇的優惠券模板 ID
+	CouponTemplateID string                `json:"couponTemplateId"`
 	Items            []CheckoutItemRequest `json:"items" binding:"required"`
-	// Invoice 買家發票選擇（**選填**，58 號 §4.1「03 訂單」）。
-	// 省略（或送 null）⇒ 後端走 USE_BUYER_DEFAULT，由 invoice-service 在開票時解析
-	// 「買家指定的預設 → 無載具發票」。🔴 已上架的 hawkr_buyer App 直接呼叫本端點
-	// 且不知道這個欄位存在，任何把它變成必填的改動都會立刻打爛線上結帳。
+
 	Invoice *CheckoutInvoiceRequest `json:"invoice,omitempty"`
 }
 
-// CheckoutInvoiceRequest 結帳時採集的買家發票選擇（58 號 §7.1.2 步驟 1）。
-//
-// 只收「order_invoice_snapshots 存得下」的欄位——該表是零 PII 表，載具明碼
-// （手機條碼／自然人憑證）不落 order-service，買家臨櫃輸入的載具值必須先經
-// invoice-service 的常用發票資料端點存成一列 preference，結帳時只帶 profileId。
 type CheckoutInvoiceRequest struct {
-	ProfileID    string `json:"profileId"`    // invoice-service buyer_invoice_preferences.id（數字字串）；"" 或 "0" ＝ 未指定
-	BuyerTaxID   string `json:"buyerTaxId"`   // 統編 8 碼數字 ⇒ 三聯式（B2B），需同時給 buyerTitle
-	BuyerTitle   string `json:"buyerTitle"`   // 買方抬頭（上限 60 字元），僅 B2B
-	DonationCode string `json:"donationCode"` // 捐贈碼 3–7 碼數字
-	NotifyEmail  string `json:"notifyEmail"`  // 發票通知信箱（選填）
+	ProfileID    string `json:"profileId"`
+	BuyerTaxID   string `json:"buyerTaxId"`
+	BuyerTitle   string `json:"buyerTitle"`
+	DonationCode string `json:"donationCode"`
+	NotifyEmail  string `json:"notifyEmail"`
 }
 
-// CheckoutItemRequest 結帳商品項目
 type CheckoutItemRequest struct {
 	SkuID     string `json:"skuId" binding:"required"`
 	Quantity  string `json:"quantity" binding:"required"`
@@ -389,7 +355,6 @@ func convertCheckoutItems(items []CheckoutItemRequest) []*pb.CheckoutItem {
 	return result
 }
 
-// CheckoutValidate 結帳即時驗證
 // @Summary      結帳即時驗證
 // @Description  購物車勾選商品後呼叫，驗證溫層相容性與商品可購買性
 // @Tags         結帳 (Checkout)
@@ -434,7 +399,6 @@ func (h *Holder) CheckoutValidate(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, convertCheckoutValidateData(resp.Data))
 }
 
-// CheckoutPreview 結帳預覽
 // @Summary      結帳預覽
 // @Description  完整驗證 + 精算總額，生成 checkout_id，不建單
 // @Tags         結帳 (Checkout)
@@ -492,7 +456,6 @@ func (h *Holder) CheckoutPreview(c *gin.Context) {
 	response.GrpcResult(c, resp.Code, resp.Message, convertCheckoutPreviewData(resp.Data))
 }
 
-// CheckoutConfirm 確認結帳（建單）
 // @Summary      確認結帳
 // @Description  重新驗證 + 建立訂單，回傳訂單編號與付款金額。業務錯誤碼：
 // @Description  - 4006 CHECKOUT_EXPIRED：checkoutId 已使用或過期（同 checkoutId 重送會觸發）

@@ -1,12 +1,5 @@
 //go:build integration
 
-// INV.dl 的**並發與時序**攻擊面：真 PostgreSQL、真 pkg/outbox.Worker、真 OrderPaidConsumer、
-// 真 usecase.Issuance。本檔的預設立場是「這個修復在多副本下會壞」，每一支都在試著弄壞它。
-//
-// 為什麼不能用 fake 驗：deadline_worker_test.go 那組 fake 的 Claim 直接回一個布林
-// （`claimOK`），**搶佔的正確性完全沒有被測到**——真正在守的是 Postgres 對單句 UPDATE
-// 的列鎖，那是 fake 依定義模擬不了的東西。同理「租約到期但持有者還在跑」需要兩個
-// 真的併發持有者對同一列寫入，fake 的 slice append 不會產生任何競爭。
 package worker
 
 import (
@@ -111,12 +104,6 @@ func inboxRowState(t *testing.T, env *e2eEnv, id int64) (status string, attempt 
 	return
 }
 
-// TestIntegration_DLRace_ClaimIsAtomicUnderRealConcurrency 攻擊「兩個 pod 同時掃到同一列」。
-//
-// 既有的 TestIntegration_Inbox_ClaimIsALeaseNotAPermanentFlag 是**循序**打兩次 claim：
-// 第二次一定看得到第一次的結果，所以它驗的是述詞寫對了，不是併發安全。真正的問題是
-// 16 個連線同時送出同一句 UPDATE 時會不會有兩個都回 rows=1（若成立，兩個副本會各自跑
-// 一次 §7.1.2 步驟 5–9，也就是對同一張訂單開兩次票）。
 func TestIntegration_DLRace_ClaimIsAtomicUnderRealConcurrency(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -153,14 +140,6 @@ func TestIntegration_DLRace_ClaimIsAtomicUnderRealConcurrency(t *testing.T) {
 	}
 }
 
-// TestIntegration_DLRace_TwoPodsProduceOneInvoice 攻擊整支 DeadlineWorker，不只 SQL。
-//
-// 兩個 DeadlineWorker ＝ 兩個 pod，共用同一個 DB，同時 RunOnce。斷言三件事：
-// 副作用只跑一次、只產生一張 invoice_documents、那一列被推進 PROCESSED。
-//
-// 🔴 第二項不能省：就算兩個副本都跑了副作用，uq_invdoc_order_identity 也會讓第二張
-// document 插不進去（ON CONFLICT DO NOTHING）⇒ 只驗文件數會把「搶佔失效」誤判成通過。
-// 第一項（真的只跑一次）才是搶佔本身的證據。
 func TestIntegration_DLRace_TwoPodsProduceOneInvoice(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -198,11 +177,6 @@ func TestIntegration_DLRace_TwoPodsProduceOneInvoice(t *testing.T) {
 	}
 }
 
-// TestIntegration_DLRace_TwoPodsRealIssuanceOneDocument 同上，但副作用換成**真的**
-// OrderPaidConsumer.ReprocessFromInbox（真 Prepare、真交易、真唯一索引）。
-//
-// 這一支回答的是「就算搶佔哪天壞掉，資料面兜不兜得住」——它與上一支是兩個獨立的問題，
-// 上一支綠不代表這一支綠（反之亦然）。
 func TestIntegration_DLRace_TwoPodsRealIssuanceOneDocument(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -241,19 +215,6 @@ func TestIntegration_DLRace_TwoPodsRealIssuanceOneDocument(t *testing.T) {
 	}
 }
 
-// TestIntegration_DLRace_ExpiredLeaseLetsASecondPodInWhileTheFirstStillRuns 是本檔最重要的一支。
-//
-// 形狀：pod A claim 之後**卡在副作用裡**，租約到期，pod B 合法搶走同一列並跑第二次副作用。
-// 這不是 bug，是 at-least-once 的定義；真正的問題在於**保證由什麼提供**：
-//
-//	保證 ＝ 「租約長度 > 單筆最壞耗時」這個數字關係，而不是任何機制。
-//
-// pkg/outbox.Worker 的 MarkDone／MarkFailed／UpdateAttempt **都沒有 fencing token**
-// （SQL 述詞只有 id ＋ status，沒有租約項），所以一旦那個數字關係不成立，殭屍持有者
-// 的寫入照樣落地。本支把租約縮到 80ms 讓那個關係不成立，量出後果。
-//
-// 🔴 它同時是 TestDeadlineWorker_LeaseCoversWorstCaseRowTime 的**鑑別力證明**：
-// 那支測的是常數之間的算術，這支證明算術一旦不成立，真的會有兩次副作用。
 func TestIntegration_DLRace_ExpiredLeaseLetsASecondPodInWhileTheFirstStillRuns(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -304,14 +265,6 @@ func TestIntegration_DLRace_ExpiredLeaseLetsASecondPodInWhileTheFirstStillRuns(t
 		"仍然落地（列狀態=%s，rows=0 被當成成功）", lease, total, status)
 }
 
-// TestIntegration_DLRace_ZombieHolderCanResetALiveHoldersLease 把上一支的機制講死。
-//
-// 純 SQL、無 goroutine、完全確定性：證明 UpdateAttempt 沒有租約 fence，
-// 於是一個租約已到期的殭屍持有者可以把**現任持有者**的租約改掉，讓那一列在現任
-// 還在工作時重新回到候選集合（＝第三個副本可以再搶一次）。
-//
-// 🔴 這不是「租約沒用」——租約在數字關係成立時完全有效（見上一支的前提檢查）。
-// 這是「租約失效之後沒有第二道防線」：規範 §三 的下界不是建議，是這裡唯一的保證。
 func TestIntegration_DLRace_ZombieHolderCanResetALiveHoldersLease(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -357,12 +310,6 @@ func TestIntegration_DLRace_ZombieHolderCanResetALiveHoldersLease(t *testing.T) 
 		"唯一的保證是「租約 > 單筆最壞耗時」這個數字關係。")
 }
 
-// TestIntegration_DLRace_ZombieCannotResurrectACompletedRow 是上一支的反面，也是
-// 「這個設計到底守住了什麼」的答案。
-//
-// 殭屍持有者的寫入雖然沒有租約 fence，但三支 Mark* 都帶 `status IN (RECEIVED,DEFERRED,FAILED)`。
-// 於是最嚴重的那個後果——把一列**已經開好票**的事件打回候選集合、讓它被重開一次——
-// 是被擋住的。這一項若失守，後果比上一支嚴重一個量級。
 func TestIntegration_DLRace_ZombieCannotResurrectACompletedRow(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -403,21 +350,6 @@ func TestIntegration_DLRace_ZombieCannotResurrectACompletedRow(t *testing.T) {
 	}
 }
 
-// TestIntegration_DLRace_CrashMidSideEffectIsRecoveredAndIdempotent 攻擊「持有者在
-// 副作用做到一半就消失」。
-//
-// 模擬崩潰＝claim 之後**什麼都不做**（沒有 MarkDone、沒有 UpdateAttempt——進程沒了，
-// 不會有任何 defer 跑）。此時 document 已經寫進去、inbox 列還停在 RECEIVED。
-//
-// 兩件事要同時成立才算過：
-//
-//	① 租約到期後那一列自己回到候選集合（否則就是永久旗標，那張訂單的發票永遠開不出來）
-//	② 重跑一次**不會**開出第二張發票（Prepare 的冪等由 uq_invdoc_order_identity 兜著）
-//
-// 🔴 租約到期一律用**真的時間**（短租約 ＋ Sleep），不得用「傳一個未來的 now 給
-// FetchDueByType」來模擬：RunOnce 內部用的是 time.Now()，兩者不同步 ⇒ 假的到期
-// 會讓 pod B 撈不到那一列，而測試會把「租約還沒到期」誤讀成「接手失敗」。
-// （本支第一版就是這樣寫的，紅在最後一行斷言上，而真正的原因在二十行以前。）
 func TestIntegration_DLRace_CrashMidSideEffectIsRecoveredAndIdempotent(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -479,12 +411,6 @@ func TestIntegration_DLRace_CrashMidSideEffectIsRecoveredAndIdempotent(t *testin
 	}
 }
 
-// TestIntegration_DLRace_RunningHandlerIsNotPreemptedByARealScan 用**真的**
-// DeadlineWorker 打真的 DB，驗 handlerLease 擋得住兜底掃描。
-//
-// 既有的 TestDeadlineScanCannotPreemptARunningHandler 比的是兩個 Go 常數的算術
-// （60s > 7s），它證明不了「掃描真的撈不到這一列」——那要 SQL 的候選述詞、
-// consumer 寫進 next_attempt_at 的那個值、與 worker 的 fetch 三者對得上才成立。
 func TestIntegration_DLRace_RunningHandlerIsNotPreemptedByARealScan(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -533,15 +459,6 @@ func TestIntegration_DLRace_RunningHandlerIsNotPreemptedByARealScan(t *testing.T
 	}
 }
 
-// TestIntegration_DLRace_ConsumerCanStealTheRowFromAClaimedWorker 記錄一個**真實的
-// 不對稱**：worker 會 claim，consumer 不會看 claim。
-//
-// consumer 的 markInboxProcessed 走 MarkInboxEventProcessed，述詞只有 id ＋ status，
-// 沒有租約項。所以一個跑超過 handlerLease（60s）的 handler，會在 worker 已經合法
-// claim 之後把同一列標成 PROCESSED，而 worker 這時正在跑第二份副作用。
-//
-// 這與 TestIntegration_DLRace_ZombieHolderCanResetALiveHoldersLease 是同一個根：
-// 兩條路徑對「誰持有這一列」沒有共同的判準，只有一個數字關係（handler 耗時 < 60s）。
 func TestIntegration_DLRace_ConsumerCanStealTheRowFromAClaimedWorker(t *testing.T) {
 	ctx := context.Background()
 	env := setupE2E(t)
@@ -566,12 +483,6 @@ func TestIntegration_DLRace_ConsumerCanStealTheRowFromAClaimedWorker(t *testing.
 		"擋住這件事的唯一機制是 handlerLease(60s) > handler 最壞耗時，不是任何 CAS。")
 }
 
-// strictRefundReprocessor 被呼叫到就回 error：本檔只造 ORDER_PAID 的列，
-// 走到退款軸代表 process 的分派寫反了（#3073）。
-//
-// 與 deadline_worker_test.go 的同名型別是**兩份**：那一份帶 `//go:build !integration`，
-// 在本 build 下不存在。為了一個五行的替身另開一個無 tag 的檔案不划算——
-// 重點是兩份的行為必須一致，所以連訊息也照抄。
 type strictRefundReprocessor struct{}
 
 func (strictRefundReprocessor) ReprocessFromInbox(_ context.Context, ev domain.InboxEvent) error {

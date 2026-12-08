@@ -55,7 +55,6 @@ func newIntent(t *testing.T, d *db.DB, key string) uuid.UUID {
 	return id
 }
 
-// 意圖冪等：同一個事件來源身分只能有一個意圖（A8-1b 的 worker 靠它做到「投遞兩次只有一列」）。
 func TestIntentIdempotencyKeyIsUnique(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -64,7 +63,6 @@ func TestIntentIdempotencyKeyIsUnique(t *testing.T) {
 	wantConstraint(t, err, "23505", "intents_idempotency_key_key")
 }
 
-// 投遞冪等：(意圖, 帳號, 受眾, 渠道) 只有一列；不同渠道各一列；收件匣不是投遞渠道。
 func TestDeliveryIsUniquePerIntentRecipientAndChannel(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -83,7 +81,6 @@ func TestDeliveryIsUniquePerIntentRecipientAndChannel(t *testing.T) {
 	wantConstraint(t, insert("INBOX"), "23514", "deliveries_channel_check")
 }
 
-// 收件人是 (account_id, 受眾, store_id)：BUYER 沒有 store_id，STORE 一定有。
 func TestRecipientShapeIsEnforced(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -103,7 +100,6 @@ func TestRecipientShapeIsEnforced(t *testing.T) {
 	wantConstraint(t, insert("SELLER", &store), "23514", "inbox_items_audience_check")
 }
 
-// 有聚合鍵的未讀列同一個收件人只有一列；已讀之後的新意圖另開一列。
 func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -124,7 +120,6 @@ func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 	}
 }
 
-// token 是主鍵：同一個 token 只綁一個帳號與一支 App（登入時 upsert 改綁，不是新增第二列）。
 func TestDeviceTokenIsBoundToOneAccount(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -133,8 +128,6 @@ func TestDeviceTokenIsBoundToOneAccount(t *testing.T) {
 	wantConstraint(t, exec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t2', 7, 'WEB', $1)`, epoch), "23514", "device_tokens_app_check")
 }
 
-// 意圖先被清除（依 created_at 掃）時，收件匣列留著：它的保留期從 updated_at（最後一次合併）起算，不隨來源意圖消失；只有連結跟著刪。
-// 收件匣列先被清除時，連結跟著刪。
 func TestIntentLinksFollowEitherSideButNeverDeleteTheInboxItem(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -164,7 +157,6 @@ func TestIntentLinksFollowEitherSideButNeverDeleteTheInboxItem(t *testing.T) {
 	}
 }
 
-// 同一個帳號先後擁有兩間店（舊店已關閉）時，兩間店是兩個收件人：未讀聚合列與投遞列都不互相合併、不互相擋。
 func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
@@ -199,8 +191,6 @@ func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 	wantConstraint(t, insertDelivery("BUYER", nil), "23505", "deliveries_recipient_channel_key")
 }
 
-// BUYER 列的 store_id 是 NULL：未讀聚合的唯一鍵用 NULLS NOT DISTINCT，NULL 不會讓同一個買家有兩列未讀的同聚合鍵。
-// （TestUnreadAggregationKeyIsUniquePerRecipient 已涵蓋；這裡確認買家與店家身分的同帳號互不相擋。）
 func TestBuyerAndStoreIdentitiesOfOneAccountDoNotCollide(t *testing.T) {
 	t.Parallel()
 	d := setup(t)

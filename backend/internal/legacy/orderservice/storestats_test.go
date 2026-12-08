@@ -96,7 +96,6 @@ func TestStoreOrderStatsRejectsBadInput(t *testing.T) {
 	}
 }
 
-// 舊服務游標不前進時，不會無限翻頁：重複的店先擋下。
 func TestStoreOrderStatsStuckCursorTerminates(t *testing.T) {
 	f := &fakeStats{pages: []*orderpb.ListStoreOrderStatsResponse{
 		{Stats: []*orderpb.StoreOrderStats{stat("1", 1, 1, 0)}, NextAfterStoreId: "1"},

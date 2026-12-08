@@ -1,4 +1,3 @@
-// Package delegation 是 delegation 模組的公開 API。
 package delegation
 
 import (
@@ -34,19 +33,16 @@ func Migrations() fs.FS {
 	return sub
 }
 
-// Seller 是模組讀店家狀態需要的 seller 公開 API；*seller.Module 滿足它。
 type Seller interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-// Social 是模組取消排程需要的 social 公開 API；*social.Module 滿足它。
 type Social interface {
 	CancelScheduledBy(ctx context.Context, kind social.ScheduleKind, refs []string, reason social.CancelReason) ([]uuid.UUID, error)
 	CancelDelegatedSchedulesOfStore(ctx context.Context, storeID int64, reason social.CancelReason) ([]uuid.UUID, error)
 	PendingSchedulerRefs(ctx context.Context, kind social.ScheduleKind) ([]string, error)
 }
 
-// Deps 是模組需要的外部依賴，全部在組裝點提供。Social 必填（撤銷授權與資格時取消排程）；Seller 必填：seller 在同一個行程，每個子命令都組得出它，沒有「沒有 seller」的組態。
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -160,7 +156,6 @@ func New(d Deps) *Module {
 
 type AuditAction = model.AuditAction
 
-// AuditActions 回傳全部登錄的稽核動作（依字串排序）；給需要涵蓋每個動作的消費者（通知文案）逐一檢查。
 func AuditActions() []AuditAction { return model.AuditActions() }
 
 type AdminEligibilityChange = model.AdminEligibilityChange
@@ -333,22 +328,16 @@ const DenialStoreNotDelegable = model.DenialStoreNotDelegable
 const DenialStoreNotOperable = model.DenialStoreNotOperable
 const DenialStoreClosed = model.DenialStoreClosed
 
-// DenialBizCodes 是每一種拒絕的舊業務碼（只服務舊 gateway 的轉接層，過渡邊界）；回傳副本。稽核列存的是 DenialCodes 的代碼。
 func DenialBizCodes() map[DelegationDenial]int32 { return model.DenialBizCodes() }
 
-// DenialCodes 是每一種拒絕寫進稽核列 failure_reason 的代碼；回傳副本。
 func DenialCodes() map[DelegationDenial]string { return model.DenialCodes() }
 
-// DenialOfCode 由 failure_reason 的代碼找回拒絕；不是拒絕的代碼回 false。
 func DenialOfCode(code string) (DelegationDenial, bool) { return model.DenialOfCode(code) }
 
-// OperationReasonMaxRunes 是操作原因的上限；LegalOperationReason 是操作原因的唯一規則（去除首尾空白後 1 到上限字、不含控制字元），傳輸層與稽核寫入共用。
 const OperationReasonMaxRunes = model.OperationReasonMaxRunes
 
-// LegalOperationReason 回傳去除首尾空白後的操作原因，與它是否合法。
 func LegalOperationReason(raw string) (string, bool) { return model.LegalOperationReason(raw) }
 
-// FailureReasonInternal 是沒有原因的失敗寫進 failure_reason 的值。
 const FailureReasonInternal = model.FailureReasonInternal
 
 func DelegationDenialOf(err error) (*DelegationError, bool) { return model.DelegationDenialOf(err) }
@@ -401,7 +390,6 @@ func (m *Module) ResolveDelegation(ctx context.Context, credential string, activ
 	return m.session.ResolveDelegation(ctx, credential, activity)
 }
 
-// TouchDelegation 在代行請求成功之後順延該 session 的閒置逾時；被拒絕或失敗的請求不呼叫它。
 func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
 	return m.session.TouchDelegation(ctx, sessionID)
 }
@@ -434,34 +422,26 @@ func (m *Module) ConfirmDelegationAudits(ctx context.Context, items []AuditConfi
 	return m.audit.ConfirmDelegationAudits(ctx, items)
 }
 
-// SetAdminEligibility 開通或撤回管理員的代行資格。
 func (m *Module) SetAdminEligibility(ctx context.Context, in AdminEligibilityChange) error {
 	return m.session.SetAdminEligibility(ctx, in)
 }
 
-// OnAdminRoleRevoked 訂閱 identity 的 AdminRoleRevoked：在撤銷角色的同一個 transaction 內撤銷該管理員進行中的代行
-// （原因 RevokeReasonAdminRoleRevoked）。組裝點以 events.Subscribe 訂閱。
 func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRevoked) error {
 	return m.session.OnAdminRoleRevoked(ctx, e)
 }
 
-// EndDelegationsOfAdmin 結束管理員進行中的代行（憑證立刻失效，不寫 REVOKED，發起的排程不取消）；後台登出時呼叫。
 func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error {
 	return m.session.EndDelegationsOfAdmin(ctx, adminID)
 }
 
-// OnStoreSuspended 訂閱 seller 的 StoreSuspended：在停權生效的同一個 transaction 內，先取消該店待發布的代行排程、再結束進行中的代行 session
-// （第五個授權失效的觸發點；結束同後台登出：憑證立刻失效，不寫 REVOKED）。組裝點以 events.Subscribe 訂閱。
 func (m *Module) OnStoreSuspended(ctx context.Context, e seller.StoreSuspended) error {
 	return m.storeNotDelegable(ctx, e.StoreID)
 }
 
-// OnStoreClosed 訂閱 seller 的 StoreClosed：與 OnStoreSuspended 相同，在關店的同一個 transaction 內處理。組裝點以 events.Subscribe 訂閱。
 func (m *Module) OnStoreClosed(ctx context.Context, e seller.StoreClosed) error {
 	return m.storeNotDelegable(ctx, e.StoreID)
 }
 
-// OnStorePendingDeletion 訂閱 seller 的 StorePendingDeletion：店家等待刪除不可代行，與 OnStoreSuspended 相同。組裝點以 events.Subscribe 訂閱。
 func (m *Module) OnStorePendingDeletion(ctx context.Context, e seller.StorePendingDeletion) error {
 	return m.storeNotDelegable(ctx, e.StoreID)
 }
@@ -473,8 +453,6 @@ func (m *Module) storeNotDelegable(ctx context.Context, storeID int64) error {
 	return m.session.EndDelegationsOfStore(ctx, storeID)
 }
 
-// OnPostPublished 訂閱 social 的 PostPublished：事件帶代行者（PublishPost 由代行呼叫）時，依事件種類寫 POST_PUBLISH 的 SUCCEEDED 稽核（同 recordPostWrite）；否則，代行發起的排程到點發布時，在發布的同一個 transaction 內寫一列 SUCCEEDED 的稽核（單段，冪等鍵
-// schedule:<排程 ID>，重送不寫第二列）。其他來源的發布（直接發布、店主自己的排程）不屬於代行，略過。組裝點以 events.SubscribeNamed 與 delegatedactor.AuditHandler 訂閱。
 func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) error {
 	if e.Actor != nil {
 		return m.recordPostWriteBy(ctx, postPublishWrite, e.Actor, e.PostID, e.StoreID, e.Preview, e.Version)
@@ -493,9 +471,6 @@ func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) er
 
 type scheduleAuthorizer struct{ session *session.Module }
 
-// AuthorizeScheduledPublish 在 social 的排程 job 內（貼文列已被鎖）重驗代行發起的排程：session 沒被撤銷、session 的店家就是排程的店家，加上開始代行用的
-// 同一個授權述詞（資格、角色權限、店家可代行、授權有效且含 posts.publish）。全部是不鎖的讀取（鎖 identity 或 delegation 的列會倒退鎖順序）。
-// 拒絕回 social.ErrScheduleDenied（job 取消排程為授權失效、不重試），讀取失敗原樣回傳（job 重試）。
 func (a scheduleAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p social.ScheduledPublish) error {
 	sessionID, err := strconv.ParseInt(p.By.Ref, 10, 64)
 	if err != nil {
@@ -511,8 +486,6 @@ func (a scheduleAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p soc
 	return nil
 }
 
-// NewScheduleAuthorizer 建立 DELEGATION 排程的授權實作。它不需要 Deps.Social，所以組裝點先建它、再建 social、最後建 delegation 模組
-// （social 要它，delegation 要 social）。
 func NewScheduleAuthorizer(d Deps) social.ScheduleAuthorizer {
 	if d.Seller == nil {
 		panic("delegation: missing dependency Seller")

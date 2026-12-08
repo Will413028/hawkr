@@ -50,14 +50,6 @@ type govRunner interface {
 
 type governanceWorker struct{ uc govRunner }
 
-// RunDaily 是 pkg/outbox.NewDailyScheduler 要的 func(ctx) 形狀。
-//
-// 錯誤在這裡吞掉並不是疏忽：DailyScheduler 的簽章不收 error，而 usecase 內部
-// 每一個失敗都已經各自 log 過（expire 與 count 互不阻擋）。
 func (w *governanceWorker) RunDaily(ctx context.Context) { _ = w.uc.RunOnce(ctx) }
 
-// RunOnce 讓啟動補跑拿得到錯誤（RunDaily 的簽章不收 error，那是 DailyScheduler 的要求）。
-//
-// 兩者不能合併：排程器那條路徑吞掉 error 是刻意的（usecase 內部每個失敗都各自 log 過，
-// 而 tick 沒有地方回報），但補跑要**依錯誤決定要不要重試**。
 func (w *governanceWorker) RunOnce(ctx context.Context) error { return w.uc.RunOnce(ctx) }

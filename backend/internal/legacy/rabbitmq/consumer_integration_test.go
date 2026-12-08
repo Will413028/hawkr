@@ -90,8 +90,6 @@ func (r *recorder) counts() (handled, failures int) {
 	return len(r.handled), r.failures
 }
 
-// Run 在 ctx 取消後：處理中的訊息照樣處理完並 ack、返回時沒有 handler 還在執行、沒處理的訊息都留在 queue，且在有限
-// 時間內返回。
 func TestRunDrainsInFlightAndReturnsAfterCancel(t *testing.T) {
 	url := startBroker(t)
 	pub, err := New(url)
@@ -190,7 +188,6 @@ func TestRunDrainsInFlightAndReturnsAfterCancel(t *testing.T) {
 	}
 }
 
-// 處理中的 handler 不結束時，關機滿 drain 才取消它的 context，runOnce 隨後返回；關機前 handler 的 context 不會被取消。
 func TestRunOnceCancelsHandlerAfterDrain(t *testing.T) {
 	url := startBroker(t)
 	pub, err := New(url)

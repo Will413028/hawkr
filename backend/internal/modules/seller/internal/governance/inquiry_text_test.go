@@ -8,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 詢問不存在的句子來自共用目錄的 common.error.NOT_FOUND：key 不見了或句子是空的，這個測試失敗，而不是執行期回出空白訊息。
 func TestInquiryNotFoundTextIsInTheCatalog(t *testing.T) {
 	want, ok := uitext.For(uitext.ZhTW).CommonError("NOT_FOUND")
 	if !ok || want.Text == "" || want.Locale != uitext.ZhTW {

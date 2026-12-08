@@ -25,19 +25,6 @@ import { useNotificationUnread } from "../notifications/unread-context";
 import { type QueryIdentity, queryKeys } from "../query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/**
- * Notification list hook (workspace-role scoped).
- *
- * Page-token-paginated list (`ListInboxItems`) with an explicit load-more
- * action + optimistic mark-as-read / delete. Scrolling alone never requests
- * another page. Title, body and deep link are composed by the server; the
- * client renders them as given. Mutate paths also sync the shared
- * `NotificationUnreadProvider` so the navbar bell reflects changes
- * instantly; the stream's inbox signal refetches the active list.
- *
- * The route role picks the inbox audience and scopes cache keys.
- */
-
 interface UseNotificationListOptions {
 	pageSize?: number;
 	category?: NotificationCategory;

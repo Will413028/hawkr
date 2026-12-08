@@ -31,11 +31,6 @@ export interface SellerNavbarResource {
 	load: () => Promise<SellerNavbarModule>;
 }
 
-/**
- * Shares the seller-only navigation module across the workspace header and the
- * brief seller account rail shown before SellerWorkspaceLock redirects. Failed
- * chunk requests are evicted so the visible retry can make a fresh request.
- */
 export function createSellerNavbarResource(
 	importer: () => Promise<Partial<SellerNavbarModule>>,
 ): SellerNavbarResource {

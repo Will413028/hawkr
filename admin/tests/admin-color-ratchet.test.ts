@@ -3,21 +3,6 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
-/**
- * 色值棘輪（ratchet）：樣式檔裡不得出現 baseline 以外的新色值。
- *
- * 為什麼需要它：`DESIGN.md:327-328` 已經明文禁止「從頁面 raw hex 建立新 palette」，
- * 但那條規則**沒有任何機械偵測**——它只能靠人在 review 時肉眼比對，而新增一個
- * 「看起來很像既有色」的 hex 恰好是最不容易被看出來的一種改動。
- *
- * 這支測試就是那個偵測。它不要求把既有的 179 個色值一次清乾淨（那是另一件事），
- * 只保證**存量不再增加**：要加新色值，就必須先在 baseline 裡登記，而登記這個動作
- * 本身會出現在 diff 裡、需要說明理由。
- *
- * ⚠️ 加進 baseline 前先問一次：這個顏色是不是已經有 token 或既有值可以用？
- * 實例（#2444 當下）：新面板寫了 `background: #e4f0e6`，而 `--admin-success-soft`
- * 是 `#e7f3e9`、同一個檔案裡已經有三處在用它——那是一個造出來的近似色，不是新需求。
- */
 const STYLE_ROOTS = ["src/styles", "src/app/globals.css"];
 const BASELINE = "tests/fixtures/admin-color-baseline.json";
 const HEX = /#[0-9a-fA-F]{3,8}\b/gu;

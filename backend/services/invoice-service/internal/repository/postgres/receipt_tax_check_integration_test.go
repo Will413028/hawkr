@@ -1,17 +1,5 @@
 //go:build integration
 
-// RECEIPT 的稅額護欄（#3073 收尾）。
-//
-// 🔴 這條 CHECK 在 2026-09-03 之前**不存在**：`chk_invdoc_b2c` 管 B2C 的
-// `tax_amount = 0`，而 RECEIPT 走的是 `BuildHeader` 的同一個 else 分支、落一樣的 0，
-// 卻**只有應用層守著**。40 條 `chk_invdoc*` 裡沒有一條管 RECEIPT + tax。
-//
-// 少了它的後果不是「資料不漂亮」：收據 PDF 的欄位表直接印 document 上的數字，
-// 而任何繞過 `BuildHeader` 的寫入路徑（維運 SQL、日後新增的 usecase）都能在一張
-// **免用統一發票**的收據上寫出一個營業稅額 —— 那是對外的不實記載。
-//
-// 本檔就是 §2.1.2 要求的那件事：加完 gate 要**弄壞它守的東西、看它真的擋下來**，
-// 而不是「設定檔裡有這個條目」。
 package postgres
 
 import (
@@ -23,12 +11,6 @@ import (
 
 func timeNowPlus2Days() time.Time { return time.Now().Add(48 * time.Hour) }
 
-// TestReceiptTaxMustBeZero 驗 chk_invdoc_receipt_tax 真的擋得住。
-//
-// 三個案例缺一不可：
-//   - RECEIPT + tax=0  ⇒ 通過（否則這條 CHECK 把正常路徑也擋了）
-//   - RECEIPT + tax≠0  ⇒ 23514（這是它存在的理由）
-//   - B2B    + tax≠0   ⇒ 通過（證明它只管 RECEIPT，沒有誤傷 B2B 的拆稅）
 func TestReceiptTaxMustBeZero(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

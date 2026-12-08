@@ -12,17 +12,6 @@ import (
 	"testing"
 )
 
-// 每一個真的被傳進 CreateProxy 的 service name，都必須是
-// proxy/reverse_proxy.go 的 `services` map 的 key。
-//
-// **為什麼需要這一支**：2026-08-29 的獨立驗收實測——把 `proxy/reverse_proxy.go` 的
-// `services` map 拿掉 `"invoice"` 那一整列，`go build` 過、gateway 全部 16 個 package
-// 的 `go test` 零 FAIL。而 `CreateProxy` 查不到 service name 時回的是一個**永遠**
-// `response.NotFound` 的 handler ⇒ 該服務的全部反代路由靜默退化成 404。
-//
-// 58 §12.2.5 第 33 列與 §6.1.4 都預言了這個症狀（「下載按鈕點了說找不到」）並標成
-// 「①② 漏了**不會編譯錯**」，但在此之前沒有任何東西會轉紅——`proxy_failure_status_test.go`
-// 掃的是 `routes_invoice.go` 的 `CreateProxy` **呼叫點**，不碰 map 本身。
 func TestProxiedServiceNamesExistInServicesMap(t *testing.T) {
 	called := scanProxiedServiceNames(t)
 	mapKeys := parseProxyServicesMapKeys(t)

@@ -16,16 +16,13 @@ import (
 
 const watchPage = 200
 
-// Watcher 回放並跟隨一個 run 的事件。
 type Watcher struct {
 	DB  *db.DB
 	Hub *Hub
-	// Window 是一條串流的最長時間，到了就正常結束，client 以最後的 cursor 接續。
+
 	Window time.Duration
 }
 
-// Watch 從 cursor 之後依序送出事件，直到送出結尾事件、Window 到期或 ctx 結束。cursor 早於保留範圍回
-// REPLAY_CURSOR_EXPIRED，超前於最新事件回 REPLAY_CURSOR_AHEAD（皆 FAILED_PRECONDITION）。
 func (w Watcher) Watch(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(Event) error) error {
 	after, err := parseCursor(cursor)
 	if err != nil {

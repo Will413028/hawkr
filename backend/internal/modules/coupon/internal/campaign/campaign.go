@@ -1,5 +1,3 @@
-// Package campaign 是活動的寫入路徑：建立（admin 平台活動、賣家活動）、發布、提前結束（D5）與賣家配額（D6）。
-// 所有寫入都在呼叫方的 transaction 內（ctx 沒有 transaction 時自己開一個）。
 package campaign
 
 import (
@@ -17,30 +15,26 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Deps 是活動寫入路徑的依賴。
 type Deps struct {
 	DB    *db.DB
 	NewID func() uuid.UUID
 	Now   func() time.Time
 }
 
-// Service 是活動寫入路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立活動寫入路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// CreateInput 是建立活動的輸入。
 type CreateInput struct {
 	model.CampaignSpec
 	TargetType model.TargetType
 	StoreID    int64
-	// TotalLimit 是總發行量；0 是無上限（有上限時至少 1）。
+
 	TotalLimit int32
 	Issuer     model.Issuer
-	// TargetBuyers 是 DESIGNATED 的資格名單；賣家的 DESIGNATED 活動不得為空。
+
 	TargetBuyers []int64
 }
 
@@ -89,8 +83,6 @@ func validateCreateInput(ctx context.Context, in CreateInput) (string, []int64, 
 	return title, buyers, seller, nil
 }
 
-// Create 建立活動。賣家（Issuer.StoreID）建立的活動直接 ACTIVE，並在鎖住配額列之後檢查同時進行的活動數（BD15）；
-// admin 建立的是 DRAFT，經 Publish 才生效。COMPENSATION 只由 voucher.IssueCompensation 建立。
 func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, error) {
 	title, buyers, seller, err := validateCreateInput(ctx, in)
 	if err != nil {
@@ -174,7 +166,6 @@ func (s *Service) checkQuota(ctx context.Context, q *store.Queries, storeID int6
 	return nil
 }
 
-// SetQuota 設定店家同時進行的活動數上限（admin，D6）。
 func (s *Service) SetQuota(ctx context.Context, storeID int64, maxCount int32) error {
 	if storeID <= 0 {
 		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
@@ -187,10 +178,8 @@ func (s *Service) SetQuota(ctx context.Context, storeID int64, maxCount int32) e
 	})
 }
 
-// Publish 把 DRAFT 的活動發布成 ACTIVE。
 func (s *Service) Publish(ctx context.Context, id uuid.UUID) error { return s.publish(ctx, id, false) }
 
-// PublishPlatform 只發布平台發的非補償活動（後台路徑）；店家發的與補償活動回 NotFound，不洩漏存在與否。
 func (s *Service) PublishPlatform(ctx context.Context, id uuid.UUID) error {
 	return s.publish(ctx, id, true)
 }
@@ -232,27 +221,21 @@ func (s *Service) publish(ctx context.Context, id uuid.UUID, platformOnly bool) 
 	})
 }
 
-// EndInput 是提前結束活動的輸入。
 type EndInput struct {
 	CampaignID uuid.UUID
-	// StoreID 不為 0 時只能結束這家店發的活動（賣家路徑）；別人的活動回 NotFound，不洩漏存在與否。
+
 	StoreID int64
-	// AdminID、StoreID 與 Reason 進稽核紀錄（StoreID 同時是賣家路徑的範圍限制）。
+
 	AdminID int64
 	Reason  string
-	// PlatformOnly 為 true 時只能結束平台發的非補償活動（後台路徑）；店家發的與補償活動回 NotFound。
+
 	PlatformOnly bool
 }
 
-// EndResult 是提前結束的結果。
 type EndResult struct {
-	// Voided 是這次作廢的 AVAILABLE 券數；重送（活動已結束）回 0。
 	Voided int64
 }
 
-// End 提前結束活動（D5）：擋新的領取與鎖定、作廢 AVAILABLE 的券，LOCKED 的券照常核銷或釋放（BD8）。
-// 店家（StoreID）只能結束自己發的非補償活動：補償活動是系統替買家建立的，其他情形一律 NotFound（防枚舉）。
-// 先鎖活動列：與領券、發券排隊，結束之後進來的都看到 ENDED。已結束的活動重送是成功（Voided = 0）。
 func (s *Service) End(ctx context.Context, in EndInput) (EndResult, error) {
 	reason, err := model.NormalizeReason(ctx, in.Reason)
 	if err != nil {

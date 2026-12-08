@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// 在線狀態不提供最後上線時間：型別裡沒有任何時間欄位，欄位不存在比留空更不會被誤用。
 func TestPresenceStateHasNoTimeField(t *testing.T) {
 	t.Parallel()
 	rt := reflect.TypeFor[PresenceState]()

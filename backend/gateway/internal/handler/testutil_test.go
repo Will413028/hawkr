@@ -194,8 +194,6 @@ func (m *mockSellerServiceClient) GetCurrentStoreID(ctx context.Context, in *sel
 	return nil, grpcstatus.Error(grpccodes.Unimplemented, "GetCurrentStoreIDFn not wired in test")
 }
 
-// MatchCertificateHolder 供 19 號 §8.5.1 的業者名稱歸屬比對。Gateway 自己不呼叫它
-// （product-service 才是消費者），mock 只是為了滿足 SellerServiceClient 介面。
 func (m *mockSellerServiceClient) MatchCertificateHolder(ctx context.Context, in *sellerpb.MatchCertificateHolderRequest, opts ...grpc.CallOption) (*sellerpb.MatchCertificateHolderResponse, error) {
 	if m.MatchCertificateHolderFn != nil {
 		return m.MatchCertificateHolderFn(ctx, in, opts...)
@@ -203,7 +201,6 @@ func (m *mockSellerServiceClient) MatchCertificateHolder(ctx context.Context, in
 	return nil, grpcstatus.Error(grpccodes.Unimplemented, "MatchCertificateHolderFn not wired in test")
 }
 
-// SearchSellerProspects Gateway 自己不呼叫，mock 只是為了滿足介面。
 func (m *mockSellerServiceClient) SearchSellerProspects(ctx context.Context, in *sellerpb.SearchSellerProspectsRequest, opts ...grpc.CallOption) (*sellerpb.SearchSellerProspectsResponse, error) {
 	if m.SearchSellerProspectsFn != nil {
 		return m.SearchSellerProspectsFn(ctx, in, opts...)
@@ -274,18 +271,10 @@ func (m *mockBuyerServiceClient) BatchCheckRestockSubscriptions(ctx context.Cont
 	return &buyerpb.BatchCheckRestockSubscriptionsResponse{Code: 0, Subscribed: map[string]bool{}}, nil
 }
 
-// ListBuyerIDsByAccount is an internal-only RPC (im-service PII-purge
-// consumer, D8); the gateway never calls it, so this is a plain interface
-// stub — no XxxFn field, matching the other never-called-from-gateway stubs
-// above (BatchCheckRestockSubscriptions etc.).
 func (m *mockBuyerServiceClient) ListBuyerIDsByAccount(_ context.Context, _ *buyerpb.ListBuyerIDsByAccountRequest, _ ...grpc.CallOption) (*buyerpb.ListBuyerIDsByAccountResponse, error) {
 	return &buyerpb.ListBuyerIDsByAccountResponse{Code: 0}, nil
 }
 
-// ResolvePrincipals is an internal-only cross-service RPC (im-service
-// self-message guard, ② buyer re-key W2/W3); the gateway never calls it, so
-// this is a plain interface stub — no XxxFn field, same pattern as
-// ListBuyerIDsByAccount above.
 func (m *mockBuyerServiceClient) ResolvePrincipals(_ context.Context, _ *buyerpb.ResolvePrincipalsRequest, _ ...grpc.CallOption) (*buyerpb.ResolvePrincipalsResponse, error) {
 	return &buyerpb.ResolvePrincipalsResponse{Code: 0}, nil
 }

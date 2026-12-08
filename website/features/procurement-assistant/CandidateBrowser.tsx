@@ -22,16 +22,6 @@ import {
 	sellerSelectionState,
 } from "./candidate-grouping";
 
-/**
- * `matchedFacts[].key` 逐列對應的圖示。
- *
- * key 的值域是後端的 `model.SlotKey`（`backend/internal/modules/procurement/
- * internal/model`），`MatchFactFor` 只會用這些值。整欄共用同一個勾不帶任何資訊——
- * 逐列給字形，買家掃一眼就知道命中的是品項、價格還是配送。
- *
- * ⚠️ 值域外的 key 退回勾，不猜也不隱藏：後端日後擴充 slot 時，多出來的那一列仍要
- * 列得出來（B2 的 evidence contract 升格就會加 key）。
- */
 const FACT_GLYPH_BY_SLOT: Record<string, AppIconName> = {
 	item: "leaf",
 	item_resolution: "leaf",
@@ -48,8 +38,6 @@ function factGlyph(key: string): AppIconName {
 	return FACT_GLYPH_BY_SLOT[key] ?? "check";
 }
 
-/** 候選列的身分區塊：圖示＋名稱。兩種列（單一候選／收斂後的商家）共用同一份，
- * 只有圖示來源不同——商家有 logo 就用 logo，其餘一律用店面圖示。 */
 function CandidateIdentity({
 	name,
 	logoUrl,
@@ -78,14 +66,6 @@ function CandidateIdentity({
 }
 
 interface CandidateBrowserProps {
-	/**
-	 * 直接用 ProcurementCandidateSearch，不再手寫一份結構相同的 inline 型別。
-	 *
-	 * 原本這裡寫的是 `status: string`，於是下面兩處 `candidateSet.status === "..."`
-	 * 的字面值比較在 tsc 眼中永遠合法——run 狀態值域改名時，這兩處是全 repo 最容易漏、
-	 * 且漏了完全沒有訊號的地方（`string === "PARTIAL"` 不是型別錯誤，只是恆為 false）。
-	 * 呼叫端本來傳的就是完整的 ProcurementCandidateSearch，這個寬型別沒有換到任何東西。
-	 */
 	candidateSet: ProcurementCandidateSearch;
 	candidatesStale: boolean;
 	pendingSelectionCandidateIds: ReadonlySet<string>;
@@ -93,7 +73,7 @@ interface CandidateBrowserProps {
 	onOpenCandidate: (candidate: ProcurementCandidate) => void;
 	onRetrySearch: () => void;
 	onStartRfqDraft: (candidates: ProcurementCandidate[]) => void;
-	/** 價格試算 capability 尚未開啟時，不顯示會進入 RFQ 草稿的新 CTA。 */
+
 	rfqDraftEnabled: boolean;
 	headingRef?: React.Ref<HTMLHeadingElement>;
 }
@@ -224,20 +204,6 @@ function CandidateRow({
 	);
 }
 
-/**
- * 一家商家一列。
- *
- * 候選的單位是**收件人**不是品項：買家在這一步要決定的是「找哪幾家問」，所以同一家
- * 商家底下的多個符合商品收斂成一列，只顯示筆數，不列出商品。詳細理由見
- * `candidate-grouping.ts` 的檔頭。
- *
- * 勾選這一列＝勾選它底下的全部候選（詢價單一家只需要問一次）。部分勾選以
- * `indeterminate` 表達，不用第三個圖示——那是 checkbox 本來就有的語意。
- *
- * 刻意不用 `SellerBusinessCard`：那個元件吃 `SellerShareCardData`（10 個欄位，含封面／
- * 描述／分享文案），候選 DTO 只帶得出其中 3 個，硬接會逼出一輪額外請求，而這個工作台
- * 要的只是「這是哪一家」。完整名片留在商家頁。
- */
 function SellerRow({
 	group,
 	disabled,

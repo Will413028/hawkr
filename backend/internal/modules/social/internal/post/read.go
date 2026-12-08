@@ -58,7 +58,6 @@ func (s *Service) withTags(ctx context.Context, rows []postRow) ([]model.Post, e
 	return out, nil
 }
 
-// Own 讀店家自己的貼文（任何狀態，不含刪除）；別家的貼文與不存在一樣回 NotFound。
 func (s *Service) Own(ctx context.Context, storeID int64, id uuid.UUID) (model.Post, error) {
 	row, err := s.q(ctx).GetPost(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.SocialPost.StoreID != storeID {
@@ -129,7 +128,6 @@ func (s *Service) markTakedowns(ctx context.Context, posts []model.Post) error {
 
 func viewerOf(c model.Caller) visibility.Viewer { return visibility.Viewer{BuyerID: c.BuyerID} }
 
-// Public 讀觀看者可讀的貼文（已發布、沒有刪除、店家可曝光、觀看者沒有封鎖這家店）；其他一律 NotFound（SD1）。讀取不計瀏覽數（RecordView 另外呼叫）。
 func (s *Service) Public(ctx context.Context, c model.Caller, id uuid.UUID) (model.Post, error) {
 	row, err := reads.One[reads.PostRow](ctx, s.d.DB.Conn(ctx), reads.GetPublicPost(id, s.d.Now().UTC(), viewerOf(c)))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -146,7 +144,6 @@ func (s *Service) Public(ctx context.Context, c model.Caller, id uuid.UUID) (mod
 	return posts[0], nil
 }
 
-// PublicIDs 回 ids 之中匿名觀看者讀得到的貼文 ID（規則同 Public，一次查多篇）；不存在或讀不到的不在結果裡。
 func (s *Service) PublicIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if len(ids) == 0 {
 		return map[uuid.UUID]bool{}, nil
@@ -183,7 +180,6 @@ func (s *Service) feedPage(ctx context.Context, rows []postRow, size int32, more
 	return out, nil
 }
 
-// ListFeed 是動態牆：公開貼文，最新發布的在前（keyset，不回總數）。
 func (s *Service) ListFeed(ctx context.Context, c model.Caller, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -202,7 +198,6 @@ func (s *Service) ListFeed(ctx context.Context, c model.Caller, after *model.Pos
 	return s.feedPage(ctx, pr, size, more)
 }
 
-// ListStore 是店家頁：該店公開的貼文。
 func (s *Service) ListStore(ctx context.Context, c model.Caller, storeID int64, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -221,7 +216,6 @@ func (s *Service) ListStore(ctx context.Context, c model.Caller, storeID int64, 
 	return s.feedPage(ctx, pr, size, more)
 }
 
-// ListByHashtag 列出某個標籤的公開貼文。標籤正規化後是空的回空頁（不是錯誤）；字元集無效回 InvalidInput。
 func (s *Service) ListByHashtag(ctx context.Context, c model.Caller, tag string, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -247,7 +241,6 @@ func (s *Service) ListByHashtag(ctx context.Context, c model.Caller, tag string,
 	return s.feedPage(ctx, pr, size, more)
 }
 
-// ListOwn 是店主自己的貼文（含草稿與下架）。status 為空字串不篩選，否則要是 PostStatus 的值。
 func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostStatus, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -289,7 +282,6 @@ func (s *Service) createdPage(ctx context.Context, rows []postRow, more bool) (m
 	return out, nil
 }
 
-// ListAdmin 是後台看的貼文（不含草稿與刪除，每篇帶 TakedownMeasureID）：最新建立的在前；f.TakenDown 為真只列被內容下架的。
 func (s *Service) ListAdmin(ctx context.Context, f model.AdminPostFilter, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -308,7 +300,6 @@ func (s *Service) ListAdmin(ctx context.Context, f model.AdminPostFilter, after 
 	return s.createdPage(ctx, pr, more)
 }
 
-// Top 是「本週主題」：最近發布的 30 篇公開貼文中瀏覽數最高的 n 篇（n 最多 30；同分以發布時間、ID 排），不分頁。
 func (s *Service) Top(ctx context.Context, c model.Caller, n int32) ([]model.Post, error) {
 	if n < 0 {
 		return nil, errNegative(ctx)
@@ -330,7 +321,6 @@ func (s *Service) Top(ctx context.Context, c model.Caller, n int32) ([]model.Pos
 	return posts, nil
 }
 
-// SuggestHashtags 是標籤的建議（全域彙總，計數不依觀看者與封鎖）：公開貼文上名稱符合的標籤與貼文數（limit 預設 10、上限 20）。contains 為真是「包含」搜尋，否則是前綴。
 func (s *Service) SuggestHashtags(ctx context.Context, q string, contains bool, limit int32) ([]model.HashtagCount, error) {
 	pattern, ok, err := hashtag.SearchPattern(uitext.LocaleFrom(ctx), q, contains)
 	if err != nil || !ok {
@@ -351,8 +341,6 @@ func (s *Service) SuggestHashtags(ctx context.Context, q string, contains bool, 
 	return out, nil
 }
 
-// TrendingHashtags 是熱門標籤（全域彙總，計數不依觀看者與封鎖）：發布時間在 [from, to) 內的公開貼文上各標籤的貼文數（limit 預設 20、上限 50）。窗口最長
-// model.MaxTrendingWindow（30 天），超過是 InvalidInput。
 func (s *Service) TrendingHashtags(ctx context.Context, from, to time.Time, limit int32) ([]model.HashtagCount, error) {
 	if !from.Before(to) {
 		return nil, errBadWindow(ctx)

@@ -4,9 +4,8 @@ import * as React from "react";
 import type { PublicStoreView } from "@/lib/seller/public-store";
 
 interface PreviewStoreValue {
-	/** `GetMyStore` 整理成的店面頂部資料；`storeId` 是其餘讀取的參照鍵。 */
 	view: PublicStoreView;
-	/** 店家此刻能不能公開曝光（`PUBLIC_LISTING` 啟用）。 */
+
 	canBePublic: boolean;
 }
 
@@ -20,10 +19,6 @@ export function usePreviewStore(): PreviewStoreValue {
 	return value;
 }
 
-/**
- * 只讀公開來源的分頁（評價、迴響）的閘門：店家不能公開時只顯示說明，children 不會掛載，
- * 所以它的公開讀取一個都不會發出。
- */
 export function PreviewPublicOnly({
 	unavailable,
 	children,

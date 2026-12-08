@@ -1,29 +1,3 @@
-// Package testdb 提供 integration 測試用的 Postgres。
-//
-// 一次 go test 只起一個 container，所有套件共用；每組 schema（模組 migration、River 的表）
-// 只建一次，做成 template database；每支測試以 CREATE DATABASE … TEMPLATE 拿到自己的
-// 一份（幾十毫秒），測試之間不會互相看到資料，可以 t.Parallel()。
-//
-// 用法：
-//
-//	var pg *testdb.Server
-//	func TestMain(m *testing.M) { testdb.Main(m, &pg) }
-//	func setup(t *testing.T) *db.DB {
-//		return pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}))
-//	}
-//
-// 不給 Step 時拿到空的 database（測 migration 本身的測試用）。
-//
-// template 的名稱是各 Step 內容（模組名、migration 目錄每個檔案的內容、River 的版本）的
-// hash：migration 一改就是另一個 template，不會拿到舊的。template 設成不接受連線，只能拿來複製。
-//
-// 共用 container：container 名稱取自 testcontainers 的 session ID（go test 這個父行程的
-// PID 與啟動時間），同一次 go test 的各套件行程找到同一個 container；最後一個行程結束後由
-// Ryuk 刪除。Ryuk 被停用（TESTCONTAINERS_RYUK_DISABLED）時沒有人能在最後收掉共用的
-// container，改成每個行程自己起、自己關。
-//
-// CI 的 integration 步驟把 TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT 設成 15m：-race 編譯大型
-// package 時行程之間可能空窗超過 Ryuk 預設的 10 秒，Ryuk 會提早刪掉共用的 container。
 package testdb
 
 import (
@@ -55,7 +29,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
 
-// Image 是單體統一的 Postgres 主版本：測試、Atlas 的 dev database、jet 的生成（cmd/jetgen）與本機 compose 都用它。
 const Image = "postgres:18-alpine"
 
 const ExternalURLEnv = "HAWKR_TESTDB_URL"
@@ -75,7 +48,6 @@ func maxConnections() string {
 
 var dbSeq atomic.Int64
 
-// Server 是一個測試用的 Postgres container。
 type Server struct {
 	container *tcpostgres.PostgresContainer
 	shared    bool
@@ -92,7 +64,6 @@ type template struct {
 
 type runFunc func(ctx context.Context, img string, opts ...testcontainers.ContainerCustomizer) (*tcpostgres.PostgresContainer, error)
 
-// Start 起（或找到同一次 go test 已經起好的）Postgres container。
 func Start(ctx context.Context) (*Server, error) {
 	return start(ctx, tcpostgres.Run, os.Getenv(ExternalURLEnv))
 }
@@ -153,15 +124,12 @@ func startOnce(ctx context.Context, run runFunc) (*Server, error) {
 	return &Server{container: c, shared: shared, adminURL: u, templates: map[string]*template{}}, nil
 }
 
-// Close 關閉這個行程自己的 container；共用的 container 留給 Ryuk 在最後一個行程結束後刪除。
 func (s *Server) Close() {
 	if s.container != nil && !s.shared {
 		_ = s.container.Terminate(context.Background())
 	}
 }
 
-// Main 是整個 TestMain：起 container、跑測試、關 container。
-// Docker 不可用時直接失敗，不略過：integration 測試沒跑卻顯示通過，比失敗更糟。
 func Main(m *testing.M, s **Server) {
 	srv, err := Start(context.Background())
 	if err != nil {
@@ -174,14 +142,12 @@ func Main(m *testing.M, s **Server) {
 	os.Exit(code)
 }
 
-// Step 是測試 database 在測試開始前要有的一段 schema。內容相同的 Step key 相同。
 type Step struct {
 	key   string
 	err   error
 	apply func(context.Context, *db.DB) error
 }
 
-// Migrations 依序套用模組的 migration（migrate.Apply）。
 func Migrations(mods ...migrate.Module) Step {
 	h := sha256.New()
 	hasSeller := false
@@ -223,7 +189,6 @@ func Migrations(mods ...migrate.Module) Step {
 	}
 }
 
-// Jobs 建立 River 的表（jobs.Migrate）。
 func Jobs() Step {
 	return Step{key: "river " + riverVersion(), apply: jobs.Migrate}
 }
@@ -239,7 +204,6 @@ func riverVersion() string {
 	return "unknown"
 }
 
-// NewURL 建一個這支測試專用、套用好 steps 的 database，回傳它的連線字串，並在測試結束時刪除。
 func (s *Server) NewURL(t *testing.T, steps ...Step) string {
 	t.Helper()
 	ctx := context.Background()
@@ -287,10 +251,6 @@ func (s *Server) NewURL(t *testing.T, steps ...Step) string {
 	return u
 }
 
-// NewDB 建一個這支測試專用、套用好 steps 的 database 並連上它，測試結束時關閉連線並刪除 database。
-//
-// 連線池掛著 lockorder.Checker：單體程式開的 transaction 第一次鎖某個模組的列時，已經持有排在它後面的模組的鎖
-// （單體規則 4），或送出無法解析的 SQL，測試失敗並列出兩句 SQL 與呼叫處。測試檔自己開的 transaction 不檢查。
 func (s *Server) NewDB(t *testing.T, steps ...Step) *db.DB {
 	d, _ := s.NewDBWithChecker(t, steps...)
 	return d
@@ -329,7 +289,6 @@ func (s *Server) urlFor(name string) (string, error) {
 	return u.String(), nil
 }
 
-// TemplateName 是 steps 對應的 template database 名稱；沒有 step 時是空字串（空的 database）。
 func TemplateName(steps ...Step) (string, error) {
 	if len(steps) == 0 {
 		return "", nil
@@ -412,11 +371,8 @@ func (s *Server) buildTemplate(ctx context.Context, name string, steps []Step) (
 	return nil
 }
 
-// StressEnv 是開啟壓力測試的環境變數；值為 1 時 RequireStress 才讓測試執行。
 const StressEnv = "HAWKR_STRESS_TESTS"
 
-// RequireStress 讓重複上百輪、檢查並行交錯（死鎖、不變式）的壓力測試只在 StressEnv=1 時執行，
-// 否則略過。CI 只在要合併進 main（上線前）時開啟。
 func RequireStress(t *testing.T) {
 	t.Helper()
 	if os.Getenv(StressEnv) != "1" {

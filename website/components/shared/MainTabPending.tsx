@@ -30,10 +30,6 @@ const scrollKeys = new Set([
 	" ",
 ]);
 
-/** Locally available feedback, including before a cold route's Flight arrives.
- * Keep the server-owned route tree mounted and at its original height so its
- * history/scroll snapshot remains accurate until Next commits the destination.
- * Only the content becomes inert; the persistent navigation stays usable. */
 export default function MainTabPending() {
 	const pathname = usePathname() ?? "";
 	const pending = useSyncExternalStore(

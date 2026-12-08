@@ -45,7 +45,6 @@ func TestImageIsATemplateWithOnePreset(t *testing.T) {
 	}
 }
 
-// 推播圖片的網址與 API 的 uri_template 同一個 origin 與路徑形狀，preset 取代 {preset}。
 func TestImageURLMatchesTheTemplateShape(t *testing.T) {
 	im, err := NewImages("https://media.example/")
 	if err != nil {
@@ -61,7 +60,6 @@ func TestImageURLMatchesTheTemplateShape(t *testing.T) {
 	}
 }
 
-// 推播用的 preset 必須是 image gateway 白名單內的名稱（presets.ts 是唯一來源，未知的 preset 在 gateway 回 400）。
 func TestPushImagePresetIsAGatewayPreset(t *testing.T) {
 	src, err := os.ReadFile("../../../workers/image-gateway/src/presets.ts")
 	if err != nil {

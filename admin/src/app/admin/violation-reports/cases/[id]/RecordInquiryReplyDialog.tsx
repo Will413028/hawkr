@@ -21,25 +21,20 @@ import {
 	inquiryChannelText,
 } from "../../inquiry-text";
 
-/** 附件一律是機敏檔（B27）：經單體媒體模組的機敏分段上傳，回 staged token。 */
 const uploadSecure = (file: File) =>
 	uploadImageToMedia(file, { isSecure: true });
 
 interface RecordInquiryReplyDialogProps {
 	inquiry: CaseInquiry;
 	onClose: () => void;
-	/** 送出；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof RecordCaseInquiryReplyRequestSchema>,
 	) => Promise<void>;
-	/** 上傳一份附件並回 staged token；預設是機敏上傳，測試可換掉。 */
+
 	upload?: (file: File) => Promise<string>;
 }
 
-/**
- * 記下賣家的回覆（J7–J10）：在系統外收到的回覆，記下之後這筆詢問就結束。附件在送出時才上傳成機敏檔；
- * 上傳過的檔記住它的 token，送出失敗後再按一次不會重傳。內容與時間的範圍由伺服器判斷並回已核准的句子。
- */
 export default function RecordInquiryReplyDialog({
 	inquiry,
 	onClose,

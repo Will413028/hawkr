@@ -359,7 +359,6 @@ export default function MobileBottomNav() {
 		[],
 	);
 
-	// an in-thread back action, so mounting the global nav there would cover the
 	if (
 		!mounted ||
 		!pathname ||

@@ -31,11 +31,6 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ storeId: string }> };
 
-/**
- * 單店授權詳情。查無授權列**不是錯誤**：上游回 200 ＋ `exists=false`，本層原樣轉出。
- * 用 404 表示「尚未開通」會讓它與「上游掛了」在畫面上長得一模一樣，而兩者的下一步
- * 分別是「按下開通」與「找維運」。
- */
 export async function GET(request: NextRequest, context: Context) {
 	const { storeId } = await context.params;
 	if (!isAuthorizationStoreId(storeId)) {
@@ -66,11 +61,6 @@ export async function GET(request: NextRequest, context: Context) {
 	}
 }
 
-/**
- * 調整授權範圍。**全量取代，不是 partial update**：`grantedCapabilities` 送什麼就是
- * 什麼。與開通刻意分開兩支——合成一支 upsert 會讓管理員對著一張過時分頁按下「調整
- * 範圍」時，把一個因故撤回的店靜默復權，而畫面上沒有任何訊號。
- */
 export async function PUT(request: NextRequest, context: Context) {
 	const { storeId } = await context.params;
 	if (!isAuthorizationStoreId(storeId)) {

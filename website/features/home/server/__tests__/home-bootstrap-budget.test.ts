@@ -63,7 +63,6 @@ const CATEGORY_TREE = [
 ];
 const CATEGORY_GROUPS = [{ id: "5", name: "海鮮", descendantIds: ["206"] }];
 
-/** An upstream that accepted the connection and never answers. */
 function stalled(): Promise<never> {
 	return new Promise<never>(() => undefined);
 }
@@ -228,12 +227,7 @@ describe("home bootstrap request budget", () => {
 
 describe("home bootstrap budget sizing", () => {
 	const FLAVORS: Flavor[] = ["dev", "prod"];
-	/**
-	 * Longest a visitor may wait for a home refresh before the browser gives up.
-	 * An independent UX requirement, not a copy of an implementation constant:
-	 * growing the prod budget past it must fail here rather than quietly make a
-	 * visitor stare longer.
-	 */
+
 	const PROD_VISITOR_WAIT_CEILING_MS = 4_500;
 
 	beforeEach(() => {

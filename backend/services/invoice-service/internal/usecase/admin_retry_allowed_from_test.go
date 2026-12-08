@@ -75,10 +75,6 @@ func TestAdminRetryKindMatchesSQLAllowedFrom(t *testing.T) {
 	}
 }
 
-// TestCanRetryOperationMatchesApplyRetry 讓讀端與寫端不能再分家。
-//
-// 這一支在兩者合併之後是恆真的——**那正是重點**：它把「不可能漂移」變成一個
-// 會在有人拆開時立刻轉紅的斷言，而不是一句寫在註解裡的期望。
 func TestCanRetryOperationMatchesApplyRetry(t *testing.T) {
 	var readable, writable []string
 	for _, st := range codemeta.AllInvoiceOperationStatuss {

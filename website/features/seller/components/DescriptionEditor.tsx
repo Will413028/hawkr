@@ -53,26 +53,6 @@ interface Props {
 	onChange: (next: ProductDescription) => void;
 }
 
-/**
- * Notion-style block editor for product descriptions, built on Editor.js.
- * Sellers type inline, press "/" (or use the top 樣式工具列) to insert a
- * paragraph / heading / image, and drag the ↕ handle to reorder (the ⋮⋮ button
- * is click-to-adjust only).
- *
- * Editor.js owns its own (uncontrolled) DOM, so we bridge it to React's
- * controlled `value` / `onChange` via {@link fromEditorData} / {@link
- * toEditorData}, which keep the persisted shape identical to the mobile app's
- * `{ version, blocks }` format. A {@link DescriptionEditorEcho} tracks the
- * signatures this editor reported through `onChange`, so the user's own edits
- * coming back as `value` (skip re-render) are told apart from external
- * mutations such as an AI patch (re-render the editor with the new value).
- *
- * UI is localised to 繁中 via Editor.js's `i18n` config; the top toolbar drives
- * the same APIs the inline toolbar / slash menu use (block convert + native
- * bold/italic/underline shortcuts).
- */
-
-/** 繁體中文 localisation for the Editor.js chrome (toolbar, tunes, tools). */
 const I18N = {
 	messages: {
 		ui: {
@@ -133,24 +113,8 @@ const I18N = {
 	},
 } as const;
 
-/**
- * Inline tools kept registered so their save-sanitizers preserve underline /
- * colour / link applied from the top toolbar. The floating inline
- * (text-selection) toolbar is styled minimal in CSS, but this list governs
- * which inline markup survives `editor.save()`. Since the backend adopted the
- * inline-run model (02 §3.6), `<a href>` now round-trips as a run `href`, so
- * Editor.js's built-in `link` is included. Bold/italic/link are core tools;
- * underline/textColor are registered in `tools` below.
- */
 const INLINE_TOOLS = ["bold", "italic", "underline", "textColor", "link"];
 
-/**
- * Minimal inline tool whose only real job is to whitelist colour markup in the
- * paragraph sanitizer, so the `<span style="color:…">` produced by the top
- * toolbar's `execCommand("foreColor")` survives `editor.save()`. It also shows
- * a brand-green "A" in the inline toolbar as a convenience. The converter
- * extracts the colour back into `block.style.color` on save.
- */
 class TextColorInlineTool {
 	private openPicker: (range: Range) => void;
 	constructor({ config }: { config: { onOpen: (range: Range) => void } }) {
@@ -198,14 +162,6 @@ function alignIconMarkup(icon: AppIconName): string {
 	return renderToStaticMarkup(<AppIcon name={icon} size={18} />);
 }
 
-/**
- * Block tune that carries paragraph / heading alignment. The saved
- * `{ alignment }` payload is bridged to `block.style.textAlign` by
- * {@link fromEditorData} ("left" is the default and is dropped there). The
- * top toolbar drives it via `editor.blocks.update(id, undefined, { align })`,
- * which re-renders the block so {@link AlignBlockTune.wrap} re-applies the
- * style; the same options also appear in the block's ⋮⋮ tune menu.
- */
 class AlignBlockTune {
 	static get isTune() {
 		return true;
@@ -263,27 +219,10 @@ const IMAGE_PLUS_ICON_MARKUP = renderToStaticMarkup(
 );
 const EDITOR_JS_MOBILE_MEDIA = "(max-width: 649px)";
 
-/** Two opposing vertical arrows keep the reorder handle visually and
- *  semantically distinct from the ⋮⋮ block-settings button. */
 const DRAG_HANDLE_ICON_MARKUP = renderToStaticMarkup(
 	<AppIcon name="reorder" size={20} />,
 );
 
-/**
- * Y-axis "magnetic" block reordering off a dedicated ↕ handle.
- *
- * Replaces the `editorjs-drag-drop` plugin, which resolved the drop target from
- * `e.target.closest(".ce-block")` — whatever sat *under the cursor* — so a drag
- * whose X drifted into the gutter found no block and silently did nothing. Here
- * the landing slot is computed purely from the pointer's Y against each block's
- * bounds, so the entire editor width is a valid drop zone and the drop snaps to
- * the nearest vertical gap. A full-width insertion line tracks where the block
- * will land; the source block dims while it is in flight.
- *
- * Drag lives on its own ↕ handle (injected next to ⋮⋮), so "drag to reorder" and
- * "click ⋮⋮ to adjust" never share one control. Reorders go through Editor.js's
- * own `blocks.move`, so the existing `onChange` bridge persists the new order.
- */
 function attachBlockDragReorder(
 	editor: EditorJS,
 	holder: HTMLElement,
@@ -449,13 +388,6 @@ function attachBlockDragReorder(
 	};
 }
 
-/**
- * Editor.js deliberately places its toolbar below the active block whenever
- * `window.innerWidth < 650`. Our product chrome uses that toolbar as a left
- * block rail, so on phones the + / ⋮⋮ controls otherwise appear detached from
- * the selected block. Keep the upstream package untouched and adapt only its
- * mobile position to the first editable line (or the top of a media block).
- */
 function attachMobileBlockToolbarAlignment(
 	editor: EditorJS,
 	holder: HTMLElement,
@@ -582,13 +514,6 @@ function attachMobileBlockToolbarAlignment(
 	};
 }
 
-/**
- * Undo/redo 專用：把快照以「區塊級 diff」套回編輯器，不走整篇
- * editor.render()。整篇 render 會拆光 DOM 重建 — 每次還原整個畫布閃一下
- * 而且慢；undo/redo 幾乎都只動一個區塊，這裡只 update / insert / delete /
- * move 有差異的區塊，其餘 DOM 原封不動。`prev` 是跳轉前的快照，用來判斷
- * 哪些同 id 區塊需要 update。結構對不上就 throw，由呼叫端 fallback 整篇。
- */
 async function safeSaveEditor(editor: EditorJS) {
 	const data = await editor.save();
 	if (!data || !Array.isArray(data.blocks))
@@ -673,12 +598,6 @@ async function applySnapshotToEditor(
 	}
 }
 
-/**
- * 試算表語意的儲存格貼上（#1246 對齊 Notion）：把格陣從錨點格開始逐格填入
- * `@editorjs/table` 的 DOM，列/欄不足時觸發 tool 內建的加列/加欄控制
- * （走 tool 自己的 click 管線，內部狀態不脫鉤；tool 的 save() 讀 DOM，資料一致）。
- * 回傳是否因表格上限（錨點偏移超出 10 欄 × 50 列）而截掉部分資料。
- */
 function expandGridIntoTable(
 	anchorCell: HTMLElement,
 	grid: string[][],
@@ -766,8 +685,6 @@ interface CrossBlockDeletion {
 	tableCells?: { address: ToolbarTableCellAddress; html: string }[];
 }
 
-/** Independent contenteditables do not merge a native range reliably. Capture
- * its two unselected ends before any asynchronous save/re-render can move it. */
 function captureCrossBlockDeletion(
 	holder: HTMLElement,
 	range: Range,
@@ -1024,8 +941,6 @@ function applyAlignmentToTableCells(
 	}
 }
 
-/** Table cells cannot contain an Editor.js list block. For a multi-cell
- * selection, use visible list markers inside each cell instead. */
 function applyListMarkersToSelectedCells(
 	holder: HTMLElement,
 	range: Range | null,
@@ -1085,7 +1000,6 @@ export default function DescriptionEditor(props: Props) {
 	);
 }
 
-/** Same production editor with an explicit upload boundary for isolated previews. */
 export function DescriptionEditorCanvas({
 	value,
 	onChange,
@@ -3072,7 +2986,6 @@ const TABLE_PICKER_START_COLS = 8;
 const TABLE_PICKER_MAX_ROWS = 12;
 const TABLE_PICKER_MAX_COLS = 10;
 
-/** rows/cols = 目前顯示的網格大小（會隨拖曳長大）；row/col = 反白到哪格。 */
 interface TablePickerSel {
 	rows: number;
 	cols: number;

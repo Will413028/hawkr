@@ -1,6 +1,3 @@
-// Package accountsuspension 是 accountsuspension 模組的公開 API：帳號停權與解除停權的唯一入口。
-//
-// 職責、不變量與鎖順序見同目錄的 AGENTS.md；行為規格見 backend/docs/modules/accountsuspension.md。
 package accountsuspension
 
 import (
@@ -15,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// Deps 是模組需要的外部依賴，全部必填。
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -24,10 +20,8 @@ type Deps struct {
 	Logger   *slog.Logger
 }
 
-// Module 是 accountsuspension 模組。
 type Module struct{ d Deps }
 
-// New 建立模組。
 func New(d Deps) *Module {
 	if d.DB == nil || d.Events == nil || d.Identity == nil || d.Seller == nil {
 		panic("accountsuspension: missing dependency")
@@ -38,22 +32,16 @@ func New(d Deps) *Module {
 	return &Module{d: d}
 }
 
-// Record 是停權的紀錄內容：理由類別、說明與來源參照。
 type Record struct {
-	// Category 是停權的理由類別，必須是 policy.Values() 的值。
 	Category policy.Category
-	// Reason 是理由的說明，選填。
+
 	Reason string
-	// SourceRef 是來源（例如 moderation 的案件）的不透明參照，選填。
+
 	SourceRef string
 }
 
-// Suspension 是一筆停權紀錄。
 type Suspension = identity.AccountSuspension
 
-// Suspend 永久停權帳號，在呼叫方的 transaction 內執行（沒有就自己開一個）。順序：鎖帳號列、確認帳號沒有店家、寫停權紀錄與
-// 停權狀態、發出 Suspended。帳號擁有店家回 FailedPrecondition 與 ReasonAccountHasStore，什麼都不寫；帳號已停權時回傳原本的
-// 紀錄，不改理由、不發事件；帳號不存在或已刪除回 NotFound。
 func (m *Module) Suspend(ctx context.Context, accountID int64, rec Record) (Suspension, error) {
 	var out Suspension
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -80,7 +68,6 @@ func (m *Module) Suspend(ctx context.Context, accountID int64, rec Record) (Susp
 	return out, err
 }
 
-// Unsuspend 手動解除停權，在呼叫方的 transaction 內執行。reason 必填。帳號沒有停權時成功、不發事件，回傳 released=false。
 func (m *Module) Unsuspend(ctx context.Context, accountID int64, reason string) (released bool, err error) {
 	err = m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := m.d.Identity.LockAccount(ctx, accountID); err != nil {

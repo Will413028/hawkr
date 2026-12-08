@@ -31,11 +31,10 @@ const TABS: Array<{ value: string; label: string }> = [
 const formatExpire = formatTaipeiDate;
 
 type CouponKindVisual = {
-	/** Coupon kind — drives the badge tint via the `badgeColor` lookup. */
 	kind: "cash" | "percent";
-	/** Big top line inside the badge — e.g. "9% OFF", "$50 OFF". */
+
 	amountLabel: string;
-	/** Small bottom line inside the badge — e.g. "優惠折扣券". */
+
 	typeLabel: string;
 };
 

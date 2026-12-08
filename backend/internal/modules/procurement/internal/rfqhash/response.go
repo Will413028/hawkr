@@ -2,8 +2,6 @@ package rfqhash
 
 import "time"
 
-// SellerResponseInput 是賣家回價一個版本的報價內容（SellerQuote 的全部內容欄位加幣別）；不含 ID、版本號、送出時間與冪等鍵。
-// 數量是 NUMERIC(14, 3) 讀回的固定三位小數字串；時間以 UTC 的 RFC 3339（奈秒）輸出，沒有值的欄位輸出 null。
 type SellerResponseInput struct {
 	SchemaVersion       string
 	ResponseType        string
@@ -26,7 +24,6 @@ type SellerResponseInput struct {
 	DeviationDisclosure string
 }
 
-// SellerResponse 回傳回價版本的內容 hash：SHA-256 的小寫十六進位（A9-D36）。
 func SellerResponse(in SellerResponseInput) (string, error) {
 	switch in.SchemaVersion {
 	case SchemaV1:

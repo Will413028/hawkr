@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatReviewDate } from "../formatReviewDate";
 
-/**
- * Regression: hawkr-website#374 — 賣家評價列表用
- * `new Date(createdAt).toLocaleDateString("zh-TW")` 渲染日期。第一頁是 server
- * render（Workers runtime = UTC）、hydration 後由瀏覽器時區重算，16:00Z 之後
- * 的評價兩邊差一天 → React #418，且量大到把 Sentry ingest 打成 429。
- *
- * 這支測試釘住「輸出與 runtime 時區脫鉤」：
- *  - 反向驗證段先證明舊寫法真的會隨時區飄（否則本測試沒有守住任何東西）
- *  - 正向段釘住固定台北日期字串；CI／本地以 `TZ=<任意值> vitest` 跑都必須一致
- */
-
 const CROSS_MIDNIGHT_ISO = "2026-07-30T16:30:00Z";
 const SAME_DAY_ISO = "2026-07-30T02:00:00Z";
 

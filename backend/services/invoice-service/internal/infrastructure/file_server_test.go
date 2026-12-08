@@ -17,12 +17,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestContentDispositionEncodesNonASCII 釘住 backend#3149 之後的新前提：
-// 這裡的檔名**不再由我方產生**，A4 解鎖證據走的是使用者上傳的原始檔名，
-// 而 ADM 操作者上傳的取消證據幾乎必然是中文。
-//
-// 期望值一律硬寫字面值——不呼叫 pkg/httputil 的編碼函式求期望，
-// 否則那兩支寫錯時測試會跟著錯。
 func TestContentDispositionEncodesNonASCII(t *testing.T) {
 	cases := []struct {
 		name     string

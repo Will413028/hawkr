@@ -85,7 +85,6 @@ func (f *adminFixture) count(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-// 後台直接建立內容下架：handler 向 social 核對內容現存、種類相符、是這家店寫的：別家店的內容、買家寫的內容、已刪除與不存在的內容都被拒絕，欄位路徑指到那一則，措施與複本都不存在。
 func TestCreateContentTakedownRejectsContentOfAnotherStoreOrMissing(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -121,7 +120,6 @@ func TestCreateContentTakedownRejectsContentOfAnotherStoreOrMissing(t *testing.T
 	}
 }
 
-// 經 Connect 建立：social 的複本與旗標在同一個 transaction 改變；撤銷措施後複本刪除、旗標恢復。
 func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -178,7 +176,6 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 	}
 }
 
-// 呼叫方的 transaction 回滾：措施與 social 的複本都不存在（CreateMeasureInTx 加入呼叫方的 transaction，social 的訂閱者在同一個 transaction）。
 func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -223,7 +220,6 @@ func (f *adminFixture) countIn(ctx context.Context, sql string) int64 {
 	return n
 }
 
-// 不經 admin handler 的入口（CreateMeasureInTx，moderation）：social 的訂閱者只擋別家店與買家寫的內容；自家已刪除與已清除的內容成立（措施照常建立、不寫複本），歸屬由呼叫方先核對。
 func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)

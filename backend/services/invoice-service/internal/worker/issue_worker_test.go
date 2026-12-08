@@ -136,16 +136,6 @@ func sendingOp(id int64, docID int64) domain.Operation {
 	}
 }
 
-// TestIssueWorker_LeaseBaselineIsPerRow 是**變異③的靶心**。
-//
-// 《多副本排程搶佔規範》：租約基準必須在 claim 當下逐筆取。在批次迴圈外算一次的話，
-// 不變式會從「**單筆**最壞耗時 < 租約」退化成「**批次總**耗時 < 租約」——而後者隨
-// batch-size 一起破：FetchBatch=50、單筆最壞 60.4s，批次總耗時可以是 50 分鐘，
-// 而租約只有 120s ⇒ 批次後段的列在持有者還在打 AMEGO 時就被另一個副本合法搶走
-// ⇒ **重複開票**。編譯、測試、/metrics 全部正常。
-//
-// 做法：讓第一筆的 Submit 花掉 40ms，然後斷言第二筆的 leaseUntil 至少晚 30ms。
-// 基準若被提到迴圈外，兩筆的 leaseUntil 會完全相同 ⇒ 差值 0 ⇒ 轉紅。
 func TestIssueWorker_LeaseBaselineIsPerRow(t *testing.T) {
 	const processDelay = 40 * time.Millisecond
 
@@ -177,8 +167,6 @@ func TestIssueWorker_LeaseBaselineIsPerRow(t *testing.T) {
 	}
 }
 
-// TestIssueWorker_ClaimHappensBeforeSideEffect 守「claim 在副作用之前」。
-// 反過來的話，兩個副本會同時打 AMEGO ⇒ 重複開票。
 func TestIssueWorker_ClaimHappensBeforeSideEffect(t *testing.T) {
 	ops := newFakeOps(sendingOp(1, 101))
 	sub := &fakeSubmitter{}
@@ -197,10 +185,6 @@ func TestIssueWorker_ClaimHappensBeforeSideEffect(t *testing.T) {
 	}
 }
 
-// TestIssueWorker_RunsPrerequisiteUpdates 守 ⑪⑫ 兩支前置步驟真的被呼叫。
-//
-// 少了 PromoteDueTriggers，J05（AWAITING_TRIGGER → READY）**沒有任何元件會執行**
-// ——不是編譯錯、不是測試紅，是那批列永遠不動。
 func TestIssueWorker_RunsPrerequisiteUpdates(t *testing.T) {
 	ops := newFakeOps()
 	w := NewIssueWorker(ops, &fakeDocsRepo{}, &fakeSubmitter{}, strictVoider(t), strictAllowancer(t), testIssueCfg(120*time.Second), testMetrics, testObsA, nil)
@@ -215,8 +199,6 @@ func TestIssueWorker_RunsPrerequisiteUpdates(t *testing.T) {
 	}
 }
 
-// TestIssueWorker_SubmitErrorBumpsAttempt 守 transient 失敗（DB 斷線之類）帶著退避
-// 回到候選集合，而不是被當成完成。
 func TestIssueWorker_SubmitErrorBumpsAttempt(t *testing.T) {
 	ops := newFakeOps(sendingOp(1, 101))
 	sub := &fakeSubmitter{submitErr: errors.New("db is down")}
@@ -232,10 +214,6 @@ func TestIssueWorker_SubmitErrorBumpsAttempt(t *testing.T) {
 	}
 }
 
-// TestIssueResultOf 釘住 M2 終態 → M1 result 的映射。
-//
-// SELLER_ACTION_REQUIRED 刻意**不是**終態：賣家去財政部配完字軌之後它會回到迴圈，
-// 算進去會讓同一個 operation 被計兩次（而 M1 的語意是「一輩子一次」）。
 func TestIssueResultOf(t *testing.T) {
 	terminal := map[string]string{
 		codemeta.InvoiceOperationStatusSucceeded.Value:            "succeeded",
@@ -339,10 +317,6 @@ func voidOp(id, docID int64) domain.Operation {
 	return op
 }
 
-// TestIssueWorker_DispatchesByOperationType 一次驗三軸的**正向**分派。
-//
-// 為什麼三個一起驗而不是各寫一支：分派是一個 switch，錯法幾乎都是「某一支被別人
-// 吃掉」——三筆同時進去才看得出「誰吃了誰」。三個 fake 各自只接受自己那一筆。
 func TestIssueWorker_DispatchesByOperationType(t *testing.T) {
 	ops := newFakeOps(sendingOp(1, 101), voidOp(2, 102), allowanceOp(3, 103))
 	docs := &fakeDocsRepo{byID: map[int64]domain.Document{}}
@@ -374,11 +348,6 @@ func TestIssueWorker_DispatchesByOperationType(t *testing.T) {
 	}
 }
 
-// TestIssueWorker_AllowanceNeverGoesToIssueAxis 是**負向控制**。
-//
-// 上面那支驗「折讓走折讓軸」；這支驗它**不會**走另外兩軸——後者才是分派這件事的
-// 實質保證（`default:` 分支吃掉折讓單是最可能的錯法，而它不會有任何錯誤訊息：
-// 折讓單被拿去打 f0401 開票，AMEGO 那邊會開出一張莫名其妙的新發票）。
 func TestIssueWorker_AllowanceNeverGoesToIssueAxis(t *testing.T) {
 	ops := newFakeOps(allowanceOp(7, 107))
 	al := &fakeAllowancer{claimOK: true}
@@ -393,13 +362,6 @@ func TestIssueWorker_AllowanceNeverGoesToIssueAxis(t *testing.T) {
 	}
 }
 
-// TestIssueWorker_UnroutableOperationTypeFailsClosed 守分派的白名單（2026-09-03）。
-//
-// 🔴 原本 Claim 用 `default:` fallthrough，把**任何**不是 VOID／ALLOWANCE 的型別
-// 送去開票路徑。chk_invop_type 的值域有六個，另外兩個（QUERY／VOID_ALLOWANCE）
-// 今天沒有生產者 ⇒ 這個洞完全靜默；哪天有人補上生產者，那一類會被拿去開票，
-// 症狀是 `document ... could not enter ISSUING` —— 正是 voidSubmitter／
-// allowanceSubmitter 檔頭警告的同一個形狀。
 func TestIssueWorker_UnroutableOperationTypeFailsClosed(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -426,7 +388,6 @@ func TestIssueWorker_UnroutableOperationTypeFailsClosed(t *testing.T) {
 	}
 }
 
-// 鑑別力的另一半：白名單不得把**真的**該走開票路徑的兩種型別也擋掉。
 func TestIssueWorker_IssueAndReissueStillRouteToIssuePath(t *testing.T) {
 	for _, opTyp := range []string{
 		codemeta.InvoiceOperationTypeIssue.Value,

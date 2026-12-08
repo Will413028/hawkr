@@ -4,34 +4,12 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * #3012｜「買受人統編 0000000000」不得出現在任何畫面。
- *
- * ── 這個 bug 為什麼能活著 ────────────────────────────────────────────────
- * `"0000000000"` 不是統編，是 `chk_invdoc_b2c` 強制的**哨兵值**（二聯式在定義上
- * 沒有買受人統編）。而它是**非空字串 ⇒ truthy**，所以
- *
- *     {detail.recipientTaxId ? <dt>買受人統編</dt> … : null}
- *
- * 會把十個零當成資料印給消費者看。型別是 `string`、值非空、沒有錯誤、沒有測試
- * 會叫——它在 B2B 上看起來還完全正常，因為 B2B 那一欄真的是統編。
- *
- * ── 本檔守兩件事，缺一都會讓同一個形狀復活 ──────────────────────────────
- *   ① 兩個渲染點（買家 B05 ／ 賣家 S11）都不得用純真值判斷
- *   ② 判準只有一份。兩邊印的是同一份資料的同一個欄位，判準寫兩份就會分岔——
- *      而分岔的症狀是「其中一個畫面修好了」，看起來像已經處理完。
- *
- * 🔴 **不斷言「畫面上沒有 0000000000」**：那個字串本來就不在源碼裡，那樣的斷言
- * 恆真、零鑑別力。要錨的是**條件判斷的形狀**。
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (relativePath: string) =>
 	readFileSync(path.join(root, relativePath), "utf8");
 const stripComments = (source: string) =>
 	source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 
-/** 兩個渲染點：買家 B05 與賣家 S11。 */
 const SITES = [
 	"features/invoices/screens/InvoiceDocumentDetailClient.tsx",
 	"features/seller-center/invoices/SellerInvoiceDetailPage.tsx",

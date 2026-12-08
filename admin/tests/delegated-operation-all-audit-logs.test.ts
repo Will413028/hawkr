@@ -7,22 +7,6 @@ import {
 	parseDelegatedAuditLogPage,
 } from "../src/features/delegated-operations/governance";
 
-/**
- * 跨工作階段代行紀錄（56 §11.3 P1 的第二支端點，backend#2740 才接上前端）。
- *
- * 這支端點在 backend PR #2723 就交付並部署，但**零前端消費者**：ADM 沒有 BFF route、
- * 沒有 service、沒有頁面，管理員只能一場一場點進去看。兩支專為它建的索引
- * （`idx_aoal_target_created`／`idx_aoal_actor_created`）在那段期間一直付寫入成本
- * 而沒有任何查詢在用。
- *
- * 本檔守四件事，每一件都要能單獨被打紅：
- *
- *   ① 兩個 id 篩選**只在非空時送出**（空字串會變成「比對空字串」＝永遠零筆）
- *   ② query key 跟著篩選變（否則換條件時畫面顯示上一組條件的快取，且看起來完全正常）
- *   ③ 三種空狀態在畫面上分得開（載入中／篩選無結果／真的沒有任何代行動作）
- *   ④ **有人按得到它**——零 caller ＝ 未交付
- */
-
 const ENTRY = {
 	auditLogId: "7494008076136087553",
 	createdAt: "2026-08-14T12:33:10Z",

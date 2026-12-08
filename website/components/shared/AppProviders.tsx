@@ -20,13 +20,6 @@ import { createAppQueryClient } from "@/lib/query/client";
 import { STORAGE_KEY } from "@/lib/theme/context";
 import "@/styles/components/site-grainient.css";
 
-/**
- * Devtools are a development affordance, so the runtime flag must not be the
- * only thing keeping them out of production: a static import puts the whole
- * panel in the client graph of every page regardless of whether the flag ever
- * turns it on. `ssr: false` because the panel is browser-only, and the dynamic
- * import means the chunk is requested only where `DEV_OVERLAYS_ENABLED` holds.
- */
 const ReactQueryDevtools = dynamic(
 	() =>
 		import("@tanstack/react-query-devtools").then((m) => m.ReactQueryDevtools),

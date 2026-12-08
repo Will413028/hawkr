@@ -1,9 +1,3 @@
-// Package paymentserver 提供舊服務（Java order、aftersales 與 Go invoice-service）還在呼叫的 PaymentService 方法，由 payment 模組實作（B2 步驟 4）。
-// 其他方法回 Unimplemented：舊金流商專屬的 RPC（導轉表單、回跳頁、解密、ATM 退款頁）隨舊金流商刪除。
-//
-// 識別對應（過渡期）：舊契約的 trade_no 與 order_id 都是訂單編號（一張訂單一筆付款，D8）；退款的 refund_no 是呼叫端建立退款時給的冪等鍵
-// （售後的案件編號、order 的 AUTO:{訂單}:{交易}），不是 payment 內部的退款 ID。
-// 狀態碼（舊的 PaymentTransactionStatus 與退款狀態）見 paymentStatus、refundStatus；業務碼與舊 server 一致（404、400、428），其餘錯誤回 gRPC 狀態。
 package paymentserver
 
 import (
@@ -50,7 +44,6 @@ const (
 	refundStatusFailed     = "3"
 )
 
-// Payments 是 server 用到的 payment 模組方法；*payment.Module 實作它。
 type Payments interface {
 	RequestPaymentTransfer(ctx context.Context, orderNo string) (payment.PaymentTransfer, error)
 	CreatePaymentRefund(ctx context.Context, in payment.RefundRequest) (payment.PaymentRefund, error)
@@ -64,7 +57,6 @@ type Payments interface {
 
 var _ Payments = (*payment.Module)(nil)
 
-// Server 實作 legacy 的 PaymentService：被呼叫的方法由 payment 模組服務，其餘 Unimplemented。
 type Server struct {
 	paymentconnect.UnimplementedPaymentServiceHandler
 	payments Payments
@@ -72,7 +64,6 @@ type Server struct {
 
 var _ paymentconnect.PaymentServiceHandler = (*Server)(nil)
 
-// New 建立 server；payments 必填。
 func New(payments Payments) *Server {
 	if payments == nil {
 		panic("paymentserver: missing dependency")
@@ -139,8 +130,6 @@ func parseAmount(raw string) (amount int64, problem string) {
 	return v, ""
 }
 
-// GrantPayment 對應轉帳：寫轉帳列並排 job（D6），冪等（已有有效轉帳回它）。付款還沒入帳、賣家收款帳戶未開通或沒有可轉金額（FailedPrecondition）回 gRPC 錯誤：
-// order 的撥款 worker 對 gRPC 錯誤重試、對業務碼 ≠ 0 直接轉人工，前者才符合「等條件成立」。
 func (s *Server) GrantPayment(ctx context.Context, req *connect.Request[pb.GrantPaymentRequest]) (*connect.Response[pb.GrantPaymentResponse], error) {
 	orderNo := strings.TrimSpace(req.Msg.GetOrderNo())
 	if orderNo == "" {
@@ -161,8 +150,6 @@ func (s *Server) GrantPayment(ctx context.Context, req *connect.Request[pb.Grant
 	}), nil
 }
 
-// CreateRefund 對應建立退款：trade_no 是訂單編號，refund_no 是呼叫端的冪等鍵（必填），以 AUTO: 開頭的是自動退款（訂單一方判斷並發起，D5 修訂）。
-// 退款在 provider 接受之前就回成功（code 0，狀態 REQUESTED）：結果由 refund.succeeded 與 refund.failed 事件帶。
 func (s *Server) CreateRefund(ctx context.Context, req *connect.Request[pb.CreateRefundRequest]) (*connect.Response[pb.CreateRefundResponse], error) {
 	m := req.Msg
 	key := strings.TrimSpace(m.GetRefundNo())
@@ -201,7 +188,6 @@ func refundDetail(r payment.PaymentRefund) (*pb.RefundDetail, error) {
 	}, nil
 }
 
-// GetRefund 以呼叫端的冪等鍵（舊的 refund_no）讀退款。
 func (s *Server) GetRefund(ctx context.Context, req *connect.Request[pb.GetRefundRequest]) (*connect.Response[pb.GetRefundResponse], error) {
 	key := strings.TrimSpace(req.Msg.GetRefundNo())
 	if key == "" {
@@ -221,7 +207,6 @@ func (s *Server) GetRefund(ctx context.Context, req *connect.Request[pb.GetRefun
 	return connect.NewResponse(&pb.GetRefundResponse{Code: codeSuccess, Message: successMessage, Data: detail}), nil
 }
 
-// BatchGetRefundProviderStatusByCaseIds 以案件編號（建立退款時的冪等鍵）批次讀退款的 provider 狀態；沒有退款的案件不出現在 entries。
 func (s *Server) BatchGetRefundProviderStatusByCaseIds(ctx context.Context, req *connect.Request[pb.BatchGetRefundProviderStatusByCaseIdsRequest]) (*connect.Response[pb.BatchGetRefundProviderStatusResponse], error) {
 	rows, err := s.payments.RefundsByRequestKeys(ctx, req.Msg.GetCaseIds())
 	if err != nil {
@@ -237,7 +222,6 @@ func (s *Server) BatchGetRefundProviderStatusByCaseIds(ctx context.Context, req 
 	return connect.NewResponse(&pb.BatchGetRefundProviderStatusResponse{Code: codeSuccess, Message: successMessage, Entries: entries}), nil
 }
 
-// BatchGetRefundProviderStatusByOrderIds 以訂單編號批次讀每張訂單最新一筆退款的 provider 狀態；沒有退款的訂單不出現在 entries。
 func (s *Server) BatchGetRefundProviderStatusByOrderIds(ctx context.Context, req *connect.Request[pb.BatchGetRefundProviderStatusByOrderIdsRequest]) (*connect.Response[pb.BatchGetRefundProviderStatusResponse], error) {
 	rows, err := s.payments.LatestRefundsByOrderNos(ctx, req.Msg.GetOrderIds())
 	if err != nil {
@@ -257,7 +241,6 @@ func refundStatusFailure(err error) (*connect.Response[pb.BatchGetRefundProvider
 	return nil, connectError(err)
 }
 
-// BatchGetProviderStatusByOrderIds 以訂單編號批次讀付款的 provider 狀態（付款狀態名與最近一次嘗試失敗的原因碼）；沒有付款的訂單不出現在 entries。
 func (s *Server) BatchGetProviderStatusByOrderIds(ctx context.Context, req *connect.Request[pb.BatchGetProviderStatusByOrderIdsRequest]) (*connect.Response[pb.BatchGetProviderStatusByOrderIdsResponse], error) {
 	rows, err := s.payments.PaymentsByOrderNos(ctx, req.Msg.GetOrderIds())
 	if err != nil {
@@ -273,8 +256,6 @@ func (s *Server) BatchGetProviderStatusByOrderIds(ctx context.Context, req *conn
 	return connect.NewResponse(&pb.BatchGetProviderStatusByOrderIdsResponse{Code: codeSuccess, Message: successMessage, Entries: entries}), nil
 }
 
-// GetActivePaymentStatusByOrderNo 讀訂單的付款狀態（order 逾期取消前的守門）：沒有付款是 code 0 且沒有 data（訂單未建立付款屬正常）。
-// 付款是 ANOMALY 回 gRPC 錯誤，order 端因此保守不取消。
 func (s *Server) GetActivePaymentStatusByOrderNo(ctx context.Context, req *connect.Request[pb.GetActivePaymentStatusByOrderNoRequest]) (*connect.Response[pb.GetActivePaymentStatusByOrderNoResponse], error) {
 	orderNo := strings.TrimSpace(req.Msg.GetOrderNo())
 	if orderNo == "" {
@@ -305,7 +286,6 @@ func paymentDetail(p payment.OrderPayment, status string) *pb.PaymentDetail {
 	return d
 }
 
-// ClosePaymentByOrderNo 在訂單取消或逾期時取消這張訂單未完成的 PaymentIntent（排 job，provider 在 transaction 外呼叫）；沒有需要關閉的付款回「無需關閉」。
 func (s *Server) ClosePaymentByOrderNo(ctx context.Context, req *connect.Request[pb.ClosePaymentByOrderNoRequest]) (*connect.Response[pb.ClosePaymentByOrderNoResponse], error) {
 	orderNo := strings.TrimSpace(req.Msg.GetOrderNo())
 	if orderNo == "" {
@@ -322,8 +302,6 @@ func (s *Server) ClosePaymentByOrderNo(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&pb.ClosePaymentByOrderNoResponse{Code: codeSuccess, Message: msg}), nil
 }
 
-// GetPaymentFactsInternal 回發票需要的付款事實：只有已入帳而且有入帳時間的付款才有，查無或未入帳一律回非 0 業務碼（發票側 fail-loud，不能回 code 0 加空 data）。
-// pay_time 與 provider_paid_at 都是 provider 的入帳時間（秒精度的 UTC）：入帳的付款一定有它，provider_paid_at 因此一律有值，不省略。
 func (s *Server) GetPaymentFactsInternal(ctx context.Context, req *connect.Request[pb.GetPaymentFactsInternalRequest]) (*connect.Response[pb.GetPaymentFactsInternalResponse], error) {
 	orderNo := strings.TrimSpace(req.Msg.GetOrderNo())
 	if orderNo == "" {

@@ -1,13 +1,3 @@
-// Package bizcalendar 是平台的工作日行事曆：platform 擁有 schema bizcalendar（db/schema.sql），資料是人事行政總處辦公日曆表逐日 CSV，
-// 一年一份、每天一列（日期、是否放假、備註）。不依賴任何模組；消費者經 Load 取得 Calendar，之後的計算都是純函式。
-//
-// 涵蓋以年為單位：匯入的年份才算涵蓋（Import 以一個 transaction 寫滿全年，已匯入的年份重匯是整年取代）。沒有涵蓋的日子不是工作天也不是假日，
-// 是「算不出來」（ok = false）：平台不提供週六日的預設、天數上限或偏早偏晚的取捨，那是呼叫者依自己義務決定的事。
-// 一天是不是工作天只看是否放假，星期幾不參與，所以補班的週六是工作天。日界是台北（platform/twtime）。
-//
-// Import 把後台紀錄（platform/adminaudit）寫在同一個 transaction 內：紀錄與資料同生同滅。
-//
-// Import 在同一個 transaction 內發布 CalendarImported，讓需要同步行事曆的訂閱者（遷移期的 internal/legacy/bizcalendarrelay）在同一個 transaction 排入工作。
 package bizcalendar
 
 import (
@@ -28,13 +18,10 @@ import (
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Schema 是 bizcalendar 的 schema 名稱。
 const Schema = "bizcalendar"
 
-// AuditTargetType 是 Import 寫進後台紀錄的對象種類；對象 ID 是年份。
 const AuditTargetType = "holiday_calendar"
 
-// Migrations 回傳 bizcalendar schema 的 migration，給 internal/app 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
@@ -43,19 +30,16 @@ func Migrations() fs.FS {
 	return sub
 }
 
-// Store 讀寫行事曆資料。
 type Store struct {
 	db    *db.DB
 	audit *adminaudit.Log
 	bus   *events.Bus
 }
 
-// CalendarImported 是某一年的行事曆匯入後在同一個 transaction 內發布的事件。
 type CalendarImported struct {
 	Year int
 }
 
-// New 建立 Store。
 func New(d *db.DB, audit *adminaudit.Log, bus *events.Bus) *Store {
 	if d == nil || audit == nil || bus == nil {
 		panic("bizcalendar: missing dependency")
@@ -63,13 +47,12 @@ func New(d *db.DB, audit *adminaudit.Log, bus *events.Bus) *Store {
 	return &Store{db: d, audit: audit, bus: bus}
 }
 
-// ImportResult 是一次匯入的結果。
 type ImportResult struct {
 	Year int
-	// DayCount 與 HolidayCount 是匯入後該年的天數與放假天數。
+
 	DayCount     int
 	HolidayCount int
-	// ReplacedDayCount 是被取代的該年原有天數；第一次匯入該年時為 0。
+
 	ReplacedDayCount int
 }
 
@@ -93,7 +76,6 @@ func importColumns(days []Day) (dates []time.Time, holidays []bool, notes []stri
 	return dates, holidays, notes
 }
 
-// Import 解析 content（ParseOfficeCalendar 的格式）並整年取代 year 的資料，同一個 transaction 寫一筆後台紀錄。解析失敗時不寫入任何東西。
 func (s *Store) Import(ctx context.Context, actor adminaudit.Actor, year int, content string) (ImportResult, error) {
 	days, err := ParseOfficeCalendar(year, content)
 	if err != nil {
@@ -127,7 +109,6 @@ func (s *Store) Import(ctx context.Context, actor adminaudit.Actor, year int, co
 
 const loadSQL = `SELECT day, holiday, note FROM bizcalendar.days ORDER BY day`
 
-// Load 讀出目前全部已匯入的資料。一個語句讀完，所以結果是一致的快照（不會讀到匯入到一半的一年）；資料量是年數乘 365，不分頁。
 func (s *Store) Load(ctx context.Context) (*Calendar, error) {
 	rows, err := s.db.Conn(ctx).Query(ctx, loadSQL)
 	if err != nil {

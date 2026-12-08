@@ -12,11 +12,6 @@ import { compiledMatcher } from "./helpers/middleware-matcher";
 
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 
-/**
- * The matcher keeps `public/`'s top-level directories out of the middleware (something serves them),
- * and nothing else. If it listed fewer, `next start` and dev would rewrite their files to `/zh-TW/…`
- * and 404 them; if it listed more, a page route of that name would never see the middleware.
- */
 test("the matcher's public/ directory list is exactly the directories under public/", () => {
 	const listed = config.matcher[0].match(
 		/\(\?:((?:[A-Za-z]+\|)+[A-Za-z]+)\)\//,

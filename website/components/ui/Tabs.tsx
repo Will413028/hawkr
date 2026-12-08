@@ -21,15 +21,12 @@ interface TabsProps {
 	variant?: TabsVariant;
 	size?: TabsSize;
 	fullWidth?: boolean;
-	/** 為 true 時所有 panel 都渲染，非 active 的加 hidden。切 tab 不卸載子樹——
-	 * 給那些自己持有狀態、卸載就會重置的 panel 用（例如 Hawkr Agent 的成果面板，
-	 * 其內部三個視圖本來就是靠 hidden 保留 DOM 的）。 */
+
 	keepMounted?: boolean;
 	className?: string;
 	"aria-label"?: string;
 }
 
-/** @import import { Tabs } from '@/components/ui/Tabs'; */
 export const Tabs: React.FC<TabsProps> = ({
 	items,
 	defaultSelectedKey,
@@ -130,7 +127,7 @@ export const Tabs: React.FC<TabsProps> = ({
 							}}
 							className={cn(
 								"relative inline-flex items-center gap-2 bg-transparent border-none cursor-pointer font-medium text-hk-body transition-colors duration-200 motion-reduce:transition-none",
-								// Inset the ring: the global 2px outline sits
+
 								"focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--hkui-focus)]",
 								"disabled:opacity-50 disabled:cursor-not-allowed",
 								tabsSizeClass[size],

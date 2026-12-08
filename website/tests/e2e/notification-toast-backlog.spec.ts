@@ -1,14 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fulfillConnect, setupGatewayMocks } from "./helpers/mock-gateway";
 
-/**
- * Regression test for the "checkout pops an unrelated old notification"
- * bug: a buyer with a pre-existing unread notification that was never
- * toasted (e.g. an order-cancelled notice missed while offline) must not
- * see it resurface as a toast just because a genuinely new notification
- * arrives afterward: the bridge toasts only the ids the stream signal names.
- */
-
 const OLD_ID = "inbox-old";
 const NEW_ID = "inbox-new";
 

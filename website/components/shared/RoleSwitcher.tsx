@@ -6,13 +6,6 @@ import { useAuth } from "@/lib/auth/context";
 import { usePathname } from "@/lib/intl/navigation";
 import { isStandaloneFlowPath } from "@/lib/navigation/standalone-flow";
 
-/**
- * Dev-only role inspector (bottom-right FAB). Not shipped to production —
- * `DevRoleSwitcherSlot` dynamic-imports it — but it is still a popup, so it
- * behaves like one: the trigger comes FIRST in the DOM (Tab used to land in
- * the panel before reaching the button that opens it), Escape and an outside
- * click close it, and focus returns to the FAB afterwards.
- */
 export default function RoleSwitcher() {
 	const pathname = usePathname() ?? "";
 	const { activeRole, status, signOut } = useAuth();

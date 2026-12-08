@@ -1,20 +1,5 @@
 "use client";
 
-/**
- * S02 的稅務身分表單（端點 18 存草稿）。
- *
- * 🔴 **這是整條發票鏈的第一步。** 只有端點 18 會寫 `evidence_object_keys`，
- * 而端點 19（送審）的守衛讀的正是那一欄 ⇒ 沒有這張表單，賣家從零走不到可送審的
- * `DRAFT`，也就永遠不會被核定、永遠串不了 AMEGO、訂單永遠開不出發票。
- *
- * 🔴 **稅籍證明走 secure 兩段式上傳**（`uploadSecureDocument`），bytes 不落公開 OSS。
- * 用公開通道的 `uploadImageFile` 會讓稅籍證明變成任何人拿到 key 就下得到的檔案
- * ——那是賣家的國稅局文件。
- *
- * ⚠️ `evidenceObjectKeys`（已落庫的既有佐證）與 `evidenceStagedTokens`（這次新上傳）
- * 是兩件事：回存時前者要原樣帶回，否則既有佐證會被清空。
- */
-
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -32,7 +17,6 @@ import type {
 } from "@/lib/invoices/seller-types";
 import { uploadSecureDocument } from "@/lib/media/secure-upload";
 
-/** 上傳給後端辨識用的文件類型；與商家認證共用同一條 secure 通道。 */
 const EVIDENCE_DOC_TYPE = "seller_tax_evidence";
 
 export function TaxIdentityForm({
@@ -206,21 +190,8 @@ export function TaxIdentityForm({
 	);
 }
 
-/** 端點 18 的樂觀鎖碼（`SELLER_TAX_PROFILE_VERSION_CONFLICT`）。 */
 const TAX_PROFILE_VERSION_CONFLICT = 9322;
 
-/**
- * 存草稿失敗時要顯示哪一句。
- *
- * 🔴 **原本對任何錯誤都印「資料可能已被更新，請重新整理後再試」**，而端點 18 的
- * 絕大多數失敗是欄位驗證（後端正確回 400 ＋「統一編號必須是 8 位數字」之類）。
- * 後果是賣家填錯統編，看到的卻是一句叫他重新整理的話——照做、再填同樣的錯，
- * 而畫面上沒有任何線索指向統編那一欄。
- *
- * ⚠️ 版本衝突（9322）**仍要用自有文案**：後端那句話講的是「稅務資格資料已被更新」，
- * 而賣家的下一步是重新整理，那是這一句唯一講得清楚的地方。判準是碼不是 HTTP status
- * ——400 與 409 在這裡都可能出現。
- */
 function draftErrorText(err: unknown): string {
 	if (invoiceBizCode(err) === TAX_PROFILE_VERSION_CONFLICT) {
 		return "存檔失敗。資料可能已被更新，請重新整理後再試。";

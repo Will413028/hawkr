@@ -3,12 +3,8 @@ import { getVisitorIp } from "@/lib/http/visitor-ip";
 import type { ProductRecord } from "@/lib/market/listFilters";
 import { type SearchProductHit, searchProducts } from "@/lib/search/repo";
 
-/** Max size of the merged "相關商品" list (keyword hits + same-category fill). */
 const RELATED_CAP = 8;
 
-/** Normalise a `/public/products` ProductRecord into the shape the search
- * popover's helpers (productImage / productMeta / productPrice) read, so
- * same-category fills render identically to keyword hits. */
 function recordToHit(p: ProductRecord): SearchProductHit {
 	const sellerName =
 		p.seller?.name || p.sellerName || p.seller_name || undefined;
@@ -31,16 +27,6 @@ function recordToHit(p: ProductRecord): SearchProductHit {
 	};
 }
 
-/**
- * Same-origin BFF proxy for product search. The homepage search popover runs
- * in the browser, so it calls this route instead of the backend directly to
- * avoid CORS and keep response normalisation in one server-side place.
- *
- * Beyond exact keyword hits, we top up the list with products from the top
- * hit's category so "相關商品" stays useful when the keyword itself has few
- * matches — the user expects to discover same-category items, not a near-empty
- * list.
- */
 export async function GET(request: Request) {
 	const params = new URL(request.url).searchParams;
 	const q = params.get("q")?.trim() || params.get("keyword")?.trim() || "";

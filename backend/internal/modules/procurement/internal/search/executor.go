@@ -1,5 +1,3 @@
-// Package search 是 CANDIDATE_SEARCH 類型 run 的 executor 與開始搜尋的 use case（A9-D29）：輸入只取自候選集所指的需求版本的品項解析，
-// 搜尋、店家過濾與分類檢查都在 transaction 外，結果在單一 transaction 內寫成候選、需求狀態與 run 的終態轉換。
 package search
 
 import (
@@ -29,19 +27,14 @@ const (
 
 var searchable = []string{statusRequirementReady, statusMatching}
 
-// Searchable 回傳需求狀態是否可以開始或完成搜尋；詢價發布預覽與執行用同一個判斷（A9-D35）。
 func Searchable(status string) bool { return slices.Contains(searchable, status) }
 
-// LeafChecker 以分類 ID 查分類樹：節點存在而且是末層才回 true（*resolver.Resolver 滿足它）。
-// 答案來自開始讀取不早於 notBefore 且在 TTL 之內的分類樹；拿不到這樣的樹回錯誤。破壞性的決定（清買家確認的分類）只能依它。
 type LeafChecker interface {
 	LeafAsOf(ctx context.Context, categoryID uuid.UUID, notBefore time.Time) (resolver.Match, bool, error)
 }
 
-// ErrRevisionChanged 表示提交時需求的現行版本已不是搜尋當時的版本：結果不寫，run 以 SEARCH_FAILED 收斂，需求狀態不動。
 var ErrRevisionChanged = errors.New("search：需求的現行版本已不是搜尋當時的版本")
 
-// Executor 實作 run.Executor。
 type Executor struct {
 	DB       *db.DB
 	Ledger   run.Ledger
@@ -61,8 +54,6 @@ type loaded struct {
 	revision store.ProcurementRequestRevision
 }
 
-// Execute 執行一個 CANDIDATE_SEARCH run。回傳 nil 之前 run 已 SUCCEEDED，或因分類不再是末層而 FAILED（ITEM_CATEGORY_UNAVAILABLE）；
-// 其餘錯誤由 Dispatcher 轉 FAILED（SEARCH_FAILED）；ctx 結束的錯誤原樣回傳。
 func (e Executor) Execute(ctx context.Context, r store.ProcurementAgentRun) error {
 	ld, err := e.load(ctx, r)
 	if err != nil {

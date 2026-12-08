@@ -166,7 +166,6 @@ func TestToConnectMapsErrors(t *testing.T) {
 	}
 }
 
-// ErrorInfo.metadata 只在 Metadata 有值時出現，沒有設定時是空的。
 func TestMetadataReachesErrorInfoOnlyWhenSet(t *testing.T) {
 	metadata := func(err error) map[string]string {
 		t.Helper()
@@ -255,8 +254,6 @@ func TestFieldPathsMapModuleFields(t *testing.T) {
 	}
 }
 
-// BadRequest 只屬於 invalid_argument：欄位只能在建立時帶、分類建立後不能改，所以其他分類不可能帶欄位，
-// 也就不會有 BadRequest。
 func TestOnlyInvalidArgumentCarriesFieldViolations(t *testing.T) {
 	paths := FieldPaths{"EndsAt": "end_time"}
 	got := toConnect(context.Background(), WithFieldPaths(apperr.InvalidInputOn([]string{"EndsAt"}, "不合法"), paths))
@@ -281,8 +278,6 @@ func TestCheckFieldPathsFindsMissingPaths(t *testing.T) {
 	}
 }
 
-// apperr 的 Reason 與契約的 ErrorReason 雙向一致（ADR 2026-09-25-api-error-model）：Go 宣告的每個 reason
-// 都在 proto，proto 的每個值（UNSPECIFIED 除外）也都有 Go 的 reason。
 func TestReasonsMatchTheContract(t *testing.T) {
 	var goNames []string
 	for _, r := range apperr.Reasons() {
@@ -434,7 +429,6 @@ func codeOf(err error) connect.Code {
 	return ce.Code()
 }
 
-// LocalizedMessage 的 locale 取自文字本身（實際使用的語系），不接受另外傳入。
 func TestLocalizedMessageCarriesTheMessageLocale(t *testing.T) {
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		got := LocalizedMessage(uitext.Message{Text: "文字", Locale: l})
@@ -444,7 +438,6 @@ func TestLocalizedMessageCarriesTheMessageLocale(t *testing.T) {
 	}
 }
 
-// 傳輸層的文字只有共用文案目錄一個來源；請求語系是 en 但目錄沒有 en 的文字時，LocalizedMessage 標的是實際使用的 zh-TW，不是 en。
 func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 	want := map[connect.Code]string{
 		connect.CodeUnauthenticated:   "未登入",

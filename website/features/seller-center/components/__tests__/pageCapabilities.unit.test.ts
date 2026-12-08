@@ -24,7 +24,6 @@ import { SELLER_FOOTER_ITEMS, SELLER_NAV_GROUPS } from "../sellerNav";
 
 const C = SellerCapability;
 
-/** 停權時伺服器仍授予的能力（backend `grantedWhenSuspended`）。 */
 const SUSPENDED = [
 	C.ACCOUNT_SELF_READ,
 	C.ORDER_FULFILL,
@@ -37,7 +36,6 @@ const SUSPENDED = [
 	C.INVOICE_TAX_REMEDY,
 ];
 
-/** 等待刪除時：沒有經營類（店面設定、商品、行銷、發票管理）與關店。 */
 const PENDING_DELETION = [
 	C.ACCOUNT_SELF_READ,
 	C.ORDER_FULFILL,

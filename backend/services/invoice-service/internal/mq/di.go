@@ -1,7 +1,3 @@
-// Package mq 是 Layer 3.5：入向事件去重與落 outbox、出向事件發布。
-//
-// consumer 只負責把工作「排進來」，不在 consumer 內直接打 AMEGO（§4.2.2）。
-// publisher 是薄 wrapper：建不起來回 nil 不 panic（§4.2.1）。
 package mq
 
 import (
@@ -15,23 +11,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// ConsumerMaxRetries 是三條入向 queue 的 Subscription.MaxRetries。
-//
-// 🔴 **它必須等於 `infra/mq/topology/topology.yaml` 上這三條 queue 的 `retry.max_attempts`。**
-// 這是 §6.3.17 五組「漏了不會有任何東西轉紅」的成對登記之一，而且是其中**沒有 CI gate**
-// 的那一組：不一致的後果是 framework 的 passive 檢查找不到 `{queue}.retry` exchange
-// ⇒ 本機綠、CI 綠、上線整條 subscription 被 skip，而發票一張都不會開。
-//
-// 本波補上的機械保證是 `topology_contract_test.go`：它讀 topology.yaml 逐 queue 對拍。
-//
-// 值是 3 而不是更大：handler 一律是 DB-only（consumer 絕不呼叫 AMEGO，§6.3.1），
-// 重試沒有外部副作用，3 次即足夠。
 const ConsumerMaxRetries = 3
 
-// Module 是 Layer 3.5 的組裝。
-//
-// ⚠️ 新增 consumer 的同一個 PR 必須加 infra/mq/topology/topology.yaml 條目，
-// 漏了是完全靜默的（passive declare 查不到 queue 不 crash、不進 DLQ）。
 var Module = fx.Module("mq",
 	fx.Provide(newEventPublisher),
 	fx.Provide(newAdjustmentApplier),
@@ -73,11 +54,6 @@ func (a refundAdjustmentApplier) ApplyRefund(
 	return &RefundDisposition{Disposition: skip.Disposition, Reason: skip.Reason}, nil
 }
 
-// Subscriptions 是本服務全部入向 queue 的唯一定義。
-//
-// 它是**匯出的**，因為 topology_contract_test.go 必須拿得到真正被註冊的那一份
-// （queue 名 ＋ MaxRetries）去跟 topology.yaml 對拍。把 subscription 直接寫在
-// startConsumers 內、測試自己再抄一份，對拍的就是抄本不是本尊。
 func Subscriptions(
 	paid *OrderPaidConsumer,
 	refund *RefundFinalizedConsumer,

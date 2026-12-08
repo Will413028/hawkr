@@ -753,7 +753,6 @@ func TestRedirectLinkErrorKeepsTheReturnPathsQueryAndFragment(t *testing.T) {
 	}
 }
 
-// web 的語系來自路由：登入依返回網址的語系前綴記成帳號語系，沒有有效的返回網址就不更新。
 func TestCallbackRecordsTheLocaleOfTheReturnPath(t *testing.T) {
 	t.Parallel()
 	for returnTo, want := range map[string]uitext.Locale{

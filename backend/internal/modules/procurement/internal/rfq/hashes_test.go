@@ -31,7 +31,6 @@ func approvalRow() store.ProcurementRfqPublicationApproval {
 	}
 }
 
-// 賣家看得到的每個欄位，不論來自核准凍結的欄位或需求版本，都進 hash：少一個欄位的對照，就能偷偷改掉那個欄位而 hash 不變。
 func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 	base, err := assemble(approvalRow(), revisionRow(), compiled{})
 	if err != nil {
@@ -103,7 +102,6 @@ func sellerBase() model.SellerFacing {
 	}
 }
 
-// 賣家看得到的每個欄位都進 hash：核准與執行用同一個對照，少一個欄位就能偷偷改掉那個欄位而 hash 不變。
 func TestSellerHashCoversEveryPayloadField(t *testing.T) {
 	want, err := rfqhash.SellerFacing(sellerInput(rfqhash.SchemaV1, sellerBase()))
 	if err != nil {

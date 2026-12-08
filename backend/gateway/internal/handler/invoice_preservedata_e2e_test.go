@@ -92,7 +92,6 @@ func sampleProviderData() *pb.SellerProviderAccountData {
 	}
 }
 
-// ① 已坐實缺陷的迴歸鎖：端點 44 遇 9331 必須回 code=9331 ＋ data，HTTP 200。
 func TestHealthCheckProviderAccount_9331_NotSwallowedAsSuccess(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{
 		code: 9331, message: "憑證驗證失敗，請確認統一編號與 AppKey", data: sampleProviderData(),
@@ -117,7 +116,6 @@ func TestHealthCheckProviderAccount_9331_NotSwallowedAsSuccess(t *testing.T) {
 	}
 }
 
-// ① 之二：本來就寫對的端點 66 行為未變（同碼同斷言）——證明修復沒有改壞既有正確路徑。
 func TestReactivateProviderAccount_9331_UnchangedBehaviour(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{
 		code: 9331, message: "憑證驗證失敗", data: sampleProviderData(),
@@ -132,9 +130,6 @@ func TestReactivateProviderAccount_9331_UnchangedBehaviour(t *testing.T) {
 	}
 }
 
-// ② 非 preserveData 碼必須仍走 error 路徑：9330 登錄為 NotFound ＋ preserveBizCode
-//
-//	⇒ HTTP 404 ＋ envelope code 9330。守門若把它也吞成 200 就是新的破口。
 func TestHealthCheckProviderAccount_9330_StillErrorPath(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{
 		code: 9330, message: "找不到 AMEGO 帳號", data: sampleProviderData(),
@@ -149,7 +144,6 @@ func TestHealthCheckProviderAccount_9330_StillErrorPath(t *testing.T) {
 	}
 }
 
-// ② 之二：未登錄碼（9332 provider 不可用）走 fallback FailedPrecondition ⇒ HTTP 409。
 func TestHealthCheckProviderAccount_9332_CollapsesTo409(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{
 		code: 9332, message: "AMEGO 服務暫時不可用", data: sampleProviderData(),
@@ -160,7 +154,6 @@ func TestHealthCheckProviderAccount_9332_CollapsesTo409(t *testing.T) {
 	assertCode(t, parseJSON(t, w.Body), 9332)
 }
 
-// ③ 成功形狀逐欄未變：code=0 ⇒ {code:0, message:"success", data:{...}}，且無 traceId 之外的多餘欄位。
 func TestHealthCheckProviderAccount_Success_ShapeUnchanged(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{code: 0, data: sampleProviderData()})
 	w := doInvoiceReq(t, router, http.MethodPost, "/admin/invoices/provider_accounts/2685914682/health_checks")
@@ -176,9 +169,6 @@ func TestHealthCheckProviderAccount_Success_ShapeUnchanged(t *testing.T) {
 	}
 }
 
-// ④ 分頁端點改寫後成功形狀未變：data.{records,total,page,pageSize}。
-//
-//	這是「61 支預防性守門」裡唯一動到既有成功出口寫法的一類，必須逐欄釘住。
 func TestListProviderAccountsForAdmin_Success_PageShapeUnchanged(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{
 		code: 0,
@@ -212,7 +202,6 @@ func TestListProviderAccountsForAdmin_Success_PageShapeUnchanged(t *testing.T) {
 	}
 }
 
-// 一併釘住「envelope 只有這些頂層欄位」——業務資料一律在 data 之下（API 設計規範 §2）。
 func TestInvoicePreserveData_EnvelopeTopLevelKeys(t *testing.T) {
 	router := newInvoiceAdminRouter(t, &fakeInvoiceServer{
 		code: 9331, message: "憑證驗證失敗", data: sampleProviderData(),

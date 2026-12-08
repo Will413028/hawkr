@@ -14,19 +14,10 @@ import (
 	"go.uber.org/zap"
 )
 
-// ReceiptRenderer 把一份收據資料畫成 PDF bytes。
-//
-// 介面放在 usecase 而不是 domain：domain 那一側是 `NewReceiptRenderer` 這個具體實作
-// （它持有字型），usecase 只需要「給我 bytes」這一個動作。
 type ReceiptRenderer interface {
 	Render(d domain.ReceiptData) ([]byte, error)
 }
 
-// ReceiptUploader 把產出的 PDF 落到自有儲存的機敏區，回 objectKey。
-//
-// 與 PDFUploader 同一個方法簽章、同一個實作（media client 的 UploadSecure）。
-// 分成兩個介面名是因為兩條線的**理由不同**：INV.pdf 是「AMEGO 只留 180 天、法規要 5 年」，
-// 收據是「這份文件除了我方沒有第二個持有者」。
 type ReceiptUploader interface {
 	UploadSecure(ctx context.Context, data []byte, filename, contentType, refID string) (string, error)
 }

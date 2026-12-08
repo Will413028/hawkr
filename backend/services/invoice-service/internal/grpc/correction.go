@@ -13,14 +13,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/usecase"
 )
 
-// CreateInvoiceCorrection 是 §6.1 端點 11（B06 買家申請修改發票資料）。
-//
-// 🔴 **這支在 2026-08-31 之前完全不存在**：proto 有宣告、gateway 有呼叫、
-// invoice-service 零實作 ⇒ 那條路由打下去必定回 Unimplemented。#2909 的起點。
-//
-// 授權述詞照 §8.1.4(b)：`order_no` 缺席**不是「不篩」而是契約破了**——它是三段擁有者
-// 述詞之一，而那一段正是防「ADM 事後改過買受人」的。真正的比對在
-// DocumentRepository.GetForBuyer 的 SQL 述詞內，本層只負責不讓空值溜過去。
 func (s *InvoiceServer) CreateInvoiceCorrection(
 	ctx context.Context, req *pb.CreateInvoiceCorrectionRequest,
 ) (*pb.InvoiceCorrectionResponse, error) {

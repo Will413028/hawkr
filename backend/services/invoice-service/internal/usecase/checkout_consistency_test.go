@@ -64,10 +64,6 @@ func assertPreviewMatchesPrepare(
 	}
 }
 
-// TestResolveMode_MatchesPrepare_AllLeaves 走遍 §7.1.3 的每一葉。
-//
-// 表格尾端的窮舉斷言不是裝飾：刪掉一個 case 只會讓迴圈少跑一次、不會轉紅，
-// 而「刪掉一個 case」正是這張表最容易被改壞的方式。
 func TestResolveMode_MatchesPrepare_AllLeaves(t *testing.T) {
 	exempt := approvedProfile(int16(domain.TaxCategoryExempt))
 

@@ -32,7 +32,6 @@ func replay(events []ev) (state, int64, int64) {
 	return s, total, minTotal
 }
 
-// 事件順序表格（design §11.1）：total_spent 等於這單貢獻 max(net,0)，每一步都 >= 0。
 func TestOrderEventSequences(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -67,7 +66,6 @@ func TestOrderEventSequences(t *testing.T) {
 	}
 }
 
-// 同一單號的第二個 order.completed（換了 event_id）不重複累加。
 func TestSecondOrderCompletedForSameOrderIsIgnored(t *testing.T) {
 	t.Parallel()
 	first := onOrderCompleted(state{}, 100)
@@ -77,7 +75,6 @@ func TestSecondOrderCompletedForSameOrderIsIgnored(t *testing.T) {
 	}
 }
 
-// 未完成的訂單不計入：只有退款先到時 contribution 是 0，客戶的 total_spent 不動。
 func TestIncompleteOrderContributesNothing(t *testing.T) {
 	t.Parallel()
 	if got := contribution(state{Completed: false, Net: 500}); got != 0 {

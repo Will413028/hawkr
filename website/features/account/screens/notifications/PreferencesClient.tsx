@@ -32,18 +32,6 @@ import {
 } from "@/lib/notifications/inbox";
 import { notificationWorkspaceRole } from "@/lib/notifications/workspace";
 
-/**
- * Buyer/seller notification preference centre.
- *
- * The server returns one entry per (category, channel) it actually delivers
- * for the audience, and whether the user may turn it off (`canDisable`). The
- * page shows one row per category with a switch for each channel returned for
- * that category; entries that cannot be disabled are locked on. Toggling a
- * switch calls `UpdateNotificationPreference` immediately (optimistic +
- * rollback on error). Category and channel names come from the shared ui-text
- * catalog.
- */
-
 const entryKey = (
 	category: NotificationCategory,
 	channel: NotificationChannel,

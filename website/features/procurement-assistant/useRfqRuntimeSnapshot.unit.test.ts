@@ -13,12 +13,6 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useRfqRuntimeSnapshot } from "./useRfqRuntimeSnapshot";
 
-/**
- * 稿 R-02 資料層的傳輸契約。推導在 `runtime-snapshot-contract.unit.test.ts`，
- * 元件行為在 `__tests__/QuoteBatchSummary.test.ts`；這裡釘住：兩個讀取的請求形狀、
- * 回價清單讀取依附在發布結果上、失敗不得被當成 0 筆、沒有 conversationId 時完全不發請求。
- */
-
 const rpc = vi.hoisted(() => ({
 	handlers: {} as Record<string, (request: never) => unknown>,
 }));

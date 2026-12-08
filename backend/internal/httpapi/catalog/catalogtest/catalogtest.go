@@ -23,16 +23,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-// Notifier 是測試用的補貨通知替身：job 不在這些測試執行（只有排入），兩個呼叫都是 no-op。
 type Notifier struct{}
 
-// NotifyRestocked 什麼都不做。
 func (Notifier) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 
-// PurgeSKUSubscriptions 什麼都不做。
 func (Notifier) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error { return nil }
 
-// World 是一個測試的資料庫與 catalog 模組；時間固定，由 Advance 推進。
 type World struct {
 	T      *testing.T
 	DB     *db.DB
@@ -44,7 +40,6 @@ type World struct {
 	seq    int64
 }
 
-// New 建立世界：套用 media、buyer、seller、catalog 的 migration（catalog 讀 seller 的 pub_exposable_stores）。
 func New(t *testing.T, pg *testdb.Server) *World {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(
@@ -59,14 +54,12 @@ func New(t *testing.T, pg *testdb.Server) *World {
 	return w
 }
 
-// Now 是世界的時間（也是 handler 的 clock）。
 func (w *World) Now() time.Time {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.now
 }
 
-// Exec 執行 SQL，失敗就結束測試。
 func (w *World) Exec(sql string, args ...any) {
 	w.T.Helper()
 	if _, err := w.DB.Pool().Exec(context.Background(), sql, args...); err != nil {
@@ -74,7 +67,6 @@ func (w *World) Exec(sql string, args ...any) {
 	}
 }
 
-// Store 建一家可以公開曝光的店（直接寫 seller 的表，最小的列），回傳 store_id 與帳號 ID。
 func (w *World) Store() (storeID, accountID int64) {
 	w.T.Helper()
 	ctx := context.Background()
@@ -98,7 +90,6 @@ func (w *World) SetExposable(storeID int64, ok bool) {
 	}
 }
 
-// Leaf 是一個葉節點分類。
 func (w *World) Leaf() uuid.UUID {
 	w.T.Helper()
 	var id uuid.UUID
@@ -108,7 +99,6 @@ func (w *World) Leaf() uuid.UUID {
 	return id
 }
 
-// Input 是一份可以上架的輸入：一個 SKU（庫存 stock）、一張主圖（token 每次不同）。
 func (w *World) Input(title string, stock int32) catalog.ProductInput {
 	w.mu.Lock()
 	w.seq++
@@ -117,7 +107,6 @@ func (w *World) Input(title string, stock int32) catalog.ProductInput {
 	return catalog.ProductInput{Title: title, CategoryID: w.Leaf(), Skus: []catalog.SkuInput{{Price: 100, StockQty: stock}}, Gallery: []catalog.Image{{Token: token}}}
 }
 
-// Create 以模組建立商品（草稿）。
 func (w *World) Create(storeID, accountID int64, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
 	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, uuid.NewV7(), in, nil)
@@ -127,7 +116,6 @@ func (w *World) Create(storeID, accountID int64, in catalog.ProductInput) catalo
 	return p
 }
 
-// SetStatus 切換狀態（讀目前版本再切）。
 func (w *World) SetStatus(storeID int64, id uuid.UUID, to catalog.ProductStatus) {
 	w.T.Helper()
 	cur, err := w.Module.Product(context.Background(), storeID, id)
@@ -139,7 +127,6 @@ func (w *World) SetStatus(storeID int64, id uuid.UUID, to catalog.ProductStatus)
 	}
 }
 
-// Active 建立並上架商品。
 func (w *World) Active(storeID, accountID int64, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
 	p := w.Create(storeID, accountID, in)

@@ -229,7 +229,7 @@ describe("SellerMeasuresPage 的解除請求入口", () => {
 		});
 	const buttons = () => screen.queryAllByRole("button", { name: LABEL });
 	const links = () => screen.queryAllByRole("link", { name: LABEL });
-	/** 按鈕以 aria-describedby 指向的說明元素文字（不是整頁任何相同文字）。 */
+
 	const reasonOf = (button: HTMLElement) =>
 		document.getElementById(button.getAttribute("aria-describedby") ?? "")
 			?.textContent;

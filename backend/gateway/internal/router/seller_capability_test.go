@@ -73,7 +73,6 @@ func buildFullRouter(t *testing.T) *gin.Engine {
 	return r
 }
 
-// The live registry must equal the 06-sourced expected table exactly.
 func TestSellerCapabilityRegistryMatchesMatrix(t *testing.T) {
 	buildFullRouter(t)
 
@@ -100,8 +99,6 @@ func TestSellerCapabilityRegistryMatchesMatrix(t *testing.T) {
 	}
 }
 
-// The boot assertion must pass on the real, fully-assembled router: no wildcard
-// under /app, no registry drift, every strict-prefix route declared.
 func TestBootAssertionPassesOnRealRouter(t *testing.T) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -111,8 +108,6 @@ func TestBootAssertionPassesOnRealRouter(t *testing.T) {
 	buildFullRouter(t)
 }
 
-// No wildcard catch-all may exist under /api/v1/app (§3.7): the two dead proxies
-// were removed so engine.Routes() is the complete attack surface.
 func TestNoWildcardUnderApp(t *testing.T) {
 	r := buildFullRouter(t)
 	for _, ri := range r.Routes() {
@@ -122,8 +117,6 @@ func TestNoWildcardUnderApp(t *testing.T) {
 	}
 }
 
-// The 3 ?view= routes are guarded by sellerViewGuard (not requireSeller), so they
-// are mounted but intentionally NOT in the requireSeller registry.
 func TestViewGuardRoutesMountedButNotInRegistry(t *testing.T) {
 	r := buildFullRouter(t)
 	viewRoutes := []string{
@@ -145,8 +138,6 @@ func TestViewGuardRoutesMountedButNotInRegistry(t *testing.T) {
 	}
 }
 
-// The boot assertion must actually bite: a new seller route under a strict prefix
-// that forgot requireSeller(cap) → panic fail-fast (46 §3.8-2b, 驗收 #5).
 func TestBootAssertionPanicsOnUndeclaredSellerRoute(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

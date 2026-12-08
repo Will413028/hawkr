@@ -4,14 +4,6 @@ import path from "node:path";
 import test from "node:test";
 import { formatDateTime, formatTaipeiDateTime } from "../src/lib/format";
 
-/**
- * ADM 的發票時間必須釘在 Asia/Taipei，不跟著看的人的瀏覽器時區跑（backend#3053）。
- *
- * 實測症狀：同一筆 `automation_cutover_at`（`2026-08-29T19:56:50Z`），ADM 在
- * `Asia/Taipei` 顯示 03:56:50、在 `Asia/Tokyo` 顯示 04:56:50，而賣家端固定顯示
- * 03:56:50 ⇒ 兩個畫面對不起來。使用者人在日本（UTC+9），這是預設情境不是假想。
- */
-
 const CASES: Array<[string, string]> = [
 	["2026-08-29T19:56:50Z", "2026/08/30 03:56:50"],
 	["2026-08-29T20:56:50Z", "2026/08/30 04:56:50"],
@@ -59,26 +51,6 @@ test("formatTaipeiDateTime 只是加後綴，值與 formatDateTime 一致", () =
 	);
 });
 
-/**
- * Ratchet：發票頁不得再出現裸的 `toLocale*` 或 local-time getter。
- *
- * 🔴 這一支才是防回歸的那一支：上面幾支只驗 `formatDateTime` 本身，而症狀的來源
- * 是「某一頁自己組時間字串」——那繞得過所有針對 formatter 的測試。
- */
-/**
- * 🔴 觀測窗是**全 ADM**，不是只有發票模組（backend#3053 的稽查）。
- *
- * 第一版只掃 `src/app/admin/invoices` ＋ `src/features/invoices`，於是另外 14 處
- * 自己組時間字串的位置全在窗外 —— 交易管理、售後爭議、異常監控、代行營運、
- * 商品認證、貼文／商品／App 版本／會員方案／站台內容、頁首日期。
- * 那正是 #3053 票裡警告的「有些頁釘住、有些沒有，比全部一致地錯更難察覺」，
- * 只是邊界換了地方。
- *
- * 豁免（都必須是「顯示看的人自己的本機時刻」而不是後端資料）：
- *   - `src/app/admin/page.tsx` 的 `setLastUpdate(new Date().toLocaleTimeString())`
- *     —— 那是「你剛才重新整理的時刻」，本機時間才是對的
- * 新增豁免必須在這裡登記並附理由；沒有理由的一律修成走 lib/format。
- */
 const TZ_RATCHET_EXEMPT = new Set(["src/app/admin/page.tsx"]);
 
 test("ADM 不得自己組時間字串（一律走 lib/format 的台北釘死版）", async () => {

@@ -2,31 +2,6 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
-/**
- * 底部導覽列的幾何在本 repo 有三個持有者，而且**沒有任何機制**讓它們自動一致：
- *
- *   components/shared/MobileBottomNav.tsx   ← 真正被渲染的那個（唯一真實來源）
- *   styles/components/navigation-final.css  ← 鏡像成 CSS 變數，供 `.page-content` 淨空使用
- *   components/shared/AppToaster.tsx        ← 再抄一份當 calc() fallback + 停靠斷點
- *
- * 元件已遷 Tailwind（高度由內容決定、`bottom-2.5`、`max-[840px]:grid`），CSS 那側
- * 無法反過來決定它的尺寸，所以三者只能靠「有人記得同步」—— 而 2026-07-30 的實測顯示
- * 這條防線早就破了（宣告 74px、實際 67.5px，靜靜漂了 6.5px）。
- *
- * 本檔是純文字層的閘門（無瀏覽器，跑在 CI 的 `pnpm run test:unit`），釘住兩件事：
- *   1. **斷點**：以元件宣告的任意 max-width 斷點為準，CSS 區塊與 AppToaster 的 matchMedia
- *      條件必須是由它推導出來的同一句（見下方 `expectedMediaCondition`）。
- *   2. **數值**：CSS 宣告值必須是單純 px 常數，且 AppToaster 的 fallback 逐字相同。
- *
- * 另一半鏈條在 `tests/mobile-bottom-nav-geometry.spec.ts`：那支用真實瀏覽器把
- * 「CSS 宣告值」釘到元件的**實際渲染幾何**上。兩支合起來才是完整的防漂移鏈：
- *
- *   實際渲染 ←(geometry.spec)→ CSS 變數 ←(本檔)→ AppToaster fallback
- *
- * ⚠️ 本檔單獨看是「兩份字面值互相比對」，兩邊一起改就會過 —— 它擋的是**單邊**漂移。
- * 「宣告值 ≠ 實際渲染」只有 geometry.spec 抓得到，缺了那支這裡再綠也沒有意義。
- */
-
 const cssPath = new URL(
 	"../styles/components/navigation-final.css",
 	import.meta.url,
@@ -52,26 +27,13 @@ const sellerRecruitmentCssPath = new URL(
 	import.meta.url,
 );
 
-/**
- * 導覽列淨空的唯一合法寫法：引用那兩個變數，不再抄數字。
- * 任何要「讓開底部導覽列」的規則都必須是這一串（web#386 的第四份常數就是因為
- * 自己寫了 `84px` 才漂掉的）。
- *
- * 比對前會先把空白壓成單一空格：CSS 的 calc() 換行由 biome formatter 決定，
- * 逐字比對會在下次 `pnpm format` 之後假紅。
- */
 const NAV_CLEARANCE_EXPR =
 	"bottom: calc( var(--mobile-bottom-nav-height) + var(--mobile-bottom-nav-bottom) );";
 
-/** 把 CSS 片段的連續空白壓成單一空格，讓斷言與 formatter 的換行決定脫鉤。 */
 function collapseWhitespace(css: string): string {
 	return css.replaceAll(/\s+/g, " ");
 }
 
-/**
- * 取出 `@media <condition> { ... }` 的區塊內容（以大括號配對掃描，不用會誤配的 regex）。
- * 斷言要「限定在這個區塊裡」才有意義：全檔搜尋會讓宣告搬到別的斷點下也照樣綠。
- */
 function mediaBlock(css: string, condition: string): string {
 	const header = `@media ${condition} {`;
 	const start = css.indexOf(header);
@@ -97,16 +59,10 @@ function declaredVar(block: string, name: string): string {
 	return match[1].trim();
 }
 
-/**
- * 斷點的唯一真實來源是元件自己。Tailwind v4 為 `max-[840px]:` 產生的 media query
- * 是 `not (min-width: 840px)`（**不含** 840，實測編譯輸出），不是 `(max-width: 840px)`。
- * 由元件的字面值推導出期望條件，改斷點時只要改元件，其餘兩處會被本檔逼著跟上。
- */
 async function expectedMediaCondition(): Promise<string> {
 	return `not (min-width: ${await navBreakpointPx()}px)`;
 }
 
-/** 導覽列顯示斷點的唯一真實來源：元件自己的任意 max-width grid 變體字面值。 */
 async function navBreakpointPx(): Promise<string> {
 	const nav = await readFile(mobileBottomNavPath, "utf8");
 	const match = nav.match(/max-\[(\d+)px\]:grid/);
@@ -138,31 +94,8 @@ test("CSS 變數區塊與 AppToaster 的停靠斷點，都等於元件宣告的�
 	);
 });
 
-/**
- * 具名斷點的變體（`md:` / `max-md:` / `lg:` …）——CartSnackbar 不得使用任何一個。
- * 抓「前面是字串開頭或空白」是為了不誤傷 `max-[840px]:` 這種任意值寫法。
- *
- * 刻意**不帶** `g`：帶 `g` 的 regex 常數會被 `assert.match`（走 `test()`）推進
- * `lastIndex`，後面的 `matchAll` 就會從半路開始掃 —— 自我保護那一行反而會製造漏掃。
- * 要掃全部時在使用端複製一份帶 `g` 的。
- */
 const NAMED_BREAKPOINT_VARIANT = /(?:^|[\s"'`])((?:max-)?(?:sm|md|lg|xl|2xl)):/;
 
-/**
- * CartSnackbar 的手機／桌機分界必須是**導覽列的斷點**，不是 Tailwind 的 `md`。
- *
- * 這是 web#417 留下的落差（當時只加註解沒修）：位置樣式走 `md:`（768px），而導覽列
- * 顯示到 839px 為止（`MobileBottomNav.tsx` 的 `max-[840px]:grid`）——768–839px，
- * 也就是平板直立的常見寬度，snackbar 拿桌機的 24px 位移，正好被導覽列蓋住。
- *
- * 上面那支「viewport-fixed 不得寫死 px」的閘門對這個完全無感：CartSnackbar 的
- * `bottom-[ calc(var(…)+var(…)) ]` 本來就合規，錯的是**它被關在哪個斷點之下**。
- * 數字對、斷點錯，一樣是壞的。
- *
- * 修法是兩側都用導覽列那個數字：`max-[840px]:` 編成 `not (min-width: 840px)`、
- * `min-[840px]:` 編成 `(min-width: 840px)`，互為補集 —— 正好 840px 那一個像素寬的
- * 區間不重疊也不落空（這正是本檔開頭那條「不含 840」的陷阱的另一面）。
- */
 test("CartSnackbar 的響應式分界等於導覽列斷點，不得使用具名斷點", async () => {
 	const [raw, px] = await Promise.all([
 		readFile(cartSnackbarPath, "utf8"),
@@ -323,7 +256,6 @@ test("seller 招募頁的底部淨空引用導覽列變數，且不得再套 saf
 	}
 });
 
-/** 掃描來源樹（不含測試、建置產物與 node_modules），回傳所有樣式與元件檔內容。 */
 async function readSourceFiles(): Promise<Array<[string, string]>> {
 	const roots = ["styles", "components", "features", "app", "lib"];
 	const out: Array<[string, string]> = [];
@@ -354,17 +286,6 @@ async function readSourceFiles(): Promise<Array<[string, string]>> {
 	return out;
 }
 
-/**
- * 全樹閘門：`var(--mobile-bottom-nav-*, <fallback>)` 的 fallback 逐字等於宣告值。
- *
- * 上面那幾支各自釘住一個**已知**持有者（AppToaster、messages.css）。它們擋不住的是
- * web#386 真正的失效模式：有人在第五個檔案裡再抄一份數字，而沒有任何測試知道它存在。
- * `--mobile-bottom-nav-height` 只宣告在 `@media not (min-width: 840px)` 之內，所以每個
- * fallback 在 ≥840px 都**真的會生效**，不是裝飾——寫錯就是真的錯。
- *
- * 實際命中（2026-08-02）：`styles/features/seller-recruitment-scroll-world.css` 的
- * `--srw-mobile-safe-bottom` 就是第五份，值目前正確、但過去沒有任何東西釘著它。
- */
 test("全樹的 --mobile-bottom-nav-* fallback 都等於唯一宣告值", async () => {
 	const [css, condition] = await Promise.all([
 		readFile(cssPath, "utf8"),
@@ -410,29 +331,8 @@ test("全樹的 --mobile-bottom-nav-* fallback 都等於唯一宣告值", async 
 	);
 });
 
-/**
- * 全樹閘門②：viewport-fixed 元素的底部位移，不得寫死導覽列高度量級的字面值。
- *
- * 上面那支（fallback 比對）只看得見**已經引用**變數的地方——它的視野裡沒有
- * 「根本沒引用那個變數、自己抄一個數字」的檔案，而那正是漂移的來源。web#417 就是
- * 這樣抓到第六、七份的：`messages.css` 的 `.attachment-picker` 寫 80px、
- * `CartSnackbar.tsx` 也寫 80px，導覽列實際只佔 78px，三個數字（80/72/80）互不相同，
- * 而 #386 的閘門對它們完全無感。
- *
- * **判準不是數字本身，是「誰會跟導覽列相撞」**：只有 `position: fixed` 的元素活在
- * viewport 座標系、跟同樣 fixed 的導覽列共用底部空間。`absolute` 的元素貼在自己的
- * 容器裡（例：`.post-viewer__notice` 的 72px 其實是它上方動作列的高度，與導覽列無關），
- * 一般的 `padding-bottom` 也只是頁面留白——把它們一起掃進來會產出大量假陽性，
- * 閘門就會被當噪音關掉。實測：只加「數字落在導覽列量級」這一條會命中 20 處、
- * 其中 18 處無辜；加上「fixed + 底部位移」後正好命中 2 處真兇、零假陽性。
- *
- * 合法寫法只有一種：`calc(var(--mobile-bottom-nav-height, …) + var(--mobile-bottom-nav-bottom, …))`
- * （fallback 的正確性由上一支釘住），所以比對前先把 `var(…)` 整段抹掉——
- * fallback 裡的 68px 是宣告值的複本，不是抄來的第二份常數。
- */
 const NAV_SCALE_PX = /\b(6[0-9]|7[0-9]|8[0-9]|9[0-9])(\.\d+)?px\b/;
 
-/** 去掉註解與 `var(…)`（含 fallback），只留下「真的自己寫的數字」。 */
 function stripCommentsAndVars(source: string): string {
 	return source
 		.replaceAll(/\/\*[\s\S]*?\*\//g, "")
@@ -440,14 +340,6 @@ function stripCommentsAndVars(source: string): string {
 		.replaceAll(/var\([^()]*\)/g, "");
 }
 
-/**
- * 把相鄰字面值的字串接合（`"a " + "b"` → `"a b"`）後再掃。
- *
- * 長的 className 在本 repo 慣例上會拆成多行相接（見 CartSnackbar），而
- * `fixed` 與 `bottom-[ … ]` 很容易落在不同段。逐個字面值掃的話，這個純粹為了
- * 換行而做的拆分就會變成閘門的旁路——實測就是這樣漏掉 CartSnackbar 的：
- * 只要有人把字串折行，寫死的數字就隱形了。接合後掃的是執行期真正的那一串。
- */
 function joinAdjacentStringLiterals(code: string): string {
 	let prev: string;
 	let out = code;

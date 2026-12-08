@@ -151,7 +151,6 @@ func (c *cancelAfter) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-// 送到一半 ctx 取消：已完成批次的結果要回傳（帶 nil 錯誤），其餘 token 記暫時性失敗，呼叫端才能把已送出的記進帳本、不在重試時重推。
 func TestSendCancelledBetweenBatchesKeepsEarlierResults(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer srv.Close()

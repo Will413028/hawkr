@@ -55,7 +55,6 @@ func TestCheckInputReturnsTheTrimmedNote(t *testing.T) {
 	}
 }
 
-// 期限以台北的今天為界：台北 00:30（UTC 前一天 16:30）時，UTC 的昨天就是台北的今天。
 func TestDeadlinePassedUsesTheTaipeiCalendarDay(t *testing.T) {
 	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 	for _, tc := range []struct {

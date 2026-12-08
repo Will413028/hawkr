@@ -185,7 +185,6 @@ func (o fixtureOwners) OwnerActive(ctx context.Context, storeID int64) (bool, er
 	return err == nil && s.Status != Closed, err
 }
 
-// OwnerContactEmail 是組裝點的 sellerOwners.OwnerContactEmail 的測試版：店家所屬帳號在 identity 的聯絡信箱。
 func (o fixtureOwners) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
 	s, err := o.f.module.Store(ctx, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
@@ -292,7 +291,6 @@ func (f *fixture) setContact(t *testing.T, storeID int64) {
 	must(t, err)
 }
 
-// NewReader 只要資料庫就讀得到店家（運維子命令的 delegation 依賴），讀到的與 Module.Store 相同，包含已關閉的店與不存在（NotFound）。
 func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -342,7 +340,6 @@ func TestApplyCreatesStoreGrantsSellerAndPublishes(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 §4、§6-1）：舊流程先建店、授予 SELLER，之後才驗證縣市。任何一欄不合法都不能留下店家或角色。
 func TestApplyValidatesEverythingBeforeWriting(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -373,7 +370,6 @@ func TestApplyValidatesEverythingBeforeWriting(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 §4）：舊流程在介紹、縣市、得獎紀錄都沒填時，靜默丟掉行政區與地址。
 func TestApplyKeepsDistrictAndAddressWithoutOtherFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -435,7 +431,6 @@ func TestApplyRetriesStoreCodeCollision(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 §4）：舊的 UpdateProfile 是整筆覆寫，沒帶的電話會被清成空字串。
 func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -476,7 +471,6 @@ func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	}
 }
 
-// 文字驗證失敗的換圖請求不消耗 staged token：資產仍是暫存，用同一個 token 修正後重送成功。
 func TestRejectedProfileUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -496,7 +490,6 @@ func TestRejectedProfileUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	}
 }
 
-// 其他的拒絕（版本、能力）同樣不確認 token：資產維持暫存。
 func TestStaleVersionAndSuspensionRejectBeforeConfirm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -513,7 +506,6 @@ func TestStaleVersionAndSuspensionRejectBeforeConfirm(t *testing.T) {
 	f.wantAsset(t, asset, "STAGED")
 }
 
-// 完成新手引導只設旗標：已存的值不再通過現行驗證（這裡是不在內政部表裡的鄉鎮市區代碼）也能完成；重送冪等，版本要相符。
 func TestCompleteOnboardingDoesNotRevalidateStoredFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -567,7 +559,6 @@ func TestUpdateProfileVersionCAS(t *testing.T) {
 	}
 }
 
-// logo 與封面在寫入店家列的同一個 transaction 內確認，key 與 asset ID 一起存；換圖以版本為條件。
 func TestImagesAreConfirmedWithTheStoreRowAndUseVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -598,7 +589,6 @@ func TestImagesAreConfirmedWithTheStoreRowAndUseVersion(t *testing.T) {
 	f.wantAsset(t, logo, "ACTIVE")
 }
 
-// 文字欄位、logo 與封面在同一個版本條件的 transaction 一起寫入：衝突時三者都沒有寫入，新資產仍是暫存；換掉的舊圖標為刪除。
 func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -642,7 +632,6 @@ func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	f.wantAsset(t, logo2, "ACTIVE")
 }
 
-// 空字串沿用現在的圖；只有空白的 token 是 InvalidInput，指向對應的模組欄位。
 func TestWhitespaceStagedTokenIsInvalidInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -661,7 +650,6 @@ func TestWhitespaceStagedTokenIsInvalidInput(t *testing.T) {
 	}
 }
 
-// 關店可逆：logo 與封面留到個資清理才標為刪除，關店本身不動 media。
 func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -695,7 +683,6 @@ func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	f.wantAsset(t, cover, "DELETING")
 }
 
-// RISK 停權與結束：事件、同一段停權期間、結束後的冪等。
 func TestRiskSuspensionAndEnd(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -738,7 +725,6 @@ func TestRiskSuspensionAndEnd(t *testing.T) {
 	}
 }
 
-// 停權檢查每次讀 DB：停權回 PermissionDenied；讀取失敗時回錯誤，不可當成沒有停權（取代舊 gateway 的 fail-open）。
 func TestActingStoreFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -771,7 +757,6 @@ func TestActingStoreFailsClosed(t *testing.T) {
 	}
 }
 
-// 停權的賣家仍可以自己關店（能力檢查 ADR 的 CAP_ACCOUNT_CLOSE；舊流程回誤導的 9204）。
 func TestSuspendedSellerCanCloseStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -871,7 +856,6 @@ func stringsOf[T ~string](values []T) []string {
 	return out
 }
 
-// 儲存的代碼是 UPPER_SNAKE，DB 的 CHECK 與 Go 的值集合相同（CodeMeta 退場 ADR D3）；縣市的 CHECK 與驗證用的表相同。
 func TestChecksMatchGo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -961,8 +945,6 @@ func TestChecksMatchGo(t *testing.T) {
 	}
 }
 
-// 登記資料比對的欄位：DB 的 kyc_registration_checks_fields_check 對 mismatched_fields 與 unverifiable_fields 各列一份允許的
-// 欄位，兩份都要與 Go 的 RegistrationComparedFields 相同。
 func TestRegistrationFieldsCheckMatchesGo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -987,8 +969,6 @@ func TestRegistrationFieldsCheckMatchesGo(t *testing.T) {
 	}
 }
 
-// 停權的效果以帳號為單位（W-A）：關店不解除停權，先前 stint 上未解除的停權讓開店失敗；已關閉的 stint 上的停權可以
-// 解除，結束的停權期間與開始時同一個 PeriodID，之後才能重新開店。
 func TestSuspensionFollowsTheAccountAcrossStints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1025,8 +1005,6 @@ func TestSuspensionFollowsTheAccountAcrossStints(t *testing.T) {
 	}
 }
 
-// 能力由生命週期與停權推導（W-B）：停權時不能改店面（PermissionDenied），等待刪除時不能做經營類的事、也不能自己關店
-// （FailedPrecondition），履約類的能力照樣有。
 func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1070,7 +1048,6 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	}
 }
 
-// 合併後沒有任何改變的更新不寫入：版本不變、不發事件；過期的版本照樣衝突（審查 CR-F4）。
 func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1097,7 +1074,6 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	}
 }
 
-// logo 與封面必須是公開圖片：機敏檔在寫入的 transaction 內被拒絕（欄位違規指到 LogoToken），整筆回滾，資產仍是暫存。
 func TestStoreImagesMustBePublicAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1114,7 +1090,6 @@ func TestStoreImagesMustBePublicAssets(t *testing.T) {
 	}
 }
 
-// 確認之後寫入失敗（這裡是版本衝突）：整筆回滾，新資產仍是暫存，沒有 job 排入，店家列沒有 logo。
 func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

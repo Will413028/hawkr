@@ -65,9 +65,6 @@ func scansInto(oid uint32, t reflect.Type) bool {
 	return false
 }
 
-// 結果的形狀（sqlc 在生成時給的保證，改成 go-jet 後由這個測試在 go test 時給）：每支登記的 query 對測試資料庫 Describe（只問 Postgres 這句
-// 回什麼欄位，不執行、不需要資料），欄位名稱與型別必須和 row struct 一一對應。pgx 的 RowToStructByName 在零列時不會檢查，
-// 所以這裡不靠執行。
 func TestRegisteredQueriesDescribeTheirRowStructs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

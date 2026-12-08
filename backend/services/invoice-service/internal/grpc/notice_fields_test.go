@@ -8,14 +8,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/usecase"
 )
 
-// #3031：兩個 notice 欄位在此之前恆為空字串，而兩個理由都寫在程式碼註解裡、
-// 兩個都不成立：
-//
-//	shipping_fee_notice  「設計書全文沒有指定這句文案」→ 定版字串在 58A §B04
-//	status_notice        「這一欄沒有被規定的內容」    → 58A §B06 說它是 toast 的 body
-//
-// 空字串的後果分別是：B04 底部那條「恆顯示」的 info banner 沒有內容、
-// B06 送出成功的 toast 沒有內文。
 func TestCorrectionStatusNotices_CoversEveryStatus(t *testing.T) {
 	for _, s := range codemeta.AllInvoiceCorrectionStatuss {
 		if usecase.CorrectionStatusNotices[s.Value] == "" {
@@ -56,10 +48,6 @@ func TestToCorrectionData_FillsStatusNotice(t *testing.T) {
 	}
 }
 
-// 🔴 逐字比對：58A 兩處都寫「逐字顯示後端 shippingFeeNotice」，而 B05 那頁註明
-// 「本頁沒有該欄位時用同一句常數」⇒ 前端有一份硬編碼的同句話
-// （website features/invoices/i18n.ts）。兩邊漂移的話，同一個買家在兩個頁面
-// 會看到兩種說法，而畫面上不會有任何錯誤。
 func TestShippingFeeNotice_IsTheVerbatimSpecString(t *testing.T) {
 	const spec = "物流費用已包含在本張發票的銷售額中，另列的物流明細不是另一張發票。"
 	if usecase.ShippingFeeNotice != spec {
@@ -67,11 +55,6 @@ func TestShippingFeeNotice_IsTheVerbatimSpecString(t *testing.T) {
 	}
 }
 
-// #3031：兩個「請求編號」欄位。
-//
-// 🔴 兩者的來源都是 correlation_id，而表上沒有名為 request_id 的欄位——
-// 恆為空字串的後果是 A06 第 4 層每一列都追不回我方的 log，S05 的賣家也給不出
-// 可供客服追查的編號。
 func TestProviderExchange_FillsRequestIdFromCorrelationId(t *testing.T) {
 	cid := "corr-abc-123"
 	got := toProviderExchange(domain.ProviderAuditLogEntry{
@@ -86,7 +69,6 @@ func TestProviderExchange_FillsRequestIdFromCorrelationId(t *testing.T) {
 	}
 }
 
-// #3031：申訴卡的「買家要的是：發票／收據」（58A §S09 那一行）。
 func TestToComplaintInfo_FillsExpectedDocKind(t *testing.T) {
 	got := toComplaintInfo(usecase.ComplaintView{
 		Complaint:       domain.Complaint{ID: 1},
@@ -101,12 +83,6 @@ func TestToComplaintInfo_FillsExpectedDocKind(t *testing.T) {
 	}
 }
 
-// #3054：案件編號。恆為空字串時 B07 的整個「案件編號 ＋ 複製鍵」區塊不渲染
-// （`complaint.caseNo ? ... : null`，沒有 fallback）⇒ 買家向客服描述自己的案件時
-// 講不出任何識別碼。
-//
-// 🔴 值的來源不是新欄位而是本列的 TSID：58 §5.1.12 的 DDL 逐字寫著
-// 「"id" bigint NOT NULL, -- TSID（對外＝案件編號）」。
 func TestToComplaintInfo_FillsCaseNoFromTSID(t *testing.T) {
 	const id int64 = 7500965941417607168
 	got := toComplaintInfo(usecase.ComplaintView{Complaint: domain.Complaint{ID: id}})
@@ -124,14 +100,6 @@ func TestToComplaintInfo_FillsCaseNoFromTSID(t *testing.T) {
 	}
 }
 
-// #3054 的稽查：A08 詳情的「賣家：{storeId}」。
-//
-// 🔴 這一欄原本在 toComplaintInfo 裡是常數空字串，而 ADM **列表**（端點 58）有補、
-// **詳情**（端點 59）沒補 ⇒ 管理員從列表點進去，賣家那一段整個消失
-// （前端是 `complaint?.storeId ? <span>賣家：…</span> : null`，沒有 fallback）。
-//
-// 判準與 caseNo 那一支相同：mapper 給的是空字串**是對的**（買賣家面不顯示它，
-// 不該為了填滿契約多打一次 issuer 查詢），錯的是 ADM 詳情沒有覆寫。
 func TestToComplaintInfo_StoreIdIsCallerSupplied(t *testing.T) {
 	got := toComplaintInfo(usecase.ComplaintView{Complaint: domain.Complaint{ID: 7, IssuerID: 900}})
 	if got.GetStoreId() != "" {

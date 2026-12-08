@@ -31,7 +31,6 @@ func entryOf(t *testing.T, name string) Entry {
 	return e
 }
 
-// 結案的檢舉人 fan-out：買家與店家各走自己的母意圖、只讀自己那一邊，Target.ID 與游標是檢舉人號碼，下一頁從游標之後讀（不從頭重走）。
 func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 	caseID := exampleCaseID
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {
@@ -102,7 +101,6 @@ func (s staleReporters) CaseReporters(ctx context.Context, caseID uuid.UUID, aud
 	return s.fakeResolver.CaseReporters(ctx, caseID, audience, 0, limit)
 }
 
-// moderation 的結果對到統一的類別：違規是 ACTION_TAKEN，不違規同名；子型別的文字只說結果類別。
 func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	caseID := exampleCaseID
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: 7, ReportID: exampleReportID}}}}}
@@ -119,7 +117,6 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	}
 }
 
-// seller 的通報結果：母意圖只展開一位買家檢舉人，重跑同一頁（游標已越過）不再產生子意圖。
 func TestSellerReportResolvedSpawnsExactlyTheReporter(t *testing.T) {
 	e := entryOf(t, "seller_report_resolved")
 	params := mustJSON(t, SellerReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeDuplicate, OccurredAt: exampleAt})
@@ -141,7 +138,6 @@ func TestSellerReportResolvedSpawnsExactlyTheReporter(t *testing.T) {
 	}
 }
 
-// 店家面型別由 worker 以店家解析收件人：存活的店家得到 (所屬帳號, 店)，已關閉或不存在的店沒有收件人。
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	r := fakeResolver{stores: map[int64]int64{11: 501}}
 	e := entryOf(t, "store_suspended")
@@ -157,7 +153,6 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	}
 }
 
-// 列舉值在 worker 端就被擋下（永久錯誤，不寫出文案壞掉的收件匣列）。
 func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 	r := fakeResolver{buyers: map[int64]int64{42: 4}, stores: map[int64]int64{11: 1}}
 	for name, c := range map[string]struct {
@@ -180,7 +175,6 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 	}
 }
 
-// 作者通知的申訴途徑：目前每個途徑（只有 NONE）都組得出文字，不認得的途徑組字失敗而不是悄悄略過。
 func TestEveryAppealPathRendersAndAnUnknownOneFails(t *testing.T) {
 	hidden := entryOf(t, "content_hidden")
 	for _, path := range policy.AppealPaths() {
@@ -201,7 +195,6 @@ func TestEveryAppealPathRendersAndAnUnknownOneFails(t *testing.T) {
 	}
 }
 
-// 來源與結果的每個值都有 zh-TW 與 en 文字，en 不含中文。
 func TestEverySourceAndOutcomeHasText(t *testing.T) {
 	for _, source := range []string{ContentSourceSocial, ContentSourceReview, ContentSourceMessage} {
 		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
@@ -222,7 +215,6 @@ func TestEverySourceAndOutcomeHasText(t *testing.T) {
 	}
 }
 
-// 確認信型別只有 email 渠道，參數裡沒有任何位址欄位；其餘治理型別都有收件匣。
 func TestConfirmationTypesAreEmailOnly(t *testing.T) {
 	for _, name := range []string{"store_pending_deletion", "buyer_deletion_requested"} {
 		spec := entryOf(t, name).Spec()

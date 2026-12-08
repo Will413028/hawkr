@@ -1,16 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL。它與 query_integration_test.go 同一條理由，但守的是**本波新增**的
-// 那批唯讀端點：
-//
-//	① Tier A 的擁有者述詞住在 SQL 的 WHERE —— 把 `AND i.issuer_ref_id = $2` 拿掉，
-//	   單元測試的 fake 照樣正確、照樣全綠，只有真的 PostgreSQL 會把別人的那一列交出來
-//	② 遮罩的三面對照 —— 「DB 裡是密文」這件事只有真 DB 答得出來，
-//	   而它正是「賣家看到的遮罩值真的來自解密」的前提
-//	③ total 與 records 是否同一個母體 —— fake 的 Count 是我寫的，
-//	   真正會漂移的是 db/queries 裡那兩句述詞
-//
-// 跑法：`make test-integration`（需要本機 Docker daemon）。
 package usecase
 
 import (
@@ -27,16 +16,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/repository/postgres"
 )
 
-// TestIntegration_QueryRead_ThreeFacesOfTheSameCarrier 是本波最重要的一支。
-//
-// 它把 §8.1.3 的三格一次驗完，而且**必須是同一支測試**：
-//
-//	前提｜DB 裡是密文     —— 否則後面看到的「明碼」可能根本沒經過解密
-//	買家｜完整            —— 資料主體（裁定 1：遮掉後四碼他永遠發現不了自己打錯一碼）
-//	賣家｜遮罩            —— 非資料主體。**這是 MaskCarrierID 的第一條生產路徑**
-//	ADM ｜明碼 ＋ 留稽核  —— 裁定 2 的兩半，缺一都不成立
-//
-// 拆成三支的話，每一支都可以靠「把另外兩格改成跟自己一樣」而通過。
 func TestIntegration_QueryRead_ThreeFacesOfTheSameCarrier(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -115,10 +94,6 @@ func (failingAudit) AppendAdminAuditLog(context.Context, domain.NewAdminAuditLog
 	return 0, errAuditDown
 }
 
-// TestIntegration_QueryRead_AdminRevealFailsClosedWhenAuditFails 釘住 fail-closed。
-//
-// 裁定 2 的代價由稽核承擔 ⇒ 稽核寫不進去就不揭露。少了這一條，稽核在資料庫出問題時
-// 靜默失效而畫面完全正常 —— 那正是「機制只讓問題被發現、沒讓問題不發生」的反面。
 func TestIntegration_QueryRead_AdminRevealFailsClosedWhenAuditFails(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -157,9 +132,6 @@ func TestIntegration_QueryRead_AdminRevealFailsClosedWhenAuditFails(t *testing.T
 	}
 }
 
-// TestIntegration_QueryRead_TierA_SellerDocumentOwnerIsInSQLPredicate 是
-// 「把 `AND i.issuer_ref_id = $2` 從 GetSellerInvoiceDocumentByID 拿掉」這個變異的
-// 唯一偵測點。fake repository 會忠實照述詞回答，所以只有真 DB 抓得到。
 func TestIntegration_QueryRead_TierA_SellerDocumentOwnerIsInSQLPredicate(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -184,11 +156,6 @@ func TestIntegration_QueryRead_TierA_SellerDocumentOwnerIsInSQLPredicate(t *test
 	}
 }
 
-// TestIntegration_QueryRead_TierA_BuyerDocumentListIsOwnerScoped 是列表版。
-//
-// 別人的 buyer_id 得到的不是錯誤，而是與「這位買家還沒有任何文件」完全相同的空列表
-// ——連 total 都要是 0。只驗 records 為空而不驗 total 的話，
-// 「records 有述詞、count 沒有」這個漂移不會被抓到（症狀：說有 30 筆、翻頁全是空的）。
 func TestIntegration_QueryRead_TierA_BuyerDocumentListIsOwnerScoped(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -214,13 +181,6 @@ func TestIntegration_QueryRead_TierA_BuyerDocumentListIsOwnerScoped(t *testing.T
 	}
 }
 
-// TestIntegration_QueryRead_TotalEqualsSumOfPages 是分頁的鑑別力測試。
-//
-// 判準有三層，缺一都會讓一種真實的失敗溜過去：
-//
-//	① total 必須等於各頁列數相加      —— 擋 total 用 len(records) 充數
-//	② total 在翻頁之間不得改變        —— 擋 List 與 Count 述詞漂移（兩個母體）
-//	③ 同一份文件不得跨頁出現兩次      —— 擋排序鍵不穩定造成的 OFFSET 漏列／重複
 func TestIntegration_QueryRead_TotalEqualsSumOfPages(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -265,12 +225,6 @@ func TestIntegration_QueryRead_TotalEqualsSumOfPages(t *testing.T) {
 	}
 }
 
-// TestIntegration_QueryRead_OrderInvoiceReturnsWholeReissueChain 是
-// 「ListOrderInvoiceDocumentsForBuyer 必須是 :many」那條註解的偵測點。
-//
-// 舊實作（GetInvoiceDocumentForBuyer，`:one`）在同一組述詞命中兩列時 **pgx 取任意
-// 一列而不報錯**（連 LIMIT 都沒有，順序未定義），症狀是買家看到作廢前的舊發票
-// 而畫面完全正常。
 func TestIntegration_QueryRead_OrderInvoiceReturnsWholeReissueChain(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)
@@ -344,11 +298,6 @@ func qitSeedDocumentWithVersion(t *testing.T, env *qitEnv, docID, buyerID int64,
 	return doc
 }
 
-// TestIntegration_QueryRead_ReceivedNoteIsDerivedFromLines 釘住 proto 對
-// recipient_note 的定案（不加 DB 欄、由 invoice_document_lines 推導）。
-//
-// 兩個分支都要驗：一行 ⇒ 就是那一行的品名；多行 ⇒ 後綴「等 N 項」。
-// 只驗其一的話「行數永遠取 1」或「永遠加後綴」都不會紅。
 func TestIntegration_QueryRead_ReceivedNoteIsDerivedFromLines(t *testing.T) {
 	ctx := context.Background()
 	env := qitSetup(t)

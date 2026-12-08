@@ -40,7 +40,6 @@ func (p *pend) merge(o *pend) {
 	}
 }
 
-// Subscription 是一個 Party 的一條拉取式事件流。Next 只能由單一 goroutine 呼叫；Revalidate、Close 可以並行。
 type Subscription struct {
 	h   *Hub
 	id  uuid.UUID
@@ -211,7 +210,6 @@ func (s *Subscription) requeue(w work) {
 	s.wakeLocked()
 }
 
-// Next 阻塞到下一個業務事件；串流結束回 *Ended（模組結束）或 ErrClosed（自己關閉），ctx 取消回 ctx 的錯誤。
 func (s *Subscription) Next(ctx context.Context) (Event, error) {
 	for {
 		ev, ok, err := s.poll(ctx)
@@ -431,8 +429,6 @@ func (s *Subscription) commit(r *result) {
 	s.out = append(s.out, r.evs...)
 }
 
-// Revalidate 由串流傳輸 helper 在重新驗證 session、重讀店家之後呼叫：以新的 Party 取代舊快照並重跑 Authorize。
-// 失去讀取資格（關店）時訂閱以 LostEligibility 結束，並回傳那個 *Ended；Party 不是這條訂閱的身分回一般錯誤。
 func (s *Subscription) Revalidate(ctx context.Context, p model.Party) error {
 	if (partyKey{p.Kind, p.ID()}) != s.key {
 		return errors.New("im：Revalidate 的 Party 與訂閱的身分不符")
@@ -472,7 +468,6 @@ func (s *Subscription) finish(reason EndReason, deleteRow bool) {
 	}
 }
 
-// Close 結束訂閱（冪等）：移出 Hub、刪存活標記並釋出並行名額。ctx 取消與 handler 返回都會呼叫它。
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.err != nil {

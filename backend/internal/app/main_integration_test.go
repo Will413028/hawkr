@@ -45,8 +45,6 @@ func TestMigrateIsRepeatableAgainstARealDatabase(t *testing.T) {
 	}
 }
 
-// 每個模組單獨套用在空的 database 上：參照別的模組會套用失敗，
-// 把物件建到自己的 schema 以外會被 ForeignObjects 列出來（ADR D3）。
 func TestEveryModuleStaysInsideItsOwnSchema(t *testing.T) {
 	for _, m := range migrations() {
 		t.Run(m.Name, func(t *testing.T) {
@@ -68,9 +66,6 @@ func TestEveryModuleStaysInsideItsOwnSchema(t *testing.T) {
 	}
 }
 
-// 模組的 schema.sql（表、約束與索引，Atlas 的 desired state）加 objects.sql（view、函式與複合型別，手寫 migration；沒有就略過）
-// 是 sqlc 讀的檔；部署時套用的卻是 migrations/。兩者不同時，sqlc 生成的程式對著一份不存在的 schema 寫成，只會在執行期出錯。
-// 這裡把兩者各自套用在空的 database 上（schema.sql 先、objects.sql 後），比對結果；也檢查 migration 套用後的每個函式符合單體規則 6（FunctionsBreakingRule6）。
 func TestSchemaFileMatchesMigrations(t *testing.T) {
 	ctx := context.Background()
 	for _, m := range migrations() {
@@ -127,9 +122,6 @@ func TestSchemaFileMatchesMigrations(t *testing.T) {
 	}
 }
 
-// 擁有者的 db/pub.sql 是消費端 sqlc 讀的契約檔（ADR 2026-09-24-go-modular-monolith 文末修訂）：它宣告的每個 pub_* 與 migration 套用後的
-// 真實物件的欄位名稱與型別、函式的參數與回傳必須相同（雙向：真實的 pub_* 也都要在契約檔裡），兼作消費者契約測試。函式的寫法（單體規則 6）
-// 由 TestSchemaFileMatchesMigrations 對每個模組檢查。
 func TestPubContractsMatchMigrations(t *testing.T) {
 	ctx := context.Background()
 	checked := 0
@@ -173,7 +165,6 @@ func TestPubContractsMatchMigrations(t *testing.T) {
 	}
 }
 
-// worker 角色執行排入的 job：這裡以 revalidate 驗證 River 的 schema、queue 與 worker 的接線。
 func TestWorkerRunsQueuedJobs(t *testing.T) {
 	got := make(chan []string, 1)
 	website := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {

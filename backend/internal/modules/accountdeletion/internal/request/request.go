@@ -20,8 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Buyer 與 Identity 只經公開 API 參與同一 transaction。BeginDeletion／CloseForDeletion 只在已以 LockAccount 鎖住帳號列的
-// transaction 內呼叫（鎖順序：帳號列先於買家列）；關閉買家只有這一條路徑。
 type Buyer interface {
 	CurrentBuyerID(context.Context, int64) (int64, error)
 	LockForDeletion(context.Context, int64) error
@@ -29,8 +27,6 @@ type Buyer interface {
 	CloseForDeletion(context.Context, int64) error
 }
 
-// Seller 是店家的參與者動作，與 Buyer 相同：BeginDeletion／CloseForDeletion 只在已以 LockAccount 鎖住帳號列的
-// transaction 內呼叫（鎖順序：帳號列先於買家列、店家列）。
 type Seller interface {
 	CurrentStore(context.Context, int64) (seller.Store, error)
 	LockForDeletion(context.Context, int64) error
@@ -175,8 +171,6 @@ func (s *Service) brokenInvariant(ctx context.Context, accountID int64, what str
 	return fmt.Errorf("accountdeletion: account %d: %s", accountID, what)
 }
 
-// Request 的遠端查詢在 transaction 外；交易內先取 account-scoped lock，再重讀帳號（SELLER 可能在查詢之後才授予、
-// 帳號可能已被刪除）。一個帳號一生只有一個買家，所以交易外查訂單用的 buyer_id 在交易內不會變成另一個，不必比對重試。
 func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.State, error) {
 	in, err := normalize(in)
 	if err != nil {
@@ -267,7 +261,6 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 	return state, err
 }
 
-// CompletePending 重新查未結訂單；待辦不存在且帳號未刪除時拒絕。
 func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.State, error) {
 	if accountID <= 0 {
 		return "", apperr.InvalidInput("帳號 ID 必須為正數")

@@ -59,7 +59,6 @@ func TestResendFilterDefaultsAndBounds(t *testing.T) {
 	}
 }
 
-// 不可重送的原因永遠不在白名單裡，新增的原因預設不可重送。
 func TestNeverResendableReasons(t *testing.T) {
 	for _, r := range []string{
 		deliver.ReasonNoLongerValid, deliver.ReasonSuppressed, deliver.ReasonRecipientGone, deliver.ReasonIntentMissing,
@@ -76,7 +75,6 @@ func TestNeverResendableReasons(t *testing.T) {
 	}
 }
 
-// 交易必要的型別由註冊表的分類推導：全是交易類，行銷、互動與公告都不在內。
 func TestTransactionalTypesComeFromTheRegistry(t *testing.T) {
 	s := newService()
 	got := s.TransactionalTypes()

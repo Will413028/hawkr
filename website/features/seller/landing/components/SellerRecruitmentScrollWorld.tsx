@@ -97,12 +97,6 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
 	return x * x * (3 - 2 * x);
 };
 
-/**
- * 舞台是釘在 navbar 下方的（`.srw-sticky` 的 `top`），而且比視窗矮一個
- * navbar 淨空，所以進度不能再用「世界高度 − 視窗高度」硬算。這裡直接量：
- * `start` 是舞台開始被釘住的捲動位置，`span` 是它被釘住期間能走的距離。
- * 兩者都從實際幾何推出來，之後調 CSS 偏移也不會讓影片 scrub 失準。
- */
 const readPinMetrics = (world: HTMLElement, sticky: HTMLElement) => {
 	const rect = world.getBoundingClientRect();
 	const pinTop = Number.parseFloat(window.getComputedStyle(sticky).top) || 0;

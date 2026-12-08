@@ -1,4 +1,3 @@
-// Package buyerserver exposes the BuyerService methods still used by legacy services.
 package buyerserver
 
 import (
@@ -119,13 +118,10 @@ func (s *Server) GetAddress(ctx context.Context, req *connect.Request[pb.GetAddr
 	return connect.NewResponse(&pb.GetAddressResponse{Data: info}), nil
 }
 
-// ValidateAddress 回業務碼 9700（地址查詢停用，決定 9a 移除 TGOS）。Java shipping 的 UberQuoteService 只把
-// code != 0 轉成「Uber 不可用」；不實作會變成 gRPC UNIMPLEMENTED，整個報價失敗。shipping 搬進單體或接上地理編碼時刪除。
 func (s *Server) ValidateAddress(context.Context, *connect.Request[pb.ValidateAddressRequest]) (*connect.Response[pb.ValidateAddressResponse], error) {
 	return connect.NewResponse(&pb.ValidateAddressResponse{Code: 9700, Message: "地址查詢已停用"}), nil
 }
 
-// ListFavoritedProductIds 回空清單：回應的商品 ID 是整數（舊 proto），收藏的商品 ID 已是 UUID，沒有收藏對得上舊的整數商品。
 func (s *Server) ListFavoritedProductIds(context.Context, *connect.Request[pb.ListFavoritedProductIdsRequest]) (*connect.Response[pb.ListFavoritedProductIdsResponse], error) {
 	return connect.NewResponse(&pb.ListFavoritedProductIdsResponse{ProductIds: []int64{}}), nil
 }

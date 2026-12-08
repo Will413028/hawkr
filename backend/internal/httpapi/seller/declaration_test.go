@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 宣告表與 service 的方法一一對應；少一個宣告或多一個指向不存在的方法的宣告，都不能啟動。
 func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 	svc := serviceDescriptor()
 	if err := checkDeclarations(declarations, svc); err != nil {
@@ -49,7 +48,6 @@ func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 	}
 }
 
-// 每個宣告恰好是一個存在的能力或一個有理由的豁免。
 func TestEachDeclarationIsExactlyOneCapabilityOrAnExemption(t *testing.T) {
 	svc := serviceDescriptor()
 	procedure := sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure
@@ -89,7 +87,6 @@ type fakeRequest struct {
 
 func (r fakeRequest) Spec() connect.Spec { return connect.Spec{Procedure: r.procedure} }
 
-// Any 回 msg；沒設定時回 nil（這些測試不帶請求訊息）。
 func (r fakeRequest) Any() any {
 	if r.msg == nil {
 		return nil
@@ -97,14 +94,12 @@ func (r fakeRequest) Any() any {
 	return r.msg
 }
 
-// Header 回空的 header：interceptor 讀 Accept-Language 協商語系。
 func (r fakeRequest) Header() http.Header { return http.Header{} }
 
 func accountContext(id int64) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
 }
 
-// 需要能力的方法由 interceptor 以宣告的能力呼叫 ActingStore 並把店家放進 ctx；豁免的方法不查、ctx 裡沒有店家。
 func TestInterceptorEnforcesEachDeclaration(t *testing.T) {
 	for procedure, d := range declarations {
 		t.Run(procedure, func(t *testing.T) {
@@ -158,7 +153,6 @@ func (l *limiterFake) Allow(limits ...Limit) (bool, time.Duration) {
 	return true, 0
 }
 
-// 只有身分比對與對外查詢有每個帳號的額度，額度寫在宣告上；其他方法不計數。
 func TestOnlyIdentityMatchingAndTheExternalLookupHaveAnAccountLimit(t *testing.T) {
 	want := map[string]accountLimit{
 		sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure:                  {5, time.Hour},
@@ -173,7 +167,6 @@ func TestOnlyIdentityMatchingAndTheExternalLookupHaveAnAccountLimit(t *testing.T
 	}
 }
 
-// 有額度的宣告必須有 limiter，否則不能啟動；額度必須是正數。
 func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
 	if _, err := NewInterceptor(&actingFake{}, nil); err == nil || !strings.Contains(err.Error(), "需要 limiter") {
 		t.Fatalf("err=%v", err)
@@ -191,8 +184,6 @@ func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
 	}
 }
 
-// 額度以帳號與方法計數，在能力檢查通過之後、handler 之前：超過回 resource_exhausted（帶 RetryInfo 的 wait），handler 不被
-// 呼叫；沒有通過能力檢查的請求不消耗額度。
 func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 	procedure := sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure
 	acting, limiter := &actingFake{}, &limiterFake{}
@@ -244,7 +235,6 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 	}
 }
 
-// 措施與申覆宣告為豁免：不呼叫 ActingStore，所以沒有店家、沒有賣家角色的帳號（所有店家都已關閉）照樣到得了 handler。
 func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 	for _, procedure := range []string{
 		sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure,
@@ -273,7 +263,6 @@ func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 	}
 }
 
-// ActingStore 的錯誤原樣交回（由外層 interceptor 轉換），handler 不會被呼叫。
 func TestInterceptorRejectsWithoutCallingTheHandler(t *testing.T) {
 	boom := errors.New("denied")
 	i, err := NewInterceptor(&actingFake{err: boom}, &limiterFake{})
@@ -296,7 +285,6 @@ func TestInterceptorRejectsWithoutCallingTheHandler(t *testing.T) {
 	}
 }
 
-// 契約的列舉與模組的值域一一對應。
 func TestEnumsMatchTheModule(t *testing.T) {
 	all := model.AllCapabilities()
 	names := make([]string, len(all))

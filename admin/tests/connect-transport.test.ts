@@ -11,7 +11,6 @@ import { retryInterceptor } from "@hawkr/api/connect/retry";
 import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1alpha1/content_pb";
 import { sessionInterceptor } from "../src/lib/connect/transport";
 
-/** 前 failures.length 次呼叫依序丟出這些錯誤，之後成功。 */
 function fakeAdmin(failures: Error[], interceptors: Interceptor[]) {
 	let calls = 0;
 	const handle = () => {

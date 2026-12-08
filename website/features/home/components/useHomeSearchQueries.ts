@@ -33,9 +33,6 @@ function debounceRequest(ms: number, signal: AbortSignal): Promise<void> {
 	});
 }
 
-/** The query key changes immediately; only a missing/stale request waits for
- * typing to settle. Fresh cached results can therefore paint on the same render
- * as reopening, without showing another keyword during the debounce window. */
 export function useHomeSearchQueries(open: boolean, requestQuery: string) {
 	const query = open ? requestQuery.trim() : "";
 	const enabled = open && Boolean(query);

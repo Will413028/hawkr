@@ -7,12 +7,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/codemeta"
 )
 
-// TestAdminJobTabs_PartitionsAllOperationStatuses 是 §6.1.14「兩條機械驗算」的第一條。
-//
-// 六個集合的**聯集 ＝ 20 值、兩兩交集 ＝ 空**。設計書逐字說明了為什麼這條必須被寫成
-// 測試：少一個值 ⇒ 那個狀態的 job 在六個分頁裡都看不到（不是報錯，是消失）；
-// 多算一個 ⇒ 同一筆出現在兩頁、ADM 處理兩次。
-// **兩種失敗都不會有任何其他測試轉紅。**
 func TestAdminJobTabs_PartitionsAllOperationStatuses(t *testing.T) {
 	seen := map[string]string{}
 	for tab, statuses := range adminJobTabs {
@@ -45,12 +39,6 @@ func TestAdminJobTabs_PartitionsAllOperationStatuses(t *testing.T) {
 	}
 }
 
-// TestSellerComplaintViews_PartitionAllComplaintStatuses 釘住 §6.1.11 的
-// 「三個視圖互斥且窮盡」（7 個 DB 值各落在且只落在一個視圖）。
-//
-// ⚠️ 它與端點 58 的 ADM tab **規則相反**（那裡的 OVERDUE 刻意是橫切視圖）
-// ⇒ 下面那支測試斷言的正是「不窮盡也不互斥」，兩支必須並存才擋得住
-// 「順手把兩邊統一」這個變異。
 func TestSellerComplaintViews_PartitionAllComplaintStatuses(t *testing.T) {
 	seen := map[string]string{}
 	for view, statuses := range sellerComplaintViews {
@@ -72,11 +60,6 @@ func TestSellerComplaintViews_PartitionAllComplaintStatuses(t *testing.T) {
 	}
 }
 
-// TestAdminComplaintTabs_OverdueIsACrossCuttingView 釘住 §6.1.16 與上一支**相反**的規則。
-//
-// OVERDUE 的述詞是 OR 不是單純 status='OVERDUE'：OVERDUE 由 INV.dl 掃描寫入且只從
-// OPEN 進入 ⇒ ①掃描還沒跑到 ②賣家逾期後才回覆 ③已升級到 ADM 這三類會從單純述詞
-// 下消失，而它們正是 ADM 最該看到的。
 func TestAdminComplaintTabs_OverdueIsACrossCuttingView(t *testing.T) {
 	overdue, ok := adminComplaintTabs["OVERDUE"]
 	if !ok {
@@ -99,12 +82,6 @@ func TestAdminComplaintTabs_OverdueIsACrossCuttingView(t *testing.T) {
 	}
 }
 
-// TestUploadStatusProjections_PendingCoversNullAndInFlight 釘住「PENDING 同時涵蓋
-// NULL 與在途碼」。
-//
-// NULL 表達不進整數陣列 ⇒ IncludeNull 是獨立旗標。把它拿掉的話，「還沒查過上傳狀態」
-// 的那批 job 在四個投影值底下都撈不出來，而 upload_status 是
-// 「發票開出來了但財政部端沒收到」這一類的唯一入口。
 func TestUploadStatusProjections_PendingCoversNullAndInFlight(t *testing.T) {
 	pending := uploadStatusProjections["PENDING"]
 	if !pending.IncludeNull {
@@ -126,8 +103,6 @@ func TestUploadStatusProjections_PendingCoversNullAndInFlight(t *testing.T) {
 	}
 }
 
-// TestOpenJobStatuses_DerivesFromTabsNotASecondList 釘住「openJobStatuses 由分割表
-// 推導」這件事本身：另打一份清單就會在有人改分頁歸屬時安靜地漂移。
 func TestOpenJobStatuses_DerivesFromTabsNotASecondList(t *testing.T) {
 	open := openJobStatuses()
 	for _, tab := range []string{"PENDING", "RETRYING", "NEEDS_ATTENTION", adminJobNeedsManualTab} {
@@ -146,10 +121,6 @@ func TestOpenJobStatuses_DerivesFromTabsNotASecondList(t *testing.T) {
 	}
 }
 
-// TestProjectProviderStatus_ThreeStates 釘住 §6.1.13 的三態表。
-//
-// 🔴 需求書寫「狀態空值視為配置錯誤」，照字面實作會讓上線當天每一個既有賣家都被標成
-// 配置錯誤 —— 查無列是 NOT_STARTED（＝上線當天的全體）。
 func TestProjectProviderStatus_ThreeStates(t *testing.T) {
 	if got := projectProviderStatus(false, ""); got != codemeta.InvoiceProviderAccountStatusNotStarted.Value {
 		t.Fatalf("查無列應投影成 NOT_STARTED（上線當天的全體），實得 %q", got)
@@ -166,10 +137,6 @@ func TestProjectProviderStatus_ThreeStates(t *testing.T) {
 	}
 }
 
-// TestTimelineEventOf_ProjectsFiveValuesOnly 釘住時間軸的 5 值投影。
-//
-// 直接把 to_status 塞進 event 會讓前端拿到 PENDING／ISSUING 這種時間軸上不存在的值，
-// 而 codeLabel 查不到就顯示原始碼 —— 一個 DB 狀態值就這樣洩漏到買家畫面上。
 func TestTimelineEventOf_ProjectsFiveValuesOnly(t *testing.T) {
 	cases := []struct {
 		subject, toStatus, want string
@@ -191,10 +158,6 @@ func TestTimelineEventOf_ProjectsFiveValuesOnly(t *testing.T) {
 	}
 }
 
-// TestParseInvoiceDateRange_RejectsLooseFormatsAndUsesTaipeiDayBoundary 釘住兩件事。
-//
-// ① 格式嚴格（§6.1.10 的 AMEGO 實測坑：帶連字號與空字串都回 code:0 ＋ 全部歷史）
-// ② 日界是**台北**不是 UTC：直接當 UTC 解析會讓每天前八小時開立的發票落到前一天
 func TestParseInvoiceDateRange_RejectsLooseFormatsAndUsesTaipeiDayBoundary(t *testing.T) {
 	for _, bad := range []string{"2026-8-1", "2026/08/01", "20260801", "2026-13-01", "2026-08-01T00:00:00Z", "今天"} {
 		if _, err := ParseInvoiceDateRange(bad, ""); err == nil {

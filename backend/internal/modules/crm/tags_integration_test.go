@@ -44,7 +44,6 @@ func wantKind(t *testing.T, err error, kind apperr.Kind, reason crm.Reason) {
 	}
 }
 
-// CD3：並行以同名貼標，只會有一個標籤；每位客戶都貼上了它。
 func TestAddCustomerTagsConcurrentSameNameCreatesOneTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -66,8 +65,6 @@ func TestAddCustomerTagsConcurrentSameNameCreatesOneTag(t *testing.T) {
 	}
 }
 
-// CD5：AddCustomerTags 是原子的。這裡在第二個標籤的 INSERT 注入失敗（觸發器），斷言第一個標籤也沒有留下
-// （「N 件事都成立」的斷言鑑別力為零：要注入其中一件的失敗，再斷言其餘的也沒發生）。
 func TestAddCustomerTagsIsAtomicWhenALaterStepFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -87,7 +84,6 @@ func TestAddCustomerTagsIsAtomicWhenALaterStepFails(t *testing.T) {
 	}
 }
 
-// 含一個超長名稱：整批無寫入，回 InvalidInput。
 func TestAddCustomerTagsWithOneTooLongNameWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -123,7 +119,6 @@ func TestAddCustomerTagsInputValidation(t *testing.T) {
 	}
 }
 
-// 只有客戶才能貼標：沒有客戶列回 NotFound，而且連標籤都沒有建立。
 func TestAddCustomerTagsToNonCustomerIsNotFoundAndCreatesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -134,7 +129,6 @@ func TestAddCustomerTagsToNonCustomerIsNotFoundAndCreatesNothing(t *testing.T) {
 	}
 }
 
-// CD4：customer_tags 以他店的 tag 插入 → FK 失敗（標籤與客戶同店由 DB 保證）。
 func TestCustomerTagsRejectsAnotherStoresTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -222,7 +216,6 @@ func TestRemoveCustomerTagIsIdempotent(t *testing.T) {
 	}
 }
 
-// W4：每店 200 個標籤、每位客戶 20 個；超過回 FailedPrecondition（CRM_TAG_LIMIT），並且整批沒有寫入。
 func TestTagLimits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -260,8 +253,6 @@ func (f *fixture) slowInsert(table string) {
 	f.exec(fmt.Sprintf(`CREATE TRIGGER slow_insert BEFORE INSERT ON crm.%[1]s FOR EACH ROW EXECUTE FUNCTION crm.slow_%[1]s_insert()`, table))
 }
 
-// CR1：AddCustomerTags 以名稱查到標籤 ID 之後、貼標之前，DeleteTag 不能插進來（否則 FK 23503 變成 internal）。
-// 貼標的 INSERT 慢 300ms 只拉寬競爭窗口；DeleteTag 在窗口內才開始。兩種順序都合法：貼標先（刪除隨後 cascade）或刪除先（貼標重建同名標籤）。
 func TestAddCustomerTagsConcurrentWithDeleteTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -285,7 +276,6 @@ func TestAddCustomerTagsConcurrentWithDeleteTag(t *testing.T) {
 	}
 }
 
-// CR1：AddCustomerTags 判定「名稱不存在」之後要建立它，RenameTag 不能在這之間把別的標籤改成這個名稱（否則 INSERT 撞名被當成內部錯誤）。
 func TestAddCustomerTagsConcurrentWithRenameTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

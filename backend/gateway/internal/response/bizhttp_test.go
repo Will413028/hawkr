@@ -28,9 +28,6 @@ func runGrpcErr(t *testing.T, err error) (int, int32, string) {
 	return w.Code, env.Code, env.Message
 }
 
-// 領域服務的 delegation.Validate 以 InvalidArgument / PermissionDenied ＋ "[NNNN] "
-// 前綴回傳 9260 / 9262。不解析前綴，業務碼在 HTTP 層整個掉光，前端只剩一個沒有恢復
-// 指引的通用 400／403。
 func TestGrpcErrRestoresDelegationBizCodes(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -103,17 +100,6 @@ func TestStatusForBizCode(t *testing.T) {
 	}
 }
 
-// TestBizHTTPStatus_NoServerErrorStatuses 守住這張表唯一的可用性硬前提：**登錄值一律
-// 4xx**。
-//
-// 這不是風格偏好。Cloudflare 站在 Gateway 前面，origin 回 5xx 時它會把整個 body 換掉：
-// 叢集內直打 gateway 拿到 `{"code":9280,…}` ＋ `application/json`，同一支端點經 CF 變成
-// `error code: 502` ＋ `text/plain` ⇒ 前端 `response.json()` 直接拋錯，**業務碼永遠送不
-// 到前端**，而這張表存在的全部理由就是把業務碼送到前端。9280 曾登錄成 502，正是這個形狀。
-//
-// 反向的顧慮（C12：404／503 被讀成「此環境尚未部署代行營運服務」並讓入口永久隱藏）只約束
-// 那兩個碼，不構成回頭選 5xx 的理由——4xx 的語意是「這一次請求出了事」而不是「這個服務不
-// 存在」。上游不可用要表達「依賴的下游失敗」時用 424 Failed Dependency。
 func TestBizHTTPStatus_NoServerErrorStatuses(t *testing.T) {
 	for code, status := range bizHTTPStatus {
 		if status >= 500 {

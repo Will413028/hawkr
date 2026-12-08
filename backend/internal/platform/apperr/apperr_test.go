@@ -56,7 +56,6 @@ func TestInvalidInputOnUsesTheMessage(t *testing.T) {
 	}
 }
 
-// InvalidInputFields 給欄位自己的訊息。
 func TestInvalidInputFieldsKeepsPerFieldMessages(t *testing.T) {
 	e := InvalidInputFields([]FieldViolation{{"A", "缺 A"}, {"B", "缺 B"}}, "申請資料不完整")
 	if e.Kind() != KindInvalidInput {
@@ -102,7 +101,6 @@ func TestWithCauseKeepsPublicClassification(t *testing.T) {
 	}
 }
 
-// FieldViolations 回傳複本：改動它不會影響錯誤本身。
 func TestFieldViolationsReturnsACopy(t *testing.T) {
 	e := InvalidInputOn([]string{"A"}, "不合法")
 	e.FieldViolations()[0].Field = "changed"

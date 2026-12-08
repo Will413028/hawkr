@@ -32,8 +32,6 @@ func race(a, b func() error) (error, error) {
 	return ea, eb
 }
 
-// 同一家店、同一個類別同時分案：店家列的鎖讓它們串行，只有一個開新案件（其餘看到進行中的案件，開新案件的意圖不成立所以是案件版本衝突，不是 23505）；
-// cases_one_open 只是保底。
 func TestConcurrentTriageOfTheSameStoreAndCategoryOpensExactlyOneCase(t *testing.T) {
 	t.Parallel()
 	const workers = 6
@@ -73,8 +71,6 @@ func TestConcurrentTriageOfTheSameStoreAndCategoryOpensExactlyOneCase(t *testing
 	f.assertCaseInvariants(t)
 }
 
-// 結案對同時加入案件的分案：結案前已加入的成員被帶入結果；結案之後才到的，要加入的案件已經關閉（案件版本衝突）。
-// 任何一輪都不能留下「已結案卻有成員沒有結果」（I2）。
 func TestDecideAndAConcurrentTriageNeverLeaveAnUnresolvedMemberInAClosedCase(t *testing.T) {
 	testdb.RequireStress(t)
 	t.Parallel()
@@ -112,7 +108,6 @@ func TestDecideAndAConcurrentTriageNeverLeaveAnUnresolvedMemberInAClosedCase(t *
 	f.assertCaseInvariants(t)
 }
 
-// 結案對補充、移動對補充：不互鎖。結案先鎖全部成員通報，補充只鎖原通報；補充在原通報被結案之後到的，找到的那一筆已有結果，這次是新的檢舉。
 func TestDecideAndMoveNeverDeadlockWithASupplementToTheSameReport(t *testing.T) {
 	testdb.RequireStress(t)
 	t.Parallel()
@@ -164,8 +159,6 @@ func TestDecideAndMoveNeverDeadlockWithASupplementToTheSameReport(t *testing.T) 
 	f.assertCaseInvariants(t)
 }
 
-// 分案對建立措施、結案對帶 source_case_id 的建立措施：不互鎖。後者互斥：建立措施連到案件與決定不採取措施只有一個能成功
-// （不採取措施的案件不會有未撤銷的導出措施），否則「告訴檢舉人未違規，賣家卻有生效中的措施」。
 func TestTriageAndDecideNeverDeadlockWithCreatingMeasures(t *testing.T) {
 	testdb.RequireStress(t)
 	t.Parallel()
@@ -212,7 +205,6 @@ func TestTriageAndDecideNeverDeadlockWithCreatingMeasures(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 補充不鎖案件、不改案件的版本：結案的版本檢查不會被補充打斷（補充只讓案件顯示「有新的補充」）。
 func TestASupplementNeverInvalidatesTheCaseVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

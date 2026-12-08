@@ -52,12 +52,6 @@ import {
 } from "../src/app/admin/merchants/[id]/kyc-application";
 import { runAction } from "../src/lib/connect-action";
 
-/**
- * 商家詳情的商家認證（KYC）審核：顯示判斷（kyc-application.ts）與實際渲染出來的 HTML。
- * 釘的是：核准與退回只在審核中、版本衝突時輸入不丟、公司補充文件的檢視網址、
- * GCIS 並列的不一致與無法比對標記、背景工作（登記資料查詢）的退避輪詢。退回的逐項問題在 merchant-kyc-issues.test.ts。所有時間都是固定的值（不讀系統時鐘）。
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 
@@ -153,7 +147,6 @@ function foundCheck(
 
 const noop = () => {};
 
-/** 判斷「查詢是否超過期限」用的固定現在時間（早於 deadline）。 */
 const NOW = new Date("2026-10-11T04:31:00Z");
 
 const U = StoreActionUnavailableReason;
@@ -169,7 +162,6 @@ const PENDING_DELETION_TEXT = "店家等待刪除，這份商家認證申請不�
 const SUSPENDED_TEXT = "帳號停權中，停權解除之後才能核准商家認證。";
 const NOT_SUBMITTED_TEXT = "只有審核中的申請能核准或退回。";
 
-/** 伺服器對「審核中、營運中、沒有停權」的個人型申請送出的規則。 */
 function reviewable(
 	patch: MessageInitShape<typeof KYCApplicationSchema> = {},
 ): KYCApplication {
@@ -301,7 +293,6 @@ test("重新查詢只讀 can_requery_registration：公司型審核中的申請�
 	);
 });
 
-/** 一份填到一半的退回草稿。 */
 function aDraft(): ReviewDraft {
 	return {
 		issues: [
@@ -567,7 +558,6 @@ function renderBasicInfo(
 	});
 }
 
-/** 進行中的查詢：要求時間台北 12:31，期限台北 13:00 以前由測試指定。 */
 function pendingCheck(deadline: Date) {
 	return create(KYCRegistrationCheckSchema, {
 		seq: BigInt(2),

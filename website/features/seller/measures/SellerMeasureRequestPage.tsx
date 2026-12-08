@@ -46,7 +46,6 @@ export type MeasureRequestKind = "appeal" | "remediation";
 const APPEAL_SUBMITTED_NOTICE = "申覆已送出，請等候審核";
 const CLOSED_DESCRIPTION = "請回到措施與申覆查看目前狀態。";
 
-/** 兩種請求的文字；欄位、字數與佐證規則相同。 */
 const KIND_TEXT: Record<
 	MeasureRequestKind,
 	{
@@ -76,7 +75,6 @@ const KIND_TEXT: Record<
 	},
 };
 
-/** 兩種請求的差異：伺服器判斷能不能提出、不能提出時的說明、失敗的處理與成功的提示。 */
 const KIND_RULES = {
 	appeal: {
 		canSubmit: (m: SellerMeasure) => m.canAppeal,
@@ -92,12 +90,6 @@ const KIND_RULES = {
 	},
 } as const;
 
-/**
- * 提出申覆（`/seller/measures/[measureId]/appeal`）與請求解除（`/seller/measures/[measureId]/remediation`）的獨立頁，
- * 同一個元件、不同的請求種類。措施先用列表快取裡的那筆，沒有才 `GetMyMeasure`，所以網址可以直接開啟或重新整理。
- * 打開時伺服器已說不能提出（`canAppeal`／`canRequestRemediation`）就顯示原因，不畫表單；表單一旦顯示就不會因為背景
- * 重讀而卸載（否則已輸入的理由與已上傳的照片會消失）。
- */
 export default function SellerMeasureRequestPage({
 	kind,
 	measureId,

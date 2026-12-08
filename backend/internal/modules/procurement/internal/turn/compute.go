@@ -16,12 +16,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Resolver 把品項用詞對到分類樹（*resolver.Resolver 滿足它）。
 type Resolver interface {
 	Resolve(ctx context.Context, term string) (resolver.Resolution, error)
-	// Leaves 回傳大類底下的末層節點（不含大類自己），依分類樹順序。
+
 	Leaves(ctx context.Context, rootID uuid.UUID) ([]resolver.Match, error)
-	// Leaf 以分類 ID 查現行分類樹：節點存在而且是末層才回 true（不看用詞）。
+
 	Leaf(ctx context.Context, categoryID uuid.UUID) (resolver.Match, bool, error)
 }
 

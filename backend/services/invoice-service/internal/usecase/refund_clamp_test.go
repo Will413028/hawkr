@@ -24,10 +24,6 @@ func remainingLines(total int64) []domain.DocumentLine {
 	}
 }
 
-// TestApply_OverCapRefundIsClampedNotRejected 是 ① —— 本輪修的那個回歸。
-//
-// 變異驗證（2026-09-05 實跑）：把 createAllowance 裡的 clamp 段拿掉，
-// 本測試轉紅（Apply 回 error、零 adjustment）；還原後轉綠。
 func TestApply_OverCapRefundIsClampedNotRejected(t *testing.T) {
 	h := newRefundHarness(t)
 	h.docs.lines = remainingLines(300)
@@ -61,10 +57,6 @@ func TestApply_OverCapRefundIsClampedNotRejected(t *testing.T) {
 	}
 }
 
-// TestApply_CapReachedSkipsWithDisposition 是 ②。
-//
-// 餘額為 0 時回 error 會讓這則事件**無限重試**（金額永遠不會變小），
-// 而那是「刻意不做」不是「現在還做不了」——兩者在 inbox 上是不同的狀態。
 func TestApply_CapReachedSkipsWithDisposition(t *testing.T) {
 	h := newRefundHarness(t)
 	h.docs.lines = remainingLines(0)
@@ -92,9 +84,6 @@ func TestApply_CapReachedSkipsWithDisposition(t *testing.T) {
 	}
 }
 
-// TestApply_WithinCapIsUntouched 是 ③ 的陰性對照。
-//
-// 沒有它的話，一個「永遠回 0」的 clamp 也會讓 ① 與 ② 轉綠，而正常退款全部壞掉。
 func TestApply_WithinCapIsUntouched(t *testing.T) {
 	h := newRefundHarness(t)
 	skip, err := h.uc.Apply(context.Background(), refundInput(300), issuedDoc())
@@ -107,10 +96,6 @@ func TestApply_WithinCapIsUntouched(t *testing.T) {
 	}
 }
 
-// TestClampTakesTheSmallerOfTwoCeilings 釘住「取兩個上限的最小值」。
-//
-// 文件層與明細層是**兩個獨立維護的累計欄**；只 clamp 其中一邊，另一邊的守衛
-// （I3 或 chk_invdoc_allowance_cap）仍會擋下來，就退回原本那條買家拿不到折讓單的路。
 func TestClampTakesTheSmallerOfTwoCeilings(t *testing.T) {
 	cases := []struct {
 		name          string

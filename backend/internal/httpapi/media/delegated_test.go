@@ -36,7 +36,6 @@ type fakeSessions struct {
 	readStore int64
 }
 
-// DelegatedRead 像 delegation 模組：店家不可代行時寫一列 FAILED 稽核（記進 denied）並回模組的拒絕種類（FailedPrecondition）。
 func (f *fakeSessions) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(context.Context, seller.Store) error) error {
 	if f.storeErr != nil {
 		f.denied = append(f.denied, c.Method)
@@ -159,7 +158,6 @@ func begin(e *delegatedEnv, cred string, size int64) (*connect.Response[pb.Media
 	return e.client.BeginSecureUpload(context.Background(), req)
 }
 
-// 缺 media.upload 的代行被拒絕（permission_denied）：記下的稽核動作是 MEDIA_UPLOAD、資源是 MEDIA，會話沒有被開。
 func TestDelegatedBeginSecureUploadWithoutTheCapabilityIsDenied(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityStorefrontWrite, moddelegation.CapabilityPostsWrite, moddelegation.CapabilityProductsWrite)
 	_, err := begin(e, "cred", 1024)
@@ -184,7 +182,6 @@ func TestDelegatedBeginSecureUploadWithoutCredentialIsUnauthenticated(t *testing
 	}
 }
 
-// 會話的上傳者是管理員（{ID: 代行的管理員, Admin: true}）並綁定被代行的店家（Store），不是店家或其他人；回應帶 token、段大小與段總數。
 func TestDelegatedBeginSecureUploadUploaderIsTheAdmin(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
 	res, err := begin(e, "cred", 4096)
@@ -219,7 +216,6 @@ func TestDelegatedBeginSecureUploadErrors(t *testing.T) {
 	}
 }
 
-// media 還沒接上（nil 模組）時，授權過後回 unavailable。
 func TestDelegatedBeginSecureUploadWithoutModuleIsUnavailable(t *testing.T) {
 	s := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{
 		"cred": {ID: 9, Status: moddelegation.DelegationActive, Capabilities: []moddelegation.Capability{moddelegation.CapabilityMediaUpload}},

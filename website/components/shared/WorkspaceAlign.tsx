@@ -30,25 +30,6 @@ function unlatchAutoSwitch() {
 	} catch {}
 }
 
-/**
- * Aligns the client workspace (buyer or seller view, stored in localStorage) with the zone the server
- * already admitted the account to (`ZoneGate`). Access is not decided here.
- *
- * Deep link into the other workspace (e.g. a dual-role account with the buyer workspace active opening a
- * /seller-center/* share link): switch the active workspace instead of silently discarding the navigation
- * intent, then reboot the page rather than admit in place — flipping the role mid-flight races the rest
- * of the session pipeline (the /buyers/me backfill, identity re-emits), and a full load starts every
- * consumer on the new role and pulls the current build. The per-tab latch caps this at one switch per
- * admission attempt, so two tabs deep-linked into opposite zones cannot reload-loop each other; it
- * re-arms once a zone admits normally. If the switch was already tried and the workspace still does not
- * match, the account goes to the default page of its current workspace.
- *
- * Nothing here acts until the session is `signedIn`: while it is `unknown` or `unavailable` there is no
- * identity to switch with, and navigating then would send a valid account to a default page.
- *
- * The stored workspace is browser-only state, so nothing here reads it before hydration: the skeleton is
- * what the server renders and what the first client pass hydrates.
- */
 export default function WorkspaceAlign({
 	required,
 	workspace,

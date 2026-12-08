@@ -55,7 +55,6 @@ function Card({
 	);
 }
 
-/** 中文一律取自 CodeMeta（§0.4 ⑤）；認不得的值退回原字串而不是空白。 */
 function kindLabel(kind: string): string {
 	return INVOICE_DOCUMENT_KIND_LABEL[kind] ?? kind;
 }
@@ -72,7 +71,6 @@ function stamp(raw: string): string {
 	return formatTaipeiDateTime(raw) || raw;
 }
 
-/** `ZERO_RATED`／`TAX_EXEMPT` 時在稅額列旁補一行小字；應稅不補。 */
 function taxCategoryNote(taxCategory: string): string {
 	switch (taxCategory) {
 		case InvoiceTaxCategory.ZERO_RATED:
@@ -101,35 +99,6 @@ function LineRow({ line }: { line: InvoiceLine }) {
 	);
 }
 
-/**
- * B05｜發票／收據文件詳情（58A §B05）。整頁只打端點 69 一次。
- *
- * 三件事值得先讀：
- *
- *   1. **路由是 document-scoped**（`/account/invoices/[documentId]`）。發票通知的
- *      深連結就是這個形狀，而平台→買家方向的發票根本不掛在任何訂單底下 ⇒ 頁面
- *      拿不到、也不需要 `orderNo`。「回上一頁」因此用 `BackLink`：從 B04 點進來
- *      會退回那張訂單，從通知點進來則落到訂單列表。
- *   2. **致命錯誤態判 `!detail` 而不是 `error || !detail`**：背景 refetch 失敗時
- *      保留最後一份好資料，只有真的沒東西可顯示才換頁（照 `AfterSaleDetailClient`）。
- *      文案與「不存在」一致，**不得寫「你沒有權限查看」**——端點 69 對越權與不
- *      存在回同一個 9301。
- *   3. **`invoiceFileKey` 不顯示也不使用**：它是 media objectKey，`secure/invoice/`
- *      前綴在公開 CDN 面 fail-closed 而 image-gateway 沒有簽章機制。
- *
- * ⚠️ **本頁沒有「下載 PDF」**。買家側的 PDF 二進位只有 order-scoped 一條子路由
- * （`/app/orders/{orderNo}/invoice_documents/{documentId}/file/content`），而本頁
- * 沒有 `orderNo`；`/app/invoices/documents/{id}/file` 回的是 objectKey 不是網址。
- * 下載入口目前只在 B04。`fileAvailable === false` 時仍照規格顯示原因句。
- *
- * ⚠️ **「重新寄送通知」（端點 71）已接上**（2026-09-01 dev 實測 200 ＋ 真的寄出；
- * `ResendBuyerInvoiceNotification` 在 `internal/grpc/notification_resend.go`）。
- * 兩個限制寫在這裡免得下次又被當成缺口：
- *   ① 買家側的回應**沒有 `nextResendAvailableAt`**（那一欄只在賣家的端點 31）⇒
- *      做不出規格描述的倒數，只能在拿到 `9352` 時說「剛剛才寄過」。
- *   ② 入口的閘門是 `canResendInvoiceNotification(summary.status)`，**不是**
- *      「有沒有發票號碼」——後端的可重寄三值含 `VOIDED`，而作廢的文件也有號碼。
- */
 export default function InvoiceDocumentDetailClient({
 	documentId,
 }: {
@@ -376,16 +345,6 @@ export default function InvoiceDocumentDetailClient({
 	);
 }
 
-/**
- * 端點 71｜重寄通知。
- *
- * 🔴 三個結果分開講：**已寄出**／**剛剛才寄過（9352）**／**失敗**。把 `9352` 併進
- * 失敗會讓買家以為系統壞了，然後去開一張「沒收到發票」的申訴——而重寄鍵存在的
- * 目的正是讓他不必開那張單。
- *
- * ⚠️ 送出中把鍵鎖住（`isLoading` 已含 `disabled`），避免連點把 10 分鐘的窗口
- * 用在一次操作上。
- */
 function ResendNotificationCard({ documentId }: { documentId: string }) {
 	const { resend, sending, result, throttled, error } =
 		useResendInvoiceNotification(documentId);

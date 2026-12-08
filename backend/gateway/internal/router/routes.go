@@ -6,8 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SetupRoutes 配置所有 API 路由
-// API 設計：RESTful 風格，三大 Namespace: /public, /app, /admin
 func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	registerInfraRoutes(r, h)
 

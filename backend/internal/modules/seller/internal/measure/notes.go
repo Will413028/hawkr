@@ -12,8 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 )
 
-// CreateNote 新增措施的一則內部註記。註記只新增、不帶版本，也不動 measures（version 與 current_revision 都不變），所以賣家與
-// 後台依舊 etag 的寫入都不受影響；措施已撤銷或已申覆都可以寫。措施不存在由外鍵擋下，回 NotFound。
 func (s *Service) CreateNote(ctx context.Context, in model.CreateMeasureNoteInput) (model.GovernanceNote, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.GovernanceNote{}, err
@@ -35,7 +33,6 @@ func (s *Service) CreateNote(ctx context.Context, in model.CreateMeasureNoteInpu
 	return model.GovernanceNote{ID: row.NoteID, AdminID: row.AdminID, Body: row.Body, CreatedAt: row.CreatedAt}, nil
 }
 
-// Notes 是措施的內部註記，舊到新（keyset）；措施不存在回 NotFound。多讀一筆判斷有沒有下一頁。
 func (s *Service) Notes(ctx context.Context, in model.MeasureNoteListInput) (model.NotePage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {

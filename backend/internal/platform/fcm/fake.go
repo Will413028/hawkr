@@ -6,14 +6,11 @@ import (
 	"sync"
 )
 
-// Call 是 Fake 收到的一次 Send。
 type Call struct {
 	Tokens  []string
 	Message Message
 }
 
-// Fake 是記憶體內的 Sender，給測試與沒有設定 FCM 的環境：預設每個 token 都成功；Script 依 token 指定結果（先進先出，用完回到成功）。
-// 每次 Send 都照 MaxBatch 切批，所以測試看得到呼叫端有沒有一次丟超過上限。
 type Fake struct {
 	mu     sync.Mutex
 	calls  []Call
@@ -22,31 +19,26 @@ type Fake struct {
 	sent   int
 }
 
-// NewFake 建立 Fake；log 非 nil 時每次送出記一行 Info（不含 token 與內容），給本機環境看得到推播有沒有被送。
 func NewFake(log *slog.Logger) *Fake { return &Fake{script: map[string][]Outcome{}, log: log} }
 
-// Script 讓 token 的接下來幾次送出依序得到 outcomes。
 func (f *Fake) Script(token string, outcomes ...Outcome) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.script[token] = append(f.script[token], outcomes...)
 }
 
-// Calls 回傳到目前為止的呼叫（每個批次一筆）。
 func (f *Fake) Calls() []Call {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]Call(nil), f.calls...)
 }
 
-// Delivered 回傳成功送出的 (token, 訊息) 數。
 func (f *Fake) Delivered() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.sent
 }
 
-// Send 實作 Sender。
 func (f *Fake) Send(ctx context.Context, tokens []string, m Message) ([]Result, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

@@ -1,34 +1,7 @@
-/**
- * In-app history marker for BackLink.
- *
- * `window.history.length > 1` was never a proxy for "there is an in-app page to
- * go back to": a redirect on entry, a deep link that immediately `replace()`s,
- * or simply opening the tab on another site all push the length past 1, and
- * `router.back()` then walks the user OUT of the site instead of using the
- * component's `fallbackHref`.
- *
- * Instead, the SPA stamps `history.length` ONCE per tab (session storage
- * survives reloads within the tab) at the moment site chrome first mounts.
- * Anything above that stamp is an entry this app pushed, so back is safe.
- *
- * The second guard is the destination: popping back onto /login, /register or a
- * checkout result page lands on a route that redirects straight back out —
- * a visible bounce, sometimes a loop. Those are recorded as the site navigates
- * and skipped in favour of `fallbackHref`.
- *
- * Every accessor is storage-failure tolerant: Safari private mode and
- * "block all cookies" throw on `sessionStorage` access, and a back button is
- * not worth a render crash. On failure the caller degrades to `fallbackHref`.
- */
-
 const ENTRY_INDEX_KEY = "hk:entry-index";
 const CURRENT_PATH_KEY = "hk:current-pathname";
 const PREVIOUS_PATH_KEY = "hk:previous-pathname";
 
-/**
- * Routes that immediately redirect an arriving user elsewhere. Going "back"
- * onto one of them is never what the user asked for.
- */
 const BOUNCE_PREFIXES = ["/login", "/register", "/checkout/success"];
 
 function readStore(): Storage | null {
@@ -40,7 +13,6 @@ function readStore(): Storage | null {
 	}
 }
 
-/** Stamps the history depth this tab started the app at. No-op after the first call. */
 export function markAppEntry(): void {
 	const store = readStore();
 	if (!store) return;
@@ -50,7 +22,6 @@ export function markAppEntry(): void {
 	} catch {}
 }
 
-/** Records the route the app is on, keeping the one before it as `previous`. */
 export function recordPathname(pathname: string): void {
 	const store = readStore();
 	if (!store || !pathname) return;
@@ -69,7 +40,6 @@ export function isBouncePathname(pathname: string | null): boolean {
 	);
 }
 
-/** The route the user was on before the current one, as far as this tab saw. */
 export function previousPathname(): string | null {
 	const store = readStore();
 	if (!store) return null;
@@ -80,10 +50,6 @@ export function previousPathname(): string | null {
 	}
 }
 
-/**
- * True when `router.back()` is guaranteed to land on a page this app pushed,
- * and that page is not one of the bounce routes.
- */
 export function canGoBackInApp(): boolean {
 	if (typeof window === "undefined") return false;
 	const store = readStore();

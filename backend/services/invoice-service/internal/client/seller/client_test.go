@@ -82,7 +82,6 @@ func TestResolveSellerAccountID_Success(t *testing.T) {
 	}
 }
 
-// deadline 必須真的到達對端。這支是「拿掉 deadline」變異的偵測點。
 func TestResolveSellerAccountID_DeadlineReachesServer(t *testing.T) {
 	srv := &fakeSeller{accountID: 7}
 	c := newTestClient(t, srv, 2*time.Second)
@@ -98,7 +97,6 @@ func TestResolveSellerAccountID_DeadlineReachesServer(t *testing.T) {
 	}
 }
 
-// 呼叫端 ctx 已經帶了一個更短的 deadline 時不得被放大。
 func TestResolveSellerAccountID_DoesNotExtendCallerDeadline(t *testing.T) {
 	srv := &fakeSeller{accountID: 7}
 	c := newTestClient(t, srv, 30*time.Second)
@@ -113,7 +111,6 @@ func TestResolveSellerAccountID_DoesNotExtendCallerDeadline(t *testing.T) {
 	}
 }
 
-// 🔴 下游回 error 時必須回 error，不得回 (0, nil)。
 func TestResolveSellerAccountID_DownstreamErrorIsPropagated(t *testing.T) {
 	srv := &fakeSeller{err: status.Error(codes.Internal, "boom")}
 	c := newTestClient(t, srv, 2*time.Second)
@@ -140,7 +137,6 @@ func TestResolveSellerAccountID_NotFoundIsTyped(t *testing.T) {
 	}
 }
 
-// 🔴 下游回 0 是「解析不出來」不是「account_id 就是 0」：必須 error。
 func TestResolveSellerAccountID_ZeroAccountIDIsError(t *testing.T) {
 	for _, v := range []int64{0, -1} {
 		srv := &fakeSeller{accountID: v}

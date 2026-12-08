@@ -44,8 +44,6 @@ func TestStoreOperable(t *testing.T) {
 	}
 }
 
-// TestStoreOperableIsWhitelist guards the direction of the predicate: adding a
-// lifecycle value to sellers.status must not silently become "allowed".
 func TestStoreOperableIsWhitelist(t *testing.T) {
 	for _, s := range []string{"ACTIVE", "Active", " active", "active "} {
 		if ok, _ := StoreOperable(s, false); ok {

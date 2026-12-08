@@ -57,7 +57,6 @@ func init() {
 	originAuthEnabled.WithLabelValues("ci").Set(0)
 }
 
-// HTTPMetrics returns a Gin middleware that records Prometheus metrics for HTTP requests.
 func HTTPMetrics() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()

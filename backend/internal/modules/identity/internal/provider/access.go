@@ -20,7 +20,6 @@ type accessVerifier struct {
 	v      *oidc.Verifier
 }
 
-// NewAccess 使用 team domain 的 JWKS 驗證 Access JWT。
 func NewAccess(cfg model.AccessConfig) (model.AdminVerifier, error) {
 	u, err := url.Parse(cfg.TeamDomain)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || strings.TrimSpace(cfg.Audience) == "" {
@@ -56,7 +55,6 @@ func (a accessVerifier) Verify(ctx context.Context, token string) (model.AdminId
 	return model.AdminIdentity{Subject: c.Subject, Email: c.Email}, nil
 }
 
-// NewDevAdmin 用 Access 驗證路徑與本機公鑰驗證 dev admin token。
 func NewDevAdmin(key *rsa.PublicKey, now func() time.Time) (model.AdminVerifier, error) {
 	return newAccessVerifier(oidc.Config{
 		Issuers:   []string{DevAdminIssuer},

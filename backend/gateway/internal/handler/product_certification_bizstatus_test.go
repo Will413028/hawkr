@@ -181,8 +181,6 @@ func TestCertificationEndpoints_BizCodeStatusThroughEnvelopeGuard(t *testing.T) 
 	}
 }
 
-// 傳輸層失敗不得被登錄表吃掉：product-service 真的不可用時仍是 503，而不是某個
-// 業務碼的 status。少了這條，「把所有 err 都當成業務碼」也會讓上面全綠。
 func TestCertificationEndpoints_TransportFailureStaysUnavailable(t *testing.T) {
 	r := newCertBizStatusRouter(t, &certBizStatusServer{
 		transportErr: grpcstatus.Error(grpccodes.Unavailable, "product service down"),

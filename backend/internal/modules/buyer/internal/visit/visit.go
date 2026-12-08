@@ -1,4 +1,3 @@
-// Package visit 提供商品瀏覽紀錄。
 package visit
 
 import (
@@ -14,22 +13,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Now    func() time.Time
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-// Add 更新最近瀏覽時間並發布 ProductViewed。
 func (service *Service) Add(ctx context.Context, buyerID int64, id uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -59,7 +54,6 @@ func (service *Service) Add(ctx context.Context, buyerID int64, id uuid.UUID) er
 	})
 }
 
-// List 以瀏覽時間與商品 ID 分頁。
 func (service *Service) List(ctx context.Context, input model.ProductListInput) (model.ProductPage, error) {
 	if input.After != nil {
 		if err := model.NonNil(input.After.ID); err != nil {
@@ -94,7 +88,6 @@ func (service *Service) List(ctx context.Context, input model.ProductListInput) 
 	return model.ProductPageOf(items, count), nil
 }
 
-// Clear 清空買家的瀏覽紀錄。
 func (service *Service) Clear(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err

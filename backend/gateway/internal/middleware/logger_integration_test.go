@@ -14,8 +14,6 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// End-to-end: the Logger middleware must redact secrets in BOTH the request
-// body it captures and the response body it echoes into the access log.
 func TestLogger_RedactsRequestAndResponseBodies(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -113,13 +111,6 @@ func TestLogger_ResponseControllerCanSetDeadline(t *testing.T) {
 	}
 }
 
-// Behind Cloudflare the access log's ip must resolve from CF-Connecting-IP
-// (attested by CF, not client-controllable), never the left-most
-// X-Forwarded-For which any caller can forge. TrustedPlatform mirrors the
-// production wiring in infrastructure.newEngine. The XFF chain is still
-// captured in its own field (bounded to headerValueLogLimit, same as every
-// other client-controlled header — see TestLogger_XFFTruncatedToHeaderLimit)
-// for audit/forensics.
 func TestLogger_ClientIPFromCloudflareNotForgedXFF(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -153,9 +144,6 @@ func TestLogger_ClientIPFromCloudflareNotForgedXFF(t *testing.T) {
 	}
 }
 
-// #2506: Authorization is a full bearer credential; unlike client-controlled
-// metadata headers it is never partially useful for debugging, so it must be
-// fully redacted, not just prefix-truncated.
 func TestLogger_AuthorizationFullyRedacted(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -184,9 +172,6 @@ func TestLogger_AuthorizationFullyRedacted(t *testing.T) {
 	}
 }
 
-// #2506: X-Forwarded-For is client-controlled and must be bounded the same
-// way X-App-Version/-Type/-Platform already are — no more "raw chain kept
-// for audit" exception.
 func TestLogger_XFFTruncatedToHeaderLimit(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))

@@ -159,11 +159,10 @@ function actionStateLead(status: string): string {
 
 interface Props {
 	open: boolean;
-	/** The list-row case (instant header data before detail loads). */
+
 	summary: AfterSaleCase | null;
 	onClose: () => void;
-	/** 抽屜內任一決策（同意 / 拒絕 / 部分退款 / 確認收貨）成功後即時通知父頁重新
-	 * 同步售後清單 + 訂單資料，與 onClose 正交（#1247）。 */
+
 	onMutated: () => void | Promise<void>;
 }
 

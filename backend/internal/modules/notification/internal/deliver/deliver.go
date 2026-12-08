@@ -1,9 +1,3 @@
-// Package deliver 是推播與 email 的渠道 job：一個 job 處理一筆投遞紀錄（intake 寫入、狀態 PENDING）。
-//
-// 一次執行三個階段：先在 transaction 內鎖收件人並準備（確認收件人還在、依帳號 preferred_locale 組字、取 token 或信箱、查 suppression），
-// 再在 transaction 外呼叫 provider（單體規則 5），最後在新的 transaction 內再鎖一次收件人並記下結果。兩次鎖用 intake.LockRecipient，與意圖 worker 同一組鎖與順序。
-// 送達保證：推播是 at-least-once（FCM HTTP v1 沒有冪等鍵，provider 收下之後、帳本定案之前若程序死掉，重試會再推一次）；email 以投遞紀錄 ID 當 Resend 的 Idempotency-Key，重試不會重複寄。
-// 送出之前收件人已刪除、已關閉或已退場，投遞紀錄標為永久失敗、不寫送出文字（D16、A8-1c 審查 R1-4）；送出之後才被刪除，紀錄不留文字。
 package deliver
 
 import (
@@ -31,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 投遞失敗的原因（deliveries.failure_reason）。
 const (
 	ReasonRecipientGone      = "recipient_gone"
 	ReasonIntentMissing      = "intent_missing"
@@ -48,7 +41,6 @@ const (
 	ReasonChannelUnsupported = "channel_unsupported"
 )
 
-// Reasons 回傳全部投遞失敗原因（每次回傳新的切片）。
 func Reasons() []string {
 	return []string{
 		ReasonRecipientGone, ReasonIntentMissing, ReasonTypeUnregistered, ReasonRenderFailed, ReasonNoDeviceToken, ReasonTokenGone, ReasonPushRejected,
@@ -61,51 +53,44 @@ const (
 	appSeller = "SELLER"
 )
 
-// Contacts 是對 identity 的需求：帳號的聯絡信箱與來源（*identity.Module 滿足它）。
 type Contacts interface {
 	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
 }
 
-// Locales 回傳帳號的 preferred_locale（非同步訊息的語系，D1）。
 type Locales interface {
 	PreferredLocale(ctx context.Context, accountID int64) (uitext.Locale, error)
 }
 
-// Suppression 把正規化後的位址轉成 suppression 名單裡的雜湊（目前與輪替期間的舊密鑰各一個）；名單不存位址（D22）。沒有設定密鑰時回錯誤，email 不寄、job 重試。
 type Suppression interface {
 	Lookup(normalized string) ([][]byte, error)
 }
 
-// Registry 是型別註冊表。
 type Registry interface {
 	Lookup(name string) (registry.Entry, bool)
 }
 
-// Deps 是 Service 的依賴。
 type Deps struct {
 	DB       *db.DB
 	Locks    intake.Locks
 	Contacts Contacts
 	Locales  Locales
 	Registry Registry
-	// Validity 是送出前重查來源事實（D27）要問的地方；有型別宣告 StillValid 時必填（notification.New 在建構時檢查）。
+
 	Validity registry.Validity
-	// Sources 解析讀取時才組字的型別（公告）的內容。
+
 	Sources registry.Sources
 	Push    fcm.Sender
-	// ImageURL 把型別的圖片 key 轉成推播用的絕對網址；nil 表示沒有設定圖片網域，推播不帶圖。
+
 	ImageURL func(key string) string
 	Mail     resend.Sender
-	// Suppression 是 email 查名單的雜湊；email 渠道必填。
+
 	Suppression Suppression
 	Now         func() time.Time
 	Logger      *slog.Logger
 }
 
-// Service 執行渠道 job。
 type Service struct{ d Deps }
 
-// New 建立 Service。
 func New(d Deps) *Service { return &Service{d: d} }
 
 type plan struct {
@@ -120,8 +105,6 @@ type plan struct {
 	address     string
 }
 
-// Deliver 處理一筆投遞紀錄。行銷類推播在靜音時段回 river.JobSnooze 錯誤（延到靜音結束，不佔重試次數）；暫時性失敗回錯誤（River 退避重試）；final 為 true（最後一次嘗試）時暫時性失敗改記永久失敗，不讓紀錄永遠停在 PENDING。
-// 投遞紀錄不存在（已被保留期清除）或已是終態時什麼都不做，所以重複執行安全。
 func (s *Service) Deliver(ctx context.Context, id uuid.UUID, final bool) error {
 	head, err := store.New(s.d.DB.Conn(ctx)).DeliveryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -382,7 +365,6 @@ func (s *Service) retryOrFail(ctx context.Context, p plan, final bool, cause err
 	return cause
 }
 
-// AddWorkers 登記渠道 job 的 River worker。
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &worker{svc: s})
 }
@@ -392,10 +374,8 @@ type worker struct {
 	svc *Service
 }
 
-// Work 處理一筆投遞；最後一次嘗試時暫時性失敗改記永久失敗。
 func (w *worker) Work(ctx context.Context, job *river.Job[intake.DeliverArgs]) error {
 	return w.svc.Deliver(ctx, job.Args.DeliveryID, job.Attempt >= job.MaxAttempts)
 }
 
-// Timeout 涵蓋兩個 transaction 與一次 provider 呼叫。
 func (w *worker) Timeout(*river.Job[intake.DeliverArgs]) time.Duration { return 2 * time.Minute }

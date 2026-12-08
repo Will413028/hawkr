@@ -7,11 +7,9 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import { retryInterceptor } from "@hawkr/api/connect/retry";
 
-/** 同 services/api.ts 的逾時。 */
 const TIMEOUT_MS = 10_000;
 
 export interface AdminTransportOptions {
-	/** 呼叫回 unauthenticated（後端不再認得這位管理員）時登出 Access；見 sessionInterceptor。 */
 	onUnauthenticated?: () => void;
 }
 
@@ -28,10 +26,6 @@ export function adminTransport(opts: AdminTransportOptions = {}): Transport {
 	});
 }
 
-/**
- * 錯誤依 classifyError 是 reauthenticate（unauthenticated）時呼叫 onUnauthenticated。錯誤照樣丟給呼叫端。
- * 串流在建立之後的錯誤不經過這裡。
- */
 export function sessionInterceptor(onUnauthenticated: () => void): Interceptor {
 	return (next) => async (req) => {
 		try {

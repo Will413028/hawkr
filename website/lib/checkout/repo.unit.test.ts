@@ -4,17 +4,10 @@ import { getEnv } from "@/lib/config/env";
 import { server } from "@/tests/mocks/server";
 import { confirmCheckout } from "./repo";
 
-/**
- * `POST /app/checkout/confirm` 的 wire body。
- *
- * 少送或多送一個選填欄位在型別上完全合法 —— TS 不叫、lint 不叫、畫面正常，
- * 只有真的按下付款才會知道（同檔 `invoice` 欄位 2026-09-01 踩過的形狀）。
- */
 const BASE = getEnv().serverApiBase;
 
 const ITEMS = [{ skuId: "101", productId: "843856384063471755", quantity: 2 }];
 
-/** 收下一次請求的 body，並回一個合法的成功 envelope。 */
 function captureConfirmBody() {
 	const seen: Array<Record<string, unknown>> = [];
 	server.use(

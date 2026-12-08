@@ -10,7 +10,6 @@ import (
 
 var testKeys = Keys{Current: []byte("current-key-0123456789-0123456789"), Previous: []byte("previous-key-0123456789-012345678")}
 
-// 雜湊以正規化位址為輸入：大小寫與空白不影響；目前與舊密鑰各一個結果，Hash 只用目前密鑰；沒有密鑰時回錯誤。
 func TestHasherNormalizesAndLooksUpBothKeys(t *testing.T) {
 	h := NewHasher(testKeys)
 	a, ok, err := h.Hash("  Gone@Example.COM ")
@@ -39,7 +38,6 @@ func TestHasherNormalizesAndLooksUpBothKeys(t *testing.T) {
 	}
 }
 
-// 縮減後的 payload 沒有位址；格式不合的位址略過，都不合格時沒有 payload。
 func TestRedactDropsTheAddress(t *testing.T) {
 	s := &Service{d: Deps{Hasher: NewHasher(testKeys)}}
 	p, err := s.redact(resend.Event{Type: resend.EventBounced, BounceType: "Permanent", To: []string{"Gone@Example.com", "nope"}})

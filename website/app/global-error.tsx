@@ -3,12 +3,6 @@
 import * as Sentry from "@sentry/nextjs";
 import * as React from "react";
 
-/**
- * Last-resort boundary: only renders when the ROOT layout itself throws,
- * which means globals.css / providers may not exist — everything here is
- * inline-styled and dependency-free on purpose (no animation assets, no tokens; the
- * Sentry SDK is already in the client bundle via instrumentation-client).
- */
 export default function GlobalError({
 	error,
 	reset,

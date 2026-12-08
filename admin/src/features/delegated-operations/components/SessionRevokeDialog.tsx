@@ -10,14 +10,6 @@ import {
 } from "@/services/delegated-operations";
 import type { DelegatedSessionReport } from "../governance";
 
-/**
- * 撤銷是治理動作，不是「結束」：它留下 `revoked_by_admin_id` 與理由，而工作區那
- * 邊的結束不留這些。已到期的工作階段仍可撤銷，正是為了留下這道痕跡。
- *
- * ⚠️ 撤銷失敗時**不換新的冪等鍵**：撤銷可能已經生效而回應沒送到，換一把鍵會讓
- * 後端把重試當成第二次撤銷。
- */
-
 interface SessionRevokeDialogProps {
 	report: DelegatedSessionReport;
 	onClose: () => void;

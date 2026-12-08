@@ -4,18 +4,6 @@ import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
-/**
- * 「查看完整地址」的代行理由輸入（mockup 沒有畫這一步，但沒有它就打不出請求）。
- *
- * `operation_reason` 是揭露端點的**必填 query**（trim 後 1–100 字）。少了它後端回
- * 9260／400；前端先擋是為了讓操作者當場看到字數，而不是送出後拿到一個沒有訊息的
- * 錯誤碼（代行 BFF 一路不透傳上游 message）。
- *
- * ⚠️ 這個 modal 存在的第二個理由與 UI 無關：揭露是 `risk_level=high` 的稽核事實，
- * 而**同一筆揭露兩次刻意不去重**（後端 `idempotency_key` 為 `NULL`）。要求先寫下理由
- * 才送出，讓「多按一次」不是零成本的。
- */
-
 export const OPERATION_REASON_MAX = 100;
 
 export default function RevealRecipientDialog({

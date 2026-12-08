@@ -1,4 +1,3 @@
--- Create "prospect_contacts" table
 CREATE TABLE "seller"."prospect_contacts" (
   "prospect_id" bigint NOT NULL,
   "kind" text NOT NULL,
@@ -30,9 +29,7 @@ CASE kind
     ELSE 500
 END))
 );
--- Create index "prospect_contacts_match_key" to table: "prospect_contacts"
 CREATE INDEX "prospect_contacts_match_key" ON "seller"."prospect_contacts" ("match_key", "prospect_id") WHERE (match_key IS NOT NULL);
--- Create "prospect_distinct_pairs" table
 CREATE TABLE "seller"."prospect_distinct_pairs" (
   "low_prospect_id" bigint NOT NULL,
   "high_prospect_id" bigint NOT NULL,
@@ -44,11 +41,7 @@ CREATE TABLE "seller"."prospect_distinct_pairs" (
   CONSTRAINT "prospect_distinct_pairs_admin_check" CHECK (confirmed_by_admin_id > 0),
   CONSTRAINT "prospect_distinct_pairs_order_check" CHECK (low_prospect_id < high_prospect_id)
 );
--- Create index "prospect_distinct_pairs_high" to table: "prospect_distinct_pairs"
 CREATE INDEX "prospect_distinct_pairs_high" ON "seller"."prospect_distinct_pairs" ("high_prospect_id");
--- Backfill：既有業者的 public_* 成為各類型的主要聯絡方式，prospect_identifiers 裡沒有被它們認領的鍵（合併帶來的）成為非主要的
--- 聯絡方式。候選的比對鍵用與 model.ContactMatchKey 相同的規則在 SQL 裡算，而且只在候選真的存在於 prospect_identifiers 時才採用，
--- 所以這裡的近似不會產生新的鍵；共用平台（ADR D6）的網域鍵不帶入。
 WITH shared(host) AS (
   VALUES ('linktr.ee'), ('pinkoi.com')
 ), social(host, platform) AS (
@@ -113,13 +106,9 @@ FROM (
     AND NOT (i.kind = 'DOMAIN' AND (i.value_normalized IN ('linktr.ee', 'pinkoi.com') OR i.value_normalized LIKE '%.linktr.ee' OR i.value_normalized LIKE '%.pinkoi.com'))
 ) e
 ON CONFLICT ("prospect_id", "kind", "value") DO UPDATE SET "match_key" = COALESCE("seller"."prospect_contacts"."match_key", EXCLUDED."match_key");
--- Rename audit columns on "prospects" table
 ALTER TABLE "seller"."prospects" RENAME COLUMN "created_by_account_id" TO "created_by_admin_id";
 ALTER TABLE "seller"."prospects" RENAME COLUMN "updated_by_account_id" TO "updated_by_admin_id";
--- Drop "prospect_identifiers" table
 DROP TABLE "seller"."prospect_identifiers";
--- 圖片已清掉（封存、合併）的列不留來源網址。
 UPDATE "seller"."prospects" SET "logo_source_url" = NULL WHERE "logo_key" IS NULL;
 UPDATE "seller"."prospects" SET "cover_source_url" = NULL WHERE "cover_key" IS NULL;
--- Modify "prospects" table
 ALTER TABLE "seller"."prospects" DROP CONSTRAINT "prospects_live_key", DROP CONSTRAINT "prospects_text_check", ADD CONSTRAINT "prospects_text_check" CHECK ((char_length(category) >= 1) AND (char_length(category) <= 100) AND (char_length(region) >= 1) AND (char_length(region) <= 100) AND (char_length(product_summary) >= 1) AND (char_length(positioning) >= 1) AND (char_length(research_summary) >= 1)), ADD CONSTRAINT "prospects_admin_check" CHECK ((created_by_admin_id > 0) AND (updated_by_admin_id > 0)), DROP COLUMN "public_email", DROP COLUMN "public_phone", DROP COLUMN "public_website", DROP COLUMN "public_social", ADD CONSTRAINT "prospects_source_urls_check" CHECK (((logo_key IS NOT NULL) OR (logo_source_url IS NULL)) AND ((cover_key IS NOT NULL) OR (cover_source_url IS NULL)));

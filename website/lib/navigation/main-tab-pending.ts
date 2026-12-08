@@ -47,7 +47,6 @@ function installLifecycle(): void {
 	window.addEventListener("pagehide", clearPending);
 }
 
-/** Stable snapshots let useSyncExternalStore render the locally available shell. */
 export function getMainTabPendingSnapshot(): MainTabPendingSnapshot {
 	return snapshot;
 }
@@ -63,11 +62,6 @@ export function subscribeMainTabPending(listener: () => void): () => void {
 	};
 }
 
-/**
- * Called at Next's real navigation start, including drag-driven router.push.
- * This stores visual intent only: Next retains ownership of history, content,
- * errors and cancellation; the existing page controller retains scroll memory.
- */
 export function beginMainTabPending(
 	href: string,
 	navigationType?: string,
@@ -106,7 +100,6 @@ export function beginMainTabPending(
 	publish({ id, sourcePathname, targetPathname, variant });
 }
 
-/** Called from the content owner's layout effect, never a history insertion effect. */
 export function completeMainTabPending(committedPathname: string): void {
 	if (!snapshot || committedPathname === snapshot.sourcePathname) return;
 	clearPending();

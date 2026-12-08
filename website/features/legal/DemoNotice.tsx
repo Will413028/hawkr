@@ -1,9 +1,7 @@
 interface DemoNoticeProps {
-	/** 本頁示範的流程，例如「隱私政策」。 */
 	topic: string;
 }
 
-/** 法律頁共用的作品集說明：Hawkr 是示範專案，不是實際營運的服務。 */
 export default function DemoNotice({ topic }: DemoNoticeProps) {
 	return (
 		<>

@@ -39,7 +39,6 @@ interface Tab {
 	columns: readonly string[];
 }
 
-/** 分頁籤（L3）、欄位（L4、L5）與空狀態（L8）。 */
 const TABS: readonly Tab[] = [
 	{
 		key: "open",
@@ -76,9 +75,6 @@ function timeCell(
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
 }
 
-/**
- * 主管機關來函（清單）：處理中（期限舊到新）｜已完成｜已撤銷登記（收文時間新到舊），排序由伺服器決定，這裡不重排；每 30 秒自動更新。
- */
 export default function AuthorityOrdersPage() {
 	const [tab, setTab] = useState<Tab>(TABS[0]);
 	const [pageTokens, setPageTokens] = useState(firstPage);

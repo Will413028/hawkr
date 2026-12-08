@@ -439,7 +439,6 @@ function KeysetPagination({
 	);
 }
 
-/** 錯誤列：讀取失敗不能顯示成「暫無資料」。 */
 function ErrorRow({
 	error,
 	colSpan,

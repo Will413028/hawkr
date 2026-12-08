@@ -16,11 +16,6 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBuyerQuoteComparison } from "./useBuyerQuoteComparison";
 
-/**
- * 買家端報價比較與接受的傳輸契約。元件行為在 `__tests__/BuyerQuoteComparison.test.ts`，
- * 這裡釘住請求形狀（哪一支帶 client_request_id、有沒有夾帶金額）與回應轉換。
- */
-
 const rpc = vi.hoisted(() => ({
 	handlers: {} as Record<string, (request: never) => unknown>,
 }));

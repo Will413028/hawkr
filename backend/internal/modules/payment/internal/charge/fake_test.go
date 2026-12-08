@@ -20,7 +20,6 @@ func input(key string) CreateInput {
 	return CreateInput{OrderNos: []string{"O1"}, Amount: 100, TransferGroup: "O1", IdempotencyKey: key, Description: "d"}
 }
 
-// 同一把冪等鍵回同一個 PaymentIntent；同一把鍵送了不同內容是永久失敗（Stripe 的 idempotency_error）。
 func TestFakeReplaysTheSameIdempotencyKeyAndRejectsADifferentBody(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
@@ -42,7 +41,6 @@ func TestFakeReplaysTheSameIdempotencyKeyAndRejectsADifferentBody(t *testing.T) 
 	}
 }
 
-// 每個呼叫都要有 deadline；沒有的記在 Violations。
 func TestFakeRecordsACallWithoutADeadline(t *testing.T) {
 	t.Parallel()
 	f := NewFake()
@@ -57,7 +55,6 @@ func TestFakeRecordsACallWithoutADeadline(t *testing.T) {
 	}
 }
 
-// 事件的 body 可以帶「宣稱的狀態」，ParseEvent 只取物件 ID，不把宣稱交出去。
 func TestFakeParseEventIgnoresTheClaimedState(t *testing.T) {
 	t.Parallel()
 	f := NewFake()
@@ -76,7 +73,6 @@ func TestFakeParseEventIgnoresTheClaimedState(t *testing.T) {
 	}
 }
 
-// 撤回超過轉帳的剩餘額度是永久失敗，部分撤回累計；退款超過付款金額是永久失敗（3b、3c 的測試靠 Fake 驅動）。
 func TestFakeTransferReversalsAccumulateAndCannotExceedTheTransfer(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
@@ -111,7 +107,6 @@ func TestFakeTransferReversalsAccumulateAndCannotExceedTheTransfer(t *testing.T)
 	}
 }
 
-// 查回依嘗試 ID（建立時的冪等鍵）比對：建立過就找到，沒建立過是查無（不是錯誤），FailLookup 注入的是查回本身的失敗。
 func TestFakeLookupsFindByAttemptIDAndReportNotFoundWithoutAnError(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
@@ -162,7 +157,6 @@ func TestFakeLookupsFindByAttemptIDAndReportNotFoundWithoutAnError(t *testing.T)
 	}
 }
 
-// 四種建立結果都能驅動：可重試拒絕不建立物件；回應遺失已建立物件，同一把鍵重送取回它。
 func TestFakeDrivesRetryableRefusalAndLostResponses(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)

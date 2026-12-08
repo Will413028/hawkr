@@ -96,16 +96,6 @@ func TestNewMeterProvider_ExporterConstructionFailureIsFailSoft(t *testing.T) {
 	}
 }
 
-// TestNewMeterProvider_ExportsServiceInstanceID 證明 service.instance.id 真的隨 OTLP
-// 送到 collector，而不只是掛在 resource 物件上。
-//
-// 這是 `instance` label 的唯一來源：prometheusremotewrite 對 OTLP resource 只特別處理
-// service.name（→ job）與 service.instance.id（→ instance），其餘走 target_info，而本
-// 叢集的 collector 設定是 target_info.enabled=false。少了它，同一個服務的每個 pod 在
-// Prometheus 裡是同一條 series，rate()/increase() 靜默灌水。
-//
-// 既有的 TestNewMeterProvider_ExportsOTLPMetricWithResourceIdentity 只斷言 service.name
-// 與 deployment.environment，對這個屬性完全無感。
 func TestNewMeterProvider_ExportsServiceInstanceID(t *testing.T) {
 	t.Setenv("ENV", "")
 	t.Setenv("POD_NAME", "review-service-5d7c9f8b64-x2q7z")
@@ -277,20 +267,6 @@ func containsMetric(resources []*metricdatapb.ResourceMetrics, want string) bool
 	return false
 }
 
-// TestNewMeterProvider_ExportsPrometheusDefaultRegistry 釘住「prometheus 預設
-// registry 的指標會經由同一條 OTLP 管線送出」。
-//
-// 這條的存在理由是一次真實的失聯：gRPC-only 遷移把 9940 的 HTTP bootstrap 連同
-// /metrics 一起移除之後，promauto 註冊的指標就再也沒有出口——OTel 的
-// MeterProvider 只讀自己的 instrument，不會去看 prometheus 的 registry。
-// 2026-09-07 在 dev 上實測：identity 模組的 auth_refresh_total 在剛被大量
-// 增量之後，Prometheus 裡 30 天內 0 個 series，而同一個 process 的
-// server_start_total（OTel instrument）一直都在。
-//
-// 鑑別力：這支測試用的是 prometheus.DefaultRegisterer，也就是 promauto 在
-// production 用的那一個。拿掉 newMeterProvider 裡的 WithProducer 就會轉紅；
-// 既有的 TestNewMeterProvider_ExportsOTLPMetricWithResourceIdentity 用的是 OTel
-// 自己的 instrument，兩種寫法它都綠——所以它證不到這件事。
 func TestNewMeterProvider_ExportsPrometheusDefaultRegistry(t *testing.T) {
 	t.Setenv("ENV", "")
 

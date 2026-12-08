@@ -8,22 +8,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Conn 是專用的 LISTEN 連線。實作不需要並行安全：listenLoop 是唯一的使用者。
 type Conn interface {
-	// Listen 開始 LISTEN Channel。
 	Listen(ctx context.Context) error
-	// Wait 等一則通知，最多 timeout；逾時回 (空, false, nil)。
+
 	Wait(ctx context.Context, timeout time.Duration) (payload string, ok bool, err error)
-	// Alive 在同一條連線上確認存活並回傳資料庫目前的時間。
+
 	Alive(ctx context.Context) (time.Time, error)
 	Close(ctx context.Context)
 }
 
-// Dial 建立一條新的專用連線。
 type Dial func(ctx context.Context) (Conn, error)
 
-// DialPG 以 cfg 建立 *pgx.Conn 形式的專用連線：不從連線池借，所以不影響池的容量，也不被池的回收影響。
-// cfg 必須指向直連或 session 模式的 Postgres，不能經 transaction pooling（LISTEN 要 session 層級的連線）。
 func DialPG(cfg *pgx.ConnConfig) Dial {
 	return func(ctx context.Context) (Conn, error) {
 		c, err := pgx.ConnectConfig(ctx, cfg.Copy())

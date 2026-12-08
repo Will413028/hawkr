@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// 同步訂閱者在來源的 transaction 內執行，失敗會讓來源 rollback：只准呼叫 enqueue（排清除 job）與 string 轉型（受眾常數），
-// 不碰資料表、不讀別的模組。名稱以呼叫的寫法比對：值上的方法呼叫寫成「.名稱」，同套件的函式與轉型寫成「名稱」。
 func TestSynchronousSubscribersOnlyEnqueue(t *testing.T) {
 	f, err := parser.ParseFile(token.NewFileSet(), "subscribers.go", nil, 0)
 	if err != nil {
@@ -55,7 +53,6 @@ func TestSynchronousSubscribersOnlyEnqueue(t *testing.T) {
 	}
 }
 
-// enqueue 是同步路徑上唯一碰 job 的函式：只排 job，不碰資料庫。
 func TestEnqueueOnlyEnqueuesTheJob(t *testing.T) {
 	f, err := parser.ParseFile(token.NewFileSet(), "subscribers.go", nil, 0)
 	if err != nil {

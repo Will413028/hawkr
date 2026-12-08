@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// 每個模組的 sqlc 只讀自己的 schema.sql（與 objects.sql）加依賴表允許的模組的 pub.sql；每一份 pub.sql 只宣告自己的 pub_*。
 func TestSQLCReadsOnlyItsOwnSchemaAndAllowedPubContracts(t *testing.T) {
 	root := moduleRoot(t)
 	configs, err := filepath.Glob(filepath.Join(root, "internal", "modules", "*", "db", "sqlc.yaml"))
@@ -79,7 +78,6 @@ func TestSQLCReadsOnlyItsOwnSchemaAndAllowedPubContracts(t *testing.T) {
 	}
 }
 
-// 消費端的 query 只能呼叫 pub_* 函式，不能直接參照 pub.sql 為了 sqlc 宣告成表的形狀。
 func TestCheckPubShapeUseFlagsDirectReferences(t *testing.T) {
 	pub := "CREATE SCHEMA seller;\nCREATE TABLE seller.pub_exposable_store (store_id BIGINT NOT NULL);\n" +
 		"CREATE FUNCTION seller.pub_exposable_stores(at TIMESTAMPTZ) RETURNS SETOF seller.pub_exposable_store LANGUAGE sql STABLE AS $$ SELECT * FROM seller.pub_exposable_store $$;\n"
@@ -194,7 +192,6 @@ func TestCheckPubSQLFlagsAnythingButOwnPubShapes(t *testing.T) {
 	}
 }
 
-// 每個模組的 db/schema.sql 只有表、約束與索引（Atlas 只讀它），view、函式與型別在 db/objects.sql（單體規則 6）。
 func TestDesiredStateIsSplitBetweenSchemaAndObjects(t *testing.T) {
 	root := moduleRoot(t)
 	var files []string

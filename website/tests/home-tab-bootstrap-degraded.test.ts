@@ -26,7 +26,6 @@ const SELLERS = [
 	},
 ];
 
-/** A healthy answer: every domain supplied, no label. */
 function intact(productId: string) {
 	return {
 		schemaVersion: "home.v2",
@@ -37,11 +36,6 @@ function intact(productId: string) {
 	};
 }
 
-/**
- * What the route actually emits when a domain could not be supplied: the field is
- * present but empty, and the gap is named. Commerce stays fresh (different
- * product id) so a test can tell retained fields from overwritten ones.
- */
 function degraded(productId: string, domains: string[]) {
 	return {
 		...intact(productId),

@@ -11,7 +11,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// RequestManualUnlockForAdmin 是 ADM 申請人工出口解鎖（端點 54）。
 func (s *InvoiceServer) RequestManualUnlockForAdmin(
 	ctx context.Context, req *pb.RequestManualUnlockForAdminRequest,
 ) (*pb.ManualUnlockResponse, error) {
@@ -58,10 +57,6 @@ func (s *InvoiceServer) RequestManualUnlockForAdmin(
 	return &pb.ManualUnlockResponse{Code: 0, Message: msgSuccess, Data: toManualUnlockInfo(view)}, nil
 }
 
-// ApproveManualUnlockForAdmin 是 ADM 覆核人工出口解鎖（端點 55）。
-//
-// approved=false 同樣是**成功回應**（code 0，data.status = REJECTED）：駁回是一個正常的
-// 業務結果，不是錯誤。把它回成 4xx 會讓 ADM 前端把「我剛剛駁回了」顯示成「駁回失敗」。
 func (s *InvoiceServer) ApproveManualUnlockForAdmin(
 	ctx context.Context, req *pb.ApproveManualUnlockForAdminRequest,
 ) (*pb.ManualUnlockResponse, error) {
@@ -97,7 +92,6 @@ func (s *InvoiceServer) ApproveManualUnlockForAdmin(
 	return &pb.ManualUnlockResponse{Code: 0, Message: msgSuccess, Data: toManualUnlockInfo(view)}, nil
 }
 
-// ListProviderCutoversForAdmin 是 ADM 自動開立切點歷史（端點 46）。
 func (s *InvoiceServer) ListProviderCutoversForAdmin(
 	ctx context.Context, req *pb.ListProviderCutoversForAdminRequest,
 ) (*pb.ListProviderCutoversForAdminResponse, error) {

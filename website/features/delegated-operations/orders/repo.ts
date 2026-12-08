@@ -5,37 +5,10 @@ import type {
 	DelegatedOrderSearchFilters,
 } from "./filters";
 
-/**
- * 代行訂單面的資料層（56 號 §6.1.10，端點恰三支且**全部唯讀**）。
- *
- * - `GET  /adm/api/orders/{storeId}`                              列表
- * - `GET  /adm/api/orders/{storeId}/{orderNo}`                    明細（收件資訊已遮罩）
- * - `GET  /adm/api/orders/{storeId}/{orderNo}/recipient-contact`  揭露（必落稽核）
- *
- * ⚠️ **為什麼不沿用 `lib/orders/repo.ts` 的 `createOrderRepo` ＋ `normalizeOrder`**
- * （定案第 1 條 ② 的同一個判準：「工廠必須帶自己的 normalizer」）：代行 DTO 與
- * `/app/orders` 是兩份不同形狀，而 `normalizeOrder` 對讀不到的欄位一律回
- * `undefined`、**不報錯**。逐欄實查 `gateway/internal/handler/admin_delegated_order.go`
- * 之後，沿用會靜默丟掉的欄位是：
- *   `buyer.displayName`（它嵌在 `buyer` 之下，`normalizeOrder` 的買家別名鏈只掃頂層）
- *   `recipient.{name,city,district}`（明細另有 `maskedPhone`；`recipient` 不在 shipping 別名鏈內）
- *   `itemCount`／`statusLabel`／`shippingStatusLabel`／`timeline[]`／`orderRemark`／`shippingNote`
- *     （`Order` 型別根本沒有這些欄位）
- * 而那幾欄正好就是這一面畫面上的全部內容 —— 沿用的結果是「買家欄空白、地址整段
- * 不見、時間軸不見」，且沒有任何東西會轉紅。
- *
- * ⚠️ 本檔**不得**出現任何履約動作（取號／託運單／叫件／確認出貨／取消／退款）。
- * 代行訂單面沒有這些端點，寫出來只能是死路徑。
- */
-
-/** 買家顯示名。代行 DTO 只給這一欄，沒有買家電話（賣家列表 RPC 從不回）。 */
 export interface DelegatedOrderBuyer {
 	displayName: string;
 }
 
-/**
- * 遮罩後的收件資訊（**明細**）。遮罩發生在 order-service，不在 Gateway、更不在這裡。
- */
 export interface DelegatedOrderRecipient {
 	name: string;
 	maskedPhone: string;
@@ -43,27 +16,12 @@ export interface DelegatedOrderRecipient {
 	district: string;
 }
 
-/**
- * 列表版的收件資訊，比明細少一個 `maskedPhone`。
- *
- * ⚠️ 這不是漏抄：`OrderSummaryView` 沒有收件人電話欄位，Gateway 的列表 DTO 因此不宣告
- * 它（`admin_delegated_order.go: DelegatedOrderListRecipient`）。這裡跟著分離，呼叫端才
- * 不會寫出一條永遠不執行的「有電話就顯示」分支。要電話請開明細。
- */
 export interface DelegatedOrderListRecipient {
 	name: string;
 	city: string;
 	district: string;
 }
 
-/**
- * 列表一列。**沒有** `paymentMethod`／`updatedAt`／`recipient.maskedPhone`：上游沒有這幾個
- * 來源欄位。
- *
- * `firstProductName` 是第一件品項的名稱（Gateway 在 `product_name` 為空時已退回 `sku_name`）。
- * 它與 `itemCount` 一起讓商品欄說得出搜尋命中的是哪一件 —— keyword 比對範圍含
- * `order_items.product_name`／`sku_name`，而這一欄先前只印得出件數。
- */
 export interface DelegatedOrderListItem {
 	orderNo: string;
 	createdAt: string;
@@ -91,19 +49,6 @@ export interface DelegatedOrderItem {
 	imageKey: string;
 }
 
-/**
- * 狀態時間軸的一個點。
- *
- * ⚠️ 後端**只送真的發生過的節點**，且**最後一個節點恆為訂單當下的狀態**
- * （`buildOrderTimeline`：里程碑不得越過當下狀態，離開正向流程的狀態則以時間戳為證據）。
- * 呼叫端不得為了湊出 mockup 的四節點而自己補上未發生的節點，那會渲染成一個訂單從來
- * 不曾處於的狀態 —— 這正是先前「已取消的訂單顯示配送中」的成因。
- *
- * ⚠️ `occurredAt` **可能是空字串**：待出貨／待取貨／物流異常／部分退款／全額退款在 orders
- * 表沒有專屬的時間欄，後端不拿 `updated_at` 充數（那一欄會被任何後續寫入推走）。呼叫端
- * 據此不渲染時間那一行，不要顯示成空白或 Invalid Date。
- * 送達／完成／取消三個結案節點**有**自己的時間欄，會帶著時間送過來。
- */
 export interface DelegatedOrderTimelineEntry {
 	status: string;
 	statusLabel: string;
@@ -120,17 +65,12 @@ export interface DelegatedOrderDetail {
 	paymentMethod: string;
 	shippingMethod: string;
 	itemCount: string;
-	/** 商品小計（上游 `total_original_amount`）。運費／折扣／訂單金額少了它湊不起來。 */
+
 	itemsSubtotal: string;
 	totalAmount: string;
 	shippingFee: string;
 	discountAmount: string;
-	/**
-	 * 取消三欄。時間軸說得出「已取消」，說不出「為什麼」，而代行者要協助賣家正是需要
-	 * 那個為什麼。`cancelRemark` 的寫入者只有系統排程與賣家（買家自願取消時兩欄皆
-	 * NULL，見 CodeMeta `OrderCancelReason`），所以它是賣家自己的內容。
-	 * 非取消訂單三欄皆為空字串。
-	 */
+
 	cancelReason: string;
 	cancelRemark: string;
 	cancelByRole: string;
@@ -142,7 +82,6 @@ export interface DelegatedOrderDetail {
 	shippingNote: string;
 }
 
-/** 全平台唯一會回傳未遮罩收件資訊的形狀。**不得寫進任何快取。** */
 export interface DelegatedRecipientContact {
 	name: string;
 	phone: string;
@@ -151,7 +90,6 @@ export interface DelegatedRecipientContact {
 }
 
 export interface DelegatedRecipientContactResult {
-	/** 這次揭露落下的稽核列 id，是它可被追溯的唯一憑據。 */
 	auditLogId: string;
 	recipient: DelegatedRecipientContact;
 }
@@ -163,10 +101,6 @@ export interface DelegatedOrderListResult {
 	pageSize: number;
 }
 
-/**
- * 列表參數。篩選條件的形狀與判準在 `./filters`（清單、KPI 卡、零筆文案共用同一份），
- * 這裡只負責把它展開成 wire 參數。
- */
 export interface DelegatedOrderListParams
 	extends Partial<DelegatedOrderFilters> {
 	page?: number;
@@ -184,7 +118,6 @@ function str(value: unknown): string {
 	return typeof value === "string" ? value : "";
 }
 
-/** `response.Page` 的 `total`／`page`／`pageSize` 都是數字字串（§4 值域）。 */
 function num(value: unknown, fallback: number): number {
 	const parsed = Number(value);
 	return Number.isFinite(parsed) ? parsed : fallback;
@@ -313,12 +246,6 @@ export interface DelegatedOrderRepo {
 	): Promise<DelegatedRecipientContactResult>;
 }
 
-/**
- * 綁定單一店家的訂單資料層。
- *
- * `storeId` 進的是路徑而不是 query：代行的店家界線由路徑決定，代行端點**沒有**
- * `/app/orders` 那個 `view=seller` 參數。
- */
 export function createDelegatedOrderRepo(
 	storeId: string,
 	fetcher: RepoFetcher = delegatedFetch,
@@ -376,17 +303,6 @@ export function createDelegatedOrderRepo(
 	};
 }
 
-/**
- * KPI 卡的數字：每個 status 一次 `page_size=1` 的列表，只讀它的 `total`。
- *
- * ⚠️ **這不是第四支端點**，是同一支 `list` 打 N 次（B15 明列的唯一合法作法：放寬一支
- * 統計 RPC 不碰 registry、不觸發 boot 斷言、不需新 capability，CI 全綠而攻擊面已擴大）。
- *
- * ⚠️ **`filters` 必須是清單當下用的那一份。** 抽成獨立函式而不是寫在 hook 的 `queryFn`
- * 裡，就是為了讓「每一張卡都吃到同一組條件」變成一條可執行的斷言 —— 少展開一個條件，
- * `list-filters.unit.test.ts` 當場轉紅，而畫面上只會是一組看起來很正常、卻與清單矛盾
- * 的數字。
- */
 export async function fetchDelegatedOrderStatusTotals(
 	repo: DelegatedOrderRepo,
 	statuses: readonly string[],

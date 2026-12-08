@@ -12,21 +12,6 @@ import {
 } from "../features/seller-center/products/productsCapabilityCopy";
 import { withAppRouter } from "./mocks/app-router";
 
-/**
- * 「有 read、沒有 write」的工作階段，畫面必須真的是唯讀（§5.3 導航顯示規則：
- * 頁面呈唯讀，不出現 write CTA 或 handler；§6.4：批次操作只在具備
- * `ADMIN_PRODUCT_BULK_OPERATE` 時出現）。
- *
- * dev 上那個只核發四個 read capability 的工作階段（`OPS-1KXURWYWIQRK0`）截下來的
- * 兩張畫面就是這條規則的反例：商店設定整份是可輸入的白底欄位＋兩顆換圖鈕＋一顆
- * 深綠「檢視變更並儲存」，商品頁副標寫著「本工作階段可編輯與發布商品」、16 列裡
- * 15 列給「編輯」、每一列都畫著勾選框。**全部要按下去才會被後端擋。**
- *
- * ⚠️ 這一組同時守另一半：**賣家自己的 `/seller-center` 一個字都不能變**。這兩支元件
- * 是賣家中心與代行工作區共用的薄殼，新加的每一個判斷在非代行模式下都必須等價於
- * 現況（`scope.hasCapability` 在賣家路徑恆回 true，且每處都再以 `!delegated` 短路）。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function source(path: string): string {
@@ -37,13 +22,6 @@ const PROFILE = "features/seller-center/profile/SellerProfileClient.tsx";
 const PRODUCTS = "features/seller-center/products/ProductsPage.tsx";
 const BRANDING = "features/seller/components/SellerProfileBranding.tsx";
 
-/**
- * 逐個吐出某個 JSX 元件的開頭標籤，**註解已剝除**。
- *
- * 兩個坑與 `seller-workspace-ui-invariants.test.ts` 的 `openingAnchorTags` 相同：
- * 屬性裡的 `onChange={(e) => …}` 含 `>`，所以要追大括號深度；而標籤上方的註解常常
- * 就寫著要斷言的那個字，不剝掉的話把屬性整行刪掉測試照樣是綠的。
- */
 function openingTags(text: string, name: string): string[] {
 	const out: string[] = [];
 	for (const m of text.matchAll(new RegExp(`<${name}(?=[\\s/>])`, "g"))) {
@@ -91,10 +69,6 @@ function openingTags(text: string, name: string): string[] {
 	return out;
 }
 
-/**
- * 一份夠用的注入 scope。`SellerProfileBranding` 只讀 `mode`／`hasCapability`
- * （外加寫入時才會碰到的 `confirmMutation`／`repos`），其餘欄位給得出型別即可。
- */
 function delegatedScope(capabilities: string[]) {
 	const keys = {
 		storefront: () => ["storefront"],
@@ -115,11 +89,6 @@ function delegatedScope(capabilities: string[]) {
 	};
 }
 
-/**
- * 渲染商店設定右側那塊預覽（兩顆換圖入口的家）。
- *
- * `capabilities === null` ＝ **不注入 provider**，也就是賣家自己的 `/seller-center`。
- */
 async function renderBranding(capabilities: string[] | null): Promise<string> {
 	mock.reset();
 	mock.module("@/lib/hooks/useQueryIdentity", {
@@ -350,7 +319,6 @@ test("商品頁：勾選欄只在具備 products.publish 時渲染", () => {
 	];
 	assert.equal(cells.length, 2, "勾選欄應該只有表頭與資料列兩格");
 	for (const cell of cells) {
-		// 兩格之間只准隔著註解（JSX 註解或 biome-ignore 那一行），不准隔著別的條件。
 		const before = text.slice(0, cell.index ?? 0);
 		assert.match(
 			before.slice(-320),

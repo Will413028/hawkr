@@ -16,24 +16,18 @@ const (
 	purgeInterval  = time.Hour
 )
 
-// RollupArgs 是瀏覽事件彙總的工作。
 type RollupArgs struct{}
 
-// Kind 回傳 River 工作種類。
 func (RollupArgs) Kind() string { return rollupID }
 
-// InsertOpts 將同一個間隔內的排程與重啟合併。
 func (RollupArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(rollupInterval)
 }
 
-// PurgeArgs 是原始瀏覽事件清理的工作。
 type PurgeArgs struct{}
 
-// Kind 回傳 River 工作種類。
 func (PurgeArgs) Kind() string { return purgeID }
 
-// InsertOpts 將同一小時的排程與重啟合併。
 func (PurgeArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(purgeInterval)
 }
@@ -43,7 +37,6 @@ type rollupWorker struct {
 	service *Service
 }
 
-// Work 彙總一輪；商品 port 失敗時回 error，沒有事件被標記，由 River 重試。
 func (w *rollupWorker) Work(ctx context.Context, _ *river.Job[RollupArgs]) error {
 	_, err := w.service.Rollup(ctx)
 	return err
@@ -54,19 +47,16 @@ type purgeWorker struct {
 	service *Service
 }
 
-// Work 清理一輪。
 func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeArgs]) error {
 	_, err := w.service.Purge(ctx)
 	return err
 }
 
-// AddWorkers 登記 River worker。
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &rollupWorker{service: s})
 	river.AddWorker(workers, &purgeWorker{service: s})
 }
 
-// PeriodicJobs 回傳啟動即執行的排程：每 5 分鐘彙總，每小時清理已過保留期的原始事件。
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(

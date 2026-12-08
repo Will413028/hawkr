@@ -8,12 +8,10 @@ import {
 import { type PublicStoreView, storeViewOf } from "./public-store";
 import { hasCapability, type MyStore } from "./store";
 
-/** 店家此刻能不能公開曝光：`GetMyStore.capabilities` 的 `PUBLIC_LISTING` 啟用。沒有回報算不能。 */
 export function storeCanBePublic(my: MyStore | null | undefined): boolean {
 	return hasCapability(my, SellerCapability.PUBLIC_LISTING);
 }
 
-/** 店主端的店家與統計 → 店面頁頂部元件用的形狀（與公開店面同一個型別）。沒有店家回 null。 */
 export function storefrontViewOfMyStore(
 	my: MyStore | null | undefined,
 ): PublicStoreView | null {
@@ -40,7 +38,6 @@ const PREVIEW_NOTICE_PUBLIC =
 const PREVIEW_NOTICE_NOT_PUBLIC =
 	"你的店家還沒公開，買家目前看不到這個店面。以下是公開後買家會看到的樣子。";
 
-/** 預覽橫幅的說明：店家還不能公開時改說明買家目前看不到。 */
 export function previewNoticeText(canBePublic: boolean): string {
 	return canBePublic ? PREVIEW_NOTICE_PUBLIC : PREVIEW_NOTICE_NOT_PUBLIC;
 }
@@ -50,12 +47,10 @@ export const PREVIEW_REVIEWS_UNAVAILABLE =
 export const PREVIEW_MESSAGES_UNAVAILABLE =
 	"店家公開後，買家的迴響會顯示在這裡。";
 
-/** 預覽只列上架中的商品：狀態碼是 CodeMeta 字串，也接受數字形式。 */
 export function isOnSaleProduct(item: SellerProductListItem): boolean {
 	return String(item.status ?? "") === PRODUCT_STATUS.ON;
 }
 
-/** 店主端商品列表項 → 市集卡片吃的 `ProductRecord`。圖片是 objectKey，賣家資訊取自店面。 */
 export function previewProductRecord(
 	item: SellerProductListItem,
 	store: PublicStoreView,
@@ -90,7 +85,6 @@ export function previewProductRecord(
 	};
 }
 
-/** 商品詳情的賣家卡讀的統計：評價數與評分、粉絲數；店面統計讀不到就不設。 */
 export function previewStoreStats(store: PublicStoreView): {
 	sellerStats: { avgRating: number; totalCount: number } | null;
 	followerStats: { followers: number } | null;
@@ -113,11 +107,6 @@ interface WireShippingMethod {
 	freeThreshold?: unknown;
 }
 
-/**
- * 店主端商品詳情（`GET /app/products/{id}`）→ 商品頁 layout 讀的商品。欄名與買家商品頁相同
- * （`gallery`、`skus[].skuName`／`stockQty`、`description.blocks`），不另做改名；商品層的配送方式
- * 由各 SKU 的配送方式聯集而來，賣家卡的資料取自店面（不在商品詳情裡）。
- */
 export function previewDetailProduct(
 	detail: SellerProductDetail,
 	store: PublicStoreView,

@@ -1,13 +1,3 @@
-// Package catalogserver 在 Java cart 與 order 改寫成 Go 之前，以舊的 gRPC 契約把它們對 product-service 的呼叫轉給 catalog 模組：
-// cart 的 GetProductSimple、BatchGetSkuCartInfo，order 的 DeductStock、RestoreStock、BatchGetProductForCheckout。其餘 ProductService 方法一律 Unimplemented
-// （GetStock 與沒人呼叫的方法不轉接；買家、賣家、後台的入口已經是 Connect）。本套件隨 Java 的呼叫端刪除。
-//
-// 契約與舊 product-service 相同（庫存操作用 status 字串、其餘用 code／message 的 envelope，gRPC 狀態是 OK），差異：
-//   - 商品與 SKU 的 ID 是字串 UUID，不是 TSID 數字字串。
-//   - 配送溫層、配送方式、重量與尺寸不在 catalog（D10）：delivery_temps、shipping_methods、temperature、weight、unit、length_cm、width_cm、height_cm 不填。
-//   - 價格：price 是實際成交單價（catalog 的售價），list_price 是原價（有 compare_at_price 用它，否則同售價），sale_price 只有在有原價時才有值。
-//   - 扣減與歸還的冪等鍵是 stock_tx_id：扣減用它本身，歸還用 RestoreKey(stock_tx_id) 並指向原扣減；重送回 SUCCESS（catalog 不區分第一次與重送，舊的 ALREADY_APPLIED 兩邊的呼叫端處理相同）。
-//   - 歸還找不到原扣減回 NOOP_NOT_FOUND（舊契約：視為補償成功）；歸還超過原扣減量，或同一個 stock_tx_id 以不同內容重送，回 SYSTEM_ERROR（舊的程式不檢查，直接歸還）。
 package catalogserver
 
 import (
@@ -40,11 +30,8 @@ const (
 	maxCartSkus     = 200
 )
 
-// RestoreKey 是歸還操作的冪等鍵：同一筆訂單的扣減與歸還共用 stock_tx_id，catalog 的結帳操作鍵全域唯一，所以歸還加前綴。
-// order.cancelled 的 consumer 用同一個函式，與 gRPC 的 RestoreStock 重疊時只歸還一次。
 func RestoreKey(stockTxID string) string { return "restore:" + stockTxID }
 
-// Catalog 是 server 需要的 catalog 模組方法（*catalog.Module 滿足）。
 type Catalog interface {
 	DeductStock(ctx context.Context, key string, items []catalog.StockItem) error
 	RestoreStock(ctx context.Context, key, deductKey string, items []catalog.StockItem) error
@@ -52,7 +39,6 @@ type Catalog interface {
 	SkuCartInfo(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error)
 }
 
-// Server 實作 legacy 的 ProductService 中 cart 與 order 呼叫的方法。
 type Server struct {
 	productconnect.UnimplementedProductServiceHandler
 	catalog Catalog
@@ -61,7 +47,6 @@ type Server struct {
 
 var _ productconnect.ProductServiceHandler = (*Server)(nil)
 
-// New 建立 server。
 func New(c Catalog, log *slog.Logger) *Server {
 	if c == nil {
 		panic("catalogserver: missing dependency")
@@ -102,8 +87,6 @@ func checkStockRequest(txID string, items []*pb.StockItem) *connect.Response[pb.
 	return nil
 }
 
-// DeductStock 以 stock_tx_id 為冪等鍵扣減庫存。庫存不足回 INSUFFICIENT_STOCK 與不足的明細（requested、available）；SKU 不存在或已刪除（舊的程式也當庫存不足、available 為 0）
-// 列出那些 SKU。參數格式錯誤、同一個 stock_tx_id 以不同內容重送、其他錯誤回 SYSTEM_ERROR，order 以 60 秒後重試處理。
 func (s *Server) DeductStock(ctx context.Context, req *connect.Request[pb.DeductStockRequest]) (*connect.Response[pb.StockOperationResponse], error) {
 	m := req.Msg
 	if invalid := checkStockRequest(m.GetStockTxId(), m.GetItems()); invalid != nil {
@@ -163,7 +146,6 @@ func (s *Server) insufficient(ctx context.Context, cause error, items []catalog.
 	return stockResponse(statusInsufficientStock, cause.Error(), out...)
 }
 
-// RestoreStock 依 stock_tx_id 指的原扣減歸還庫存，歸還的冪等鍵是 RestoreKey(stock_tx_id)：重送不再歸還。找不到原扣減回 NOOP_NOT_FOUND。
 func (s *Server) RestoreStock(ctx context.Context, req *connect.Request[pb.RestoreStockRequest]) (*connect.Response[pb.StockOperationResponse], error) {
 	m := req.Msg
 	if invalid := checkStockRequest(m.GetStockTxId(), m.GetItems()); invalid != nil {
@@ -195,8 +177,6 @@ func listPrice(s catalog.SkuSnapshot) int64 {
 	return s.Price
 }
 
-// GetProductSimple 讀一個 SKU 的簡化資訊（cart 加入購物車用）。sku_id 空、不是 UUID 或全零回 code=400，SKU 不存在回 404；已下架與已刪除的 SKU 照回，is_active 為假。
-// max_limit 是目前庫存。
 func (s *Server) GetProductSimple(ctx context.Context, req *connect.Request[pb.GetProductSimpleRequest]) (*connect.Response[pb.GetProductSimpleResponse], error) {
 	reply := func(code int32, msg string, data *pb.ProductSimpleInfo) (*connect.Response[pb.GetProductSimpleResponse], error) {
 		return connect.NewResponse(&pb.GetProductSimpleResponse{Code: code, Message: msg, Data: data}), nil
@@ -234,7 +214,6 @@ func parseIDs(raw []string) []uuid.UUID {
 	return out
 }
 
-// BatchGetSkuCartInfo 批次讀 SKU 的即時資訊（購物車列表用，最多 200 個）：回應的 map 以 sku_id 為鍵，查無的 SKU 缺席（呼叫端走 LOOKUP_FAILED）；已刪除與已下架的照回，is_active 為假。
 func (s *Server) BatchGetSkuCartInfo(ctx context.Context, req *connect.Request[pb.BatchGetSkuCartInfoRequest]) (*connect.Response[pb.BatchGetSkuCartInfoResponse], error) {
 	raw := req.Msg.GetSkuIds()
 	if len(raw) > maxCartSkus {
@@ -258,8 +237,6 @@ func (s *Server) BatchGetSkuCartInfo(ctx context.Context, req *connect.Request[p
 	return connect.NewResponse(out), nil
 }
 
-// BatchGetProductForCheckout 批次讀結帳用的 SKU 與商品資訊（最多 100 個），接受已下架與已刪除的（is_active 為假），查無的 SKU 缺席。
-// 配送方式、重量與尺寸不在 catalog（D10），不填。
 func (s *Server) BatchGetProductForCheckout(ctx context.Context, req *connect.Request[pb.BatchGetProductForCheckoutRequest]) (*connect.Response[pb.BatchGetProductForCheckoutResponse], error) {
 	raw := req.Msg.GetSkuIds()
 	if len(raw) > maxCheckoutSkus {

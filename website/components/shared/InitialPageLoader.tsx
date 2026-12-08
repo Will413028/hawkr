@@ -24,17 +24,8 @@ import {
 	STALE_CHUNK_RELOAD_PENDING_CLASS,
 } from "@/lib/loading/stale-chunk-reload";
 
-/**
- * 非公開快路徑的最短顯示時間；公開訪客內容就緒後不追加固定等待。
- *
- * ⚠️ 匯出是為了讓測試從這裡推導預算，而不是各自寫死一個數字。
- * `tests/initial-loader-reliability.spec.ts` 曾用 500ms 當「loader 必須放開
- * 指標輸入」的上限 —— 那**低於本檔宣告的 700ms 最小值**，所以它只有在暖導航
- * （hide() 執行時 elapsed 已超過 MIN_SHOWN_MS）才碰巧會過。實測 8 次硬導航的
- * 釋放時間落在 4ms～568ms，兩次超出那個預算，而元件的行為完全正確。
- */
 export const MIN_SHOWN_MS = 700;
-/** splash 淡出時間；釋放的總上限是 MIN_SHOWN_MS + FADE_MS。 */
+
 export const FADE_MS = 360;
 
 export default function InitialPageLoader() {

@@ -18,46 +18,36 @@ interface ConversationSidebarProps {
 	error?: string | null;
 	activeTargetId?: string;
 	threadHrefBase: string;
-	/** Account inbox peers are sellers; seller-center inbox peers are buyers. */
+
 	peerKind: "seller" | "buyer";
 	title?: string;
 	subtitle?: string;
 	onRefresh?: () => void;
-	/** True when the parent has set `data-sidebar-collapsed="true"` on
-	 * the chat-shell; the sidebar then renders an icon-rail layout. */
+
 	collapsed?: boolean;
-	/** Toggle handler — wired to the collapse / expand button in the
-	 * header. Omit to hide the button entirely (legacy callers / mobile
-	 * fallback). */
+
 	onToggleCollapsed?: () => void;
-	/** Presence enables the product-owned Agent tab; `active` seeds its route state. */
+
 	assistantEntry?: {
 		active?: boolean;
 	};
-	/** true＝目前正在看某則 Hawkr Agent 對話（含 URL 已被 replaceState 改成
-	 * 對話 id 的情形）。決定分頁的預設落點，見 `routeSection`。 */
+
 	onAssistantRoute?: boolean;
-	/** Hawkr Agent 對話列（B-244）。每個對話一列，依 updatedAt 新→舊由
-	 * 呼叫端排好。空陣列＝不渲染區段（後端列表端點未上線時的降級）。 */
+
 	agentConversations?: AgentConversationRow[];
-	/** agent 列表載入中。沒有這個旗標時，冷啟動會先渲染「還沒有 Agent 對話」，
-	 * 等於對一個有 12 筆對話的買家宣稱他的東西不見了。 */
+
 	agentLoading?: boolean;
-	/** false＝列表端點未上線或降級。此時不能顯示「你沒有對話」——那是謊言，
-	 * 要顯示服務暫時無法載入並給重試。 */
+
 	agentAvailable?: boolean;
-	/** 後端還有更多 agent 對話沒載入。用來讓「找不到」的文案誠實。 */
+
 	agentHasMore?: boolean;
-	/** 有值時「Hawkr Agent」分頁的列表頂端多一列常駐的「開新對話」。 */
+
 	onNewAgentChat?: () => void;
-	/** 有值時「⋯」選單裡有「重新命名」，選了之後由該列就地編輯。
-	 * 回傳 false＝儲存失敗（呼叫端已 toast），列回到唯讀態。 */
+
 	onAgentRowRename?: (id: string, title: string) => Promise<boolean>;
-	/** 滑過／聚焦某一列時預抓該對話（冷快取切換會閃骨架，見
-	 * useAgentConversations.prefetch 的說明）。 */
+
 	onAgentRowPrefetch?: (row: AgentConversationRow) => void;
-	/** hover 時直接露出的刪除鈕。刪除是樂觀＋6 秒「復原」toast（逾時才真的
-	 * 送出軟刪），所以不再多一層確認 modal——多一步只會擋住可回復的動作。 */
+
 	onAgentRowDelete?: (row: AgentConversationRow) => void;
 }
 
@@ -66,20 +56,11 @@ export interface AgentConversationRow {
 	href: string;
 	title: string;
 	preview: string;
-	/** epoch ms；沿用人類對話列的相對時間格式。 */
+
 	updatedAt: number;
 	active?: boolean;
 }
 
-/**
- * 側欄只有一列分頁。有 agent 對話時它是「賣家／Hawkr Agent」兩段——agent
- * 列以前是釘在人類列表上方的不可壓縮區塊（`flex-shrink: 0` 且沒有高度
- * 上限），對話一多就把人類列表擠到 0px，而且 agent 區在捲動容器外面，
- * 捲也捲不到賣家訊息。分頁讓兩邊各自佔滿整個可捲區域。
- *
- * 沒有 agent 對話時（賣家中心收件匣）維持原本的「全部／未讀」，不為了
- * 一個永遠只有一段的清單長出一個只有單一分頁的 tablist。
- */
 type FilterKey = "all" | "unread";
 type SectionKey = "human" | "agent";
 
@@ -99,13 +80,6 @@ function formatTime(ts: number): string {
 	return formatTaipeiShortDate(ms);
 }
 
-/**
- * Outlined chevron used for the collapse / expand toggle. Points the
- * direction the click will move the sidebar's outer edge — left when
- * expanded (collapsing leftward), right when collapsed (expanding
- * rightward). Matches the stroke vocabulary of the navbar / megamenu
- * icons elsewhere in the app.
- */
 function CollapseIcon({ collapsed }: { collapsed: boolean }) {
 	return (
 		<AppIcon
@@ -120,21 +94,10 @@ function CollapseIcon({ collapsed }: { collapsed: boolean }) {
 	);
 }
 
-/** 標題規則與後端契約一致：trim 後 1–40 runes、禁換行（超出後端回
- * `CONVERSATION_TITLE_INVALID`）。 */
 const MAX_TITLE_RUNES = 40;
 
-/** Must stay identical to the icon-rail media query in messages.css. */
 const ICON_RAIL_MEDIA_QUERY = "(min-width: 960px) and (max-width: 1199px)";
 
-/**
- * Whether CSS can actually render the 72px icon rail.
- *
- * Start false on both the server and the first client render so hydration stays
- * stable. The persisted `collapsed` preference intentionally survives every
- * viewport, but row-level content should only mount inside the one band
- * where CSS exposes them.
- */
 function useIconRailViewport(): boolean {
 	const [matches, setMatches] = React.useState(false);
 
@@ -150,13 +113,6 @@ function useIconRailViewport(): boolean {
 	return matches;
 }
 
-/**
- * 就地改名的輸入框。取代原本從右側滑出的 Drawer——改個名字不值得一整面
- * 板，而且選單彈出後緊接著滑出面板是兩段動畫疊在一起。
- *
- * Enter 儲存、Esc 取消、失焦儲存（ChatGPT 同款）。空白或超長就當取消，
- * 不擋在編輯態不放人——這是低風險欄位，不需要錯誤訊息卡住流程。
- */
 function RenameField({
 	initial,
 	onSubmit,
@@ -217,11 +173,6 @@ function RenameField({
 	);
 }
 
-/**
- * Cold-load placeholder that keeps the conversation-list geometry stable.
- * The shapes are decorative; one concise status announcement is enough for
- * assistive technology while the panel exposes `aria-busy`.
- */
 function ConversationListLoading() {
 	return (
 		<div className="chat-sidebar__loading" role="status" aria-live="polite">
@@ -268,10 +219,10 @@ export default function ConversationSidebar({
 }: ConversationSidebarProps) {
 	const [query, setQuery] = React.useState("");
 	const iconRailViewport = useIconRailViewport();
-	/** 正在就地改名的那一列。同時只允許一列在編輯態。 */
+
 	const [renamingId, setRenamingId] = React.useState<string | null>(null);
 	const [filter, setFilter] = React.useState<FilterKey>("all");
-	/** null＝還沒手動切過分頁，跟著當前對話走（見下方 `section`）。 */
+
 	const [sectionChoice, setSectionChoice] = React.useState<SectionKey | null>(
 		null,
 	);

@@ -46,7 +46,6 @@ func ids(p CasePage) []uuid.UUID {
 
 func sameIDs(got []uuid.UUID, want ...uuid.UUID) bool { return slices.Equal(got, want) }
 
-// 沒有篩選列出全部，開案時間新的在前；狀態與對象種類各自篩選，也可以組合。
 func TestCasesFilterByStateAndTargetKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -83,7 +82,6 @@ func TestCasesFilterByStateAndTargetKind(t *testing.T) {
 	}
 }
 
-// 跨頁不重不漏：一頁一筆走完，順序與一次讀全部相同；最後一頁沒有下一頁的游標。
 func TestCasesKeysetPagingHasNoDuplicatesOrGaps(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -110,7 +108,6 @@ func TestCasesKeysetPagingHasNoDuplicatesOrGaps(t *testing.T) {
 	}
 }
 
-// 開案時間相同時依案件 ID 由大到小，翻頁仍然不重不漏。
 func TestCasesWithTheSameOpenTimePageByID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -157,7 +154,6 @@ func TestCasesRejectsInvalidFilterAndPageSize(t *testing.T) {
 	}
 }
 
-// 決定與後台動作紀錄在同一個 transaction：成功寫一筆（動作是 Procedure、對象是案件），失敗（版本衝突）不留紀錄。
 func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -182,7 +178,6 @@ func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	}
 }
 
-// 列案件三種狀態各有索引可用：進行中走 partial cases_open_by_time，不分狀態與已結案走全表 cases_by_time。
 func TestCaseListingHasAnIndexPerStateQuery(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

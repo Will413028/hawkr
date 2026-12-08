@@ -129,8 +129,6 @@ func (f *fixture) newScheduler(t *testing.T, tag string) scheduler {
 	return scheduler{storeID: storeID, admin: admin, session: f.start(t, startInput(admin, storeID, "ik-"+tag, model.CapabilityPostsPublish))}
 }
 
-// 已結束的 session 發起的排程，授權還在就照發，並留下恰好一列 SUCCEEDED 的稽核（origin SCHEDULED、POST_PUBLISH、posts.publish）；
-// job 重跑與事件重送都不寫第二列；操作理由繼承建立排程那一列。
 func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -213,7 +211,6 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	}
 }
 
-// 授權被直接改資料而沒有經過任何觸發點（觸發點之後新增的路徑、手動 SQL）：到點的重驗取消排程（AUTHORITY_LOST），不發布、不寫稽核、job 不重試。
 func TestAuthorityLostByDirectDataChangeCancelsAtRun(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -255,7 +252,6 @@ func TestAuthorityLostByDirectDataChangeCancelsAtRun(t *testing.T) {
 	}
 }
 
-// 授權另一家店的 session 不能發布這家店的排程（排程的店家要等於 session 的店家）。
 func TestScheduleOfAnotherStoreThanTheSessionIsDenied(t *testing.T) {
 	f := build(t, true)
 	sc := f.newScheduler(t, "ops")
@@ -268,7 +264,6 @@ func TestScheduleOfAnotherStoreThanTheSessionIsDenied(t *testing.T) {
 	}
 }
 
-// 四個觸發點各自在同一個 transaction 內取消排程，包含已經結束（到期）的 session 發起的；別的管理員、店家的排程不受影響。
 func TestTriggersCancelSchedulesIncludingEndedSessions(t *testing.T) {
 	triggers := []struct {
 		name string
@@ -319,7 +314,6 @@ func TestTriggersCancelSchedulesIncludingEndedSessions(t *testing.T) {
 	}
 }
 
-// 治理撤銷只取消被撤銷的那個 session 的排程。
 func TestRevokingOneSessionCancelsOnlyItsSchedules(t *testing.T) {
 	f := build(t, true)
 	governor := f.delegationAdmin(t, "governor@hawkr.example", true)
@@ -334,7 +328,6 @@ func TestRevokingOneSessionCancelsOnlyItsSchedules(t *testing.T) {
 	f.wantSchedule(t, sb.ID, "PENDING", "")
 }
 
-// 登出是結束不是撤銷：憑證立刻失效，但排程不取消，授權還在就照發並留稽核。
 func TestSignOutEndsTheSessionAndTheScheduleStillPublishes(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -359,8 +352,6 @@ func TestSignOutEndsTheSessionAndTheScheduleStillPublishes(t *testing.T) {
 	}
 }
 
-// 撤回店家授權（取消排程後才鎖授權列）與到點的 job（先鎖貼文列再重驗）同時進行：不死結，結果一致（發布或 AUTHORITY_LOST）。
-// 撤銷管理員角色（identity 的角色列 → 取消排程）與 job 同理。
 func TestRevokeAndScheduledJobDoNotDeadlock(t *testing.T) {
 	revokers := []struct {
 		name   string
@@ -411,7 +402,6 @@ func TestRevokeAndScheduledJobDoNotDeadlock(t *testing.T) {
 	}
 }
 
-// 取消排程不依 session 的年齡截斷：逾期還是 PENDING 的排程（job 沒跑），即使它的 session 早在最長排程距離加代行有效期之前發出，觸發當下仍被取消。
 func TestCancelOnTriggerCoversAnOverduePendingScheduleOfAnOldSession(t *testing.T) {
 	f := build(t, true)
 	governor := f.delegationAdmin(t, "governor@hawkr.example", true)
@@ -425,7 +415,6 @@ func TestCancelOnTriggerCoversAnOverduePendingScheduleOfAnOldSession(t *testing.
 	f.wantSchedule(t, farthest.ID, "CANCELED", "AUTHORITY_LOST")
 }
 
-// 排程發布的稽核繼承建立排程那一列的 notify_seller：為真才寫 notified_at 並發完成事件，為假都不做。
 func TestScheduledPublishAuditInheritsNotifySeller(t *testing.T) {
 	for _, notify := range []bool{true, false} {
 		t.Run(fmt.Sprint(notify), func(t *testing.T) {

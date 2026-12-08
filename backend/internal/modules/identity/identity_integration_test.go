@@ -480,7 +480,6 @@ func TestListAccounts(t *testing.T) {
 	wantKind(t, err, apperr.KindInvalidInput)
 }
 
-// email 篩選是完全相符（不分大小寫、去前後空白），不是包含：a_1@example.com 不會被 a_1@example.co 或 "a_1" 命中。
 func TestListAccountsByExactEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -520,7 +519,6 @@ func TestListAccountsByExactEmail(t *testing.T) {
 	}
 }
 
-// 帳號 ID 完全相符也找得到（舊的後台搜尋就支援）。email 不含這串數字，命中只可能來自 ID。
 func TestListAccountsByID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -538,7 +536,6 @@ func TestListAccountsByID(t *testing.T) {
 	}
 }
 
-// 本機開發的 dev 登入：顧客是資料庫裡的 dev session（建帳、建 session），後台是 DevAuth 簽的 JWT。
 func TestDevAuth(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -583,8 +580,6 @@ func TestDevAuth(t *testing.T) {
 	}
 }
 
-// 生命週期 ACTIVE → PENDING_DELETION → DELETED：等待刪除的帳號仍可登入、可移除角色，但不能再授予角色；刪除時清掉
-// 等待的狀態（accounts_deletion_pending_check）。
 func TestDeletionPendingRefusesGrantRole(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

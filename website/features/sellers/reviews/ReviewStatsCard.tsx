@@ -16,7 +16,6 @@ export function computeRatingPercents(stats: SellerReviewStats): number[] {
 	return counts.map((c) => Math.round((c / total) * 100));
 }
 
-/** 店家評分摘要卡（平均、星數分佈）。公開店面與賣家預覽共用。 */
 export default function ReviewStatsCard({
 	stats,
 }: {

@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// MustGetEnv returns the environment variable value or panics if not set.
-// Use this for required configuration values.
 func MustGetEnv(key string) string {
 	val := os.Getenv(key)
 	if val == "" {
@@ -17,7 +15,6 @@ func MustGetEnv(key string) string {
 	return val
 }
 
-// GetEnvOrDefault returns the environment variable value or the default if not set.
 func GetEnvOrDefault(key, defaultVal string) string {
 	if val := os.Getenv(key); val != "" {
 		return val
@@ -25,7 +22,6 @@ func GetEnvOrDefault(key, defaultVal string) string {
 	return defaultVal
 }
 
-// MustGetEnvAsInt returns the environment variable as int or panics.
 func MustGetEnvAsInt(key string) int {
 	val := MustGetEnv(key)
 	i, err := strconv.Atoi(val)
@@ -35,7 +31,6 @@ func MustGetEnvAsInt(key string) int {
 	return i
 }
 
-// GetEnvAsIntOrDefault returns the environment variable as int or the default.
 func GetEnvAsIntOrDefault(key string, defaultVal int) int {
 	val := os.Getenv(key)
 	if val == "" {
@@ -48,7 +43,6 @@ func GetEnvAsIntOrDefault(key string, defaultVal int) int {
 	return i
 }
 
-// GetEnvAsDurationOrDefault returns the environment variable as duration or the default.
 func GetEnvAsDurationOrDefault(key string, defaultVal time.Duration) time.Duration {
 	val := os.Getenv(key)
 	if val == "" {
@@ -61,7 +55,6 @@ func GetEnvAsDurationOrDefault(key string, defaultVal time.Duration) time.Durati
 	return d
 }
 
-// GetEnvAsBoolOrDefault returns the environment variable as bool or the default.
 func GetEnvAsBoolOrDefault(key string, defaultVal bool) bool {
 	val := os.Getenv(key)
 	if val == "" {
@@ -78,7 +71,6 @@ type envCollector struct {
 	missing []string
 }
 
-// Require returns the env var value and tracks if it's missing.
 func (c *envCollector) Require(key string) string {
 	val := os.Getenv(key)
 	if val == "" {
@@ -87,7 +79,6 @@ func (c *envCollector) Require(key string) string {
 	return val
 }
 
-// Validate returns an error if any required variables are missing.
 func (c *envCollector) Validate() error {
 	if len(c.missing) > 0 {
 		return fmt.Errorf("missing required environment variables: %v", c.missing)
@@ -95,14 +86,10 @@ func (c *envCollector) Validate() error {
 	return nil
 }
 
-// NewEnvCollector creates a new environment variable collector for batch validation.
 func NewEnvCollector() *envCollector {
 	return &envCollector{}
 }
 
-// IsProduction checks if the current environment is production.
-// Checks ENV environment variable.
-// Production values: "production", "prod", "prd"
 func IsProduction() bool {
 	env := GetEnvOrDefault("ENV", "development")
 	switch env {
@@ -113,7 +100,6 @@ func IsProduction() bool {
 	}
 }
 
-// IsDevelopment checks if the current environment is development.
 func IsDevelopment() bool {
 	env := GetEnvOrDefault("ENV", "development")
 	return env == "development" || env == "dev"

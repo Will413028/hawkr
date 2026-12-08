@@ -19,14 +19,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
-// DelegatedMethod 是一個 Delegated RPC 宣告的代行資料：需要的能力，以及稽核列的動作與資源種類（被拒絕的讀取用 *_READ 動作）。宣告表在資源模組的 httpapi 套件。
 type DelegatedMethod struct {
 	Capability Capability
 	Action     AuditAction
 	Resource   AuditResourceType
 }
 
-// DelegatedCaller 是 interceptor 為這個請求驗證過的代行：session、被呼叫的方法宣告，與寫進稽核列的請求資料。
 type DelegatedCaller struct {
 	Session       DelegationSession
 	Method        DelegatedMethod
@@ -34,31 +32,26 @@ type DelegatedCaller struct {
 	UserAgent     string
 }
 
-// DelegatedOperation 是每個代行寫入共同的稽核資料。
 type DelegatedOperation struct {
-	// RequestID 是 request_id（AIP-155），同一個 session 內去重。
 	RequestID uuid.UUID
-	// Reason 是操作原因，去除首尾空白後 1–100 字，不得含控制字元。
+
 	Reason       string
 	NotifySeller bool
 }
 
-// DelegatedWrite 描述一次代行寫入的稽核內容。
 type DelegatedWrite struct {
 	Op DelegatedOperation
-	// ResourceID 是資源自己的 ID；建立類在寫入前沒有，留空，寫入的事件到了由訂閱者補上。
+
 	ResourceID string
-	// ResourceName 寫入失敗或重送前就要記的名稱（建立類的預覽）；寫入成功後以事件為準。
+
 	ResourceName string
-	// Version 是請求帶的資源版本（寫入前的版本）。
+
 	Version *int64
-	// PayloadHash 綁定 request_id 與請求內容（DelegatedPayloadHash）：同一把 request_id、不同內容不是重送。
+
 	PayloadHash string
 }
 
-// DelegatedWriteResult 是 DelegatedWrite 的結果。Replayed 為真時 do 沒有被呼叫，ResourceID 是第一次寫入的資源，呼叫方據它讀回資源目前的樣子。
 type DelegatedWriteResult struct {
-	// Store 是代行店家（交給 do 的同一份）。
 	Store      seller.Store
 	AuditLogID uuid.UUID
 	ResourceID string
@@ -66,7 +59,6 @@ type DelegatedWriteResult struct {
 	Replayed   bool
 }
 
-// DelegatedPayloadHash 是請求內容的雜湊：parts 依序編成 JSON，動作與所有影響結果的欄位都要放進去。
 func DelegatedPayloadHash(parts ...any) string {
 	raw, _ := json.Marshal(parts)
 	sum := sha256.Sum256(raw)
@@ -88,7 +80,6 @@ func (m *Module) operableStore(ctx context.Context, storeID int64) (seller.Store
 	return st, nil
 }
 
-// AuthorizeDelegated 是傳輸層在處理請求之前的授權：session 此刻還能用並帶有方法宣告的能力。被拒絕時另開 transaction 寫一列 FAILED 的稽核（讀取也寫），再回拒絕。
 func (m *Module) AuthorizeDelegated(ctx context.Context, c DelegatedCaller) error {
 	err := model.CheckSession(c.Session, c.Method.Capability)
 	if err != nil {
@@ -97,8 +88,6 @@ func (m *Module) AuthorizeDelegated(ctx context.Context, c DelegatedCaller) erro
 	return err
 }
 
-// DelegatedRead 在代行店家上執行讀取 read：這裡自己檢查 session 此刻還能用並帶有能力（公開 API 的縱深防禦，interceptor 的 AuthorizeDelegated 是第一道），
-// 再讀店家此刻的狀態（不可代行拒絕、不撤銷），任何拒絕都寫 FAILED 的稽核。讀取成功不稽核；read 自己的失敗（找不到等）原樣回傳、不稽核。
 func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, read func(ctx context.Context, st seller.Store) error) error {
 	err := model.CheckSession(c.Session, c.Method.Capability)
 	var st seller.Store
@@ -112,11 +101,6 @@ func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, read func
 	return read(ctx, st)
 }
 
-// DelegatedWrite 在代行店家上執行一次寫入 do（A7-D26）：不開 transaction。先查重送，再檢查 session 此刻還能用並帶有能力（公開 API 的縱深防禦：資源模組的業務驗證不得先於授權），再讀店家此刻可不可代行，然後把代行者（platform/delegatedactor，明確的參數、不經 ctx）交給 do；
-// 資源模組在自己的 transaction 內為寫入發帶代行者的事件，delegation 的訂閱者（OnPostCreated 等，依事件種類決定稽核動作）同 transaction 檢查 session 與能力、再次確認店家可代行、寫一列 SUCCEEDED
-// （request_id 對到 (session_id, idempotency_key)）。do 失敗時資源模組的 transaction rollback，稽核列跟著消失，所以「有 SUCCEEDED」等於「寫入成功」。
-//
-// do 不得假設自己在 transaction 內：外部 provider 的呼叫與 transaction 由資源模組自己安排（單體規則 3、5）。
 func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
 	if w.PayloadHash == "" {
 		err := model.Deny(model.DenialInvalidCommand, "請求內容雜湊為必填")
@@ -239,8 +223,6 @@ type WriteAudit struct {
 
 type PostWriteAudit = WriteAudit
 
-// PostWriteFor 回傳 social 貼文寫入事件 e（值，不是指標）對應的能力與動作，不是代行會寫入的事件回 false。這是代行寫入宣告的唯一來源：
-// 訂閱者寫稽核列用它，httpapi 的 DelegatedDeclaration 也由它衍生每個寫入方法的能力與動作，兩邊不會各寫一份而不一致。
 func PostWriteFor(e any) (PostWriteAudit, bool) {
 	var w postWrite
 	switch e.(type) {
@@ -260,8 +242,6 @@ func PostWriteFor(e any) (PostWriteAudit, bool) {
 	return PostWriteAudit{Capability: w.capability, Action: w.action}, true
 }
 
-// OnPostCreated、OnPostUpdated、OnPostUnpublished、OnPostScheduled、OnPostPublishRepeated、OnPostUnpublishRepeated 訂閱 social 的同名事件（組裝點以 events.SubscribeNamed 與 delegatedactor.AuditHandler 訂閱）：
-// 事件帶代行者時，代行寫入在 social 的 transaction 內，依事件種類決定稽核動作，再寫一列 SUCCEEDED；沒有代行者（店主自己的寫入）略過。
 func (m *Module) OnPostCreated(ctx context.Context, e social.PostCreated) error {
 	return m.recordPostWrite(ctx, postCreateWrite, e.PostWritten)
 }

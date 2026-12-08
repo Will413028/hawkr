@@ -26,7 +26,6 @@ func wantWire(t *testing.T, label string, got *commonpb.Deadline, want *model.De
 	}
 }
 
-// 每個 *_deadline 在義務還在時有值（開始與期限互不相同，對調會被抓到），義務結束後（模組沒有給）沒有。
 func TestEveryDeadlineFieldIsEmittedOnlyWhileTheObligationExists(t *testing.T) {
 	start := governanceNow
 	dl := func(startOffset, dueOffset time.Duration) *model.Deadline {

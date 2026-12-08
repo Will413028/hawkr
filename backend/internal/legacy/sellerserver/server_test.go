@@ -62,7 +62,6 @@ func TestLocationDerivesFromTheTownCode(t *testing.T) {
 	}
 }
 
-// 兩個能力欄位的真值：上架閘（can_manage_products）只看店家的營運狀態與停權，結帳閘（can_accept_orders）看可公開曝光。
 func TestSellerMetaTruthTable(t *testing.T) {
 	active := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 2600000001, AccountID: 3, LogoKey: text("logo")}
 	active.StoreName = "範例小農"
@@ -130,8 +129,6 @@ func TestSellerInfoRoundsTheRatingAndFillsTheLocation(t *testing.T) {
 	}
 }
 
-// 舊契約的 22 縣市：ISO 代碼與正規名稱照舊 pkg/twaddr 的表（逐筆列出，不由程式推導）；縣市代碼必須是 platform/twaddr 現行的縣市而且
-// 名稱相同（臺視為台）；順序是固定的顯示順序。
 func TestCitiesMatchTheLegacyTableAndTheCountyCodes(t *testing.T) {
 	legacy := []struct{ name, iso string }{
 		{"基隆市", "TW-KEE"}, {"台北市", "TW-TPE"}, {"新北市", "TW-NWT"}, {"桃園市", "TW-TAO"}, {"新竹市", "TW-HSZ"}, {"新竹縣", "TW-HSQ"},

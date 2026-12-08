@@ -1,18 +1,3 @@
-/**
- * 聊天的即時事件流（`StreamEvents`／`StreamStoreEvents`，server streaming）的 client。
- *
- * 串流的生命週期（見 chat.proto）：
- * - 第一個 frame 是 `Ready`（總未讀、心跳間隔、最長壽命）；之後是訊息、未讀、對方已讀、`Resync`，閒置時 `Heartbeat`。
- * - 超過心跳間隔的兩倍沒收到任何 frame，就當連線已斷：中止並重連。
- * - 活到 `max_lifetime` 後正常結束（沒有錯誤）：立刻以每個對話最後的 seq 重連，不算失敗。
- * - `unavailable`（與網路錯誤）：full-jitter backoff 重連，連續失敗 `MAX_ATTEMPTS` 次後停下，等 focus／online／
- *   visibility 的 `resume()`。
- * - `unauthenticated`、`not_found`、`resource_exhausted`、`failed_precondition`（含 STORE_CLOSED）、
- *   `permission_denied`：不重連（登入失效由 transport 發 AUTH_EXPIRED_EVENT）。
- * - `invalid_argument` 照一般失敗 backoff 重連，不當終止：cursors 超過伺服器上限會回這個 code，
- *   終止會讓聊天永遠斷線；cursors 本身也限在最近 `MAX_CURSORS` 個對話。
- */
-
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ChatEvent } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
@@ -27,13 +12,12 @@ export type ChatStreamEvent =
 	| { type: "peerRead"; conversationId: string; peerReadSeq: number }
 	| { type: "resync"; conversationId?: string };
 
-/** 重連前的最多連續失敗次數，超過後等 `resume()`。 */
 export const MAX_ATTEMPTS = 5;
-/** backoff 的上限（毫秒）：1、2、4、8、16 秒，full jitter。 */
+
 export const BACKOFF_CAP_MS = 16_000;
-/** 收到 `Ready` 之前，等第一個 frame 的上限。 */
+
 export const READY_TIMEOUT_MS = 30_000;
-/** `cursors` 的對話數上限（chat.proto）：超過的伺服器回 invalid_argument。只送最近有動靜的這麼多個。 */
+
 export const MAX_CURSORS = 50;
 
 export type OpenStream = (
@@ -43,7 +27,7 @@ export type OpenStream = (
 
 export interface StreamDeps {
 	open: OpenStream;
-	/** [0, 1)；測試注入。 */
+
 	random?: () => number;
 	setTimer?: (fn: () => void, ms: number) => unknown;
 	clearTimer?: (t: unknown) => void;
@@ -53,7 +37,6 @@ function durationMs(d: Duration | undefined): number {
 	return d ? Number(d.seconds) * 1000 + Math.floor(d.nanos / 1_000_000) : 0;
 }
 
-/** 這些 code 結束串流且不重連。 */
 function isTerminal(code: Code): boolean {
 	return (
 		code === Code.Unauthenticated ||
@@ -76,7 +59,7 @@ export class ChatEventStream {
 	private readonly random: () => number;
 	private readonly setTimer: (fn: () => void, ms: number) => unknown;
 	private readonly clearTimer: (t: unknown) => void;
-	/** 最後一次結束的原因，給測試與除錯。 */
+
 	lastEnd: "normal" | "timeout" | "error" | "terminal" | null = null;
 
 	constructor(private readonly deps: StreamDeps) {
@@ -101,7 +84,6 @@ export class ChatEventStream {
 		return () => this.stateListeners.delete(fn);
 	}
 
-	/** 記下一個對話手上最後的 seq（只前進）；重連時當 cursors 送。 */
 	noteSeq(conversationId: string, seq: number): void {
 		if (seq > (this.cursors.get(conversationId) ?? 0)) {
 			this.cursors.delete(conversationId);
@@ -130,7 +112,6 @@ export class ChatEventStream {
 		this.setState("disconnected");
 	}
 
-	/** focus／online／visibility：停在「等待」的串流立刻再試。 */
 	resume(): void {
 		this.wake?.();
 	}
@@ -284,7 +265,6 @@ export class ChatEventStream {
 	}
 }
 
-/** 正式環境的串流來源：買家方與店家方是兩支 RPC。 */
 export function openStreamFor(side: ChatSide): OpenStream {
 	return async function* (cursors, signal) {
 		const client = chatStreamClient();
@@ -306,10 +286,6 @@ interface Shared {
 
 const shared = new Map<ChatSide, Shared>();
 
-/**
- * 取得某一方的共用串流（引用計數）：全站只開一條，未讀徽章、對話列表、聊天室與通知共用；
- * 最後一個使用者釋放時關閉。
- */
 export function acquireChatStream(side: ChatSide): {
 	stream: ChatEventStream;
 	release: () => void;

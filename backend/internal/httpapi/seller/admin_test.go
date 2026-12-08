@@ -62,7 +62,6 @@ func TestAdminMethodsRejectMalformedIDs(t *testing.T) {
 	}
 }
 
-// 篩選條件換了就不能沿用上一頁的 token（API 設計規範（Connect）§六）。
 func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 	cursor := &model.StoreCursor{CreatedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), StoreID: 5}
 	m := &fakeAdminModule{listPage: model.StorePage{Items: []model.StoreListItem{{Store: currentStore()}}, Next: cursor}}

@@ -140,7 +140,6 @@ func (f *fakeReads) GetForumThread(_ context.Context, _ social.Caller, storeID i
 	return f.thread, f.threadErr
 }
 
-// ListForumReplies 與模組一樣先驗證父留言屬於 storeID：不存在或屬於別家店是 NotFound，不論頁面內容。
 func (f *fakeReads) ListForumReplies(_ context.Context, _ social.Caller, storeID int64, parentID uuid.UUID, _ *social.CommentCursor, _ int32) (social.ForumPage, error) {
 	f.repliesTo, f.repliesStore = parentID, storeID
 	if owner, ok := f.forumParents[parentID]; f.forumParents != nil && (!ok || owner != storeID) {
@@ -170,7 +169,6 @@ func (f *fakeReads) ListComments(context.Context, social.Caller, uuid.UUID, *soc
 	return f.commentPage(f.comments), f.postErr
 }
 
-// ListReplies 與模組一樣先驗證父留言屬於 postID：不存在或屬於別篇是 NotFound，不論頁面內容。
 func (f *fakeReads) ListReplies(_ context.Context, _ social.Caller, postID, parentID uuid.UUID, _ *social.CommentCursor, _ int32) (social.CommentPage, error) {
 	f.repliesPost = postID
 	if owner, ok := f.commentParents[parentID]; f.commentParents != nil && (!ok || owner != postID) {
@@ -295,7 +293,6 @@ func post(storeID int64) social.Post {
 	return social.Post{ID: uuid.New(), StoreID: storeID, Body: "hi", PublishedAt: &at, UpdatedAt: at, Stats: social.PostStats{Views: 3}}
 }
 
-// 讀取一律 NO_SIDE_EFFECTS（GET）；RecordPostView 是唯一的寫入，POST、不標 NO_SIDE_EFFECTS（規範第三節：讀取不得順便寫入）。
 func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
 	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialPublicService").Methods()
 	if methods.Len() == 0 {
@@ -322,7 +319,6 @@ func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
 	}
 }
 
-// SocialAppService 只有店主的五個讀取方法（含 ListPendingSchedules）與作者讀自己處分的兩個方法標 NO_SIDE_EFFECTS（GET）；其餘都是寫入，不得標。
 func TestOnlyOwnerReadsInSocialAppServiceAreNoSideEffects(t *testing.T) {
 	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
 	if methods.Len() != 25 {
@@ -839,7 +835,6 @@ func (f *fakeViews) RecordView(_ context.Context, c social.Caller, postID uuid.U
 	return true, f.err
 }
 
-// 瀏覽只由 RecordPostView 記：讀取貼文（GetPost）不計。
 func TestGetPostDoesNotRecordAViewButRecordPostViewDoes(t *testing.T) {
 	p := post(5)
 	views := &fakeViews{}

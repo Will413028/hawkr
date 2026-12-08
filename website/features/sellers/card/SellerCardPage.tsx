@@ -24,7 +24,7 @@ export interface SellerCardSeller {
 	prize?: string;
 	storeCode?: string | number;
 	storeId?: string | number;
-	/** `GetStore` 的統計；沒有設定表示讀不到或沒有評價。 */
+
 	followerCount?: number;
 	reviewCount?: number;
 	ratingAverage?: number;

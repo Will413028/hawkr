@@ -14,20 +14,18 @@ import { paymentAccountTask } from "@/lib/seller/onboarding-summary";
 import { paymentAccountCopy } from "@/lib/seller/payment-account";
 
 interface Props {
-	/** 申請（`useCertGate().application`）；沒有申請是 null。 */
 	application?: KYCApplication | null;
-	/** 平台審核已完成（`useCertGate().platformReviewCompleted`，開通摘要的答案）；省略視為還沒完成。 */
+
 	platformReviewCompleted?: boolean;
-	/** 收款帳戶（`useCertGate().paymentAccount`）；平台審核核准之前沒有。 */
+
 	paymentAccount?: PaymentAccount | null;
-	/** 開通摘要（`useCertGate().onboarding`）；收款帳戶的說明句讀它的收款帳戶任務。 */
+
 	onboarding?: GetMyOnboardingResponse | null;
-	/** Subject the seller is being blocked from doing — used to template
-	 * the default message ("通過後就能{subject}"). Default: "繼續". */
+
 	subject?: string;
-	/** Optional override when a page needs a more specific heading. */
+
 	title?: string;
-	/** Optional extra class for page-specific spacing hooks. */
+
 	className?: string;
 	detail?: string;
 }

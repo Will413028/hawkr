@@ -4,11 +4,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * Source contracts for the seller notification inbox and its compact phone
- * entry points. Pixel geometry remains covered by the browser pass.
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function source(relativePath: string): string {

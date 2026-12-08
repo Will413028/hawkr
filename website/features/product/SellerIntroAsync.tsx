@@ -2,17 +2,6 @@ import { unstable_rethrow } from "next/navigation";
 import { getCachedStoreOrThrow } from "@/lib/api/cached";
 import ProductSellerIntro from "./components/ProductSellerIntro";
 
-/**
- * Streamed seller card. The card's identity (avatar / name / location) renders
- * instantly from the product payload's embedded `seller` block (see the
- * <Suspense> fallback in ProductDetailPage); only the rating / review-count /
- * subscriber numbers need a store read, which gates this component. The read is
- * `GetStore` by the block's store_code; a block without a code has no storefront
- * link and its stats stay unset. A store the read reports absent (not public)
- * has no storefront either, so the embedded code is dropped and the card links
- * nowhere. Keeping the read here pulls that upstream round-trip off the page's
- * critical TTFB path.
- */
 function withoutStoreCode(productSeller: unknown): unknown {
 	if (!productSeller || typeof productSeller !== "object") return productSeller;
 	const { storeCode: _storeCode, ...rest } = productSeller as Record<

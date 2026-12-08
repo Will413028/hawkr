@@ -36,7 +36,6 @@ var rowCondIndex = regexp.MustCompile(`Index Cond: .*ROW\(`)
 
 var errPlanDone = errors.New("plan done")
 
-// 資料量夠大（planner 才會選索引），其中一部分貼文被下架。
 func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

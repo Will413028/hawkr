@@ -30,7 +30,6 @@ func TestSubscribeRejectsInterfaceEventTypes(t *testing.T) {
 	Subscribe(NewBus(), func(context.Context, error) error { return nil })
 }
 
-// 「指名的 handler 必須存在」的保證只在 PublishRequired 一處（A7-D27）：只有別的訂閱者不算（ErrNoSubscriber）；指名的 handler 在才往下走（這裡沒有 transaction，所以是 ErrNoTransaction）。
 func TestPublishRequiredFailsClosedWithoutTheNamedHandler(t *testing.T) {
 	b := NewBus()
 	ctx := context.Background()

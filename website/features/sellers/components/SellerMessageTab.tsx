@@ -25,27 +25,16 @@ import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { blockBuyerByForumEntry } from "@/lib/seller/block-buyer";
 
 interface SellerMessageTabProps {
-	/** store_id: the key of every forum RPC. */
 	sellerId: string;
-	/** The storefront URL segment (store_code), for the login return path. */
+
 	routeId: string;
 	initialData?: SellerForumListResult;
-	/** 單一討論串頁：伺服器端一併讀到的第一頁回覆（匿名讀取），掛載時由 viewer 讀取取代。 */
+
 	initialReplies?: SellerForumListResult;
-	/** 設了是單一討論串頁（標準寫法的小寫 UUID）：只列這一串（頂層項目與回覆），留言框是對這一串回覆。 */
+
 	threadId?: string;
 }
 
-/**
- * Seller forum / message-board tab.
- *
- * - Compose (login-gated), top-level list with cursor paging, empty / error states.
- * - Each top-level entry with replies offers "X 則回覆 ▼"; expanding reads its thread
- *   (`useForumReplies`, cursor paging). "回覆" puts the composer into reply mode.
- * - Own just-submitted entries whose server copy is not in the loaded pages show under
- *   the composer (top-level) or at the bottom of the thread (replies), without actions.
- * - Per-row edit / delete / block follow the server's `viewer_can_*` flags.
- */
 export default function SellerMessageTab({
 	sellerId,
 	routeId,
@@ -383,7 +372,6 @@ type RenderBody = (
 	},
 ) => React.ReactNode;
 
-/** 一則頂層留言與它的回覆串；回覆串展開時才讀，自己剛送出的回覆接在串的最後。 */
 function ForumEntryItem({
 	comment,
 	sellerId,
@@ -584,7 +572,6 @@ function formatTime(unixSeconds: number): string {
 	return formatTaipeiDate(date);
 }
 
-/** 一則發言的內文、就地編輯與操作列；編輯狀態在每一列自己身上，開著一列不影響其他列。 */
 function ForumEntryBody({
 	entry,
 	isReply,

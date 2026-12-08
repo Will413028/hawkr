@@ -1,4 +1,3 @@
-// Package snapshot 是 GetRuntimeSnapshot 的讀取模型（A9-D30）：把一個對話畫面需要的事實在同一份快照內讀齊。
 package snapshot
 
 import (
@@ -26,14 +25,11 @@ const (
 	roleAssistant = "ASSISTANT"
 )
 
-// Reader 讀對話的快照。
 type Reader struct {
 	DB     *db.DB
 	Ledger run.Ledger
 }
 
-// Get 回傳買家自己的對話的快照；不存在、已刪除或屬於別的買家回 NOT_FOUND（不洩漏存在）。
-// 呼叫端的 ctx 不可已在 transaction 內（InReadSnapshot）。
 func (r Reader) Get(ctx context.Context, buyerID int64, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
 	var out model.RuntimeSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {

@@ -131,7 +131,6 @@ func TestQuotaWritesLeaveOneAuditRowEach(t *testing.T) {
 	}
 }
 
-// 業務寫入在 commit 時失敗（延遲的約束觸發器），同一個 transaction 內的稽核列跟著消失：稽核與業務寫入同生同滅。
 func TestAuditRowRollsBackWithTheBusinessWrite(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()

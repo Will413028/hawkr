@@ -51,10 +51,6 @@ const (
 
 var externalInvoiceNoPattern = regexp.MustCompile(`^[A-Z]{2}[0-9]{8}$`)
 
-// 型別邊界錯誤（契約違規 ⇒ 呼叫端映成 InvalidArgument／400，不借業務碼）。
-//
-// 借一個近似的業務碼會讓前端把「你的字太長」顯示成別的意思；而沒有任何業務碼描述
-// 「此案件需先裁決折扣資金來源」以外的這些格式問題。
 var (
 	ErrJobReasonRequired           = errors.New("invoice: reason is required")
 	ErrJobReasonTooLong            = errors.New("invoice: reason exceeds 500 characters")
@@ -69,20 +65,9 @@ var (
 	ErrExternalTotalAmountInvalid  = errors.New("invoice: total_amount must be a non-negative integer")
 )
 
-// AdminJob 是 A05／A06 的寫入 usecase。
-//
-// 它與 Query 分開的理由同 Complaint／TaxProfile：只有它需要 TxManager 與 outbox。
-// 把寫入掛進 Query，「唯讀查詢面」那句話就變成假的。
-// UnlockEvidenceFinalizer 是 A4 取消證據的換發面（#3108）。
-//
-// 介面由消費端宣告：usecase 不 import client/media（那會形成
-// usecase → client → mq → usecase 的循環，見 client/di.go 的紅字）。
 type UnlockEvidenceFinalizer interface {
 	FinalizeUnlockEvidence(ctx context.Context, stagedToken string, operationID int64) (string, error)
-	// ReadUnlockEvidence 讀回證據檔（#3108 第 4 件）。
-	//
-	// 🔴 覆核者看得到檔案本身，雙人確認才不是儀式——J28 的註解逐字：
-	// 「沒有它，第二個人是在對一份看不見證據的請求按同意」。
+
 	ReadUnlockEvidence(ctx context.Context, objectKey string, operationID int64) ([]byte, string, string, error)
 }
 
@@ -104,7 +89,6 @@ type AdminJob struct {
 	log *zap.Logger
 }
 
-// NewAdminJob 組出 A05／A06 的寫入 usecase。
 func NewAdminJob(
 	tx database.TxManager,
 	ops domain.OperationRepository,
@@ -129,7 +113,6 @@ func NewAdminJob(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (u *AdminJob) WithClock(now func() time.Time) *AdminJob {
 	if now != nil {
 		u.now = now
@@ -137,10 +120,6 @@ func (u *AdminJob) WithClock(now func() time.Time) *AdminJob {
 	return u
 }
 
-// JobMutationResult 是三支端點共通的回應（proto InvoiceJobMutationData）。
-//
-// Blocked=true 只有端點 53 會設：那是 **HTTP 200 ＋ 9342 ＋ preserveData**，
-// 不是錯誤（§6.1.14）。前端一律讀 code 判斷是否被回絕，不看 status。
 type JobMutationResult struct {
 	JobID      int64
 	Status     string
@@ -153,33 +132,16 @@ type JobMutationResult struct {
 	NextStep            string
 }
 
-// RetryJobInput 是端點 52 的輸入。
 type RetryJobInput struct {
 	ActorAccountID  int64
 	JobID           int64
 	Reason          string
 	ExpectedVersion int64
 	IdempotencyKey  string
-	// FundingDecision 只在「document 為 AWAITING_MANUAL ＋ manual_reason_code =
-	// PLATFORM_FUNDED_DISCOUNT」時必填；其餘情況帶了也會被值域驗證，但沒有可套用的狀態。
+
 	FundingDecision string
 }
 
-// Retry 執行 ADM 的安全重試（端點 52）。
-//
-// 🔴 **可重試的來源狀態 ＝ 兩支 CAS 述詞的聯集**，逐字對應 §7.3.2 的三條 ADM 邊：
-//
-//	J18 FAILED_PERMANENT       → READY（AdminRetryAfterFix，attempt_count 不歸零）
-//	J19 FAILED_RETRY_EXHAUSTED → READY（AdminResetAttempts，attempt_count 歸零）
-//	J34 SELLER_ACTION_REQUIRED → READY（同上）
-//
-// WAITING_CONFIRMATION／FAILED_UNKNOWN 一律不可重試——那正是「結果不明」的定義，
-// 重送可能開出第二張發票（§6.1.14）。
-//
-// 🔴 **document 若停在 AWAITING_MANUAL，必須在同一交易內回 PENDING**。少了這一步，
-// operation 會被推成 READY 而 document 還在 AWAITING_MANUAL ⇒ worker 撈到它、
-// MarkIssuing 的 allowed-from（PENDING／ISSUE_FAILED）不成立 ⇒ rows=0 靜默失敗，
-// 那一筆從此卡在「READY 但永遠送不出去」而沒有任何告警。
 func (u *AdminJob) Retry(ctx context.Context, in RetryJobInput) (JobMutationResult, error) {
 	if err := requireAdminReason(in.Reason); err != nil {
 		return JobMutationResult{}, err
@@ -378,13 +340,6 @@ func needsFundingDecision(doc domain.Document) bool {
 	return NeedsFundingDecision(doc.Status, derefString(doc.ManualReasonCode))
 }
 
-// NeedsFundingDecision 是同一個述詞的字串版，給只拿得到那兩欄的讀取視圖用
-// （`domain.OperationView` 帶 DocumentStatus 與 DocumentManualReasonCode）。
-//
-// 🔴 **兩個入口一份定義**：寫入端（端點 52 重試前的閘門）與讀取端
-// （A05 的 needs_funding_decision 旗標）必須用同一個述詞。分成兩份的後果是
-// 清單說「不需要裁決」而重試時被擋，或反過來——兩者都沒有錯誤訊息，
-// 只是按鈕點了沒反應（#3031）。
 func NeedsFundingDecision(documentStatus, manualReasonCode string) bool {
 	return documentStatus == codemeta.InvoiceDocumentStatusAwaitingManual.Value &&
 		manualReasonCode == codemeta.InvoiceManualReasonPlatformFundedDiscount.Value
@@ -397,71 +352,27 @@ func resumedDocumentStatus(doc domain.Document) string {
 	return doc.Status
 }
 
-// ErrDocumentResumeNotAllowed 是「這份文件現在不能送回自動線」的可分辨錯誤。
-//
-// 借 9341（不可安全重試）而不新增碼值：對 ADM 而言兩者是同一件事（「這個動作現在
-// 不適用」），而 message 說得出差別。新增一個碼值要動 CodeMeta ＋ 四份前端拷貝，
-// 收益只是讓兩句話有不同的數字。
 var (
-	// ErrDocumentNotAwaitingManual ＝ 文件不在人工出口。
 	ErrDocumentNotAwaitingManual = "這份文件目前不在「待人工處理」狀態，無法送回自動線"
-	// ErrDocumentAlreadyHasJob ＝ 文件已經有開票作業 ⇒ 正確入口是端點 52。
+
 	ErrDocumentAlreadyHasJob = "這份文件已經有開票作業，請改從「發票工作」頁面執行安全重試"
 )
 
-// ResumeDocumentInput 是端點 73 的輸入。
 type ResumeDocumentInput struct {
 	ActorAccountID int64
 	DocumentID     int64
 	Reason         string
-	// ExpectedVersion 是 **document** 自己的版本，不是 job 的（這條路徑上還沒有 job）。
+
 	ExpectedVersion int64
 	IdempotencyKey  string
-	// FundingDecision 的必填條件與端點 52 同一個述詞（NeedsFundingDecision）。
+
 	FundingDecision string
 }
 
-// CanResumeDocumentFromManual 是「ADM 可不可以把這份文件送回自動線」的**唯一**判準。
-//
-// 🔴 讀端（端點 48 的 can_resume_from_manual）與寫端（本檔的 ResumeDocumentFromManual）
-// 必須走同一支。#3031 與 #3089 第 8 項兩次都是讀寫端分家的後果：按鈕亮在一個 CAS 必定
-// rows=0 的狀態上，而 rows=0 是**靜默**的——ADM 按下去什麼都不會發生也沒有錯誤訊息。
-//
-// 兩個條件缺一不可：
-//   - status = AWAITING_MANUAL —— ResumeInvoiceDocumentFromManual 的 allowed-from
-//   - 零 operation —— 有 operation 的那些走端點 52（那條路徑另有 job 版本的樂觀鎖與
-//     G16／R09 的連動；從這裡再建一列只會撞 uq_invop_operation_key 或多出一件孤兒作業）
 func CanResumeDocumentFromManual(documentStatus string, operationCount int) bool {
 	return documentStatus == codemeta.InvoiceDocumentStatusAwaitingManual.Value && operationCount == 0
 }
 
-// ResumeDocumentFromManual 把一份「停在人工出口而且沒有任何 operation」的文件送回自動線。
-//
-// 🔴 **這是那些文件唯一的入口。** 自動線落 AWAITING_MANUAL 時 operation 根本不建
-// （§7.1.3 的 AM 節點明文，見 issuance.buildPlan 的 switch），而 M1 的三條出邊
-// （端點 52 ResumeFromManual／53 CancelBeforeIssue／56 MarkResolvedExternally）
-// 的呼叫端**全部以 operation id 為鍵** ⇒ 在本 RPC 之前，那些文件沒有任何角色推得動：
-// ADM 的 A05 工作台是 job-first（INNER JOIN invoice_operations）根本看不到它們、
-// 賣家的 62R 同樣 JOIN operation、賣家補簽收據授權也不回頭處理既有文件、
-// 沒有任何掃描器碰它們（FetchApproachingStatutoryDeadlines 零呼叫端）。
-// dev 實證：同賣家同金額，有 operation 的走完全程 ISSUED，零 operation 的 version 恆 1。
-//
-// 兩件事必須在**同一交易**內完成，少一件就退化成另一種卡死：
-//
-//	① M1：AWAITING_MANUAL → PENDING（帶 document 自己的 expectedVersion CAS）
-//	② 補建那件缺席的 ISSUE／REISSUE operation 並推進 READY（J02）
-//
-// 只做 ① ⇒ document 回 PENDING 而沒有任何 worker 撈得到它（worker 的候選集合是
-// invoice_operations，不是 invoice_documents）⇒ 從「卡在 AWAITING_MANUAL」變成
-// 「卡在 PENDING」，一樣沒有告警。
-// 只做 ② ⇒ operation READY 而 document 還在 AWAITING_MANUAL ⇒ MarkIssuing 的
-// allowed-from（PENDING／ISSUE_FAILED）不成立 ⇒ rows=0 靜默失敗（與端點 52 的紅字同源）。
-//
-// ⚠️ **不在建立當下就建 operation**（那是被評估過並否決的修法）：建成 HELD 會被
-// ReleaseExpiredInvoiceOperationHolds 自動放回 READY、建成 AWAITING_TRIGGER 會被
-// PromoteDueInvoiceOperationTriggers 自動 promote ⇒ 兩者都讓 fail-closed 失效、
-// AMEGO 照樣被打；而 M2 上沒有 CREATED → HELD 這條邊（J08 的起點是 READY／
-// RETRY_SCHEDULED），硬寫會 rows=0 靜默失敗。**缺的從來不是「建列」，是「事後的入口」。**
 func (u *AdminJob) ResumeDocumentFromManual(ctx context.Context, in ResumeDocumentInput) (JobMutationResult, error) {
 	if err := requireAdminReason(in.Reason); err != nil {
 		return JobMutationResult{}, err
@@ -567,13 +478,10 @@ func (u *AdminJob) ResumeDocumentFromManual(ctx context.Context, in ResumeDocume
 	return out, nil
 }
 
-// CancelJobInput 是端點 53 的輸入。
 type CancelJobInput struct {
 	ActorAccountID int64
 	JobID          int64
-	// ReasonCode 的值域是 CodeMeta InvoiceCancelReason；ADM 從 A06 手動取消時**一律**
-	// 送 ADM_MANUAL（空字串視同它），細分類寫進 ReasonDetail。其餘三值由系統路徑寫入
-	// 同一欄，端點收下來會讓 A05 的「依取消原因分類統計」出現假資料。
+
 	ReasonCode                   string
 	ReasonDetail                 string
 	AllowManualAfterCancellation bool
@@ -589,10 +497,6 @@ var cancelUnknownStatuses = []string{
 	codemeta.InvoiceOperationStatusCancelBlockedUnknown.Value,
 }
 
-// Cancel 執行 ADM 的受控取消（端點 53 ＝ J21）。
-//
-// 🔴 回絕取消（9342）**不是錯誤**：HTTP 200 ＋ preserveData，data 帶最後查證時間、
-// providerRequestId 與人類可讀的下一步。ADM 前端一律讀 code 判斷是否被回絕。
 func (u *AdminJob) Cancel(ctx context.Context, in CancelJobInput) (JobMutationResult, error) {
 	reasonCode, err := normalizeAdminCancelReason(in.ReasonCode)
 	if err != nil {
@@ -684,28 +588,17 @@ func (u *AdminJob) Cancel(ctx context.Context, in CancelJobInput) (JobMutationRe
 	return out, nil
 }
 
-// ReportManualResultInput 是端點 56 的輸入。
-//
-// 它與端點 62（賣家自報）是**同一件事的兩個入口**：守衛、目標狀態、寫入欄位完全相同，
-// 只差 actor 與稽核欄 ⇒ 兩者共用 resolveExternally 這一段 domain 邏輯（§6.1.14 逐字）。
 type ReportManualResultInput struct {
 	ActorAccountID  int64
 	JobID           int64
 	InvoiceNo       string
-	InvoiceDate     string // YYYY-MM-DD（UTC+8 曆日）
-	TotalAmount     string // 元
+	InvoiceDate     string
+	TotalAmount     string
 	Note            string
 	ExpectedVersion int64
 	IdempotencyKey  string
 }
 
-// ReportManualResult 代錄賣家自行開立的發票號碼（端點 56 ＝ J30）。
-//
-// 🔴 三條不可協商的落點（§6.1.14）：
-//
-//	job.status      → RESOLVED_EXTERNALLY（**不是 SUCCEEDED**：provider 從頭到尾沒開出東西）
-//	document.status → RESOLVED_EXTERNALLY，號碼寫進 external_invoice_no
-//	provider_invoice_no **必須留空** —— 平台不冒充開立人；責任歸屬在爭議時是法律問題
 func (u *AdminJob) ReportManualResult(ctx context.Context, in ReportManualResultInput) (JobMutationResult, error) {
 	invoiceNo := in.InvoiceNo
 	if !externalInvoiceNoPattern.MatchString(invoiceNo) {

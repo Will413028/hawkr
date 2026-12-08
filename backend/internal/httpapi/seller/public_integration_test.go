@@ -24,7 +24,6 @@ func mustAgreementURL(t testing.TB, ref string) string {
 	return u
 }
 
-// 還沒通過身分認證的店家：店面頁不公開（不存在與不公開同一個 not_found，store_id 也不是鍵），卡片也不回。
 func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -48,7 +47,6 @@ func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	}
 }
 
-// 商品瀏覽的打點只計訪客：登入的呼叫者收到成功但不寫入事件。
 func TestRecordProductViewWritesAnEventOnlyForGuests(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -68,7 +66,6 @@ func TestRecordProductViewWritesAnEventOnlyForGuests(t *testing.T) {
 	}
 }
 
-// 入駐文件的現行版本不需要登入就讀得到（開店前就要讀），登入與否內容相同；三份依契約的順序，值就是模組常數表的現行值。
 func TestGetSellerAgreementsNeedsNoLogin(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

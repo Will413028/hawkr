@@ -54,9 +54,6 @@ func TestEveryModuleIsRegistered(t *testing.T) {
 	}
 }
 
-// 搬進單體的模組，CARRYOVER.md 都要有「沿用盤點」表（遷移計畫「模組完成的定義」）。
-// 這裡只檢查表存在而且每格都有填；內容是否敷衍，靠模組完成前的獨立設計審查。
-// 盤點是決策紀錄，不放進每次都載入的 AGENTS.md，所以 AGENTS.md 不得有這一節。
 func TestEveryMovedModuleHasACarryOverAudit(t *testing.T) {
 	names := slices.Clone(withoutData)
 	for _, m := range modules() {

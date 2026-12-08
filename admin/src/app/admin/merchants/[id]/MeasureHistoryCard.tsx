@@ -27,11 +27,6 @@ import {
 
 const PAGE_SIZE = 10;
 
-/**
- * 措施歷史（帳號範圍，新到舊；警告、停權、已結束與已撤銷的都在）。上一頁／下一頁，不顯示總數（K2）。請求欄列出申覆與解除請求的全部種類，
- * 「查看」連到措施詳情頁（/admin/measures/[id]）。
- * 換店家時由呼叫端以 key 重新掛載，page token 不會跨店家沿用。
- */
 export default function MeasureHistoryCard({
 	accountId,
 }: {

@@ -46,11 +46,6 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-/**
- * 主管機關來函的三個頁面（3c-b-5）：清單（分頁籤、欄位、空狀態、讀取失敗）、登記頁（期限預設、店家下拉、請求、導向詳情）、
- * 詳情（各區塊、涵蓋狀態、告知、保存與延長歷史、完成與延長與記下告知、版本衝突、從來函建立三種措施並帶 source_authority_order_id）。
- */
-
 const ListPage = requireFromTest("../src/app/admin/authority-orders/page")
 	.default as unknown;
 const NewPage = requireFromTest("../src/app/admin/authority-orders/new/page")

@@ -35,24 +35,15 @@ const QUICK_REPLIES = ["你好！", "請問還有現貨嗎？", "想了解出貨
 
 interface Props {
 	targetId: string;
-	/** Legacy — kept for call-site compat after the topbar was removed. */
+
 	backHref?: string;
-	/** Rendered inside an overlay/drawer; hide the route-level back affordance. */
+
 	embedded?: boolean;
-	/** Header hints when opened from the chat drawer (no `?name`/`?avatar`
-	 * query). Used for seller → buyer first contact, where the public-profile
-	 * fallback can't resolve a name. Falls back to the query params. */
+
 	peerNameHint?: string;
 	peerAvatarHint?: string;
 }
 
-/**
- * Header status is a simple peer-presence binary: 線上 when our socket
- * is live AND the peer reports online, 離線 otherwise (including while
- * our own connection is down or presence hasn't arrived yet — the
- * compose-bar notice covers "realtime paused" messaging, so the
- * header never shows socket jargon like 未連線).
- */
 function resolveHeadStatus(
 	connectionState: string,
 	peerOnline: boolean | null,
@@ -65,17 +56,6 @@ function resolveHeadStatus(
 
 const formatClock = formatTaipeiTime;
 
-/**
- * Date separators follow the LINE / WhatsApp convention: one centred
- * pill above the first message of each calendar day (individual
- * bubbles keep their own HH:mm, so the pill carries no time).
- *
- * Label format:
- *   - today      → `今天`
- *   - yesterday  → `昨天`
- *   - same year  → `M/D（週X）`
- *   - else       → `YYYY/M/D（週X）`
- */
 const WEEKDAY_ZH = ["日", "一", "二", "三", "四", "五", "六"] as const;
 
 function toMessageDate(ts: number): Date | null {
@@ -104,9 +84,6 @@ function formatDateSeparator(ts: number): string {
 		: `${d.getFullYear()}/${md}`;
 }
 
-/**
- * 一則訊息的內文：文字、圖片，或沒有內容的墓碑（被平台隱藏、寄件方已刪除或退場、種類不支援，文字取自共用文案目錄）。
- */
 type BubbleBody =
 	| { kind: "text"; text: string }
 	| { kind: "image"; url: string }
@@ -132,7 +109,7 @@ export default function ThreadClient({
 	useKeyboardInset();
 	const hintedName = peerNameHint ?? searchParams?.get("name") ?? "";
 	const hintedAvatar = peerAvatarHint ?? searchParams?.get("avatar") ?? "";
-	// second invalidation listener; the global drawer explicitly refreshes the
+
 	const conversations = useConversations({ subscribeToSocket: false });
 	const {
 		messages,
@@ -464,19 +441,6 @@ export default function ThreadClient({
 	);
 }
 
-/**
- * Image attachment with graceful 404 fallback. Chat images come
- * from user uploads stored on the CDN; URLs can rot when objects
- * are pruned or the bucket prefix changes. Without a fallback the
- * browser draws its native broken-glyph + alt text on top of the
- * `:has(img)` bubble layout, which looks half-rendered. When the
- * image fails (or the URL is empty), we render a framed
- * placeholder card (image-frame glyph + caption) sized like a
- * normal chat image so the conversation rhythm stays intact. The
- * bubble's `:has(img)` rule disengages (no `<img>` in the DOM) and
- * the bubble reverts to text-message padding around the
- * placeholder — timestamp still floats to the bottom-right via the
- * shared `.thread-page__bubble small` rule. */
 function ChatImage({ url }: { url: string }) {
 	const [broken, setBroken] = React.useState(false);
 	const imageSrc = buildImageUrl(url, "chat");

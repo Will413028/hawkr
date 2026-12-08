@@ -2,11 +2,6 @@
 
 import ErrorState from "@/components/shared/ErrorState";
 
-/**
- * Commerce-zone error boundary (cart / checkout / payments). Money-adjacent
- * copy: reassure that nothing was charged twice, and point back at the cart
- * instead of the home page — the buyer was mid-purchase.
- */
 export default function CommerceError({
 	error,
 	reset,

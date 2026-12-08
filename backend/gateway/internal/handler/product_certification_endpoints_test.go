@@ -175,7 +175,6 @@ func certDataMap(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
 	return env.Data
 }
 
-// 賣家 DTO 不得帶 ADM 內部註記與政府原始資料——即使上游把每一欄都填滿了。
 func TestSellerCertificationDTO_HidesAdminOnlyFields(t *testing.T) {
 	stub := &certEndpointStub{}
 	r := newCertEndpointRouter(stub)
@@ -199,7 +198,6 @@ func TestSellerCertificationDTO_HidesAdminOnlyFields(t *testing.T) {
 	}
 }
 
-// 送出／撤回／列表都必須把「登入 principal」與「當前 store surrogate」分開傳下去。
 func TestSellerCertificationEndpoints_PassPrincipalAndStoreSeparately(t *testing.T) {
 	stub := &certEndpointStub{}
 	r := newCertEndpointRouter(stub)
@@ -235,7 +233,6 @@ func TestSellerCertificationEndpoints_PassPrincipalAndStoreSeparately(t *testing
 	}
 }
 
-// 分頁三欄一律字串（19 §9.1 的 ⚠️：前端照數字宣告型別會全錯，且沉默到執行期）。
 func TestSellerCertificationList_PaginationFieldsAreStrings(t *testing.T) {
 	stub := &certEndpointStub{}
 	r := newCertEndpointRouter(stub)
@@ -252,7 +249,6 @@ func TestSellerCertificationList_PaginationFieldsAreStrings(t *testing.T) {
 	}
 }
 
-// 🔴 reviewer 一律取 auth context。body 就算塞了別的身分欄位也不得影響送下去的 account_id。
 func TestAdminCertificationReview_ReviewerComesFromAuthContextNotBody(t *testing.T) {
 	for _, action := range []string{"approve", "reject", "revoke"} {
 		t.Run(action, func(t *testing.T) {
@@ -283,8 +279,6 @@ func TestAdminCertificationReview_ReviewerComesFromAuthContextNotBody(t *testing
 	}
 }
 
-// reverify 不帶 expectedVersion（它不改 status），但一定要帶 idempotencyKey——
-// 少了它，連點兩次就是打兩次政府 API，而那是有每日配額的外部資源。
 func TestAdminCertificationReverify_RequiresIdempotencyKeyAndCarriesPrincipal(t *testing.T) {
 	stub := &certEndpointStub{}
 	r := newCertEndpointRouter(stub)
@@ -309,8 +303,6 @@ func TestAdminCertificationReverify_RequiresIdempotencyKeyAndCarriesPrincipal(t 
 	}
 }
 
-// ADM 詳情必須看得到那三塊，且 rawExcerpt 是**物件**不是字串——回字串會逼前端再 parse
-// 一次，而那個 parse 沒有人會寫。
 func TestAdminCertificationDetail_ExposesAdminOnlyBlocks(t *testing.T) {
 	stub := &certEndpointStub{}
 	r := newCertEndpointRouter(stub)
@@ -345,7 +337,6 @@ func TestAdminCertificationDetail_ExposesAdminOnlyBlocks(t *testing.T) {
 	}
 }
 
-// 審核事件流水的 actor 與快照欄位要完整帶出——它是這組端點唯一的稽核出口。
 func TestAdminCertificationAuditLogs_CarryActorAndSnapshot(t *testing.T) {
 	stub := &certEndpointStub{}
 	r := newCertEndpointRouter(stub)
@@ -371,17 +362,6 @@ func TestAdminCertificationAuditLogs_CarryActorAndSnapshot(t *testing.T) {
 	}
 }
 
-// 業務碼必須走 BizStatus 的登錄表分流：3025 是 404，不是 200 也不是塌縮的 409。
-// 走 GrpcResult（HTTP 200 ＋ 非零 code）會讓 ADM 的「查不到」畫成一個空白詳情頁。
-//
-// ⚠️ **這支測試驗的是 handler 的 `resp.GetCode() != 0` 分支，而 production 走不到那裡。**
-// certEndpointStub 是注進 NewProductClientForTest 的 mock proto client，那條路沒有
-// *grpc.ClientConn ⇒ EnvelopeGuardInterceptor 不會跑 ⇒ {Code: 3025} 原樣抵達 handler。
-// 真實路徑上 interceptor 會把它轉成 FailedPrecondition ＋ "[3025] " 前綴，status 由
-// response.GrpcErr 查同一張登錄表決定 —— 本測試全綠而 dev 上 3025／3028 雙雙回 409，
-// 就是這個落差（#2755）。**production 的保證在
-// TestCertificationEndpoints_BizCodeStatusThroughEnvelopeGuard**（bufconn ＋ 真
-// interceptor）；這支留著只證明「上游若真的把碼送到 handler，handler 不會吞掉它」。
 func TestCertificationEndpoints_BusinessCodeMapsToHTTPStatus(t *testing.T) {
 	stub := &certEndpointStub{code: 3025}
 	r := newCertEndpointRouter(stub)

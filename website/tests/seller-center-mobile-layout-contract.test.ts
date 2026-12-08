@@ -5,16 +5,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 
-/**
- * Source contracts for the seller workspace's compact phone layout.
- *
- * Node has no layout engine, so pixel geometry is covered by the browser pass.
- * These checks protect the shared seams and the CSS source order that make the
- * single-line action rail, device-width summary cards and compact order status
- * tabs possible. A later phone adaptation layer raises interactive targets to
- * the shared 44px minimum.
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function source(relativePath: string): string {

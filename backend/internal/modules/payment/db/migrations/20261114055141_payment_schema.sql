@@ -1,6 +1,4 @@
--- Add new schema named "payment"
 CREATE SCHEMA "payment";
--- Create "accounts" table
 CREATE TABLE "payment"."accounts" (
   "store_id" bigint NOT NULL,
   "provider" text NOT NULL,
@@ -43,15 +41,9 @@ CREATE TABLE "payment"."accounts" (
   CONSTRAINT "accounts_status_reason_check" CHECK ((status_reason IS NULL) OR ((char_length(status_reason) >= 1) AND (char_length(status_reason) <= 200))),
   CONSTRAINT "accounts_store_id_check" CHECK (store_id > 0)
 );
--- Create index "accounts_create_failed" to table: "accounts"
 CREATE INDEX "accounts_create_failed" ON "payment"."accounts" ("create_failed_at") WHERE (create_failed_at IS NOT NULL);
--- Create index "accounts_external" to table: "accounts"
 CREATE UNIQUE INDEX "accounts_external" ON "payment"."accounts" ("provider", "external_account_id") WHERE (external_account_id IS NOT NULL);
--- Create index "accounts_poll" to table: "accounts"
 CREATE INDEX "accounts_poll" ON "payment"."accounts" ("store_id") WHERE (status = ANY (ARRAY['UNDER_REVIEW'::text, 'ACTION_REQUIRED'::text, 'DISABLED'::text]));
--- Create index "accounts_purge_blocked" to table: "accounts"
 CREATE INDEX "accounts_purge_blocked" ON "payment"."accounts" ("purge_blocked_at") WHERE (purge_blocked_at IS NOT NULL);
--- Create index "accounts_purge_pending" to table: "accounts"
 CREATE INDEX "accounts_purge_pending" ON "payment"."accounts" ("store_id") WHERE ((purge_pending_at IS NOT NULL) AND (purge_blocked_at IS NULL));
--- Create index "accounts_unresolved" to table: "accounts"
 CREATE INDEX "accounts_unresolved" ON "payment"."accounts" ("store_id") WHERE ((external_account_id IS NULL) AND (create_called_at IS NOT NULL) AND (create_completed_at IS NULL) AND (purge_pending_at IS NULL) AND (create_refused_at IS NULL));

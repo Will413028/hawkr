@@ -7,19 +7,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// ViewEventRetention 是已處理的原始瀏覽事件的保留期（依 occurred_at）；重算只涵蓋完整落在保留期內的台北日。
 const ViewEventRetention = 7 * 24 * time.Hour
 
-// 事件的處理結果（product_view_events.outcome）。
 const (
-	// ViewCounted 是已解析出店家並記進每日彙總。
 	ViewCounted = "COUNTED"
-	// ViewUnresolved 是商品不存在或沒有店家：不計入任何地方，留著除錯，不重試。
+
 	ViewUnresolved = "UNRESOLVED"
 )
 
-// ViewRebuildRange 驗證重算的區間（台北日曆日，含兩端）：from 不晚於 to、to 不晚於今天，而且 from 那天的台北 00:00 不早於
-// now − 保留期（更早的事件可能已被清理，重算會把彙總洗成殘缺）。回傳正規化成 UTC 午夜的日期。
 func ViewRebuildRange(now, from, to time.Time) (time.Time, time.Time, error) {
 	from, to = dateOnly(from), dateOnly(to)
 	if from.After(to) {
@@ -40,13 +35,10 @@ func dateOnly(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// ViewDay 回傳 now 所在的台北日曆日。
 func ViewDay(now time.Time) time.Time {
 	return twtime.Day(now)
 }
 
-// ViewRange 驗證查詢的期間 [start, end)：兩端都必須是台北的 00:00（期間以整個日曆日為單位），start 早於 end。回傳對應的日曆日
-// 範圍 [firstDay, endDay)，以 UTC 午夜表示（DATE 欄位的慣例）。
 func ViewRange(start, end time.Time) (firstDay, endDay time.Time, err error) {
 	for _, t := range []time.Time{start, end} {
 		if local := t.In(twtime.Taipei); local.Hour() != 0 || local.Minute() != 0 || local.Second() != 0 || local.Nanosecond() != 0 {

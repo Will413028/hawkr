@@ -19,13 +19,12 @@ import {
 interface ExtendHoldDialogProps {
 	order: AuthorityOrder;
 	onClose: () => void;
-	/** 送出延長；reject 時對話框留在原地、保留輸入並就地顯示原因（版本衝突由呼叫端重讀並丟出衝突句）。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof ExtendAuthorityOrderHoldRequestSchema>,
 	) => Promise<void>;
 }
 
-/** 延長保存（L19）：只能延長；每次延長留下前後的期限與原因。新的期限必須晚於目前的，由伺服器判斷。 */
 export default function ExtendHoldDialog({
 	order,
 	onClose,

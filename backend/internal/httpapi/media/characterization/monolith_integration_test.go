@@ -88,12 +88,10 @@ func monolith(t *testing.T) *connectDriver {
 	return newConnectDriver(srv.Client(), srv.URL, ch.Bearer(tokens))
 }
 
-// TestMonolith 對單體跑 B1-1 的情境清單（D8）。
 func TestMonolith(t *testing.T) {
 	ch.Run[Driver](t, monolith(t), scenarios)
 }
 
-// TestMonolithSecure 跑只有單體測得到的機敏分段上傳情境（B1-D12 的規格由 test-map.md 第二節給）。
 func TestMonolithSecure(t *testing.T) {
 	ch.Run[MonolithDriver](t, monolith(t), monolithScenarios)
 }

@@ -68,12 +68,6 @@ func closureSession() *accountpb.OperationSessionSummary {
 	return &accountpb.OperationSessionSummary{SessionId: "5001"}
 }
 
-// TestOrchestrate_ReplayedPendingRowGetsClosed：重放時若既有列還是 PENDING，必須補
-// confirm。
-//
-// 這條是三條裡最隱蔽的：重放本來就是「上一次已經寫過了」，所以早退是對的；但**上一次
-// 之所以留下 PENDING，正是因為它的 confirm 沒送到**，而重試——那個本該治好它的動作——
-// 走的偏偏就是這條跳過 confirm 的路。於是每一次重試都讓那列繼續留在 PENDING。
 func TestOrchestrate_ReplayedPendingRowGetsClosed(t *testing.T) {
 	stub := &closureAuditStub{replayed: true, existingState: "PENDING"}
 	o := closureOrchestrator(stub)
@@ -117,13 +111,6 @@ func TestOrchestrate_ReplayedPendingRowGetsClosed(t *testing.T) {
 	}
 }
 
-// TestOrchestrate_ReplayedTerminalRowStaysUntouched：既有列已經是終態時，不得再送
-// confirm。
-//
-// 這是上一條的反向護欄。confirm 的述詞是 `WHERE result='PENDING'` 先到先贏，對已經
-// SUCCEEDED 的列再送一次會被靜默丟棄（delegation 模組把 ErrNotFound 吞掉回 nil），
-// 所以「多送一次沒差」——差在多副本：若另一個 pod 正要寫 FAILED，多送的這次會贏，
-// 把稽核記成成功。不送才是對的。
 func TestOrchestrate_ReplayedTerminalRowStaysUntouched(t *testing.T) {
 	for _, state := range []string{"SUCCEEDED", "FAILED"} {
 		t.Run(state, func(t *testing.T) {
@@ -153,12 +140,6 @@ func TestOrchestrate_ReplayedTerminalRowStaysUntouched(t *testing.T) {
 	}
 }
 
-// TestOrchestrate_ConfirmSurvivesCallerCancellation：呼叫端斷線不得決定稽核列關不關。
-//
-// 到達 confirm 的那一刻，domain write 已經落地了。若沿用 handler 的
-// `c.Request.Context()`，管理員早一毫秒關掉分頁就會讓這次 RPC 立刻 context canceled ——
-// 而那正是「從外面最看不出結果」的一群請求：寫入是持久的、回應早就送出去了、稽核列
-// 永遠寫著 PENDING，沒有任何跡象。
 func TestOrchestrate_ConfirmSurvivesCallerCancellation(t *testing.T) {
 	stub := &closureAuditStub{}
 	o := closureOrchestrator(stub)
@@ -189,12 +170,6 @@ func TestOrchestrate_ConfirmSurvivesCallerCancellation(t *testing.T) {
 	}
 }
 
-// TestOrchestrateBatch_MissingWriteResultStillCloses：領域服務沒回報的元素也必須關。
-//
-// 收 confirm 的迴圈跑的是 writeResults 而不是 writeItems，所以「有 intent 但沒出現在
-// 結果裡」的元素會整個掉出去 —— 沒有 confirm、沒有 log、回應裡那一格還是初始的
-// OK=false/Code=0，看起來就像一個普通的失敗元素。今天 Java 端是逐 request item 迴圈、
-// 保證 1:1，但這一側沒有任何東西在守那個假設。
 func TestOrchestrateBatch_MissingWriteResultStillCloses(t *testing.T) {
 	stub := &closureAuditStub{}
 	o := closureOrchestrator(stub)

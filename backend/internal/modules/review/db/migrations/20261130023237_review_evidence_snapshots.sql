@@ -1,4 +1,3 @@
--- Create "evidence_snapshots" table
 CREATE TABLE "review"."evidence_snapshots" (
   "id" uuid NOT NULL,
   "source" text NOT NULL,
@@ -20,7 +19,5 @@ CREATE TABLE "review"."evidence_snapshots" (
   CONSTRAINT "evidence_snapshots_source_check" CHECK (source = ANY (ARRAY['MEASURE'::text, 'REPORT'::text])),
   CONSTRAINT "evidence_snapshots_store_check" CHECK (store_id > 0)
 );
--- Create index "evidence_snapshots_author" to table: "evidence_snapshots"
 CREATE INDEX "evidence_snapshots_author" ON "review"."evidence_snapshots" ("author_kind", "author_id");
--- Create index "evidence_snapshots_retain_idx" to table: "evidence_snapshots"
 CREATE INDEX "evidence_snapshots_retain_idx" ON "review"."evidence_snapshots" ("retain_until", "id") WHERE (retain_until IS NOT NULL);

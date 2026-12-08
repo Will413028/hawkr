@@ -1,17 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL，驗 M3 稅務資格狀態機寫入面（§7.3.3 T01–T16）。
-//
-// 這些規則**沒有一條**是單元測試驗得到的：
-//   - 12 支 CAS 的 allowed-from 述詞邊界（fake 照抄一份，抄錯就兩邊一起錯）
-//   - `chk_stp_pending_window`：SELF_ISSUE_PENDING／SUPPLEMENT_REQUIRED 必須有
-//     submitted_at ＋ pending_valid_until。**fake 沒有 CHECK** ⇒ 對它零鑑別力，
-//     而少寫任一欄的症狀是 23514 而不是靜默寫壞
-//   - `chk_stp_required_needs_taxid` / `chk_stp_exempt_no_taxid`：核定成
-//     APPROVED_INVOICE_REQUIRED 卻沒有統編、或核定成 EXEMPT 卻帶著統編，兩者都由
-//     DB 擋（Approve 用 next_status 參數共用一句，正是靠這兩條 CHECK 不讓錯誤組合過關）
-//   - `chk_stp_extension`：extension_count 值域 0–1
-//   - ResetToDraft 的 7 天冷卻述詞（決策 C3）
 package postgres
 
 import (
@@ -88,11 +76,6 @@ func taxRow(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id int64) dom
 	return row
 }
 
-// T01：Create 是 ON CONFLICT DO NOTHING ⇒ 第二次回 inserted=false 而不是 23505。
-//
-// 🔴 形狀必須是 inserted=false 而不是 error：ON CONFLICT 若指名了 conflict target，
-// 衝突會變成 23505 而整個交易 aborted（25P02），之後那句「改讀既有列」的 SELECT
-// 會炸成 500，而正確行為是把既有列回給呼叫端。
 func TestIntegration_TaxProfile_CreateIsIdempotent(t *testing.T) {
 	repo, ctx, pool, issuerID, first := newTaxFixture(t, "DRAFT")
 
@@ -108,8 +91,6 @@ func TestIntegration_TaxProfile_CreateIsIdempotent(t *testing.T) {
 	}
 }
 
-// T02：Submit 的 allowed-from 只有 DRAFT，且 submitted_at 與 pending_valid_until
-// 必須同一句寫（下游狀態的 chk_stp_pending_window 靠它）。
 func TestIntegration_TaxProfile_SubmitCASAndClock(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -143,11 +124,6 @@ func TestIntegration_TaxProfile_SubmitCASAndClock(t *testing.T) {
 	}
 }
 
-// 🔴 T02 × T04 的組合：端點 19 之後列仍是 SUBMITTED ⇒ T04（補簽）的 allowed-from
-// 依然成立（裁決 C 逐字：「T04 保留給補簽等例外路徑」）。
-//
-// 這一支存在的理由：裁決把簽署搬進送審之後，很容易以為 T04 就此變成死碼。
-// 死碼與活碼的差別在 SQL 的 WHERE，不在註解——所以只能實跑一次。
 func TestIntegration_TaxProfile_AttestStillReachableAfterSubmitWithTerms(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -184,15 +160,6 @@ func TestIntegration_TaxProfile_AttestStillReachableAfterSubmitWithTerms(t *test
 	}
 }
 
-// 陰性（SQL 層）：attestation_version 傳空 ⇒ **整句失敗、一列不寫**。
-//
-// 🔴 這一支換過方向，舊版是錯的。 舊的 SQL 用 COALESCE／CASE 把空版本「退化成保留舊值」，
-// 而實測那個退化的真實後果是：**該列被寫成 SUBMITTED、兩個條款欄留 NULL，呼叫端還收到
-// ok=true** —— 一次沒有簽署記錄的送審，而且完全靜默。裁決 C 的承諾（送審成功 ⇒ 條款
-// 必已簽）當場被自己的 SQL 破壞。現在無條件寫入 ＋ 三條 CHECK，空字串一律 23514。
-//
-// 它在正常路徑上走不到（Go 端 accepted_terms=false 已在交易外擋成 9325）⇒ 沒有這一支，
-// 那條不變式在 SQL 層沒有任何東西在守。
 func TestIntegration_TaxProfile_SubmitEmptyAttestationIsRejected(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -218,12 +185,6 @@ func TestIntegration_TaxProfile_SubmitEmptyAttestationIsRejected(t *testing.T) {
 	}
 }
 
-// 結構層不變式：**任何**寫入路徑都不能把列寫成「已送審／責任生效中而無簽署記錄」。
-//
-// 🔴 這一支刻意繞過 repository、直接下裸 SQL —— 上面那支驗的是「我們這一句寫對了」，
-// 這一支驗的是「就算有人另外寫一句，DB 也不讓他寫壞」。裁決 C 之前這條保證只有
-// usecase 那一道 9325 守衛（一道防線、且在交易之外），新 query／維運 SQL／未來的
-// ADM 代送都繞得過，而繞過去之後沒有任何訊號。
 func TestIntegration_TaxProfile_AttestationInvariantsAreEnforcedBySchema(t *testing.T) {
 	_, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -278,11 +239,6 @@ func TestIntegration_TaxProfile_AttestationInvariantsAreEnforcedBySchema(t *test
 	}
 }
 
-// T04：Attest 的 allowed-from 是 SUBMITTED，且**不重算 pending_valid_until**
-// （決策 C4 的單一時鐘：重算等於讓賣家用「停在未接受條款」把窗口無限延長）。
-//
-// 這一支同時是 chk_stp_pending_window 的實證：轉進 SELF_ISSUE_PENDING 而 SQL 沒帶
-// 那兩欄，靠的是 T02 已經寫好了它們。
 func TestIntegration_TaxProfile_AttestKeepsDeadline(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -308,9 +264,6 @@ func TestIntegration_TaxProfile_AttestKeepsDeadline(t *testing.T) {
 	}
 }
 
-// T01 第二形態：ResetToDraft 的 7 天冷卻述詞（決策 C3）。
-//
-// 🔴 守衛寫在 SQL 的 WHERE 不是應用層的 if：寫在 if 會在併發重送時同時通過兩次。
 func TestIntegration_TaxProfile_ResetToDraftHonoursCooldown(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -339,11 +292,6 @@ func TestIntegration_TaxProfile_ResetToDraftHonoursCooldown(t *testing.T) {
 	}
 }
 
-// T07／T08：Approve 用 next_status 參數共用一句，錯誤組合由 CHECK 擋。
-//
-// 🔴 **這一支只有真 SQL 驗得到**：fake 沒有 chk_stp_required_needs_taxid 與
-// chk_stp_exempt_no_taxid ⇒ 在單元測試裡「把沒有統編的賣家核定成應開統一發票」
-// 會靜默成功，而那張發票開出去就是抬頭錯誤，只能作廢重開。
 func TestIntegration_TaxProfile_ApproveIsGuardedByChecks(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -356,7 +304,6 @@ func TestIntegration_TaxProfile_ApproveIsGuardedByChecks(t *testing.T) {
 	}
 }
 
-// 同一條 CHECK 的另一向：帶著統編卻核定成免用統一發票 ⇒ 23514。
 func TestIntegration_TaxProfile_ApproveExemptRejectsTaxID(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -380,10 +327,6 @@ func TestIntegration_TaxProfile_ApproveExemptRejectsTaxID(t *testing.T) {
 	}
 }
 
-// T11：ExtendPending 的 `extension_count = 0` 述詞是「只能延一次」的守衛。
-//
-// 🔴 chk_stp_extension 只擋 0–1 的值域，擋不了「延兩次但第二次也寫 1」
-// ⇒ 述詞裡那個 0 不可省，而它只有真 SQL 驗得到。
 func TestIntegration_TaxProfile_ExtendOnlyOnce(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "SELF_ISSUE_PENDING")
 	now := time.Now().UTC()
@@ -405,8 +348,6 @@ func TestIntegration_TaxProfile_ExtendOnlyOnce(t *testing.T) {
 	}
 }
 
-// T12／T13／T15：ReopenReview 的四個來源狀態逐一驗，並確認**不動 approved_at**
-// （複審中不代表核定沒發生過，那兩欄是核定當下的事實）。
 func TestIntegration_TaxProfile_ReopenFromFourStates(t *testing.T) {
 	for _, st := range []string{"EXPIRED", "APPROVED_INVOICE_REQUIRED", "APPROVED_INVOICE_EXEMPT", "REVOKED"} {
 		t.Run(st, func(t *testing.T) {
@@ -433,7 +374,6 @@ func TestIntegration_TaxProfile_ReopenFromFourStates(t *testing.T) {
 	}
 }
 
-// 陰性：DRAFT／SUBMITTED 不在 ReopenReview 的來源狀態內 ⇒ rows=0。
 func TestIntegration_TaxProfile_ReopenRejectsOtherStates(t *testing.T) {
 	for _, st := range []string{"DRAFT", "SUBMITTED", "UNDER_REVIEW", "SUPPLEMENT_REQUIRED", "SELF_ISSUE_PENDING", "REJECTED"} {
 		t.Run(st, func(t *testing.T) {
@@ -452,8 +392,6 @@ func TestIntegration_TaxProfile_ReopenRejectsOtherStates(t *testing.T) {
 	}
 }
 
-// T16 自轉移：KeepUnderReview **不動任何時鐘欄位**（pending_valid_until 不重算、
-// extension_count 不動），只把 version +1 與 review_note 寫進去。
 func TestIntegration_TaxProfile_KeepUnderReviewTouchesNoClock(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "SELF_ISSUE_PENDING")
 	now := time.Now().UTC()
@@ -481,7 +419,6 @@ func TestIntegration_TaxProfile_KeepUnderReviewTouchesNoClock(t *testing.T) {
 	}
 }
 
-// T14：Revoke 的 allowed-from 只有兩個 APPROVED_*。
 func TestIntegration_TaxProfile_RevokeOnlyFromApproved(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -501,8 +438,6 @@ func TestIntegration_TaxProfile_RevokeOnlyFromApproved(t *testing.T) {
 	}
 }
 
-// T05：RequestSupplement 轉進 SUPPLEMENT_REQUIRED，而該狀態受 chk_stp_pending_window
-// 拘束 ⇒ 沒走過 T02 的列會當場 23514 而不是靜默寫壞。
 func TestIntegration_TaxProfile_RequestSupplementNeedsPendingWindow(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -530,10 +465,6 @@ func TestIntegration_TaxProfile_RequestSupplementNeedsPendingWindow(t *testing.T
 	}
 }
 
-// UpdateDraft：allowed-from 只有 DRAFT，且六個可空欄的空字串必須落 NULL。
-//
-// 🔴 tax_id 尤其致命：chk_stp_tax_id 是 `IS NULL OR ~ '^[0-9]{8}$'`，
-// 存空字串當場 23514 ——而 fake 沒有那條 CHECK。
 func TestIntegration_TaxProfile_UpdateDraftNullsEmptyStrings(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "DRAFT")
 	now := time.Now().UTC()
@@ -568,10 +499,6 @@ func TestIntegration_TaxProfile_UpdateDraftNullsEmptyStrings(t *testing.T) {
 	}
 }
 
-// invoice_issuers：Create 冪等 ＋ UpdateDisplayName 同步法定名稱。
-//
-// display_name 留著佔位字串會一路寫進 invoice_documents.issuer_name_snapshot，
-// 而發票上的銷售人名稱寫錯只能作廢重開。
 func TestIntegration_Issuer_CreateAndDisplayName(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -606,13 +533,6 @@ func TestIntegration_Issuer_CreateAndDisplayName(t *testing.T) {
 	}
 }
 
-// 🔴 資格守衛必須在 CAS 的 WHERE：allowed-from 之外 ⇒ rows=0（可回 9335），
-// 而不是靠 CHECK（那會回 23514 ＝ 一句 500），也不是靠應用層的 if（擋不住併發）。
-//
-// allowed-from 自 2026-09-05（DEC-20260905-015836 選 A）起含四個「審核進行中」狀態：
-// 賣家可在核定之前就簽，消滅「已核定但未授權」那段每一筆收據都要人工處理的窗口。
-// APPROVED_INVOICE_REQUIRED 仍在集合之外 —— 它走發票流程，代製收據對它沒有意義，
-// 所以它繼續是這支測試的陰性組。
 func TestIntegration_ReceiptAuth_NonEligibleStatusCannotAuthorize(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "APPROVED_INVOICE_REQUIRED")
 	now := time.Now().UTC()
@@ -646,11 +566,6 @@ func TestIntegration_ReceiptAuth_NonEligibleStatusCannotAuthorize(t *testing.T) 
 	}
 }
 
-// 裁決 A 的本體：**還沒被核定**的賣家就要簽得了，否則「核定→授權」之間的每一筆
-// 已付訂單都會落 AWAITING_MANUAL / RECEIPT_AUTH_MISSING 等人工處理。
-//
-// 四個狀態逐一實打，不抽樣：它們在 SQL 裡是逐字列出的，漏掉任何一個都是靜默的
-// 「這個狀態的賣家永遠簽不了」，而 rows=0 在呼叫端長得跟版本衝突一模一樣。
 func TestIntegration_ReceiptAuth_InReviewSellerCanAuthorizeBeforeApproval(t *testing.T) {
 	for _, st := range []string{
 		"SUBMITTED", "UNDER_REVIEW", "SUPPLEMENT_REQUIRED", "SELF_ISSUE_PENDING",
@@ -682,7 +597,6 @@ func TestIntegration_ReceiptAuth_InReviewSellerCanAuthorizeBeforeApproval(t *tes
 	}
 }
 
-// chk_stp_receipt_auth_pair：授權時點與條款版本同進同出（雙向）。
 func TestIntegration_ReceiptAuth_PairCheckIsBidirectional(t *testing.T) {
 	_, ctx, pool, _, id := newTaxFixture(t, "APPROVED_INVOICE_EXEMPT")
 
@@ -701,8 +615,6 @@ func TestIntegration_ReceiptAuth_PairCheckIsBidirectional(t *testing.T) {
 	}
 }
 
-// chk_stp_receipt_consent_nonblank：Go 的零值是空字串，而 NULL 與 ” 在
-// chk_stp_receipt_auth_pair 底下的判定相反。
 func TestIntegration_ReceiptAuth_ConsentVersionRejectsEmptyString(t *testing.T) {
 	_, ctx, pool, _, id := newTaxFixture(t, "APPROVED_INVOICE_EXEMPT")
 
@@ -713,7 +625,6 @@ func TestIntegration_ReceiptAuth_ConsentVersionRejectsEmptyString(t *testing.T) 
 	}
 }
 
-// chk_stp_receipt_basis_pair：key 與 asset id 同進同出。
 func TestIntegration_ReceiptAuth_BasisPairCheck(t *testing.T) {
 	repo, ctx, pool, _, id := newTaxFixture(t, "APPROVED_INVOICE_EXEMPT")
 	now := time.Now().UTC()
@@ -760,9 +671,6 @@ func TestIntegration_ReceiptAuth_BasisPairCheck(t *testing.T) {
 	}
 }
 
-// 🔴 **不得有「只有 EXEMPT 才能保有 receipt_authorized_at」的 CHECK**：
-// review_status 之後會被複審推翻（T-C04），而一條綁著它的 CHECK 會讓**之後每一次**
-// 對該列的更新都撞 23514 —— 包括撤銷資格本身。本支就是那個情境的實跑。
 func TestIntegration_ReceiptAuth_RevokingApprovalDoesNotBlockFutureUpdates(t *testing.T) {
 	_, ctx, pool, _, id := newTaxFixture(t, "APPROVED_INVOICE_EXEMPT")
 	mustExec(ctx, t, pool,

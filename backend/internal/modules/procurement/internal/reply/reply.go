@@ -1,4 +1,3 @@
-// Package reply 把規劃結果（planner）與代碼（slots）換成買家看的文字：每個 act 一個模板，文字全在模組的 text 目錄，沒有 LLM 敘述。
 package reply
 
 import (
@@ -11,10 +10,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// BlockKind 是敘述段落的語意分類，值等於 proto BlockKind 的值名（去掉前綴）。
 type BlockKind string
 
-// 段落種類。
 const (
 	Understood BlockKind = "UNDERSTOOD"
 	Context    BlockKind = "CONTEXT"
@@ -24,19 +21,16 @@ const (
 	Complete   BlockKind = "COMPLETE"
 )
 
-// Block 是一個型別化的敘述段落。
 type Block struct {
 	Kind BlockKind
 	Text string
 }
 
-// Args 是模板要的資料。Missing 與 Rejected 是這一輪的必填缺項與被拒欄位；問句與本輪記下的事實在 Plan 裡。
 type Args struct {
 	Missing  []model.SlotKey
 	Rejected []slots.Rejection
 }
 
-// Render 依 act 選模板組出段落。act 是封閉集合，沒有「找不到模板」的退路：每個 act 都有測試窮舉。
 func Render(l uitext.Locale, p planner.Plan, a Args) []Block {
 	blocks := render(l, p, a)
 	if len(p.Adjusted) > 0 {
@@ -110,7 +104,6 @@ func render(l uitext.Locale, p planner.Plan, a Args) []Block {
 	return nil
 }
 
-// TextFallback 把段落依序以空格接成純文字，供 text_fallback 與對話紀錄的回覆文字用：唯一的接法，兩處不各自維護。
 func TextFallback(blocks []Block) string {
 	texts := make([]string, 0, len(blocks))
 	for _, b := range blocks {

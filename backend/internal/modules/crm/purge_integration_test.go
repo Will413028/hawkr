@@ -62,7 +62,6 @@ func (f *fixture) rowsOfBuyer(buyerID int64) int64 {
 	  + (SELECT count(*) FROM crm.customer_tags WHERE buyer_id = $1)`, buyerID)
 }
 
-// W2 (b)：買家關閉 → 訂閱者只排 job（不動客戶列、不存複本）；job 清掉該買家在各店的列，別人的不動。
 func TestBuyerDeletionErasesOnlyThatBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -92,7 +91,6 @@ func TestBuyerDeletionErasesOnlyThatBuyer(t *testing.T) {
 	}
 }
 
-// W2 (b)：刪帳（且清除完成）後重放該買家的 order.completed 與退款，不重建 customers、order_nets、ledger。
 func TestReplayAfterBuyerDeletionDoesNotRecreateRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -123,7 +121,6 @@ func TestReplayAfterBuyerDeletionDoesNotRecreateRows(t *testing.T) {
 	}
 }
 
-// 店家退場：清掉該店的客戶、貼標、標籤定義、單與 ledger，別家店的不動；之後重放不重建。
 func TestStoreRetirementErasesTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -152,7 +149,6 @@ func TestStoreRetirementErasesTheStore(t *testing.T) {
 	}
 }
 
-// 保底掃描：已關閉的買家（buyer.pub_closed_buyers()）又還有資料的身分補排 job；清完之後不再補排。
 func TestSweepRequeuesPartiesStillHoldingData(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -174,8 +170,6 @@ func TestSweepRequeuesPartiesStillHoldingData(t *testing.T) {
 	}
 }
 
-// 投影與買家關閉交錯（兩條連線控制交錯）：關閉的 transaction 先持買家列的 FOR UPDATE 還沒 commit，這時進來的投影必須在守門鎖上等它 commit，
-// 再看到「已關閉」而不寫任何東西。沒有守門鎖時，投影讀到「未關閉」就寫入並 commit，之後關閉 commit、清除 job 跑完也不會再回頭刪它。
 func TestProjectionWaitsForConcurrentClosing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

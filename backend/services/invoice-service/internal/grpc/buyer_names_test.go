@@ -36,10 +36,6 @@ func complaintView(buyerID int64) usecase.ComplaintView {
 	return usecase.ComplaintView{Complaint: domain.Complaint{ComplainantBuyerID: buyerID}}
 }
 
-// 🔴 本檔的核心一格：**出去的必須是遮罩後的值**。
-//
-// 讀這一欄的是賣家與平台管理員，不是資料主體本人（58A §0.4 ③）。
-// 這一層若回明碼，遮罩就得由每個呼叫端各自記得做——而「忘了做」不會有任何症狀。
 func TestResolveBuyerNames_MasksBeforeReturning(t *testing.T) {
 	r := &fakeBuyerNames{byID: map[int64]buyer.Display{
 		11: {DisplayName: "陳小明"},
@@ -79,10 +75,6 @@ func TestResolveBuyerNames_DedupesAndDropsZero(t *testing.T) {
 	}
 }
 
-// 🔴 第二格核心：**名字要掛在對的那一列上。**
-//
-// records 與 views 同序，錯位的症狀不是報錯，是甲買家的名字出現在乙買家的申訴卡上
-// ——那是一次跨使用者的資料外洩，而畫面完全正常。
 func TestFillBuyerNames_AttachesToTheRightRow(t *testing.T) {
 	r := &fakeBuyerNames{byID: map[int64]buyer.Display{
 		11: {DisplayName: "陳小明"},
@@ -109,7 +101,6 @@ func TestFillBuyerNames_AttachesToTheRightRow(t *testing.T) {
 	}
 }
 
-// 長度不一致時整批放棄，不得靠索引硬對——那正好是上一格要防的錯位。
 func TestFillBuyerNames_RefusesMismatchedLengths(t *testing.T) {
 	r := &fakeBuyerNames{byID: map[int64]buyer.Display{11: {DisplayName: "阿明"}}}
 	s := &InvoiceServer{buyerNames: r, log: zap.NewNop()}

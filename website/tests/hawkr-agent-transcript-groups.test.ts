@@ -12,8 +12,6 @@ import type { ProcurementChatTurn } from "../features/procurement-assistant/type
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-/** 註解要先剝掉再比對「不准出現 X」——這支檔案的註解刻意寫出 getFullYear 家族
- * 來解釋為什麼不用它們。剝法與 scripts/check-no-emoji.ts 同一支。 */
 function stripComments(source: string): string {
 	return source
 		.replace(/\/\*[\s\S]*?\*\//g, "")
@@ -26,7 +24,6 @@ function turn(createdAt: number): ProcurementChatTurn {
 	return { id: `${createdAt}`, role: "buyer", text: "x", createdAt };
 }
 
-/** 2026-08-17 07:30 台北 = 2026-08-16T23:30Z。 */
 const T0730 = Date.UTC(2026, 7, 16, 23, 30);
 
 test("同一批連續對話只在最前面插一條分隔線", () => {

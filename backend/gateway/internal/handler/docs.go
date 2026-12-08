@@ -23,25 +23,20 @@ const (
 	docsSessionTTL = 24 * time.Hour
 )
 
-// Docs 是文件檢視器。帳號、密碼與 session 簽章金鑰都來自環境變數
-// （DOCS_USERNAME／DOCS_PASSWORD／DOCS_SIGN_KEY），任一為空就停用：路由不註冊。
 type Docs struct {
 	username string
 	password string
 	signKey  []byte
 }
 
-// NewDocs 依設定建立文件檢視器；設定不完整時回傳停用的檢視器。
 func NewDocs(cfg config.DocsConfig) *Docs {
 	return &Docs{username: cfg.Username, password: cfg.Password, signKey: []byte(cfg.SignKey)}
 }
 
-// Enabled 回報帳號、密碼與簽章金鑰是否都已設定。
 func (d *Docs) Enabled() bool {
 	return d != nil && d.username != "" && d.password != "" && len(d.signKey) > 0
 }
 
-// AuthMiddleware 驗證文件檢視器的登入狀態
 func (d *Docs) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Param("filepath")
@@ -59,13 +54,11 @@ func (d *Docs) AuthMiddleware() gin.HandlerFunc {
 	}
 }
 
-// Login 顯示登入頁面
 func (d *Docs) Login(c *gin.Context) {
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.String(http.StatusOK, docsLoginTemplate)
 }
 
-// LoginPost 處理登入表單
 func (d *Docs) LoginPost(c *gin.Context) {
 	username := c.PostForm("username")
 	password := c.PostForm("password")
@@ -81,14 +74,11 @@ func (d *Docs) LoginPost(c *gin.Context) {
 	c.String(http.StatusOK, docsLoginErrorTemplate)
 }
 
-// Logout 登出
 func (d *Docs) Logout(c *gin.Context) {
 	c.SetCookie(docsCookieKey, "", -1, "/docs", "", false, true)
 	c.Redirect(http.StatusFound, "/docs/login")
 }
 
-// Viewer 處理 /docs/* 路由
-// Docsify 模式：/ 回傳 index.html，其餘回傳原始 .md 或靜態檔案
 func (d *Docs) Viewer(c *gin.Context) {
 	reqPath := c.Param("filepath")
 

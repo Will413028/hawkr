@@ -18,10 +18,6 @@ import (
 
 const profileLabelMaxRunes = 30
 
-// Preference 是買家常用發票資料的寫入 usecase。
-//
-// 它有 TxManager 而 Query 沒有，理由只有一個：③。除此之外本 usecase 不打 provider、
-// 不發事件——常用發票資料的變更不影響任何已開立的憑證。
 type Preference struct {
 	tx    database.TxManager
 	prefs domain.BuyerPreferenceRepository
@@ -34,19 +30,10 @@ type Preference struct {
 	log   *zap.Logger
 }
 
-// MobileBarcodeVerifier 是 /json/barcode 的窄介面（唯讀，不產生任何發票）。
-//
-// 🔴 用**平台**憑證而不是賣家的：買家建立常用發票資料時沒有賣家上下文，而載具驗證
-// 與統編無關（2026-09-08 實測：同一組憑證查任意載具都拿得到可分辨的結果）。
 type MobileBarcodeVerifier interface {
 	VerifyMobileBarcode(ctx context.Context, barcode string) error
 }
 
-// WithBarcodeVerifier 掛上入口層的載具驗證（#3256）。
-//
-// ⚠️ 與上面 idem 那段的紅字**不衝突**：idem 是 nil 就等於靜默失去冪等（看不見的正確性
-// 退化），所以必須列進簽章；barcode 是 nil 只少一道即時回饋，開票前那層仍會擋——
-// 退化是可見的（買家付款後才知道），不是靜默的。
 func (u *Preference) WithBarcodeVerifier(v MobileBarcodeVerifier) *Preference {
 	u.barcode = v
 	return u
@@ -77,7 +64,6 @@ func (u *Preference) verifyBarcodeIfNeeded(ctx context.Context, kind codemeta.In
 	}
 }
 
-// NewPreference 組出寫入 usecase。
 func NewPreference(
 	tx database.TxManager,
 	prefs domain.BuyerPreferenceRepository,
@@ -95,7 +81,6 @@ func NewPreference(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (u *Preference) WithClock(now func() time.Time) *Preference {
 	if now != nil {
 		u.now = now
@@ -103,7 +88,6 @@ func (u *Preference) WithClock(now func() time.Time) *Preference {
 	return u
 }
 
-// CreateProfileInput 是端點 2 的輸入。Value 是明碼（載具顯碼／捐贈碼），只在此入站。
 type CreateProfileInput struct {
 	BuyerID     int64
 	CarrierType string
@@ -112,19 +96,10 @@ type CreateProfileInput struct {
 	BuyerName   string
 	Label       string
 	SetDefault  bool
-	// IdempotencyKey 是呼叫端送的 `Idempotency-Key`（#3015 裁決 A）。
-	//
-	// 🔴 這一欄在 2026-09-02 之前**根本不存在** —— gateway 強制要求那個 header、
-	// 一路傳到 proto，而本層完全沒讀它 ⇒ 同一把鍵送不同 body 會建立第二筆資料。
-	// 空字串合法（內部呼叫端不帶鍵），見 ClaimIdempotency。
+
 	IdempotencyKey string
 }
 
-// UpdateProfileInput 是端點 3 的輸入。
-//
-// 它**沒有** CarrierType：載具型別不可變更（§6.1.1「要換類型＝刪除後新增」），
-// 型別一律取自被編輯的那一列。proto 的 UpdateBuyerInvoiceProfileRequest 同樣沒有這個
-// 欄位 ⇒ 「送不同值 → 400」在本服務沒有可判定的輸入（見交付回報）。
 type UpdateProfileInput struct {
 	BuyerID    int64
 	ProfileID  int64
@@ -134,10 +109,6 @@ type UpdateProfileInput struct {
 	Label      string
 }
 
-// Create 新增一列常用發票資料（端點 2）。
-//
-// 順序是刻意的：先驗格式（9305／9306）再進交易，交易內才數上限（9303）並寫入。
-// 格式錯的請求根本不該開交易。
 func (u *Preference) Create(ctx context.Context, in CreateProfileInput) (CheckoutProfile, error) {
 	kind, ok := codemeta.InvoiceCarrierTypeFromValue(in.CarrierType)
 	if !ok {
@@ -219,16 +190,6 @@ func (u *Preference) Create(ctx context.Context, in CreateProfileInput) (Checkou
 	return out, nil
 }
 
-// Update 編輯一列（端點 3）。
-//
-// 🔴 **不是 UPDATE 值欄位**：I-14「值欄位一旦寫入不再變更」的落實方式是 append-only
-// ——新增一列、把舊列 superseded 過去。順序只能是「先建新列、再指過去」，因為
-// fk_bip_superseded 不是 DEFERRABLE（domain 介面的 Supersede 註解逐字寫了這條）。
-//
-// 新列的 is_default 繼承舊列：編輯自己的預設載具之後預設消失，下一次結帳會靜默退成
-// 無載具發票，而買家什麼都沒改。繼承的做法是「先以 is_default=false 建列 → supersede
-// 舊列（同一句清掉它的 is_default）→ 再把新列設成預設」，中間不會有兩列同時為真而撞
-// uq_bip_default。
 func (u *Preference) Update(ctx context.Context, in UpdateProfileInput) (CheckoutProfile, error) {
 	if code := validateProfileLabel(in.Label); code != 0 {
 		return CheckoutProfile{}, profileBiz(code)
@@ -289,10 +250,6 @@ func (u *Preference) Update(ctx context.Context, in UpdateProfileInput) (Checkou
 	return out, nil
 }
 
-// Delete 軟刪一列（端點 4）。
-//
-// 🔴 刪除預設一律擋（9304），**不自動改指**：自動改指會讓下一次結帳靜默換成另一種
-// 載具，而發票開錯載具只能作廢重開（§6.1.1 端點 4）。
 func (u *Preference) Delete(ctx context.Context, buyerID, profileID int64) error {
 	return u.tx.WithTx(ctx, func(ctx context.Context) error {
 		row, err := u.prefs.GetByID(ctx, profileID, buyerID)
@@ -313,10 +270,6 @@ func (u *Preference) Delete(ctx context.Context, buyerID, profileID int64) error
 	})
 }
 
-// SetDefault 把一列設成預設（端點 5）。
-//
-// ClearDefault 與 SetDefault 在同一交易內，且 SetDefault 不成立時整筆 rollback ——
-// 否則「設一個不存在的 id」會把買家原本的預設清掉，回 404 而預設真的沒了。
 func (u *Preference) SetDefault(ctx context.Context, buyerID, profileID int64) (CheckoutProfile, error) {
 	var out CheckoutProfile
 	err := u.tx.WithTx(ctx, func(ctx context.Context) error {
@@ -344,9 +297,6 @@ func (u *Preference) SetDefault(ctx context.Context, buyerID, profileID int64) (
 	return out, nil
 }
 
-// ClearDefault 是 profileId = "0" 的語意：買家「我不要任何預設載具」（§6.1.1 端點 5）。
-//
-// 單句 UPDATE，不需要交易。清完之後結帳的缺省鏈走第 ② 步（無載具發票）。
 func (u *Preference) ClearDefault(ctx context.Context, buyerID int64) error {
 	_, err := u.prefs.ClearDefault(ctx, buyerID, u.now())
 	return err

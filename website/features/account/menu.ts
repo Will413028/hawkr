@@ -1,24 +1,9 @@
-/**
- * Single source of truth for the buyer's account-area menu.
- *
- * Consumed by:
- *   - Navbar dropdown (`components/shared/Navbar.tsx`)
- *   - `/account/*` left sidebar (`features/account/components/AccountSidebar.tsx`)
- *
- * Keep the order + labels in sync with the dropdown screenshot the
- * designer ships against (帳號總覽 → 通知 → 個人資料).
- *
- * `icon` is the key into `features/account/components/AccountMenuIcon` (inherits
- * color via currentColor).
- */
-
 import type { AccountMenuIconName } from "@/features/account/components/AccountMenuIcon";
 import { HAWKR_AGENT_ENABLED } from "@/features/procurement-assistant/availability";
 import { ASSISTANT_PROCUREMENT_PATH } from "@/features/procurement-assistant/routes";
 
 export type BuyerMenuLabelKey = "blocked";
 
-/** 項目文字：寫死的 `label`，或 `account.menu` 訊息的 `labelKey`（新項目走訊息檔）。 */
 export type BuyerMenuItem = {
 	href: string;
 	icon: AccountMenuIconName;
@@ -54,15 +39,6 @@ const BASE_BUYER_MENU_ITEMS = [
 	{ labelKey: "blocked", href: "/account/blocked", icon: "blocked" },
 ] as const satisfies ReadonlyArray<BuyerMenuItem>;
 
-/**
- * 「發票與收據」（B09，58A §B09 指定放在「我的訂單」之後）。
- *
- * 刻意**不放進 `BASE_BUYER_MENU_ITEMS`**：那個陣列被 `BUYER_MENU_GROUPS` 以 index
- * 引用，往中段插入會讓每個群組的項目變成別的頁面，而且不編譯錯、不測試紅。獨立
- * 常數是這個檔案已經有的解法（見下方的 `HAWKR_AGENT_MENU_ITEM`）。
- *
- * 沿用 `invoiceProfiles` 圖示：兩者都是發票語意，B09 明訂「需新增元件：無」。
- */
 const INVOICE_DOCUMENTS_MENU_ITEM = {
 	label: "發票與收據",
 	href: "/account/invoices",
@@ -83,13 +59,6 @@ export const BUYER_MENU_ITEMS: ReadonlyArray<BuyerMenuItem> = [
 	...(HAWKR_AGENT_ENABLED ? [HAWKR_AGENT_MENU_ITEM] : []),
 ];
 
-/**
- * Grouped view of the same menu, used by the `/account/*` left sidebar.
- * Mirrors the seller-center sidebar's "營運 / 行銷 / 財務與設定" pattern so
- * buyer and seller workspaces share the same chrome (glass card + uppercase
- * eyebrow headings above each group). The navbar dropdown keeps consuming
- * the flat `BUYER_MENU_ITEMS` array so it stays compact.
- */
 export interface BuyerMenuGroup {
 	heading: string;
 	items: ReadonlyArray<BuyerMenuItem>;
@@ -130,7 +99,6 @@ export const BUYER_MENU_GROUPS: ReadonlyArray<BuyerMenuGroup> = [
 	},
 ];
 
-/** Match logic shared with the dropdown — exact match or descendant. */
 export function isAccountMenuActive(pathname: string, href: string): boolean {
 	if (href === "/account") return pathname === "/account";
 	return pathname === href || pathname.startsWith(`${href}/`);

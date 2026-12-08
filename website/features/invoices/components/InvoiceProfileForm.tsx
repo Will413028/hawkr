@@ -23,7 +23,6 @@ import {
 } from "@/lib/invoices/carrier";
 import type { InvoiceProfile } from "@/lib/invoices/types";
 
-/** 備註欄上限。58A §B08 定 20 字（後端 `profileLabelMaxRunes` 是 30，取較嚴者）。 */
 const LABEL_MAX_LENGTH = 20;
 
 export interface InvoiceProfileFormValues {
@@ -36,14 +35,13 @@ export interface InvoiceProfileFormValues {
 }
 
 interface InvoiceProfileFormProps {
-	/** `edit` 時類型唯讀（要換類型＝刪除後新增，端點 3 沒有 `carrierType`）。 */
 	mode: "create" | "edit";
-	/** `edit` 時的原資料。 */
+
 	profile?: InvoiceProfile | null;
 	submitting: boolean;
-	/** 表單級錯誤（9303 上限／9306 互斥）。 */
+
 	formError?: string | null;
-	/** 欄位級錯誤（9305），顯示在對應欄位下方而不是頁首（§B-1.0.6）。 */
+
 	fieldError?: string | null;
 	submitLabel?: string;
 	onCancel: () => void;
@@ -75,19 +73,6 @@ function valueFieldText(carrierType: string) {
 	}
 }
 
-/**
- * 常用發票資料的新增／編輯表單（58A §B08、§B02 共用）。
- *
- * 三個設計決定：
- *   1. **編輯時類型唯讀，用 `<p>` 不用 disabled 的 `<Select>`**——disabled 的
- *      下拉看起來像壞掉。
- *   2. **遮罩型載具的原值不帶回欄位**：`MOBILE_BARCODE`／`CITIZEN_CERT` 在 DB
- *      是密文，Gateway 拿不到明碼 ⇒ placeholder 顯示原遮罩值、欄位留空，並用
- *      `description` 說明為什麼。`TAX_ID`／`DONATION` 的值後端本來就回明碼，
- *      帶回去才是對的（叫使用者重打一次自己的統編是沒有理由的摩擦）。
- *   3. **只做形狀檢查**（`lib/invoices/carrier.ts`），後端仍會驗；後端回來的
- *      9305 由 `fieldError` 進同一個欄位下方。
- */
 export function InvoiceProfileForm({
 	mode,
 	profile = null,

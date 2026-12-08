@@ -7,28 +7,6 @@ import {
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";
 
-/**
- * A04 ①｜停用 AMEGO 連線（58A §A04、§B-3.1.5，端點 45 ＝ 58 §7.3.4 P14）。
- *
- * ## 可逆，但不是「沒有後果」
- *
- * 停用會在**同一個交易內**把這個賣家所有未終態的開票工作打成 `FAILED_PERMANENT`
- * （`usecase.ProviderAccount.DeactivateForAdmin`）。那些工作**不會**在恢復連線之後
- * 自動復活，要由 ADM 到「發票工作與異常佇列」逐筆安全重試。所以 checkbox 那一句
- * 講的是範圍（「只影響停用時點之後付款的訂單」），而內文要把「在途工作會被中止」
- * 講出來——少了這句，按下去的人不知道自己剛剛停掉了什麼。
- *
- * ## 為什麼這裡不顯示受影響訂單數
- *
- * 端點 43（開這個框之前已經載入的那一支）的 `pendingOrderCount` 是**當下**的計數，
- * 而端點 45 回的是**停用之後**的計數。在框裡先顯示一個數字，等於承諾一個後端沒有
- * 承諾的值——中間還隔著一個 TOCTOU 窗口。數字只出現在成功畫面上。
- *
- * ## 冪等鍵
- *
- * 一次「開框 → 送出」用同一把，**失敗不換**（58A 陷阱 T28）：停用可能已經生效而回應
- * 沒送到，換鍵會被後端當成第二次操作。
- */
 export default function ProviderDeactivateDialog({
 	storeId,
 	onClose,
@@ -36,10 +14,7 @@ export default function ProviderDeactivateDialog({
 }: {
 	storeId: string;
 	onClose: () => void;
-	/**
-	 * 送出端點 45。reject 時對話框留在原地並就地顯示原因；
-	 * 版本衝突／狀態不合法那一類由呼叫端關框並在頁面上說明（58A §A04「業務碼」）。
-	 */
+
 	onSubmit: (reason: string) => Promise<void>;
 }) {
 	const [reason, setReason] = useState("");

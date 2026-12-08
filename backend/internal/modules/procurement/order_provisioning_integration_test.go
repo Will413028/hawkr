@@ -255,7 +255,6 @@ func TestLastAttemptTransportFailureAlsoMarksOrderFailed(t *testing.T) {
 	}
 }
 
-// 回應遺失但單已建好：最後一次嘗試的再呼叫用同一個 order_ref 取回既有訂單，不標成失敗。
 func TestLastAttemptRecallRecoversAnOrderWhoseResponseWasLost(t *testing.T) {
 	f := newOrderFixture(t)
 	f.orders.errs = []error{errors.New("回應遺失"), nil}
@@ -274,7 +273,6 @@ func TestLastAttemptRecallRecoversAnOrderWhoseResponseWasLost(t *testing.T) {
 	}
 }
 
-// order_ref 命中的既有訂單不是這張接受單的買家與店家，或不是待付款的單（舊 order-service 的 acceptance_id 撞號、舊的已取消單）時不採用。
 func TestProvisionRejectsAReplayedOrderOfAnotherBuyerOrStore(t *testing.T) {
 	for name, parties := range map[string]provisioning.Parties{
 		"別的買家":      {BuyerID: 22, StoreID: storeID, Status: "0"},
@@ -299,7 +297,6 @@ func TestProvisionRejectsAReplayedOrderOfAnotherBuyerOrStore(t *testing.T) {
 	}
 }
 
-// 命中的既有訂單付款期限已過（以舊 ordering 回的 PaymentDeadline 判斷）也不採用。
 func TestProvisionRejectsAReplayedOrderWhoseDeadlineHasPassed(t *testing.T) {
 	f := newOrderFixture(t)
 	replayed := okResult()
@@ -337,7 +334,6 @@ func TestProvisionRetriesWhenTheReplayedOrderCannotBeVerified(t *testing.T) {
 	f.wantCreating()
 }
 
-// job 因逾時（不是關機）結束時，最後一次嘗試仍要用新的 context 標成建單失敗。
 func TestLastAttemptAfterTheJobTimedOutStillMarksOrderFailed(t *testing.T) {
 	f := newOrderFixture(t)
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
@@ -348,7 +344,6 @@ func TestLastAttemptAfterTheJobTimedOutStillMarksOrderFailed(t *testing.T) {
 	f.wantFailed(provisioning.ReasonRetryExhausted)
 }
 
-// ordering 已建單但接受單已不在 CREATING_ORDER 時，訂單號不能無聲消失。
 func TestProvisionLogsAnErrorWhenTheOrderNumberCannotBeRecorded(t *testing.T) {
 	f := newOrderFixture(t)
 	f.orders.results = []provisioning.Result{okResult()}
@@ -460,7 +455,6 @@ func TestReconcilerMarksOrderFailedWhenTheJobIsDeadAndLeavesLiveJobsAlone(t *tes
 	}
 }
 
-// reconciler 標成失敗之前也先用同一個 order_ref 再呼叫一次，取回回應遺失的訂單。
 func TestReconcilerRecallsOrderingBeforeMarkingFailed(t *testing.T) {
 	f := newOrderFixture(t)
 	f.setJob(nil)
@@ -520,7 +514,6 @@ func (f *orderFixture) failUpdatesTo(state string, n int) {
 	}
 }
 
-// 訂單號拿到了、但記不進去（確認既有訂單失敗、寫入暫時失敗）：最後一次嘗試也不得標成失敗，留在 CREATING_ORDER 等重試或 reconciler。
 func TestLastAttemptNeverMarksFailedWhenTheOrderWasObtainedButNotRecorded(t *testing.T) {
 	t.Run("確認既有訂單失敗", func(t *testing.T) {
 		f := newOrderFixture(t)
@@ -555,7 +548,6 @@ func TestLastAttemptNeverMarksFailedWhenTheOrderWasObtainedButNotRecorded(t *tes
 	})
 }
 
-// 終態答案已知、標記失敗沒寫成：之後只重試標記並保留那個原因，不再呼叫 ordering，也不被 RETRY_EXHAUSTED 覆蓋。
 func TestTerminalAnswerWithFailingMarkRetriesOnlyTheMarkWithTheTerminalReason(t *testing.T) {
 	f := newOrderFixture(t)
 	f.failUpdatesTo("ORDER_FAILED", 1)
@@ -569,7 +561,6 @@ func TestTerminalAnswerWithFailingMarkRetriesOnlyTheMarkWithTheTerminalReason(t 
 	}
 }
 
-// reconciler 遇到終態答案但標記失敗沒寫成，不用 ORDER_JOB_LOST 覆蓋原因；下一輪才記成 ORDER_SERVICE_REJECTED。
 func TestReconcilerKeepsTheTerminalReasonWhenTheMarkFailsOnce(t *testing.T) {
 	f := newOrderFixture(t)
 	f.setJob(nil)
@@ -585,7 +576,6 @@ func TestReconcilerKeepsTheTerminalReasonWhenTheMarkFailsOnce(t *testing.T) {
 	f.wantFailed(provisioning.ReasonRejected)
 }
 
-// 再呼叫與標記都失敗：回傳的錯誤保留三個原因。
 func TestLastAttemptErrorKeepsTheRecallError(t *testing.T) {
 	f := newOrderFixture(t)
 	f.failUpdatesTo("ORDER_FAILED", 100)
@@ -601,7 +591,6 @@ func TestLastAttemptErrorKeepsTheRecallError(t *testing.T) {
 	}
 }
 
-// 最後一次的再呼叫期間關機（父 context 被取消）：不標成失敗，留給下一輪。
 func TestShutdownDuringTheLastAttemptRecallDoesNotMarkOrderFailed(t *testing.T) {
 	f := newOrderFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -618,7 +607,6 @@ func TestShutdownDuringTheLastAttemptRecallDoesNotMarkOrderFailed(t *testing.T) 
 	f.wantCreating()
 }
 
-// 標記沒有更新任何列（接受單已被別處改掉）不算對帳轉換。
 func TestReconcilerCountsOnlyRealTransitions(t *testing.T) {
 	f := newOrderFixture(t)
 	f.setJob(nil)
@@ -657,7 +645,6 @@ func (g *gateOrders) CreateOrder(context.Context, provisioning.Command) (provisi
 	return okResult(), nil
 }
 
-// 兩個重疊的對帳處理同一筆：第二個拿不到接受單的鎖就略過，只有一次轉換，不會「已建單卻被標成失敗」。
 func TestOverlappingReconcilersTransitionTheAcceptanceExactlyOnce(t *testing.T) {
 	f := newOrderFixture(t)
 	f.setJob(nil)

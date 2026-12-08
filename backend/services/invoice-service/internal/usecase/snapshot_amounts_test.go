@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-// #3031：A06 第 3 層的金額拆解。
-//
-// 🔴 來源必須是 order_snapshot_json 的**結帳分解**（商品／運費／折扣），
-// 不是 invoice_documents 的 **AMEGO 稅別分解**（sales／freeTax／zeroTax／tax）。
-// 兩者是同一筆錢的兩種切法，拿後者去湊前者會得出看似合理、卻對不上結帳頁的數字。
 func TestParseSnapshotAmounts(t *testing.T) {
 	raw, err := json.Marshal(sourceSnapshot{
 		OrderNo:             "O123",
@@ -36,10 +31,6 @@ func TestParseSnapshotAmounts(t *testing.T) {
 	}
 }
 
-// 🔴 三種「沒有可用拆解」都必須回 ok=false，而不是一組零值。
-//
-// 回零值的後果是 A06 把它畫成「商品 0 元、運費 0 元」——一個看起來完全正常的錯誤畫面，
-// 而管理員正是拿這一層去核對金額爭議。
 func TestParseSnapshotAmounts_RefusesToFabricateZeroes(t *testing.T) {
 	cases := map[string]json.RawMessage{
 		"空快照":       nil,

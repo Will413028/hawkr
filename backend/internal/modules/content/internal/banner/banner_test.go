@@ -61,7 +61,6 @@ func TestBannerInputRejectsAnInvertedSchedule(t *testing.T) {
 	}
 }
 
-// 按鈕文字的上限來自後台 banner 編輯器（12 字）；其他文字欄位不設上限。
 func TestBannerButtonTextIsLimitedTo12Characters(t *testing.T) {
 	in := model.BannerInput{Title: "中秋", Action: model.BannerAction{Type: model.BannerActionPopup}, ButtonText: "一二三四五六七八九十一二"}
 	if err := validateInput(in); err != nil {
@@ -104,7 +103,6 @@ func postBanner(id uuid.UUID) model.Banner {
 
 func postTarget(id uuid.UUID) string { return id.String() }
 
-// CreateBanner 的貼文目標檢查在碰 DB 之前：Service 沒有 DB 時，被拒的建立仍回得出錯誤。
 func TestCreateBannerRejectsAPostTargetThatIsNotPubliclyReadable(t *testing.T) {
 	soc := &fakeSocial{readable: map[uuid.UUID]bool{postPublic: true}}
 	svc := New(Deps{Social: soc})
@@ -174,8 +172,6 @@ func productInput(target string) model.BannerInput {
 		Action: model.BannerAction{Type: model.BannerActionProduct, Target: target}}
 }
 
-// 商品目標的檢查在碰 DB 之前：Service 沒有 DB 時，被拒的建立仍回得出錯誤。
-// 不存在的商品用合法的 UUID，被拒的原因只能是 catalog 回找不到；不是 UUID 的目標則在問 catalog 之前被拒。
 func TestCreateBannerRejectsAProductTargetThatIsNotPubliclyVisible(t *testing.T) {
 	products := &fakeProducts{public: map[uuid.UUID]bool{productPublic: true}}
 	svc := New(Deps{Products: products, Now: time.Now})

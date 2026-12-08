@@ -30,36 +30,18 @@ import { useProspectCache } from "../prospect-queries";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 統編對帳頁。
- *
- * 這裡列的不是「疑似重複」（`duplicates/page.tsx`：兩筆站外業者互相比對聯絡方式）。這裡是統編對得上、但從來沒有人把
- * 這兩筆連起來的業者：這家店其實已經自己來平台開店、申請時填的統一編號跟站外業者主檔裡某一筆相同，站外那一筆還躺在
- * 名單上。清單 keyset 分頁，只列進行中的業者與還沒被認領的店家。
- *
- * 認證狀態一定要顯示：對到的這家店可能還在申請認證、尚未核准，跟已經是核准通過的正式賣家意義不同，admin 要能分辨這一點
- * 才能決定現在要不要就綁定，所以獨立一欄顯示。
- *
- * 一鍵綁定重用詳情頁的 `ConvertConfirmDialog`。清單不帶聯絡方式也不保證是最新版本，所以開確認框時先 `GetProspect` 那一筆，
- * 讀到之前不能確認，送出帶讀到的 etag。送出失敗的處理：版本衝突留在框內（重讀那一筆後可以再送）；店家已被認領、業者
- * 不再是進行中、店家已關閉這類永久性失敗關框，頁面顯示伺服器的句子並重讀清單，那一列由伺服器決定是否還在；
- * 沒收到回應留在框內可重試。
- */
-
 const PAGE_SIZE = 50;
 
 const CONVERT_FAILED_TEXT = "歸因綁定失敗，請確認網路狀態後再試一次。";
 const CONVERT_CONFLICT_TEXT =
 	"資料已被其他操作更新。畫面已重新讀取，請確認最新狀態後再操作。";
 
-/** 這些錯誤碼表示這個配對現在不可行，重按只會拿到一樣的結果：關框、讓清單重讀。 */
 const PERMANENT_CODES: readonly Code[] = [
 	Code.AlreadyExists,
 	Code.FailedPrecondition,
 	Code.NotFound,
 ];
 
-/** 對帳列的唯一鍵：業者 ID 加店家 ID，不預設任何單一欄位一定唯一。 */
 function matchKey(match: ProspectTaxIDMatch): string {
 	return `${match.prospect?.id}:${match.storeId}`;
 }

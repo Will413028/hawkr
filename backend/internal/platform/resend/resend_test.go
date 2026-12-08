@@ -50,7 +50,6 @@ func TestSendClassifiesStatuses(t *testing.T) {
 	}
 }
 
-// 401、403 是金鑰設定問題：暫時性（修好設定後重試可能成功）並帶 ErrAuth 讓呼叫端告警。
 func TestSendRejectedKeyIsTransientAndFlagged(t *testing.T) {
 	for _, status := range []int{401, 403} {
 		err := classify(status, "restricted_api_key")
@@ -60,7 +59,6 @@ func TestSendRejectedKeyIsTransientAndFlagged(t *testing.T) {
 	}
 }
 
-// 409 以錯誤名稱區分：同鍵請求還在處理是暫時性，同鍵卻帶不同內容是永久性。
 func TestClassifyIdempotencyConflicts(t *testing.T) {
 	if err := classify(409, "concurrent_idempotent_requests"); !errors.Is(err, ErrTransient) {
 		t.Errorf("進行中：%v", err)

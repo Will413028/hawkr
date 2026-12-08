@@ -122,7 +122,6 @@ func depsLiteralProblems(t *testing.T, name string, src any, required []string) 
 	return problems, found
 }
 
-// NewHandler 對必填依賴在執行期才報錯；這支測試讓漏設在 unit 層就失敗，不必等 CI 的 integration。
 func TestHTTPAPIDepsLiteralsSetEveryRequiredField(t *testing.T) {
 	required := requiredDepsFields(t)
 	sort.Strings(required)

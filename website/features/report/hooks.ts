@@ -14,13 +14,11 @@ import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { queryKeys } from "@/lib/query/keys";
 import { getMyReport, listMyReports } from "./api";
 
-/** 詳情頁的資料：`GetMyReport` 與 `AddReportSupplement` 的回應共用這個形狀。 */
 export type StoreReportDetail = Pick<
 	GetMyReportResponse,
 	"report" | "supplements" | "evidence" | "canSupplement" | "supplementMax"
 >;
 
-/** 我的檢舉（`ListMyReports`，伺服器合併社群與店家兩種）：分頁讀取，項目原樣保留。 */
 export function useMyReports() {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
@@ -48,7 +46,6 @@ export function useMyReports() {
 	};
 }
 
-/** 一筆店家檢舉的詳情（`GetMyReport`）。`notFound`：別人的或不存在的 id（伺服器不區分）。 */
 export function useMyReport(reportId: string) {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();

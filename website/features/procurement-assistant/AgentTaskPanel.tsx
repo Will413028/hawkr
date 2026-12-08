@@ -16,8 +16,7 @@ interface AgentTaskPanelProps {
 	pending: boolean;
 	liveSteps: AgentStep[];
 	liveActivity: AgentActivityEvent[];
-	/** 目前搜尋 run 的公開列，已由訂閱層按 rowId 收斂；尚未收到或環境
-	 * 未開放此能力時，以既有 candidateSet 輪詢狀態顯示進度。 */
+
 	searchActivity: AgentActivityEvent[];
 	motion: AgentMotionState;
 	candidateSet: ProcurementCandidateSearch | null;
@@ -25,12 +24,6 @@ interface AgentTaskPanelProps {
 	onRetryPolling: () => void;
 }
 
-/** 主對話區的即時處理 surface，與正式回覆分開。
- *
- * 只顯示當前 turn 或搜尋 run 的公開狀態。完成後立即移除，不保留上一輪
- * 快照，也不把處理列寫入對話或成果。換 run／同 rowId 更新由 session 與
- * 訂閱層負責；此處直接呈現它們已收斂的當前資料。
- * Screen reader 的即時播報統一由 AssistantWorkspace 的 status 負責。 */
 export default function AgentTaskPanel({
 	stage,
 	pending,

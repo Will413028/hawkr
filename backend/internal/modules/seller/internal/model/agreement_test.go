@@ -111,7 +111,6 @@ func TestSourceTextsNormalizeToStoredValues(t *testing.T) {
 	}
 }
 
-// 版本是必填：空字串是 invalid_argument（欄位 AcceptedAgreements），不是版本過時。
 func TestCheckAgreementsRejectsAnEmptyVersionAsInvalidInput(t *testing.T) {
 	err := CheckAgreements(ApplyAgreements, []AgreementAcceptance{{Kind: AgreementSellerTerms, Version: ""}})
 	var ae *apperr.Error
@@ -120,7 +119,6 @@ func TestCheckAgreementsRejectsAnEmptyVersionAsInvalidInput(t *testing.T) {
 	}
 }
 
-// User-Agent 可以含非 UTF-8 位元組（HTTP header 允許）：去掉之後再存，Postgres 才收得下。
 func TestUserAgentTextDropsInvalidUTF8(t *testing.T) {
 	got := UserAgentText("hk/1.0 \xff\xfe(測試)\x80")
 	if got == nil || *got != "hk/1.0 (測試)" || !utf8.ValidString(*got) {

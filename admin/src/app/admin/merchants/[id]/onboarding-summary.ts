@@ -8,7 +8,6 @@ export type OnboardingSummaryState =
 	| { state: "error"; error?: unknown }
 	| { state: "ready"; tasks: OnboardingTask[]; complete: boolean };
 
-/** 讀取狀態的規則同 paymentAccountOf：有錯誤就是錯誤（not_found 也是），成功卻沒有任務是讀取錯誤。 */
 export function onboardingSummaryOf(result: {
 	error: unknown;
 	data: { tasks: OnboardingTask[]; complete: boolean } | undefined;
@@ -50,14 +49,12 @@ const PRESENTATION: Readonly<
 	[OnboardingTaskState.UNKNOWN]: UNKNOWN_PRESENTATION,
 };
 
-/** 任務狀態的圖示與色調；UNSPECIFIED 與表裡沒有的值一律是「未知」的呈現，不會借用已完成的。 */
 export function onboardingTaskPresentation(
 	state: OnboardingTaskState,
 ): OnboardingTaskPresentation {
 	return PRESENTATION[state] ?? UNKNOWN_PRESENTATION;
 }
 
-/** 總徽章：complete 是已開通；未完成且每項都認得是未開通；有任何一項狀態不明就不給徽章（來源讀不到時不能宣稱未開通）。 */
 export function onboardingBadge(
 	tasks: readonly OnboardingTask[],
 	complete: boolean,

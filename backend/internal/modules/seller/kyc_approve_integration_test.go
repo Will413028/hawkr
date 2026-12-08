@@ -41,7 +41,6 @@ func subscribeFail[E any](f *fixture, err error) {
 	events.Subscribe(f.bus, func(context.Context, E) error { return err })
 }
 
-// 不推斷重送：核准、退回生效後帶舊版本再送一次一律 VersionConflict（先於狀態檢查），不重複寫審核紀錄、不重發事件、不動申請。
 func TestStaleEtagAfterApproveAndRejectConflicts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -82,7 +81,6 @@ func TestStaleEtagAfterApproveAndRejectConflicts(t *testing.T) {
 	}
 }
 
-// 核准的寫入在同一個 transaction：核准失敗（事件的訂閱者失敗）時，申請維持審核中，收款帳戶的「建立中」列也不存在。
 func TestApproveIsAtomicWithTheAccountRequest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

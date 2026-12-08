@@ -17,14 +17,12 @@ import (
 
 var tracer trace.Tracer
 
-// InitTracer initializes the gateway tracer through the shared OTLP gRPC setup.
 func InitTracer(logger *zap.Logger) func(context.Context) error {
 	shutdown := pkgotel.InitTracer("gateway", logger)
 	tracer = otel.Tracer("gateway")
 	return shutdown
 }
 
-// TracingMiddleware creates a tracing middleware for Gin
 func TracingMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if tracer == nil {

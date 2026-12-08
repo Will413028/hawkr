@@ -12,9 +12,6 @@ var (
 
 func routeKey(method, path string) string { return method + " " + path }
 
-// Register records that (method, path) declared cap. Called by the router mount
-// helper. Panics if cap is not a known token — a typo in a capability constant
-// must fail loudly at boot, not silently under-gate.
 func Register(method, path string, cap Capability) {
 	if !IsKnown(cap) {
 		panic("authz.Register: unknown capability " + string(cap) + " for " + routeKey(method, path))
@@ -24,7 +21,6 @@ func Register(method, path string, cap Capability) {
 	registryMu.Unlock()
 }
 
-// LookupRoute returns the declared capability for (method, path), if any.
 func LookupRoute(method, path string) (Capability, bool) {
 	registryMu.Lock()
 	cap, ok := registry[routeKey(method, path)]
@@ -37,10 +33,6 @@ var (
 	adminRegistry   = map[string]AdminCapability{}
 )
 
-// RegisterAdmin records that (method, path) declared cap. Called by the
-// delegatedHandle mount helper. Panics if cap is not one of the ten tokens —
-// including the empty string, which is what makes "forgot to declare a capability"
-// a boot failure instead of an unguarded delegated route.
 func RegisterAdmin(method, path string, cap AdminCapability) {
 	if !IsKnownAdmin(cap) {
 		panic("authz.RegisterAdmin: unknown admin capability " + string(cap) + " for " + routeKey(method, path))
@@ -50,7 +42,6 @@ func RegisterAdmin(method, path string, cap AdminCapability) {
 	adminRegistryMu.Unlock()
 }
 
-// LookupAdminRoute returns the declared admin capability for (method, path), if any.
 func LookupAdminRoute(method, path string) (AdminCapability, bool) {
 	adminRegistryMu.Lock()
 	cap, ok := adminRegistry[routeKey(method, path)]
@@ -58,15 +49,12 @@ func LookupAdminRoute(method, path string) (AdminCapability, bool) {
 	return cap, ok
 }
 
-// RegisteredAdminRoute is one declared delegated-operation route.
 type RegisteredAdminRoute struct {
 	Method string
 	Path   string
 	Cap    AdminCapability
 }
 
-// RegisteredAdmin returns all declared delegated routes, sorted by path then method
-// for stable test and panic-message output.
 func RegisteredAdmin() []RegisteredAdminRoute {
 	adminRegistryMu.Lock()
 	out := make([]RegisteredAdminRoute, 0, len(adminRegistry))
@@ -88,15 +76,12 @@ func RegisteredAdmin() []RegisteredAdminRoute {
 	return out
 }
 
-// RegisteredRoute is one declared seller route.
 type RegisteredRoute struct {
 	Method string
 	Path   string
 	Cap    Capability
 }
 
-// Registered returns all declared seller routes, sorted by path then method for
-// stable test output.
 func Registered() []RegisteredRoute {
 	registryMu.Lock()
 	out := make([]RegisteredRoute, 0, len(registry))

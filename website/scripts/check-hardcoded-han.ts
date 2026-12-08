@@ -1,27 +1,10 @@
 #!/usr/bin/env node
 
-/**
- * 硬寫中文的 ratchet（多語系 ADR D4 與 2026-10-22 修訂；計畫 I-CI）。
- *
- * 會發佈 en 的 website 程式裡，含漢字的字面值（字串、樣板字串、JSX 文字；註解不算）只能減少：
- * baseline（`hardcoded-han-baseline.json`）逐筆記「檔案 → 字面值內容 → 次數」，不記行號。
- * - 檢查：某檔某字面值的次數超過 baseline（含 baseline 沒有的新檔、新字面值）就失敗；
- *   次數少於 baseline 也失敗，要求執行 `--update` 收緊，所以 baseline 只會跟著變少（betterer 的做法）。
- * - `--update`：重寫 baseline，只在「每個字面值內容的全域總次數都不增加」時允許（新檔、拆檔、改名、抽元件都適用）。
- * - `--check-baseline-against <path>`：目前 baseline 對另一份 baseline（merge-base 的版本），任一字面值的全域總次數變大就失敗。
- * 用 TypeScript AST，不用 regex。
- *
- * - `--init`：第一次建立 baseline；baseline 已存在時拒絕。`--update` 與檢查在 baseline 不存在時失敗。
- *
- * 用法：tsx scripts/check-hardcoded-han.ts [--init | --update | --check-baseline-against <path>]
- */
-
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript-compiler-api";
 
-/** 掃描的頂層目錄與檔案（相對 website 根）。 */
 export const SCAN_ROOTS = [
 	"app",
 	"components",
@@ -31,8 +14,6 @@ export const SCAN_ROOTS = [
 	"middleware.ts",
 ] as const;
 
-/** `features/delegated-operations` 裡被代行工作區以外的程式（賣家中心的頁面等）匯入的檔，會發佈 en，照樣掃；
- * 目錄內其餘的檔只有代行工作區用。這份清單由 `check-hardcoded-han.unit.test.ts` 對 import 圖逐檔驗證，漂移會讓測試失敗。 */
 export const DELEGATED_SHARED_FILES: ReadonlySet<string> = new Set([
 	"features/delegated-operations/confirm-content.ts",
 	"features/delegated-operations/load-failure.ts",
@@ -42,10 +23,6 @@ export const DELEGATED_SHARED_FILES: ReadonlySet<string> = new Set([
 	"features/delegated-operations/state/session.ts",
 ]);
 
-/**
- * 排除規則集中在這裡：代行工作區 `app/(delegated)` 與 `features/delegated-operations`（除 [DELEGATED_SHARED_FILES]）只有 zh-TW（不發佈 en）；
- * 測試（`tests`、`__tests__`、`testing` 目錄與 `*.test.*`）不是使用者面文字；生成檔（`*.gen.*`、`*.g.*`）不得手改，由各自的 drift 檢查守。`messages/*.json` 不是 ts，本來就不掃。
- */
 export function isExcluded(rel: string): boolean {
 	const path = rel.split("\\").join("/");
 	if (path.startsWith("app/(delegated)/")) return true;
@@ -67,10 +44,8 @@ export function isExcluded(rel: string): boolean {
 	return false;
 }
 
-/** 只算漢字（Script=Han，含擴充區）：計畫只管漢字，標點（、。）與注音符號不算硬寫中文。 */
 const HAN = /\p{Script=Han}/u;
 
-/** 掃描的副檔名；`.d.ts` 系列只有型別，不掃。 */
 const SOURCE_EXT = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const DECLARATION = /\.d\.[cm]?ts$/;
 
@@ -81,7 +56,6 @@ function scriptKind(fileName: string): ts.ScriptKind {
 	return ts.ScriptKind.TS;
 }
 
-/** 一個檔裡所有含漢字的字面值（保留重複）。樣板字串的各段合併成一筆，`${}` 以 `${}` 佔位。 */
 export function collectHanLiterals(fileName: string, text: string): string[] {
 	const sf = ts.createSourceFile(
 		fileName,
@@ -111,14 +85,12 @@ export function collectHanLiterals(fileName: string, text: string): string[] {
 	return out;
 }
 
-/** 檔案相對路徑 → 字面值內容 → 次數。 */
 export type Counts = Record<string, Record<string, number>>;
 
 function cmp(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** 依來源檔建出 Counts：沒有命中的檔不出現，鍵排序，輸出穩定。 */
 export function buildCounts(sources: ReadonlyMap<string, string>): Counts {
 	const out: Counts = {};
 	for (const file of [...sources.keys()].sort(cmp)) {
@@ -139,7 +111,6 @@ export interface Delta {
 	baseline: number;
 }
 
-/** 超過 baseline 的（含新檔、新字面值）與少於 baseline 的。 */
 export function compare(
 	current: Counts,
 	baseline: Counts,
@@ -171,7 +142,6 @@ function globalTotals(c: Counts): Map<string, number> {
 	return m;
 }
 
-/** 每個字面值內容的全域總次數（檔案之間搬移不改變它）。 */
 export function globalIncreases(
 	current: Counts,
 	baseline: Counts,
@@ -186,7 +156,6 @@ export function globalIncreases(
 	return increases;
 }
 
-/** `--update` 的放行條件：每個字面值內容的全域總次數都不增加（新檔、拆檔、改名、抽元件都適用）。 */
 export function canUpdate(
 	current: Counts,
 	baseline: Counts,
@@ -195,7 +164,6 @@ export function canUpdate(
 	return { ok: increases.length === 0, increases };
 }
 
-/** 目前 baseline 對另一份（merge-base 的）baseline：任一字面值的全域總次數變大就失敗。 */
 export function runBaselineAgainst(
 	current: Counts,
 	previous: Counts,
@@ -271,7 +239,6 @@ export interface RunResult {
 
 export type Mode = "check" | "update" | "init";
 
-/** 純函式：不碰檔案系統，方便測試。baseline 為 null 表示 baseline 檔不存在。 */
 export function run(
 	current: Counts,
 	baseline: Counts | null,

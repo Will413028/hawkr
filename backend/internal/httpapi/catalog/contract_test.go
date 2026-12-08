@@ -30,8 +30,6 @@ func reachable(root protoreflect.MessageDescriptor) (messages, enums map[string]
 	return messages, enums
 }
 
-// 公開訊息只帶 availability，不暴露賣家的狀態 enum（D24 Q14）：公開 service 每個 RPC 的請求與回應能走到的欄位裡都沒有 ProductStatus，
-// 也沒有只屬於賣家的訊息（SellerProduct、SellerProductSummary）。
 func TestPublicMessagesCarryNoSellerStatusEnum(t *testing.T) {
 	t.Parallel()
 	svc := catalogv1.File_hawkr_catalog_v1alpha1_catalog_proto.Services().ByName("CatalogPublicService")
@@ -66,7 +64,6 @@ func TestPublicMessagesCarryNoSellerStatusEnum(t *testing.T) {
 	}
 }
 
-// 公開讀取不帶賣家才有的欄位：etag、內部的建立與修改時間、低庫存門檻。
 func TestPublicProductHasNoSellerOnlyFields(t *testing.T) {
 	t.Parallel()
 	for _, m := range []protoreflect.MessageDescriptor{

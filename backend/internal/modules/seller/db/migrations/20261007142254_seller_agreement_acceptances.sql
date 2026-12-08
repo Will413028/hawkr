@@ -1,4 +1,3 @@
--- Create "agreement_acceptances" table
 CREATE TABLE "seller"."agreement_acceptances" (
   "acceptance_id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "store_id" bigint NOT NULL,
@@ -20,9 +19,6 @@ CREATE TABLE "seller"."agreement_acceptances" (
   CONSTRAINT "agreement_acceptances_user_agent_check" CHECK ((user_agent IS NULL) OR ((char_length(user_agent) >= 1) AND (char_length(user_agent) <= 512))),
   CONSTRAINT "agreement_acceptances_version_check" CHECK (char_length(version) >= 1)
 );
--- Create index "agreement_acceptances_seller_terms" to table: "agreement_acceptances"
 CREATE UNIQUE INDEX "agreement_acceptances_seller_terms" ON "seller"."agreement_acceptances" ("store_id") WHERE (kind = 'SELLER_TERMS'::text);
--- Create index "agreement_acceptances_store" to table: "agreement_acceptances"
 CREATE INDEX "agreement_acceptances_store" ON "seller"."agreement_acceptances" ("store_id", "accepted_at", "acceptance_id");
--- Create index "agreement_acceptances_submission" to table: "agreement_acceptances"
 CREATE INDEX "agreement_acceptances_submission" ON "seller"."agreement_acceptances" ("submission_review_id") WHERE (submission_review_id IS NOT NULL);

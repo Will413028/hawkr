@@ -53,7 +53,6 @@ func batchGet(t *testing.T, h *Public, ids ...string) (*pb.BatchGetStoresRespons
 	return resp.Msg, nil
 }
 
-// 賣家預覽自己的店：不論是否公開都讀得到統計；評價 port 失敗時只有評價欄位不設。
 func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 	notExposable := &fakeModule{}
 	followers := fakeFollowerCounts{counts: map[int64]int64{11: 5}}
@@ -126,7 +125,6 @@ func TestBatchGetStoresSurvivesAFailedRatingRead(t *testing.T) {
 	}
 }
 
-// 超過一批的上限時分批，每批各讀一次；每張卡片拿到自己那批的結果。
 func TestRateCardsSplitsLargeBatches(t *testing.T) {
 	const n = 250
 	ids := make([]int64, n)
@@ -149,7 +147,6 @@ func TestRateCardsSplitsLargeBatches(t *testing.T) {
 	}
 }
 
-// 缺任何一個必要依賴時建構就失敗，執行期不再判斷 nil。
 func TestNewStatsSourceRequiresEveryDependency(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	for name, c := range map[string]struct {
@@ -167,7 +164,6 @@ func TestNewStatsSourceRequiresEveryDependency(t *testing.T) {
 	}
 }
 
-// 空批次不讀取。
 func TestRateCardsWithAnEmptyBatchDoesNotRead(t *testing.T) {
 	ratings := &batchRatings{}
 	testStats(fakeFollowerCounts{}, ratings).RateCards(context.Background(), nil, nil)

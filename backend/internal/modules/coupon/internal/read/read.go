@@ -1,5 +1,3 @@
-// Package read 是 coupon 的讀取路徑：買家的券與可領的活動、賣家的活動列表與明細。排序與分頁在 SQL 內完成（keyset，created_at 與 id 由新到舊）；
-// 能不能領、能不能用只問 qualify（領券與鎖券同一個判定），這裡不另寫第二份規則（BD1、BD2、BD11）。
 package read
 
 import (
@@ -20,13 +18,11 @@ import (
 )
 
 const (
-	// DefaultPageSize 與 MaxPageSize 是列表一頁的預設與上限。
 	DefaultPageSize = 20
 	MaxPageSize     = 100
 	scanBatch       = 100
 )
 
-// Deps 是讀取路徑的依賴。
 type Deps struct {
 	DB         *db.DB
 	Qualify    *qualify.Service
@@ -34,15 +30,12 @@ type Deps struct {
 	Now        func() time.Time
 }
 
-// Service 是讀取路徑。
 type Service struct{ d Deps }
 
-// New 建立讀取路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// Cursor 是列表的排序鍵：上一頁最後一筆的建立時間與 ID。
 type Cursor struct {
 	At time.Time
 	ID uuid.UUID
@@ -67,13 +60,11 @@ func size(n int32) int {
 
 func rowLimit(want int) int32 { return int32(want + 1) } //nolint:gosec // want 最多 MaxPageSize
 
-// Checkout 是結帳的情境：只留這張訂單現在用得上的券，並算預估折抵。
 type Checkout struct {
 	StoreID     int64
 	OrderAmount int64
 }
 
-// VoucherView 是一張券與它的活動。Expired 從活動的 EndAt 推導（到期不是狀態）。EstimatedDiscount 只有帶 Checkout 時才有值。
 type VoucherView struct {
 	Voucher           model.Voucher
 	Campaign          model.Campaign
@@ -81,7 +72,6 @@ type VoucherView struct {
 	EstimatedDiscount int64
 }
 
-// VoucherListInput 是買家券列表的輸入。Statuses 為空是全部狀態；帶 Checkout 時只回 AVAILABLE 而且現在能用的券。
 type VoucherListInput struct {
 	BuyerID  int64
 	Statuses []model.VoucherStatus
@@ -90,13 +80,11 @@ type VoucherListInput struct {
 	After    *Cursor
 }
 
-// VoucherPage 是一頁券；Next 為 nil 表示最後一頁。
 type VoucherPage struct {
 	Vouchers []VoucherView
 	Next     *Cursor
 }
 
-// ListVouchers 列出買家的券，新到舊。
 func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (VoucherPage, error) {
 	if in.BuyerID <= 0 {
 		return VoucherPage{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
@@ -197,7 +185,6 @@ func rejection(err error) error {
 	return err
 }
 
-// ClaimableInput 是買家可領活動列表的輸入；StoreID 非 0 時只留該店與全平台的活動。
 type ClaimableInput struct {
 	BuyerID int64
 	StoreID int64
@@ -205,13 +192,11 @@ type ClaimableInput struct {
 	After   *Cursor
 }
 
-// CampaignPage 是一頁活動；Next 為 nil 表示最後一頁。
 type CampaignPage struct {
 	Campaigns []model.Campaign
 	Next      *Cursor
 }
 
-// ListClaimable 列出買家現在領得到的活動：還有名額、買家沒有這個活動的券，而且通過 qualify.Check（狀態、時間窗、店家停權、資格）。
 func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (CampaignPage, error) {
 	if in.BuyerID <= 0 {
 		return CampaignPage{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
@@ -262,7 +247,6 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 	return out, err
 }
 
-// SellerListInput 是賣家活動列表的輸入；Status 為空是全部。
 type SellerListInput struct {
 	StoreID int64
 	Status  model.CampaignStatus
@@ -270,7 +254,6 @@ type SellerListInput struct {
 	After   *Cursor
 }
 
-// SellerCampaignPage 是一頁賣家活動，加上店家的配額與同時進行中的活動數（與建立時的配額檢查同一個口徑）。
 type SellerCampaignPage struct {
 	Campaigns     []SellerCampaign
 	Next          *Cursor
@@ -278,13 +261,11 @@ type SellerCampaignPage struct {
 	CurrentActive int32
 }
 
-// SellerCampaign 是賣家看到的一個活動；Expired 用模組的時鐘從 EndAt 推導（與 VoucherView 同一個口徑）。
 type SellerCampaign struct {
 	Campaign model.Campaign
 	Expired  bool
 }
 
-// ListSellerCampaigns 列出店家自己發的活動，新到舊。
 func (s *Service) ListSellerCampaigns(ctx context.Context, in SellerListInput) (SellerCampaignPage, error) {
 	if in.StoreID <= 0 {
 		return SellerCampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
@@ -344,7 +325,6 @@ func (s *Service) GetSellerQuota(ctx context.Context, storeID int64) (int32, err
 	return s.quota(ctx, s.q(ctx), storeID)
 }
 
-// CampaignDetail 是賣家看到的活動明細：名單（DESIGNATED）與各狀態的券數。
 type CampaignDetail struct {
 	SellerCampaign
 	TargetBuyers []int64
@@ -354,7 +334,6 @@ type CampaignDetail struct {
 	Voided       int32
 }
 
-// GetSellerCampaign 讀店家自己的活動；不存在、不是這家店發的與系統補償活動都回同一個 NotFound（防枚舉）。
 func (s *Service) GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (CampaignDetail, error) {
 	if storeID <= 0 {
 		return CampaignDetail{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
@@ -364,7 +343,6 @@ func (s *Service) GetSellerCampaign(ctx context.Context, storeID int64, id uuid.
 	})
 }
 
-// GetCampaign 讀任一個活動的明細（後台）：平台、店家與補償活動都讀得到；不存在回 NotFound。
 func (s *Service) GetCampaign(ctx context.Context, id uuid.UUID) (CampaignDetail, error) {
 	return s.detail(ctx, id, func(model.Campaign) bool { return false })
 }
@@ -409,7 +387,6 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, hidden func(model.Ca
 	return out, err
 }
 
-// AdminListInput 是後台活動列表的輸入：Status 為空是全部；PlatformOnly 只列平台（管理員）發的，StoreID 大於 0 只列這家店發的，兩者不能同時設。
 type AdminListInput struct {
 	Status       model.CampaignStatus
 	PlatformOnly bool
@@ -418,13 +395,11 @@ type AdminListInput struct {
 	After        *Cursor
 }
 
-// AdminCampaignPage 是一頁後台的活動。
 type AdminCampaignPage struct {
 	Campaigns []SellerCampaign
 	Next      *Cursor
 }
 
-// ListCampaigns 列出平台與店家的活動，新到舊，不含系統建立的補償活動（後台）。
 func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCampaignPage, error) {
 	if in.StoreID < 0 || (in.PlatformOnly && in.StoreID > 0) {
 		return AdminCampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
@@ -463,7 +438,6 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 	return out, err
 }
 
-// GetVoucher 讀買家自己的一張券與它的活動；不存在與不是這位買家的回同一個 NotFound。
 func (s *Service) GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (VoucherView, error) {
 	if buyerID <= 0 {
 		return VoucherView{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)

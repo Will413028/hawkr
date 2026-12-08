@@ -7,11 +7,6 @@ interface SellerWebsiteLinkProps {
 	href: string;
 }
 
-/**
- * Official-website affordance shown inline in the seller meta row (next to the
- * subscriber count). The globe is painted in the primary green so it matches
- * the neighbouring meta icons.
- */
 export default function SellerWebsiteLink({ href }: SellerWebsiteLinkProps) {
 	return (
 		<a

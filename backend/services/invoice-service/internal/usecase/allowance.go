@@ -18,10 +18,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Allowance 是折讓軸。
-//
-// 它與 Voiding 分開而不是加一個 if：兩者送的 payload、落的狀態、要維護的反正規化欄位
-// 完全不同（折讓要累加 allowance_total_amount 與逐行 allowanced_amount，作廢不用）。
 type Allowance struct {
 	tx          database.TxManager
 	docs        domain.DocumentRepository
@@ -39,8 +35,6 @@ type Allowance struct {
 	log         *zap.Logger
 }
 
-// NewAllowance 組出折讓軸。cfg 與 Issuance／Voiding 共用同一份 —— 三者搶的是
-// **同一張表的同一組候選**，租約長度與退避必須一致。
 func NewAllowance(
 	tx database.TxManager,
 	docs domain.DocumentRepository,
@@ -65,7 +59,6 @@ func NewAllowance(
 	}
 }
 
-// WithClock 讓測試注入時鐘。
 func (u *Allowance) WithClock(now func() time.Time) *Allowance {
 	if now != nil {
 		u.now = now
@@ -73,16 +66,6 @@ func (u *Allowance) WithClock(now func() time.Time) *Allowance {
 	return u
 }
 
-// ClaimForAllowanceAt 是 worker 的租約閘門（形狀與 ClaimForVoidAt 相同）。
-//
-// 🔴 `ops.Claim` 的簽章是 `(ctx, id, now, leaseUntil)`，兩個 time.Time **不可對調**：
-// `now` 落在 `started_at`／`updated_at` 與候選述詞的 `next_attempt_at <= claimable_before`，
-// `leaseUntil` 落在 `next_attempt_at`（＝租約本身）。對調的後果是
-// `next_attempt_at` 被寫成**當下** ⇒ 租約長度變 0 ⇒ 這一列在副作用還在飛的時候就已經
-// 回到候選集合，而 `MarkInvoiceAdjustmentSending` 的 allowed-from 刻意含 `SENDING` 自己
-// ⇒ adjustment 那一層攔不住第二個認領者 ⇒ 同一筆折讓打第二次 AMEGO。
-// 兩個參數同型別，編譯器不會出聲；dev 上的指紋是 `started_at − updated_at ＝ +ClaimLease`
-// （2026-09-05 實查 ALLOWANCE 5 列全中，而 VOID 15 列全無）。
 func (u *Allowance) ClaimForAllowanceAt(
 	ctx context.Context, operationID int64, now, leaseUntil time.Time,
 ) (bool, error) {
@@ -119,11 +102,6 @@ func (u *Allowance) ClaimForAllowanceAt(
 	return claimed, err
 }
 
-// SubmitAllowance 送一張折讓單（G08 → G09／G10／G11／G12）。
-//
-// 契約與 SubmitVoid 逐字相同：回 error 只代表「這一輪連狀態都沒寫成」（DB 斷線之類），
-// 所有業務落點都回 nil —— 狀態已經寫定。兩者共用同一個 worker，契約不一致會讓
-// worker 的 attempt 簿記打在錯的前提上。
 func (u *Allowance) SubmitAllowance(ctx context.Context, operationID int64) error {
 	op, err := u.ops.GetByID(ctx, operationID)
 	if err != nil {
@@ -510,14 +488,6 @@ func adjustmentAlreadySettled(status string) bool {
 
 const outboxAggregateAdjustment = "ADJUSTMENT"
 
-// ConfirmAllowance 是折讓的「結果未明」收斂路徑，由 INV.rc 分派進來。
-//
-// 🔴 折讓單**不能**走 recheck 預設的 probeOperation：那條打的是 invoice_query
-// type=order，會查到那張仍然存在的**原發票**並判成「開立成功」⇒ 把折讓 operation
-// 標成完成，而折讓到底開沒開立沒有人知道。折讓只有一種問法——拿我方自產的
-// allowance_number 打 allowance_query（AMEGO 開立折讓不回傳任何識別碼，
-// 所以那個號碼是「送出成功但回應遺失」時唯一的救回路徑，見 InsertInvoiceAdjustment）。
-// 同一形狀的坑在作廢軸已經踩過一次，見 RecheckVoidConfirmer 的說明。
 func (u *Allowance) ConfirmAllowance(ctx context.Context, op domain.Operation) error {
 	adj, err := u.adjustmentOf(ctx, op)
 	if err != nil {

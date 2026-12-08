@@ -1,4 +1,3 @@
-// Package read 是評價的讀取路徑：公開列表、單筆、作者本人與統計。公開讀取的 SQL 都在 db/queries/public.sql，以同一段公開可讀述詞開頭。
 package read
 
 import (
@@ -18,13 +17,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Deps 是讀取路徑的依賴。
 type Deps struct{ DB *db.DB }
 
-// Service 是讀取路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立讀取路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -85,7 +81,6 @@ func (s *Service) page(ctx context.Context, list []store.ReviewReview, size int3
 	return out, nil
 }
 
-// ListProductReviews 是商品的公開評價；viewerBuyerID 大於 0 時套用觀看者的封鎖（買家之間任一方向、觀看者封鎖店），在 keyset 之前過濾。
 func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	rating, err := ratingArg(ctx, f)
 	if err != nil {
@@ -109,7 +104,6 @@ func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, v
 	return s.page(ctx, list, size)
 }
 
-// ListStoreReviews 是店家的公開評價（買家看的賣家評價頁），觀看者規則同 ListProductReviews。
 func (s *Service) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	rating, err := ratingArg(ctx, f)
 	if err != nil {
@@ -133,12 +127,10 @@ func (s *Service) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID i
 	return s.page(ctx, list, size)
 }
 
-// ListOwnStoreReviews 是店家自己的後台看到的評價：公開可讀，不套觀看者（店家沒有買家身分）。
 func (s *Service) ListOwnStoreReviews(ctx context.Context, storeID int64, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	return s.ListStoreReviews(ctx, storeID, 0, f, after, size)
 }
 
-// ListMyReviews 是作者本人的評價歷史：被隱藏的不給作者（舊行為）；orderItemID 大於 0 時只列那個訂單項目的評價。
 func (s *Service) ListMyReviews(ctx context.Context, buyerID, orderItemID int64, after *model.Cursor, size int32) (model.Page, error) {
 	size = pageSize(size)
 	at, id := cursorParams(after)
@@ -149,7 +141,6 @@ func (s *Service) ListMyReviews(ctx context.Context, buyerID, orderItemID int64,
 	return s.page(ctx, list, size)
 }
 
-// GetReview 是單筆讀取：與列表同一個公開可讀述詞，觀看者規則同列表；不可讀的與不存在的同一個 NotFound，不洩漏存在性。
 func (s *Service) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (model.Review, error) {
 	var r store.ReviewReview
 	var err error
@@ -191,7 +182,6 @@ func (s *Service) takenDownReplies(ctx context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
-// ReviewForReport 是檢舉用的單筆讀取：可讀規則與 GetReview 共用同一組公開可讀述詞與觀看者封鎖，不可讀與不存在同為 NotFound；不鎖列、加入呼叫方的 transaction。
 func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (model.ReportedReview, error) {
 	r, err := s.GetReview(ctx, id, viewerBuyerID)
 	if err != nil {
@@ -207,7 +197,6 @@ func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyer
 	return out, nil
 }
 
-// ReviewForRelay 讀單則評價的原始列與它現在是否公開可讀（relay 組事件 payload 用，不套公開可讀述詞）；列不存在（已清除）是 NotFound。
 func (s *Service) ReviewForRelay(ctx context.Context, id uuid.UUID) (model.RelayReview, error) {
 	r, err := s.q(ctx).GetReviewByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -227,7 +216,6 @@ func (s *Service) ReviewForRelay(ctx context.Context, id uuid.UUID) (model.Relay
 	return model.RelayReview{Review: rows.Review(r, rows.Images(imgs)[id]), Public: public}, nil
 }
 
-// ReviewStore 回評價所屬的店與現在是否公開可讀（不套公開可讀述詞）；不存在是 NotFound。
 func (s *Service) ReviewStore(ctx context.Context, id uuid.UUID) (model.ReviewStore, error) {
 	row, err := s.q(ctx).GetReviewStore(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -239,7 +227,6 @@ func (s *Service) ReviewStore(ctx context.Context, id uuid.UUID) (model.ReviewSt
 	return model.ReviewStore{StoreID: row.StoreID, Public: row.Public}, nil
 }
 
-// ProductStats 是商品的評價統計（公開可讀的評價，不套觀看者）。
 func (s *Service) ProductStats(ctx context.Context, productID uuid.UUID) (model.ProductStats, error) {
 	r, err := s.q(ctx).ProductStats(ctx, productID)
 	return model.ProductStats{
@@ -248,7 +235,6 @@ func (s *Service) ProductStats(ctx context.Context, productID uuid.UUID) (model.
 	}, err
 }
 
-// StoreStats 是店家的評價統計（含各星等的數量）。
 func (s *Service) StoreStats(ctx context.Context, storeID int64) (model.StoreStats, error) {
 	r, err := s.q(ctx).StoreStats(ctx, storeID)
 	return model.StoreStats{
@@ -257,8 +243,6 @@ func (s *Service) StoreStats(ctx context.Context, storeID int64) (model.StoreSta
 	}, err
 }
 
-// StoreRatingStats 批次回傳多家店的評分：storeIDs 必須是 1 到 MaxStoreRatingStatsBatch 個正整數，重複的只算一次；只回有公開評價的店。
-// 失敗回錯誤（fail-closed）。
 func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]model.StoreRating, error) {
 	if len(storeIDs) == 0 || len(storeIDs) > model.MaxStoreRatingStatsBatch {
 		return nil, apperr.InvalidInputOn([]string{"StoreIDs"}, "%s", text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch}))

@@ -21,10 +21,6 @@ function PostsEmpty() {
 	);
 }
 
-/**
- * 貼文分頁（唯讀）：讀店主端 `ListMyPosts` 的已發布貼文。卡片與詳情以 `readOnly` 渲染，
- * 不含按讚、留言、分享、編輯、刪除或封鎖控制。
- */
 export function PreviewPostsGrid({
 	posts,
 	hasMore,

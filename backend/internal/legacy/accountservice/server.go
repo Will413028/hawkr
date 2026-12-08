@@ -1,10 +1,3 @@
-// Package accountservice 是遷移期的暫時轉接：單體替舊服務提供 account-service 的 gRPC（AccountService），讓還沒搬進
-// 單體的呼叫方（seller、crm 與 gateway）照舊呼叫，實作是 identity 模組。呼叫方都搬進單體
-// （遷移計畫 A3、A6、B7，以及 gateway 刪除）之後刪除。
-//
-// 只實作仍有呼叫方的方法（遷移計畫的 rpc-calls.csv）；其餘由 Unimplemented 回 unimplemented。業務錯誤照舊放在回應的
-// code（舊的 go-pkg/errors：400、404），不是 gRPC 的 status：呼叫方是這樣判斷的。服務間的 HMAC 簽章不驗：legacy 的
-// listener 只存在於本機與 CI（gateway 與舊服務不會部署，〈API 設計規範（Connect）〉§二）。
 package accountservice
 
 import (
@@ -25,7 +18,6 @@ const (
 	codeNotFound     = 404
 )
 
-// Server 實作 AccountService 的子集。
 type Server struct {
 	accountconnect.UnimplementedAccountServiceHandler
 	m   *identity.Module
@@ -34,7 +26,6 @@ type Server struct {
 
 var _ accountconnect.AccountServiceHandler = (*Server)(nil)
 
-// New 建立 server。
 func New(m *identity.Module, log *slog.Logger) *Server {
 	return &Server{m: m, log: log}
 }

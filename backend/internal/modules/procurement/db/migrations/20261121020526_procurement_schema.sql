@@ -1,6 +1,4 @@
--- Add new schema named "procurement"
 CREATE SCHEMA "procurement";
--- Create "app_states" table
 CREATE TABLE "procurement"."app_states" (
   "app_name" text NOT NULL,
   "state" jsonb NOT NULL DEFAULT '{}',
@@ -8,7 +6,6 @@ CREATE TABLE "procurement"."app_states" (
   PRIMARY KEY ("app_name"),
   CONSTRAINT "app_states_state_check" CHECK (jsonb_typeof(state) = 'object'::text)
 );
--- Create "requests" table
 CREATE TABLE "procurement"."requests" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NULL,
@@ -19,9 +16,7 @@ CREATE TABLE "procurement"."requests" (
   CONSTRAINT "requests_buyer_check" CHECK (buyer_id > 0),
   CONSTRAINT "requests_status_check" CHECK (status = ANY (ARRAY['CLARIFYING'::text, 'REQUIREMENT_READY'::text, 'MATCHING'::text]))
 );
--- Create index "requests_buyer" to table: "requests"
 CREATE INDEX "requests_buyer" ON "procurement"."requests" ("buyer_id", "created_at" DESC) WHERE (buyer_id IS NOT NULL);
--- Create "usage" table
 CREATE TABLE "procurement"."usage" (
   "buyer_id" bigint NOT NULL,
   "period_start" timestamptz NOT NULL,
@@ -31,7 +26,6 @@ CREATE TABLE "procurement"."usage" (
   CONSTRAINT "usage_buyer_check" CHECK (buyer_id > 0),
   CONSTRAINT "usage_used_check" CHECK (used >= 0)
 );
--- Create "user_states" table
 CREATE TABLE "procurement"."user_states" (
   "app_name" text NOT NULL,
   "user_id" text NOT NULL,
@@ -40,7 +34,6 @@ CREATE TABLE "procurement"."user_states" (
   PRIMARY KEY ("app_name", "user_id"),
   CONSTRAINT "user_states_state_check" CHECK (jsonb_typeof(state) = 'object'::text)
 );
--- Create "request_revisions" table
 CREATE TABLE "procurement"."request_revisions" (
   "id" uuid NOT NULL,
   "request_id" uuid NOT NULL,
@@ -72,11 +65,8 @@ CREATE TABLE "procurement"."request_revisions" (
   CONSTRAINT "request_revisions_status_check" CHECK (status = ANY (ARRAY['ACTIVE'::text, 'SUPERSEDED'::text])),
   CONSTRAINT "request_revisions_unit_check" CHECK (((char_length(unit) >= 1) AND (char_length(unit) <= 40)) AND (unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))
 );
--- Create index "request_revisions_active" to table: "request_revisions"
 CREATE UNIQUE INDEX "request_revisions_active" ON "procurement"."request_revisions" ("request_id") WHERE (status = 'ACTIVE'::text);
--- Create index "request_revisions_no" to table: "request_revisions"
 CREATE UNIQUE INDEX "request_revisions_no" ON "procurement"."request_revisions" ("request_id", "revision_no");
--- Create "candidate_sets" table
 CREATE TABLE "procurement"."candidate_sets" (
   "id" uuid NOT NULL,
   "request_id" uuid NOT NULL,
@@ -89,11 +79,8 @@ CREATE TABLE "procurement"."candidate_sets" (
   CONSTRAINT "candidate_sets_request_revision_id_fkey" FOREIGN KEY ("request_revision_id") REFERENCES "procurement"."request_revisions" ("id") ON UPDATE NO ACTION ON DELETE CASCADE,
   CONSTRAINT "candidate_sets_buyer_check" CHECK (buyer_id > 0)
 );
--- Create index "candidate_sets_idempotency" to table: "candidate_sets"
 CREATE UNIQUE INDEX "candidate_sets_idempotency" ON "procurement"."candidate_sets" ("request_revision_id", "client_request_id");
--- Create index "candidate_sets_request" to table: "candidate_sets"
 CREATE INDEX "candidate_sets_request" ON "procurement"."candidate_sets" ("request_id", "created_at" DESC);
--- Create "conversations" table
 CREATE TABLE "procurement"."conversations" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NOT NULL,
@@ -111,11 +98,8 @@ CREATE TABLE "procurement"."conversations" (
   CONSTRAINT "conversations_title_check" CHECK ((char_length(title) <= 200) AND (title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text)),
   CONSTRAINT "conversations_title_source_check" CHECK (title_source = ANY (ARRAY['AUTO'::text, 'USER'::text]))
 );
--- Create index "conversations_buyer_active" to table: "conversations"
 CREATE INDEX "conversations_buyer_active" ON "procurement"."conversations" ("buyer_id", "updated_at" DESC, "id" DESC) WHERE (deleted_at IS NULL);
--- Create index "conversations_request" to table: "conversations"
 CREATE UNIQUE INDEX "conversations_request" ON "procurement"."conversations" ("request_id");
--- Create "price_previews" table
 CREATE TABLE "procurement"."price_previews" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NULL,
@@ -142,11 +126,8 @@ CREATE TABLE "procurement"."price_previews" (
   CONSTRAINT "price_previews_total_check" CHECK (((total_lower_amount IS NULL) = (total_upper_amount IS NULL)) AND ((total_lower_amount IS NULL) = (total_quantity IS NULL)) AND ((total_lower_amount IS NULL) = (total_unit IS NULL))),
   CONSTRAINT "price_previews_total_unit_check" CHECK ((char_length(total_unit) <= 40) AND (total_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))
 );
--- Create index "price_previews_idempotency" to table: "price_previews"
 CREATE UNIQUE INDEX "price_previews_idempotency" ON "procurement"."price_previews" ("buyer_id", "client_request_id");
--- Create index "price_previews_request" to table: "price_previews"
 CREATE INDEX "price_previews_request" ON "procurement"."price_previews" ("request_id");
--- Create "confirmed_rfq_snapshots" table
 CREATE TABLE "procurement"."confirmed_rfq_snapshots" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NULL,
@@ -164,11 +145,8 @@ CREATE TABLE "procurement"."confirmed_rfq_snapshots" (
   CONSTRAINT "confirmed_rfq_snapshots_buyer_check" CHECK (buyer_id > 0),
   CONSTRAINT "confirmed_rfq_snapshots_note_check" CHECK ((char_length(buyer_note) <= 500) AND (buyer_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))
 );
--- Create index "confirmed_rfq_snapshots_idempotency" to table: "confirmed_rfq_snapshots"
 CREATE UNIQUE INDEX "confirmed_rfq_snapshots_idempotency" ON "procurement"."confirmed_rfq_snapshots" ("buyer_id", "client_request_id");
--- Create index "confirmed_rfq_snapshots_request" to table: "confirmed_rfq_snapshots"
 CREATE INDEX "confirmed_rfq_snapshots_request" ON "procurement"."confirmed_rfq_snapshots" ("request_id", "created_at" DESC);
--- Create "rfq_publication_approvals" table
 CREATE TABLE "procurement"."rfq_publication_approvals" (
   "id" uuid NOT NULL,
   "version" integer NOT NULL DEFAULT 1,
@@ -198,11 +176,8 @@ CREATE TABLE "procurement"."rfq_publication_approvals" (
   CONSTRAINT "rfq_publication_approvals_state_check" CHECK (state = ANY (ARRAY['PENDING'::text, 'EXECUTING'::text, 'SUCCEEDED'::text])),
   CONSTRAINT "rfq_publication_approvals_version_check" CHECK (version >= 1)
 );
--- Create index "rfq_publication_approvals_idempotency" to table: "rfq_publication_approvals"
 CREATE UNIQUE INDEX "rfq_publication_approvals_idempotency" ON "procurement"."rfq_publication_approvals" ("buyer_id", "client_request_id");
--- Create index "rfq_publication_approvals_request" to table: "rfq_publication_approvals"
 CREATE INDEX "rfq_publication_approvals_request" ON "procurement"."rfq_publication_approvals" ("request_id", "created_at" DESC);
--- Create "rfq_publications" table
 CREATE TABLE "procurement"."rfq_publications" (
   "id" uuid NOT NULL,
   "version" integer NOT NULL DEFAULT 1,
@@ -225,13 +200,9 @@ CREATE TABLE "procurement"."rfq_publications" (
   CONSTRAINT "rfq_publications_state_check" CHECK (state = 'PUBLISHED'::text),
   CONSTRAINT "rfq_publications_version_check" CHECK (version >= 1)
 );
--- Create index "rfq_publications_approval" to table: "rfq_publications"
 CREATE UNIQUE INDEX "rfq_publications_approval" ON "procurement"."rfq_publications" ("approval_id");
--- Create index "rfq_publications_idempotency" to table: "rfq_publications"
 CREATE UNIQUE INDEX "rfq_publications_idempotency" ON "procurement"."rfq_publications" ("buyer_id", "client_request_id");
--- Create index "rfq_publications_request" to table: "rfq_publications"
 CREATE INDEX "rfq_publications_request" ON "procurement"."rfq_publications" ("request_id", "created_at" DESC);
--- Create "agent_runs" table
 CREATE TABLE "procurement"."agent_runs" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NOT NULL,
@@ -265,13 +236,9 @@ CREATE TABLE "procurement"."agent_runs" (
   CONSTRAINT "agent_runs_status_check" CHECK (status = ANY (ARRAY['QUEUED'::text, 'RUNNING'::text, 'WAITING_FOR_INPUT'::text, 'CANCEL_REQUESTED'::text, 'SUCCEEDED'::text, 'FAILED'::text, 'CANCELLED'::text, 'RESUMED'::text, 'EXPIRED'::text])),
   CONSTRAINT "agent_runs_type_check" CHECK (run_type = ANY (ARRAY['TURN'::text, 'CANDIDATE_SEARCH'::text, 'CLARIFICATION_RESUME'::text, 'PUBLICATION'::text]))
 );
--- Create index "agent_runs_idempotency" to table: "agent_runs"
 CREATE UNIQUE INDEX "agent_runs_idempotency" ON "procurement"."agent_runs" ("buyer_id", "client_request_id");
--- Create index "agent_runs_request" to table: "agent_runs"
 CREATE INDEX "agent_runs_request" ON "procurement"."agent_runs" ("request_id", "created_at" DESC);
--- Create index "agent_runs_unfinished" to table: "agent_runs"
 CREATE INDEX "agent_runs_unfinished" ON "procurement"."agent_runs" ("status", "created_at") WHERE (status = ANY (ARRAY['QUEUED'::text, 'RUNNING'::text]));
--- Create "agent_run_artifacts" table
 CREATE TABLE "procurement"."agent_run_artifacts" (
   "artifact_id" uuid NOT NULL,
   "version" integer NOT NULL,
@@ -287,9 +254,7 @@ CREATE TABLE "procurement"."agent_run_artifacts" (
   CONSTRAINT "agent_run_artifacts_data_check" CHECK (jsonb_typeof(data) = 'object'::text),
   CONSTRAINT "agent_run_artifacts_version_check" CHECK (version >= 1)
 );
--- Create index "agent_run_artifacts_run" to table: "agent_run_artifacts"
 CREATE INDEX "agent_run_artifacts_run" ON "procurement"."agent_run_artifacts" ("run_id", "artifact_type");
--- Create "agent_run_events" table
 CREATE TABLE "procurement"."agent_run_events" (
   "run_id" uuid NOT NULL,
   "seq" bigint NOT NULL,
@@ -303,7 +268,6 @@ CREATE TABLE "procurement"."agent_run_events" (
   CONSTRAINT "agent_run_events_seq_check" CHECK (seq >= 1),
   CONSTRAINT "agent_run_events_type_check" CHECK (char_length(event_type) >= 1)
 );
--- Create "agent_run_inputs" table
 CREATE TABLE "procurement"."agent_run_inputs" (
   "run_id" uuid NOT NULL,
   "buyer_message" text NOT NULL,
@@ -312,7 +276,6 @@ CREATE TABLE "procurement"."agent_run_inputs" (
   CONSTRAINT "agent_run_inputs_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "procurement"."agent_runs" ("id") ON UPDATE NO ACTION ON DELETE CASCADE,
   CONSTRAINT "agent_run_inputs_message_check" CHECK (((char_length(buyer_message) >= 1) AND (char_length(buyer_message) <= 2000)) AND (buyer_message !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))
 );
--- Create "agent_run_interrupts" table
 CREATE TABLE "procurement"."agent_run_interrupts" (
   "id" uuid NOT NULL,
   "run_id" uuid NOT NULL,
@@ -330,9 +293,7 @@ CREATE TABLE "procurement"."agent_run_interrupts" (
   CONSTRAINT "agent_run_interrupts_payload_check" CHECK (jsonb_typeof(payload) = 'object'::text),
   CONSTRAINT "agent_run_interrupts_status_check" CHECK (status = ANY (ARRAY['PENDING'::text, 'RESOLVED'::text]))
 );
--- Create index "agent_run_interrupts_run" to table: "agent_run_interrupts"
 CREATE INDEX "agent_run_interrupts_run" ON "procurement"."agent_run_interrupts" ("run_id");
--- Create "seller_responses" table
 CREATE TABLE "procurement"."seller_responses" (
   "id" uuid NOT NULL,
   "publication_id" uuid NOT NULL,
@@ -354,11 +315,8 @@ CREATE TABLE "procurement"."seller_responses" (
   CONSTRAINT "seller_responses_write_closed_pair" CHECK ((write_closed_at IS NULL) = (write_closed_reason IS NULL)),
   CONSTRAINT "seller_responses_write_closed_reason" CHECK ((write_closed_reason IS NULL) OR (write_closed_reason = 'DECLINED'::text))
 );
--- Create index "seller_responses_publication_store" to table: "seller_responses"
 CREATE UNIQUE INDEX "seller_responses_publication_store" ON "procurement"."seller_responses" ("publication_id", "store_id");
--- Create index "seller_responses_request_submitted" to table: "seller_responses"
 CREATE INDEX "seller_responses_request_submitted" ON "procurement"."seller_responses" ("request_id", "created_at" DESC) WHERE (latest_version > 0);
--- Create "buyer_quote_acceptances" table
 CREATE TABLE "procurement"."buyer_quote_acceptances" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NULL,
@@ -397,15 +355,10 @@ CREATE TABLE "procurement"."buyer_quote_acceptances" (
   CONSTRAINT "buyer_quote_acceptances_store_check" CHECK (store_id > 0),
   CONSTRAINT "buyer_quote_acceptances_version_check" CHECK (seller_response_version >= 1)
 );
--- Create index "buyer_quote_acceptances_idempotency" to table: "buyer_quote_acceptances"
 CREATE UNIQUE INDEX "buyer_quote_acceptances_idempotency" ON "procurement"."buyer_quote_acceptances" ("buyer_id", "client_request_id");
--- Create index "buyer_quote_acceptances_live" to table: "buyer_quote_acceptances"
 CREATE UNIQUE INDEX "buyer_quote_acceptances_live" ON "procurement"."buyer_quote_acceptances" ("request_id") WHERE (state = 'ACTIVE'::text);
--- Create index "buyer_quote_acceptances_order_no" to table: "buyer_quote_acceptances"
 CREATE UNIQUE INDEX "buyer_quote_acceptances_order_no" ON "procurement"."buyer_quote_acceptances" ("order_no") WHERE (order_no IS NOT NULL);
--- Create index "buyer_quote_acceptances_response" to table: "buyer_quote_acceptances"
 CREATE INDEX "buyer_quote_acceptances_response" ON "procurement"."buyer_quote_acceptances" ("seller_response_id", "seller_response_version");
--- Create "buyer_shortlist_entries" table
 CREATE TABLE "procurement"."buyer_shortlist_entries" (
   "id" uuid NOT NULL,
   "request_id" uuid NOT NULL,
@@ -418,9 +371,7 @@ CREATE TABLE "procurement"."buyer_shortlist_entries" (
   CONSTRAINT "buyer_shortlist_entries_seller_response_id_fkey" FOREIGN KEY ("seller_response_id") REFERENCES "procurement"."seller_responses" ("id") ON UPDATE NO ACTION ON DELETE CASCADE,
   CONSTRAINT "buyer_shortlist_entries_version_check" CHECK (seller_response_version >= 1)
 );
--- Create index "buyer_shortlist_entries_response" to table: "buyer_shortlist_entries"
 CREATE UNIQUE INDEX "buyer_shortlist_entries_response" ON "procurement"."buyer_shortlist_entries" ("request_id", "seller_response_id");
--- Create "candidates" table
 CREATE TABLE "procurement"."candidates" (
   "id" uuid NOT NULL,
   "candidate_set_id" uuid NOT NULL,
@@ -442,11 +393,8 @@ CREATE TABLE "procurement"."candidates" (
   CONSTRAINT "candidates_store_check" CHECK (store_id > 0),
   CONSTRAINT "candidates_unverifiable_check" CHECK (jsonb_typeof(unverifiable_facts) = 'array'::text)
 );
--- Create index "candidates_set_rank" to table: "candidates"
 CREATE INDEX "candidates_set_rank" ON "procurement"."candidates" ("candidate_set_id", "rank");
--- Create index "candidates_set_store" to table: "candidates"
 CREATE UNIQUE INDEX "candidates_set_store" ON "procurement"."candidates" ("candidate_set_id", "store_id");
--- Create "sessions" table
 CREATE TABLE "procurement"."sessions" (
   "app_name" text NOT NULL,
   "user_id" text NOT NULL,
@@ -458,7 +406,6 @@ CREATE TABLE "procurement"."sessions" (
   CONSTRAINT "sessions_key_check" CHECK ((app_name <> ''::text) AND (user_id <> ''::text) AND (id <> ''::text)),
   CONSTRAINT "sessions_state_check" CHECK (jsonb_typeof(state) = 'object'::text)
 );
--- Create "events" table
 CREATE TABLE "procurement"."events" (
   "app_name" text NOT NULL,
   "user_id" text NOT NULL,
@@ -472,9 +419,7 @@ CREATE TABLE "procurement"."events" (
   CONSTRAINT "events_event_check" CHECK (jsonb_typeof(event) = 'object'::text),
   CONSTRAINT "events_id_check" CHECK (id <> ''::text)
 );
--- Create index "events_session_time" to table: "events"
 CREATE INDEX "events_session_time" ON "procurement"."events" ("app_name", "user_id", "session_id", "timestamp", "seq");
--- Create "rfq_publication_approval_recipients" table
 CREATE TABLE "procurement"."rfq_publication_approval_recipients" (
   "approval_id" uuid NOT NULL,
   "position" integer NOT NULL,
@@ -484,9 +429,7 @@ CREATE TABLE "procurement"."rfq_publication_approval_recipients" (
   CONSTRAINT "rfq_publication_approval_recipients_position_check" CHECK ("position" >= 0),
   CONSTRAINT "rfq_publication_approval_recipients_store_check" CHECK (store_id > 0)
 );
--- Create index "rfq_publication_approval_recipients_store" to table: "rfq_publication_approval_recipients"
 CREATE UNIQUE INDEX "rfq_publication_approval_recipients_store" ON "procurement"."rfq_publication_approval_recipients" ("approval_id", "store_id");
--- Create "rfq_publication_invites" table
 CREATE TABLE "procurement"."rfq_publication_invites" (
   "id" uuid NOT NULL,
   "publication_id" uuid NOT NULL,
@@ -502,11 +445,8 @@ CREATE TABLE "procurement"."rfq_publication_invites" (
   CONSTRAINT "rfq_publication_invites_state_check" CHECK (delivery_state = ANY (ARRAY['QUEUED'::text, 'SENT'::text, 'FAILED'::text])),
   CONSTRAINT "rfq_publication_invites_store_check" CHECK (store_id > 0)
 );
--- Create index "rfq_publication_invites_position" to table: "rfq_publication_invites"
 CREATE UNIQUE INDEX "rfq_publication_invites_position" ON "procurement"."rfq_publication_invites" ("publication_id", "position");
--- Create index "rfq_publication_invites_store" to table: "rfq_publication_invites"
 CREATE UNIQUE INDEX "rfq_publication_invites_store" ON "procurement"."rfq_publication_invites" ("publication_id", "store_id");
--- Create "seller_response_drafts" table
 CREATE TABLE "procurement"."seller_response_drafts" (
   "seller_response_id" uuid NOT NULL,
   "payload" jsonb NOT NULL,
@@ -518,7 +458,6 @@ CREATE TABLE "procurement"."seller_response_drafts" (
   CONSTRAINT "seller_response_drafts_payload_check" CHECK (jsonb_typeof(payload) = 'object'::text),
   CONSTRAINT "seller_response_drafts_version_check" CHECK (version >= 1)
 );
--- Create "seller_response_versions" table
 CREATE TABLE "procurement"."seller_response_versions" (
   "id" uuid NOT NULL,
   "seller_response_id" uuid NOT NULL,
@@ -564,11 +503,8 @@ CREATE TABLE "procurement"."seller_response_versions" (
   CONSTRAINT "seller_response_versions_unit_basis_unit_check" CHECK (((char_length(unit_basis_unit) >= 1) AND (char_length(unit_basis_unit) <= 40)) AND (unit_basis_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text)),
   CONSTRAINT "seller_response_versions_version_check" CHECK (version >= 1)
 );
--- Create index "seller_response_versions_idempotency" to table: "seller_response_versions"
 CREATE UNIQUE INDEX "seller_response_versions_idempotency" ON "procurement"."seller_response_versions" ("seller_response_id", "client_request_id");
--- Create index "seller_response_versions_version" to table: "seller_response_versions"
 CREATE UNIQUE INDEX "seller_response_versions_version" ON "procurement"."seller_response_versions" ("seller_response_id", "version");
--- Create "turns" table
 CREATE TABLE "procurement"."turns" (
   "id" uuid NOT NULL,
   "request_id" uuid NOT NULL,
@@ -593,7 +529,5 @@ CREATE TABLE "procurement"."turns" (
   CONSTRAINT "turns_source_check" CHECK (source = ANY (ARRAY['LLM_EXTRACT'::text, 'ANSWER'::text, 'REWIND'::text])),
   CONSTRAINT "turns_steps_check" CHECK (jsonb_typeof(steps) = 'array'::text)
 );
--- Create index "turns_idempotency" to table: "turns"
 CREATE UNIQUE INDEX "turns_idempotency" ON "procurement"."turns" ("buyer_id", "client_request_id");
--- Create index "turns_request" to table: "turns"
 CREATE INDEX "turns_request" ON "procurement"."turns" ("request_id", "created_at" DESC);

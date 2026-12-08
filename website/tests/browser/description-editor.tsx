@@ -16,10 +16,6 @@ export interface EditorArgs {
 	uploadImageFile: ReturnType<typeof vi.fn<MediaUploadRepo["uploadImageFile"]>>;
 }
 
-/**
- * 掛上商品描述編輯器：value 只存在本地 state，onChange 與上傳都是 spy；
- * 預設的上傳會丟錯（正式上傳不在這些測試的範圍），要用的測試自己 mockImplementation。
- */
 export function mountEditor(
 	overrides: Partial<Pick<EditorArgs, "value" | "uploadImageFile">> = {},
 	options: {
@@ -81,7 +77,6 @@ async function clickHistoryButton(
 	await user.click(button);
 }
 
-/** 重試到「復原」按鈕出現且可按（可選：標籤的步數吻合）再點擊。 */
 export function clickUndo(
 	scope: ToolbarScope,
 	user: ToolbarUser = userEvent,
@@ -95,7 +90,6 @@ export function clickUndo(
 	);
 }
 
-/** 重試到「重做」按鈕出現且可按（可選：標籤的步數吻合）再點擊。 */
 export function clickRedo(
 	scope: ToolbarScope,
 	user: ToolbarUser = userEvent,

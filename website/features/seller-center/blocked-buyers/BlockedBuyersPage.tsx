@@ -36,10 +36,6 @@ function buyerLabel(item: BlockedBuyerItem): string {
 	return item.name !== "" ? item.name : FALLBACK_BUYER_LABEL;
 }
 
-/**
- * 封鎖名單頁（`/seller-center/blocked-buyers`）：店家封鎖的買家，新到舊，可解除封鎖。與 seller-app 的封鎖名單對等；
- * 封鎖是保護動作，停權時仍可管理（`CONTENT_CONTRACT`）。
- */
 export default function BlockedBuyersPage() {
 	const defaults = useDefaultErrorText();
 	const status = useAccountStatus();

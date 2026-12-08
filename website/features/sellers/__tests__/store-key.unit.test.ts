@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * 網址段是 store_code，商品、評價、貼文的讀取要用 `GetStore` 回的 `store.id`。
- * 以前把網址段直接當 id 傳給 `/public/sellers/{id}`，這些測試在有人改回去時會失敗。
- */
-
 const STORE_ID = "7487768729113814280";
 const STORE_CODE = "2662192214";
 

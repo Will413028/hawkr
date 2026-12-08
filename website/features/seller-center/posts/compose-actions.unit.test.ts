@@ -2,22 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * 代行建立貼文的兩條路徑必須都是**畫面上看得見的按鈕**。
- *
- * 「一律建為未發布」這件事本身沒變（`POST .../posts` 不收 `publishMode`），變的是
- * 它不能是隱藏預設：操作者按下去之前就要知道自己選的是哪一種，事後也要能從按鈕上
- * 的字回想起來。
- *
- * ⚠️ 這一支掃的是**原始碼**而不是渲染結果：這支元件綁 `useSellerDataScope`、
- * `useQuery` 與代行工作階段 context，掛起來需要一整組 provider；而本檔要守的三件事
- * （按鈕在不在、誰是 primary、缺 capability 時有沒有說明）都是原始碼層面的形狀。
- */
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const COMPOSE = "features/seller-center/posts/PostComposeClient.tsx";
 
-/** 逐行剝掉自成一行的註解（理由同 `create-copy.unit.test.ts` 的同名函式）。 */
 function stripComments(source: string): string {
 	const kept: string[] = [];
 	let inBlock = false;

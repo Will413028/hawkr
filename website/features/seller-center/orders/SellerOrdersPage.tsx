@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * 賣家訂單列表。`/app/orders?view=seller` 已由 gateway 依 JWT session 圈定範圍，
- * 前端**不要**再做 client-side re-scoping（賣家 App 端同樣沒做，行為一致）。
- *
- * 曾有一道 guard 拿訂單的 `storeId` 去比對賣家自身記錄的 `account_id`——那是兩個
- * 不同的 id 空間（見設計書 44 買賣家身分分離），結果每一列合法資料都被濾掉：訂單
- * 列表、儀表板「待出貨」區塊、訂單詳情頁全空白，統計卡卻因直接讀同一份回應的
- * `total` 而顯示真實數字。真要再加，先確認比對的是同一個 id 空間。
- */
-
 import { useSearchParams } from "next/navigation";
 import {
 	debounce,
@@ -79,8 +69,7 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
 	"completed",
 	"aftersale",
 ];
-/** Rows revealed per 「載入更多」 click — an in-memory window over the already
- * fully loaded order set (the whole queue is fetched up front for counts). */
+
 const ORDER_PAGE_SIZE = 20;
 const ORDER_URL_STATE_OPTIONS = {
 	history: "replace",
@@ -103,9 +92,7 @@ const legacyOrderQueryParser = parseAsString.withOptions(
 interface TabDef {
 	key: TabKey;
 	label: string;
-	/** Semantic statuses owned by the tab — used only by `tabFromQuery()` to map
-	 * a legacy `?status=` deep-link onto its owning tab. Live classification of
-	 * loaded orders runs through `sellerOrderTabFor`, not this list. */
+
 	statuses: ReadonlyArray<string>;
 }
 
@@ -636,7 +623,7 @@ interface OrdersTabBodyProps {
 	scopedOrders: ReadonlyArray<Order>;
 	visible: ReadonlyArray<Order>;
 	search: string;
-	/** Open the full order detail in the right-side drawer. */
+
 	openDetail: (orderNo: string) => void;
 	afterSaleLookup: Map<string, AfterSaleCase>;
 	handleRefresh: () => void | Promise<void>;
@@ -780,7 +767,7 @@ function OrdersTabBody({
 
 interface OrderRowProps {
 	order: Order;
-	/** Open the full order detail in the right-side drawer. */
+
 	onOpenDetail: () => void;
 	afterSale: AfterSaleCase | undefined;
 	onChanged: () => void | Promise<void>;

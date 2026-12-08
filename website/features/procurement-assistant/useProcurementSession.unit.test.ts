@@ -25,11 +25,6 @@ const baseSnapshot: ProcurementSnapshot = {
 	publishedPublication: null,
 };
 
-/**
- * `pendingInterrupt`（`{interruptId, reason} | null`）有兩個來源：`applyTurnResult` 從 `turn_result` 的 interrupt 推導
- * （`useProcurementSession.interrupt.unit.test.ts`），以及 reload 時 `restoredStateFrom` 從 snapshot 的 `openConfirmation` 還原。
- * 這裡對 module-level 的純函式 `initialState`／`restoredStateFrom` 做直接單元測試。
- */
 describe("pendingInterrupt", () => {
 	it("initialState() 預設為 null（尚未有任何一輪停在 interrupt）", async () => {
 		const { initialState } = await import("./useProcurementSession");

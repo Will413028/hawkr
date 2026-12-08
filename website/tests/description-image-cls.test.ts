@@ -8,21 +8,6 @@ function source(relativePath: string): string {
 	return readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
 }
 
-/**
- * The description-image fallback — the branch taken whenever no dimensions are
- * known for a block, which since the `imageInfo` probe was deleted (#339) is
- * every block — must reserve its box before the bytes arrive.
- *
- * It does that with a provisional ratio plus explicit `width`/`height`. The
- * ratio must include `auto`: once the image metadata arrives, the browser swaps
- * to the asset's intrinsic ratio so portrait seller artwork can fill the
- * description width without being letterboxed inside a 4/3 frame.
- *
- * If a real per-image aspect ratio ever becomes available (preset SSOT in
- * `workers/image-gateway`), it replaces the provisional 4/3 ratio. Rebuilding
- * the render-time OSS probe is not that: it cost N× 2.5s timeouts with no
- * cross-request cache, which is why it was removed.
- */
 function descriptionFallbackTag(): string {
 	const text = source(LAYOUT);
 	const marker = text.indexOf("const dims = descriptionImageDims.get(block)");

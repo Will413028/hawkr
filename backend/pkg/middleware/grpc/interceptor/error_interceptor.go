@@ -24,8 +24,6 @@ var domainCodeToGRPC = map[errors.ErrorCode]codes.Code{
 	errors.CodeUnknown:            codes.Internal,
 }
 
-// ErrorInterceptor returns a gRPC unary server interceptor that maps
-// DomainError to gRPC status codes.
 func ErrorInterceptor() grpc.UnaryServerInterceptor {
 	return func(
 		ctx context.Context,
@@ -62,8 +60,6 @@ func ErrorInterceptor() grpc.UnaryServerInterceptor {
 	}
 }
 
-// StreamErrorInterceptor returns a gRPC stream server interceptor that maps
-// DomainError to gRPC status codes.
 func StreamErrorInterceptor() grpc.StreamServerInterceptor {
 	return func(
 		srv interface{},

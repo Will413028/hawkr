@@ -199,7 +199,6 @@ func TestListMyReportsOneSourceExhaustedStopsBeingRead(t *testing.T) {
 	}
 }
 
-// 一方的尾端剛好跨過頁界：本頁取到但沒輸出的資料，下一頁要從原游標之後（不是取到的最後一筆）讀。
 func TestListMyReportsTailCrossingThePageBoundaryKeepsTheUnemittedSideCursor(t *testing.T) {
 	c := &pagedCommunity{rows: sortedCommunity(community(1, 1), community(2, 2), community(3, 3))}
 	s := &pagedStores{rows: sortedStores(storeReport(10, 4))}

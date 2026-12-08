@@ -1,6 +1,4 @@
--- Add new schema named "media"
 CREATE SCHEMA "media";
--- Create "assets" table
 CREATE TABLE "media"."assets" (
   "id" uuid NOT NULL,
   "visibility" text NOT NULL,
@@ -24,9 +22,7 @@ CREATE TABLE "media"."assets" (
   CONSTRAINT "assets_visibility_check" CHECK (visibility = ANY (ARRAY['PUBLIC'::text, 'SECURE'::text])),
   CONSTRAINT "assets_wrapped_dek_check" CHECK ((visibility = 'SECURE'::text) = (wrapped_dek IS NOT NULL))
 );
--- Create index "assets_deleting" to table: "assets"
 CREATE INDEX "assets_deleting" ON "media"."assets" ("id") WHERE (state = 'DELETING'::text);
--- Create "secure_chunks" table
 CREATE TABLE "media"."secure_chunks" (
   "asset_id" uuid NOT NULL,
   "idx" integer NOT NULL,
@@ -36,7 +32,6 @@ CREATE TABLE "media"."secure_chunks" (
   CONSTRAINT "secure_chunks_idx_check" CHECK (idx >= 0),
   CONSTRAINT "secure_chunks_object_key_check" CHECK (object_key ~~ 'secure/%'::text)
 );
--- Create "asset_deletion_requests" table
 CREATE TABLE "media"."asset_deletion_requests" (
   "asset_id" uuid NOT NULL,
   "requested_at" timestamptz NOT NULL,
@@ -44,9 +39,7 @@ CREATE TABLE "media"."asset_deletion_requests" (
   PRIMARY KEY ("asset_id"),
   CONSTRAINT "asset_deletion_requests_asset_fkey" FOREIGN KEY ("asset_id") REFERENCES "media"."assets" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION
 );
--- Create index "asset_deletion_requests_pending" to table: "asset_deletion_requests"
 CREATE INDEX "asset_deletion_requests_pending" ON "media"."asset_deletion_requests" ("requested_at") WHERE (applied_at IS NULL);
--- Create "staged_uploads" table
 CREATE TABLE "media"."staged_uploads" (
   "id" uuid NOT NULL,
   "token_hash" bytea NOT NULL,
@@ -93,13 +86,9 @@ CREATE TABLE "media"."staged_uploads" (
   CONSTRAINT "staged_uploads_uploader_check" CHECK (uploader_id > 0),
   CONSTRAINT "staged_uploads_visibility_check" CHECK (visibility = ANY (ARRAY['PUBLIC'::text, 'SECURE'::text]))
 );
--- Create index "staged_uploads_deleting" to table: "staged_uploads"
 CREATE INDEX "staged_uploads_deleting" ON "media"."staged_uploads" ("id") WHERE (state = 'DELETING'::text);
--- Create index "staged_uploads_gc" to table: "staged_uploads"
 CREATE INDEX "staged_uploads_gc" ON "media"."staged_uploads" ("expires_at") WHERE (state = ANY (ARRAY['PENDING'::text, 'UPLOADING'::text, 'READY'::text, 'REJECTED'::text]));
--- Create index "staged_uploads_uploading_rewrap" to table: "staged_uploads"
 CREATE INDEX "staged_uploads_uploading_rewrap" ON "media"."staged_uploads" ("id") WHERE (state = 'UPLOADING'::text);
--- Create "upload_claims" table
 CREATE TABLE "media"."upload_claims" (
   "upload_id" uuid NOT NULL,
   "kind" text NOT NULL,

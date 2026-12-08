@@ -12,17 +12,6 @@ import {
 } from "./edit-patch";
 import type { DelegatedProductDetail } from "./repo";
 
-/**
- * PATCH body 與送出前三欄表的算式（B20）。
- *
- * 這一組守的是兩個**不會轉紅**的失敗：
- * - 少送一個欄位 ⇒ Gateway 以 before 回填、回 `code: 0`，操作者以為改好了
- * - 多列一個唯讀觀察欄位 ⇒ 抽屜展示一筆不會發生的變更（`status`／`priceMin`／
- *   `priceMax`／商品層 `stockQty` 在 PATCH 一律被忽略且不報錯）
- *
- * 分類與認證是本輪新開放的兩欄（§6.1.12 規則表（2）皆標「可編輯 ✔」）。
- */
-
 function detail(over: Partial<DelegatedProductDetail> = {}) {
 	return {
 		productId: "9100",
@@ -61,7 +50,6 @@ function detail(over: Partial<DelegatedProductDetail> = {}) {
 	} satisfies DelegatedProductDetail;
 }
 
-/** 與 detail 完全一致的表單狀態＝「什麼都沒改」。 */
 function formOf(
 	base: DelegatedProductDetail,
 	over: Partial<ProductEditForm> = {},
@@ -186,14 +174,6 @@ describe("buildProductChanges：三欄表", () => {
 	});
 });
 
-/**
- * #2481：完全沒動描述，送出前的三欄表卻多一列「商品描述 N 個區塊 → N 個區塊」。
- *
- * 下面兩份 blocks 是 dev 實測抓下來的原形（`/adm/api/products/{store}/{product}` 的
- * 回應 vs 攔截到的 PATCH body），**不是杜撰的**：後端對 null 的 width／height 一律回
- * 字串 `"0"`，而 Editor.js round-trip 之後那兩欄必然消失；image 區塊還多一個
- * `imageUrl`（前端補的顯示值）與 `alt: ""`／無 `alt` 的空值表述差。
- */
 const API_BLOCKS = [
 	{
 		type: "text" as const,
@@ -233,7 +213,7 @@ const doc = (blocks: ProductDescriptionBlock[]): ProductDescription => ({
 	version: "1.0",
 	blocks,
 });
-/** 改一個字：任何放寬都必須讓這一組維持「不同」。 */
+
 const edited = (
 	blocks: ProductDescriptionBlock[],
 	over: Partial<ProductDescriptionBlock>,
@@ -275,10 +255,6 @@ describe("sameDescription：mount 後的 canonical 回填不算變更（#2481）
 	});
 });
 
-/**
- * 這一組是本次放寬的**唯一危險面**：判成相同＝改了卻不送，而 Gateway 會以 before
- * 回填、回 `code: 0`，操作者不會收到任何訊號。逐項釘住「真的改了就必須是不同」。
- */
 describe("sameDescription：真實的描述變更一律不得被判成相同", () => {
 	const cases: [string, ProductDescription][] = [
 		[

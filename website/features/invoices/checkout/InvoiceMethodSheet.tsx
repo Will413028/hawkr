@@ -8,24 +8,6 @@ import { useInvoiceProfiles } from "@/lib/hooks/useInvoiceProfiles";
 import { useLocalizedHref } from "@/lib/intl/use-router";
 import { invoiceCarrierLabel } from "@/lib/invoices/carrier";
 
-/**
- * B02｜發票方式選擇 Sheet（58A §B02）。
- *
- * 由 B01 的「變更發票方式」開啟；B06（付款後修改發票資料）之後也會復用。
- *
- * **兩個區塊的送出方式不同，這才是它們並存的理由**：
- *   A 常用發票資料 → 送 `{ profileId }`
- *   B 使用其他方式 → 送 `{ buyerTaxId, buyerName }` 或 `{ donationCode }`，
- *     而「不使用載具」**整包省略 invoice**
- *
- * 🔴 **手機條碼與自然人憑證不在這個 Sheet 裡手動輸入。**
- * 58 §5821 第 4 項推導過：`order_invoice_snapshots` 是零 PII 表，
- * `chk_ois_mode` 的四個值沒有一個代表「這一單自己填的載具」，
- * 落 `USE_BUYER_DEFAULT` 會把買家剛輸入的值靜默吞掉、落 `EXPLICIT_PREFERENCE`
- * ＋空 id 則因 `chk_ois_pref_pair` 是雙向等式而直接 500 ⇒ 只剩 fail-closed。
- * ⇒ 那兩種載具走「先到帳號設定存成常用資料 → 這裡選它」。本 Sheet 因此提供
- * 「管理常用發票資料」的入口，而不是一個送不出去的輸入框。
- */
 export type InvoiceMethodSelection =
 	| { kind: "profile"; profileId: string; displayValue: string }
 	| { kind: "none" }
@@ -41,7 +23,7 @@ export function InvoiceMethodSheet({
 	open: boolean;
 	onClose: () => void;
 	onSelect: (s: InvoiceMethodSelection) => void;
-	/** 目前已選的方式，用來預選 radio。 */
+
 	current?: InvoiceMethodSelection;
 }) {
 	const { profiles, loading, error } = useInvoiceProfiles();
@@ -257,12 +239,6 @@ function initialChoice(current?: InvoiceMethodSelection): string {
 	}
 }
 
-/**
- * 把 radio 選擇折成送出值。回**字串代表驗證失敗**（那句話直接給買家看）。
- *
- * 前端只做形狀檢查，後端仍會驗；**絕不**因為「格式看起來對」就跳過後端錯誤的顯示。
- * 正則比 AMEGO 更緊是刻意的——財政部對這幾種是固定長度。
- */
 function buildSelection(
 	choice: string,
 	v: { taxId: string; title: string; donation: string },

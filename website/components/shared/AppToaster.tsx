@@ -20,11 +20,6 @@ const DESKTOP_TOP_OFFSET =
 const MOBILE_DOCK_BOTTOM_OFFSET =
 	"calc(var(--mobile-bottom-nav-height, 68px) + var(--mobile-bottom-nav-bottom, 10px) + 12px)";
 
-/**
- * Shared Sonner presentation. A scoped `id` lets top-layer surfaces such as a
- * native modal dialog own their notifications without duplicating them in the
- * app-level toaster behind the dialog backdrop.
- */
 export default function AppToaster({
 	id,
 	containerAriaLabel = "系統通知",

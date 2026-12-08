@@ -1,19 +1,5 @@
 import { track } from "@/lib/analytics/gtag";
 
-/**
- * Google Doc index 119419 names product metrics, not GA4 event names. Keep the
- * mapping explicit so a dashboard cannot mistake one beacon for a precomputed
- * rate.
- *
- * `entry_prompt_submit_rate` is derived downstream from two event counts:
- *
- *   count(hawkr_agent_entry_prompt_submit) / count(hawkr_agent_entry_view)
- *
- * In a visible tab, the terminal latency waits for the commit that removes the
- * rail and the following animation frame, so it observes rendered UI rather than
- * a zero-duration reducer transition. A background tab cannot provide that paint
- * signal; it emits the aggregate counts at commit without a latency value.
- */
 export const HAWKR_AGENT_METRIC_MAPPING = Object.freeze({
 	entry_prompt_submit_rate: {
 		kind: "derived-rate",
@@ -73,14 +59,12 @@ function dispatchSafely(
 	} catch {}
 }
 
-/** Denominator observation for `entry_prompt_submit_rate`. */
 export function trackHawkrAgentEntryView(
 	dispatch: HawkrAgentTelemetryDispatch = dispatchToGa4,
 ): void {
 	dispatchSafely(dispatch, "hawkr_agent_entry_view", { sample_count: 1 });
 }
 
-/** Numerator observation for `entry_prompt_submit_rate`; accepts no prompt. */
 export function trackHawkrAgentEntryPromptSubmit(
 	dispatch: HawkrAgentTelemetryDispatch = dispatchToGa4,
 ): void {
@@ -136,7 +120,7 @@ export interface RailCommitObservation {
 	pending: boolean;
 	visibleStepCount: number;
 	terminalObservedAt: number | null;
-	/** Browser-local epoch only; never included in analytics params. */
+
 	terminalOperationGeneration: number | null;
 	duplicateStepSuppressedCount: number;
 }
@@ -160,11 +144,6 @@ function safeCount(value: number): number {
 	return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
 }
 
-/**
- * Reduce committed UI state into one privacy-safe terminal sample. Only counts
- * and booleans cross this boundary; step code, label, payload, prompt and IDs do
- * not enter this module.
- */
 export function observeRailCommit(
 	previous: RailTelemetryState,
 	observation: RailCommitObservation,
@@ -289,11 +268,6 @@ export function monotonicNow(): number {
 	return typeof performance === "undefined" ? Date.now() : performance.now();
 }
 
-/**
- * Start after React's terminal commit and emit from the next paint opportunity.
- * The returned cleanup cancels the pending beacon on unmount or a superseding
- * committed state.
- */
 export function scheduleTerminalRailMeasurement({
 	visibleStepCount,
 	duplicateStepSuppressedCount,

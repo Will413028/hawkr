@@ -1,7 +1,3 @@
-// Package items 讀後台待辦：各來源發布的 pub_*_review_items 依期限由急到緩，keyset 分頁。
-//
-// 為什麼只有一個 SQL 語句：待辦是各模組的領域狀態推導出來的，不另存（step10e-3d-design.md §2.3）；排序在 SQL，
-// 一個語句就是一個快照（E8），所以這裡不開 transaction，也不需要唯讀快照。
 package items
 
 import (
@@ -15,20 +11,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Deps 是外部依賴。
 type Deps struct {
 	DB *db.DB
 }
 
-// Service 是待辦的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
-// List 回傳在 now 這一刻、種類屬於 kinds 的待辦，依 (期限, 開始, 種類, ID) 由小到大，從 after 之後（nil 是從頭）取最多 limit 件。
-// limit 必須是正數；kinds 裡有無效的種類是 InvalidInput，kinds 是空的就沒有結果（展開成「全部」是呼叫端的事，因為它要先與權限取交集）。
-// 跑在 ctx 的連線上（有 transaction 就加入，沒有就是連線池的一條連線），本身不開 transaction。
 func (s *Service) List(ctx context.Context, now time.Time, kinds []model.Kind, after *model.Cursor, limit int32) ([]model.Item, error) {
 	if limit <= 0 {
 		return nil, apperr.InvalidInput("limit 必須是正數")

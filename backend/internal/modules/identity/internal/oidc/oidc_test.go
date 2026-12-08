@@ -114,7 +114,6 @@ func TestVerifyReturnsNonceAndIssuedAt(t *testing.T) {
 	}
 }
 
-// iat 在未來的容忍度是 claimLeeway（5 秒）：超過就由解析拒絕，不另外放寬。
 func TestIssuedAtInTheFutureBeyondTheLeewayIsRejected(t *testing.T) {
 	is := newIssuer(t)
 	v := is.verifier(t)

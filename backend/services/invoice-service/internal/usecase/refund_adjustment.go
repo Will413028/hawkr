@@ -12,20 +12,12 @@ import (
 	"go.uber.org/zap"
 )
 
-// RefundAdjustmentInput 是套用一則退款所需的全部輸入。
-//
-// 刻意不吃 mq 的型別：usecase 不得依賴 mq（方向相反，會循環），轉換由 mq 側的
-// adapter 做。欄位語意逐字對齊 `internal/mq/ports.go` 的 `RefundFinalized`。
 type RefundAdjustmentInput struct {
 	OrderNo   string
 	RefundRef string
 
-	// RefundAmount 是**這一則**退款的金額（元，整數）。
 	RefundAmount int64
 
-	// CumulativeRefundAmount 是 order-service 在同一交易內以
-	// `sumAmountByType(order_no, REFUND_ORIGINAL)` 算出的累計退款。
-	// 🔴 它是 VOID vs ALLOWANCE 的判準（§6.3.5.4 步驟 3），不是參考值。
 	CumulativeRefundAmount int64
 
 	OrderTotalActualAmount int64
@@ -133,7 +125,6 @@ func planRefundAdjustment(f refundFacts) refundPlan {
 
 const amegoUploadCompleted int16 = 99
 
-// RefundAdjustmentAdjustments 是本 usecase 需要的 adjustment 面。
 type RefundAdjustmentAdjustments interface {
 	GetByRefund(ctx context.Context, documentID int64, refundNo string) (domain.Adjustment, bool, error)
 	Insert(ctx context.Context, in domain.NewAdjustment) (domain.Adjustment, bool, error)
@@ -141,37 +132,19 @@ type RefundAdjustmentAdjustments interface {
 	NextAllowanceNumber(ctx context.Context) (string, error)
 }
 
-// RefundAdjustmentDocuments 是本 usecase 需要的 document 面。
 type RefundAdjustmentDocuments interface {
 	ListLines(ctx context.Context, documentID int64) ([]domain.DocumentLine, error)
 }
 
-// RefundAdjustmentOperations 是本 usecase 需要的 operation 面。
-//
-// ListByDocument 同時回答註 A（開票結果未確認）與 I5（correction 佔用）：一張 document
-// 上的 operation 是個位數，兩個述詞都在記憶體判比兩句 SQL 便宜，而且判準看得見。
 type RefundAdjustmentOperations interface {
 	ListByDocument(ctx context.Context, documentID int64) ([]domain.Operation, error)
 	Create(ctx context.Context, in domain.NewOperation) (domain.Operation, bool, error)
 
-	// GetByKey 是 `Create` 回 inserted=false 之後的**分辨手段**（I-22）。
-	//
-	// 🔴 沒有它就只能猜，而猜錯的那一半是靜默資料遺失：
-	// `InsertInvoiceOperation` 的 `ON CONFLICT DO NOTHING` 不指名 target，
-	// rows=0 有兩種意義——同一把 key 重送（冪等）vs
-	// `uq_invop_open_adjustment_per_document`（I5 序列閘門）被別的調整佔用。
-	// 前者 return nil 正確；後者 return nil 會留下一張**沒有執行者**的折讓單
-	// （adjustment 是 PENDING、operation 一列都沒有、inbox 標 PROCESSED）。
 	GetByKey(ctx context.Context, operationKey string) (domain.Operation, error)
 
-	// Promote 把剛建好的 operation 從 CREATED 推到 READY。
-	//
-	// 🔴 沒有它，那筆 operation **沒有任何執行者**：INV.op 的候選述詞是
-	// status IN ('READY','RETRY_SCHEDULED','SENDING')，CREATED 不在裡面。
 	Promote(ctx context.Context, id int64, nextStatus string, nextAttemptAt, now time.Time) (bool, error)
 }
 
-// RefundAdjustment 是 G01／G02／G03。
 type RefundAdjustment struct {
 	tx          database.TxManager
 	adjustments RefundAdjustmentAdjustments
@@ -185,7 +158,6 @@ type RefundAdjustment struct {
 	now         func() time.Time
 }
 
-// NewRefundAdjustment 建 G01 usecase。
 func NewRefundAdjustment(
 	tx database.TxManager,
 	adjustments RefundAdjustmentAdjustments,
@@ -204,31 +176,12 @@ func NewRefundAdjustment(
 	}
 }
 
-// RefundSkip 是「這則退款不需要任何發票調整」的處置。
-//
-// 🔴 它與「處理完成」是**兩件不同的事**，不可合併成 return nil：
-// PROCESSED 說「這則事件的業務動作做完了」，SKIPPED 說「刻意不做，理由是 X」。
-// 合併之後，事後查「為什麼這筆退款沒有折讓單」只能靠猜——而那正是
-// invoice_inbox_events 這張表存在的理由（§6.3.5.4 步驟 3 逐字：
-// 「判定為不需要任何發票調整 ⇒ MarkInboxEventSkipped(id, disposition, reason, now)，
-// **disposition 不得為空**」）。
 type RefundSkip struct {
-	// Disposition 是 CodeMeta InvoiceInboxDisposition 的值（可 GROUP BY）。
 	Disposition string
-	// Reason 是給人看的細節，落 disposition_reason。
+
 	Reason string
 }
 
-// Apply 套用一則退款。
-//
-// 回傳值三態：
-//   - (nil, nil)        建了調整（或冪等命中）⇒ 呼叫端標 PROCESSED
-//   - (*RefundSkip, nil) 確定不需要任何調整 ⇒ 呼叫端標 SKIPPED ＋ disposition
-//   - (nil, err)        這一輪沒做成 ⇒ 呼叫端標 FAILED
-//
-// 🔴 冪等走 `GetByRefund`（uq_invadj_allowance_refund 的反查），**不靠 INSERT 撞唯一鍵**：
-// PostgreSQL 上撞唯一鍵會讓整個交易 aborted（25P02）。Insert 那一句另有
-// `ON CONFLICT DO NOTHING`（不指名 target）當第二道防線，兩者都要。
 func (u *RefundAdjustment) Apply(
 	ctx context.Context, in RefundAdjustmentInput, doc domain.Document,
 ) (*RefundSkip, error) {

@@ -9,8 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// 每個模組的 schema.sql、objects.sql、pub.sql 與 queries/*.sql 不用只去 U+0020 的 trim 函式，也不另列空白碼位（platform/trimtext 是唯一的定義）。
-// migrations/ 不看：已套用的不得修改，現況由 schema.sql 代表（TestSchemaFileMatchesMigrations 保證兩者相同）。
 func TestModuleSQLDoesNotTrim(t *testing.T) {
 	root := moduleRoot(t)
 	var files []string

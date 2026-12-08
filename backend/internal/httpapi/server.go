@@ -1,8 +1,3 @@
-// Package httpapi 是單體對外的 HTTP 入口。
-//
-// 這一層只做傳輸與畫面需要的讀取組裝，業務規則一律在模組裡。對外的 API 是根目錄 api/ 的
-// Protobuf＋Connect（ADR docs/adr/2026-09-26-external-contract-protobuf-connect.md），慣例見
-// `docs/conventions/api-design-guidelines-connect.md`；共用的傳輸元件在 rpc，各模組的 handler 在同名的子套件。
 package httpapi
 
 import (
@@ -104,83 +99,76 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 )
 
-// Deps 是 handler 需要的外部依賴，全部在組裝點提供。
 type Deps struct {
-	// Ready 回報這個 instance 是否能服務請求（例如資料庫連得上）。
 	Ready      func(context.Context) error
 	Content    *content.Module
 	Buyer      *buyer.Module
 	BuyerPorts httpbuyer.Ports
-	// SocialProducts 是貼文卡片的商品顯示資料來源（批次）。
+
 	SocialProducts httpsocial.Products
 	Deletion       *accountdeletion.Module
 	Delegation     *delegation.Module
 	Discovery      *discovery.Module
-	// ReviewQueue 是後台待辦（ReviewQueueAdminService）；時鐘用 Now。
+
 	ReviewQueue *reviewqueue.Module
 	Identity    *identity.Module
-	// WebLogin 是 web 的聯合登入入口（/api/auth/{provider}/start 與 callback，經同源反代）；nil 時不掛。
+
 	WebLogin *httpidentity.WebLogin
-	// AppLogin 驗證 App 原生登入的 ID token（IdentityPublicService.ExchangeIdToken、IdentityAppService.LinkIdentity）；nil 時等於沒有設定任何
-	// provider，這兩個方法回 unavailable。
+
 	AppLogin *httpidentity.AppLogin
 	Seller   *seller.Module
-	// Payment 是收款帳戶（payment 模組）：賣家的收款帳戶 RPC（seller 確認擁有者之後呼叫）、PaymentAdminService 與收款 webhook。
+
 	Payment *payment.Module
-	// PaymentPublishableKey 是付款 provider（Stripe）的公開金鑰（不是 secret），PaymentAppService 隨待付款的付款回給 client 初始化 Stripe.js 與 PaymentSheet；沒有設定時 Stripe 付款的 session 回 internal。
+
 	PaymentPublishableKey string
-	// BizCalendar 是工作日行事曆（platform/bizcalendar）：BizCalendarAdminService 的匯入與涵蓋查詢。
+
 	BizCalendar *bizcalendar.Store
-	// Social 給後台建立內容下架措施前核對內容歸屬（SellerGovernanceAdminService.CreateMeasure）。
+
 	Social *social.Module
-	// Review 是評價（ReviewPublicService、ReviewAppService）；封鎖入口也用它解析評價參照的作者。
+
 	Review *review.Module
-	// IM 是買家與店家之間的聊天（ChatAppService）。
+
 	IM *im.Module
-	// Coupon 是優惠券：買家的券與可領的活動、店家發的活動（CouponAppService）。
+
 	Coupon *coupon.Module
-	// Catalog 是商品模組：CatalogPublicService、SellerCatalogAppService、CatalogAdminService，與買家「追蹤中」動態的商品來源。
-	// 選填：舊服務處理商品流量到 B4-6，internal/app 不給（三支 service 不掛、ListFollowedStoreProducts 回 unimplemented），切換的同一變更才給；測試給。
-	// 和 Media、Legacy 一樣是 nil 就不掛的選填依賴。
+
 	Catalog *modcatalog.Module
-	// CRM 是店家的客戶與標籤（CrmAppService）。
+
 	CRM *crm.Module
-	// Moderation 是檢舉的送出與讀自己的檢舉（ModerationAppService）。
+
 	Moderation *moderation.Module
-	// Media 是公開圖片的暫存上傳（MediaAppService）；nil 時每個方法回 unavailable。
+
 	Media *media.Module
-	// Notification 是通知：登入帳號的收件匣、偏好、裝置 token 與訊號串流（NotificationAppService）與後台公告（NotificationAdminService）。
+
 	Notification *notification.Module
-	// Assistant 是買家助理（AssistantAppService）。
+
 	Assistant *assistant.Module
-	// Procurement 是買家採購（BuyerProcurementAppService）。
+
 	Procurement *procurement.Module
-	// ImageAI 是賣家修圖（ImageAiAppService）與營運後台的風格、額度管理（ImageAiAdminService）。
+
 	ImageAI *imageai.Module
-	// Stats 是店家統計與卡片評分的組裝（粉絲、評價；review 還在舊服務），必填：店面頁、賣家自己的店與所有店家卡片共用同一份，由組裝點以
-	// httpseller.NewStatsSource 建立。
+
 	Stats *httpseller.StatsSource
-	// DashboardOrders 是賣家儀表板的訂單來源（order 還在舊服務），必填：GetMyDashboard 的銷售與訂單狀態靠它，沒有它啟動就失敗。
+
 	DashboardOrders httpseller.DashboardOrders
-	// DashboardBudget 是儀表板讀每個來源的時間上限；零值用預設（httpseller.Dashboard.Budget）。測試用來讓逾時與機器速度無關。
+
 	DashboardBudget time.Duration
-	// Images 把 object key 組成對外的圖片（MEDIA_ORIGIN）。
+
 	Images rpc.Images
-	// WebOrigin 把站內路徑組成對外的絕對網址（PUBLIC_WEB_ORIGIN），必填：入駐文件的網址靠它，零值啟動就失敗。
+
 	WebOrigin rpc.WebOrigin
-	// Origins 是自己的 web 與後台的 origin：CSRF 信任它們，gateway 的 WebSocket 比對 Origin 也用它。web 在各環境都經
-	// 第一方同源反代打單體，單體不回 CORS 的 header，不支援瀏覽器跨來源呼叫。
+
 	Origins []string
-	// OriginAuth 驗證網頁 SSR 與 CI 自己簽出的限流身分；ClientIP 決定訪客的 IP。
+
 	OriginAuth OriginAuth
 	ClientIP   ClientIP
-	// Legacy 是轉給舊 gateway 的 handler，掛在 LegacyPrefixes 底下（internal/legacy/gatewayproxy）；nil 時不掛。
+
 	Legacy         http.Handler
 	LegacyPrefixes []string
-	// Now 是目前時間；nil 時用 time.Now。
+
 	Now    func() time.Time
 	Logger *slog.Logger
-	// Tracer 建立每個請求的 span；nil 時用不匯出的 SDK provider，trace id 照樣產生。
+
 	Tracer trace.TracerProvider
 }
 
@@ -190,11 +178,6 @@ const imageAIMaxRequestBytes = 3 << 20
 
 const compressMinBytes = 1 << 10
 
-// NewHandler 組出對外 HTTP 的 handler：單體是對外的入口（遷移計畫 A2），Connect 在這裡處理，還沒搬的路徑轉給
-// gateway。
-//
-// /healthz 是 liveness：process 還活著就回 204，不檢查依賴，以免資料庫短暫中斷時
-// 整批 pod 被重啟。/readyz 是 readiness：依賴不可用時回 503，讓流量先避開這個 instance。
 func NewHandler(deps Deps) (http.Handler, error) {
 	if deps.Delegation == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAdminService 需要 Delegation")

@@ -1,19 +1,5 @@
 let settledPromise: Promise<void> | null = null;
 
-/**
- * A single browser-wide boundary for third-party code that imperatively inserts
- * nodes into <head> or <body>.
- *
- * `window.load` alone is not a React-hydration boundary: a protected route can
- * still be admitting its authenticated/workspace subtree behind the branded
- * initial loader after the document and all subresources have loaded. Injecting
- * Sonner/analytics nodes in that window occasionally changes the document while
- * React is still claiming it and produces recoverable hydration error #418.
- *
- * Wait for both the native load event and the loader's explicit application
- * handoff, then allow two paint frames for that commit to settle before an
- * unmanaged node is introduced.
- */
 export function whenDocumentSettled(): Promise<void> {
 	if (typeof window === "undefined" || typeof document === "undefined") {
 		return Promise.resolve();

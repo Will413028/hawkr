@@ -57,7 +57,6 @@ func (f *fixture) approve(ttl time.Duration, state string) uuid.UUID {
 	return id
 }
 
-// A9-D35：planner 的詢價階段讀「現行版本上未過期的待執行核准」。
 func TestPlannerStageFollowsTheUnexpiredPendingApproval(t *testing.T) {
 	approved := text.ReplyApprovalComplete(uitext.ZhTW).Text
 	reconfirm := text.ReplyReconfirmWarning(uitext.ZhTW).Text

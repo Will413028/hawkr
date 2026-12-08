@@ -76,7 +76,6 @@ function toQuotaData(quota: AiQuota): QuotaData {
 	};
 }
 
-/** 風格修改時送出的欄位（proto snake_case）。換縮圖時另加 thumbnail_staged_token。 */
 const STYLE_FORM_FIELDS = ["label", "prompt", "display_order", "enabled"];
 
 type CategoryFilter = "product" | "post";

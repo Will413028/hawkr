@@ -25,7 +25,6 @@ func reasonsEqual(got []StoreActionUnavailableReason, want ...StoreActionUnavail
 	return slices.Equal(got, want)
 }
 
-// 表上的組合都有以「。」結尾的 zh-TW 句子；表外的組合是零值。
 func TestStoreActionTextCoversExactlyTheBlockingCombinations(t *testing.T) {
 	for _, a := range StoreActionValues() {
 		listed := map[StoreActionUnavailableReason]bool{}
@@ -47,8 +46,6 @@ func TestStoreActionTextCoversExactlyTheBlockingCombinations(t *testing.T) {
 	}
 }
 
-// DELEGATE 的條件與狀態不一致時（讀店家的條件說已關閉，Status 卻是營運中）：原因跟著能力缺的條件走，不是看 Status。
-// 這個案例在「DELEGATE 只看 Status」的突變下轉紅（Status 是 Active 會得到空清單）。
 func TestDelegateReasonsFollowTheConditionsNotTheStatus(t *testing.T) {
 	s := Store{Status: Active, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: false, NotPendingDeletion: true}}
 	if got := s.ActionUnavailableReasons(StoreActionDelegate); !reasonsEqual(got, StoreReasonStoreClosed) || s.Can(CapStorefrontWrite) {
@@ -60,7 +57,6 @@ func TestDelegateReasonsFollowTheConditionsNotTheStatus(t *testing.T) {
 	}
 }
 
-// 句子逐字等於核可的文案（N1–N8、N10、N11、N13–N15、N17、N18 與 E 類加句號）。
 func TestStoreActionTextIsTheApprovedCopy(t *testing.T) {
 	for _, tc := range []struct {
 		reason StoreActionUnavailableReason
@@ -89,8 +85,6 @@ func TestStoreActionTextIsTheApprovedCopy(t *testing.T) {
 	}
 }
 
-// DELEGATE 的原因與 CapStorefrontWrite 缺的條件在每個狀態組合上等價：能力缺什麼，原因就是什麼，順序同 Requirements()。
-// 期望值由能力表（needs）逐條對應，不經 DELEGATE 的規則表，所以把規則表改成不看停權時這個測試會失敗；「只看 Status」的突變由 TestDelegateReasonsFollowTheConditionsNotTheStatus 抓（這裡 storeIn 的條件由 Status 推導，兩者一致）。
 func TestDelegateReasonsAreTheMissingStorefrontWriteRequirements(t *testing.T) {
 	for _, status := range allStatuses {
 		for _, suspended := range []bool{false, true} {
@@ -136,7 +130,6 @@ func TestCreateMeasureIsBlockedOnlyByAClosedStore(t *testing.T) {
 	}
 }
 
-// 核准、退回、重新查詢：每個狀態組合的第一個原因，以及停權只擋核准。
 func TestKYCReviewReasonsPerState(t *testing.T) {
 	submitted := KYCApplicationState{Status: KYCStatusSubmitted, SellerType: KYCCompany}
 	for _, tc := range []struct {
@@ -180,7 +173,6 @@ func TestKYCReviewReasonsPerState(t *testing.T) {
 	}
 }
 
-// 錯誤取第一個原因的句子；清單是空或第一個原因在該動作的表上沒有句子是內部錯誤（不是 failed_precondition，也沒有通用句）。
 func TestErrStoreActionUnavailable(t *testing.T) {
 	err := ErrStoreActionUnavailable([]StoreActionUnavailableReason{StoreReasonStoreClosed, StoreReasonStorePendingDeletion}, StoreActionDelegate)
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(err.Error(), "店家已關閉，無法代行。") {

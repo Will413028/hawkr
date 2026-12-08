@@ -22,10 +22,6 @@ func TestSendDiscordWebhook_TransportErrorDoesNotLeakToken(t *testing.T) {
 	}
 }
 
-// metricsHandler 的價值全部來自「Discord 轉發失敗時那個計數真的會動」——
-// 如果只驗它吐得出 exposition format，失敗計數永遠是 0 也會通過。
-// 所以這裡走完整條 handler 路徑：先讓轉發成功一次、再讓它失敗一次，
-// 斷言 received 與 failed 分別是 2 與 1。
 func TestMetricsHandler_CountsForwardFailures(t *testing.T) {
 	var fail atomic.Bool
 	discord := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -75,8 +71,6 @@ func TestMetricsHandler_CountsForwardFailures(t *testing.T) {
 	}
 }
 
-// 未註冊的路由不得出現在 /metrics —— 否則「這個頻道沒設定」會被誤讀成
-// 「這個頻道零告警」，兩者在 dashboard 上長得一樣。
 func TestMetricsHandler_OnlyEnabledRoutes(t *testing.T) {
 	c := &routeCounters{}
 	rec := httptest.NewRecorder()

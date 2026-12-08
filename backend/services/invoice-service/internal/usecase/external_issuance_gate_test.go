@@ -52,9 +52,6 @@ func TestCanReportExternalIssuance(t *testing.T) {
 	}
 }
 
-// TestExternalIssuanceAllowedFromMatchesGuard 守三份判準不漂移。
-//
-// 判準錨在 SQL 本文：allowed-from 是那兩句的性質，usecase 層的替身重現不了 WHERE 子句。
 func TestExternalIssuanceAllowedFromMatchesGuard(t *testing.T) {
 	read := func(f string) string {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "db", "queries", f))
@@ -94,16 +91,6 @@ func TestExternalIssuanceAllowedFromMatchesGuard(t *testing.T) {
 	}
 }
 
-// TestExternalIssuanceGateHasSingleImplementation 守「同一個判準只有一份實作」。
-//
-// 🔴 這支測試的存在理由是一次真實的漏改（2026-09-05）：`canReportExternalIssuance`
-// 有兩個呼叫端——端點 56（ADM，admin_job.go）與端點 62（賣家，seller_job.go）——
-// 而修 #3166 時我只改了前者。CI 全綠、單元測試全綠、變異驗證也轉紅了，
-// **而 dev 實測仍回 9349**：賣家那一份還在自己比對
-// `op.Status != MANUAL_PROCESS_ALLOWED`。
-//
-// 判準錨在**原始碼裡有沒有裸比對**，不是「有沒有呼叫 helper」：後者對
-// 「呼叫了 helper 但又自己補一個 if」無感，而那正是漂移最常見的形狀。
 func TestExternalIssuanceGateHasSingleImplementation(t *testing.T) {
 	files := []string{"admin_job.go", "seller_job.go"}
 	for _, f := range files {
@@ -124,10 +111,6 @@ func TestExternalIssuanceGateHasSingleImplementation(t *testing.T) {
 	}
 }
 
-// TestExternalIssuanceListablePredicateCoversNotApplicable 守讀取面跟得上寫入面。
-//
-// 端點 62 打得通、而 62R 的清單看不到那筆 ⇒ 賣家在畫面上找不到入口。
-// 這是「後端開了路、前端沒有門」的形狀，兩側都綠、沒有任何東西會報。
 func TestExternalIssuanceListablePredicateCoversNotApplicable(t *testing.T) {
 	want := map[string]bool{
 		codemeta.InvoiceOperationStatusManualProcessAllowed.Value: true,

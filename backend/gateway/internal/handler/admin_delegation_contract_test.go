@@ -77,11 +77,6 @@ func sampleSessionSummary() *accountpb.OperationSessionSummary {
 	}
 }
 
-// TestDelegationSessionData_CaseReferenceNullSurvives 是全案最容易被序列化器吃掉的
-// 一欄：caseReference 為 null 時欄位必須真的出現在 JSON 裡。
-//
-// 鑑別力：把 DelegationSessionData.CaseReference 的 tag 改成 `json:"caseReference,omitempty"`，
-// 本測試必須失敗。欄位消失（undefined）＝前端 502 ＝操作者進不了工作區。
 func TestDelegationSessionData_CaseReferenceNullSurvives(t *testing.T) {
 	summary := sampleSessionSummary()
 	b, err := json.Marshal(toDelegationSessionData(summary))
@@ -101,9 +96,6 @@ func TestDelegationSessionData_CaseReferenceNullSurvives(t *testing.T) {
 	}
 }
 
-// 空字串是合法的 case_reference 值嗎？不是（值域 4–200），但「設定成空字串」與
-// 「未設定」在 proto3 optional 上是可分的兩件事，投影必須忠實反映，不能把空字串
-// 悄悄變成 null——那會讓 create 與 current 的九欄對帳在一邊出現 "" 一邊出現 null。
 func TestDelegationSessionData_EmptyCaseReferenceIsNotNull(t *testing.T) {
 	summary := sampleSessionSummary()
 	summary.CaseReference = proto.String("")
@@ -113,10 +105,6 @@ func TestDelegationSessionData_EmptyCaseReferenceIsNotNull(t *testing.T) {
 	}
 }
 
-// TestDelegationSessionData_KeySet 鎖住 SessionSummary 的欄位集合。
-//
-// 多一欄：credential／token 一旦被誰加進來，這裡就轉紅（C11/F7 的機械保證）。
-// 少一欄：九欄對帳所需的欄位漂移，前端在建立後的全等比對必失敗。
 func TestDelegationSessionData_KeySet(t *testing.T) {
 	b, _ := json.Marshal(toDelegationSessionData(sampleSessionSummary()))
 	got := delegationJSONKeys(t, b)
@@ -134,8 +122,6 @@ func TestDelegationSessionData_KeySet(t *testing.T) {
 	}
 }
 
-// capabilities 為空時必須輸出 []，不得是 null：前端在進入 status 分支之前就對它做
-// 非空校驗，null 會讓整份回應被判契約錯誤。
 func TestDelegationSessionData_CapabilitiesNeverNull(t *testing.T) {
 	summary := sampleSessionSummary()
 	summary.Capabilities = nil
@@ -145,8 +131,6 @@ func TestDelegationSessionData_CapabilitiesNeverNull(t *testing.T) {
 	}
 }
 
-// 連續兩次投影必須位元等價（C8/C16）：本端點每 30 秒被輪詢，任一欄在兩次之間變動
-// 都會讓建立後的九欄全等比對失敗。
 func TestDelegationSessionData_ProjectionIsStable(t *testing.T) {
 	summary := sampleSessionSummary()
 	first, _ := json.Marshal(toDelegationSessionData(summary))
@@ -156,7 +140,6 @@ func TestDelegationSessionData_ProjectionIsStable(t *testing.T) {
 	}
 }
 
-// S4 的 data 恰為 {"ended": true}，不得附加任何其他 key。
 func TestEndCurrentDelegatedOperation_NoCredentialStillEnds(t *testing.T) {
 	w, c := newDelegationTestContext(t, http.MethodDelete, "/api/v1/admin/delegated-operations/current", "")
 	h := &Holder{}
@@ -177,7 +160,6 @@ func TestEndCurrentDelegatedOperation_NoCredentialStillEnds(t *testing.T) {
 	}
 }
 
-// S3 缺 credential → 9274 / 401（不是 404：404 會與「endpoint 沒部署」混淆）。
 func TestGetCurrentDelegatedOperation_MissingCredential(t *testing.T) {
 	w, c := newDelegationTestContext(t, http.MethodGet, "/api/v1/admin/delegated-operations/current", "")
 	h := &Holder{}
@@ -192,8 +174,6 @@ func TestGetCurrentDelegatedOperation_MissingCredential(t *testing.T) {
 	}
 }
 
-// S6 的失敗一律 9282 / 410，四種成因共用同一個碼；body 壞掉或格式不符也走同一個出口
-// ——任何能區分「格式對但不存在」與「格式就不對」的回應都是一支探測器。
 func TestRedeemDelegationHandoff_InvalidCodeAlwaysGone(t *testing.T) {
 	cases := []struct {
 		name string
@@ -224,7 +204,6 @@ func TestRedeemDelegationHandoff_InvalidCodeAlwaysGone(t *testing.T) {
 	}
 }
 
-// S1／S2／S5 的 ADM 身分缺席 → 9261 / 401（www host 組的 9274 絕不出現在這三支上）。
 func TestDelegationAdminEndpoints_RequireAdminIdentity(t *testing.T) {
 	h := &Holder{}
 	cases := []struct {
@@ -250,7 +229,6 @@ func TestDelegationAdminEndpoints_RequireAdminIdentity(t *testing.T) {
 	}
 }
 
-// S2 的逐欄值域：每一列都是「照 mockup 或照直覺送就會踩到」的那一種。
 func TestCreateDelegatedOperation_BodyValidation(t *testing.T) {
 	const goodKey = "8f0e1c9a-2b74-4c11-9a1e-5d6f7a8b9c01"
 	body := func(extra string) string {
@@ -307,8 +285,6 @@ func TestCreateDelegatedOperation_BodyValidation(t *testing.T) {
 	}
 }
 
-// S5：sessionId 形狀不對 ＝ 那個工作階段不存在（9277 / 410），不是 9260；
-// revokeReason 缺失或超長才是 9260。
 func TestRevokeDelegatedOperation_PathAndBody(t *testing.T) {
 	t.Run("sessionId 非數字 → 9277/410", func(t *testing.T) {
 		w, c := newDelegationTestContext(t, http.MethodPost,
@@ -360,7 +336,6 @@ func TestRevokeDelegatedOperation_PathAndBody(t *testing.T) {
 	})
 }
 
-// S1：storeId 值域（含 `/`、控制字元、超長）→ 9260 / 400。
 func TestGetDelegatedOperationPreflight_StoreIDValidation(t *testing.T) {
 	for _, storeID := range []string{"", " 2685914682", "268/914", "268\\914", "26859\x0014682", strings.Repeat("9", 129)} {
 		w, c := newDelegationTestContext(t, http.MethodGet,
@@ -376,7 +351,6 @@ func TestGetDelegatedOperationPreflight_StoreIDValidation(t *testing.T) {
 	}
 }
 
-// credential 讀完必須從請求上移除：它是「單獨持有即可操作」的憑證，暴露面要壓到最小。
 func TestDelegationCredential_HeaderStripped(t *testing.T) {
 	_, c := newDelegationTestContext(t, http.MethodGet, "/api/v1/admin/delegated-operations/current", "")
 	c.Request.Header.Set(HeaderOperationCredential, "dops_test")
@@ -388,8 +362,6 @@ func TestDelegationCredential_HeaderStripped(t *testing.T) {
 	}
 }
 
-// preflight 的兩個「只在拒絕時出現」的欄位：允許時不得出現（前端只在 allowed:false
-// 分支讀它們），拒絕時必須出現且非零。
 func TestDelegationPreflightData_DeniedFieldsOnlyWhenDenied(t *testing.T) {
 	allowed, _ := json.Marshal(DelegationPreflightData{
 		Allowed:       true,
@@ -419,7 +391,6 @@ func TestDelegationPreflightData_DeniedFieldsOnlyWhenDenied(t *testing.T) {
 	}
 }
 
-// create 只交出 handoff code；credential 只從 redeem 交給工作區。
 func TestDelegationCreateAndRedeem_CredentialExposureIsOnlyRedeem(t *testing.T) {
 	create, _ := json.Marshal(DelegationCreateData{
 		HandoffCode: "dhof_y",
@@ -450,13 +421,6 @@ func TestDelegationCreateAndRedeem_CredentialExposureIsOnlyRedeem(t *testing.T) 
 	}
 }
 
-// 業務碼經 gRPC status 傳回時（message 帶 "[NNNN] " 前綴）必須還原成該碼與登錄表決定
-// 的 HTTP status，不得一律塌成 424／9280。
-//
-// 這條是實打抓到的：Gateway 的 EnvelopeGuardInterceptor 把「gRPC OK ＋ resp.Code != 0」
-// 統一轉成 FailedPrecondition + "[9282] …"，第一版 handler 只看 resp.GetCode()、把 err
-// 一律當成上游故障 ⇒ handoff code 重放回 424／9280，前端走「結果不明」而不是
-// 「此連結已失效，返回 ADM」。代行的每一個業務拒絕都走這一側。
 func TestDelegationGrpcFailure_RestoresBizCode(t *testing.T) {
 	cases := []struct {
 		name       string

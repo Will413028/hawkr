@@ -1,24 +1,5 @@
 "use client";
 
-/**
- * S03｜AMEGO 串接精靈（58A §S03）。
- *
- * **不做換頁 wizard**（兩端 repo 都查無 stepper 元件）：單頁 ＋ 錨點導覽 ＋ 分段
- * meter，全部落在既有語彙內。五步中只有第 2、3、4 步有互動。
- *
- * 資料源：端點 23（本頁主體）＋ 端點 17（步驟 1 的核定統編與法定名稱、以及
- * blocked gate 的判準）。
- *
- * 🔴 **blocked gate 只看端點 17 的 `reviewStatus`，不看 `9330`。**
- * 已核准但還沒開始串接的賣家一樣會拿到 `9330`——把它併進 gate 判準，會把正要來
- * 設定的人擋在門外出不去，而那正是這頁存在的理由。
- *
- * 🔴 **步驟 4／5 的分界是 `automationCutoverAt`，不是 `status`**（見 `amegoSetupState`）。
- *
- * 🔴 **讀業務碼不讀 HTTP status**：端點 25 驗證失敗是 HTTP 200 ＋ `9331`。
- * 只看 status 會把失敗畫成成功，而賣家會以為自己串好了、然後訂單一張發票都開不出來。
- */
-
 import * as React from "react";
 import { BackLink } from "@/components/shared/BackLink";
 import Link from "@/components/shared/Link";
@@ -503,13 +484,6 @@ function AmegoProgressMeter({ step }: { step: number }) {
 	);
 }
 
-/**
- * `datetime-local` 的值是**本機時區**的無時區字串。賣家與平台都在台北，所以這裡
- * 直接把它當台北時間轉成 ISO 8601 UTC 送出。
- *
- * ⚠️ 不用 `new Date(local)`：那會用瀏覽器時區解讀，賣家人在國外時會差好幾小時，
- * 而切點差幾小時就是「哪些訂單用新連線開票」差一批。
- */
 function taipeiLocalToIso(local: string): string {
 	if (!local) return "";
 	const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
@@ -519,7 +493,6 @@ function taipeiLocalToIso(local: string): string {
 	return new Date(utcMs).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-/** `min` 屬性用的「現在」（台北時間，`datetime-local` 格式）。 */
 function taipeiLocalNow(): string {
 	const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
 	return now.toISOString().slice(0, 16);

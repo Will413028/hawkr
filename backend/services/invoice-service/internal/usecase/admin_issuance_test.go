@@ -130,7 +130,6 @@ func TestAdminIssuance_Receipt(t *testing.T) {
 	}
 }
 
-// 合法組合矩陣是正面列舉：不在表上的一律 9346，且一列都不能建。
 func TestAdminIssuance_ComboMatrix(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -178,7 +177,6 @@ func TestAdminIssuance_ComboMatrix(t *testing.T) {
 	}
 }
 
-// ORDER_SNAPSHOT 是矩陣允許但本服務湊不齊事實的分支：回錯誤，不是用零值往下走。
 func TestAdminIssuance_OrderSnapshotUnavailable(t *testing.T) {
 	fx := newIssuanceFixture()
 	in := manualInput("B2C")
@@ -248,7 +246,6 @@ func TestAdminIssuance_Guards(t *testing.T) {
 	}
 }
 
-// DISCOUNT 行必須為負（chk_invline_sign），且總額不得歸零。
 func TestAdminIssuance_DiscountLineAndZeroTotal(t *testing.T) {
 	fx := newIssuanceFixture()
 	in := manualInput("B2C")
@@ -272,7 +269,6 @@ func TestAdminIssuance_B2BRequiresEightDigitTaxID(t *testing.T) {
 	}
 }
 
-// 同樣內容的第二次請求回 9347 ＋ 既有 documentId，不是再開一張。
 func TestAdminIssuance_Idempotent(t *testing.T) {
 	fx := newIssuanceFixture()
 	first, err := fx.uc.Create(context.Background(), manualInput("B2C"))
@@ -298,7 +294,6 @@ func TestAdminIssuance_Idempotent(t *testing.T) {
 	}
 }
 
-// 冪等鍵只由請求內容決定：內容不同就是另一張發票。
 func TestAdminIssuance_RequestNoVariesWithContent(t *testing.T) {
 	issuer := domain.Issuer{ID: 900}
 	a := manualProviderRequestNo(issuer, manualInput("B2C"))

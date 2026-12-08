@@ -12,10 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Withdraw 撤回指定版本的正式回價（目標狀態的方法，不建收據）。reasonCode 去頭尾空白後最多 model.MaxReasonCodeRunes 個字，空字串表示沒填，只記錄、不解析。
-// 該版已撤回時回目前的結案狀態、不改動（先於停止寫入與版本的檢查，重送不會被判成已提交）；回價不是這家店對這筆詢價的回價回 NOT_FOUND；
-// 停止寫入（見套件說明）回 FAILED_PRECONDITION／RFQ_RECIPIENT_CLOSED；expectedVersion 不是目前的版本、或還沒有正式回價回 ABORTED／VERSION_CONFLICT（conflictTarget 是 seller_response）。
-// expectedVersion 必填。
 func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, responseID uuid.UUID, expectedVersion, reasonCodeRaw string) (model.ResponseClosure, error) {
 	if err := s.check(); err != nil {
 		return model.ResponseClosure{}, err
@@ -73,8 +69,6 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 	return out, err
 }
 
-// Decline 婉拒一筆詢價，之後這家店不能再寫入（目標狀態的方法，不建收據）。reasonCode 同 Withdraw。已婉拒時回第一次的結案狀態、不改動（保留第一次的時間與原因）。
-// 婉拒不受「買家已刪除、已有成交、回價期限已過」限制；已送出的正式回價保留，買家端不能再接受它。詢價不是發給這家店的回 NOT_FOUND。
 func (s Service) Decline(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCodeRaw string) (model.ResponseClosure, error) {
 	if err := s.check(); err != nil {
 		return model.ResponseClosure{}, err

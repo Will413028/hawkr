@@ -1,14 +1,3 @@
-/**
- * Buyer-side after-sale API.
- *
- *   GET  /app/after_sales                 — buyer's own cases
- *   GET  /app/after_sales/{caseNo}        — case detail
- *   POST /app/after_sales                 — create case
- *   POST /app/after_sales/{caseNo}/cancel — withdraw a pending case
- *   POST /app/after_sales/{caseNo}/supplement — add evidence/notes
- *   POST /app/after_sales/{caseNo}/appeal     — escalate to platform arbitration
- */
-
 import { apiClient } from "../api/client";
 import { normalizeArbitration, normalizeDetail } from "./normalize";
 import { fetchAfterSaleList } from "./shared";
@@ -19,15 +8,12 @@ import type {
 	CreateAfterSaleInput,
 } from "./types";
 
-/** GET /app/after_sales — buyer's own after-sale cases. Soft-fails to an
- * empty list on 404 so the history page renders before the endpoint is live. */
 export function fetchMyAfterSales(
 	params: { page?: number; pageSize?: number; status?: string } = {},
 ): Promise<AfterSaleListResult> {
 	return fetchAfterSaleList("/app/after_sales", params);
 }
 
-/** GET /app/after_sales/{caseNo} — full case detail (buyer view). */
 export async function fetchMyAfterSaleDetail(
 	caseNo: string,
 ): Promise<AfterSaleDetail> {
@@ -37,7 +23,6 @@ export async function fetchMyAfterSaleDetail(
 	return normalizeDetail(env.data ?? {});
 }
 
-/** POST /app/after_sales — create an after-sale case for an order. */
 export async function createAfterSale(
 	input: CreateAfterSaleInput,
 ): Promise<{ caseNo: string }> {
@@ -68,12 +53,10 @@ async function caseAction(
 	return true;
 }
 
-/** Withdraw a still-pending case. POST .../cancel (no body). */
 export function cancelAfterSale(caseNo: string): Promise<boolean> {
 	return caseAction(caseNo, "cancel");
 }
 
-/** Supplement a case. Body: `{ additionalDescription, photoTokens }`. */
 export function supplementAfterSale(
 	caseNo: string,
 	body: { additionalDescription?: string; photoTokens?: string[] },
@@ -84,8 +67,6 @@ export function supplementAfterSale(
 	});
 }
 
-/** Escalate to platform arbitration.
- * Body: `{ reason, description, evidencePhotoTokens }` (up to 5 photos). */
 export function appealAfterSale(
 	caseNo: string,
 	body: {
@@ -101,7 +82,6 @@ export function appealAfterSale(
 	});
 }
 
-/** GET /app/after_sales/{caseNo}/arbitration — buyer arbitration view. */
 export async function fetchAfterSaleArbitration(
 	caseNo: string,
 ): Promise<AfterSaleArbitration> {

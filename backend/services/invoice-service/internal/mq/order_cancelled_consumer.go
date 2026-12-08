@@ -12,62 +12,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// OrderCancelledConsumer 是 C3：`order.cancelled` → 在本地記下「這張訂單已取消」（#2904）。
-//
-// # 它解決的問題
-//
-// 端點 8（B04 訂單發票區）在「這張訂單沒有任何 invoice_documents 列」時，本來一律回
-// state=AWAITING_PAYMENT ＋「付款完成後會立即開立發票」。那句話對**已取消**的訂單
-// 永遠不會成真，而買家在同一個畫面上方看到的是紅色的「已取消」時間軸。
-// invoice-service 的讀路徑看不到訂單狀態 ⇒ 那個事實必須由這條 queue 送進來。
-//
-// # 為什麼它與 C1／C2 的形狀不同：整個 handler 在**一個交易**內
-//
-// 🔴 C1／C2 是「先寫 inbox 去重列，再做業務」，因為它們的業務要打 gRPC（訂單快照、
-// 付款事實），不能放進交易。那個順序有一個已知代價：重投的第二次會被去重擋掉並
-// return nil ⇒ `mq_consume_total{result="dlq"}` 對它們**結構上恆為 0**，失敗的歸宿
-// 是 inbox 兜底掃描而不是 DLQ。
-//
-// C3 的業務只有一次本地 INSERT，沒有任何外部呼叫 ⇒ 可以（也應該）把去重列與業務
-// 寫入放進同一個交易。這樣做換到三件事：
-//
-//	① **失敗時 inbox 列一起 rollback** ⇒ 重投會真的重跑，而不是被自己剛寫下的去重鍵擋住
-//	② ⇒ MaxRetries 打滿之後訊息**真的會進 DLQ**（原文留在 broker 可查可重放）
-//	③ ⇒ 這條 queue **不可能**留下卡住的 inbox 列：ORDER_CANCELLED 只會是 PROCESSED，
-//	   或者根本沒有那一列。所以它不需要兜底掃描，也不會餵養 M30
-//	   `invoice_inbox_stranded_rows`（INV.dl 的 FetchDueByType 只掃 ORDER_PAID，
-//	   若這裡留得下 RECEIVED 列，它會是一列**沒有任何執行者**的孤兒）。
-//
-// ⚠️ ③ 是本設計的關鍵不變式，由 TestOrderCancelledLeavesNoNonTerminalInboxRow
-// （整合測試，真 DB）守住。改成「先寫 inbox 再另起交易寫終態」會靜默破壞它。
-//
-// # 🔴 已知缺口：producer 不是對每一次取消都發事件
-//
-// order-service 的 `OrderService.insertCancelledOutbox` 第一件事是：
-//
-//	StockTxRecordEntity deductRecord = stockTxRecordRepository.findDeductByOrderNo(orderNo);
-//	if (deductRecord == null || !STOCK_TX_STATUS_SUCCESS.equals(deductRecord.getStatus())) {
-//	    return;   // ← 不落 outbox
-//	}
-//
-// 也就是說 `order.cancelled` 的語意其實是「**有庫存要歸還的**訂單取消了」，不是
-// 「訂單取消了」。三個取消入口（買家取消／售後內部取消／逾時・停權取消）全部經過
-// 它，所以三者一律受這個守衛拘束。
-//
-// 對本服務的後果：沒有成功扣減紀錄的取消訂單收不到事件 ⇒ 它的 B04 仍會顯示舊的錯誤文案。
-//
-// ⚠️ **實查之後這個缺口比它看起來窄**：`OrderCreationTxHandler` 的兩條建單路徑
-// （`createOrderInTx` / `createOrderInTxExtended`）都在**建單交易內**把該筆
-// stock_tx_record 更新成 `DEDUCT` ＋ `SUCCESS`，而 `StockCompensationWorker` 只
-// 新增 `RESTORE` 列、不改 `DEDUCT` 列 ⇒ 一張成功建立的訂單必然有那筆紀錄，守衛必然通過。
-// #2904 回報的付款逾時自動取消走的正是這條主線，本波修得到。
-//
-// 真正落在守衛外的只有「訂單存在但沒有成功扣減紀錄」這個組合，而它在現行建單路徑下
-// 建不出來。所以這裡登記的是**契約風險不是已知漏修**：`order.cancelled` 的語意與它的
-// 名字不一致，日後有人新增一條不扣庫存的建單路徑（例如零元訂單、贈品單）時，
-// 那條路徑的取消會靜默收不到事件，而**沒有任何東西會報**。
-// 要根治得改 producer 的守衛，而那個守衛的存在理由是庫存歸還 ⇒ 屬 order-service
-// 擁有者的裁決，不在本波範圍。
 type OrderCancelledConsumer struct {
 	tx        database.TxManager
 	inbox     domain.InboxRepository
@@ -76,7 +20,6 @@ type OrderCancelledConsumer struct {
 	log       *zap.Logger
 }
 
-// NewOrderCancelledConsumer 組出 handler 的依賴。
 func NewOrderCancelledConsumer(
 	tx database.TxManager,
 	inbox domain.InboxRepository,
@@ -90,7 +33,6 @@ func NewOrderCancelledConsumer(
 	}
 }
 
-// WithClock 注入時間來源（測試用；不以 sleep 建立不穩定測試）。
 func (c *OrderCancelledConsumer) WithClock(now func() time.Time) *OrderCancelledConsumer {
 	if now != nil {
 		c.now = now
@@ -98,11 +40,6 @@ func (c *OrderCancelledConsumer) WithClock(now func() time.Time) *OrderCancelled
 	return c
 }
 
-// Handle 是 pkgmq.HandlerFunc，沿用 §6.3.5.4 的三條慣例：
-//
-//	① 反序列化失敗 → return error（retry → DLQ），**不是** ACK 丟棄
-//	② 業務欄位解析失敗／冪等鍵缺失 → return error，禁止吞成零值
-//	③ 只有真的寫入了才記 Info
 func (c *OrderCancelledConsumer) Handle(ctx context.Context, routingKey string, body []byte) error {
 	var p orderCancelledPayload
 	if err := json.Unmarshal(body, &p); err != nil {

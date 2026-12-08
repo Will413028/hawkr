@@ -1,4 +1,3 @@
-// Package conversation 是買家的對話管理：列表（keyset 分頁）、改名、刪除（A9-D31 Q7、Q8、Q9）。
 package conversation
 
 import (
@@ -24,15 +23,13 @@ import (
 )
 
 const (
-	// DefaultPageSize 是 page_size 為 0 時的每頁筆數。
 	DefaultPageSize = 20
-	// MaxPageSize 是每頁上限；超過以上限計。
+
 	MaxPageSize = 50
-	// MaxTitleRunes 是標題的長度上限（字元數），資料表的 CHECK 同值。
+
 	MaxTitleRunes = 40
 )
 
-// Service 是對話管理的 use case。
 type Service struct {
 	DB        *db.DB
 	Now       func() time.Time
@@ -66,8 +63,6 @@ func decodeToken(raw string) (token, bool) {
 
 var minTokenMicro = time.Date(-4712, 1, 2, 0, 0, 0, 0, time.UTC).UnixMicro()
 
-// List 回傳買家自己的對話，依 (updated_at, id) 由新到舊，已刪除的不列。pageSize 為 0 用預設，超過上限以上限計，負數回 INVALID_ARGUMENT（欄位 page_size）；
-// pageToken 不是這個方法發出的 token 回 INVALID_ARGUMENT（欄位 page_token）。
 func (s Service) List(ctx context.Context, buyerID int64, pageSize int32, pageToken string) (model.ConversationPage, error) {
 	switch {
 	case pageSize < 0:
@@ -111,7 +106,6 @@ func (s Service) List(ctx context.Context, buyerID int64, pageSize int32, pageTo
 	return out, nil
 }
 
-// ValidTitle 去頭尾空白後檢查標題：不能是空的、不超過 MaxTitleRunes 個字元、不含換行與其他控制字元（含 U+2028、U+2029）；回傳去空白後的標題。
 func ValidTitle(raw string) (string, error) {
 	t := trimtext.Trim(raw)
 	if t == "" || utf8.RuneCountInString(t) > MaxTitleRunes || strings.IndexFunc(t, isLineBreakOrControl) >= 0 {
@@ -122,8 +116,6 @@ func ValidTitle(raw string) (string, error) {
 
 func isLineBreakOrControl(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }
 
-// Rename 改買家自己的對話的標題（目標狀態的方法：重送結果相同，不建收據）。標題不合規則回 INVALID_ARGUMENT（欄位 title）；
-// 對話不存在、已刪除或不是買家的回 NOT_FOUND。
 func (s Service) Rename(ctx context.Context, buyerID int64, id uuid.UUID, title string) error {
 	t, err := ValidTitle(title)
 	if err != nil {
@@ -139,8 +131,6 @@ func (s Service) Rename(ctx context.Context, buyerID int64, id uuid.UUID, title 
 	return nil
 }
 
-// Delete 刪除買家自己的對話（軟刪除），同一個 transaction 取消它需求還沒結束的 run；已發布的詢價不受影響。
-// 目標狀態的方法：已刪除的重送回成功；不存在或不是買家的回 NOT_FOUND。鎖順序：買家送出鎖、run、對話列。
 func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error {
 	return s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))

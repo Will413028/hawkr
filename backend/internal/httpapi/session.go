@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Authenticator 驗證 session token；identity.Module 滿足它。
 type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (identity.Authenticated, error)
 }

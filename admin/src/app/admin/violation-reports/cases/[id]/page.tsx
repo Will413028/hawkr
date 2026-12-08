@@ -87,10 +87,6 @@ type DialogState =
 	| { name: "move"; report: Report }
 	| null;
 
-/**
- * 案件詳情：案件、案件裡的通報、移動紀錄、導出的措施與內部註記。按鈕只看伺服器的 can_*
- * （不能操作時隱藏，不顯示原因）；從案件建立的措施都記為這個案件導出的措施（source_case_id）。
- */
 export default function CaseDetailPage() {
 	const router = useRouter();
 	const params = useParams<{ id: string }>();
@@ -133,10 +129,6 @@ export default function CaseDetailPage() {
 	const move = useMutation(G.moveReport, { onSuccess: invalidate });
 	const createMeasure = useMutation(G.createMeasure, { onSuccess: invalidate });
 
-	/**
-	 * 送出案件的操作。VERSION_CONFLICT（別人先改過這個案件）時先重讀再回 conflict：這裡丟出錯誤讓對話框留在原地、
-	 * 保留輸入並顯示說明；其他失敗丟出伺服器的訊息。成功才關閉對話框；成功時不另外提示。
-	 */
 	const run = async (
 		call: () => Promise<unknown>,
 		fallback: string,
@@ -148,9 +140,7 @@ export default function CaseDetailPage() {
 		setDialog(null);
 		setNotice(null);
 	};
-	/**
-	 * 案件裡一筆通報的操作：版本衝突時重讀的是案件裡的通報（reload 可以多讀對話框用的那一筆），說的是通報或案件（看伺服器說哪一個 etag 過時）。
-	 */
+
 	const runReport = (
 		call: () => Promise<unknown>,
 		fallback: string,
@@ -245,7 +235,7 @@ export default function CaseDetailPage() {
 			setNotice({ tone: "success", text: SOURCE_CASE_CLOSED_TEXT });
 		}
 	};
-	/** 建立措施的對話框自己處理失敗與重送（request_id）；成功才進來。 */
+
 	const created = async (
 		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
 		text: (measure: Measure | undefined) => string,
@@ -259,7 +249,6 @@ export default function CaseDetailPage() {
 	const targetReport =
 		dialog?.name === "resolve" ? dialogReport(dialog.reportId) : undefined;
 
-	/** 移動的去處（triage_targets）只有單筆讀取才帶：點「移到其他案件」時讀這筆通報，讀到了才開對話框。 */
 	const openMove = async (row: Report) => {
 		if (openingMove) return;
 		setOpeningMove(true);
@@ -276,7 +265,6 @@ export default function CaseDetailPage() {
 		}
 	};
 
-	/** 版本衝突之後重讀移動對話框的那一筆通報（新的 etag 與去處）；讀不到就丟出，由 runAction 改用不宣稱已重新載入的句子。 */
 	const rereadMoveReport = async (reportId: string) => {
 		const res = await client.getReport({ id: reportId });
 		const fresh = res.report;

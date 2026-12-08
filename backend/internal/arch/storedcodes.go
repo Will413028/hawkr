@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// StoredCodeException 是一個有理由的例外，以（模組、constraint 名）為鍵：同一個 CHECK 的所有值都豁免。
 type StoredCodeException struct {
 	Module     string
 	Constraint string
@@ -21,7 +20,6 @@ var (
 	hasLower    = regexp.MustCompile(`[a-z]`)
 )
 
-// CheckStoredCodeCase 回報 content 裡有小寫值的 CHECK；exceptions 內符合（module、constraint）的略過，並在 used 登記用到哪一筆。
 func CheckStoredCodeCase(module, file, content string, exceptions []StoredCodeException, used map[StoredCodeException]bool) []string {
 	sql := StripSQLComments(content)
 	var out []string

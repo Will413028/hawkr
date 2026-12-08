@@ -60,7 +60,6 @@ func TestValidateViolationShapes(t *testing.T) {
 	}
 }
 
-// 缺管理員或缺 procedure 名稱是 handler 的接線錯誤，不是使用者能修的輸入：回沒有分類的錯誤。
 func TestValidateWiringErrorsAreUnclassified(t *testing.T) {
 	base := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
 	for name, mutate := range map[string]func(*model.DecideInput){

@@ -1,10 +1,3 @@
-// 本檔**沒有 build tag**，所以在一般 `go test ./...` 就會跑。
-//
-// 這是刻意的：它守的是「某個狀態值沒有任何指標數得到」這一個 class，而該 class 的四個
-// 已知實例（inbox RECEIVED 無掃描器／refund DEFERRED 無執行者／outbox 'failed' 永久旗標
-// ＋告警反向／document AWAITING_MANUAL 全盲）沒有一個是編譯錯或測試紅——全部要靠一支
-// 專門去問「還有誰沒被數到」的檢查才看得見。掛在 integration tag 下的話，它只在有
-// Docker 的環境跑，而這裡要驗的東西一個 DB 都不需要。
 package postgres
 
 import (
@@ -104,30 +97,6 @@ func statusesIn(query string, domain []string) map[string]bool {
 	return out
 }
 
-// TestDocumentStatusCoverageHasNoSilentTerminal 是「第四個靜默終點」（AWAITING_MANUAL）
-// 的結構性防線：invoice_documents 的每一個狀態值，都必須明確落進三類之一。
-//
-// 🔴 它要防的**不是**已經修好的那一個，是**第五個**。四個已知實例的共同形狀是
-// 「新增／改動一個狀態，而沒有人回頭問『現在誰數得到它』」——那個問題沒有任何
-// 編譯器、linter 或既有測試會替你問。本測試就是那個問題的機械形式。
-//
-// ⚠️ 新增狀態值時本測試會紅，**那是它在工作**。修法是把該值歸類並寫下理由，
-//
-//	不是把它塞進 closedStatuses 了事：塞進去代表你宣稱「這個狀態不需要任何人再看它」。
-//
-// 🔴 **這道 gate 擋不住什麼**（誠實標明邊界，`.claude/rules/06-no-small-tails.md` §3.10）：
-// 它的觀測窗是**狀態值**，看不到查詢內部的其他濾網。已知的一個實例：
-// M7 的述詞除了 status 還帶 `statutory_deadline_at IS NOT NULL`，而
-// **RECEIPT 的該欄恆為 NULL**（`chk_invdoc_deadline_presence` 強制；收據不申報、
-// 沒有法定上傳期限）⇒ 一張停在 `ISSUE_FAILED` 的收據，status 這一格算「被 M7 覆蓋」，
-// 實際上 M7 的 series 裡一列都沒有。同理它也看不到 M6 的
-// `invoice_pending_operations` 刻意排除 `FAILED_PERMANENT` 這件事。
-//
-// ⇒ 那類 row 今天的唯一能見度是 ADM 的 NEEDS_ATTENTION 分頁（人要去看才看得到），
-// 以及比率型的 `InvoiceIssueFailureRateHigh`（事件過後回 0，而列還卡著）。
-// 要把它變成「有 gauge 隨時間累積」得動告警口徑（多一個桶或放寬 M7 的濾網），
-// 那會改變既有告警的語意，屬於需要功能擁有者點頭的事，**不在本測試的職權內**。
-// 2026-09-05 dev 實查：`ISSUE_FAILED` 兩列皆 B2B，這個洞尚未有真實實例。
 func TestDocumentStatusCoverageHasNoSilentTerminal(t *testing.T) {
 	domain := checkConstraintValues(t, "chk_invdoc_status")
 
@@ -190,12 +159,6 @@ func TestDocumentStatusCoverageHasNoSilentTerminal(t *testing.T) {
 	}
 }
 
-// TestStatutoryDeadlineHandoverIsLossless 守「交棒不中斷」這一個不變式本身。
-//
-// 🔴 這支與上面那支的差別：上面驗「每個狀態都有歸屬」，這支驗**兩支指標的述詞真的形成
-// 一條完整的鏈** —— 具體來說，MarkInvoiceDocumentAwaitingManual 的 allowed-from 裡
-// 每一個狀態都必須在 M7 的述詞內，而它的目標狀態必須在 M32 的述詞內。
-// 少了任何一半，那條合法轉換就是一次「告警由 firing 轉 resolved 而問題還在」。
 func TestStatutoryDeadlineHandoverIsLossless(t *testing.T) {
 	domain := checkConstraintValues(t, "chk_invdoc_status")
 	m7 := statusesIn(exporterQuery(t, "invoice_statutory_deadline_pending"), domain)
@@ -231,18 +194,6 @@ func TestStatutoryDeadlineHandoverIsLossless(t *testing.T) {
 	}
 }
 
-// TestComplaintStatusCoverageHasNoSilentTerminal 是同一條規則套在第二張表上。
-//
-// 🔴 `invoice_complaints` 的四個非終態全都是「在等某個人」，而 2026-08-31 盤點時
-// 整張表在 sql_exporter 與 business-alerts 的命中數**皆為 0** —— 與 AWAITING_MANUAL
-// 同一個 root cause，只是換一張表。其中 ESCALATED_TO_ADM 最嚴重：它連一個到期時間欄
-// 都沒有（sla_due_at 屬 OPEN、buyer_review_due_at 屬 SELLER_RESPONDED、overdue_at 屬
-// OVERDUE），所以連「寫一支掃描器來撈它」都無從下手。
-//
-// ⚠️ 本測試與 document 那支刻意寫成兩份而不是一個 table-driven 迴圈：兩張表的「已結案」
-//
-//	理由完全不同，合併之後那些理由會被擠成一個 map 而失去可讀性——而那些理由正是
-//	下一個人判斷「這格能不能塞進 closed」的唯一依據。
 func TestComplaintStatusCoverageHasNoSilentTerminal(t *testing.T) {
 	domain := checkConstraintValues(t, "chk_invcomp_status")
 	unresolved := statusesIn(exporterQuery(t, "invoice_complaints_unresolved"), domain)
@@ -289,12 +240,6 @@ func TestComplaintStatusCoverageHasNoSilentTerminal(t *testing.T) {
 	}
 }
 
-// TestAdjustmentStatusCoverageHasNoSilentTerminal 是 invoice_adjustments 的版本（#3073）。
-//
-// 🔴 這支在 #3073 之前**不需要存在**：那張表全表零列，因為 AdjustmentApplier 是
-// Unimplemented。折讓執行軸落地之後它開始有列，而 ADM 對 invoice_adjustments
-// **零可見性**（api/proto 與 internal/grpc 都零命中）⇒ 一個沒有指標數得到的狀態，
-// 就是一筆「錢退了、憑證沒開、沒有人會知道」的資料。
 func TestAdjustmentStatusCoverageHasNoSilentTerminal(t *testing.T) {
 	domain := checkConstraintValues(t, "chk_invadj_status")
 

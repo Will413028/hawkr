@@ -8,26 +8,6 @@ import { usePathname } from "@/lib/intl/navigation";
 import { isDelegatedWorkspacePath } from "@/lib/navigation/delegated-workspace";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-/**
- * While a user is VIEWING the seller workspace, confine them to
- * /seller-center/*; anywhere else (buyer storefront, /account, /products…)
- * redirect to the dashboard — a guardrail so the seller workspace stays
- * self-contained.
- *
- * Keys off the active-role UI state (`activeRole === "seller"`), NOT the
- * account's role SET (`hasSeller`). A both-role account viewing as a buyer
- * (activeRole "buyer", the default) must NOT be locked here: it would
- * ping-pong against `WorkspaceAlign` on /seller-center (which bounces
- * non-seller views back to the default page) and loop forever. Switching
- * workspace is a client-side activeRole toggle, no re-login.
- *
- * Skips /seller-center itself (already there).
- *
- * Also skips a set of universal informational pages (legal, contact, help)
- * reachable from the global Footer: confining sellers to the storefront and
- * account flows is the point, but they must still be able to read the privacy
- * policy / terms and contact support from anywhere.
- */
 const PUBLIC_ALLOWLIST = [
 	"/privacy",
 	"/terms",

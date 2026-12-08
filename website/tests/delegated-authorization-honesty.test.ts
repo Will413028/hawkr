@@ -12,33 +12,12 @@ import DelegatedCapabilityGate, {
 import { DelegatedSessionContext } from "../features/delegated-operations/state/DelegatedSessionContext";
 import { withAppRouter } from "./mocks/app-router";
 
-/**
- * 代行工作區在「權限不足」時必須誠實（56 號 §8.1.1）。
- *
- * dev 驗收（全開／唯讀／部分三組 capability 組合）找到的六個 P1 有同一個形狀：
- * **畫面替目標店家的實際狀態作證，而我們根本沒讀過。** 最貴的一個是動態列表在零
- * `posts.read` 時寫「共 0 則動態」＋「發布第一篇」CTA —— 同一家店在有權限的工作階段
- * 下是 11 則、DB 未刪。讀畫面的是平台管理員，他會據此判斷這家店有沒有在經營。
- *
- * 這支測試守三件事：
- * 1. 那個空狀態只有**一個**主人（三份手抄副本正是分岔的起點）
- * 2. 每一條具名路由在渲染賣家中心元件**之前**先過 capability 閘門
- * 3. 閘門為 deny 時 children 完全不出現（不是 disabled、不是隱藏 CTA）
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function source(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8");
 }
 
-/**
- * 「不在本次代行授權範圍」在 JSX 裡只能出現一次。
- *
- * 用 `>…<` 而不是裸字串當錨：這幾個字在註解與說明文裡到處都是（`nav-policy.ts`、
- * 本檔），只有夾在標籤之間的那一份才是真的被畫出來的副本。抄一份出去就會像
- * 訂單／商店設定／動態三條路徑那樣各自演化。
- */
 test("授權空狀態的標題只在 DelegatedAreaUnauthorized 裡渲染一次", () => {
 	const marker = ">不在本次代行授權範圍<";
 	const offenders: string[] = [];
@@ -61,20 +40,6 @@ test("授權空狀態的標題只在 DelegatedAreaUnauthorized 裡渲染一次",
 	);
 });
 
-/**
- * 具名路由的閘門。
- *
- * 缺閘門的症狀全都是靜默的，而且**每一條都不一樣**——那正是它們沒被一起發現的原因：
- * - `posts`（缺 `posts.read`）：`共 0 則動態` ＋ 兩顆 CTA ⇒ 謊報這家店沒發過文
- * - `storefront`（缺 `storefront.read`）：`無法載入商店資料` ⇒ 謊報系統壞了
- * - `posts/new`（缺 `posts.write`）：整頁編輯器渲染、只有儲存鍵 disabled ⇒ 一個從頭
- *   到尾不可能成功的工作檯面
- *
- * ⚠️ 下面這張表是**手抄的三面**，不是完整清單 —— 它曾經漏掉商品列表，而漏掉不會讓
- * 任何東西轉紅（那一面因此裸奔到 dev 驗收才被抓到）。「每一條路由都有人擋」由
- * `delegated-route-gate-coverage.test.ts` 掃全部路由目錄雙向對拍；新增路由請去改那一份，
- * 不要往這張表補行。
- */
 test("三面具名路由都在渲染賣家中心元件之前過 capability 閘門", () => {
 	const faces: [string, string, string][] = [
 		["posts", "posts.read", "SellerPostsClient"],
@@ -92,7 +57,6 @@ test("三面具名路由都在渲染賣家中心元件之前過 capability 閘�
 	}
 });
 
-/** 已經有自己 capability 分支的兩支，改用共用元件之後不得退回手抄。 */
 test("訂單頁與上架新商品頁沿用共用的授權空狀態", () => {
 	for (const file of [
 		"features/delegated-operations/orders/DelegatedOrdersPage.tsx",
@@ -104,13 +68,6 @@ test("訂單頁與上架新商品頁沿用共用的授權空狀態", () => {
 	}
 });
 
-/**
- * 閘門的行為（不是它的形狀）：deny 時 children **完全不出現**。
- *
- * 掛上去就會發查詢，而此刻每一支都必然被拒 —— 那批 FAILED 稽核列會把「有人試圖跨店
- * 讀取」這個安全訊號淹掉。而且 children 之所以危險，正是因為它們在賣家路徑上永遠有
- * 權限、根本沒有「權限不足」這個分支。
- */
 test("閘門 deny 時不渲染 children，grant 時不渲染空狀態", () => {
 	const child = React.createElement("p", null, "共 11 則動態");
 
@@ -141,14 +98,6 @@ test("閘門 deny 時不渲染 children，grant 時不渲染空狀態", () => {
 	);
 });
 
-/**
- * 閘門與工作階段之間的**接線**：`granted={hasCapability(capability)}`。
- *
- * 這一條補的是一個真的存在過的覆蓋缺口：呼叫點只驗字面字串、View 只驗 grant/deny 的
- * 渲染，兩者都綠的情況下把那個運算式改成 `granted={true}`（＝閘門永遠放行、等於沒修）
- * 仍然**全套測試通過**。三個新閘門的全部價值就在那一個運算式上，所以它必須有自己的
- * 一支測試 —— 用 stub 工作階段渲染**整支** `DelegatedCapabilityGate`，不是它的 View。
- */
 test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 	const child = React.createElement("p", null, "共 11 則動態");
 	const render = (capabilities: string[]) =>
@@ -199,7 +148,6 @@ test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 	assert.ok(!otherCapability.includes("共 11 則動態"), otherCapability);
 });
 
-/** 文案必須講「沒有核發權限」，不得講成「沒有資料」或「載入失敗」。 */
 test("授權空狀態畫的是授權語意，不是空資料、也不是技術故障", () => {
 	const html = renderToStaticMarkup(
 		withAppRouter(
@@ -219,14 +167,6 @@ test("授權空狀態畫的是授權語意，不是空資料、也不是技術�
 	}
 });
 
-/**
- * 貼文預覽卡的作者名不得退化成 storeId。
- *
- * 缺 `storefront.read` 時 `useSellerSelf()` 整支沒有資料，作者名原本會退到
- * `scope.ownerStoreId` —— 畫面上是一串 19 位數字。它既不是名字，也無法讓操作者確認
- * 代行的是不是對的那一家店，而正確的來源一直都在手上（`GET current` 的
- * `target.storeName`）。
- */
 test("貼文預覽的作者名退到工作階段的店名，不退到 storeId", () => {
 	const compose = source("features/seller-center/posts/PostComposeClient.tsx");
 	assert.match(
@@ -241,18 +181,6 @@ test("貼文預覽的作者名退到工作階段的店名，不退到 storeId", 
 	);
 });
 
-/**
- * 結束摘要的「操作數」口徑必須與 ADM 一致（P1-6）。
- *
- * `operationCount` 的後端述詞是 `count(*) FILTER (WHERE result='SUCCEEDED')` —— 它
- * **只數成功**。www 曾把它標成「總操作數」：dev 上的工作階段 7494590778405027840 因此
- * 顯示「1 項操作」，而稽核表是 4 筆（3 筆 FAILED，其中 2 筆 high risk）。同一份資料，
- * ADM 標「成功操作」、www 標「總操作數」，兩邊對同一個 session 給出兩種說法。
- *
- * www 這一側**拿不到失敗筆數**（那要 `.../audit-logs?result=FAILED`，掛 requireAdmin，
- * www host 打不到），所以正解不是自己算一個總數，而是：標籤與 ADM 用同一個詞、口徑寫
- * 在旁邊、完整三態指向 ADM 的代行紀錄。
- */
 test("結束摘要標「成功操作」並寫明口徑，不得再宣稱「總操作數」", () => {
 	const dialog = source(
 		"features/delegated-operations/components/OperationEndDialog.tsx",
@@ -266,10 +194,6 @@ test("結束摘要標「成功操作」並寫明口徑，不得再宣稱「總�
 	assert.match(dialog, /只含已成功/u, "口徑要寫在畫面上，不是只寫在註解裡");
 });
 
-/**
- * 一份夠用的工作階段：閘門只讀 `hasCapability` 與 `summary.target.storeId`，
- * 其餘欄位存在即可（型別完整才擋得住日後 context 加欄位時的靜默失衡）。
- */
 function sessionStub(capabilities: string[]) {
 	return {
 		summary: {

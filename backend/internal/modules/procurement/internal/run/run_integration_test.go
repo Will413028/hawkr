@@ -380,7 +380,6 @@ func TestWatchRejectsSubscriptionsOverTheCap(t *testing.T) {
 	wg.Wait()
 }
 
-// 所有訂閱共用一條 LISTEN 連線：訂閱數增加，資料庫的連線數不變；一次通知喚醒所有訂閱者。
 func TestSubscriptionsShareOneListenConnection(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

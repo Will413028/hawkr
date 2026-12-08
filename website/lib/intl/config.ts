@@ -6,7 +6,6 @@ import { type AppLocale, defaultLocale } from "./locales";
 
 export { type AppLocale, defaultLocale };
 
-/** 每個語系的訊息。共用文案目錄掛在 `uitext` namespace，不和 website 自己的 key 撞。 */
 const messages = {
 	"zh-TW": { ...websiteMessagesZhTW, uitext: uiTextZhTW },
 	en: { ...websiteMessagesEn, uitext: uiTextEn },

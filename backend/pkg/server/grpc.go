@@ -1,7 +1,3 @@
-// Package server provides the shared gRPC and internal-HTTP bootstrap used
-// by this repo's Go services: interceptor chain construction, OTel stats
-// handler, reflection registration, and fx.Lifecycle wiring for gRPC; and
-// health/metrics/pprof/recovery wiring for the internal HTTP port.
 package server
 
 import (
@@ -23,48 +19,24 @@ import (
 	"google.golang.org/grpc/reflection"
 )
 
-// ServerConfig holds the port and per-service toggles shared by
-// NewGRPCServer and NewInternalHTTPServer. Each service provides its own
-// ServerConfig value via fx.Provide, translating its local *config.Config
-// into this package-agnostic shape.
-//
-// It embeds config.ServerConfig for the port fields (GRPCPort, HTTPPort) and
-// adds the fx-bootstrap-specific fields below on top.
 type ServerConfig struct {
 	config.ServerConfig
-	// HealthServiceNames registers full protobuf service names with the
-	// standard gRPC health server. The empty service name is always registered
-	// for aggregate process health; this slice adds service-specific statuses.
+
 	HealthServiceNames []string
-	// Env controls Gin release mode and the pprof debug group in
-	// NewInternalHTTPServer. Both "prod" and "production" disable pprof;
-	// APP_ENV is intentionally not consulted so one process cannot have
-	// conflicting service-level environment sources.
+
 	Env string
-	// EnableStreamInterceptors registers grpc.ChainStreamInterceptor. Leave
-	// false (the zero value) for gRPC services with no streaming RPCs.
+
 	EnableStreamInterceptors bool
-	// LoggingOptions customizes interceptor.LoggingInterceptor per service —
-	// e.g. the identity module's WithExpectedCodes(accountgrpc.ExpectedStatusCodes)
-	// keeps routine per-method negative outcomes (GetWebSession → NotFound for
-	// a dead cookie) out of error-level logs (issue #2072). Empty by default:
-	// zero behavior change for services that don't need this.
+
 	LoggingOptions []interceptor.LoggingOption
-	// MaxRecvMsgSize / MaxSendMsgSize override grpc's default max message size
-	// when non-zero (0 = use grpc's default, no option appended). Needed by
-	// services with large request/response payloads — e.g. ai-service's
-	// procurement candidate sets.
+
 	MaxRecvMsgSize int
 	MaxSendMsgSize int
-	// ExtraUnaryInterceptors / ExtraStreamInterceptors run after the standard
-	// chain (after ErrorInterceptor), for service-specific policy/authorization
-	// interceptors that don't belong in the shared chain — e.g. ai-service's
-	// UnaryMethodPolicyInterceptor/StreamMethodPolicyInterceptor.
+
 	ExtraUnaryInterceptors  []grpc.UnaryServerInterceptor
 	ExtraStreamInterceptors []grpc.StreamServerInterceptor
 }
 
-// GRPCServerParams contains the fx dependencies for creating the gRPC server.
 type GRPCServerParams struct {
 	fx.In
 	Lifecycle     fx.Lifecycle
@@ -76,12 +48,6 @@ type GRPCServerParams struct {
 	Serve         func(net.Listener) error `optional:"true"`
 }
 
-// BuildServerOptions builds the interceptor chain and stats handler shared by
-// every gRPC server in this repo. Exported (not just used internally by
-// NewGRPCServer) for services whose NewGRPCServer can't take an fx.Lifecycle —
-// e.g. ai-service's bufconn-based interceptor regression test constructs the
-// server without binding a real listener, so it calls BuildServerOptions
-// directly and does its own net.Listen/server.Serve wiring.
 func BuildServerOptions(cfg ServerConfig, logger *zap.Logger) []grpc.ServerOption {
 	var opts []grpc.ServerOption
 	if cfg.MaxRecvMsgSize > 0 {
@@ -124,9 +90,6 @@ func BuildServerOptions(cfg ServerConfig, logger *zap.Logger) []grpc.ServerOptio
 	return opts
 }
 
-// NewGRPCServer creates and configures the gRPC server: interceptor chain,
-// OTel stats handler, reflection, standard gRPC health, and an fx.Hook that
-// binds cfg.GRPCPort on OnStart and drains it on OnStop.
 func NewGRPCServer(p GRPCServerParams) *grpc.Server {
 	server := grpc.NewServer(BuildServerOptions(p.Config, p.Logger)...)
 	lifecycleMetrics := newLifecycleMetrics(p.MeterProvider, p.Logger)

@@ -9,7 +9,6 @@ const GOOGLE_FORM_URL =
 	"https://docs.google.com/forms/d/e/1FAIpQLSefqVw5BrXD70RksYvw25ks0x4jD-JEb0zUenKk5JYQxlu3ow/formResponse";
 
 const CONTACT_DETAILS: {
-	/** "line" entries are rendered only when NEXT_PUBLIC_LINE_URL is configured. */
 	kind?: "line";
 	label: string;
 	value: string;

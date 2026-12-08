@@ -2,14 +2,6 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { ORIGIN_AUTH_HEADER, signOriginAuth } from "./origin-auth.server";
 
-/**
- * The wire contract with `gateway/internal/middleware/ratelimit_subject.go`.
- *
- * Everything here is asserted against an INDEPENDENT recomputation (node:crypto
- * rather than the WebCrypto path the module uses), because the failure mode this
- * guards is not "throws" — it is "produces a signature the gateway silently
- * rejects and fails open on", which no smoke test would notice.
- */
 const DOMAIN = "hkorigin1:";
 const SECRET = "unit-test-secret";
 

@@ -10,7 +10,6 @@ import {
 
 const MEDIA_BASE = "https://test-media.example.com";
 
-/** Force the media-gateway gate on/off by overriding the memoised env. */
 function setGate(
 	mediaBaseUrl: string,
 	flavor: "dev" | "prod" = getEnv().flavor,

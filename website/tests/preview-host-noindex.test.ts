@@ -8,17 +8,9 @@ import { compiledMatcher } from "./helpers/middleware-matcher";
 
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
-/** 登入與否只看 session cookie 在不在（middleware.ts）。 */
-
 const PROD_ORIGIN = "https://example.com";
 const PREVIEW_HOST = "hawkr-git-main-example.vercel.app";
 
-/**
- * Put the process into the ONE configuration this feature exists for: a
- * launched production build (`seoIndexable = true`), where `next.config.ts`'s
- * blanket `X-Robots-Tag` is absent and middleware is the only thing that can
- * tell the preview host from the real one.
- */
 function applyLaunchedProdEnv() {
 	__setFlavorForTest("prod");
 	__setEnvForTest(null);
@@ -85,13 +77,6 @@ test("any *.vercel.app host is non-canonical, even when it is the configured web
 	);
 });
 
-/**
- * The header is what search engines actually obey, so assert on a real
- * middleware invocation rather than on the predicate alone — and assert BOTH
- * directions. The negative case is the load-bearing one: a bug that de-indexed
- * `example.com` would remove the whole site from Google, which is far worse
- * than the leak this change closes.
- */
 async function xRobotsTagFor(host: string): Promise<string | null> {
 	applyLaunchedProdEnv();
 	try {
@@ -118,11 +103,6 @@ test("a launched prod build leaves the canonical host indexable", async () => {
 	assert.equal(await xRobotsTagFor("www.example.com"), null);
 });
 
-/**
- * The matcher is half the fix: the header can only be added to requests
- * middleware actually sees. Before #355 it saw six prefixes, so the home page —
- * the page most likely to be indexed — was never reachable by this code.
- */
 function matcherRegex(): RegExp {
 	return compiledMatcher();
 }
@@ -184,15 +164,6 @@ test("a path that only looks like an asset is judged like any other unknown path
 	}
 });
 
-/**
- * The matcher went from six literal prefixes to a site-wide pattern, so the
- * decisions that lived behind those prefixes have to be shown still working —
- * and shown working THROUGH the new wrapper, since every response now passes
- * through it on its way out.
- *
- * The storefront 404 needs a backend that says "no such store"; stubbing GetStore
- * at the network boundary is what makes the branch reachable.
- */
 async function middlewareFor(
 	pathname: string,
 	host: string,

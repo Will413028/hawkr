@@ -222,7 +222,6 @@ func TestCreateProspectNormalizesKeysAndStoresDisplayValues(t *testing.T) {
 	}
 }
 
-// P1 的解析器沿用：佔位值不是比對鍵（聯絡方式照原值存），所以幾百筆「待確認」不會被比對成同一家。
 func TestPlaceholderContactsNeverMatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -237,7 +236,6 @@ func TestPlaceholderContactsNeverMatch(t *testing.T) {
 	}
 }
 
-// D6：共用平台的網址（連結聚合頁、電商店面）不是識別力：兩家各自的 linktr.ee 或 pinkoi 頁面都建得起來，不必確認，也不是疑似重複。
 func TestSharedPlatformWebsitesAreNotMatchKeys(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -260,7 +258,6 @@ func TestSharedPlatformWebsitesAreNotMatchKeys(t *testing.T) {
 	}
 }
 
-// T1：統編在 live 的業者之間唯一，由應用層擋下（說明是誰），資料庫是保底。
 func TestTaxIDIsUniqueAmongLiveProspects(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -280,8 +277,6 @@ func TestTaxIDIsUniqueAmongLiveProspects(t *testing.T) {
 	f.newProspect(t, "乙", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
 }
 
-// D3：聯絡方式的比對鍵相同是比對訊號、不是唯一鍵：大小寫、電話格式、網址的差異都是同一個鍵；Create 回 PROSPECT_MATCH_FOUND
-// 列出相符的業者，確認不是同一家才建立，並記下配對；之後這一對不再擋、不再出現在疑似重複清單。
 func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -330,7 +325,6 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	f.insertContact(t, loose.ID, "EMAIL", "sales@example.com", "EMAIL:sales@example.com", true)
 }
 
-// D4：疑似重複是尚未處理的候選配對：名稱相同、或比對鍵相同（並行建立漏網的），排除已標記不是同一家的；可以分頁，不是截斷在 500 對。
 func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -436,8 +430,6 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 	f.newProspect(t, "乙", withContact("old@example.com", "", "", ""))
 }
 
-// 改到聯絡方式而撞到別人的比對鍵：回 PROSPECT_MATCH_FOUND，什麼都不改（連同一次請求裡的其他欄位）；確認之後寫入並記下配對，
-// 之後同一對不再擋；沒有改到聯絡方式的修改不受未處理的重複影響。
 func TestUpdateProspectContactMatchNeedsConfirmation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -468,7 +460,6 @@ func TestUpdateProspectContactMatchNeedsConfirmation(t *testing.T) {
 	must(t, err)
 }
 
-// 樂觀鎖（P4）：舊實作的文字欄位是 last-write-wins；現在整列有版本，過期的版本衝突，沒有改變的更新不動版本。
 func TestUpdateProspectOptimisticLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -569,8 +560,6 @@ func TestWritesRequireAnActiveProspect(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 }
 
-// 合併（D5）：輸家的聯絡方式併入贏家（同一個比對鍵只留一列、贏家的主要聯絡方式不變）、「不是同一家」的配對改掛贏家，輸家
-// 的聯絡方式與配對移走；合併帶來的聯絡方式看得見，也能經 UpdateProspect 移除。
 func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -632,7 +621,6 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	}
 }
 
-// 贏家在某個類型沒有聯絡方式時，輸家那個類型的主要的成為主要的；贏家沒有主要的類型不會留下沒有主要的聯絡方式。
 func TestMergeKeepsExactlyOnePrimaryPerKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -650,7 +638,6 @@ func TestMergeKeepsExactlyOnePrimaryPerKind(t *testing.T) {
 	}
 }
 
-// 兩邊都要帶讀到的版本：任何一邊過期都是 VersionConflict，什麼都不寫（也不發事件）。
 func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -694,7 +681,6 @@ func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 	}
 }
 
-// 兩個管理員拿著同一個版本同時改：一個成功、一個版本衝突，不會互相覆蓋。
 func TestConcurrentProspectUpdatesConflict(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -728,7 +714,6 @@ func TestConcurrentProspectUpdatesConflict(t *testing.T) {
 	}
 }
 
-// 統編只在贏家沒有時搬過去；輸家的統編一律釋放。已經被輸家吸收的列在路徑壓縮後直接指向最後的贏家。
 func TestMergeTaxIDAndPathCompression(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -770,8 +755,6 @@ func (f *fixture) stageProspectImage(t *testing.T) (string, uuid.UUID) {
 	return f.stagePublic(t, media.Uploader{ID: prospectAdmin, Admin: true})
 }
 
-// 圖片併進 UpdateProspect：版本條件寫入、在同一個 transaction 內確認；換圖只有被換掉的那一張標為刪除；文字、聯絡方式與兩張圖在同一個版本
-// 條件的 transaction 內寫入，版本只加一。
 func TestProspectImagesAreConfirmedWithTheProspectAndUseVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -805,7 +788,6 @@ func TestProspectImagesAreConfirmedWithTheProspectAndUseVersion(t *testing.T) {
 	wantKind(t, err, apperr.KindInvalidInput)
 }
 
-// 來源網址選填、只收 https；空白的 token 不是圖片。這些都在確認之前拒絕。
 func TestProspectImageUploadValidation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -831,7 +813,6 @@ func TestProspectImageUploadValidation(t *testing.T) {
 	f.wantAsset(t, ok, "ACTIVE")
 }
 
-// 業者圖片必須是公開圖片：機敏檔在寫入的 transaction 內被拒絕（欄位違規指到 Logo.StagedToken），整筆回滾，資產仍是暫存。
 func TestProspectImagesMustBePublicAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -846,8 +827,6 @@ func TestProspectImagesMustBePublicAssets(t *testing.T) {
 	}
 }
 
-// 被拒絕的請求不消耗 staged token（比照店家的 TestRejectedProfileUpdateDoesNotConsumeTheStagedToken）：過期的版本、不合法的欄位、
-// 撞到比對鍵、撞到統編都整筆回滾，資產仍是暫存；修正之後用同一個 token 重送成功。
 func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -889,7 +868,6 @@ func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	}
 }
 
-// 換圖的並行：確認之後、寫入之前業者被別人改了，版本條件讓這次寫入衝突，整筆回滾：什麼都不寫，資產仍是暫存。
 func TestProspectImageWriteLosesToAConcurrentEdit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -907,7 +885,6 @@ func TestProspectImageWriteLosesToAConcurrentEdit(t *testing.T) {
 	f.wantAsset(t, asset, "STAGED")
 }
 
-// D16：封存與合併把圖片欄位清掉、同一個 transaction 把清掉的圖標為刪除。封存之後的還原不會把圖帶回來，所以被清掉的圖不會再被寫回。
 func TestArchiveAndMergeMarkImagesDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -951,7 +928,6 @@ func TestArchiveAndMergeMarkImagesDeleted(t *testing.T) {
 	}
 }
 
-// 轉成店家：converted_store_id 指向 store_id（不是帳號）；轉過一次之後再轉被擋；同一個店家只能被一個業者認領。
 func TestConvertProspectToStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1012,7 +988,6 @@ func TestConcurrentConversionOfOneProspectSucceedsOnce(t *testing.T) {
 	}
 }
 
-// 統編對帳以 KYC 申請的 store_id 為鍵（舊實作以 account_id 取店家，不分 stint）：只對得上目前的 stint。
 func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1069,7 +1044,6 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	}
 }
 
-// 統編對帳不列已被其他業者認領的店家：店家已經連到另一個業者，這個業者再對得上也沒有東西可連。
 func TestTaxIDMatchesExcludeStoresClaimedByAnotherProspect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1106,7 +1080,6 @@ func searchIDs(t *testing.T, f *fixture, in ProspectSearchInput) []int64 {
 	return ids
 }
 
-// P5：採購候選的加權 OR、部分比對、分類樹走子表、只看 ACTIVE。
 func TestSearchProspectsSemantics(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1175,7 +1148,6 @@ func TestSearchProspectsSemantics(t *testing.T) {
 	}
 }
 
-// ai-service 只拿主要的網站（email、電話、社群由資料類別擋下，不在這條路上）。
 func TestSearchProspectsReturnsThePrimaryWebsite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1222,7 +1194,6 @@ func TestProspectContactForVendorPortal(t *testing.T) {
 	}
 }
 
-// vendor portal 取主要的 email（不是第一個、也不是最新的）；主要的換了就取新的。
 func TestProspectContactReturnsThePrimaryEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1244,8 +1215,6 @@ func TestProspectContactReturnsThePrimaryEmail(t *testing.T) {
 	}
 }
 
-// ProspectContact 在呼叫方的 transaction 內讀，那一列帶共享鎖：與封存、合併序列化（vendor portal 的 Ensure 靠這點，讀到進行中之後
-// 封存不能插進來）。讀完之前的封存要等呼叫方提交；提交之後封存才進得去，下一次讀到的就是封存。
 func TestProspectContactInTransactionBlocksArchiveUntilCommit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1433,8 +1402,6 @@ func TestMergeProspectsEventFailureRollsBackTheMerge(t *testing.T) {
 	}
 }
 
-// 每個類型恰好一個主要的：同類型兩個主要的由唯一索引擋下，有聯絡方式卻沒有主要的、刪掉主要的而留下其他的，由 commit 時檢查的
-// 外鍵擋下；整批替換在同一個 transaction 內刪了再寫，檢查只看最後的狀態。
 func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1473,9 +1440,6 @@ func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	}
 }
 
-// migration 套用在已有業者資料的 DB 上：public_* 成為各類型的主要聯絡方式，識別子裡沒有被它們認領的鍵（合併帶來的）成為非主要的
-// 聯絡方式（某個類型沒有主要的時補一個），共用平台的網域鍵不帶入，稽核欄改名；每一列的比對鍵與解析器對它的值推導的一致，
-// 所以整批回送（Update 的 Contacts）不會弄丟鍵。
 func TestProspectContactsMigrationBackfillsExistingProspects(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1593,8 +1557,6 @@ func TestProspectContactsMigrationBackfillsExistingProspects(t *testing.T) {
 	}
 }
 
-// 不推斷重送：命令生效後帶舊版本再送一次一律 VersionConflict（先於狀態檢查），不寫入、不發事件；
-// 帶目前版本的封存對已經封存的業者回傳目前的列（既有的狀態規則）。
 func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1665,8 +1627,6 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	wantKind(t, err, apperr.KindVersionConflict)
 }
 
-// 兩個管理員互相確認對方不是同一家（A 確認 B ∥ B 確認 A）：外鍵檢查對對方的列取 KEY SHARE，業者列的鎖不能與它衝突，否則兩邊互鎖
-// （40P01）。兩邊都必須完成；重複的回合讓交錯的機會出現，不看時間。
 func TestCrossedDistinctConfirmationsDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1701,7 +1661,6 @@ func TestCrossedDistinctConfirmationsDoNotDeadlock(t *testing.T) {
 	}
 }
 
-// 封存與合併清掉圖片時一併清掉來源網址（沒有圖片就沒有來源）；還原之後沒有來源網址，資料庫也拒絕沒有圖片卻有來源網址的列。
 func TestArchiveAndMergeClearImageSourceURLs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1741,8 +1700,6 @@ func TestArchiveAndMergeClearImageSourceURLs(t *testing.T) {
 	}
 }
 
-// 直接標記配對：名稱相同的一對與並行建立漏網的一對（比對鍵相同）都能不經合併處理；標記後不再出現在清單，也不再擋後續的比對；
-// 重送成功、不改寫第一次的管理員；同一個 ID、不存在、不是進行中的業者被拒絕，什麼都不寫。
 func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

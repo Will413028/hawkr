@@ -23,25 +23,13 @@ interface PendingUpload {
 
 interface Props {
 	images: ProductImageDraft[];
-	/**
-	 * Accepts a replacement array *or* a functional updater. Uploads resolve
-	 * asynchronously and out of order, so completion handlers MUST use the
-	 * functional form — passing a value computed from the closure-captured
-	 * `images` makes overlapping uploads share a stale base and clobber each
-	 * other down to a single image (see multi-select regression test).
-	 */
+
 	onChange: (images: ImageGalleryUpdate) => void;
 	max?: number;
-	/** Hint text under the dropzone. */
+
 	hint?: string;
 }
 
-/**
- * Multi-image uploader for the seller product form. Uses the backend's
- * presigned-URL flow via lib/media/upload.ts. Supports drag-and-drop,
- * click-to-select, per-file progress, retry on failure, reorder
- * (drag-to-reorder), and remove. The first image is treated as 主圖.
- */
 export default function ProductImageUploader({
 	images,
 	onChange,

@@ -25,8 +25,6 @@ func wiringDeps(ring *media.Keyring) media.Deps {
 	}
 }
 
-// 組裝點給的 Keyring 必須進到上傳服務：沒傳進去時機敏方法仍回 ErrNoKeyring。
-// 大小 0 在建會話前就被拒（InvalidInput），不碰資料庫與儲存，所以不需要容器。
 func TestNew_PassesTheKeyringToTheUploadService(t *testing.T) {
 	ring, err := media.ParseKeyring("k1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")
 	if err != nil {

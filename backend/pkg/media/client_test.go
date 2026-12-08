@@ -17,9 +17,6 @@ type stubMediaServiceClient struct {
 	linkImagesFn        func(ctx context.Context, req *pb.LinkImagesRequest) (*pb.LinkImagesResponse, error)
 }
 
-// BatchGetAssetMetadata（#3031）：本 stub **逐支明列**整個介面而不是嵌入
-// pb.MediaServiceClient，所以每加一支 RPC 都會在這裡編譯錯。那是刻意的——
-// 嵌入版本會讓漏實作變成執行期 nil-deref，而不是編譯錯。
 func (s *stubMediaServiceClient) BatchGetAssetMetadata(
 	_ context.Context, _ *pb.BatchGetAssetMetadataRequest, _ ...grpc.CallOption,
 ) (*pb.BatchGetAssetMetadataResponse, error) {
@@ -39,7 +36,6 @@ func (s *stubMediaServiceClient) LinkImages(ctx context.Context, req *pb.LinkIma
 	return &pb.LinkImagesResponse{Code: 0}, nil
 }
 
-// 以下為 MediaServiceClient interface 其他方法，測試不需要實作。
 func (s *stubMediaServiceClient) CreateUploadSession(_ context.Context, _ *pb.CreateUploadSessionRequest, _ ...grpc.CallOption) (*pb.CreateUploadSessionResponse, error) {
 	return nil, nil
 }
@@ -53,14 +49,10 @@ func (s *stubMediaServiceClient) ServerUploadAndFinalize(_ context.Context, _ *p
 	return nil, nil
 }
 
-// 機敏檔後端直傳（58 §8.1.5，2026-08-31 新增）。本 stub 不驗它——FinalizeAndLink
-// 不走這條路徑，這裡只是讓型別滿足介面。真正的行為驗證在 invoice-service 那側。
 func (s *stubMediaServiceClient) ServerUploadSecureAndFinalize(_ context.Context, _ *pb.ServerUploadSecureAndFinalizeRequest, _ ...grpc.CallOption) (*pb.ServerUploadSecureAndFinalizeResponse, error) {
 	return nil, nil
 }
 
-// 機敏檔後端讀回（58 §6.1.4）。本 stub 不用它，回 nil 即可——它與本檔測的
-// FinalizeAndLink 沒有交集，補在這裡只是為了滿足 pb.MediaServiceClient 介面。
 func (s *stubMediaServiceClient) ServerReadSecureAsset(_ context.Context, _ *pb.ServerReadSecureAssetRequest, _ ...grpc.CallOption) (*pb.ServerReadSecureAssetResponse, error) {
 	return nil, nil
 }
@@ -150,10 +142,6 @@ func TestFinalizeAndLink_EmptyAssets(t *testing.T) {
 	}
 }
 
-// link 失敗必須回報 caller。所有呼叫端都在寫入自己的表之前呼叫 FinalizeAndLink 並在
-// 出錯時中止，因此回 error 的結果是「沒有任何人引用這個 objectKey」，剛好符合
-// media GC 對孤兒資產的處理（09 §8.4）。反之若吞掉錯誤，caller 會把 key 寫進 DB，
-// 形成「有人在用但沒有 asset_reference」，7 天後 GC 刪掉的是正在顯示的圖。
 func TestFinalizeAndLink_LinkTransportError_Propagated(t *testing.T) {
 	stub := &stubMediaServiceClient{
 		finalizeImagesFn: func(_ context.Context, _ *pb.FinalizeImagesRequest) (*pb.FinalizeImagesResponse, error) {
@@ -176,7 +164,6 @@ func TestFinalizeAndLink_LinkTransportError_Propagated(t *testing.T) {
 	}
 }
 
-// 非 0 業務碼與 transport error 同等對待。
 func TestFinalizeAndLink_LinkNonZeroCode_Propagated(t *testing.T) {
 	stub := &stubMediaServiceClient{
 		finalizeImagesFn: func(_ context.Context, _ *pb.FinalizeImagesRequest) (*pb.FinalizeImagesResponse, error) {
@@ -196,8 +183,6 @@ func TestFinalizeAndLink_LinkNonZeroCode_Propagated(t *testing.T) {
 	}
 }
 
-// LinkImages 以 ON CONFLICT DO NOTHING 實作、明定冪等（09 §3.2.4），故重試安全：
-// 前兩次失敗、第三次成功時整體視為成功。
 func TestFinalizeAndLink_LinkRetriedThenSucceeds(t *testing.T) {
 	stub := &stubMediaServiceClient{
 		finalizeImagesFn: func(_ context.Context, _ *pb.FinalizeImagesRequest) (*pb.FinalizeImagesResponse, error) {

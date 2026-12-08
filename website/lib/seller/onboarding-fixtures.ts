@@ -1,8 +1,3 @@
-/**
- * 單元測試用的 `GetMyOnboardingResponse` 組裝：照 proto 的形狀建出伺服器的任務清單，測試不必各自拼 wire 形狀。
- * 句子用 client 程式碼產生不出來的字（例如「伺服器標題」），讓測試分得出「顯示伺服器的句子」與「client 自己寫的句子」。
- */
-
 import { create } from "@bufbuild/protobuf";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
@@ -46,7 +41,6 @@ export function onboardingFixture(
 	});
 }
 
-/** 三個必要任務依序給定狀態與下一步。 */
 export function requiredFixture(
 	profile: Pick<TaskFixture, "state" | "action">,
 	platformReview: Pick<TaskFixture, "state" | "action">,

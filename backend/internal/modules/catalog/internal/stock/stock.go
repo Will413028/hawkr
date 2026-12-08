@@ -1,10 +1,3 @@
-// Package stock 是庫存的冪等扣減與歸還：
-//   - 每次操作是 stock_operations 的一列，冪等鍵在各自範圍內唯一（結帳的操作全域唯一，賣家調整依店家）；先插入操作列、再條件式扣減（WHERE stock_qty >= n），不做「先查再扣」，
-//     所以同一個鍵的併發重送只生效一次。
-//   - 歸還依原扣減：只帶原扣減的冪等鍵，累計不超過原扣減量；items 省略表示歸還剩下的全部。
-//   - 全部寫入在呼叫方的 transaction 內（ctx 沒有時自己開一個）；失敗整筆回滾，包括操作列。
-//   - SKU 列依 ID 升序鎖定，兩個多品項扣減不會互相死結。
-//   - 庫存增加（賣家調整與設定、歸還）讓 SKU 由 0 變可買時，同 transaction 排補貨通知的 job（restock 套件，D26）。
 package stock
 
 import (
@@ -35,25 +28,20 @@ const (
 	maxKeyRunes = 200
 )
 
-// Deps 是庫存的依賴。
 type Deps struct {
 	DB    *db.DB
 	NewID func() uuid.UUID
 	Now   func() time.Time
-	// Restock 偵測庫存由 0 變可買並排補貨通知的 job（在寫入的 transaction 內）。
+
 	Restock *restock.Service
 }
 
-// Service 是庫存的 use case。
 type Service struct{ d Deps }
 
-// New 建立庫存 use case。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// Deduct 扣減庫存。同一個 key 重送且內容相同時不再扣減、回 nil；內容不同回 ErrIdempotencyKeyReused。
-// 任何一個 SKU 庫存不足整次不生效，回 *model.InsufficientStockError。
 func (s *Service) Deduct(ctx context.Context, key string, items []model.StockItem) error {
 	items, err := normalize(key, items)
 	if err != nil {
@@ -86,11 +74,6 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	})
 }
 
-// Adjust 是賣家調整自己店家某個 SKU 的庫存，delta 是有號的變動量（不為 0）；帳本記一列 ADJUST 操作與一筆 movement。
-// 用變動量而不是設成絕對值：movements 存的是有號 delta（只增不改的稽核帳本），變動量重送時內容固定、可比對，
-// 絕對值的結果取決於當時庫存，重送無法判斷是否相同。店家身分由呼叫端推導後傳入，SKU 不屬於該店家（或已刪除）回 ErrSkuNotFound。
-// 調整後的庫存必須在 0 到 int32 上限之間，否則整次不生效（減少超過現有量回 *InsufficientStockError，增加溢位回 ErrInvalidStockInput）。
-// 同一個 key 重送且內容相同不再調整、回 nil；內容不同回 ErrIdempotencyKeyReused。
 func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32) error {
 	if err := checkKey(key); err != nil {
 		return err
@@ -132,10 +115,6 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID u
 	})
 }
 
-// SetQuantity 是賣家把自己店家某個 SKU 的庫存設成絕對值 quantity（0 到 int32 上限），以 expected 比對現值：現值不等於 expected 整次不生效，
-// 回 *model.StockMismatchError（帶現值）；帳本記一列 SET 操作與一筆 movement（差額 quantity − expected，差額為 0 時只有操作列）。
-// 比對與寫入是同一句條件式 UPDATE，沒有「先查再設」；expected 與 quantity 都在範圍內才可能成立。同一個 key 重送且內容（SKU、quantity、expected）相同不再設定、回 nil，
-// 不再比對現值（第一次已生效）；內容不同回 ErrIdempotencyKeyReused。SKU 不屬於該店家或已刪除回 ErrSkuNotFound。
 func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32) error {
 	if err := checkKey(key); err != nil {
 		return err
@@ -199,8 +178,6 @@ func (s *Service) replayOwn(ctx context.Context, q *store.Queries, storeID int64
 	return nil
 }
 
-// Restore 依 deductKey 指的原扣減歸還庫存。items 為空表示歸還剩下的全部；有給時每個 SKU 必須在原扣減內，累計歸還量不得超過原扣減量。
-// 同一個 key 重送且內容相同時不再歸還、回 nil。
 func (s *Service) Restore(ctx context.Context, key, deductKey string, items []model.StockItem) error {
 	if err := checkKey(key); err != nil {
 		return err

@@ -33,19 +33,17 @@ const (
 	eventGrace         = time.Minute
 	createIdle         = 10 * time.Minute
 	readIdle           = 30 * time.Minute
-	// IdempotencyRetention 是本模組依賴 provider 保存冪等鍵結果的時間（Stripe 至少 24 小時，取下限）：超過它的鍵從不重送，因為重送可能建出第二個物件。
+
 	IdempotencyRetention = 24 * time.Hour
-	// ResendWindow 是結果不明的呼叫從這把鍵的第一次呼叫起以同一把鍵重送的上限：必須小於 IdempotencyRetention，所以任何重送都在保存期內；
-	// 超過之後只查回（Find*），不再重送。
+
 	ResendWindow = 23 * time.Hour
-	// NotFoundWait 是查回「查無」要再等多久才算確定不存在：最後一次重送在 ResendWindow 之前，provider 的列表可能晚一點才看得到它，
-	// 所以從第一次呼叫起滿 ResendWindow + NotFoundWait 之後的查無才算數，之後才可以換新鍵重建（FAILED）。
+
 	NotFoundWait = time.Hour
-	// NotFoundAfter 是從第一次呼叫起，查無才算確定不存在的時間。
+
 	NotFoundAfter = ResendWindow + NotFoundWait
-	// LookupFailureLimit 是連續查回失敗幾次之後進 ANOMALY。
+
 	LookupFailureLimit = 5
-	// EventRetention 是付款事件原始 payload 在 inbox 的保存期。
+
 	EventRetention      = 30 * 24 * time.Hour
 	syncProcessor       = "payment.charge_sync"
 	eventProcessor      = "payment.charge_event"
@@ -56,7 +54,6 @@ const (
 
 const _ = uint64(IdempotencyRetention - ResendWindow - 1)
 
-// Deps 外部依賴；clock 由組裝點注入。Provider 為 nil 表示沒有設定付款：付款的呼叫回 FailedPrecondition，這時不需要 Inbox、Orders 與 Audit；設定了 Provider 時三者必填。
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -64,18 +61,16 @@ type Deps struct {
 	Inbox    *inbox.Inbox
 	Provider Provider
 	Orders   Orders
-	// Audit 是 platform 的後台動作紀錄：管理員的人工結案在領域變更的同一個 transaction 內寫一筆；設定了 Provider 時必填。
+
 	Audit  *adminaudit.Log
 	Now    func() time.Time
 	Logger *slog.Logger
-	// NewID 產生付款列的 UUIDv7；測試可以注入固定序列，預設是 uuid.NewV7。
+
 	NewID func() uuid.UUID
 }
 
-// Service 是付款的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務；設定了 provider 時把它的付款事件處理登記到 inbox（以 provider 自己的名稱，必須與收款帳戶的 provider 不同）。
 func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Now == nil || d.Logger == nil {
 		panic("payment/charge: missing dependency")
@@ -93,7 +88,6 @@ func New(d Deps) *Service {
 	return s
 }
 
-// Configured 回傳是否設定了 provider。
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
 func (s *Service) requireProvider() error {
@@ -105,12 +99,6 @@ func (s *Service) requireProvider() error {
 
 var errInTransaction = errors.New("charge: 會呼叫 provider 的方法不能在 transaction 內呼叫")
 
-// CreatePayment 是買家一次結帳的付款建立（D7 修訂、D8、D13）：orderNos 是這次結帳的訂單（過渡期 Java 一次一張，B8 之後 N 張）。先在 transaction 外向訂單一方逐張取應付資訊（歸屬、可付、金額），
-// 再在一個 transaction 內寫「建立中」的付款群組列與每張訂單應收一列（order_no 唯一：訂單已屬於一筆付款時沿用它，不會有第二個 PaymentIntent；訂單集合必須與既有付款完全相同）並排入補做 job；
-// 提交之後在請求內、transaction 外帶列上的冪等鍵建立一個 PaymentIntent（金額是各訂單應收的總額），回傳含 client_secret 的付款。
-// provider 失敗或逾時不是錯誤：回傳狀態是 CREATING 的付款（pending），補做 job 以同一把鍵接手，呼叫端用 GetPayment 重讀。建立的終局（provider 永久拒絕）回傳 CREATE_FAILED。
-// 已建立的付款回傳目前狀態（AWAITING_PAYMENT 時含 client_secret）。訂單不存在或不屬於呼叫者回 NotFound；訂單不可付、金額不是正數、訂單集合或內容和已存在的付款不符回 FailedPrecondition。
-// 呼叫方不能在 transaction 內呼叫。
 func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (model.Payment, error) {
 	if err := s.requireProvider(); err != nil {
 		return model.Payment{}, err
@@ -351,8 +339,6 @@ func (s *Service) createInRequest(ctx context.Context, row store.PaymentPayment)
 	return s.toModelWithOrders(ctx, res.row, res.clientSecret)
 }
 
-// GetPayment 讀買家自己的付款（供 client 在 pending、3DS 之後與重新整理時重讀）；不是呼叫者的付款回 NotFound（與不存在無法區分）。狀態是 AWAITING_PAYMENT 時向 provider 讀 client_secret
-// 一併回傳（不存）；provider 那邊的狀態已經往前（買家剛付款、webhook 還沒到）時不回 secret，並排入同步 job。呼叫方不能在 transaction 內呼叫。
 func (s *Service) GetPayment(ctx context.Context, buyerID int64, orderNo string) (model.Payment, error) {
 	if err := s.requireProvider(); err != nil {
 		return model.Payment{}, err

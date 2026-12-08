@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Section 4 of the product form — repeating SKU rows with inline sale price.
- * Extracted from ProductFormPage because the
- * inline JSX was the longest sub-tree (~150 lines) and the bottom of
- * the form effectively becomes scroll-fluff once you've defined the
- * first SKU.
- */
-
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";

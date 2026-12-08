@@ -14,18 +14,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-// AdminPosts 是後台貼文列表的來源（*social.Module）。
 type AdminPosts interface {
 	ListAdminPosts(ctx context.Context, f social.AdminPostFilter, after *social.CreatedPostCursor, size int32) (social.CreatedPostPage, error)
 }
 
-// OpenReportCounts 是貼文在進行中案件裡的檢舉數的來源（*moderation.Module）：沒有進行中檢舉的貼文不在結果裡。
-// 用介面接，handler 不 import moderation：組合兩個模組的讀取是這一層的事。
 type OpenReportCounts interface {
 	OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
-// Admin 實作 SocialAdminService。授權（只有管理員、逐方法的權限）由 rpc 的 interceptor 與 adminauth 的宣告表檢查。
 type Admin struct {
 	posts   AdminPosts
 	reports OpenReportCounts
@@ -34,7 +30,6 @@ type Admin struct {
 
 var _ socialv1alpha1connect.SocialAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler；貼文與檢舉數的來源、媒體網域（rpc.Images）都必填。
 func NewAdmin(posts AdminPosts, reports OpenReportCounts, images rpc.Images) (*Admin, error) {
 	if posts == nil || reports == nil {
 		return nil, fmt.Errorf("httpapi/social：SocialAdminService 需要貼文與檢舉數的來源")

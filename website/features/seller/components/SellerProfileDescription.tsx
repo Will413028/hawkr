@@ -6,18 +6,6 @@ interface SellerProfileDescriptionProps {
 	description: string;
 }
 
-/**
- * 店家簡介：預設夾兩行，超出時在第二行行尾接上「…查看更多」。
- *
- * 全文一直都在 DOM 裡（夾行是純 CSS），所以展開不再抓一次資料，爬蟲也讀得到
- * 完整簡介 —— 這是不用 `slice()` 截字串的理由。
- *
- * 行尾定位不靠 `-webkit-line-clamp`：那個省略號永遠黏在行尾，沒有位置能讓給
- * 按鈕，蓋上去就是吃掉字。改成 `max-height` 裁行 + 一個浮動佔位塊把第二行的
- * 尾巴讓出來，按鈕再絕對定位落進那個缺口，於是任何寬度、任何字數都剛好接在
- * 文字後面 —— 不需要量字元、不需要用底色蓋住下面的字。省略號因此由按鈕自己
- * 帶（`ELLIPSIS`），不是瀏覽器畫的。
- */
 const ELLIPSIS = "…";
 
 export default function SellerProfileDescription({

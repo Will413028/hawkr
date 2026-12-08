@@ -9,7 +9,6 @@ import (
 
 var pluralKeywords = map[string]bool{"zero": true, "one": true, "two": true, "few": true, "many": true, "other": true}
 
-// Parse 解析受限子集；超出子集的語法一律回錯誤，訊息指出位置（rune 位移）與原因。
 func Parse(src string) (*Message, error) {
 	p := &parser{src: []rune(src)}
 	nodes, err := p.nodes(0, false)

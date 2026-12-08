@@ -17,11 +17,6 @@ import {
 	requireFromTest,
 } from "./fixtures/dom-harness";
 
-/**
- * 處分頁的關聯帳號列：每列有錨點（待辦「共用銀行帳號」的連結落在這裡），「標為已檢視」只在伺服器說這一對在待辦
- * （shared_bank_account_pending）時出現，按下以措施與該列的帳號呼叫處置。
- */
-
 const Section = requireFromTest(
 	"../src/app/admin/measures/[id]/LinkedAccountsSection",
 ).default as unknown;

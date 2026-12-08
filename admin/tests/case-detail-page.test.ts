@@ -55,12 +55,6 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-/**
- * 案件詳情頁（/admin/violation-reports/cases/[id]）實際掛進 DOM 後的行為：讀取中與失敗、各區塊、按鈕只看伺服器的 can_*、
- * 從案件開三種建立措施（頂端說明、來源案件進請求、預先勾選最早的 20 筆來源通報）、結案、
- * 案件裡通報的設定結果與版本衝突。
- */
-
 const Page = requireFromTest(
 	"../src/app/admin/violation-reports/cases/[id]/page",
 ).default as unknown;
@@ -114,7 +108,6 @@ function failingFirst(inner: Transport, times: number): Transport {
 
 let current: { unmount: () => Promise<void> } | undefined;
 
-/** 掛載頁面；同一個測試開第二個頁面時，前一個先卸載（畫面上同時只有一個頁面）。 */
 async function openPage(transport: Transport, opts: { settle?: boolean } = {}) {
 	await current?.unmount();
 	navigation.params = { id: CASE_ID };
@@ -160,7 +153,6 @@ const sourceBoxes = () =>
 		...dom.window.document.querySelectorAll('fieldset input[type="checkbox"]'),
 	] as HTMLInputElement[];
 
-/** 建立措施對話框的來源通報清單讀完（載入中的提示消失）。 */
 const sourcesLoaded = () =>
 	maybeById("create-violation-measure-kind") !== null &&
 	!bodyText().includes("載入通報中...");
@@ -779,7 +771,6 @@ test("案件裡通報的移到其他案件：先讀這筆通報（去處只有�
 	assert.equal(sent.target.value.etag, "c-3");
 });
 
-/** 案件裡一筆通報的移動：單筆讀取的去處依 etag 版本而變，moveReport 只收最新的 etag。 */
 function moveConflictServices(opts: {
 	rereadFails?: boolean;
 	conflictTarget?: "report" | "case" | "target_case";
@@ -1130,7 +1121,6 @@ function citableReports(count: number, prefix = "r") {
 	);
 }
 
-/** 伺服器的 ListReports：citable_as_source 只留此刻可以當來源的通報（Report.can_cite_as_source），並照 page_size 截。 */
 function serverListReports(reports: ReturnType<typeof report>[]) {
 	return (req: { citableAsSource?: boolean; pageSize?: number }) => ({
 		reports: (req.citableAsSource

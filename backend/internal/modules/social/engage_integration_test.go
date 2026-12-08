@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// SD17：並發雙擊讚只有一列、只加一、只發一次 PostLiked；取消讚減一；重複取消不會變負數。重複幾輪，並發的窗口才容易撞上。
 func TestSD17ConcurrentLikeCountsOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -87,7 +86,6 @@ func TestSD17ConcurrentLikeCountsOnce(t *testing.T) {
 	}
 }
 
-// 留言的讚：互動者依貼文歸屬推導（店主是店家、其他是買家），只對公開可讀的留言按讚；列表帶 liked_by_me。
 func TestCommentLikesAreByActorAndOnlyOnReadableComments(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -122,7 +120,6 @@ func TestCommentLikesAreByActorAndOnlyOnReadableComments(t *testing.T) {
 	}
 }
 
-// SD18：瀏覽同一篇、同一個台北日、同一個觀看者只算一次，換日再算；匿名沒有 IP 不計；登入者用帳號；表裡沒有 IP 與 UA 的欄位；salt 每日換。
 func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -197,7 +194,6 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	}
 }
 
-// 分享：同一位買家同一篇只算一次，只對公開可讀的貼文。
 func TestSharesAreDeduplicatedPerBuyer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -218,7 +214,6 @@ func TestSharesAreDeduplicatedPerBuyer(t *testing.T) {
 	}
 }
 
-// 熱門（本週主題）：最近發布的 30 篇公開貼文中瀏覽數最高的 n 篇，同分以發布時間、ID 排；不公開的不算。
 func TestTopPostsRanksTheLatestThirtyByViews(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -258,7 +253,6 @@ func ids(ps []social.Post) []string {
 	return out
 }
 
-// CommentLiked 只在真的新增一列時發一次（帶按讚者與留言作者）：重複按讚、取消讚、取消後再讚（才是新的一列）各自的次數。
 func TestCommentLikedIsPublishedOnlyWhenARowIsInserted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

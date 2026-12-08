@@ -1,18 +1,5 @@
 "use client";
 
-/**
- * S10 ⑥｜賣家回覆買家申訴（端點 36）。
- *
- * 🔴 **三個 action 正面列舉**，不是「`InvoiceComplaintAction` 減掉 ADM 的三個」。
- * 那份碼表是 6 值共用表，減法寫法會在它長胖時把新的 ADM 動作靜默收進賣家選單。
- *
- * 🔴 **沒有佐證檔上傳**：端點 36 的 request 沒有 attachment 欄，那是刻意的
- * （58 §6.1 端點 36 定版③）。放一個上傳元件在這裡只會讓賣家傳完之後發現沒送出去。
- *
- * 選 `NEED_PLATFORM_HELP` 時說明欄由前端加嚴為必填：那條路徑會把案子丟給平台，
- * 沒有說明的話客服拿到的是一件不知道卡在哪的案子。
- */
-
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";

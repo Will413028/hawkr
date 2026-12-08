@@ -6,25 +6,6 @@ import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 import { sellerSocialImage, socialImages } from "../lib/seo/metadata";
 
-/**
- * One seller, four URLs, one share picture.
- *
- * `/sellers/{id}` and its three tabs (`/reviews`, `/posts`, `/messages`) each
- * used to decide for themselves which backend field represents a store. The
- * index had the full cascade (cover, else logo); `/reviews` carried a copy of
- * it; `/posts` and `/messages` carried a shorter one that knew only about the
- * cover. A seller with a logo and no cover therefore shared as an avatar card
- * from two of its own tabs and as the generic site card from the other two —
- * nothing looked broken on any of the four pages, because a share picture is
- * only ever seen in someone else's chat window (#436).
- *
- * Two halves, and both are needed:
- *   1. the cascade itself, asserted on the pure function
- *   2. a source gate proving no route re-implements it — the failure mode here
- *      is a fifth copy drifting in, which behaviour tests on the current four
- *      routes cannot see
- */
-
 const ROUTES = [
 	"features/sellers/storefront/metadata.ts",
 	"features/sellers/reviews/SellerReviewsPage.tsx",
@@ -105,12 +86,6 @@ test("every seller route takes its share picture from the shared resolver", () =
 	}
 });
 
-/**
- * The four routes agree because they call the same function — proven by walking
- * each `generateMetadata` and reading the expression that actually reaches
- * `openGraph.images`. Grep cannot tell "the value passed to socialImages" from
- * "the string sellerSocialImage appears somewhere in this file".
- */
 test("openGraph.images is fed by sellerSocialImage on all four routes", () => {
 	for (const route of ROUTES) {
 		const file = ts.createSourceFile(

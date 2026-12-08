@@ -92,9 +92,6 @@ func (f *fixture) waitBlocked(t *testing.T, done <-chan struct{}) bool {
 	}
 }
 
-// 清理鎖住候選之後再判斷一次：寫入 hold 的一方（這裡是終止措施的待處理申覆，最壞的情形：不鎖店家列）在第一個語句開始之後 commit，
-// 第二個語句的新快照看得到它，這家店不清（step10e-3cb §2.4 情形 2、§7.3）。
-// mutation：拿掉 purgeBatch 的再判斷（直接清第一次的候選）→ 店家被清，斷言失敗。
 func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -131,9 +128,6 @@ func (f *fixture) pushBackAppealDeadline(t *testing.T, measureID any) {
 	must(t, err)
 }
 
-// 退場（第一段）鎖住候選之後再判斷一次「時間」條件：第一個語句開始之後才 commit 的、讓申覆期限往後的寫入（帳號上更晚生效的終止，不鎖店家列），
-// 第二個語句的新快照看得到，這家店這一輪不退場。
-// mutation：拿掉 retireBatch 第二次 RetireDueStores（直接用第一次的候選）→ 店家被退場，斷言失敗。
 func TestRetireRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -147,8 +141,6 @@ func TestRetireRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-// 個資清理（第二段）同上：退場之後、鎖住候選之後才 commit 的更晚的申覆期限，第二次 RetireDueStores（第二段）看得到，這一輪不清。
-// mutation：拿掉 purgeBatch 第二次 RetireDueStores（直接用第一次的候選）→ 個資被清，斷言失敗。
 func TestPurgeRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -165,9 +157,6 @@ func TestPurgeRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-// 退場（第一段清理）先鎖住店家、申覆等鎖：申覆醒來時店家已退場，即使申覆這一方的時鐘比清理早（多實例的時鐘差，仍在期限前），
-// 也要回「申覆期限已過」，不能在已退場的店家上留下待處理的申覆（§2.4 的第二個窗）。
-// mutation：拿掉 submitRequest 鎖後的 retired_at 檢查 → 申覆成功、留下待處理的申覆，斷言失敗（結果不依賴時鐘）。
 func TestAppealAfterTheRetirementLockedTheStoreSeesItRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -201,8 +190,6 @@ func TestAppealAfterTheRetirementLockedTheStoreSeesItRetired(t *testing.T) {
 	}
 }
 
-// 帳號早先自己關閉、已退場的舊 stint，不影響之後新店被終止的申覆：申覆期限內的申覆照常成功（鎖後的 retired_at 檢查只看措施所在的店家）。
-// mutation：把檢查擴到帳號全部的 stint → 這裡申覆被拒，斷言失敗。
 func TestAppealStillWorksWhenAnOlderStintOfTheAccountWasRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -227,9 +214,6 @@ func TestAppealStillWorksWhenAnOlderStintOfTheAccountWasRetired(t *testing.T) {
 	}
 }
 
-// 停權沒有申覆期限，「已退場 ⇒ 申覆期限已過」不成立：賣家自己關店、關店 30 天後退場，帳號層級的停權仍然生效，申覆照常成功
-// （鎖後的 retired_at 檢查只用在 closed_by 是 TERMINATION 的店家上的終止合作）。
-// mutation：把檢查放寬回「措施所在店家只要已退場就拒絕」→ 申覆被拒，斷言失敗。
 func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -254,9 +238,6 @@ func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.
 	}
 }
 
-// 預告期間內賣家自己關店（closed_by 是 ACCOUNT_OWNER，退場只看關店後 30 天、不看申覆期限）：退場時終止的申覆期限（生效後 4416 小時）還沒到，
-// 「已退場」不能證明期限已過，申覆照常成功（與讀取模型的 canAppeal 一致）。
-// mutation：同上。
 func TestNoticeTerminationAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -282,11 +263,6 @@ func TestNoticeTerminationAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *t
 	}
 }
 
-// 關聯終止的來源申覆要鎖被關聯帳號的店家列：A（被關聯帳號的舊 stint 的退場）鎖住候選之後，對來源措施的申覆被擋在被關聯帳號的店家列上，
-// 等退場 commit 才繼續（申覆太晚，被關聯帳號的舊 stint 已依期限退場，來源的申覆照常成功，§2.4 情形 3 與第三個窗的第 4 點）。
-// 退場 commit 後，第二段與被擋的申覆搶 B 的新版本列的鎖，Postgres 不保證等鎖的一方先拿到（先清再申覆就是情形 3，設計接受），所以測試用
-// hook 把第二段擋在選候選之前，等申覆 commit 才放行；申覆 commit 之後 legal hold 成立，同一次清理的第二段不清被關聯帳號的個資。
-// mutation：申覆只鎖來源帳號 → 申覆沒被擋住，斷言失敗；StoreHolds 不看關聯終止的來源 → 第二段把個資清掉，斷言失敗。
 func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -333,9 +309,6 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	}
 }
 
-// 反方向：申覆先鎖住（來源與被關聯帳號的店家列），清理的第一個語句 SKIP LOCKED 跳過被關聯帳號的舊 stint，不被擋住也不清；
-// 申覆 commit 之後 hold 成立，下一次清理仍不清（§2.4 情形 3、§7.3 的「B 先鎖住、A 跳過」）。
-// mutation：申覆預讀與重讀都不含被關聯帳號（只鎖來源帳號）→ 清理沒被跳過，舊 stint 被清，斷言失敗。
 func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -409,9 +382,6 @@ func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testi
 	}
 }
 
-// retryScope：不加鎖的預讀之後、鎖之前剛好新增一筆以這筆措施為來源的關聯終止（另一個帳號），重讀發現超出已鎖的範圍，整個 transaction 重來，
-// 第二次預讀就含新帳號並鎖住它。
-// mutation：retryScope 不重試（第一個 errScopeChanged 就回）→ 申覆失敗；預讀不含關聯帳號且不重讀 → 第二次沒有鎖到新帳號，NOWAIT 斷言失敗。
 func TestAppealRetriesWhenALinkedTerminationAppearsAfterThePreRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -454,9 +424,6 @@ func TestAppealRetriesWhenALinkedTerminationAppearsAfterThePreRead(t *testing.T)
 	}
 }
 
-// 不加鎖的預讀之後、鎖之前，這筆終止的店家被清理、終止又被撤銷（清理不重開已清理的店家，關店紀錄還在）：申覆的失敗原因要和讀模型同一個順序
-// （REVOKED 先於 APPEAL_WINDOW_ENDED），不能因為「已清理」先回「申覆期限已過」。
-// mutation：把鎖後的 pii_purged_at 檢查移回可用性檢查之前 → 回的是「申覆期限已過」，斷言失敗。
 func TestAppealOfARevokedTerminationOnAPurgedStoreReportsRevokedFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

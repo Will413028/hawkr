@@ -16,10 +16,8 @@ var protoReasons = map[Reason]string{
 	ReasonResolutionUnknownKind: "REJECTION_REASON_RESOLUTION_UNKNOWN_KIND",
 }
 
-// ProtoName 回傳 RejectionReason 的成員名；未知的 Reason 回空字串（呼叫端視為程式錯誤）。
 func (r Reason) ProtoName() string { return protoReasons[r] }
 
-// Reasons 回傳所有 Reason。
 func Reasons() []Reason {
 	out := make([]Reason, 0, len(protoReasons))
 	for r := range protoReasons {

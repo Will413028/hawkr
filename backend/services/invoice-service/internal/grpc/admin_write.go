@@ -13,7 +13,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// RetryInvoiceJobForAdmin 是 ADM 安全重試（端點 52）。
 func (s *InvoiceServer) RetryInvoiceJobForAdmin(
 	ctx context.Context, req *pb.RetryInvoiceJobForAdminRequest,
 ) (*pb.InvoiceJobMutationResponse, error) {
@@ -42,7 +41,6 @@ func (s *InvoiceServer) RetryInvoiceJobForAdmin(
 	})
 }
 
-// CancelInvoiceJobForAdmin 是 ADM 受控取消（端點 53）。
 func (s *InvoiceServer) CancelInvoiceJobForAdmin(
 	ctx context.Context, req *pb.CancelInvoiceJobForAdminRequest,
 ) (*pb.InvoiceJobMutationResponse, error) {
@@ -72,12 +70,6 @@ func (s *InvoiceServer) CancelInvoiceJobForAdmin(
 	})
 }
 
-// ResumeInvoiceDocumentForAdmin 是 ADM 把「停在人工出口且零 operation」的文件送回
-// 自動線（端點 73）。
-//
-// 🔴 以 **document_id** 為鍵而不是 job_id：這條路徑上還沒有 job，那正是它存在的理由
-// （見 usecase.ResumeDocumentFromManual 的紅字）。回應共用 InvoiceJobMutationResponse
-// ——它的產出就是一件新的 job，ADM 拿 job_id 直接導去 A06。
 func (s *InvoiceServer) ResumeInvoiceDocumentForAdmin(
 	ctx context.Context, req *pb.ResumeInvoiceDocumentForAdminRequest,
 ) (*pb.InvoiceJobMutationResponse, error) {
@@ -106,7 +98,6 @@ func (s *InvoiceServer) ResumeInvoiceDocumentForAdmin(
 	})
 }
 
-// ReportManualResultForAdmin 是 ADM 代錄賣家自行開立的結果（端點 56）。
 func (s *InvoiceServer) ReportManualResultForAdmin(
 	ctx context.Context, req *pb.ReportManualResultForAdminRequest,
 ) (*pb.InvoiceJobMutationResponse, error) {
@@ -169,7 +160,6 @@ func (s *InvoiceServer) jobMutation(
 	return &pb.InvoiceJobMutationResponse{Code: 0, Message: msgSuccess, Data: data}, nil
 }
 
-// CreateManualIssuanceForAdmin 是 ADM 手動開立發票（端點 57）。
 func (s *InvoiceServer) CreateManualIssuanceForAdmin(
 	ctx context.Context, req *pb.CreateManualIssuanceForAdminRequest,
 ) (*pb.CreateManualIssuanceForAdminResponse, error) {
@@ -281,7 +271,6 @@ func manualIssuanceInput(actor int64, req *pb.CreateManualIssuanceForAdminReques
 	return in, nil
 }
 
-// ActOnInvoiceComplaintForAdmin 是 ADM 申訴處理動作（端點 60）。
 func (s *InvoiceServer) ActOnInvoiceComplaintForAdmin(
 	ctx context.Context, req *pb.ActOnInvoiceComplaintForAdminRequest,
 ) (*pb.ActOnInvoiceComplaintForAdminResponse, error) {

@@ -10,7 +10,6 @@ import {
 } from "@/lib/media/gif-timing";
 
 export interface GifEditSettings {
-	/** Omit to preserve source frames using their browser playback duration. */
 	maxFps?: number;
 	startTimeMs?: number;
 	endTimeMs?: number;
@@ -20,7 +19,7 @@ export interface GifEditMetadata {
 	width: number;
 	height: number;
 	frameCount: number;
-	/** One loop at browser playback speed, including short-delay normalization. */
+
 	durationMs: number;
 }
 
@@ -31,12 +30,11 @@ export interface GifPlannedFrame {
 
 export interface GifEditPlan {
 	frames: GifPlannedFrame[];
-	/** Composite from source frame zero through here, including skipped frames. */
+
 	decodeThroughIndex: number;
 	durationMs: number;
 }
 
-/** Reads bounded structure and timing without loading a GIF decoder or encoder. */
 export async function inspectGifFile(
 	file: File,
 	signal?: AbortSignal,
@@ -62,7 +60,6 @@ export async function inspectGifFile(
 	return { width, height, frameCount, durationMs };
 }
 
-/** Keep short slices visible when adjacent holds can share their duration. */
 function makeHoldsPlayable(
 	frames: readonly GifPlannedFrame[],
 ): GifPlannedFrame[] {
@@ -100,13 +97,6 @@ function makeHoldsPlayable(
 	return playable;
 }
 
-/**
- * Plan output frames on the browser playback timeline, including its 0/10 ms
- * GIF delay normalization. Sampled and clipped holds never trigger the browser's
- * minimum-delay expansion, preserving the selected playback duration.
- * The compositor must still decode intervening source frames: GIF patches and
- * disposal can affect a later retained frame even when they are never encoded.
- */
 export function planGifEdits(
 	frameDelaysMs: readonly number[],
 	settings: GifEditSettings = {},

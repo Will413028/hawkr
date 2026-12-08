@@ -12,58 +12,23 @@ process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";
 
-/**
- * Source-level guard for the one rule the root title template makes impossible
- * to see locally: `title.template = "%s | Hawkr"` is applied to every plain
- * string title a segment returns, so a page that spells the brand into its own
- * title string serves it twice. prod served `找不到商品 | Hawkr | Hawkr`
- * (#432) and, before that, `測試 | Hawkr | Hawkr` (#412) — two tickets,
- * one cause, because nothing enforced the rule that lib/seo/metadata.ts has
- * documented in a comment since the first fix.
- *
- * Reading the file a page lives in never reveals this: the second suffix is
- * added by the root layout. So this walks every Metadata `title` in app/ and
- * features/, renders it the way Next will, and asserts the brand survives
- * exactly once.
- *
- * Parsed with the TypeScript AST rather than grepped on purpose. The page title
- * and the og:title next to it are frequently byte-identical strings a few lines
- * apart, but only the page title flows through the template — og:title is a
- * plain value and MUST keep its brand. A line-based check cannot tell the two
- * apart; the AST can, because it knows which one is nested under `openGraph`.
- *
- * The last test pair guards a second way a page ends up with the wrong title:
- * a component rendering a JSX `<title>`, which React 19 hoists into <head> to
- * sit BESIDE the Metadata one rather than replace it. Same AST, different node
- * kind — and the same reason grep will not do, since the accessible `<title>`
- * inside an `<svg>` is legitimate and far more common.
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCAN_DIRS = ["app", "features"];
-/** Widened for the JSX check: shared components render `<title>` too. */
+
 const JSX_SCAN_DIRS = ["app", "features", "components"];
 
-/** Stands in for `${...}` in a template literal — runtime data, not our text. */
 const INTERPOLATION = "\u0000";
 
 interface FoundTitle {
 	file: string;
 	line: number;
-	/** `page` flows through the root template; `og` is emitted verbatim. */
+
 	kind: "page" | "og";
-	/** Literal text as authored, `${...}` collapsed to INTERPOLATION. */
+
 	value: string;
 	absolute: boolean;
 }
 
-/**
- * Every source file a route or component can live in. `.js`/`.jsx` are included
- * even though the tree currently holds none: the parser is handed TSX either
- * way, so covering them costs nothing, and a `.jsx` component rendering a
- * document `<title>` would otherwise slip past this guard in silence — the exact
- * failure mode the scan-reaches-its-targets assertions exist to prevent.
- */
 const SOURCE_FILE = /\.[jt]sx?$/;
 
 async function* walkFiles(dir: string): AsyncGenerator<string> {
@@ -82,12 +47,6 @@ function propertyKey(name: ts.PropertyName): string | null {
 	return null;
 }
 
-/**
- * True when this `title` property is the one Next feeds through the root
- * template: it sits under `export const metadata`, inside `generateMetadata`,
- * or in a `buildPageMetadata({...})` argument — and is NOT nested under
- * `openGraph`/`twitter`, whose titles are emitted verbatim.
- */
 function titleKind(node: ts.Node): "page" | "og" | null {
 	let social = false;
 	let cur: ts.Node | undefined = node.parent;
@@ -121,7 +80,6 @@ function titleKind(node: ts.Node): "page" | "og" | null {
 	return null;
 }
 
-/** Literal text of a string/template expression, or null when not static. */
 function staticText(expr: ts.Expression): string | null {
 	if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
 		return expr.text;
@@ -188,16 +146,10 @@ async function collectTitles(): Promise<FoundTitle[]> {
 	return found;
 }
 
-/** JSX tag name as authored, e.g. `title` or `svg`. */
 function jsxTagName(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) {
 	return node.tagName.getText();
 }
 
-/**
- * True when this JSX element is nested inside an `<svg>`. SVG's own `<title>`
- * is the accessible name of a graphic and belongs where it is; only a `<title>`
- * in document markup competes with the Metadata title.
- */
 function insideSvg(node: ts.Node): boolean {
 	for (let cur = node.parent; cur; cur = cur.parent) {
 		if (ts.isJsxElement(cur) && jsxTagName(cur.openingElement) === "svg") {
@@ -213,10 +165,6 @@ interface FoundJsxTitle {
 	svg: boolean;
 }
 
-/**
- * Every `<title>` element authored in JSX, flagged by whether an `<svg>`
- * encloses it.
- */
 async function collectJsxTitles(): Promise<FoundJsxTitle[]> {
 	const found: FoundJsxTitle[] = [];
 	for (const dir of JSX_SCAN_DIRS) {

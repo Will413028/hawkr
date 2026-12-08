@@ -10,11 +10,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// RespondSellerInvoiceComplaint 是賣家回覆申訴（端點 36）。
-//
-// action 三值：RESENT／REISSUED 走 K02（→ SELLER_RESPONDED），NEED_PLATFORM_HELP 走
-// K03（→ ESCALATED_TO_ADM，在賣家側的 S09 歸入「已回覆」分頁）。
-// 失敗：狀態不允許回覆 → 9336；越權 → 9309（與「不存在」逐位元相同）。
 func (s *InvoiceServer) RespondSellerInvoiceComplaint(
 	ctx context.Context, req *pb.RespondSellerInvoiceComplaintRequest,
 ) (*pb.InvoiceComplaintResponse, error) {
@@ -56,11 +51,6 @@ func (s *InvoiceServer) RespondSellerInvoiceComplaint(
 	return &pb.InvoiceComplaintResponse{Code: 0, Message: msgSuccess, Data: info}, nil
 }
 
-// ReportExternalIssuance 是賣家回報自行開立的發票號碼（端點 62 ＝ J30）。
-//
-// 🔴 號碼格式不合回 **400 而不是 9349**：9349 的語意是「本作業尚未開放自行開立回報」，
-// 賣家的下一步是等 ADM 解鎖；格式錯的下一步是把號碼重打一次。兩者混成一種，賣家會
-// 一直等一個永遠不會來的解鎖。
 func (s *InvoiceServer) ReportExternalIssuance(
 	ctx context.Context, req *pb.ReportExternalIssuanceRequest,
 ) (*pb.GetSellerInvoiceJobResponse, error) {

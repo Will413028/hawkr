@@ -32,7 +32,7 @@ function translator(locale: "zh-TW" | "en"): Translate {
 }
 
 const zh = createUiText(translator("zh-TW"));
-/** 名詞一定有值的位置（測試裡已知的值）：沒有就是測試寫錯。 */
+
 const zhOf = (m: UiMessage | undefined): string => {
 	if (m === undefined) throw new Error("應該有文字");
 	return zh(m);

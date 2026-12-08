@@ -136,7 +136,6 @@ func (f *fixture) storeOf(t *testing.T, postID uuid.UUID) int64 {
 	return f.scalar(t, "SELECT store_id FROM social.posts WHERE id = $1", postID)
 }
 
-// 建立內容下架後，貼文（單篇、動態牆、店面、標籤）、留言與討論區留言的公開讀取都不含該內容，計數同步扣掉；撤銷後立即回來。
 func TestContentTakedownHidesTheContentAndRevokeRestoresItImmediately(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -180,7 +179,6 @@ func TestContentTakedownHidesTheContentAndRevokeRestoresItImmediately(t *testing
 	f.assertStatsMatchTheDataset(t, "撤銷後")
 }
 
-// 建立與撤銷各排入受影響內容的快取失效 job（貼文：貼文 tag；留言：所屬貼文的 tag；討論區留言：店面頁 tag）。
 func TestTakedownAndRevokeEnqueueCacheInvalidation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -211,7 +209,6 @@ func TestTakedownAndRevokeEnqueueCacheInvalidation(t *testing.T) {
 	}
 }
 
-// 呼叫方回滾：複本跟著回滾（措施列與複本在同一個 transaction）。
 func TestTakedownCopyRollsBackWithTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -270,7 +267,6 @@ func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.
 	}
 }
 
-// 其他種類的措施事件（Contents 為空）不碰複本。
 func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -284,7 +280,6 @@ func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	}))
 }
 
-// 每日對帳（缺）：seller 有生效中的下架而複本沒有（訂閱者漏了）→ 補上、重新求值、回報漂移；補完再對帳沒有漂移。
 func TestReconcileAddsTheTakedownsTheSubscriberMissed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -314,7 +309,6 @@ func TestReconcileAddsTheTakedownsTheSubscriberMissed(t *testing.T) {
 	}
 }
 
-// 每日對帳（多）：複本有而 seller 的措施已撤銷（撤銷的訂閱者漏了）→ 刪掉、重新求值、回報漂移。
 func TestReconcileRemovesTheTakedownsTheSubscriberMissedRevoking(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -346,7 +340,6 @@ func TestReconcileRemovesTheTakedownsTheSubscriberMissedRevoking(t *testing.T) {
 	}
 }
 
-// 列已清除或不存在的內容：成立且不寫複本（歸屬由 moderation 以案件快照核對），措施照常建立，同一批的存在內容照常寫複本。
 func TestTakedownOfPurgedContentSucceedsWithoutReplica(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -378,7 +371,6 @@ DELETE FROM social.posts WHERE id = $1`, purged.ID)
 	}
 }
 
-// 不認得的內容種類：訂閱者回錯誤，措施跟著回滾，不是靜默略過。
 func TestTakedownOfUnknownContentKindFailsTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -395,7 +387,6 @@ func TestTakedownOfUnknownContentKindFailsTheCallersTransaction(t *testing.T) {
 	}
 }
 
-// 歸屬核對在訂閱者：買家寫的留言與討論區留言、別家店的內容（含別家店已刪除的）都讓建立失敗，回 *TakedownContentError 指出是哪一則，措施回滾、旗標不動。
 func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -434,7 +425,6 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	}
 }
 
-// 內容在被檢舉之後被作者自己刪除：措施仍成立（計入升級），歸屬在措施自己的快照核對；訂閱者對已軟刪的內容不寫複本（沒有公開可見的東西要隱藏），其餘內容照常寫。
 func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -465,8 +455,6 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	}
 }
 
-// 對帳補漏在寫入的語句裡再看一次 seller.pub_content_takedowns()：先讀到「缺」的清單、寫入之前措施被撤銷時，不把已撤銷措施的複本寫回去。
-// （撤銷的 transaction 與對帳的讀取交錯無法在不加 hook 的情況下穩定重現；這裡直接把過期的清單交給補漏入口。）
 func TestReconcileInsertRechecksThatTheMeasureIsStillActive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -487,7 +475,6 @@ func TestReconcileInsertRechecksThatTheMeasureIsStillActive(t *testing.T) {
 	}
 }
 
-// 對帳補漏只取消實際寫入複本的貼文的排程：措施在讀到「缺」的清單之後被撤銷、語句沒有寫入任何列時，貼文沒有被下架，它的排程原樣保留。
 func TestReconcileInsertCancelsOnlyTheSchedulesOfInsertedTakedowns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -510,7 +497,6 @@ func TestReconcileInsertCancelsOnlyTheSchedulesOfInsertedTakedowns(t *testing.T)
 	f.wantSchedule(t, s.ID, "CANCELED", "TAKEN_DOWN")
 }
 
-// 每則內容至多一列複本（schema 鏡射 seller 的 measure_contents_one_enforced）：同一篇貼文被另一個措施再寫一列時唯一索引擋下，而不是靠讀取端挑一列。
 func TestSecondReplicaRowForTheSameContentViolatesTheUniqueIndex(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -531,8 +517,6 @@ func TestSecondReplicaRowForTheSameContentViolatesTheUniqueIndex(t *testing.T) {
 	}
 }
 
-// 對帳補漏與撤銷的競爭：撤銷的 transaction 已經把措施改成 REVOKED 但尚未提交時，補漏等它（seller.pub_lock_content_takedowns 的 FOR SHARE），撤銷提交後補漏讀不到措施，不寫回複本。
-// 補漏是否卡在鎖上由 pg_stat_activity 的 wait_event_type 判斷，不靠時間。
 func TestReconcileInsertWaitsForAnUncommittedRevokeAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

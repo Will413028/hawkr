@@ -10,16 +10,6 @@ interface ScFiltersProps {
 	"aria-label"?: string;
 }
 
-/**
- * Horizontal pill filter bar — wraps filter `<ScPill>` tabs.
- * Replaces the global `.sc-filters` class.
- *
- * Single scrollable row (not wrap): when the tabs overflow (e.g. the 6
- * order-status tabs on a phone) the bar scrolls horizontally instead of
- * stacking onto a second line, matching the app's segmented-control feel.
- * `useDragScroll` adds mouse drag-to-scroll with momentum; touch keeps
- * native inertia. Pills are `flex-none` so they never get squeezed.
- */
 export function ScFilters({
 	className,
 	children,
@@ -106,16 +96,6 @@ const PILL_INACTIVE =
 const PILL_ACTIVE =
 	"border-transparent bg-hkui-primary text-hk-cream hover:bg-hkui-primary hover:text-hk-cream";
 
-/**
- * A single filter/tab pill.
- * Renders as `<a>` by default, pass `as="button"` for clickable tabs.
- * Replaces `.sc-pill` / `.sc-pill--active`.
- *
- * Note: `PILL_BASE` deliberately omits text/bg/border colors. Active and
- * inactive states each declare their own complete colour set, so Tailwind's
- * arbitrary-value utility ordering can't bleed a muted text colour onto
- * the dark active pill.
- */
 export function ScPill({ active, className, children, ...rest }: ScPillProps) {
 	const cls = cn(PILL_BASE, active ? PILL_ACTIVE : PILL_INACTIVE, className);
 
@@ -154,10 +134,6 @@ interface ScPillCountProps {
 	children: React.ReactNode;
 }
 
-/**
- * Count badge inside a `<ScPill>`.
- * Replaces `.sc-pill__count`.
- */
 export function ScPillCount({ active, children }: ScPillCountProps) {
 	return (
 		<span
@@ -178,10 +154,6 @@ interface ScEmptyProps {
 	children: React.ReactNode;
 }
 
-/**
- * Full-width empty-state container — centers icon, title, description, CTA.
- * Replaces `.sc-empty`.
- */
 export function ScEmpty({ className, children }: ScEmptyProps) {
 	return (
 		<div
@@ -201,10 +173,6 @@ interface ScEmptyTitleProps {
 	children: React.ReactNode;
 }
 
-/**
- * Bold empty-state heading.
- * Replaces `.sc-empty__title`.
- */
 export function ScEmptyTitle({ children }: ScEmptyTitleProps) {
 	return (
 		<p className="text-[length:var(--text-base)] font-extrabold text-[var(--hkui-foreground)] m-0">
@@ -217,10 +185,6 @@ interface ScEmptyDescProps {
 	children: React.ReactNode;
 }
 
-/**
- * Supporting copy in an empty state.
- * Replaces `.sc-empty__desc`.
- */
 export function ScEmptyDesc({ children }: ScEmptyDescProps) {
 	return (
 		<p className="max-w-[32ch] text-[0.8125rem] leading-[1.6] m-0">
@@ -234,10 +198,6 @@ interface ScSectionProps {
 	children: React.ReactNode;
 }
 
-/**
- * Vertical-stack section within a `<SellerPageShell>`.
- * Replaces `.sc-page__section`.
- */
 export function ScSection({ className, children }: ScSectionProps) {
 	return (
 		<section

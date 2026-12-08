@@ -19,10 +19,6 @@ type Outcome =
 const STORE_CLOSURE_NOTICE =
 	"你的商店也會一起關閉，商店與商品不再公開，賣家身分會移除。有未結訂單時，帳號與商店會在訂單結清後才刪除，期間商店不能自行關閉或換店。";
 
-/**
- * 設定頁的「刪除帳號」。沒有未完成的訂單時立即刪除並登出；有的話進入刪除流程，最後一筆訂單完成後
- * 自動刪除。
- */
 export default function DeleteAccountSection() {
 	const { signOut } = useAuth();
 	const { isSeller: hasSeller } = useZoneIdentity();

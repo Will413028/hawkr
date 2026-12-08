@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 import { SellerTaxReviewStatus } from "@/lib/codemeta/enums";
 import { showsReceiptAuth } from "./SellerInvoiceOverviewPage";
 
-/**
- * S01 上 S05 入口的可見性（DEC-20260905-015836 選 A）。
- *
- * 🔴 這份清單必須逐值鏡射端點 29 的 allowed-from（invoice-service
- * `receiptAuthEligibleStatuses`）。少一個值的後果特別難查：那個狀態的賣家永遠找不到
- * 入口，畫面上什麼錯誤都不會有——所以最後一個案例把「恰好 5 個為真」釘住，
- * 拿掉任一個值都會轉紅。
- */
 const ALLOWED_FROM: string[] = [
 	SellerTaxReviewStatus.SUBMITTED,
 	SellerTaxReviewStatus.UNDER_REVIEW,

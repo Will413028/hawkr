@@ -6,19 +6,6 @@ import (
 	"strings"
 )
 
-// ContentDisposition 依 RFC 6266 組出 Content-Disposition 的值，同時輸出兩個參數：
-// {@code filename=} 給不認得 RFC 5987 的舊 client（非 ASCII 換成底線），
-// {@code filename*=} 才是真正的檔名。
-//
-// 🔴 **為什麼不能只給 filename=**：那個參數是 ISO-8859-1 quoted-string，非 ASCII 的
-// 唯一合規表達是 filename*。只給前者的話中文檔名會被瀏覽器亂碼或截斷——而會走到這裡的
-// 檔名，多半正是使用者自己上傳、自己要認得的那一個（backend#3149）。
-//
-// ⚠️ **呼叫端要先剝掉會破壞 header 的字元**（引號、反斜線、CR/LF）。本函式不做那件事：
-// 各服務對「剝掉之後變成空字串」有不同的預設名，而那是業務決定不是編碼問題。
-//
-// disposition 傳 "attachment" 或 "inline"；fallback 是 ASCII 退化名整個沒有資訊時
-// （例如純中文檔名）要用的替代名。
 func ContentDisposition(disposition, fileName, fallback string) string {
 	return disposition + "; filename=" + strconv.Quote(asciiFallbackName(fileName, fallback)) +
 		"; filename*=UTF-8''" + rfc5987Encode(fileName)

@@ -8,10 +8,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/timeutil"
 )
 
-// 法定期限是**自然日**、末日 23:59:59 Asia/Taipei、假日不延長。
-//
-// 這一支的鑑別力在「48–72 小時」那兩列：把算式寫成 invoice_date + 48h 的話，
-// 00:00 收款那一列會早算約 24 小時，而 23:59 那一列剛好對——只驗一個時點會全綠。
 func TestStatutoryDeadline_B2CFallsBetween48And72Hours(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -59,7 +55,6 @@ func TestStatutoryDeadline_KindDrivesDaysAndPresence(t *testing.T) {
 	}
 }
 
-// 跨月／跨年不得因為「同月加天數」而算錯（time.Date 會自動進位，這一支釘住它）。
 func TestStatutoryDeadline_CrossesMonthAndYear(t *testing.T) {
 	d := InvoiceDateTaipei(time.Date(2026, 12, 30, 16, 0, 0, 0, time.UTC))
 	got, ok := StatutoryDeadline(d, codemeta.InvoiceDocumentKindB2b.Value)

@@ -1,15 +1,9 @@
 import type { Page } from "@playwright/test";
 
-/** Mirrors STORAGE_KEY in lib/theme/context.tsx (hardcoded to avoid app imports in the test loader). */
 const THEME_STORAGE_KEY = "hk:theme";
 
 export type Theme = "light" | "dark";
 
-/**
- * Navigate with a theme pinned before first paint (THEME_BOOT_SCRIPT reads
- * localStorage synchronously), then settle fonts + lazy images so a full-page
- * screenshot is stable.
- */
 export async function gotoThemed(
 	page: Page,
 	url: string,

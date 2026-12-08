@@ -35,7 +35,6 @@ func valid() model.SubmitInput {
 	return model.SubmitInput{BuyerID: 11, OrderNo: "N1", OrderItemID: 5, Rating: 5, Content: "很好喝"}
 }
 
-// RD2：長度以字元（rune）計。1000 個中文字（3000 位元組）要能通過驗證走到訂單查詢，1001 個要在查訂單之前被擋。
 func TestSubmitCountsRunesNotBytes(t *testing.T) {
 	o := &orders{err: model.ErrOrderNotFound}
 	in := valid()
@@ -57,7 +56,6 @@ func TestSubmitCountsRunesNotBytes(t *testing.T) {
 	}
 }
 
-// 內容先去頭尾空白再計長度：頭尾空白不佔額度。
 func TestSubmitTrimsBeforeCounting(t *testing.T) {
 	o := &orders{err: model.ErrOrderNotFound}
 	in := valid()
@@ -67,7 +65,6 @@ func TestSubmitTrimsBeforeCounting(t *testing.T) {
 	}
 }
 
-// RD9：只有訂單明確不存在是 NotFound；暫時性故障（任何其他錯誤）是 Unavailable，不得誤報成訂單不存在。
 func TestSubmitSeparatesOrderNotFoundFromUnavailable(t *testing.T) {
 	cases := []struct {
 		name string
@@ -95,7 +92,6 @@ func TestSubmitSeparatesOrderNotFoundFromUnavailable(t *testing.T) {
 	}
 }
 
-// A6-D10：擁有者先於狀態檢查，別人的訂單（不論狀態）與不存在的訂單回應一致。
 func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	completed := now.Add(-time.Hour)
 	order := model.OrderForReview{OrderNo: "N1", BuyerID: 99, StoreID: 22, Status: "50", CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: 5, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}

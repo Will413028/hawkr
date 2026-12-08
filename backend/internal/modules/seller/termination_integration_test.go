@@ -101,9 +101,6 @@ func constraintOf(err error) string {
 	return ""
 }
 
-// 21.2：建立後是 SCHEDULED，period.start_time 是建立時間加 720 小時（30 日），此時帳號不受限制、沒有 StoreSuspended；到了開始時間 job 讓它生效：
-// ACTIVE、StoreSuspended 發一次（重跑不再發）；沒有未結訂單才關店，並隨店家關閉結束預告終止（系統作者、MeasureEnded）。
-// mutation：NoticePeriod 改回 336 小時，期間與 CHECK 都失敗；StateOf 拿掉 SCHEDULED 分支，第一個斷言失敗。
 func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -181,7 +178,6 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	}
 }
 
-// 資料庫的 CHECK 擋下各種不合法的組合（每一列只違反一條，所以回報的約束名稱就是那一條）。
 func TestTerminationSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -228,7 +224,6 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 	}
 }
 
-// 建立時的驗證：終止合作不接受結束時間與複審期限，事由與依據要對應，重大違約要引用夠久的認定，只有關聯帳號帶來源措施。
 func TestCreateTerminationValidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -277,8 +272,6 @@ func TestCreateTerminationValidates(t *testing.T) {
 	}
 }
 
-// 21.3 立即生效：建立就停權（StoreSuspended），而且逐措施在建立時取身分快照——帳號已因其他措施停權時也要有（不靠 Recompute 的轉換）。
-// mutation：把 RecordIdentities 改成跟著 Recompute 的轉換，已停權帳號上的第二個措施沒有快照。
 func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -309,7 +302,6 @@ func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *
 	}
 }
 
-// 生效中的終止在沒有未結訂單時關店，closed_by 是 TERMINATION 並指向措施；有未結訂單或查詢失敗都不關（fail-closed）。
 func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -346,8 +338,6 @@ func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing
 	}
 }
 
-// 競態：訂單檢查之後、關店 transaction 之前措施被撤銷——關店 transaction 內重讀措施，不關。
-// mutation：拿掉 closeTerminated 內的重讀（stateOf 判斷），這裡會關店。
 func TestTerminationRechecksTheMeasureInsideTheClosingTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -367,8 +357,6 @@ func TestTerminationRechecksTheMeasureInsideTheClosingTransaction(t *testing.T) 
 	}
 }
 
-// 帳號在等待刪除：job 視為終局、成功結束、不關店；刪帳以 ACCOUNT_DELETION 關店，21.3 維持。
-// mutation：job 不判斷等待刪除，會回 FailedPrecondition 重試（這裡斷言 job 成功結束）。
 func TestTerminationOfAnAccountWaitingForDeletionIsTerminalAndTheDeletionClosesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -390,7 +378,6 @@ func TestTerminationOfAnAccountWaitingForDeletionIsTerminalAndTheDeletionClosesI
 	f.effect(t, m)
 }
 
-// job 遺失時只靠每小時的掃描，結果相同；已排的 job 與掃描都跑過也相同（冪等）。
 func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -425,8 +412,6 @@ func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	}
 }
 
-// 21.2 在單一關店路徑結束：預告期間內賣家自己關店、生效後賣家自己關店、刪帳關店，措施都結束（系統作者、MeasureEnded），帳號（未刪者）可以開新店。
-// mutation：只在 termination job 寫 ends_at（不在 close()）——前兩者失敗。
 func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -476,7 +461,6 @@ func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 	}
 }
 
-// 21.3：關店之後同帳號開店被擋，別的帳號以同一個統編送 KYC 被擋（既有的 stint.Derive 與身分快照），措施仍是 ACTIVE。
 func TestMaterialTerminationBlocksReapplicationAndTheSameIdentityElsewhere(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -501,7 +485,6 @@ func TestMaterialTerminationBlocksReapplicationAndTheSameIdentityElsewhere(t *te
 	}
 }
 
-// 沒有目前 stint 的帳號可以建 21.3（只禁止入駐，store_id 取最近的 stint）；預告終止只能建在開著的店（NotFound）；較舊的 stint 不行。
 func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -530,8 +513,6 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	}
 }
 
-// MATERIAL_BREACH（條款 21.3 第 1 款）：引用的認定要至少一筆未撤銷、建立它的措施已存在 7 日以上。
-// mutation：拿掉「未撤銷」條件；把 7 天改成 0。
 func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -567,7 +548,6 @@ func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	}
 }
 
-// 有狀態的 DB 約束：關店紀錄 store_closures 的形狀。
 func TestStoreClosuresSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -587,8 +567,6 @@ func TestStoreClosuresSchemaConstraints(t *testing.T) {
 	}
 }
 
-// stores.status 是 CLOSED ⇔ 恰有一列目前的 store_closures，由資料庫在 commit 時保證（stores_current_closure_check、兩個可延遲的複合外鍵）。
-// mutation：拿掉 stores_current_closure_fkey、store_closures_current_fkey 或 stores_current_closure_check → 對應的反例被接受，測試失敗。
 func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -653,9 +631,6 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	}
 }
 
-// 關店的唯一一份紀錄是 store_closures：stores.status 是 CLOSED 的 stint 恰有一筆目前的紀錄（reopened_at 為 NULL），不是的沒有；每一條關店與恢復的路徑
-// （賣家自己、終止合作與恢復、隨帳號刪除）之後都成立。
-// mutation：close 不寫 OpenStoreClosure → 關店後的檢查失敗；Reopen 不結束目前的紀錄（EndStoreClosure）→ 恢復後的檢查失敗。
 func TestClosedStoresHaveExactlyOneCurrentClosure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -50,7 +50,6 @@ func TestOrderPartiesReturnsOnlyTheFourFields(t *testing.T) {
 	}
 }
 
-// 只有回應內 code 404 是「訂單不存在」；傳輸錯誤、其他 code、不合法的回應都不是。
 func TestOrderPartiesSeparatesNotFoundFromEveryOtherFailure(t *testing.T) {
 	cases := []struct {
 		name         string

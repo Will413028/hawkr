@@ -41,11 +41,6 @@ import {
 } from "./fixtures/dom-harness";
 import { versionConflict } from "./fixtures/report-fixtures";
 
-/**
- * 站外業者名單的清單、建立、詳情頁實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）：
- * 撞到相符業者的確認流程、巢狀對話框不重複送出、修改的版本衝突、還原、清單的翻頁與篩選。
- */
-
 const h = React.createElement;
 const doc = () => dom.window.document;
 

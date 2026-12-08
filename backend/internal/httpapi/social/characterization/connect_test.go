@@ -80,8 +80,6 @@ func (d *connectDriver) of(c ch.Caller) *connectClients { return d.clients[c] }
 
 const pageSize = 50
 
-// ModeratePost 是平台下架或還原貼文（A7-D5′：平台下架是賣家的內容下架措施，A7-D28 第 8 點）：hide 以 CreateMeasure 的內容下架建立措施
-// （statement 與註記是 reason），還原是撤銷這支 driver 建立的措施。呼叫者不是管理員時請求照送，由後台 service 的授權擋下。
 func (d *connectDriver) ModeratePost(ctx context.Context, c ch.Caller, postID string, hide bool, reason string) error {
 	g := d.of(c).governance
 	if !hide {
@@ -296,7 +294,6 @@ func (d *connectDriver) UnpublishPost(ctx context.Context, c ch.Caller, id strin
 	return nil
 }
 
-// DeletePost 不帶 etag（刪除的 etag 是選填，沒帶是無條件刪除）：已刪除的貼文再刪要回 not_found，而不是版本衝突。
 func (d *connectDriver) DeletePost(ctx context.Context, c ch.Caller, id string) error {
 	_, err := d.of(c).app.DeletePost(ctx, connect.NewRequest(&pb.DeletePostRequest{PostId: id}))
 	return ch.ConnectKind(err)
@@ -314,7 +311,6 @@ func (d *connectDriver) GetMyPost(ctx context.Context, c ch.Caller, id string) (
 	return out, nil
 }
 
-// ListMyPosts 的 status 是 ""（全部）、"published" 或 "hidden"：單體的貼文沒有「隱藏」狀態，被平台隱藏是帶下架措施 ID 的貼文（A7-D5′、A7-D28 第 1 點）。
 func (d *connectDriver) ListMyPosts(ctx context.Context, c ch.Caller, status string) ([]Post, error) {
 	var filter pb.PostStatus
 	switch status {
@@ -360,7 +356,6 @@ func (d *connectDriver) ListPosts(ctx context.Context, c ch.Caller, tag string) 
 	})
 }
 
-// ListSellerPosts 走游標到第 page 頁（從 1 起算）取那一頁；Total 是走完全部游標數到的筆數。
 func (d *connectDriver) ListSellerPosts(ctx context.Context, c ch.Caller, sellerID string, page, size int) (Page[Post], error) {
 	fetch := func(token string, n int) ([]Post, string, error) {
 		res, err := d.of(c).public.ListPosts(ctx, connect.NewRequest(&pb.ListPostsRequest{PageSize: int32(n), PageToken: token, StoreId: &sellerID}))
@@ -388,7 +383,6 @@ func (d *connectDriver) ListSellerPosts(ctx context.Context, c ch.Caller, seller
 	return out, nil
 }
 
-// ToggleLike 先以呼叫者的身分讀 viewer_liked，再按讚或取消；讀不到貼文就回出讀取的原因。
 func (d *connectDriver) ToggleLike(ctx context.Context, c ch.Caller, postID string) (bool, error) {
 	cur, err := d.GetPost(ctx, c, postID)
 	if err != nil {
@@ -405,7 +399,6 @@ func (d *connectDriver) ToggleLike(ctx context.Context, c ch.Caller, postID stri
 	return true, nil
 }
 
-// Share 分享之後以 GetPost 讀分享數（SharePost 的回應是空的）。
 func (d *connectDriver) Share(ctx context.Context, c ch.Caller, postID string) (int, error) {
 	if _, err := d.of(c).app.SharePost(ctx, connect.NewRequest(&pb.SharePostRequest{PostId: postID})); err != nil {
 		return 0, ch.ConnectKind(err)
@@ -449,13 +442,11 @@ func (d *connectDriver) UpdateComment(ctx context.Context, c ch.Caller, id, cont
 	return d.comment(res.Msg.GetComment()), nil
 }
 
-// DeleteComment 不帶 etag（無條件刪除），已刪除的留言再刪回 not_found。
 func (d *connectDriver) DeleteComment(ctx context.Context, c ch.Caller, id string) error {
 	_, err := d.of(c).app.DeleteComment(ctx, connect.NewRequest(&pb.DeleteCommentRequest{CommentId: id}))
 	return ch.ConnectKind(err)
 }
 
-// ToggleCommentLike 先以呼叫者的身分在留言所在的列表讀 viewer_liked，再按讚或取消；讀不到留言是 harness 或讀取的錯誤，原樣回傳。
 func (d *connectDriver) ToggleCommentLike(ctx context.Context, c ch.Caller, id string) (bool, error) {
 	postID, ok := d.lookup(d.postOf, id)
 	if !ok {
@@ -498,7 +489,6 @@ func (d *connectDriver) listComments(ctx context.Context, c ch.Caller, postID st
 	})
 }
 
-// ListComments 回傳頂層留言，每則帶它底下的回覆（Connect 的回覆要另外列出）。
 func (d *connectDriver) ListComments(ctx context.Context, c ch.Caller, postID string) ([]Comment, error) {
 	top, err := d.listComments(ctx, c, postID, nil)
 	if err != nil {

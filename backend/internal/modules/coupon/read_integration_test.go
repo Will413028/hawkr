@@ -28,7 +28,6 @@ func idsOf(vs []coupon.VoucherView) []uuid.UUID {
 	return out
 }
 
-// 列表在 SQL 內分頁：新到舊、keyset 翻頁不重不漏，Next 為 nil 才是最後一頁（BD12）。
 func TestListVouchersPagesNewestFirstWithoutGapsOrRepeats(t *testing.T) {
 	f := setup(t)
 	var want []uuid.UUID
@@ -81,7 +80,6 @@ func TestListVouchersFiltersByStatusAndKeepsExpiredAsAvailable(t *testing.T) {
 	}
 }
 
-// 結帳情境與鎖券同一組檢查：門檻、店家範圍、停權、到期的券都不出現，並算預估折抵。
 func TestListVouchersCheckoutUsesTheLockChecks(t *testing.T) {
 	f := setup(t)
 	ok := f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 200 }), buyer1)
@@ -222,7 +220,6 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 	}
 }
 
-// 可領列表的 SQL 先排除別人的 DESIGNATED 活動：它們不該讓列表對 Stores port 發出查詢。
 func TestListClaimableSkipsDesignatedCampaignsOfOtherBuyersBeforeAskingStores(t *testing.T) {
 	f := setup(t)
 	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
@@ -241,7 +238,6 @@ func TestListClaimableSkipsDesignatedCampaignsOfOtherBuyersBeforeAskingStores(t 
 	}
 }
 
-// 同一頁多張券來自同一家店時，停權狀態只問 Stores 一次。
 func TestListVouchersCheckoutAsksStoresOncePerStore(t *testing.T) {
 	f := setup(t)
 	for range 3 {
@@ -277,7 +273,6 @@ func TestClaimReadsStoreFactsOnce(t *testing.T) {
 	}
 }
 
-// expired 由模組的時鐘判斷：時間窗過了，列表與明細都是 true，之前是 false。
 func TestSellerCampaignExpiredFollowsTheModuleClock(t *testing.T) {
 	f := setup(t)
 	c := f.sellerCampaign(storeA)

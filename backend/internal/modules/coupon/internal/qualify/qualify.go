@@ -1,5 +1,3 @@
-// Package qualify 是「這位買家現在能不能領／用這個活動」的唯一判定：領券與鎖券都呼叫 Check（BD1、BD2、BD11），
-// 不重複實作。判定包含活動狀態、時間窗與資格；訂單面的條件（店家範圍、門檻）在 Fit。
 package qualify
 
 import (
@@ -25,16 +23,13 @@ type StoreFacts interface {
 	StoreFacts(ctx context.Context, storeID int64) (StoreFact, error)
 }
 
-// Deps 是判定的依賴。
 type Deps struct {
 	DB         *db.DB
 	StoreFacts StoreFacts
 }
 
-// Service 是資格判定。
 type Service struct{ d Deps }
 
-// New 建立資格判定。
 func New(d Deps) *Service { return &Service{d: d} }
 
 type storeCache struct {
@@ -89,8 +84,6 @@ func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64,
 	return nil
 }
 
-// Check 回報 buyerID 在 now 能不能領或使用 c：活動必須是 ACTIVE、now 在 [StartAt, EndAt]，而且符合 TargetType。
-// 不合格回 FailedPrecondition 與對應的業務原因；port 讀取失敗原樣回傳。
 func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, now time.Time) error {
 	if c.Status != model.StatusActive {
 		return model.Precondition(ctx, model.ReasonCampaignNotActive)
@@ -137,7 +130,6 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) 
 	}
 }
 
-// Fit 檢查訂單面的條件並回傳折抵金額：店家在活動的適用範圍內、訂單金額達門檻（折抵可能是 0，由 RequireDiscount 在新鎖定的路徑拒絕）。orderAmount 必須是正數且不超過 MaxOrderAmount。
 func Fit(ctx context.Context, c model.Campaign, storeID, orderAmount int64) (int64, error) {
 	if storeID <= 0 {
 		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
@@ -154,7 +146,6 @@ func Fit(ctx context.Context, c model.Campaign, storeID, orderAmount int64) (int
 	return model.Discount(c, orderAmount), nil
 }
 
-// RequireDiscount 對新鎖定的路徑拒絕折抵為 0 的結果（百分比折抵可能算出 0 元，不消耗券）；已由同一筆訂單持有的重送不經過它。
 func RequireDiscount(ctx context.Context, discount int64) error {
 	if discount <= 0 {
 		return model.Precondition(ctx, model.ReasonNoDiscount)

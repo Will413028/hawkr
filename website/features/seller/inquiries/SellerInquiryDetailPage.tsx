@@ -16,10 +16,6 @@ import {
 import InquiryReplyForm from "./InquiryReplyForm";
 import { INQUIRIES_PATH, inquiryBody } from "./inquiryDisplay";
 
-/**
- * 單筆詢問（`/seller/inquiries/[inquiryId]`）：平台的訊息與期限，能回覆時顯示回覆表單，已回覆與已撤回唯讀。
- * 能不能回覆讀伺服器的 `canReply`；逾期後仍可回覆。
- */
 export default function SellerInquiryDetailPage({
 	inquiryId,
 }: {

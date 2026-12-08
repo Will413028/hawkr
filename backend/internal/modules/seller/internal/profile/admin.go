@@ -14,10 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// AdminList 是後台的店家清單：預設只列目前的店家（營運中與等待刪除），已關閉的要在 Statuses 明列；店名或電話模糊搜尋，或
-// store_code 相同；帳號；依目前那一筆 KYC 申請的狀態（儲存的事實）、帳號此刻是否停權篩選；
-// 新到舊的 keyset，預設 20、上限 100。停權的篩選用 stint.SuspendedAccounts（和能力檢查同一支 EffectiveMeasures），
-// 不在清單的 SQL 再寫一份「生效中」的定義。每一頁的停權狀態經 stint.EffectiveMany、目前申請的狀態經 CurrentKYCStatuses、條件經 stint.WithConditions，固定五次查詢，與頁面大小無關。
 func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model.StorePage, error) {
 	size, err := pagination.PageSize(in.PageSize, 20, 100)
 	if err != nil {
@@ -136,7 +132,6 @@ func storeCode(keyword string) (int64, bool) {
 	return code, code >= 1
 }
 
-// AdminStats 是後台的店家統計，一句查詢、同一個 snapshot；「本月」是台北時間的日曆月。
 func (s *Service) AdminStats(ctx context.Context) (model.StoreStats, error) {
 	now := s.d.Now().In(twtime.Taipei)
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, twtime.Taipei)

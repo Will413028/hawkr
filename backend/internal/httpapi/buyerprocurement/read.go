@@ -19,7 +19,6 @@ var (
 	renamePaths = rpc.FieldPaths{"title": "title"}
 )
 
-// GetSnapshot 回傳需求目前的狀態：欄位、缺漏的必填欄位、run、待回答的中斷與發布結果。
 func (h *App) GetSnapshot(ctx context.Context, req *connect.Request[pb.GetSnapshotRequest]) (*connect.Response[pb.GetSnapshotResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -40,7 +39,6 @@ func (h *App) GetSnapshot(ctx context.Context, req *connect.Request[pb.GetSnapsh
 	return connect.NewResponse(out), nil
 }
 
-// GetConversationMessages 回傳對話的訊息，由舊到新。
 func (h *App) GetConversationMessages(ctx context.Context, req *connect.Request[pb.GetConversationMessagesRequest]) (*connect.Response[pb.GetConversationMessagesResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -67,7 +65,6 @@ func (h *App) GetConversationMessages(ctx context.Context, req *connect.Request[
 	}), nil
 }
 
-// ListConversations 回傳買家的對話列表（keyset 分頁）。
 func (h *App) ListConversations(ctx context.Context, req *connect.Request[pb.ListConversationsRequest]) (*connect.Response[pb.ListConversationsResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -86,7 +83,6 @@ func (h *App) ListConversations(ctx context.Context, req *connect.Request[pb.Lis
 	return connect.NewResponse(out), nil
 }
 
-// RenameConversation 改對話標題（目標狀態，冪等鍵只驗格式）。
 func (h *App) RenameConversation(ctx context.Context, req *connect.Request[pb.RenameConversationRequest]) (*connect.Response[pb.RenameConversationResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -105,7 +101,6 @@ func (h *App) RenameConversation(ctx context.Context, req *connect.Request[pb.Re
 	return connect.NewResponse(&pb.RenameConversationResponse{}), nil
 }
 
-// DeleteConversation 刪除對話並取消它進行中的 run（目標狀態，已刪除的重送回成功）。
 func (h *App) DeleteConversation(ctx context.Context, req *connect.Request[pb.DeleteConversationRequest]) (*connect.Response[pb.DeleteConversationResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -124,7 +119,6 @@ func (h *App) DeleteConversation(ctx context.Context, req *connect.Request[pb.De
 	return connect.NewResponse(&pb.DeleteConversationResponse{}), nil
 }
 
-// GetCandidateSearch 回傳一次候選搜尋的狀態與結果；候選的店家卡片在這裡組（沒公開過的店沒有卡片，候選照列、不設 store）。
 func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.GetCandidateSearchRequest]) (*connect.Response[pb.GetCandidateSearchResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {

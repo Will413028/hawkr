@@ -1,8 +1,3 @@
-// Package product 是商品的寫入與讀取：建立、整體修改、狀態切換、刪除，選項軸與 SKU 組合，價格區間，描述區塊與圖片引用，
-// hashtag，searchable_text，以及賣家清單與公開列表。
-//   - 同一個商品的寫入從 LockOwnProduct 的列鎖開始，SKU、選項、圖片與價格區間的重算在同一個 transaction，所以並行的寫入不會交錯。
-//   - 新圖在寫入的 transaction 內、鎖或插入商品列之前 Confirm（ctx 帶 transaction，失敗整筆回滾）；退場的資產在商品列鎖住之後、同一個 transaction 內 MarkDeleted。
-//   - 店家身分由呼叫端推導後傳入：這裡的每個寫入與賣家讀取都以 storeID 限定，不接受 client 送的店家。
 package product
 
 import (
@@ -35,7 +30,6 @@ const (
 	kindDescription = "DESCRIPTION"
 )
 
-// Deps 是商品的依賴。
 type Deps struct {
 	DB               *db.DB
 	NewID            func() uuid.UUID
@@ -45,14 +39,12 @@ type Deps struct {
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
 	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
 	Screen           func(context.Context, uuid.UUID) error
-	// Restock 在商品切成 ACTIVE 時排補貨通知，並在商品或 SKU 刪除時排清訂閱的 job（都在寫入的 transaction 內）。
+
 	Restock *restock.Service
 }
 
-// Service 是商品的 use case。
 type Service struct{ d Deps }
 
-// New 建立商品 use case。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) written(id uuid.UUID, storeID int64, title string, version int64, actor *delegatedactor.Actor) model.ProductWritten {
@@ -65,8 +57,6 @@ type errReplayed struct{ id uuid.UUID }
 
 func (e errReplayed) Error() string { return "catalog: create replayed" }
 
-// Create 建立一個草稿商品。uploader 是新圖 staged token 的上傳者（店家所屬的帳號，由呼叫端推導）。
-// 兩個同鍵請求同時在途也只建立一個（INSERT … ON CONFLICT DO NOTHING 回 0 列的那個讀回先到的、比對請求雜湊）。重送時不再 Confirm 新圖（token 已用過）。
 func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uploader, requestID uuid.UUID, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
 	if storeID <= 0 {
 		return model.Product{}, model.Invalid("StoreID", model.ReasonRequired)
@@ -177,9 +167,6 @@ func (s *Service) replayedCreate(ctx context.Context, q *store.Queries, storeID 
 	return row.ID, true, nil
 }
 
-// Update 整體取代商品的內容（狀態不變）。選項軸、hashtag 與圖片整組取代；SKU 以選項值的組合辨識：組合還在就更新價格（庫存不動），
-// 新組合新增，不在輸入裡的組合刪除（deleted_at）。
-// version 是讀取時拿到的版本（etag），與鎖住商品列之後的目前版本不符回 model.ErrVersionConflict、不寫入。
 func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
 	if version < 1 {
 		return model.Product{}, model.Invalid("Etag", model.ReasonRequired)
@@ -264,9 +251,6 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 	return out, err
 }
 
-// SetStatus 切換狀態：三個狀態任兩個都能互切（目標不是有效狀態回 model.Invalid）。設成 ACTIVE 時 first_published_at 只在還是空的時候填，切回其他狀態不清除。
-// 切成目前的狀態是 no-op；切成 ACTIVE 而商品沒有主圖回 model.ErrActiveRequiresGalleryImage。
-// version 是讀取時拿到的版本（etag），必填：狀態要改變而版本不符回 model.ErrVersionConflict；同狀態是 no-op，不比對版本（重送冪等，etag 不變）。狀態改變時版本加一，no-op 不加。
 func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
 	if !to.Valid() || (actor != nil && to == model.StatusDraft) {
 		return model.Product{}, model.Invalid("Status", model.ReasonUnknown)
@@ -425,9 +409,6 @@ func (s *Service) UnpublishMany(ctx context.Context, storeID int64, items []mode
 	return out, nil
 }
 
-// Delete 刪除商品：設 deleted_at，它還在的 SKU 同 transaction 一併標刪除，不可還原，列與圖片引用保留（訂單與評價仍引用）。
-// version 選填：0 不比對，非 0 要與目前版本相符，否則回 model.ErrVersionConflict。
-// 自己的商品已經刪除時回 nil（重送冪等，不比對版本）；別家的或不存在的回 model.ErrProductNotFound。
 func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID, version int64) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)

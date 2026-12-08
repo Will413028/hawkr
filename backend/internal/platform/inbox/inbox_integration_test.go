@@ -82,8 +82,6 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-// (provider, event_id) 唯一：重送的事件不寫入、不排派送；寫入與排入派送必須在 transaction 內；沒有登記的 provider 是錯誤。
-// mutation：insert 拿掉 ON CONFLICT DO NOTHING 的判斷（一律排派送）→ 第二次也排了派送，失敗。
 func TestRecordDeduplicatesOnProviderAndEventID(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -106,10 +104,6 @@ func TestRecordDeduplicatesOnProviderAndEventID(t *testing.T) {
 	}
 }
 
-// 派送在 transaction 內呼叫 handler：handler 失敗時 rollback、不記派送成功（River 重試）；補掃只重派收到超過寬限、沒有派送成功也沒有處理的列；
-// 派送成功或已處理的列不再派送。
-// mutation 1：Dispatch 不論 handler 結果都記 dispatched_at → 補掃沒有重派失敗的事件，失敗。
-// mutation 2：補掃的條件拿掉 dispatched_at IS NULL → 派送成功的事件也被重派，失敗。
 func TestAFailedDispatchIsRetriedAndOnlyUndispatchedEventsAreSwept(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -144,9 +138,6 @@ func TestAFailedDispatchIsRetriedAndOnlyUndispatchedEventsAreSwept(t *testing.T)
 	}
 }
 
-// 整批標記只涵蓋同一個路由鍵、收到時間不晚於上限的未處理事件；RoutePending 與 StaleRoutes 依未處理的列回答。清理只刪已處理而且過了保存期的列。
-// mutation 1：MarkRouteProcessed 拿掉 received_at 的上限 → 晚到的事件也被標記，失敗。
-// mutation 2：Purge 拿掉 processed_at IS NOT NULL → 未處理的舊事件被刪，失敗。
 func TestRouteMarkingAndPurgeRespectTheirBounds(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -181,8 +172,6 @@ func TestRouteMarkingAndPurgeRespectTheirBounds(t *testing.T) {
 	}
 }
 
-// 收到超過 7 天仍沒有處理的事件標成死信：記原因（沒派送成功＝undispatched、派送了但沒標記＝unprocessed），之後不再補掃、不再派送、不能再標記已處理，
-// 清理在過了保存期之後刪除；已處理的與期限內的不受影響。mutation 見 mutation/inbox-dead-letter.json。
 func TestAnEventUnprocessedPastTheDeadlineBecomesADeadLetterAndLeavesEverySweep(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

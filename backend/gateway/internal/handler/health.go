@@ -6,7 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HealthSelf checks gateway's own liveness
 // @Summary      Gateway 存活檢查
 // @Description  僅確認 Gateway 本身是否存活，不依賴下游服務
 // @Tags         健康檢查 (Health)

@@ -82,8 +82,6 @@ func TestListProviderCutovers_Success(t *testing.T) {
 	}
 }
 
-// 🔴 沒有 provider account ⇒ 9330，不是空清單：兩者對 ADM 的下一步不同
-// （前者去看 A04 串接狀態，後者等賣家自己按端點 26）。
 func TestListProviderCutovers_NoAccountReturns9330(t *testing.T) {
 	s := NewInvoiceServer(nil, pcQuery(nil, false), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 
@@ -101,7 +99,6 @@ func TestListProviderCutovers_NoAccountReturns9330(t *testing.T) {
 	}
 }
 
-// 帳戶存在但一次都沒設過切點 ⇒ 空 records ＋ total=0，**那是正常結果不是 9330**。
 func TestListProviderCutovers_AccountWithoutHistoryIsEmptyNotError(t *testing.T) {
 	s := NewInvoiceServer(nil, pcQuery(nil, true), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 

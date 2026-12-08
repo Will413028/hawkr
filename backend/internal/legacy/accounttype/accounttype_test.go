@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 )
 
-// CodeMeta〈業務類型碼〉的 AccountType 是這裡的投影：gateway 與舊服務以它解讀單體帶去的值。
 func TestLegacyAccountTypeMatchesCodeMeta(t *testing.T) {
 	md, err := os.ReadFile("../../../docs/codemeta/business-type-codes.md")
 	if err != nil {
@@ -41,7 +40,6 @@ func TestLegacyAccountTypeMatchesCodeMeta(t *testing.T) {
 	}
 }
 
-// 登入身分只是提示加上帳號實際有的角色：只有帳號有賣家角色而且提示是 SELLER 才是賣家，每個帳號都是買家；管理員沒有。
 func TestLoginRoleFollowsTheHintWithinTheAccountsRoles(t *testing.T) {
 	seller := identity.Principal{Kind: identity.PrincipalAccount, ID: 7, Roles: []identity.Role{identity.RoleSeller}}
 	buyer := identity.Principal{Kind: identity.PrincipalAccount, ID: 7}

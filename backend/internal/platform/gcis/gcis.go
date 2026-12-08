@@ -1,14 +1,3 @@
-// Package gcis 是經濟部商業司公開資料（data.gcis.nat.gov.tw）的統一編號查詢 client：公司登記與商業登記
-// （行號、獨資、合夥）兩個資料集，以統編查一筆登記資料。它只負責傳輸與把對方的形狀（民國日期、夾在 JSON 裡的控制
-// 字元、OData 的 $filter、原始欄位名）轉成 Registration，不含任何業務判斷（現況的分類在使用的模組）。
-//
-// 規則（backend AGENTS.md 規則 5 與「設定與 secret」）：
-//   - 每次 Lookup 有一個總 deadline（Config.Timeout，再受 ctx 限制），兩個資料集的請求共用；client 本身不重試：互動查詢
-//     （人在填表）查不到或不可用時畫面退回手動填寫，重試只會加長等待並增加對公開 API 的負擔；KYC 送件時存登記資料快照的
-//     查詢是背景 job，由 River 重試，重試與退避在呼叫端，不在這個 client。
-//   - 「查無」與「不可用」是不同的結果：兩個資料集都連得上而且都沒有這個統編，回 found 為 false、沒有錯誤；連線、逾時、
-//     非 200、回應解不開或過大一律回 ErrUnavailable，不轉成查無。
-//   - 資料是公開的政府資料，沒有金鑰；統編本身不是祕密，但這裡不記 log 回應內容。
 package gcis
 
 import (
@@ -25,10 +14,8 @@ import (
 	"time"
 )
 
-// DefaultBaseURL 是公開資料平台的網址，Config.BaseURL 沒有設定時使用。
 const DefaultBaseURL = "https://data.gcis.nat.gov.tw"
 
-// DefaultTimeout 是 Config.Timeout 的預設值：一次 Lookup（最多兩個請求）的總上限。
 const DefaultTimeout = 5 * time.Second
 
 const maxResponse = 1 << 20
@@ -38,64 +25,50 @@ const (
 	businessOid = "426D5542-5F05-43EB-83F9-F1300F14E1F1"
 )
 
-// ErrUnavailable 表示資料來源這一次沒有給出可用的答案（連線、逾時、非 200、回應解不開或過大）；不代表查無。
 var ErrUnavailable = errors.New("gcis：商業登記資料來源暫時無法使用")
 
-// ErrInvalidTaxID 表示傳入的統編不是 8 碼數字；統編的規則（格式加檢查碼）在 seller 模組的 NormalizeTaxID，呼叫方先驗證，這裡只是
-// 不讓不合格式的值進入查詢條件的保底。
 var ErrInvalidTaxID = errors.New("gcis：統一編號必須是 8 碼數字")
 
-// Config 是 client 的設定。
 type Config struct {
-	// BaseURL 是 API 的根網址（含 scheme）；空字串用 DefaultBaseURL。
 	BaseURL string
-	// Timeout 是一次 Lookup 的總上限，0 用 DefaultTimeout。
+
 	Timeout time.Duration
-	// HTTPClient 給測試注入；nil 時建一個不跟隨轉址的 client。
+
 	HTTPClient *http.Client
 }
 
-// Source 是這筆資料來自哪個資料集：兩者的現況寫法不同（公司只有文字，商業登記是代碼加文字）。
 type Source string
 
 const (
-	// SourceCompany 是公司登記。
 	SourceCompany Source = "COMPANY"
-	// SourceBusiness 是商業登記（行號、獨資、合夥）。
+
 	SourceBusiness Source = "BUSINESS"
 )
 
-// Registration 是一筆登記資料，只有來源給的值（原文與解析後的日期），沒有任何業務判斷：現況的分類、停業期間是否合理、地址拆成
-// 鄉鎮市區，都是呼叫方（seller 模組的 model.NewRegistration，唯一一份）的事。沒有的欄位是零值。
 type Registration struct {
 	Source Source
-	// TaxID 是統編。
+
 	TaxID string
-	// Name 是公司或商號的名稱。
+
 	Name string
-	// Address 是登記的地址，原樣的文字。
+
 	Address string
-	// SetupDate 是設立（核准設立）日期，只有日曆日有意義（UTC 午夜）；來源缺漏或不合法時是零值。
+
 	SetupDate time.Time
-	// OrganizationType 是組織型態：公司登記取自名稱的結尾（股份有限公司、有限公司……），商業登記取自登記的組織型態
-	// （獨資、合夥……）；判斷不出時是空字串。
+
 	OrganizationType string
-	// StatusCode 是商業登記的現況代碼（Business_Current_Status）；公司登記沒有代碼，是空字串。StatusText 是現況的原文
-	// （公司：Company_Status_Desc；商業登記：Business_Current_Status_Desc）。
+
 	StatusCode, StatusText string
-	// SuspendedFrom、SuspendedUntil 是公司登記的停業起訖（Sus_Beg_Date、Sus_End_Date，日曆日，UTC 午夜）；來源缺漏或不合法時
-	// 是零值。原樣回傳，包括迄日早於起日的情形。
+
 	SuspendedFrom, SuspendedUntil time.Time
 }
 
-// Client 查詢統編。
 type Client struct {
 	base    *url.URL
 	timeout time.Duration
 	http    *http.Client
 }
 
-// New 建立 client；網址格式不合時回錯誤。
 func New(cfg Config) (*Client, error) {
 	raw := cfg.BaseURL
 	if raw == "" {
@@ -118,9 +91,6 @@ func New(cfg Config) (*Client, error) {
 
 var taxIDRe = regexp.MustCompile(`^[0-9]{8}$`)
 
-// Lookup 以統編查登記資料：先查公司登記，沒有再查商業登記（行號、獨資、合夥不在公司登記的資料集裡）。found 為 false
-// 且沒有錯誤是兩個資料集都查無；err 是 ErrUnavailable 表示來源這一次沒有給出可用的答案。ctx 被呼叫方取消時回 ctx 的
-// 錯誤，不當成不可用。外部呼叫，不可在資料庫 transaction 內呼叫。
 func (c *Client) Lookup(ctx context.Context, taxID string) (reg Registration, found bool, err error) {
 	if !taxIDRe.MatchString(taxID) {
 		return Registration{}, false, ErrInvalidTaxID

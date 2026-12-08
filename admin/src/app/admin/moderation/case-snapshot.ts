@@ -17,7 +17,7 @@ export interface SnapshotField {
 export interface SnapshotView {
 	title: string;
 	fields: SnapshotField[];
-	/** 聊天前後文（seq 由小到大）；其他種類是空陣列。 */
+
 	context: ContextLine[];
 }
 
@@ -26,11 +26,10 @@ export interface ContextLine {
 	time: string;
 	text: string;
 	tombstone: boolean;
-	/** 被檢舉的那一則（不是前後文）。 */
+
 	reported: boolean;
 }
 
-/** 時間戳的顯示文字（台北時間，到分）；沒有時間回「-」。 */
 export function timeText(
 	value: Parameters<typeof timestampDate>[0] | undefined,
 ): string {
@@ -56,7 +55,6 @@ function assets(ids: readonly string[]): SnapshotField {
 	return { label: "附件", value: ids.length === 0 ? "-" : ids.join("、") };
 }
 
-/** 聊天前後文的一則：已隱藏或已抹除的是墓碑，不顯示內文與附件。 */
 export function contextLine(message: ChatContextMessage): ContextLine {
 	const sender = `${authorKindText(message.senderKind)} ${message.senderId}`;
 	const base = {
@@ -89,7 +87,6 @@ export function contextLine(message: ChatContextMessage): ContextLine {
 	};
 }
 
-/** 聊天快照的時間線：前後文加上被檢舉的那一則（標記），依 seq 由小到大。 */
 function chatTimeline(chat: ChatSnapshot): ContextLine[] {
 	const attachments =
 		chat.assetIds.length > 0 ? `（附件：${chat.assetIds.join("、")}）` : "";
@@ -109,7 +106,6 @@ function chatTimeline(chat: ChatSnapshot): ContextLine[] {
 	return all.map((x) => x.line);
 }
 
-/** 被檢舉內容快照的顯示列；依 oneof 種類各一份，不認得的種類回 undefined（呼叫端顯示未知）。 */
 export function snapshotView(
 	snapshot: ReportedContentSnapshot | undefined,
 ): SnapshotView | undefined {

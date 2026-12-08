@@ -10,7 +10,6 @@ import { notificationAppClient } from "@/lib/connect/notification";
 
 export type { InboxItem, PreferenceEntry };
 
-/** 買家工作區讀 BUYER 收件匣，賣家工作區讀 STORE 收件匣。 */
 export function audienceForRole(role: RoleSlot): NotificationAudience {
 	return role === "seller"
 		? NotificationAudience.STORE
@@ -73,7 +72,6 @@ export async function fetchNotificationPreferences(
 	return res.entries;
 }
 
-/** 開關一個（分類、渠道）；回傳伺服器確認後的那一列。 */
 export async function updateNotificationPreference(params: {
 	audience: NotificationAudience;
 	category: NotificationCategory;

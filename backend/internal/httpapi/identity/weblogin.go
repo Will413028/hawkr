@@ -17,10 +17,8 @@ import (
 )
 
 const (
-	// AuthPathPrefix 是所有 web 登入路由的前綴。
 	AuthPathPrefix = "/api/auth/"
 
-	// LoginCookie 是 start 設的短效登入前 cookie（防 login CSRF）：值是登入流程的 binding，callback 比對它與暫存列的雜湊。
 	LoginCookie       = "__Host-hk_login"
 	loginCookieMaxAge = 10 * time.Minute
 
@@ -28,21 +26,19 @@ const (
 	providerTimeout = 20 * time.Second
 )
 
-// 回到登入頁時帶的 error 代碼：只有這些固定值，不反映 provider 回的文字。
 const (
 	ErrorAccessDenied = "access_denied"
 	ErrorInvalidFlow  = "invalid_flow"
 	ErrorProvider     = "provider_error"
 	ErrorLoginFailed  = "login_failed"
 	ErrorUnavailable  = "unavailable"
-	// ErrorLoginRequired 是要求連結（link=1）卻沒有登入。
+
 	ErrorLoginRequired = "login_required"
 )
 
-// 手動連結失敗時，附在返回網址上的 link_error 代碼（成功時返回網址不變）：固定值。
 const (
 	LinkErrorParam = "link_error"
-	// LinkErrorAlreadyLinked 是這個 provider 身分已經連結到另一個帳號（含已刪除帳號留下的）。
+
 	LinkErrorAlreadyLinked = "identity_already_linked"
 )
 
@@ -53,33 +49,29 @@ type webLoginModule interface {
 	LinkIdentity(ctx context.Context, accountID int64, id identity.ProviderIdentity) error
 }
 
-// WebProvider 是一家 provider 的 web 登入；*identity.WebLogin 滿足它。
 type WebProvider interface {
 	Provider() identity.Provider
 	AuthURL(state, nonce, verifier string) string
 	CheckIssuer(iss string) bool
-	// RequiresIssuer 回報這家 provider 的授權回應一定帶 iss（RFC 9207 §2.4：宣告了就必須帶，沒帶要拒絕）。
+
 	RequiresIssuer() bool
 	Exchange(ctx context.Context, code, verifier, wantNonce string) (identity.ProviderIdentity, error)
 }
 
-// WebLoginDeps 是 NewWebLogin 的依賴。
 type WebLoginDeps struct {
 	Module webLoginModule
-	// Providers 是已設定的 provider；沒有設定的 provider，它的 start 與 callback 回 404。
+
 	Providers []WebProvider
-	// SessionMaxAge 是 session cookie 的 Max-Age；零值是 session cookie（瀏覽器關閉即失效）。伺服器端的閒置與絕對逾時不受它影響。
+
 	SessionMaxAge time.Duration
 	Logger        *slog.Logger
 }
 
-// WebLogin 是 web 登入的路由。
 type WebLogin struct {
 	d         WebLoginDeps
 	providers map[identity.Provider]WebProvider
 }
 
-// NewWebLogin 建立 web 登入的路由；同一家 provider 設定兩次是錯誤。
 func NewWebLogin(d WebLoginDeps) (*WebLogin, error) {
 	if d.Module == nil {
 		return nil, errors.New("httpapi：web 登入需要 identity 模組")
@@ -100,16 +92,13 @@ func NewWebLogin(d WebLoginDeps) (*WebLogin, error) {
 	return w, nil
 }
 
-// Route 是一條 web 登入路由：Pattern 含 method（net/http 的樣式）。
 type Route struct {
 	Pattern string
 	Handler http.Handler
 }
 
-// PathOf 回傳 provider 在路徑上的名稱（google、line）。
 func PathOf(p identity.Provider) string { return strings.ToLower(string(p)) }
 
-// Routes 回傳所有 provider 的 start 與 callback，每家獨立的路徑；沒有設定的 provider 也有路由（回 404）。
 func (w *WebLogin) Routes() []Route {
 	var routes []Route
 	for _, p := range identity.LoginProviders() {

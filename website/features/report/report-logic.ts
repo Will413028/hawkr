@@ -24,7 +24,6 @@ export const DESCRIPTION_MAX = 2000;
 export const ORDER_NO_MAX = 64;
 export const EVIDENCE_MAX = 5;
 
-/** 檢舉人可選的類別：`CreateReportRequest.category` 的 accepted_policy_categories（生成的常數，順序同 proto）。 */
 const SELECTABLE: ReadonlySet<PolicyCategory> = new Set(
 	SELLER_CREATE_REPORT_REQUEST_CATEGORY,
 );
@@ -34,7 +33,6 @@ export interface CategoryOption {
 	label: string;
 }
 
-/** 類別清單：`CreateReportRequest.category` 接受的值（依 proto 的順序）；標籤取自共用文案目錄，沒有文字的值不列。 */
 export function reportCategoryOptions(ut: UiText): CategoryOption[] {
 	const options: CategoryOption[] = [];
 	for (const value of SELLER_CREATE_REPORT_REQUEST_CATEGORY) {
@@ -56,7 +54,6 @@ export interface ReportDraft {
 	orderNo: string;
 }
 
-/** 送出前的欄位檢查，規則與伺服器一致（修剪與以字元計長）。 */
 export function validateReportDraft(
 	draft: ReportDraft,
 ): Partial<Record<"category" | "description" | "orderNo", ReportFormError>> {
@@ -73,7 +70,6 @@ export function validateReportDraft(
 	return errors;
 }
 
-/** 成功後給檢舉人看的句子：補充時是伺服器的 notice，否則是 [received]。 */
 export function reportSuccessText(
 	response: Pick<CreateReportResponse, "supplemented" | "notice">,
 	received: string,
@@ -84,7 +80,6 @@ export function reportSuccessText(
 	return received;
 }
 
-/** 店家檢舉的結果文字：沒設結果是「審核中」，設了照目錄；目錄沒有文字的值回 undefined。 */
 export function storeReportOutcomeMessage(
 	report: Pick<StoreReport, "outcome">,
 ): UiMessage | undefined {
@@ -93,7 +88,6 @@ export function storeReportOutcomeMessage(
 		: sellerReportOutcome(report.outcome);
 }
 
-/** 社群檢舉的結果文字：沒設結果是「審核中」，設了照目錄；目錄沒有文字的值回 undefined。 */
 export function communityReportOutcomeMessage(
 	report: Pick<CommunityReport, "outcome">,
 ): UiMessage | undefined {
@@ -102,7 +96,6 @@ export function communityReportOutcomeMessage(
 		: moderationReportOutcome(report.outcome);
 }
 
-/** 佐證在檢舉本身的張數：不屬於任何補充說明的那些。 */
 export function ownEvidenceCount(
 	detail: Pick<GetMyReportResponse, "supplements" | "evidence">,
 ): number {
@@ -114,7 +107,6 @@ export function ownEvidenceCount(
 
 export type SupplementFormError = "descriptionRequired" | "descriptionTooLong";
 
-/** 補充說明送出前的檢查，規則同檢舉說明（修剪與以字元計長）。 */
 export function validateSupplementDescription(
 	description: string,
 ): SupplementFormError | undefined {
@@ -124,10 +116,8 @@ export function validateSupplementDescription(
 	return undefined;
 }
 
-/** 評價與聊天訊息檢舉的說明上限（`SubmitReportRequest.description`，修剪後以字元計）。 */
 export const COMMUNITY_DESCRIPTION_MAX = 500;
 
-/** 評價與聊天訊息檢舉可選的類別：`SubmitReportRequest.category` 的 accepted_policy_categories；標籤取自共用文案目錄。 */
 export function communityReportCategoryOptions(ut: UiText): CategoryOption[] {
 	const options: CategoryOption[] = [];
 	for (const value of MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY) {
@@ -137,14 +127,12 @@ export function communityReportCategoryOptions(ut: UiText): CategoryOption[] {
 	return options;
 }
 
-/** 社群檢舉選了這個類別時，說明必填。 */
 export function communityDescriptionRequired(
 	category: PolicyCategory | undefined,
 ): boolean {
 	return category === PolicyCategory.OTHER;
 }
 
-/** 選了「其他」才要說明；說明有填就不能超過上限（規則同伺服器：修剪與以字元計長）。 */
 export function validateCommunityReport(draft: {
 	category: PolicyCategory | undefined;
 	description: string;

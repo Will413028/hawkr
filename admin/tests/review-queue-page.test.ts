@@ -27,11 +27,6 @@ import {
 } from "./fixtures/dom-harness";
 import { ts, withMessage } from "./fixtures/report-fixtures";
 
-/**
- * 待辦頁（設計 step10e-3d §4.1、§5 #100–#114）：篩選送出的 kinds、換篩選回第一頁、欄位與店家欄、期限（固定 now）、
- * 空狀態、讀取失敗與重試、分頁、30 秒更新的設定、連結與三個錨點。
- */
-
 const NOW = new Date("2026-10-20T04:00:00Z");
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

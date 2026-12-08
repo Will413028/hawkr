@@ -90,7 +90,6 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: id, Seller: module, Owners: owners, Logger: log}, nil
 }
 
-// Close 關閉資料庫連線。
 func (c *sellerCommand) Close() { c.DB.Close() }
 
 func openSellerCommand(ctx context.Context, prepare func(*config.Env) error) (*seller.Module, func(), error) {

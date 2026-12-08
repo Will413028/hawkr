@@ -24,28 +24,6 @@ import {
 	type DelegatedProductDetail,
 } from "./repo";
 
-/**
- * 代行工作區・商品預覽（56 號 §2.2 out-of-scope 第 13 列）。
- *
- * **它回答的問題只有一個：這個商品上架之後，買家會看到什麼。**
- *
- * ⚠️ 三件事是設計書定版明令的，不要「順手改成比較省事的做法」：
- *
- * 1. **不新增預覽端點、不改打 `/api/v1/public/*`**。資料就是代行自己的
- *    `GET .../products/{productId}`（`products.read`），與編輯頁同一支。改打公開路徑
- *    看起來最省事，但**草稿在公開路徑上根本查不到**（`publish_status = 4402` 過濾），
- *    預覽會靜默空白 —— 而草稿正是最需要預覽的那一批。
- * 2. **不重用 `features/seller-center/preview/**`**。那是**店面**預覽不是商品預覽，
- *    而且整條讀的是公開來源。
- * 3. **買家視角在工作區內自繪**：重用買家 PDP 的 `ProductDetailLayout`（`previewMode`），
- *    但所有通往公開頁的出口都留在工作區內。這一頁不是「開一個新分頁去看買家頁」，
- *    那個做法對草稿是 404、對已上架的則會把代行工作階段的上下文丟掉。
- *
- * **賣家卡刻意走 `sellerIntroSlot` 自繪**：`ProductSellerIntro` 的整張卡是一個連到
- * `/sellers/{storeCode}` 的 `<Link>`，還掛著一顆 `SellerChatButton`（要 www 登入態，
- * 代行的瀏覽器沒有）。照原樣用會在工作區裡放兩個出口，其中一個還是死的。這裡改成
- * 同樣的身分資訊、但不可點 —— 買家看到的**內容**一致，只是預覽不導航。
- */
 export default function DelegatedProductPreviewPage({
 	productId,
 }: {
@@ -86,11 +64,6 @@ export default function DelegatedProductPreviewPage({
 		void load();
 	}, [load]);
 
-	/**
-	 * 商店資訊（賣家卡）。**失敗不擋預覽**：`storefront.read` 可以不核發，那時整張卡
-	 * 不畫，而商品本體仍然預覽得了 —— 把它當成必要條件會讓「只核發商品權限」的工作
-	 * 階段完全看不到預覽。
-	 */
 	React.useEffect(() => {
 		if (!storeId || !hasCapability("storefront.read")) return;
 		let cancelled = false;
@@ -214,11 +187,6 @@ interface PreviewSellerView {
 	coverUrl: string | undefined;
 }
 
-/**
- * 代行店面（`GetMyStoreResponse`）→ 商品頁 layout 讀的賣家欄位。
- * 圖片是 **objectKey**（代行 DTO 只回 key，§25），而 `Avatar` 內部走 `ossImageUrl`，對 key 與
- * URL 都成立。
- */
 function previewSellerView(my: MyStore | null): PreviewSellerView | null {
 	const store = my?.store;
 	if (!store) return null;
@@ -239,7 +207,6 @@ function previewSellerView(my: MyStore | null): PreviewSellerView | null {
 	};
 }
 
-/** 賣家卡（不可點）。 */
 function PreviewSellerCard({ seller }: { seller: PreviewSellerView | null }) {
 	const name = seller?.storeName ?? "";
 	const location = [seller?.city, seller?.district].filter(Boolean).join(" ");

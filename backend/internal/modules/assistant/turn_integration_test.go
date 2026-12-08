@@ -35,7 +35,6 @@ func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrderDetail, e
 	return BuyerOrderDetail{}, errors.New("no orders")
 }
 
-// 輪次用真正的 adksession 跑完：回覆串流到 finished，使用者訊息與助理回覆都寫進 Postgres 的對話。
 func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 	d := newDB(t)
 	m := New(Deps{DB: d, LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Now: time.Now})
@@ -77,7 +76,6 @@ func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 	}
 }
 
-// 輪次在背景寫 session 並呼叫 LLM，不得綁在呼叫者的 transaction 上（規則 5）。
 func TestSubmitTurnRefusesAnOuterTransaction(t *testing.T) {
 	d := newDB(t)
 	m := New(Deps{DB: d, LLM: replyLLM{reply: "x"}, Orders: noOrders{}, Now: time.Now})

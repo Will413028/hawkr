@@ -1,9 +1,3 @@
-/**
- * Wire → domain normalization for after-sale shapes. The backend mixes
- * camelCase and snake_case across the buyer/seller views, so we read both and
- * coerce to strings (matching the OpenAPI "amounts/ids are strings" rule).
- */
-
 import { AfterSaleEvidenceType } from "@/lib/codemeta/enums";
 import type {
 	AfterSaleArbitration,
@@ -16,7 +10,6 @@ import type {
 	AfterSaleReturnLogistics,
 } from "./types";
 
-/** Loosely-typed wire object — every field optional, snake or camel. */
 type Wire = Record<string, unknown>;
 
 function str(...vals: unknown[]): string {
@@ -151,12 +144,6 @@ function normalizeReturnLogistics(
 	return hasAny ? logistics : undefined;
 }
 
-/**
- * Build the refund-progress block. The real detail response carries
- * `refundTaskStatus` / `refundFailureMessage` as FLAT top-level fields (see
- * Apidog 售後詳情), so we read both the flat `raw` and a nested
- * `refundProgress` object.
- */
 function normalizeRefundProgress(
 	raw: Wire | undefined,
 	nested: Wire | undefined,
@@ -174,14 +161,6 @@ function normalizeRefundProgress(
 	return hasAny ? progress : undefined;
 }
 
-/**
- * The detail's `evidence[]` mixes buyer + seller photos, tagged by
- * `evidenceType` — a CodeMeta `AfterSaleEvidenceType` NUMERIC code on the wire
- * ("8601" 買家舉證 / "8602" 賣家驗貨照片), never a role literal. Split them so
- * the UI can show buyer application photos and seller inspection photos in
- * their own blocks. Only 8602 is the seller's; anything else (including an
- * untagged photo) is buyer evidence, so no image is ever dropped.
- */
 function splitEvidence(raw: unknown): {
 	buyer: AfterSaleEvidence[];
 	seller: AfterSaleEvidence[];
@@ -198,7 +177,6 @@ function splitEvidence(raw: unknown): {
 	return { buyer, seller };
 }
 
-/** Build the return-logistics block from the detail's FLAT fields. */
 function flatReturnLogistics(raw: Wire): AfterSaleReturnLogistics | undefined {
 	const logistics: AfterSaleReturnLogistics = {
 		method: optStr(raw.returnShippingMethod, raw.return_shipping_method),
@@ -255,7 +233,6 @@ export function normalizeDetail(raw: Wire): AfterSaleDetail {
 	};
 }
 
-/** Normalize GET .../arbitration. */
 export function normalizeArbitration(raw: Wire): AfterSaleArbitration {
 	const decisionRaw = (raw.decision ?? null) as Wire | null;
 	const decision =

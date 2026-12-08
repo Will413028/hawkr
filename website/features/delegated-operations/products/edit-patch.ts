@@ -13,16 +13,6 @@ import type {
 	DelegatedProductSkuInput,
 } from "./repo";
 
-/**
- * 代行編輯頁「表單 → PATCH body」與「表單 → 送出前三欄表」的唯一算式（B20）。
- *
- * 抽成純函式而不是留在頁面的 `useMemo` 裡，是因為這兩件事的錯誤形狀都**不會轉紅**：
- * 少送一個欄位 ⇒ Gateway 以 before 回填，請求合法、回 `code: 0`、稽核的
- * `changedFields` 少一列；多列一個唯讀觀察欄位 ⇒ 抽屜展示一筆不會發生的變更。
- * 兩者都只有靠逐條斷言才看得見。
- */
-
-/** 表單上一張圖。既有圖用 `assetId` 當 React key，新上傳的用 `stagedToken`。 */
 export interface ImageDraft {
 	key: string;
 	assetId?: string;
@@ -30,7 +20,6 @@ export interface ImageDraft {
 	previewUrl: string;
 }
 
-/** 編輯頁的完整表單狀態（`DelegatedProductFormDraft` ＋ 不進合流的圖片）。 */
 export interface ProductEditForm extends DelegatedProductFormDraft {
 	images: ImageDraft[];
 }
@@ -43,37 +32,12 @@ export function imageDraftsOf(detail: DelegatedProductDetail): ImageDraft[] {
 	}));
 }
 
-/**
- * 比較描述時**不看**的區塊欄位 —— 編輯器對它們既無讀路徑也無寫路徑，所以兩邊的差異
- * 不可能是這次編輯造成的（#2481）。
- *
- * - `imageUrl` — Gateway 只回 `imageKey`，這個孿生欄是前端 `readDescriptionBlock`
- *   自己補上去給 `<img src>` 用的（`repo.ts`），送出前又被 `toDescriptionWireInput`
- *   剝掉。它從來不是文件的一部分。
- * - `width` / `height` — 後端對 null 一律回字串 `"0"`
- *   （`ProductProtoConverter.java:811-812`，`omitempty` 只擋得掉 `""`），於是**每一個**
- *   區塊都帶著 `width:"0"`／`height:"0"` 進來；而 Editor.js 的資料模型不帶尺寸，
- *   `toEditorData`／`fromEditorData` 兩頭都沒有這兩欄，round-trip 後必然消失。
- *
- * ⚠️ 這裡只排除「編輯器碰不到」的欄位，**不排除任何編輯器產得出來的東西**：`runs`
- * 的每個樣式旗標、`style` 的每個 key、`alt`／`imageKey`／`assetId`／`tableJson`／
- * `listJson`／`id`／區塊順序與數量全部照比。放寬到會吞掉真實編輯，比多送一次嚴重
- * 得多 —— 那是「改了卻沒存、而且沒有任何訊號」。
- */
 const NON_EDITABLE_BLOCK_FIELDS: ReadonlySet<string> = new Set([
 	"imageUrl",
 	"width",
 	"height",
 ]);
 
-/**
- * 穩定序列化：key 依字母排序、空值（`undefined`／`null`／`""`）視同不存在。
- *
- * `JSON.stringify` 對 key 的**插入順序**敏感，而這兩份文件是兩個不同的生產者組出來的
- * （後端 DTO 的欄序 vs `fromEditorData` 的欄序），順序本身不帶語意。實例：一個同時是
- * 連結又是粗體的 run，Gateway 給 `{text,bold,href}`、編輯器給 `{text,href,bold}`。
- * 空值同理 —— `alt:""` 與沒有 `alt` 是同一件事（`readDescriptionBlock` 自己就是這樣讀的）。
- */
 function canonicalValue(value: unknown, drop?: ReadonlySet<string>): unknown {
 	if (Array.isArray(value)) return value.map((item) => canonicalValue(item));
 	if (value && typeof value === "object") {
@@ -96,14 +60,6 @@ function canonicalBlocks(blocks: readonly ProductDescriptionBlock[]): string {
 	);
 }
 
-/**
- * 兩份描述是否等值。整份替換的欄位，只有「真的不同」才送。
- *
- * 比的是 canonical 形而不是原字串：後端回來的那份與編輯器 round-trip 出來的那份，在
- * 「編輯器碰不到的欄位」與「key 順序」上本來就長得不一樣，直接 `JSON.stringify` 對拍
- * 會讓**每一個商品**在完全沒動描述的情況下判為有異 —— PATCH 恆帶 description，
- * 送出前的三欄表恆多一列「商品描述 N 個區塊 → N 個區塊」（#2481）。
- */
 export function sameDescription(
 	a: ProductDescription,
 	b: ProductDescription,
@@ -133,12 +89,6 @@ export function unitText(unit: string): string {
 	return WEIGHT_UNIT_LABEL[unit] ?? unit;
 }
 
-/**
- * 只送真的改了的欄位：未送的欄位由 Gateway 以 before 快照回填（見 `repo.ts`）。
- *
- * ⚠️ `categoryId` **空字串一律不送**：Gateway 的 `validateProductCategoryID` 只認數字
- * 字串，空字串是 9260；而分類樹還沒載完時表單上的 `categoryId` 本來就是空的。
- */
 export function buildProductPatch(
 	detail: DelegatedProductDetail,
 	form: ProductEditForm,
@@ -185,14 +135,6 @@ export function buildProductPatch(
 	return next;
 }
 
-/**
- * 送出前的三欄表（B20）。欄位名取表單自己的標籤；商品層的 `stockQty`／`priceMin`／
- * `priceMax`／`status` 是唯讀觀察欄位，**不列入**。
- *
- * `categoryName` 由呼叫端提供（分類樹是頁面自己抓的，這裡不做 I/O）：三欄表上要出現
- * 的是可讀的分類名，印 id 等於要操作者自己去查那個數字是什麼。查不到名字時退回 id
- * 而不是空白 —— 空白會讓「改了分類」看起來像「清掉分類」。
- */
 export function buildProductChanges(
 	detail: DelegatedProductDetail,
 	form: ProductEditForm,

@@ -130,7 +130,6 @@ func TestResolveFulfillmentMode(t *testing.T) {
 	}
 }
 
-// 模式判定是雙條件：只比 paid_at vs cutover 會在連線被停權之後仍判成 AMEGO_AUTO。
 func TestResolveFulfillmentMode_ProviderStatusIsNotOptional(t *testing.T) {
 	for _, status := range []string{
 		codemeta.InvoiceProviderAccountStatusNotConfigured.Value,
@@ -153,7 +152,6 @@ func TestResolveFulfillmentMode_ProviderStatusIsNotOptional(t *testing.T) {
 	}
 }
 
-// 賣家資格值域長胖時，新狀態必須落在 LEGACY_MANUAL（deny-by-default），不得靜默放行。
 func TestResolveFulfillmentMode_UnknownReviewStatusIsDenyByDefault(t *testing.T) {
 	in := baseInput()
 	in.SellerReviewStatus = "SOME_FUTURE_STATUS"
@@ -164,16 +162,6 @@ func TestResolveFulfillmentMode_UnknownReviewStatusIsDenyByDefault(t *testing.T)
 	}
 }
 
-// SelfIssueEffective 必須與決策樹對「誰自行開票」的判定逐值一致。
-//
-// 🔴 這一支是**跨兩個函式的交叉檢查**，不是把 SelfIssueEffective 的實作重寫一遍：
-// 它枚舉 SellerTaxReviewStatus 的全部值域，斷言「SelfIssueEffective ⟺ 決策樹判出
-// SELLER_SELF_ISSUE」。任何一邊被單獨改動（多一個狀態、少一個狀態）都會轉紅。
-//
-// 為什麼要守：`SelfIssueEffective` 點亮的是「審核期間發票由你自行開立與交付」這句
-// **法律告知**，而真正決定誰開票的是決策樹。兩者一旦分岔，畫面說的與系統做的就相反，
-// 而這種分岔不會編譯錯、不會有任何執行期訊號。裁決 C 之前它就是靠 `attested_at != nil`
-// 隱含成立的，裁決 C 把寫入點前移之後當場失效——所以這裡改成明寫的不變式。
 func TestSelfIssueEffectiveMatchesFulfillmentDecision(t *testing.T) {
 	if len(codemeta.AllSellerTaxReviewStatuss) == 0 {
 		t.Fatal("值域是空的，這支測試沒有鑑別力")

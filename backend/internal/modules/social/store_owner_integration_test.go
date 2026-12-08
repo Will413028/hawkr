@@ -41,8 +41,6 @@ func (f *fixture) listAllStoreComments(t *testing.T, storeID int64, postID *uuid
 	return nil
 }
 
-// 店家範圍的留言：不指定貼文是本店所有貼文（含已下架貼文）的頂層留言，不含別家的；unreplied 只有「作者不是本店、沒有刪除、沒有被隱藏、
-// 底下沒有計入的本店回覆」的頂層留言（已刪除或被隱藏的店家回覆不算回覆；本店自己的頂層留言不算）。
 func TestStoreCommentsScopeAndUnreplied(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -124,7 +122,6 @@ func TestStoreCommentsScopeAndUnreplied(t *testing.T) {
 	}
 }
 
-// 停權的店家仍讀得到自己的留言與貼文（收縮需要的讀取放行，CapContentContract），關閉的店家讀不到。
 func TestStoreReadsFollowTheContractCapability(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -160,7 +157,6 @@ func TestStoreReadsFollowTheContractCapability(t *testing.T) {
 	}
 }
 
-// 動態數由 DB 計數：每個狀態都有一項（沒有是 0），不含已刪除的貼文與別家的貼文；待發布排程算有排程的貼文。
 func TestStoreSocialSummaryCountsPostsByStatus(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -203,7 +199,6 @@ func TestStoreSocialSummaryCountsPostsByStatus(t *testing.T) {
 	}
 }
 
-// AIP-155（A7-D23 O7）：同一家店以同一個 request_id 重送，回第一次建立的貼文，不重複建立、不重發事件。
 func TestPostRequestIDReplayReturnsTheFirstResultWithoutDuplicating(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -289,7 +284,6 @@ func TestPostRequestIDConcurrentRetriesCreateOnePost(t *testing.T) {
 	}
 }
 
-// 並行的同 request_id 重送：序列化在圖片轉正之前，全部回同一篇；內容不同的並行請求被拒，不會被錯誤地吞成「圖片不可用」。
 func TestPostRequestIDConcurrentRetriesWithImageCreateOnePost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -328,7 +322,6 @@ func TestPostRequestIDConcurrentRetriesWithImageCreateOnePost(t *testing.T) {
 	}
 }
 
-// 同 request_id 不同內容：循序與並行都回 InvalidInput，且只有先到的那一篇存在。
 func TestPostRequestIDWithDifferentContentIsInvalidInputEvenConcurrently(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -365,7 +358,6 @@ func TestPostRequestIDWithDifferentContentIsInvalidInputEvenConcurrently(t *test
 	}
 }
 
-// Update 的回應是交易內讀出的寫入結果。
 func TestUpdatePostResponseReflectsTheWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

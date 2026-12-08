@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
 import { buildHomeSnapshot } from "./homeSnapshot";
 
-/**
- * Discovery shelves file products by the catalogue's own category, not by
- * substrings. The prod defect this pins: a 文旦禮盒 sold by a store named
- * 範例鮮果 showed up under 海鮮 ("鮮" matched the seller name) and under
- * 加工食品 ("禮盒" matched the name) while its breadcrumb said 水果／柚子／文旦.
- */
-
 const product = (
 	overrides: Record<string, unknown>,
 ): Record<string, unknown> => ({

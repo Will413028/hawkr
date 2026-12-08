@@ -1,21 +1,3 @@
-// Package paymentrelay 將 payment 模組事件轉成尚未搬遷的 Java order 與 aftersales 所需的 RabbitMQ 訊息（B2 步驟 4，之後到 B8、B9 隨它們搬進單體而退場）。
-//
-// 每個轉送的模組事件在發布事件的 transaction 內直接排入一個 rabbitmq.PublishArgs（transactional outbox）：payload 只由事件決定、不需要讀別的模組，
-// 所以沒有第二段 worker。排入失敗時發布的寫入一起回滾；EventID 是排入當下產生的 UUIDv7，同時是 body 的 event_id 與 River 的 unique 鍵。
-// 模組事件沒有自己的 ID：一個事件只排一次，所以不需要穩定的 ID；wire 與舊 publisher（payment-service 的 PaymentEventPublisher 與 PaymentDomainEvent）逐欄位相同，
-// 差別只有 event_id（舊的是 UUID v4）、occurred_at 的精度與下面列出的欄位語意。
-//
-// 轉送：
-//   - PaymentChanged 的 SUCCEEDED → payment.success、CREATE_FAILED → payment.failed、CANCELED → payment.closed（exchange payment.events，給 order）。
-//   - RefundChanged 的 SUCCEEDED → refund.succeeded、FAILED → refund.failed（給 aftersales 與 order）。
-//
-// 不轉送：
-//   - payment.expired：模組只有 CANCELED，不區分逾期與主動關閉；兩者在 Java order 的消費端都只記 log（逾期取消由 order 自己的排程負責），所以以 payment.closed 代表。
-//   - payment.conflict、payment.rescue.*：隨舊金流商的 CONFLICT 與 rescue 刪除（D5 以訂單一方發起的自動退款取代）；自動退款完成的通知由 A8 的 notification 訂閱 AutoRefundCompleted。
-//   - MoneyAnomaly：給告警，不是舊服務的事件。
-//
-// 欄位語意：舊契約的 trade_no 與 order_id 都是訂單編號（一張訂單一筆付款，D8）；退款的 refundNo 是呼叫端建立退款時給的冪等鍵（aftersales 以它對回退款任務）；
-// payment_type 是空字串（付款沒有付款方式欄位，order 沿用訂單上的）；provider_trade_no、舊的 provider 狀態欄位與 ATM 日期是空字串（舊金流商專屬或 port 不外露）。
 package paymentrelay
 
 import (
@@ -106,8 +88,6 @@ func env(id, eventType, aggregateType, aggregateID string, occurred time.Time) e
 	return envelope{EventID: id, EventType: eventType, AggregateType: aggregateType, AggregateID: aggregateID, OccurredAt: at(occurred)}
 }
 
-// OnPaymentChanged 在發布 PaymentChanged 的 transaction 內把入帳、建立失敗與取消轉成舊的 payment.* 訊息；其他狀態（等待、處理中、建立中、ANOMALY）不轉送。
-// 舊訊息以訂單編號為鍵、一則一張訂單：付款底下每張訂單應收各送一則（金額是那張訂單的應收；過渡期 N 是 1，與舊行為相同）。
 func OnPaymentChanged(q jobs.Enqueuer) func(context.Context, payment.PaymentChanged) error {
 	return func(ctx context.Context, e payment.PaymentChanged) error {
 		buyer := fmt.Sprint(e.BuyerID)
@@ -154,7 +134,6 @@ func OnPaymentChanged(q jobs.Enqueuer) func(context.Context, payment.PaymentChan
 	}
 }
 
-// OnRefundChanged 在發布 RefundChanged 的 transaction 內把退款的終局轉成舊的 refund.succeeded 與 refund.failed 訊息；其他狀態不轉送。
 func OnRefundChanged(q jobs.Enqueuer) func(context.Context, payment.RefundChanged) error {
 	return func(ctx context.Context, e payment.RefundChanged) error {
 		id := uuid.NewV7().String()

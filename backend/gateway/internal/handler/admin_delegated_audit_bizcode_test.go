@@ -128,7 +128,6 @@ var delegationAuditEndpoints = []struct {
 	},
 }
 
-// 查無工作階段（delegation 模組回 9277）必須還原成 410／9277，不得塌成 424／9280。
 func TestDelegatedAuditEndpoints_RestoreSessionNotFound(t *testing.T) {
 	for _, ep := range delegationAuditEndpoints {
 		t.Run(ep.name, func(t *testing.T) {
@@ -151,8 +150,6 @@ func TestDelegatedAuditEndpoints_RestoreSessionNotFound(t *testing.T) {
 	}
 }
 
-// current/summary 的第二個症狀：憑證解不開是 9274／401，同樣不得塌成 9280。
-// 這一條與上面那條是同根因的兩個出口，原報告只測到 audit-logs 那一個。
 func TestDelegatedCurrentSummary_RestoresCredentialInvalid(t *testing.T) {
 	h := newDelegationAuditHolder(t, &delegationAuditFakeServer{
 		envelopeCode: bizcode.DelegationCredentialInvalid,
@@ -171,9 +168,6 @@ func TestDelegatedCurrentSummary_RestoresCredentialInvalid(t *testing.T) {
 	}
 }
 
-// 反向的鑑別力：真正的傳輸層失敗仍舊是 424／9280。少了這幾筆，「把所有 err 一律翻成
-// 410」也會讓上面兩支測試全綠 —— 而那會讓一次真實的上游故障被講成「工作階段不存在」，
-// 操作者不但不會重試，還會以為自己的代行已經被撤銷。
 func TestDelegatedAuditEndpoints_TransportFailureStaysUpstreamUnavailable(t *testing.T) {
 	for _, ep := range delegationAuditEndpoints {
 		t.Run(ep.name, func(t *testing.T) {

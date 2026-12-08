@@ -1,25 +1,3 @@
-/**
- * REST client for the not-yet-migrated `/api/v1` surface, served through the
- * monolith's entry point (which authenticates and forwards to the gateway).
- *
- *   apiClient.public(path, opts)  → ${base}/public/* (anonymous)
- *   apiClient.authed(path, opts)  → ${base}/app/*    (signed in)
- *
- * Authed requests in the browser carry the same-origin session cookie
- * (`__Host-hk_session`, HttpOnly; ADR 2026-10-30-identity-self-hosted-federated-login)
- * and no `Authorization` header. Credentials default by mode: authed → "include",
- * public → "omit" (an anonymous read must not carry cookies — it would fragment
- * shared/CDN caches). A caller may override via opts.credentials.
- * CSRF: the entry point checks Sec-Fetch-Site / Origin (the monolith's
- * http.CrossOriginProtection), so no custom header is needed.
- * Authed requests: X-Active-Role from the stored active role (workspace view
- * hint; gateway validates ∈ role set, injects downstream as X-Login-Role).
- *
- * Base: env.apiBaseUrl in the browser (same-origin first-party path), else
- * env.serverApiBase. A 401 on an authed call emits AUTH_EXPIRED_EVENT and the
- * auth context signs out.
- */
-
 import { getStoredActiveRole, roleToHeader } from "../auth/active-role";
 import { getEnv } from "../config/env";
 import {
@@ -29,21 +7,13 @@ import {
 import { parseJsonSafe } from "./json";
 
 export const AUTH_EXPIRED_EVENT = "hk-auth:expired";
-/** 任何 authed 呼叫收到業務碼 9240（SELLER_SUSPENDED_OPERATION_BLOCKED）時廣播；SellerCenterShell
- * 收到後重讀店家，頁面能否使用由更新後的能力判斷決定。 */
+
 export const SELLER_SUSPENDED_EVENT = "hk-seller:suspended";
-/** 任何呼叫收到 `ACCOUNT_SUSPENDED`（帳號停權，受限登入）時廣播；AuthProvider 收到後重讀登入狀態，
- * 讓頁面載入後才被停權的使用者看到橫幅。不登出、不導頁。 */
+
 export const ACCOUNT_SUSPENDED_EVENT = "hk-account:suspended";
-/** 舊 REST 的 403 body（`{code, message, reason}`）帶的 `reason`，值是 `ErrorReason.ACCOUNT_SUSPENDED` 的名稱。 */
+
 const ACCOUNT_SUSPENDED_REASON = "ACCOUNT_SUSPENDED";
 
-/**
- * 使用者沒有主動觸發的舊 REST 寫入（開啟通知時自動送出）：停權帳號收到
- * `ACCOUNT_SUSPENDED` 時靜默略過，不廣播（A7-D17、A7-D18）。與 Connect 的 `BACKGROUND_WRITE_METHODS` 同一個意思，
- * 形狀對齊 buyer-app 的 `_backgroundRestWrites`；新增自動送出的寫入時加在這裡，其餘寫入都視為使用者主動
- * （`read-all` 是使用者點的，不在這裡）。
- */
 const BACKGROUND_REST_WRITES: readonly { method: string; path: RegExp }[] = [
 	{ method: "PATCH", path: /\/app\/notifications\/\d+\/read\/?$/ },
 ];
@@ -62,8 +32,7 @@ export interface ApiEnvelope<T> {
 	msg?: string;
 	message?: string;
 	traceId?: string;
-	/** procurement 18 支 RPC 的 Gateway 錯誤 JSON 是 {code,reason,message}
-	 * 獨立三欄位（非標準 envelope），其餘端點的回應沒有這個欄位。 */
+
 	reason?: string;
 }
 
@@ -75,9 +44,7 @@ export class ApiClientError extends Error {
 	public apiEndpoint?: string;
 	public apiMode?: Mode;
 	public apiRole?: string;
-	/** 機器可讀業務錯誤碼（procurement 的 {code,reason,message} 契約）；
-	 * 沒有帶這個欄位的回應一律是 ""，與 Gateway 端 `reason := ""` 的
-	 * 無-detail fallback 對齊，不是猜測值。 */
+
 	public reason: string;
 	constructor(
 		message: string,
@@ -108,54 +75,22 @@ export interface RequestOptions extends RequestInit {
 	throwOnHttpError?: boolean;
 	throwOnEnvelopeError?: boolean;
 	onUnauthorized?: () => void | Promise<void>;
-	/** Suppress the AUTH_EXPIRED_EVENT emit on 401 (still throws UnauthorizedError). Used by background reads that must not sign the user out. */
+
 	suppressAuthExpired?: boolean;
-	/**
-	 * Server side only: the visitor's session cookie to forward on an authed GET/HEAD
-	 * (`sessionCookieHeader()` in lib/auth/session-cookie.server.ts). Ignored in the
-	 * browser (which sends the HttpOnly cookie itself) and on writes (D6).
-	 */
+
 	cookie?: string;
-	/**
-	 * Next.js Data Cache directives, applied server-side only (the browser path is
-	 * always no-store). Lets a cacheable public read opt into ISR / tag revalidation.
-	 */
+
 	next?: { revalidate?: number | false; tags?: string[] };
-	/** Per-request timeout (ms). Defaults to the per-flavor `env.apiTimeoutMs`. Always applied — a caller `signal` is composed with it, not replaced. */
+
 	timeoutMs?: number;
-	/**
-	 * Prerender-safe GET: network error / timeout / 5xx (after the idempotent retry)
-	 * and 404 resolve to a `{ code, data: null }` envelope instead of throwing, so a
-	 * transient upstream can never crash an SSG prerender. GET only — a mutation
-	 * is never softened. Other 4xx still throw (a real client error the caller owns).
-	 */
+
 	softFail?: boolean;
-	/**
-	 * Narrower sibling of `softFail` for reads that back a `use cache` entry:
-	 * ONLY a genuine 404 (the resource is absent) resolves to a `{ code, data: null }`
-	 * envelope — a legal, cacheable "not found". A 5xx / network error / unreadable
-	 * or unparseable body still THROWS so the cache layer keeps its prior stale entry
-	 * instead of committing an outage-time null as fresh. GET only; `softFail`
-	 * (soften-all) wins if both are set.
-	 */
+
 	softFailNotFound?: boolean;
-	/**
-	 * The end user this server-side call is made on behalf of (backend#2264).
-	 *
-	 * Server-side only, and only where the visitor is actually visible: middleware
-	 * and `/api/public/*` route handlers hold the request, a cached RSC render does
-	 * not. Passing it makes the gateway charge this call to that person's rate-limit
-	 * subject instead of to the shared SSR one; omitting it is not an error, it just
-	 * meters the call as SSR.
-	 *
-	 * NEVER derive it from a header the browser controls, and never let it reach an
-	 * `use cache` key — a per-visitor cache key would split the cache per
-	 * visitor, which is the fan-out this issue exists to remove.
-	 */
+
 	visitorIp?: string | null;
 }
 
-/** @deprecated `role` is ignored — active role comes from the stored UI state. */
 export interface AuthedRequestOptions extends RequestOptions {
 	role?: "buyer" | "seller";
 }
@@ -233,16 +168,6 @@ export function __resetApiFailureDedupForTest(): void {
 	recentApiFailures.clear();
 }
 
-/**
- * Breadcrumb for ANOMALOUS settled API calls — the request trail attached to
- * whatever error event fires later (breadcrumbs only ship inside events, so
- * this costs no quota). The SDK's default fetch breadcrumb already records
- * every request (url incl. query, method, status) — this one adds only what
- * that lacks: the envelope business code, on the two shapes the default trail
- * can't distinguish（HTTP 4xx/5xx、HTTP 200 但 code≠0 的業務失敗）。Only
- * path/status/code, never the body（scrub 底線）。Lazy import for the same
- * build/test reason as reportApiFailure.
- */
 function recordApiBreadcrumb(data: {
 	method: string;
 	endpoint: string;
@@ -608,7 +533,6 @@ export type ApiClient = typeof apiClient;
 
 export interface AuthedFetchOptions extends AuthedRequestOptions {}
 
-/** @deprecated Prefer `apiClient.authed.<method>`. Kept so repo modules compile. */
 export async function authedFetch<T = unknown>(
 	path: string,
 	opts: AuthedFetchOptions = {},

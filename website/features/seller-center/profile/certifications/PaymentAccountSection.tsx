@@ -48,21 +48,15 @@ function formatUpdated(account: PaymentAccount): string | null {
 	return formatTaipeiMonthDayTime(timestampDate(account.fetchTime)) || null;
 }
 
-/**
- * 「收款帳戶」區（D15）：平台審核核准（`platformApproved`）之前是灰色的提示；核准之後依 `GetMyPaymentAccount`
- * 顯示共用文案目錄的狀態徽章；說明句與按鈕只讀開通摘要的收款帳戶任務（`task`），不由帳戶狀態推導。開始開通
- * （託管頁面導頁、內嵌元件展開）。進入頁面時自動重讀一次收款帳戶（失敗不顯示）。
- * 不顯示金流商的待補條件細項：金流商自己的頁面或元件會列出要補什麼。
- */
 export function PaymentAccountSection({
 	platformApproved,
 	task,
 	summary,
 }: {
 	platformApproved: boolean;
-	/** 開通摘要的收款帳戶任務；還沒讀到是 undefined。 */
+
 	task: OnboardingTask | undefined;
-	/** 開通摘要（`useMyOnboarding`）的載入與錯誤狀態：讀失敗時不能判斷平台審核，顯示錯誤而不是「尚未開放」。 */
+
 	summary: {
 		loading: boolean;
 		error: Error | null;

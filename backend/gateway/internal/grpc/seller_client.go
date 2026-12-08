@@ -11,13 +11,11 @@ import (
 	"google.golang.org/grpc"
 )
 
-// SellerClient is the gRPC client for seller service
 type SellerClient struct {
 	conn   *grpc.ClientConn
 	client pb.SellerServiceClient
 }
 
-// NewSellerClient creates a new seller gRPC client
 func NewSellerClient() (*SellerClient, error) {
 	host := getEnvOrDefault("LEGACY_SELLER_GRPC_HOST", "127.0.0.1")
 	port := getEnvOrDefault("LEGACY_SELLER_GRPC_PORT", "9941")
@@ -36,7 +34,6 @@ func NewSellerClient() (*SellerClient, error) {
 	}, nil
 }
 
-// Close closes the gRPC connection
 func (c *SellerClient) Close() error {
 	if c.conn != nil {
 		return c.conn.Close()
@@ -44,7 +41,6 @@ func (c *SellerClient) Close() error {
 	return nil
 }
 
-// GetSellerByAccountID gets seller info by account ID.
 func (c *SellerClient) GetSellerByAccountID(ctx context.Context, accountID int64) (*pb.SellerResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -64,14 +60,12 @@ func (c *SellerClient) CurrentStoreID(ctx context.Context, accountID int64) (int
 	return resp.StoreId, nil
 }
 
-// GetSellerByStoreID resolves a store by its PK surrogate（② public namespace）。
 func (c *SellerClient) GetSellerByStoreID(ctx context.Context, storeID int64) (*pb.SellerResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return c.client.GetSeller(ctx, &pb.GetSellerRequest{StoreId: storeID})
 }
 
-// GetSellerBatch gets seller info for multiple store IDs.
 func (c *SellerClient) GetSellerBatch(ctx context.Context, storeIDs []int64) (*pb.SellerBatchResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -81,7 +75,6 @@ func (c *SellerClient) GetSellerBatch(ctx context.Context, storeIDs []int64) (*p
 	})
 }
 
-// BatchGetSellerMeta 讀店家此刻的可曝光與曾公開過的旗標（公開評價的父資源檢查、買家聊天對象檢查）。
 func (c *SellerClient) BatchGetSellerMeta(ctx context.Context, storeIDs []int64) (*pb.BatchGetSellerMetaResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

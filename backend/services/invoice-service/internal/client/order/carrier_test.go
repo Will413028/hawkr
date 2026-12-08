@@ -157,10 +157,6 @@ func TestResolveCarrier_ExplicitPreference_OwnershipOK(t *testing.T) {
 	}
 }
 
-// TestResolveCarrier_ExplicitPreference_OwnershipMismatch 是本檔最重要的一支（I-47）。
-//
-// 🔴 陰性斷言在最後兩行：歸屬錯誤時**不得**回一個「看起來解析成功的無載具結果」。
-// 那正是「fallback 成無載具」的形狀，而它會把 IDOR 靜默吞掉。
 func TestResolveCarrier_ExplicitPreference_OwnershipMismatch(t *testing.T) {
 	prefs := newPrefs(mobilePref(testPrefID, otherBuyerID))
 	prefs.plaintext[testPrefID] = "/T7R3U+P"
@@ -204,11 +200,6 @@ func TestResolveCarrier_ExplicitPreference_MissingIDFailsLoud(t *testing.T) {
 	}
 }
 
-// TestResolveCarrier_UseBuyerDefault 驗 §6.1.2(b) 的**兩步**鏈。
-//
-// ⚠️ 舊版（§5.4.3 散文與 CodeMeta Description 的殘留）寫的是四步，中間兩步是
-// 「拿買家手機／email 去開光貿 amego 載具」——那個設計已被 D6／D7／ADR-22 整體移除，
-// `InvoiceCarrierType` 也只有 4 值、沒有承載它的第 5 個值。本測試釘住現行的兩步。
 func TestResolveCarrier_UseBuyerDefault(t *testing.T) {
 	t.Run("① 有存活的預設 profile → 用它", func(t *testing.T) {
 		prefs := newPrefs(mobilePref(testPrefID, testBuyerID))
@@ -316,9 +307,6 @@ func (f *fakePrefRepo) GetByID(context.Context, int64, int64) (domain.BuyerPrefe
 	return domain.BuyerPreference{}, nil
 }
 
-// ListByBuyer 是 B08 列表用的；本檔測的是結帳缺省鏈，一律回空。
-// 🔴 不要把它改成回 defaultPref：那會讓「用 List 代替 GetDefault」看起來可行，
-// 而 List 帶 LIMIT，預設那一列排在 limit 之外時會靜默回「沒有預設」。
 func (f *fakePrefRepo) ListByBuyer(context.Context, int64, int32) ([]domain.BuyerPreference, error) {
 	return nil, nil
 }
@@ -336,12 +324,6 @@ func (f *fakePrefRepo) WithDecryptedCarrierValue(
 	return fn(codemeta.InvoiceCarrierTypeMobileBarcode.Value, f.plain)
 }
 
-// TestRepoPreferenceReader_NoDefaultIsNotAnError 釘住這一整個檔案裡最容易寫錯的一格。
-//
-// repository 的 `found == false` 是**正常分支**——多數買家沒設過預設常用發票資料，
-// 他們的發票就該開成無載具（§6.1.2(b) 的第 2 步）。把它翻成一般 error 的後果是：
-// **每一個沒設過預設的買家，他的 order.paid 都會進 DLQ**，而那是絕大多數買家。
-// 服務看起來「有在動」（設過預設的少數人開得出票），DLQ 卻在無聲堆積。
 func TestRepoPreferenceReader_NoDefaultIsNotAnError(t *testing.T) {
 	r := RepoPreferenceReader{Repo: &fakePrefRepo{defaultFound: false}}
 
@@ -361,7 +343,6 @@ func TestRepoPreferenceReader_NoDefaultIsNotAnError(t *testing.T) {
 	}
 }
 
-// TestRepoPreferenceReader_OpenCarrierValue 釘住明文出口的兩條路。
 func TestRepoPreferenceReader_OpenCarrierValue(t *testing.T) {
 	r := RepoPreferenceReader{Repo: &fakePrefRepo{plain: "/ABC+-9"}}
 
@@ -376,7 +357,6 @@ func TestRepoPreferenceReader_OpenCarrierValue(t *testing.T) {
 	}
 }
 
-// TestRepoPreferenceReader_NilRepoFailsLoud：接線漏掉時必須 fail-loud，不得回零值。
 func TestRepoPreferenceReader_NilRepoFailsLoud(t *testing.T) {
 	r := RepoPreferenceReader{}
 	if _, err := r.GetDefault(context.Background(), testBuyerID); !errors.Is(err, ErrPreferenceCapabilityUnavailable) {

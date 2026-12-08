@@ -1,46 +1,5 @@
 "use client";
 
-/**
- * S07｜賣家訂單詳情的發票區（58A §S07）。**不是新路由**——掛進既有的
- * `/seller-center/orders/[orderNo]`，插在右側 `<aside>` 的「付款」卡之後、售後卡之前。
- *
- * ── 兩件事必須並存且互不影響 ────────────────────────────────────────────
- * 發票卡處在紅色異常態時，左欄「出貨資訊」的按鈕**不得被 disable、不得加鎖 icon、
- * 不得灰化**。實作上的保證不是紀律而是結構：本元件是**純葉節點**，只吃 `orderNo`
- * 一個 prop、不回傳任何 state 給 `OrderDetailClient` ⇒「發票異常 disable 出貨鍵」
- * 在結構上就做不出來。改動本檔時不要新增 callback prop。
- *
- * ── 資料源：三支查詢，兩種權限 ──────────────────────────────────────────
- * 賣家側**沒有 order-scoped 的發票端點**（買家側有端點 8，賣家側逐條核對沒有），
- * 所以走兩段：
- *   段 1  端點 30 `?order_no=` → 拿 `documentId`、狀態、`invoiceMode`
- *   段 2  端點 31 `documents/{id}` → 明細（**沒有 `invoiceMode`**，只能從段 1 拿）
- * 兩段都是 `CapInvoiceManage`／停權 BLOCK ⇒ 查詢前就 gate。
- *
- * 🔴 獨立第三支：端點 62R `orders/{order_no}/external_issuances` 是
- * `CapInvoiceTaxRemedy`／**停權放行**，它的 `enabled` 只看 `orderNo`，**不得**掛在
- * 段 1／段 2 的成功狀態上——掛上去等於「停權賣家永遠看不到 ⑦」，而那正是端點 62
- * 被放行的目的。未停權時兩種寫法看起來一模一樣（§B-2.0 T05）。
- *
- * ── ⑦ 回報自行開立：唯讀 ＋ 動作並存（端點 62，2026-09-02 接上）───────────
- * `ReportExternalIssuance` 在 `internal/grpc/seller_write.go`；先前那句「寫入 RPC
- * 尚未實作、打了必 503」已經過期。62R 回來的每一列各有自己的閘門：
- *   `reportedAt !== ""`      → ⑦a 已回報的唯讀卡
- *   `canReportExternal`      → ⑦b 回報動作（**判準是這個布林，不是 status**）
- * 兩者不互斥地寫在一起：一張訂單可能同時有一筆已回報、一筆待回報。
- *
- * ⚠️ 「重新寄送通知」（端點 32）仍**不在本卡**：`nextResendAvailableAt` 後端恆為
- * 空字串，而空字串在前端語意是「可以重寄」⇒ 會變成一顆永遠可按、按了才知道被
- * 節流的鍵。重寄鍵在 S11（發票明細頁）——那裡拿得到端點 31 的完整欄位。
- *
- * 也沒有「重新開立／重新嘗試」（賣家端沒有 retries 端點，安全重試只在 ADM 側）、
- * 沒有「轉人工開票」捷徑（只能由 ADM 雙人解鎖打開）、沒有任何可修改金額的欄位。
- *
- * ⚠️ 異常態的「查看異常」連到 S08（`/seller-center/invoices/jobs/[jobId]`）。它是
- * `CapInvoiceManage`／停權 BLOCK ⇒ 停權時本卡整段不渲染，那條連結自然也不在——
- * 停權賣家的回報落點是本卡的 ⑦（端點 62R），不是 S08。
- */
-
 import * as React from "react";
 import Link from "@/components/shared/Link";
 import { useSellerIdentity } from "@/components/shared/useSellerIdentity";
@@ -232,12 +191,6 @@ export function SellerOrderInvoiceCard({ orderNo }: Props) {
 	);
 }
 
-/**
- * ⑦a 的唯讀部分：這筆已由賣家自行開立並回報完成。
- *
- * 62R 對停權賣家也放行 ⇒ 停權期間仍看得到自己回報過什麼；否則賣家自行開立之後
- * 在訂單頁看不到任何痕跡。回報**動作**是下面的 `ReportExternalIssuance`。
- */
 function ReportedIssuance({ job }: { job: InvoiceJobInfo }) {
 	return (
 		<section
@@ -265,17 +218,6 @@ function ReportedIssuance({ job }: { job: InvoiceJobInfo }) {
 	);
 }
 
-/**
- * ⑦b 回報動作（端點 62）。
- *
- * 🔴 `expectedVersion` 取自 **62R 剛回來的那一列**的 `version`，不是端點 30／31 的
- * 任何欄位——那兩支查的是 document，這裡的樂觀鎖鎖的是 operation，兩個版本號各自
- * 獨立。拿錯一個，賣家會在一個沒人動過的作業上收到 9343。
- *
- * 🔴 本元件**只依賴 62R**（`CapInvoiceTaxRemedy`／停權放行）。它是停權賣家唯一還
- * 走得通的回報路徑（S08 對停權 BLOCK），所以不得掛上任何 `!isSuspended` 或段 1／
- * 段 2 的成功條件。
- */
 function ReportExternalIssuance({
 	job,
 	orderNo,
@@ -325,11 +267,6 @@ function ReportExternalIssuance({
 	);
 }
 
-/**
- * 「查看文件」。條件是 `fileAvailable === true`——它與 PDF 端點會回的 `9312`
- * （載具未中獎）／`9313`（逾查詢期限）是同一個判定，先打一次探測只是多燒一次
- * 限流額度。
- */
 function ViewDocumentLink({
 	detail,
 	primary,

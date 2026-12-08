@@ -6,22 +6,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SellerProductCertificationApplicationItem 是賣家看到的一筆認證申請。
-//
-// 時間與原因欄位用 *string：19 §9.1 的回應範例明寫 "reasonCode": null，而空字串與 null
-// 在前端是兩件事（前者會被渲染成一個空白的原因欄）。
 type SellerProductCertificationApplicationItem struct {
 	ID                string  `json:"id" example:"843856384063471760"`
 	ProductID         string  `json:"productId" example:"843856384063471755"`
-	CertificationType string  `json:"certificationType" example:"3701"` // CertificationType value（3701–3706）
+	CertificationType string  `json:"certificationType" example:"3701"`
 	CertificateNo     string  `json:"certificateNo" example:"1-009-300022"`
-	Status            string  `json:"status" example:"APPROVED"`         // ProductCertificationStatus
-	GovVerifyState    string  `json:"govVerifyState" example:"VERIFIED"` // ProductCertificationGovVerifyState
+	Status            string  `json:"status" example:"APPROVED"`
+	GovVerifyState    string  `json:"govVerifyState" example:"VERIFIED"`
 	GovVerifiedAt     *string `json:"govVerifiedAt" example:"2026-08-26T04:12:07Z"`
 	SubmittedAt       *string `json:"submittedAt" example:"2026-08-26T04:12:05Z"`
 	ReviewedAt        *string `json:"reviewedAt"`
-	ReasonCode        *string `json:"reasonCode"`   // ProductCertificationRejectReason
-	PublicReason      *string `json:"publicReason"` // 可直接展示給賣家的駁回原因
+	ReasonCode        *string `json:"reasonCode"`
+	PublicReason      *string `json:"publicReason"`
 	Version           string  `json:"version" example:"1"`
 }
 
@@ -62,20 +58,14 @@ func toSellerCertificationApplications(apps []*pb.ProductCertificationApplicatio
 	return out
 }
 
-// SubmitProductCertificationRequest 是賣家送出單筆認證申請的請求體。
-//
-// ⚠️ certificationType / certificateNo 刻意**不掛值域 binding tag**：本 repo 的 binding
-// 失敗只有一條出口（400），而 19 §6.2.2 明令非法認證輸入不得回 4xx。這一支是賣家主動
-// 送出的單筆申請，值域由 product-service 的收斂點權威判定並以業務碼回覆。
 type SubmitProductCertificationRequest struct {
 	CertificationType string `json:"certificationType" binding:"required" example:"3701"`
 	CertificateNo     string `json:"certificateNo" binding:"required" example:"1-009-300022"`
 	IdempotencyKey    string `json:"idempotencyKey" binding:"required" example:"cert-2f0c1f2e"`
 }
 
-// WithdrawProductCertificationRequest 是賣家撤回一筆待審申請的請求體。
 type WithdrawProductCertificationRequest struct {
-	ExpectedVersion string `json:"expectedVersion" binding:"required" example:"2"` // 樂觀鎖，數字字串
+	ExpectedVersion string `json:"expectedVersion" binding:"required" example:"2"`
 	IdempotencyKey  string `json:"idempotencyKey" binding:"required" example:"cert-wd-2f0c1f2e"`
 }
 
@@ -104,7 +94,6 @@ func sellerProductIDParam(c *gin.Context) (string, bool) {
 	return productID, true
 }
 
-// ListSellerProductCertificationApplications 取得商品的認證申請列表
 // @Summary      取得商品認證申請列表
 // @Description  列出指定商品的認證申請與審核狀態。僅限商品擁有者存取（非本人商品一律 404，避免以商品 ID 枚舉他人資料）。分頁三欄 total/page/pageSize 皆為字串。
 // @Tags         商家商品 (Seller Product)
@@ -153,7 +142,6 @@ func (h *Holder) ListSellerProductCertificationApplications(c *gin.Context) {
 		resp.GetTotal(), resp.GetPage(), resp.GetPageSize())
 }
 
-// SubmitSellerProductCertification 送出商品認證申請
 // @Summary      送出商品認證申請
 // @Description  為指定商品送出一筆農業認證申請。同步快取命中「有效」且該類型允許自動核准時會直接核准，否則落審核中並排背景查驗。重送同一組 (類型, 編號) 為冪等 no-op；同類型已有待審且編號不同時回 3029。
 // @Tags         商家商品 (Seller Product)
@@ -205,7 +193,6 @@ func (h *Holder) SubmitSellerProductCertification(c *gin.Context) {
 	response.OK(c, toSellerCertificationApplication(resp.GetData()))
 }
 
-// WithdrawSellerProductCertification 撤回商品認證申請
 // @Summary      撤回商品認證申請
 // @Description  撤回一筆尚未裁決的認證申請。expectedVersion 不符或該筆已被裁決回 3026；狀態不允許撤回回 3027。
 // @Tags         商家商品 (Seller Product)

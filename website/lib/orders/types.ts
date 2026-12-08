@@ -1,11 +1,3 @@
-/**
- * Order wire types — match openapi `/app/orders` shapes.
- *
- * The gateway returns very loosely-typed envelopes here (`data: object`),
- * so the field set below mirrors the buyer Flutter app's `order_model.dart`
- * pragmatically. Numbers ship as strings; convert at render edge.
- */
-
 export type OrderStatus =
 	| "pending_payment"
 	| "paid"
@@ -39,7 +31,7 @@ export interface OrderShipping {
 	district?: string;
 	method?: string;
 	deliveredAt?: number | null;
-	/** 物流商出貨狀態（92 = 已建單 / tcatCalled = 已呼叫黑貓 等） */
+
 	shipmentStatus?: string;
 }
 
@@ -52,86 +44,64 @@ export interface OrderPayment {
 }
 
 export interface OrderReview {
-	/** 評分 1–5 */
 	rating: number;
-	/** 評論文字（可空） */
+
 	content?: string;
-	/** 評論附圖 URL */
+
 	imageUrls?: string[];
-	/** 評論時間（ISO 8601 UTC） */
+
 	createdAt?: string;
 }
 
 export interface Order {
 	orderNo: string;
-	/** 賣家營運鍵（store surrogate）。wire `storeId`。 */
+
 	storeId: string;
-	/**
-	 * 賣家店面 canonical 路徑短碼（`sellers.store_code`）。wire `storeCode`。
-	 *
-	 * `storeId` 是內部代理鍵，賣家頁 canonical 網址走 store_code；訂單的賣家
-	 * 連結一律用這個值。order-service 為了 sellerName/logo 本來就會呼叫
-	 * batchGetSellerMeta，值同源，聚合失敗時後端不送（→ undefined，不連結）。
-	 */
+
 	storeCode?: string;
 	sellerName?: string;
 	sellerLogo?: string;
-	/** Buyer-side identity — mirrors the seller App's `OrderSummary.buyerName/
-	 * buyerAvatar`. Surfaced in the seller orders table so sellers recognise
-	 * who ordered without expanding the row. */
+
 	buyerName?: string;
 	buyerAvatar?: string;
-	/** 買家營運鍵（buyer surrogate）。wire `buyerId`。 */
+
 	buyerId?: string;
 	status: OrderStatus;
 	totalActualAmount: string;
 	totalOriginalAmount?: string;
 	shippingFee?: string;
 	discount?: string;
-	/** Platform commission (NT$ string). Set by backend per B-166 對帳明細
-	 * endpoint; not present on every list payload. */
+
 	platformFee?: string;
-	/** What the seller actually receives after platform fee + shipping fee
-	 * deductions. Surfaced on the detail page's fee breakdown. */
+
 	sellerNetAmount?: string;
 	createdAt: number;
 	paidAt?: number | null;
-	/** 付款期限（unix ms；僅 status === "pending_payment" 時有值）。
-	 * 超過此時間訂單會被系統自動取消（cancelReason 9103 PAYMENT_TIMEOUT）。 */
+
 	paymentDeadline?: number | null;
-	/** 出貨/取消期限（unix ms）。後端 `processingDeadline`（App `autoCancelAt`）。
-	 * status 10/20(待出貨) 時顯示為「出貨期限」，其餘顯示為「取消期限」。 */
+
 	autoCancelAt?: number | null;
-	/** 已送達後自動完成時間（unix ms）。倒數結束後後端會將訂單轉為 completed。 */
+
 	autoCompleteAt?: number | null;
-	/** 自動完成倒數暫停時間（unix ms）。售後/爭議等流程會暫停倒數。 */
+
 	countdownPausedAt?: number | null;
-	/** 取消原因 code（買家/賣家/系統共用）。 */
+
 	cancelReason?: string;
-	/** 取消發起角色，例如 BUYER / SELLER / SYSTEM。 */
+
 	cancelByRole?: string;
-	/** 取消備註或系統補充說明。 */
+
 	cancelRemark?: string;
 	items: OrderItem[];
 	shipping?: OrderShipping;
 	payment?: OrderPayment;
-	/**
-	 * ⚠️ **後端沒有這一欄**（2026-09-02 實查：`gateway/internal/handler/order.go` 的
-	 * `OrderDetailResponse`／`OrderSummaryResponse` 逐欄都沒有 `canCancel`）。
-	 * 留著純粹是為了讓「有人又把它當閘門」這件事看得見——**不要拿它 gate 任何按鈕**，
-	 * 它恆為 `undefined` ⇒ 恆為 falsy ⇒ 那顆鍵永遠不渲染，而且不會有任何東西轉紅
-	 * （#3018 就是這樣來的：文案寫著「或選擇取消」，而取消鍵從來沒出現過）。
-	 * 買家能不能取消一律走 `canBuyerCancelOrder(order)`。
-	 *
-	 * @deprecated 後端未提供；改用 `canBuyerCancelOrder`。
-	 */
+
 	canCancel?: never;
 	canConfirm?: boolean;
 	canReview?: boolean;
 	canRefund?: boolean;
-	/** 任一商品已評論即 true（後端 isReviewed） */
+
 	isReviewed?: boolean;
-	/** 訂單評論快照（訂單層級單一，取最近一筆商品評論；未評論為 null）。後端 B-145。 */
+
 	review?: OrderReview | null;
 }
 
@@ -154,17 +124,11 @@ export interface CreateOrderItemInput {
 	priceValue?: number;
 }
 
-/**
- * Where the order/payment originates. PayUni uses this to pick between
- * the web browser redirect URL and the mobile-app deep-link URL on
- * return. Backend defaults to "MOBILE_APP" when absent for legacy app
- * builds, so any web surface MUST set this to "WEB_BROWSER".
- */
 export type PaymentClientType = "WEB_BROWSER" | "MOBILE_APP";
 
 export interface CreateOrderInput {
 	checkoutId: string;
-	/** Backend `CreateOrderRequest.StoreID`, wire `storeId` (required). */
+
 	storeId: string;
 	items: CreateOrderItemInput[];
 	totalActualAmount: number;

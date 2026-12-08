@@ -8,16 +8,14 @@ import {
 } from "./authority-text";
 
 interface TargetNoticeFieldsProps {
-	/** 欄位 id 的前綴；同一個對話框裡每個對象各自一個。 */
 	idPrefix: string;
-	/** 選項（記下告知只能選已告知或新的暫不告知）。 */
+
 	kinds: readonly AuthorityTargetNoticeKind[];
 	value: NoticeForm;
 	disabled: boolean;
 	onChange: (patch: Partial<NoticeForm>) => void;
 }
 
-/** 一個對象的告知（M6）：方式，加上這個方式要填的欄位（已告知：時間、方式；暫不告知：向機關確認的日期；由措施告知：限制說明）。 */
 export default function TargetNoticeFields({
 	idPrefix,
 	kinds,

@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "no-comments-allows-prose",
+      "stack": "go",
+      "file": "backend/internal/arch/comments.go",
+      "old": "\t\tif strings.HasPrefix(text, p) {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false",
+      "new": "\t\tif strings.HasPrefix(text, p) {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn true",
+      "test": "internal/arch ^TestFileCommentsFlagsProseAndAllowsDirectives$",
+      "why": "守門把一般註解當成允許的指令放行。"
+    },
+    {
+      "id": "no-comments-trusts-any-generated-line",
+      "stack": "go",
+      "file": "backend/internal/arch/comments.go",
+      "old": "\t\tif !strings.HasPrefix(line, \"//\") {\n\t\t\treturn false\n\t\t}",
+      "new": "\t\tif !strings.HasPrefix(line, \"//\") && !strings.HasPrefix(line, \"package\") {\n\t\t\treturn false\n\t\t}",
+      "test": "internal/arch ^TestFileCommentsFlagsProseAndAllowsDirectives$",
+      "why": "檔頭之後才出現的生成標頭被當成生成檔，手寫檔可以藉此躲過守門。"
+    },
+    {
+      "id": "no-comments-sql-trusts-any-dash-line",
+      "stack": "go",
+      "file": "backend/internal/arch/comments.go",
+      "old": "if !sqlcDirective.MatchString(s[start : i+end]) {",
+      "new": "if false && !sqlcDirective.MatchString(s[start : i+end]) {",
+      "test": "internal/arch ^TestSQLCommentsFlagsProseAndAllowsSqlcNames$",
+      "why": "SQL 的 -- 註解沒被抓到。"
+    },
+    {
+      "id": "no-comments-sql-skips-function-bodies",
+      "stack": "go",
+      "file": "backend/internal/arch/comments.go",
+      "old": "if err := scan(i+len(tag), i+len(tag)+end); err != nil {",
+      "new": "if err := scan(i, i); err != nil {",
+      "test": "internal/arch ^TestSQLCommentsFlagsProseAndAllowsSqlcNames$",
+      "why": "函式本體（dollar quote）裡的註解沒被抓到。"
+    }
+  ]
+}

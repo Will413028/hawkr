@@ -1,14 +1,3 @@
-/**
- * Orders HTTP repository.
- *
- * Endpoints (matching hawkr_buyer order_repository.dart):
- *   GET  /app/orders?status=&page=&page_size=
- *   GET  /app/orders/{order_no}
- *   POST /app/orders                            create
- *   POST /app/orders/{order_no}/cancellations
- *   POST /app/orders/{order_no}/refund          { orderItemId, reason }
- */
-
 import { authedFetch } from "../api/client";
 import type { RepoFetcher } from "../api/delegated";
 import {
@@ -44,24 +33,6 @@ interface ServerListShape {
 	meta?: Record<string, unknown>;
 }
 
-/**
- * Map backend `status` (numeric string from codemeta `OrderStatus`) to
- * the semantic name web call sites compare against (e.g. "preparing",
- * "shipping"). Without this every `order.status === "preparing"` check
- * silently fails because backend ships `"20"` not `"preparing"`.
- *
- * Statuses kept distinct (used to drive badge tone + filter chips):
- *   - "shipping_abnormal" — 配送異常 → urgent red, surfaces in 售後處理
- *   - "waiting_pickup"    — 待取貨 (7-11) → warning amber
- *   - "partially_refunded" / "refunded" — kept separate so 部分退款 reads
- *     differently from 已退款
- *
- * `tabForOrder()` in SellerOrdersPage maps each of these back into the
- * 配送中 / 已完成 tab buckets.
- *
- * String inputs already in semantic-name form pass through unchanged so
- * test fixtures / mock data don't need to migrate.
- */
 const STATUS_NAME_BY_VALUE: Record<string, string> = {
 	[CodeMetaOrderStatus.PENDING_PAYMENT]: "pending_payment",
 	[CodeMetaOrderStatus.PAID]: "paid",
@@ -82,18 +53,6 @@ function normalizeStatus(raw: unknown): string {
 	return STATUS_NAME_BY_VALUE[code] ?? code;
 }
 
-/**
- * Reverse of `STATUS_NAME_BY_VALUE` — map the frontend's semantic
- * status name back to the codemeta numeric code that the backend
- * expects on `GET /app/orders?status=`. Without this the buyer
- * sidebar's tabs (`pending_payment`, `preparing`, …) were being
- * sent verbatim, so the backend SQL `WHERE status = 'pending_payment'`
- * matched nothing and the sidebar showed 「沒有符合的訂單」for every
- * tab except 「全部」.
- *
- * Already-numeric values pass through (e.g. seller tabs that already
- * pass `"20"` for any reason still work).
- */
 const STATUS_VALUE_BY_NAME: Record<string, string> = Object.fromEntries(
 	Object.entries(STATUS_NAME_BY_VALUE).map(([code, name]) => [name, code]),
 );
@@ -776,39 +735,12 @@ export interface FetchOrdersParams {
 	page?: number;
 	pageSize?: number;
 	buyerId?: string;
-	/**
-	 * Order perspective. Omit (default) for the BUYER view — the account's own
-	 * purchases. Pass "seller" for the SELLER view — orders placed against this
-	 * account's store (i.e. the fulfilment queue). Backed by `/app/orders`'s
-	 * `view` query param (OpenAPI: 空值=買家, seller=賣家). Without it, the
-	 * seller order page wrongly shows the account's purchases.
-	 */
+
 	view?: "seller";
-	/** Forwarded from the TanStack queryFn so a status-tab flip aborts the
-	 *  in-flight request instead of leaking it. */
+
 	signal?: AbortSignal;
 }
 
-/**
- * 訂單資料層的介面（56 號 §4.5 L1053；設計書 L1053 漏列了這一支）。
- *
- * ⚠️ 代行的訂單端點**沒有 `view` query**（店家由路徑上的 storeId 定界），而代行綁的
- * 就是本檔的 `createOrderRepo`（見 `lib/seller-data/delegated-repos.ts` 的 `orders:`），
- * 它在 `fetchOrdersWith` 裡照樣會 `qs.set("view", view)`。
- *
- * 也就是說：**代行實作並沒有忽略 `view`**——一旦有呼叫端在代行下傳入它，請求會帶著
- * 一個不在 BFF 白名單（`page` / `page_size` / `status`，見
- * `app/(delegated)/adm/api/orders/[storeId]/route.ts`）內的 key 送出，被
- * `buildQuery` 判 `INVALID_QUERY` 回 400，一列都不轉送。
- *
- * 今天不會發生，是因為代行工作區掛載的頁面都到不了 `scope.repos.orders`
- * （代行訂單面走的是另一支 `features/delegated-operations/orders/repo.ts` 的
- * `createDelegatedOrderRepo`，那支才真的不送 `view`，且刻意不實作本介面）。
- * 這是「目前不可達」而不是「已經處理好」——`lib/hooks/useOrders.ts` 有三處把 `view`
- * 直送 `scope.repos.orders` 且沒有 mode 守門，任何一處被代行頁面接上就會現形。
- *
- * `normalizeOrder` 兩邊共用。
- */
 export interface OrderRepo {
 	fetchOrders(params?: FetchOrdersParams): Promise<OrderListResult>;
 	fetchOrder(orderNo: string, opts?: { view?: "seller" }): Promise<Order>;
@@ -818,7 +750,6 @@ export interface OrderRepo {
 }
 
 export interface OrderRepoOptions {
-	/** 資源根。賣家／買家 `/app/orders`；代行的 BFF 路徑另由代行工廠決定。 */
 	root?: string;
 }
 
@@ -835,7 +766,6 @@ export function createOrderRepo(
 	};
 }
 
-/** 買家與賣家兩條路徑共用的預設實例（同一支 `/app/orders`，由 JWT 定界）。 */
 export const orderRepo = createOrderRepo(authedFetch);
 
 async function fetchOrdersWith(
@@ -919,12 +849,9 @@ async function fetchOrdersWith(
 export const fetchOrders: OrderRepo["fetchOrders"] = (params) =>
 	orderRepo.fetchOrders(params);
 
-/** One raw `OrderStatus` bucket → its order count, plus the grand total. */
 export interface OrderStatusCountsResult {
-	/** codemeta `OrderStatus` numeric code (e.g. "50") → count. Backend omits
-	 *  zero-count buckets, so absent keys mean 0. */
 	countsByStatus: Record<string, number>;
-	/** Total orders across every status (i.e. the "全部" bucket). */
+
 	total: number;
 }
 
@@ -933,15 +860,6 @@ interface StatusCountsWire {
 	total?: string | number;
 }
 
-/**
- * Buyer-only per-status order rollup. `GET /app/orders/status_counts` returns
- * every non-zero `OrderStatus` bucket's count (numeric strings) plus the total
- * in a single JWT-scoped request. This replaces the old N parallel
- * `page_size=1` probes (one per status tab) that `useOrderStatusCounts` used to
- * fire — see Sentry N+1 DEV-3. The endpoint takes no query params at all: the
- * handler reads only `view` (to 400-reject the seller view) and derives the
- * buyer from the JWT session, so the request is sent bare.
- */
 export const fetchOrderStatusCounts: OrderRepo["fetchOrderStatusCounts"] = (
 	params,
 ) => orderRepo.fetchOrderStatusCounts(params);
@@ -965,13 +883,6 @@ async function fetchOrderStatusCountsWith(
 	return { countsByStatus, total: numberOrFallback(wire.total, 0) };
 }
 
-/**
- * Fetch a single order. Defaults to the BUYER view (the account's own
- * purchase). Pass `view: "seller"` for the seller-center detail page —
- * without it `/app/orders/{order_no}` is scoped to the buyer and the backend
- * returns 無權操作 when a seller opens an order placed against their store.
- * Mirrors the same `view` switch already used by `fetchOrders`.
- */
 export const fetchOrder: OrderRepo["fetchOrder"] = (orderNo, opts) =>
 	orderRepo.fetchOrder(orderNo, opts);
 
@@ -1004,18 +915,6 @@ export async function createOrder(
 	};
 }
 
-/**
- * 買家能不能取消這張訂單。
- *
- * 🔴 判準是 **`status === "pending_payment"`**，逐字對應 order-service 的
- * `OrderService.cancelOrder`：它只接受 `PENDING_PAYMENT`，其餘一律
- * `InvalidStatusException("僅待付款訂單可取消")`。
- *
- * ⚠️ **不要改回讀後端的 `canCancel`**：gateway 的訂單 DTO 沒有那一欄（實查
- * `handler/order.go`），讀它恆得 `undefined`。#3018 的實際症狀就是這個——
- * 訂單頁的文案寫著「或選擇取消」，而那顆鍵因為閘門恆為 falsy 從來沒有出現過，
- * 全程零錯誤、零測試轉紅。哪天後端真的補了那一欄，改這裡一個地方就好。
- */
 export function canBuyerCancelOrder(
 	order: Pick<Order, "status"> | null | undefined,
 ): boolean {
@@ -1035,11 +934,6 @@ export interface SellerCancelResult {
 	refundAmount: string;
 }
 
-/**
- * Seller cancels a paid-but-unshipped order (待出貨). Mirrors the seller APP's
- * `order_repository.cancelShipment()` → POST /app/orders/{order_no}/seller_cancellations.
- * Backend only accepts status 10(已付款)/20(待出貨) and auto-starts the refund.
- */
 export async function cancelSellerOrder(
 	orderNo: string,
 	args: { reason: SellerCancelReasonValue; remark?: string },
@@ -1057,11 +951,6 @@ export async function cancelSellerOrder(
 	};
 }
 
-/**
- * Buyer confirms receipt of a delivered order. Endpoint may not be deployed
- * yet on the backend — caller treats a 404 the same as success and refreshes
- * (status flips automatically when logistics says "delivered").
- */
 export async function confirmOrderReceipt(orderNo: string): Promise<boolean> {
 	const env = await authedFetch<{ success?: boolean }>(
 		`/app/orders/${encodeURIComponent(orderNo)}/confirm_receipt`,

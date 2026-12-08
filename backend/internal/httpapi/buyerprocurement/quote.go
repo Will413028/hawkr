@@ -32,7 +32,6 @@ func sellerResponseVersion(path, raw string) (int32, error) {
 	return int32(v), nil
 }
 
-// ListSellerResponses 列出一次發布收到的賣家回價（每位賣家的目前版本）；店家卡片在這裡組（沒公開過的店沒有卡片，回價照列、不設 store）。
 func (h *App) ListSellerResponses(ctx context.Context, req *connect.Request[pb.ListSellerResponsesRequest]) (*connect.Response[pb.ListSellerResponsesResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -72,7 +71,6 @@ func (h *App) ListSellerResponses(ctx context.Context, req *connect.Request[pb.L
 	return connect.NewResponse(out), nil
 }
 
-// PutShortlistEntry 把回價的一個版本放進入圍清單；同一則回價已在清單時換成這個版本。
 func (h *App) PutShortlistEntry(ctx context.Context, req *connect.Request[pb.PutShortlistEntryRequest]) (*connect.Response[pb.PutShortlistEntryResponse], error) {
 	buyerID, requestID, responseID, version, err := h.shortlistArgs(ctx, req.Msg.GetRequestId(), req.Msg.GetSellerResponseId(), req.Msg.GetSellerResponseVersion())
 	if err != nil {
@@ -87,7 +85,6 @@ func (h *App) PutShortlistEntry(ctx context.Context, req *connect.Request[pb.Put
 	}), nil
 }
 
-// DeleteShortlistEntry 把回價從入圍清單移除；冪等，不在清單時回目前的狀態（present 為 false）。
 func (h *App) DeleteShortlistEntry(ctx context.Context, req *connect.Request[pb.DeleteShortlistEntryRequest]) (*connect.Response[pb.DeleteShortlistEntryResponse], error) {
 	buyerID, requestID, responseID, version, err := h.shortlistArgs(ctx, req.Msg.GetRequestId(), req.Msg.GetSellerResponseId(), req.Msg.GetSellerResponseVersion())
 	if err != nil {
@@ -116,7 +113,6 @@ func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVer
 	return
 }
 
-// AcceptSellerQuote 接受回價的指定版本並凍結成交價，同時排入建立待付款訂單的工作；建單本身不在這個請求裡，所以回應的訂單狀態是 CREATING_ORDER、沒有 order_no。
 func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.AcceptSellerQuoteRequest]) (*connect.Response[pb.AcceptSellerQuoteResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {

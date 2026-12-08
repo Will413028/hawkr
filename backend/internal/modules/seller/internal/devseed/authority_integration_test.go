@@ -20,9 +20,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// 來函的對象位置是連續的（DB 的 prev_position 外鍵保證）；種子只能整份刪：一份來函同時指名種子帳號（位置 0）與非種子帳號（位置 1），
-// 清除之後整份來函都消失（對象、被取代的告知、延長歷史、登記時已清理的快照），不會留下缺號；沒有碰到種子的來函原封不動。
-// mutation：把 clearChildrenSQL 的對象刪除改回只刪種子帳號的對象 → 位置 1 的對象留下、位置 0 缺號，或自我參照外鍵擋下刪除，斷言失敗。
 func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -87,11 +84,6 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 	}
 }
 
-// 混合的來函（也有非種子的對象、措施或認定）種子不清：Check 拒絕並列出來函 id，一筆都不刪；純種子的來函不被列出（由 clearChildrenSQL 連同依附資料刪除）。
-// 非種子帳號合法地導出措施與認定（來函指名它）：沒有這個檢查，清除會刪掉非種子的對象並撞上 measures／finding_authority_orders 的外鍵。
-// 「非種子」以店家為單位（與 clearChildrenSQL 一致）：指名種子帳號較早關閉的 stint 的對象也是非種子。
-// mutation：把 mixedOrdersSQL 的 derived 與 findings 兩個 EXISTS 改成 false → 對應的來函不在拒絕訊息裡，斷言失敗；
-// 把 targets 的 EXISTS 改成 false → 只有不碰種子的對象的來函不在訊息裡，斷言失敗；targets 改回「帳號與店家都不是種子」→ 指名舊 stint 的來函不在訊息裡。
 func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

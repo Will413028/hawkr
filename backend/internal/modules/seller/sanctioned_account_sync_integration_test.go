@@ -14,9 +14,6 @@ func (f *fixture) bankFingerprintRowsAfter(t *testing.T, storeID int64, at time.
 	return f.count(t, "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1 AND field = 'BANK_FINGERPRINT' AND created_at > $2", storeID, at)
 }
 
-// 受處分的帳號，收款帳戶的同步仍照常寫入新的 fingerprint：處分建立之前同步的 fingerprint 一組列，處分生效之後 provider 才回報的新 fingerprint
-// 在處分建立時間之後多出新列，原有的列不變。同步路徑不看措施、店家狀態或店家期間。
-// mutation：同步或 Apply 在帳號有生效措施時跳過 RecordBankFingerprints → 處分之後的列數為 0，失敗。
 func TestSuspendedAccountStillRecordsANewFingerprintOnSync(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -39,8 +36,6 @@ func TestSuspendedAccountStillRecordsANewFingerprintOnSync(t *testing.T) {
 	}
 }
 
-// 終止合作已生效（店已因終止關閉）的帳號，收款帳戶仍存在、同步仍寫入新的 fingerprint。
-// mutation：同步在店已關閉時跳過、或 Apply 看店家狀態 → 處分之後的列數為 0，失敗。
 func TestTerminatedAccountStillRecordsANewFingerprintOnSync(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

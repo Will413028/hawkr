@@ -22,13 +22,6 @@ function connectionInfo(): NetworkInformationLike | undefined {
 	);
 }
 
-/**
- * Only the editorial landing is a Server Component data surface. Keyword
- * products own their freshness in Query; refreshing this RSC tree
- * cannot update them. Keep the bridge mounted but disabled during keywords so
- * returning to the landing retains its previous activation timestamp.
- * React Activity also retains these refs while tearing hidden effects down.
- */
 export default function SearchFreshnessBridge({
 	scope,
 	staleMs,

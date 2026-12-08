@@ -1,41 +1,5 @@
 "use client";
 
-/**
- * S11｜賣家發票詳情（58A §S11，document-scoped，本設計新增）。
- * 端點 31 `GET /app/seller/invoices/documents/{document_id}` 是本頁唯一的資料源。
- *
- * ── 為什麼需要這一頁 ────────────────────────────────────────────────────
- * 舊版逐字寫「Phase 1 不做 S06 列內詳情 Drawer，『更多』一律導向訂單詳情」⇒ 賣家的
- * 發票詳情只存在於 S07（訂單詳情內的卡）。但**方向二（平台開給賣家的服務費發票）
- * 沒有訂單** ⇒ 那條路走不通，必須有獨立的 document-scoped 詳情頁。S12 的進項分頁
- * 每一列也只能導到這裡。
- *
- * ── 銷項／進項是同一頁的兩種語意 ────────────────────────────────────────
- * **銷項**（我開給買家的）可以作廢／折讓／重寄；**進項**（平台開給我的）唯讀，
- * 只能查看與下載。進項不得顯示任何作廢／折讓按鈕——那張票不是我開的，我沒有權限
- * 也沒有法律地位去作廢它。
- *
- * **重寄已於 2026-09-01 接上**（端點 32 `ResendInvoiceNotification`，
- * `internal/grpc/notification_resend.go`）；作廢與折讓仍不渲染——把 gateway
- * `invoice_seller.go` 呼叫的 24 支 RPC 逐一列出來對過，**賣家面沒有作廢／折讓的端點**，
- * 那兩個動作是 ADM 的權限。
- *
- * ⚠️ 原註解把重寄也算進「還沒有」，是憑記憶猜 RPC 名查出來的錯誤結論。判準改成
- * 從呼叫端反推，命令寫在 `lib/invoices/seller-repo.ts` 檔頭。
- *
- * 銷項／進項的分流用「入口帶進來的 `?kind=received`」——**端點 31 的回應沒有
- * `issuerType`／`recipientType` 兩欄**（gateway `SellerInvoiceDocumentDetail` 逐欄
- * 查過）⇒ 不自行從別的欄位推導出一個會靜默過期的判斷。已回報衝突。
- *
- * ── PDF ────────────────────────────────────────────────────────────────
- * `fileAvailable === true` 時才給連結；`false` 顯示後端給的 `fileUnavailableReason`
- * （9312 載具未中獎／9313 逾查詢期限）。**不先打一次探測**——那與 `fileAvailable`
- * 是同一個判定，只是多燒一次限流額度。
- * ⚠️ 目前 `GetInvoiceDocumentFile` 在 invoice-service 沒有實作、`pdf_object_key`
- * 也沒有任何寫入路徑 ⇒ 實務上 `fileAvailable` 恆為 false，這條連結不會出現。
- * 邏輯照契約寫，後端補上時不必再動版面。
- */
-
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import Link from "@/components/shared/Link";
@@ -75,14 +39,7 @@ export function SellerInvoiceDetailPage({
 	const { isSuspended } = useSellerIdentity();
 	const { detail, loading, error, refresh } =
 		useSellerInvoiceDocument(documentId);
-	/**
-	 * 入口帶進來的語意提示（S12 的進項列連結帶 `?kind=received`）。
-	 *
-	 * 🔴 端點 31 的回應**沒有** `issuerType`／`recipientType`（gateway
-	 * `SellerInvoiceDocumentDetail` 逐欄查過）⇒ 本頁不從別的欄位自行推導方向。
-	 * 推導出來的東西會在後端補上真欄位時靜默過期，而錯的那一面（把進項標成銷項）
-	 * 會讓賣家以為自己可以作廢平台開給他的發票。沒有提示時一律當銷項（S06 的入口）。
-	 */
+
 	const received = searchParams?.get("kind") === "received";
 	const backHref = received ? RECEIVED_HREF : DOCUMENTS_HREF;
 
@@ -292,10 +249,6 @@ function DocumentBody({
 	);
 }
 
-/**
- * PDF 連結。條件是 `fileAvailable === true` —— 它與 PDF 子路由會回的 `9312`／`9313`
- * 是同一個判定，先打一次探測只是多燒一次限流額度。
- */
 function FileRow({
 	detail,
 	documentId,
@@ -330,14 +283,6 @@ function FileRow({
 
 export default SellerInvoiceDetailPage;
 
-/**
- * 重寄發票通知（端點 32）。
- *
- * 🔴 **節流走的是 `9352` 例外，不是 `resent: false`**（2026-09-01 dev 實測）。
- * 這裡曾經只認 `resent` 布林，於是「剛剛才寄過」整個掉進 `catch` 顯示成「寄送
- * 失敗」——賣家會以為系統壞了，然後去催一封其實已經寄出的信。兩條都留著：
- * 布林分支是防後端哪天改回 200＋false 的安全網，`9352` 分支才是現在走的那條。
- */
 function ResendNotice({ documentId }: { documentId: string }) {
 	const [state, setState] = React.useState<
 		| { kind: "idle" }

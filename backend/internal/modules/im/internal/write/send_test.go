@@ -170,8 +170,6 @@ func wantKind(t *testing.T, err error, kind apperr.Kind, reason model.Reason) {
 	}
 }
 
-// G3 封鎖的表格：寄件人 × 封鎖方向 × 進行中的訂單。無封鎖時放行而且不碰 Orders；有封鎖且無進行中時 CHAT_BLOCKED；
-// 有封鎖且有進行中時放行；查詢失敗時 Unavailable，不放行。
 func TestBlockGuardTable(t *testing.T) {
 	type block struct {
 		name          string
@@ -228,7 +226,6 @@ func TestBlockLookupErrorsAreUnavailableNotAllowed(t *testing.T) {
 	}
 }
 
-// G1 停權：只擋寄件人是店家；有進行中的訂單或售後時放行；查詢失敗 Unavailable。買家寄給停權的店家不受影響。
 func TestSuspensionGuard(t *testing.T) {
 	suspend := func(f *fixture) {
 		f.stores.store.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{})
@@ -276,7 +273,6 @@ func TestSuspensionGuard(t *testing.T) {
 	})
 }
 
-// G2 停業：只有 CLOSED 算停業（雙向都擋）；等待刪除雙向都放行。
 func TestClosedGuard(t *testing.T) {
 	status := func(s seller.Status) func(*fixture) {
 		return func(f *fixture) {
@@ -316,7 +312,6 @@ func TestClosedGuard(t *testing.T) {
 	})
 }
 
-// 店家寄首則訊息放行。
 func TestStoreMayStartAConversation(t *testing.T) {
 	f := newFixture()
 	if err := f.check(model.PartyStore, nil); err != nil {
@@ -407,7 +402,6 @@ func TestInputValidation(t *testing.T) {
 	}
 }
 
-// RequestID 必填而且必須是 UUIDv4：零值、其他版本、其他 variant 都回 InvalidInput 指向 RequestID。
 func TestCheckInputRequestID(t *testing.T) {
 	v7 := uuid.NewV7()
 	badVariant := uuid.NewV4()

@@ -714,7 +714,6 @@ describe("請求進度的顯示優先序", () => {
 	});
 });
 
-/** proto 列舉的全部有效值（數字、不含 UNSPECIFIED = 0）。新增列舉值而目錄沒有文字時，下面的完整性測試會紅。 */
 function validValues(e: Record<string, string | number>): number[] {
 	return Object.values(e).filter(
 		(v): v is number => typeof v === "number" && v !== 0,

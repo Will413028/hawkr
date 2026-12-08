@@ -23,13 +23,6 @@ const deferWindow = 15 * time.Minute
 
 const handlerLease = 180 * time.Second
 
-// RefundFinalizedConsumer 是 C2：`order.refund.finalized` → 判定作廢／折讓（§6.3.2.3）。
-//
-// 兩件事必須同時成立，缺一都會讓一筆退款永遠不產生折讓單而且沒有任何錯誤：
-//   - 冪等鍵是 `REFUND:{refund_ref}` 而**不是** event_id（aftersales 的 RefundSyncWorker
-//     每小時重發、每次換新 UUID ⇒ 用 event_id 等於每小時開一張新折讓單）
-//   - 查不到 document 時 inbox 列照寫、status 落 DEFERRED、**ACK**（不丟棄、不 NACK）：
-//     跨 queue 無順序保證，退款先於付款抵達是正常情況不是異常
 type RefundFinalizedConsumer struct {
 	inbox   domain.InboxRepository
 	docs    domain.DocumentRepository
@@ -38,7 +31,6 @@ type RefundFinalizedConsumer struct {
 	log     *zap.Logger
 }
 
-// NewRefundFinalizedConsumer 組出 handler 的依賴。
 func NewRefundFinalizedConsumer(
 	inbox domain.InboxRepository,
 	docs domain.DocumentRepository,
@@ -52,7 +44,6 @@ func NewRefundFinalizedConsumer(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (c *RefundFinalizedConsumer) WithClock(now func() time.Time) *RefundFinalizedConsumer {
 	if now != nil {
 		c.now = now
@@ -60,13 +51,6 @@ func (c *RefundFinalizedConsumer) WithClock(now func() time.Time) *RefundFinaliz
 	return c
 }
 
-// Handle 是 pkgmq.HandlerFunc。順序逐字照 §6.3.5.4：
-//
-//  1. 先查該 order_no 的 document，**用查詢結果決定 status 再寫 inbox**（不是先寫
-//     RECEIVED 再更新——handler 在寫入當下已經知道前置條件到了沒有，兩段寫入只會多
-//     一次 round-trip 與一個中間態）
-//  2. Insert → rowsAffected == 0 ⇒ 已處理過，return nil（不是 error）
-//  3. DEFERRED ⇒ 就此結束；RECEIVED ⇒ 套用調整
 func (c *RefundFinalizedConsumer) Handle(ctx context.Context, routingKey string, body []byte) error {
 	var p orderRefundFinalizedPayload
 	if err := json.Unmarshal(body, &p); err != nil {
@@ -196,15 +180,6 @@ func isNotFound(err error) bool {
 	return errors.As(err, &de) && int32(de.Code) == bizcode.InvoiceDocumentNotFound
 }
 
-// ReprocessFromInbox 是 INV.dl 對退款事件的重跑入口（#3073）。
-//
-// 🔴 呼叫端只會餵 RECEIVED／FAILED 的列（FetchDueActionableByType 排除了 DEFERRED）：
-// DEFERRED 的歸宿是反向認領，兜底掃描碰它就會在失敗時翻成 FAILED ⇒ 反向認領的述詞
-// 永久不成立，而且完全無聲。這個約束靠 SQL 保證，不靠這裡的判斷。
-//
-// 🔴 **不碰 invoice_inbox_events 的狀態**：標記全部交給 pkg/outbox.Worker（Process 回 nil
-// 之後才 MarkDone）。在這裡順手標一次，Worker 的 MarkDone 就會打在一列已經離開候選集合
-// 的資料上——rows=0 靜默、attempt 計數與退避全部失準。同 OrderPaidConsumer.ReprocessFromInbox。
 func (c *RefundFinalizedConsumer) ReprocessFromInbox(ctx context.Context, ev domain.InboxEvent) error {
 	in, err := refundFromInbox(ev)
 	if err != nil {

@@ -6,7 +6,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 )
 
-// 舊契約對外仍是小寫；模組的儲存值是 UPPER_SNAKE。轉換只收小寫，來回相等。
 func TestWireCodesStayLowercaseOnTheLegacyContract(t *testing.T) {
 	for want, got := range map[string]string{
 		"active":          toWire(delegation.DelegationActive),

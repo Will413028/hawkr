@@ -45,8 +45,6 @@ func (f *fixture) appeal(t *testing.T, accountID int64, m Measure, reason string
 	return got
 }
 
-// 佐證必須是機敏上傳（Will 2026-10-04，8g）：公開的圖片在寫入的 transaction 內就被拒絕（invalid_argument，欄位是
-// 那一張 EvidenceTokens[i]），通報與申覆都整筆回滾、不寫入，公開資產仍是暫存。
 func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -81,8 +79,6 @@ func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	f.wantAsset(t, secureAsset, "ACTIVE")
 }
 
-// 佐證的讀取：先寫讀取紀錄（誰、哪一張、實際送出的 asset ID），commit 之後才讀 media；通報以通報 ID、申覆以請求 ID 定址，位置
-// 沒有佐證、紀錄不存在、種類與 ID 對不上都是 NotFound，而且不留紀錄、不問 media；紀錄寫不進去就不讀；media 失敗時紀錄仍在。
 func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -149,8 +145,6 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	}
 }
 
-// media 讀不到佐證的結果（與 KYC 證件相同）：我們有這份檔而 media 說沒有（資料不一致，ErrFileMissing）、不是機敏資產
-// （media.ErrNotSecure 原樣）。都先寫了讀取紀錄。
 func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -185,8 +179,6 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	}
 }
 
-// 措施的版本（Will 2026-10-11）：建立時寫第 1 版；每次實際改了賣家看得到的內容（理由、結束時間）就在同一個 transaction 寫下一版，
-// 記完整的內容、誰、何時；沒有改變、版本衝突、被拒絕的修改都不產生版本。version 與 current_revision 各加一。
 func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -262,7 +254,6 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 }
 
-// 申覆的版本必須是措施真的有的那一版（外鍵）；申覆提出時複製當下的 current_revision，之後 admin 再改也不變。
 func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -297,8 +288,6 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	}
 }
 
-// 內部註記（Will 2026-10-11）：建立措施時第一則必填；之後只新增，不能改也不能刪，舊到新；寫註記不動措施的 version 與
-// current_revision，賣家與後台依舊 etag 的寫入不受影響；已撤銷的措施也可以寫，不存在的措施 NotFound。
 func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -374,7 +363,6 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	}
 }
 
-// 讀取紀錄必須屬於一筆通報或一筆請求，並指向存在的佐證。
 func TestEvidenceAccessesRequireAnOwnerAndExistingEvidence(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -390,8 +378,6 @@ func TestEvidenceAccessesRequireAnOwnerAndExistingEvidence(t *testing.T) {
 	}
 }
 
-// 通報的對象只能是曾經公開過的店：從沒公開過的店與不存在的店同一個 NotFound（不能探測店家 ID），什麼都不寫；曾經公開
-// 過、之後關閉的店照樣可以通報。
 func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -417,7 +403,6 @@ func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
 	}
 }
 
-// 建立措施與寫註記的回應取資料庫存下的值：時鐘有奈秒時，timestamptz 只存到微秒，回應若用時鐘的值，之後的讀取就會不一樣。
 func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

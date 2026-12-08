@@ -1,18 +1,6 @@
 import type * as React from "react";
 import SellerSidebarIcon from "@/components/shared/SellerSidebarIcon";
 
-/**
- * 賣家中心側欄的**選單資料**（不含渲染）。
- *
- * 抽成獨立模組的唯一理由：ADM 代行工作區沿用同一份選單，只在渲染時套一份禁區
- * 排除清單（56 號 §6.1.14／定案第 3 條）。資料只有一份，賣家中心新增模組時代行
- * 側欄自動跟上；複製一份就會漂移，而漂移的症狀是「代行看得到的模組與賣家實際
- * 擁有的模組不一樣」，沒有任何東西會報錯。
- *
- * 渲染（NavLink、longest-match active 判定、badge）仍留在各自的 shell：兩邊的
- * 連結目標與可操作性本來就不同。
- */
-
 export type NavBadgeKey =
 	| "orders"
 	| "inventory"

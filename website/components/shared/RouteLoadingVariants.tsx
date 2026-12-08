@@ -11,7 +11,6 @@ function Line({ wide = false }: { wide?: boolean }) {
 	);
 }
 
-/** Uses HomeCompactMarketStage's distinct post and three-product layouts. */
 export function HomeSkeleton({ shelf }: { shelf?: ReactNode }) {
 	return (
 		<div
@@ -96,7 +95,6 @@ export function DefaultSkeleton({ cards }: { cards: ReactNode }) {
 	);
 }
 
-/** Welcome-panel geometry; verification and role forms have their own content. */
 export function AuthSkeleton() {
 	return (
 		<div
@@ -190,7 +188,6 @@ export function SearchSkeleton({ cards }: { cards: ReactNode }) {
 	);
 }
 
-/** The header reflows to avatar/actions, then a full-width title on phones. */
 export function SellerStorefrontSkeleton({ cards }: { cards: ReactNode }) {
 	return (
 		<div

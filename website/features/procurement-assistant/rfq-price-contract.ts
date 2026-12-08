@@ -1,16 +1,14 @@
 import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ProcurementFailure } from "./errors";
 
-/** 買家預期的單價範圍，金額是新台幣元的整數，以十進位字串承載。 */
 export interface RfqBuyerRequestedRange {
 	lowerBoundAmount: string;
 	upperBoundAmount: string;
-	/** 單價的計價基準：每 basisQuantity 個 basisUnit，由伺服器依需求的單位填。 */
+
 	basisQuantity: string;
 	basisUnit: string;
 }
 
-/** 伺服器依單價範圍與需求數量算出的詢價總額區間；client 不自己乘，計價基準因單位而異。 */
 export interface RfqQuoteTotalRange {
 	lowerBoundAmount: string;
 	upperBoundAmount: string;
@@ -18,10 +16,9 @@ export interface RfqQuoteTotalRange {
 	quantityUnit: string;
 }
 
-/** 純計算的價格試算：不寫入任何資料，所以沒有識別碼可以引用。 */
 export interface RfqPricePreview {
 	buyerRequestedRange: RfqBuyerRequestedRange;
-	/** 需求沒有填數量時是 null；不回 0，也不把單價當總額。 */
+
 	quoteTotalRange: RfqQuoteTotalRange | null;
 }
 
@@ -57,7 +54,6 @@ export interface RfqPricePreviewCommand {
 	};
 }
 
-/** 給供應商的補充說明字數上限（客戶端先擋；契約上限是 500 字）。 */
 export const BUYER_NOTE_MAX_LENGTH = 200;
 
 export type RfqCommandFailure = ProcurementFailure;
@@ -87,7 +83,6 @@ export function validateBuyerDesiredRange(
 	return null;
 }
 
-/** 伺服器是否給了完整的計價基準；缺了就只能檢視，不能往下發布。 */
 export function hasPriceBasis(preview: RfqPricePreview): boolean {
 	const { basisQuantity, basisUnit } = preview.buyerRequestedRange;
 	return basisQuantity !== "" && basisUnit !== "";

@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// #2198：上游不可達時原本回 {"code":502,"msg":"..."}，欄名不合契約，且是字串串接組出來的
-// ——err 裡有雙引號就會產出壞掉的 JSON。這裡同時釘住欄名與可解析性。
 func TestWriteUpstreamFailureEnvelope_ShapeAndEscaping(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/app/whatever", nil)
@@ -31,13 +29,6 @@ func TestWriteUpstreamFailureEnvelope_ShapeAndEscaping(t *testing.T) {
 	}
 }
 
-// 上游錯誤的**內容**不得出現在回應 body。
-//
-// 這條是 424 那個改動直接帶出來的：502 時代 Cloudflare 會把整個 body 換掉，所以
-// `"service unavailable: " + err.Error()` 從來沒有真的送到使用者面前；改成 4xx 之後
-// envelope 是真的送達的，而 seller App 的 AppException 直接把 `message` 當文案顯示
-// （`lib/core/exceptions/app_exception.dart:26-44`）⇒ 使用者會在畫面上看到
-// `dial tcp 10.x.x.x:9936: connect: connection refused`，內部拓撲就這樣外洩。
 func TestWriteUpstreamFailureEnvelope_DoesNotLeakUpstreamError(t *testing.T) {
 	for _, status := range []UpstreamFailureStatus{FailClientFacing} {
 		w := httptest.NewRecorder()
@@ -64,8 +55,6 @@ func TestWriteUpstreamFailureEnvelope_DoesNotLeakUpstreamError(t *testing.T) {
 	}
 }
 
-// 消費者是我們自己的前端 → 424：Cloudflare 會把 5xx 的 body 整個換成 text/plain 錯誤頁，
-// 前端的 response.json() 直接拋錯，envelope 永遠送不到（同 9280 的形狀，b723abc4c）。
 func TestUpstreamFailureStatus_ByConsumerClass(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -94,8 +83,6 @@ func TestUpstreamFailureStatus_ByConsumerClass(t *testing.T) {
 	}
 }
 
-// FailClientFacing 必須落在 4xx——這是「Cloudflare 不換 body」的硬前提，不是風格偏好。
-// 對齊 response.TestBizHTTPStatus_NoServerErrorStatuses 的同一條規則。
 func TestFailClientFacing_IsClientErrorStatus(t *testing.T) {
 	if FailClientFacing < 400 || FailClientFacing > 499 {
 		t.Fatalf("FailClientFacing = %d，必須是 4xx：origin 回 5xx 時 Cloudflare 會把 body "+
@@ -103,9 +90,6 @@ func TestFailClientFacing_IsClientErrorStatus(t *testing.T) {
 	}
 }
 
-// #2227：502/424 都是錯誤回應，必須帶 traceId（response.Err 系列一律帶；proxy 這條路徑原本
-// 漏了，讓上游不可達的請求在 Loki 上串不起來）。TracingMiddleware 把 traceId 寫在**回應**
-// header，所以這裡首選 w.Header()；tracer 未啟用時退回請求 header。
 func TestWriteUpstreamFailureEnvelope_TraceID(t *testing.T) {
 	t.Run("from response header (TracingMiddleware)", func(t *testing.T) {
 		w := httptest.NewRecorder()

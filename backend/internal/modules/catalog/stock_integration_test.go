@@ -108,7 +108,6 @@ func wantConstraint(t *testing.T, err error, name string) {
 	}
 }
 
-// 同一個冪等鍵併發重送只扣一次。
 func TestConcurrentSameKeyDeductsOnce(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -162,7 +161,6 @@ func TestReplaySameKeyIsNoOpAndDifferentContentIsRejected(t *testing.T) {
 	}
 }
 
-// 庫存不足：整次不生效（含前面已扣的 SKU 與操作列），庫存不為負；補貨後同一個鍵可以重試。
 func TestInsufficientStockRollsBackTheWholeOperation(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -185,7 +183,6 @@ func TestInsufficientStockRollsBackTheWholeOperation(t *testing.T) {
 	}
 }
 
-// 不同的鍵搶有限的庫存：剛好賣完，不超賣。
 func TestConcurrentDifferentKeysNeverOversell(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -216,7 +213,6 @@ func TestConcurrentDifferentKeysNeverOversell(t *testing.T) {
 	}
 }
 
-// 兩個多品項扣減以相反順序列出同兩個 SKU：依 ID 排序鎖定，不死結。
 func TestMultiItemDeductsInOppositeOrderDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -268,7 +264,6 @@ func TestDeductRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-// 在呼叫方的 transaction 內扣減：呼叫方回滾時庫存與帳本一起回滾。
 func TestDeductJoinsTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -304,7 +299,6 @@ func TestDeletedSkuCannotBeDeductedButCanBeRestored(t *testing.T) {
 	}
 }
 
-// 歸還依原扣減，累計不超過原扣減量。
 func TestRestoreFollowsTheOriginalDeduction(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -341,7 +335,6 @@ func TestRestoreFollowsTheOriginalDeduction(t *testing.T) {
 	}
 }
 
-// 同一次扣減的併發歸還（不同鍵）：總量不超過原扣減。
 func TestConcurrentRestoresNeverExceedTheDeduction(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -372,8 +365,6 @@ func TestConcurrentRestoresNeverExceedTheDeduction(t *testing.T) {
 	}
 }
 
-// 歸還先鎖原扣減那一列再算剩餘量：別的 transaction 持有該列的 FOR NO KEY UPDATE 時（與 FOR UPDATE 衝突、與插入歸還列的外鍵檢查所取的
-// FOR KEY SHARE 不衝突），歸還必須等它；沒鎖原扣減的實作會直接做完。以 pg_blocking_pids 等到它被擋住，不靠併發的時序。
 func TestRestoreWaitsForTheLockOnTheDeduction(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -475,7 +466,6 @@ func TestAdjustReplayIsNoOpAndDifferentContentIsRejected(t *testing.T) {
 	}
 }
 
-// 賣家調整的冪等鍵只在店家內唯一：別家店用同一個鍵各自生效，也不會因此讀到或擋到對方的操作。
 func TestAdjustKeyIsScopedPerStore(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

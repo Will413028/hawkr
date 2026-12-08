@@ -5,8 +5,6 @@ import (
 	"uuid"
 )
 
-// DelegationOperationCompleted 在代行的寫入確認成功、而且 intent 要求通知賣家時，於確認的 transaction 內發出。由 notification 模組訂閱。
-// 欄位是寫入當下的快照；消費者以 AuditLogID 去重。
 type DelegationOperationCompleted struct {
 	AuditLogID            uuid.UUID
 	SessionID             int64
@@ -17,7 +15,7 @@ type DelegationOperationCompleted struct {
 	TargetSellerAccountID int64
 	Capability            Capability
 	Action                AuditAction
-	// ActionLabel 是寫入當下的標籤（賣家收到的通知渲染它）：事後改了標籤，已經發生的事不該改寫意思。
+
 	ActionLabel     string
 	RiskLevel       RiskLevel
 	ResourceType    AuditResourceType
@@ -25,9 +23,9 @@ type DelegationOperationCompleted struct {
 	ResourceName    *string
 	OperationReason *string
 	CaseReference   *string
-	// CorrelationID 是發生這件事的請求脈絡（稽核列的 correlation_id）。
+
 	CorrelationID string
-	// OccurredAt 是操作發生（intent）的時刻；NotifiedAt 是確認、排入送出的時刻。
+
 	OccurredAt time.Time
 	NotifiedAt time.Time
 }

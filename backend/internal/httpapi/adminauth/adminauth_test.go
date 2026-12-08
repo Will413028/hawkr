@@ -61,7 +61,6 @@ func methodCount(t *testing.T) int {
 	return n
 }
 
-// 宣告表與每個 admin service 的方法一一對應；少一個宣告、多一個指向不存在的方法的宣告、宣告了不在目錄的權限，都不能啟動。
 func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	svcs := declaredServices(t)
 	if err := Check(svcs); err != nil {
@@ -103,7 +102,6 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	}
 }
 
-// 豁免只有「我是誰」與登出（ADR 2026-10-04-admin-roles〈權限的定義與檢查點〉）。
 func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 	var exempted []string
 	for procedure, d := range declarations {
@@ -121,7 +119,6 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 	}
 }
 
-// 每個權限最多被一支方法使用：一支方法一個權限。
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
 	seen := map[adminperm.Permission]string{}
 	for procedure, d := range declarations {
@@ -183,7 +180,6 @@ func TestInterceptorDecisions(t *testing.T) {
 	}
 }
 
-// 帶著管理員角色的非管理員不會被當成管理員：Principal.AdminRoles 只對管理員有意義。
 func TestAccountWithAdminRolesIsStillNotAdmin(t *testing.T) {
 	p := principal(identity.PrincipalAccount, 7, adminperm.RoleOwner)
 	if p.AdminAllows(adminperm.IdentityAccountsList) {
@@ -191,7 +187,6 @@ func TestAccountWithAdminRolesIsStillNotAdmin(t *testing.T) {
 	}
 }
 
-// 實際掛在 Connect handler 上：宣告的方法在 OWNER 時進入 handler；零角色與沒有宣告的 procedure 被擋在 handler 之外。
 func TestInterceptorGuardsAConnectHandler(t *testing.T) {
 	const declared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts"
 	const undeclared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"
@@ -232,7 +227,6 @@ func TestInterceptorGuardsAConnectHandler(t *testing.T) {
 	}
 }
 
-// SellerProspectAdminService 的 12 支方法各自一個不同的權限，授予 OWNER；零角色的管理員沒有任何一個。
 func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 	want := map[string]adminperm.Permission{
 		sellerv1alpha1connect.SellerProspectAdminServiceListProspectsProcedure:            adminperm.SellerProspectsList,
@@ -272,8 +266,6 @@ func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 	}
 }
 
-// MarkLinkedAccountReviewed 宣告自己的權限 seller.measures.review_linked_account（一支方法一個權限）：OWNER 允許，零角色的管理員被攔下、不進 handler。
-// mutation：宣告成別的權限（例如 seller.measures.get）或拿掉宣告 → 宣告斷言或零角色的斷言失敗。
 func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
 	const procedure = sellerv1alpha1connect.SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure
 	got, ok := declarations[procedure]
@@ -290,8 +282,6 @@ func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
 	}
 }
 
-// 收款帳戶清理終局的兩個動作各有自己的權限：沒有角色的管理員被拒，OWNER 放行；「刪除對應」的權限與「重試關閉」不共用。
-// mutation：「刪除對應」改成 requires(PaymentAccountsRetryPurge) 或豁免 → 宣告斷言失敗；權限不在目錄 → Check 失敗。
 func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 	for procedure, want := range map[string]adminperm.Permission{
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure:    "payment.accounts.retry_purge",
@@ -332,8 +322,6 @@ func TestMatchReviewActionsRequireTheirOwnPermissions(t *testing.T) {
 	}
 }
 
-// 每支 admin 方法都明列後台動作紀錄的模式（D62）；沒有標的啟動失敗（Check）。
-// mutation：checkDeclarations 不檢查 audit → 「沒有紀錄模式」案例通過，TestDeclarationsMatchTheServiceDescriptors 失敗；把 payment 的寫入改成 auditPending → 下面的斷言失敗。
 func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) {
 	svcs := declaredServices(t)
 	for procedure := range declarations {
@@ -383,8 +371,6 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 	}
 }
 
-// readOnly 只給讀取（Get、List、Preview）與明列的例外：新的寫入方法不能被標成 readOnly 躲過紀錄。
-// mutation：把 UpdateBanner 標成 readOnly → 這個測試失敗。
 func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
 	exceptions := map[string]string{
 		"RefreshPaymentAccount": "同步重讀 provider 並覆寫快取，結果由 provider 決定，不是管理員的決定",
@@ -472,7 +458,6 @@ func TestAuditPendingIsFrozenAndOnlyShrinks(t *testing.T) {
 	}
 }
 
-// moderation 的後台方法一個方法對一個權限；決定是寫入，要留後台動作紀錄。
 func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	for procedure, want := range map[string]struct {
 		perm  adminperm.Permission
@@ -490,7 +475,6 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}
 }
 
-// notification 的後台方法一個方法對一個權限；建立公告是寫入，要留後台動作紀錄。
 func TestNotificationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	for procedure, want := range map[string]struct {
 		perm  adminperm.Permission
@@ -543,7 +527,6 @@ func TestCouponAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}
 }
 
-// social 的後台方法對應自己的權限；列表是讀取，不留後台動作紀錄。
 func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	d, ok := declarations[socialv1alpha1connect.SocialAdminServiceListPostsProcedure]
 	if !ok || d.permission != adminperm.SocialPostsList || d.exemptReason != "" || d.audit != auditReadOnly {
@@ -551,7 +534,6 @@ func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}
 }
 
-// rpc.DeferredServices 只放寬「宣告了但還沒掛」：沒掛時不要求對得上；掛了就和其他 service 一樣；其他 service 沒掛仍然不能啟動。
 func TestCheckRelaxesOnlyTheDeferredServicesAndOnlyWhileTheyAreNotMounted(t *testing.T) {
 	const deferred = "hawkr.admin.catalog.v1alpha1.CatalogAdminService"
 	all := declaredServices(t)

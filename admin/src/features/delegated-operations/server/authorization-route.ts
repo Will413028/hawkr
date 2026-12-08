@@ -8,23 +8,8 @@ import {
 import { hasAsciiControlCharacters, isSafeOpaqueId } from "../policy";
 import { invalidRequest } from "./governance-route";
 
-/**
- * 授權列五支寫入／查詢路由共用的請求側檢查（backend#2444）。
- *
- * 抽出來的理由與 `governance-route.ts` 同一條：開通與調整範圍收的是**同一組**
- * 「授權變成什麼」欄位（gateway 的 `validateDelegationAuthorizationScope` 也是一支
- * 共用函式）。兩支各寫一份，遲早有一支忘了某個界線，而寬的那一支會把一個必然被
- * 上游拒絕的請求送出去，操作者收到的是一句與欄位無關的通用錯誤。
- *
- * ⚠️ **這裡刻意不驗能力依賴閉包。** 閉包規則的唯一權威是 gateway 的 authz package
- * （經 `GET …/capabilities` 下發給瀏覽器）；在 BFF 再寫一份就是第三份副本，而它
- * 沒有任何東西會在後端改規則時提醒它更新。瀏覽器以下發的目錄擋在前、gateway 以
- * 9287 擋在後，中間這一層只負責形狀。
- */
-
 export const MAX_AUTHORIZATION_REQUEST_BYTES = 8 * 1024;
 
-/** gateway `delegationEffectiveUntilRE`：ISO 8601 UTC 秒精度，帶毫秒會被拒。 */
 const EFFECTIVE_UNTIL_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9._:-]{8,128}$/u;
@@ -74,10 +59,6 @@ function parseCapabilities(value: unknown): string[] | null {
 	return [...seen];
 }
 
-/**
- * 逐項回不同的 code：全部壓成一個 `INVALID_REQUEST`，操作者唯一能做的就是把整張
- * 表單重填一次。這幾個界線都是他改得動的東西。
- */
 export function parseAuthorizationScopeBody(
 	body: unknown,
 ):

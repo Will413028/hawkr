@@ -14,13 +14,6 @@ function ntFormat(n: number): string {
 	return `NT$ ${Math.max(0, Math.ceil(n)).toLocaleString()}`;
 }
 
-/**
- * Explain whether a backend cart-context coupon can be selected.
- *
- * `estimatedDiscount` remains the authoritative applicability signal. The
- * client only adds reasons that can be proven from fields already returned by
- * the coupon contract, so the UI never invents a discount calculation.
- */
 export function getCartCouponAvailability(
 	coupon: CartAvailableCoupon,
 	context: CartCouponAvailabilityContext,

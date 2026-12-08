@@ -26,12 +26,6 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 
-/**
- * 終止合作對話框（CreateTerminationDialog）與措施詳情頁的區塊（LinkedAccountsSection、MeasureContentSection）實際掛進 DOM 後的行為，
- * 用 router transport 回真的 protobuf 訊息（不是掃原始碼）：request_id 重送沿用／改內容換新／重開新的、
- * 重大違約的認定複選與送出的請求、關聯終止（事由與來源不可改）、關聯帳號區塊只在有命中時出現。
- */
-
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,
@@ -101,15 +95,10 @@ type Request = {
 	};
 };
 
-/**
- * 伺服器給的生效時機：句子刻意用和現行規則不同的天數與日期（45 天、2099 年），證明畫面顯示的是伺服器的句子，
- * 不是 client 自己推算或寫死的天數。
- */
 const SERVER_NOTICE_SENTENCE =
 	"建立後 45 天生效（2099/01/02 03:04）。期間店家照常營業，賣家可提出申覆。";
 const SERVER_IMMEDIATE_SENTENCE = "立即生效：店家暫停營業。";
 
-/** 伺服器給的依據需求：預告與關聯帳號不可帶、重大違約必填、其他選填（model.TerminationGround.ViolationRequirement）。 */
 function requirementFor(ground: number) {
 	if (ground === TerminationGround.MATERIAL_BREACH) {
 		return TerminationViolationRequirement.REQUIRED;
@@ -135,7 +124,6 @@ function effectFor(ground: number) {
 	});
 }
 
-/** 伺服器給的可選事由（enum 去掉 UNSPECIFIED 與 LINKED_ACCOUNT，依數字順序）。 */
 const SELECTABLE_GROUNDS = Object.values(TerminationGround).filter(
 	(v): v is TerminationGround =>
 		typeof v === "number" &&
@@ -178,10 +166,6 @@ async function click(text: string) {
 
 const bodyText = () => dom.window.document.body.textContent ?? "";
 
-/**
- * 等到 React Query 裡至少有一個查詢、而且所有查詢都不在 pending／fetching（成功或失敗都算）：
- * 以條件等待，不靠固定次數的計時器。每一輪都包在 act 裡，讓狀態更新與渲染完成。
- */
 async function settle(m: { queryClient: QueryClient }) {
 	const done = () => {
 		const queries = m.queryClient.getQueryCache().getAll();
@@ -220,7 +204,6 @@ function transportWith(handlers: {
 	});
 }
 
-/** 還沒卸載的 root；斷言失敗時由 afterEach 卸載，失敗才會停在那一條斷言而不是整檔逾時。 */
 const openRoots = new Set<() => Promise<void>>();
 afterEach(async () => {
 	for (const unmount of [...openRoots]) await unmount();
@@ -637,7 +620,6 @@ function detail(measure: unknown) {
 	return { linked, ...m };
 }
 
-/** 第一列的 can_create_linked_termination 由呼叫端決定（伺服器推導，client 只呈現）；第二列已建立關聯終止。 */
 function linkedRows(canCreateFirst: boolean) {
 	return [
 		create(LinkedAccountSchema, {

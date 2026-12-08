@@ -61,10 +61,6 @@ func (f *fixture) lockedNow(t *testing.T, sql string, args ...any) bool {
 	}
 }
 
-// 鎖順序（單體規則 4：identity 帳號列 → buyer → seller → 上層模組）：帳號刪除的 transaction 在店家列上被擋住的時候，買家列已鎖、
-// social 的列還沒鎖。買家事件的同 transaction 訂閱者（social）會鎖作者的留言與 stats，所以 accountdeletion 要先鎖完買家與店家，
-// 才派發買家事件（拿掉 Request 裡的先鎖：social 的列在店家列之前被鎖，這個測試失敗）。兩條路徑都量：有未結訂單（BeginDeletion 派發事件）
-// 與沒有（CloseForDeletion 派發事件）。
 func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
 		t.Run(name, func(t *testing.T) {
@@ -112,9 +108,6 @@ func (noopReviewCatalog) LockProduct(context.Context, uuid.UUID) (catalog.Rating
 
 func (noopReviewCatalog) SetRating(context.Context, uuid.UUID, float64, int32) error { return nil }
 
-// review 的訂閱者在買家事件的 transaction 內只排清除 job（不寫複本），所以同樣要排在 buyer、seller 之後：帳號刪除停在店家列上時
-// review 的表還沒被碰（pg_locks 沒有 review 的 RowExclusiveLock），放開後 job 才排入。買家的評價列只在 purge job 的 transaction
-// 內鎖，不在刪帳的 transaction 內（訂閱者不碰評價列）。兩條路徑都量。
 func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
 		t.Run(name, func(t *testing.T) {
@@ -169,7 +162,6 @@ type noImOrders struct{}
 
 func (noImOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) { return false, nil }
 
-// LockNotRetired 走真正的 seller 模組：退場的事實與守門鎖只在 seller。
 func (s imStores) LockNotRetired(ctx context.Context, id int64) error {
 	return s.owner.LockNotRetired(ctx, id)
 }
@@ -181,9 +173,6 @@ func newIM(f *fixture) *im.Module {
 	})
 }
 
-// im 的訂閱者在買家事件的 transaction 內只排抹除 job（不寫複本），所以同樣要排在 buyer、seller 之後：帳號刪除停在店家列上時
-// im 的表還沒被碰（pg_locks 沒有 im 的 RowExclusiveLock），放開後 job 才排入。買家寄出的訊息列只在抹除 job 的 transaction 內鎖，不在刪帳的
-// transaction 內（訂閱者不碰訊息列）。兩條路徑都量；im 只訂 BuyerDeleted，所以申請進入等待時 im 什麼都不寫。
 func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
 		t.Run(name, func(t *testing.T) {
@@ -229,8 +218,6 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 	}
 }
 
-// 店家退場：StoreRetired 在 seller purge 的 transaction 內發布，那個 transaction 先鎖店家列；im 的訂閱者之後才排抹除 job，
-// 所以順序是 seller → im。鎖順序檢查器（pg.NewDB）會在倒退時讓測試失敗。
 func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -258,9 +245,6 @@ func newCRM(f *fixture) *crm.Module {
 	return crm.New(crm.Deps{DB: f.db, Jobs: f.queue, Buyers: f.buyer, Stores: f.seller, NewID: uuid.NewV7, Now: time.Now})
 }
 
-// crm 的訂閱者在買家事件的 transaction 內只排清除 job（不寫複本），所以同樣要排在 buyer、seller 之後：帳號刪除停在店家列上時
-// crm 的表還沒被碰（pg_locks 沒有 crm 的 RowExclusiveLock），放開後 job 才排入。客戶、單與 ledger 只在清除 job 的 transaction 內刪，不在刪帳的
-// transaction 內（訂閱者不碰那些列）。只訂 BuyerDeleted，所以申請進入等待時 crm 什麼都不寫。兩條路徑都量。
 func TestDeletionLocksBuyerAndSellerBeforeCrmRows(t *testing.T) {
 	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
 		t.Run(name, func(t *testing.T) {
@@ -301,8 +285,6 @@ func TestDeletionLocksBuyerAndSellerBeforeCrmRows(t *testing.T) {
 	}
 }
 
-// 店家退場：StoreRetired 在 seller purge 的 transaction 內發布，那個 transaction 先鎖店家列；crm 的訂閱者之後才排清除 job，
-// 所以順序是 seller → crm。鎖順序檢查器（pg.NewDB）會在倒退時讓測試失敗。
 func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -384,8 +366,6 @@ func (f *fixture) requestHeldOnStoreRow(t *testing.T, accountID, buyerID, storeI
 	}
 }
 
-// 已刪除帳號沒有帳號列可鎖（LockLiveAccount 對已刪除帳號不鎖），並行完成同一筆待辦申請時，CompleteRequest 的 UPDATE 會等到對方 commit，
-// 重新判斷後 0 列。0 列要當成「已完成」回傳該筆申請（不是帳號最新的一筆；後者見下一個測試），不能把 pgx.ErrNoRows 傳出去。拿掉 completeRequest 的 ErrNoRows 處理，這個測試失敗。
 func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -453,8 +433,6 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 	}
 }
 
-// 並行完成同一筆待辦申請之後，Request 要把這次的 attempt 記在「它要完成的那一筆」上，不是帳號最新的一筆：
-// 帳號另有一筆更晚的已完成申請時，completeRequest 的 0 列路徑若回傳 LatestRequest，attempt 會掛到別的申請上。
 func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

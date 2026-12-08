@@ -8,25 +8,15 @@ const TONE_CLASS = {
 } as const;
 
 interface InvoiceStateBannerProps {
-	/** 端點 8 的 `state`（買家可見投影 8 值）。 */
 	state: string;
-	/** 端點 8 的 `stateNotice`。**逐字顯示，前端不自組這句**。 */
+
 	notice: string;
-	/** `PROCESSING` 時的「重新整理」文字鍵；其餘狀態不渲染。 */
+
 	onRefresh?: () => void;
-	/** 橫幅底部的動作（例：提出申訴）。 */
+
 	actions?: React.ReactNode;
 }
 
-/**
- * B04 的狀態橫幅（58A §B04 八態表）。
- *
- * 樣態折疊在 `lib/invoices/orderInvoiceState.ts` 一處（含 default 分支）；本檔
- * 只負責把它畫出來。`ISSUED`／`VOIDED`／`ALLOWANCE_APPLIED` 折疊結果是 `null`
- * ⇒ 整個橫幅不渲染，狀態由文件卡自己的 Chip 表達。
- *
- * 標題句必有 `<strong>`：狀態不可只靠顏色表達（§B-1.0.8）。
- */
 export function InvoiceStateBanner({
 	state,
 	notice,

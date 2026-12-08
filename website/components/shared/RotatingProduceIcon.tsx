@@ -11,11 +11,6 @@ const ROTATION_DELAY_VARIANCE_MS = 2_400;
 
 export type RotatingProduceIconProps = Omit<ProduceIconProps, "name">;
 
-/**
- * Keeps the server/client first render deterministic, then rotates through a
- * different random produce glyph after mount. The SVG footprint never changes,
- * and reduced-motion users keep a stable icon.
- */
 export default function RotatingProduceIcon(props: RotatingProduceIconProps) {
 	const [index, setIndex] = React.useState(0);
 	const indexRef = React.useRef(0);

@@ -11,17 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// PriceInput 是 PreviewRfqPrice 的輸入：買家預期的單價區間（新台幣元）。
 type PriceInput struct {
 	BuyerID                            int64
 	RequestID, ExpectedRevisionID      uuid.UUID
 	LowerBoundAmount, UpperBoundAmount int64
 }
 
-// PreviewPrice 依單價區間與需求現行版本的數量與單位算出總額區間；純計算，不寫入任何資料（A9-D35）。
-// 區間不合法回 INVALID_ARGUMENT（欄位 LowerBoundAmount、UpperBoundAmount，先於任何讀取）；需求不屬於買家或沒有對話回 NOT_FOUND；
-// 讀到的版本不是現行版本回 ABORTED／VERSION_CONFLICT（request_revision）；需求狀態不是 REQUIREMENT_READY 或 MATCHING、或沒有單位（算不出計價基準）回 FAILED_PRECONDITION／REQUIREMENT_NOT_READY；
-// 有數量與單位卻算不出總額（溢位）回 FAILED_PRECONDITION。
 func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQuote, error) {
 	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 		return model.PriceQuote{}, err
@@ -61,7 +56,6 @@ func checkRange(lower, upper int64) error {
 	return nil
 }
 
-// Basis 回傳單價的計價基準：GRAM 以每 1000 個計價，其餘每 1 個。
 func Basis(unit string) (quantity int32, basisUnit string) {
 	if unit == "GRAM" {
 		return 1000, unit
@@ -69,10 +63,8 @@ func Basis(unit string) (quantity int32, basisUnit string) {
 	return 1, unit
 }
 
-// ValidRange 回傳單價區間是否合法：下界與上界是正整數、下界不大於上界。
 func ValidRange(lower, upper int64) bool { return lower > 0 && upper > 0 && lower <= upper }
 
-// Total 回傳單價區間乘以數量、除以計價基準的總額區間（四捨五入到元）；溢位時 ok 為 false。
 func Total(lower, upper int64, quantity, basis int32) (totalLower, totalUpper int64, ok bool) {
 	totalLower, ok = scale(lower, int64(quantity), int64(basis))
 	if !ok {

@@ -1,4 +1,3 @@
-// Package read 是 im 的讀取路徑：對話列表、訊息、未讀。讀取方法不寫任何狀態（已讀只走 MarkRead）。
 package read
 
 import (
@@ -18,22 +17,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Stores 是在線狀態判定用到的 seller 公開 API；正式組裝傳 *seller.Module。
 type Stores interface {
 	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
 	BuyersBlockedByStore(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error)
 }
 
-// Deps 是讀取路徑的依賴；Stores 只有 Presence 用。
 type Deps struct {
 	DB     *db.DB
 	Stores Stores
 }
 
-// Service 是讀取路徑的 use case。
 type Service struct{ d Deps }
 
-// New 建立讀取路徑。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -65,7 +60,6 @@ func (s *Service) authorized(ctx context.Context, id uuid.UUID, p model.Party) (
 	return c, nil
 }
 
-// ListConversations 是呼叫者這一方的對話，依 (last_message_at, id) 新的在前做 keyset；不回總數，也不因封鎖隱藏對話。
 func (s *Service) ListConversations(ctx context.Context, p model.Party, after *model.Cursor, size int32) (model.ConversationPage, error) {
 	if err := p.Authorize(); err != nil {
 		return model.ConversationPage{}, err
@@ -104,7 +98,6 @@ func (s *Service) ListConversations(ctx context.Context, p model.Party, after *m
 	return page, nil
 }
 
-// StoreConversationByBuyer 是店家方與某位買家的對話；兩者之間沒有對話回 NotFound（同其他找不到對話的 NotFound）。呼叫者必須是店家方。
 func (s *Service) StoreConversationByBuyer(ctx context.Context, p model.Party, buyerID int64) (model.Conversation, error) {
 	if err := p.Authorize(); err != nil {
 		return model.Conversation{}, err
@@ -129,7 +122,6 @@ func conversation(id uuid.UUID, buyerID, storeID, lastSeq, readSeq int64, at tim
 	}
 }
 
-// ListMessages 是對話裡 seq 小於 beforeSeq 的訊息（新的在前；beforeSeq 為 0 從最新開始），以 seq 做 keyset，不回總數。
 func (s *Service) ListMessages(ctx context.Context, conversationID uuid.UUID, p model.Party, beforeSeq int64, size int32) (model.MessagePage, error) {
 	c, err := s.authorized(ctx, conversationID, p)
 	if err != nil {
@@ -143,7 +135,6 @@ func (s *Service) ListMessages(ctx context.Context, conversationID uuid.UUID, p 
 	return withPeer(page(rows.Before(rs), n), c, p), nil
 }
 
-// MessagesAfter 是對話裡 seq 大於 afterSeq 的訊息（舊的在前），給串流的斷線補洞。
 func (s *Service) MessagesAfter(ctx context.Context, conversationID uuid.UUID, p model.Party, afterSeq int64, size int32) (model.MessagePage, error) {
 	c, err := s.authorized(ctx, conversationID, p)
 	if err != nil {
@@ -172,7 +163,6 @@ func page(items []model.Message, n int32) model.MessagePage {
 	return model.MessagePage{Items: items}
 }
 
-// UnreadTotal 是呼叫者這一方的總未讀數（對話列上 last_seq 與自己游標的差，不 join 訊息）。
 func (s *Service) UnreadTotal(ctx context.Context, p model.Party) (int64, error) {
 	if err := p.Authorize(); err != nil {
 		return 0, err
@@ -183,7 +173,6 @@ func (s *Service) UnreadTotal(ctx context.Context, p model.Party) (int64, error)
 	return s.q(ctx).UnreadTotalStore(ctx, p.Store.StoreID)
 }
 
-// MessageForRelay 讀單則訊息與它的對話，不套可見性（Hidden、Erased 標出）；不存在是 NotFound。
 func (s *Service) MessageForRelay(ctx context.Context, id uuid.UUID) (model.RelayMessage, error) {
 	r, err := s.q(ctx).GetMessageForRelay(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -202,7 +191,6 @@ func (s *Service) MessageForRelay(ctx context.Context, id uuid.UUID) (model.Rela
 	}, nil
 }
 
-// ActiveSince 是 p 這一方在 since（資料庫時間）之後有新訊息的對話，最多 limit 個；給監聽重連後的補洞。
 func (s *Service) ActiveSince(ctx context.Context, p model.Party, since time.Time, limit int) ([]uuid.UUID, error) {
 	if err := p.Authorize(); err != nil {
 		return nil, err
@@ -213,10 +201,6 @@ func (s *Service) ActiveSince(ctx context.Context, p model.Party, since time.Tim
 	return s.q(ctx).ActiveConversationIDsStore(ctx, store.ActiveConversationIDsStoreParams{StoreID: p.Store.StoreID, Since: since, MaxRows: int64(limit)})
 }
 
-// Presence 回報呼叫者的每個對話的對方是否在線，回傳順序對應輸入順序（重複的 ID 各回一筆）。授權單位是共有的對話：任何一個對話不屬於呼叫者
-// （或不存在），整個呼叫回 NotFound，呼叫者無法用任意 ID 探測任意人。對方已刪帳或退場、任一方向有封鎖都回離線，與對方真的離線不可區分。
-// 資料庫往返與對話數無關，固定 2 次：一句 SQL 同時做授權、對方是否關閉或退場、買家是否封鎖店、對方是否在線；再一次 seller 的批次查詢
-// 看店家是否封鎖買家（買家呼叫 StoresBlockingBuyer，店家呼叫 BuyersBlockedByStore）。封鎖查詢失敗回錯誤，不放行。
 func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs []uuid.UUID) ([]model.PresenceState, error) {
 	if err := p.Authorize(); err != nil {
 		return nil, err
@@ -277,8 +261,6 @@ func distinct(rs []store.PresenceForPartyRow, id func(store.PresenceForPartyRow)
 	return out
 }
 
-// MessageForReport 是檢舉用的證據讀取：呼叫者要是該訊息所屬對話的一方，否則（含訊息不存在）NotFound，不洩漏對話存在；被檢舉的訊息已隱藏或已抹除也是 NotFound；
-// 前後各 window 則已隱藏或已抹除的是墓碑，不帶內容。被檢舉的訊息與前後文以一句 SQL 讀回（同一時點），不鎖列、加入呼叫方的 transaction（不開 InReadSnapshot）。
 func (s *Service) MessageForReport(ctx context.Context, messageID uuid.UUID, reporter model.Party, window int) (model.ReportedMessage, error) {
 	if err := reporter.Authorize(); err != nil {
 		return model.ReportedMessage{}, err
@@ -329,8 +311,6 @@ func (s *Service) MessageForReport(ctx context.Context, messageID uuid.UUID, rep
 	return out, nil
 }
 
-// ConversationParties 回傳對話的雙方（歸屬事實）；對話不存在回 NotFound。不套可見性、不鎖列、不開 transaction（加入呼叫方的）。
-// 給 httpapi 從呼叫者的身分推導自己是對話的哪一方用：呼叫端必須把「兩邊都不是呼叫者」當 NotFound 回給 client，不得把歸屬回給 client。
 func (s *Service) ConversationParties(ctx context.Context, conversationID uuid.UUID) (model.ConversationParties, error) {
 	r, err := s.q(ctx).ConversationParties(ctx, conversationID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -342,7 +322,6 @@ func (s *Service) ConversationParties(ctx context.Context, conversationID uuid.U
 	return model.ConversationParties{ConversationID: r.ConversationID, BuyerID: r.BuyerID, StoreID: r.StoreID}, nil
 }
 
-// MessageParties 回傳訊息所屬對話的雙方；訊息不存在回 NotFound。語意與限制同 ConversationParties，隱藏與抹除的訊息照樣回歸屬。
 func (s *Service) MessageParties(ctx context.Context, messageID uuid.UUID) (model.ConversationParties, error) {
 	r, err := s.q(ctx).MessageParties(ctx, messageID)
 	if errors.Is(err, pgx.ErrNoRows) {

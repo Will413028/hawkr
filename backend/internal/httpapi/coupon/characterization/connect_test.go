@@ -380,7 +380,6 @@ func (d *connectDriver) SellerDetail(ctx context.Context, c ch.Caller, id string
 	return SellerDetail{Template: t, Used: int(res.Msg.GetRedeemedCount()), Reserved: int(res.Msg.GetLockedCount())}, nil
 }
 
-// SellerRevoke 是 EndCampaign；契約沒有理由欄位。
 func (d *connectDriver) SellerRevoke(ctx context.Context, c ch.Caller, id, _ string) error {
 	_, err := d.clients[c].EndCampaign(ctx, connect.NewRequest(&pb.EndCampaignRequest{CampaignId: id}))
 	return kindOf(err)

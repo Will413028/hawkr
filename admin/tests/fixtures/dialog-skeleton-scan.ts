@@ -5,34 +5,16 @@ const ts = createRequire(import.meta.url)(
 	"typescript-compiler-api",
 ) as typeof TS;
 
-/**
- * 對話框骨架的偵測：用 TypeScript compiler API 解析，不用正規表示式掃原始碼文字，
- * 所以字串字面值、`{"…"}`、樣板字串、`clsx("…")`、`a ? "…" : "…"`、`"modal-" + "overlay"`、
- * 物件屬性與 `setAttribute` 都看得到；註解與一般文字不會誤報。
- */
-
-/**
- * TS／TSX 裡的對話框骨架 class：`*-modal-overlay`／`-content`／`-backdrop`、`modal-header`／`-body`／`-footer`／`-close`、
- * `adm-operation-dialog`／`-overlay`／`-header`／`-body`／`-close` 及其 `--modifier`。
- * 動作列的 `adm-operation-dialog-actions--preflight` 是 Dialog 的 `footerClassName` 修飾，呼叫端可以傳，所以不在清單內。
- */
 const SKELETON_CLASS =
 	/^(?:[a-z0-9]+-)*(?:modal|dialog)-(?:overlay|content|backdrop)(?:--[\w-]+)?$|^modal-(?:header|body|footer|close)(?:--[\w-]+)?$|^adm-operation-dialog(?:-(?:overlay|header|body|close))?(?:--[\w-]+)?$/u;
 
-/**
- * CSS 裡更嚴：任何 `.modal`、`.modal-*`、`.adm-operation-dialog`、`.adm-operation-dialog-*`，以及帶前綴的
- * `*-modal-overlay`／`-content`／`-backdrop`，只能出現在 Dialog 自己的樣式表。
- * 頁面樣式表重寫 `.modal-body` 或 `.adm-operation-dialog-actions`，就會又出現「長相取決於先逛過哪一頁」。
- */
 const CSS_SKELETON_CLASS =
 	/^(?:[a-z0-9]+-)*(?:modal|dialog)-(?:overlay|content|backdrop)(?:--[\w-]+)?$|^modal(?:-[\w-]+)?$|^adm-operation-dialog(?:-[\w-]+)?$/u;
 
-/** 隔離豁免屬性：只有 Toast 可以用。 */
 const EXEMPT_ATTRIBUTE_NAME = "data-modal-exempt";
 
 const DIALOG_ROLE = /^(?:alert)?dialog$/u;
 
-/** `@/lib/a11y` 裡只該由 Dialog（與導覽抽屜、Toast）碰的 focus／隔離／堆疊 API。 */
 const HOOKS = new Set([
 	"useEscapeKey",
 	"useFocusTrap",
@@ -49,10 +31,8 @@ export interface Finding {
 	line: number;
 }
 
-/** 目前掃描的檔案裡 `const NAME = "字串"` 的對照，讓 `role={R}` 這類間接寫法解得開。 */
 let constStrings = new Map<string, TS.Expression>();
 
-/** 表達式內所有可靜態得知的字串片段（含條件分支、`??`／`||`、`+` 相接、樣板字串的固定段）。 */
 function stringsOf(node: TS.Node): string[] {
 	if (ts.isStringLiteralLike(node)) return [node.text];
 	if (ts.isIdentifier(node)) {
@@ -258,7 +238,6 @@ export function scanSource(fileName: string, text: string): Finding[] {
 	});
 }
 
-/** CSS 內以 class 選擇器定義的對話框骨架（註解不算）。 */
 export function scanCss(text: string): string[] {
 	const stripped = text.replace(/\/\*[\s\S]*?\*\//gu, "");
 	const found = new Set<string>();

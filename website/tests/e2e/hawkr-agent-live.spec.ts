@@ -6,19 +6,6 @@ import {
 } from "./helpers/mock-gateway";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
-/**
- * Legacy Hawkr Agent 入口的退場契約（設計書 v6 §V.10.12-4）。
- *
- * 這支 spec 以前驗的是 `/assistant/new` 上的 seller-match workspace：SSE 串流、
- * 公開候選卡與 contact 隱私哨兵。v6 把唯一正式新對話入口凍結為
- * `/assistant/procurement`，`/assistant/new` 與 `/account/find-sellers` 一律
- * redirect，那個表面已經沒有任何路由掛載得到——所以它的串流斷言不再有可執行的
- * 對象，隨路由一起退場（`HawkrAgentChatWorkspace` 的實作依 §V.14.4-2 先留著，
- * 等 access metric 證明零流量後才移除）。
- *
- * 保留下來的是**退場本身**與那條仍然活著的隱私要求：搜尋草稿只走 sessionStorage
- * handoff，不進 URL，落地後不自動送出、並從 storage 清掉。
- */
 const LEGACY_LIVE_PATH = "/account/messages/assistant/new";
 const LEGACY_FIND_SELLERS_PATH = "/account/find-sellers";
 const PROCUREMENT_PATH = "/account/messages/assistant/procurement";

@@ -11,11 +11,6 @@ import { hermeticEnv } from "./helpers/hermetic-env";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-/**
- * tests/setup/hermetic.mjs is preloaded into this process by `pnpm run test:unit`; these tests pin what it
- * promises, because a guard nobody checks turns into one that quietly stopped working.
- */
-
 test("the API base is pinned to a loopback address", () => {
 	for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"]) {
 		const value = process.env[name] ?? "";
@@ -133,7 +128,6 @@ const SPAWN_CALL =
 const CHILD_PROCESS_IMPORT =
 	/(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](?:node:)?child_process["']/;
 
-/** The text of the call whose "(" is at `open`, up to its matching ")". */
 function callText(code: string, open: number): string {
 	let depth = 0;
 	for (let i = open; i < code.length; i++) {

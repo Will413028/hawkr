@@ -16,7 +16,6 @@ const (
 	buyer2 = int64(101)
 )
 
-// 重放冪等：同一個 order.completed 送兩次、同一筆退款（同冪等鍵）送兩次 → total_spent、order_count、ledger 列數不變。
 func TestReplayIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -41,7 +40,6 @@ func TestReplayIsIdempotent(t *testing.T) {
 	f.assertInvariant(f.storeA, buyer1)
 }
 
-// 退款的冪等鍵與 order.completed 的 event_id 在不同命名空間：同一個字串不會互相擋掉。
 func TestOrderAndRefundKeysDoNotCollide(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -54,7 +52,6 @@ func TestOrderAndRefundKeysDoNotCollide(t *testing.T) {
 	}
 }
 
-// 同一單號的第二個 order.completed（換了 event_id）不重複累加。
 func TestSecondOrderCompletedWithNewEventIDDoesNotDoubleCount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -67,7 +64,6 @@ func TestSecondOrderCompletedWithNewEventIDDoesNotDoubleCount(t *testing.T) {
 	}
 }
 
-// 事件順序表格（design §11.1）：每個順序的 total_spent 與 order_count，且過程中從不 < 0（CHECK 也會讓負值直接失敗）。
 func TestEventOrderingTable(t *testing.T) {
 	t.Parallel()
 	type event struct {
@@ -116,7 +112,6 @@ func TestEventOrderingTable(t *testing.T) {
 	}
 }
 
-// Q11：退款先到不建客戶列（舊碼會以 order_count=0 建客戶）。
 func TestRefundBeforeOrderDoesNotCreateCustomer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -134,7 +129,6 @@ func TestRefundBeforeOrderDoesNotCreateCustomer(t *testing.T) {
 	}
 }
 
-// 同單的訂單與退款並行 N 次：結果與任何序列化順序一致。
 func TestConcurrentOrderAndRefundOnSameOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -176,7 +170,6 @@ func TestConcurrentOrderAndRefundOnSameOrder(t *testing.T) {
 	}
 }
 
-// 同一客戶、不同訂單的事件並行：total_spent 等於事後 SUM(GREATEST(net_amount, 0)) 與期望值（READ COMMITTED 下的 lost update 守門）。
 func TestConcurrentOrdersOfOneCustomer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -214,7 +207,6 @@ func TestConcurrentOrdersOfOneCustomer(t *testing.T) {
 	f.assertInvariant(f.storeA, buyer1)
 }
 
-// 驗證層：不合法的事件回 ErrInvalidEvent，什麼都不寫。
 func TestInvalidEventsAreRejectedWithoutWrites(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -246,7 +238,6 @@ func TestInvalidEventsAreRejectedWithoutWrites(t *testing.T) {
 	}
 }
 
-// 同一單號帶不同的買家：上游自相矛盾，回 ErrPartiesMismatch，不改任何東西。
 func TestPartiesMismatchIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

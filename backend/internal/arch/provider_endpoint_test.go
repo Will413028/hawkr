@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// 模組不得自己寫 Gemini 的端點：手寫 HTTP 會繞過 internal/platform/llm 這個唯一的建構點（LLMClientImports 與 LLMClientCalls 只擋 SDK 的 import 與
-// genai.NewClient，抓不到字串寫死的 URL）。
 func TestModulesDoNotHardcodeTheGeminiEndpoint(t *testing.T) {
 	const endpoint = "generativelanguage.googleapis.com"
 	modules := filepath.Join(moduleRoot(t), "internal", "modules")

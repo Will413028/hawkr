@@ -2,16 +2,6 @@ import { describe, expect, it } from "vitest";
 import { formatNullableCount } from "@/lib/seller/order-dashboard-counts";
 import { delegatedProductKpi } from "./delegated-product-kpi";
 
-/**
- * 代行商品頁 KPI 卡：「四支探詢的 total 還不知道」不得被渲染成 `0`。
- *
- * 這一支守的是 2026-08-16 dev 驗收實測到的畫面（session `OPS-1KXUSQJXJ7C3K`）：
- * gateway 對 product-service 的斷路器處於 half-open，四支 `page_size=1` 探詢全部
- * 拿到 9280／502，而畫面畫出「總商品數 15 / 啟用 0 / 未啟用 0 / 草稿 0」——
- * 同一時刻 DB 是 4004=1／4003=10／4001=4，而那 15 筆就列在同一個畫面的清單裡。
- *
- * 對平台管理員來說 `啟用 0` 不是「還在載入」，是「這家店沒有任何上架商品」。
- */
 describe("delegatedProductKpi", () => {
 	it("四支探詢都成功 → 逐格回真值", () => {
 		expect(

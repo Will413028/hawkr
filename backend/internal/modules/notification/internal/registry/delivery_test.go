@@ -25,7 +25,6 @@ func deliveryType(name string, a model.Audience, c model.PrefCategory, channels 
 	})
 }
 
-// 偏好 API 只列註冊表實際送達的組合：沒有型別走 email 的分類沒有 email；沒有型別的受眾與分類什麼都沒有。
 func TestDeliveredFollowsTheRegisteredTypes(t *testing.T) {
 	entries := []Entry{
 		deliveryType("chat_message", model.AudienceBuyer, model.CategoryChat, model.ChannelInbox, model.ChannelPush),

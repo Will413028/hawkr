@@ -7,20 +7,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pgtree"
 )
 
-// Lock 是一句 SQL 對一個表的列鎖。
 type Lock struct {
 	Schema string
 	Table  string
-	// Kind 是 FOR UPDATE、FOR NO KEY UPDATE、FOR SHARE、FOR KEY SHARE、UPDATE、DELETE、MERGE 或
-	// INSERT ON CONFLICT DO UPDATE。
+
 	Kind string
-	// Waits 是遇到別人持有的鎖時會不會等：NOWAIT 與 SKIP LOCKED 不等，不會是死鎖裡等待的那一邊。
+
 	Waits bool
 }
 
 var classified sync.Map
 
-// Classify 回傳 sql 會加的列鎖。不帶 schema 的表（CTE 的名稱）略過。
 func Classify(sql string) ([]Lock, error) {
 	if v, ok := classified.Load(sql); ok {
 		return v.([]Lock), nil

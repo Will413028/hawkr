@@ -21,51 +21,18 @@ import {
 	delegatedIdentityOf,
 } from "../state/session";
 
-/**
- * 代行工作區・賣家總覽（§6.1.14 第 1 列／定案第 3 條）。
- *
- * ⚠️ **刻意不是 `features/seller-center/dashboard/DashboardPage.tsx`。**
- * - `useSellerDashboard()`（本月營收／商品瀏覽／新追蹤者）**沒有代行端點**，接上它
- *   等於放寬一支統計 RPC —— 不碰 `delegatedRoutes` registry、不觸發 boot 斷言、
- *   不需要新 capability，**CI 全綠而攻擊面已經擴大**（§6.1.8 禁令）。
- * - 「快速操作」四顆是**匯出訂單／建立優惠券／新增商品／發布動態** —— 前兩顆分別
- *   落在履約與封閉九值之外，代行按下去只會拿到 403 或打到管理員自己的帳號。
- *
- * ⇒ 這一頁只做一件事：把**既有三支唯讀列表端點的 `total`** 排成 KPI（B15 明列的
- * 唯一合法作法，與訂單頁四張卡同一個機制），後端零新增。缺哪一個 read capability
- * 就整塊不渲染 —— 不是渲染 0，那是一個假宣稱。
- */
-
-/** 一張卡＝一次 `page_size=1` 的帶狀態列表，只讀它的 `total`。 */
 const TOTAL_PROBE = { page: 1, pageSize: 1 } as const;
 
-/**
- * 訂單卡沿用訂單頁那一組 status（`DELEGATED_ORDER_STAT_CARDS`）。
- *
- * 內容相同 ⇒ 與訂單頁**共用同一個查詢槽**（TanStack 以值而非參考雜湊鍵），總覽與
- * 訂單頁的數字因此不可能各說各話 —— A-10 那類「詳情頁 0、列表 106」正是兩個各自
- * 算數的來源造成的。
- */
 const ORDER_STAT_STATUSES = DELEGATED_ORDER_STAT_CARDS.map(
 	(card) => card.status,
 );
 
-/** 載入中／查詢未啟用時一律破折號，不是 `0`：`0` 是一個宣稱。 */
 function statValue(total: number | null | undefined): string {
 	return total == null ? "—" : total.toLocaleString();
 }
 
-/** 一～三支就夠：來源清單恆為訂單／商品／動態三者的子集。 */
 const COUNT_WORD: Record<number, string> = { 1: "一", 2: "兩", 3: "三" };
 
-/**
- * 說明列的第一句。**必須跟著實際渲染出來的區塊走。**
- *
- * ⚠️ 這句話曾寫死「本次代行三支唯讀清單的總數」，而區塊是逐一由 capability 決定
- * 渲染的：只核發 `products.read` 的工作階段畫面上只有「商品」一塊，說明卻仍宣稱三支
- * —— 讀的人會去找另外兩塊，找不到就只能推論是壞了，而實際上是這次沒有核發那兩項
- * 讀取權限。數字與清單各自為政的敘述，正是本輪要消滅的那一類。
- */
 export function sectionsSentence(sections: ReadonlyArray<string>): string {
 	if (sections.length === 0) return "";
 	const names = sections.join("、");
@@ -223,13 +190,6 @@ export default function DelegatedDashboardPage() {
 	);
 }
 
-/**
- * 貼文總數。
- *
- * 與訂單／商品不同，貼文走自己的 repo 實例而不是 `useSellerDataScope()`：這裡直接以
- * 目標店家建立代行的貼文 repo，數字是伺服器的各狀態篇數加總（`fetchPostCount`），
- * 不是列表長度。
- */
 function useDelegatedPostTotal(enabled: boolean): number | null {
 	const { summary } = useDelegatedSession();
 	const storeId = summary?.target.storeId ?? "";

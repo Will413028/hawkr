@@ -18,11 +18,6 @@ const UTM_QUERY_KEYS = new Set([
 	"utm_term",
 ]);
 
-/**
- * Manual campaign values are public URL input, so only reviewed categorical
- * tokens are retained. Google Ads campaign detail uses auto-tagging instead of
- * accepting arbitrary names, terms or content strings here.
- */
 const SAFE_UTM_VALUES: Readonly<Record<string, ReadonlySet<string>>> = {
 	utm_campaign: new Set([
 		"2609_hk",
@@ -68,10 +63,6 @@ const SAFE_CLICK_ID_VALUE =
 const SAFE_GAD_SOURCE_VALUE = /^[1-9]$/;
 const MAX_ATTRIBUTION_QUERY_LENGTH = 1024;
 
-/**
- * Exact app routes that cannot contain user-controlled path segments.
- * New routes deliberately fail closed to `/:unknown` until reviewed here.
- */
 const STATIC_ANALYTICS_ROUTES = new Set([
 	"/",
 	"/about",
@@ -209,7 +200,7 @@ export function isAssistantAnalyticsRoute(rawPathname: string): boolean {
 
 export interface PageViewLocationInput {
 	pathname: string;
-	/** URLSearchParams.toString() output, without the leading question mark. */
+
 	query: string;
 	origin: string;
 }
@@ -261,11 +252,6 @@ function safeRoutePattern(pathname: string): string | null {
 	return null;
 }
 
-/**
- * Collapse route segments that may contain account or business identifiers. The routes are
- * classified on the locale-free path, and the page's language prefix is kept on the result
- * (`/en/products/:productId`), so reports can still split by language.
- */
 export function privacySafeRoutePathname(rawPathname: string): string {
 	const { prefix, pathname } = splitLocale(rawPathname);
 	const safe = privacySafeAppPathname(pathname);
@@ -289,7 +275,6 @@ function privacySafeAppPathname(pathname: string): string {
 	return safeRoutePattern(normalizedPathname) ?? "/:unknown";
 }
 
-/** Prevent identifiers embedded in dynamic-page titles from reaching GA. */
 export function privacySafePageTitle(title: string, pathname: string): string {
 	const safePathname = privacySafeRoutePathname(pathname);
 	if (
@@ -302,13 +287,6 @@ export function privacySafePageTitle(title: string, pathname: string): string {
 	return title.slice(0, 300);
 }
 
-/**
- * GA page-view location for every route.
- *
- * Only campaign-attribution query keys are retained. Account, checkout,
- * procurement, coupon and invitation parameters therefore cannot reach GA4,
- * and dynamic identifiers in known product routes are collapsed to templates.
- */
 export function privacySafePageViewLocation({
 	pathname,
 	query,
@@ -324,11 +302,6 @@ export function privacySafePageViewLocation({
 	};
 }
 
-/**
- * Referrers can carry the same sensitive query values as the current URL.
- * Same-origin referrers keep a templated path; cross-origin referrers keep only
- * their origin because an external path is outside our privacy contract.
- */
 export function privacySafePageReferrer(
 	referrer: string,
 	currentOrigin: string,
@@ -348,7 +321,6 @@ export function privacySafePageReferrer(
 	}
 }
 
-/** One normalized URL produces at most one page_view per component lifetime. */
 export function shouldTrackPageView(
 	lastPageLocation: string | null,
 	nextPageLocation: string,

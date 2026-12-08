@@ -1,23 +1,5 @@
 import { DELEGATED_OPERATION_MAX_TTL_SECONDS } from "../state/session";
 
-/**
- * 代行 credential cookie（56 號 §4.5 L1001–L1009，由 `hawkr-admin` 的
- * `server/session.ts` 搬移；**Max-Age 算式一字不改**）。
- *
- * 兩處刻意與 ADM 那份不同：
- * - **名稱不同名**：同名會讓「哪一個 host 的哪一份」在除錯時分不出來。
- * - **`Path=/adm`，因此不用 `__Host-`**：`__Host-` 強制 `Path=/`，會讓憑證跟著 www
- *   的**每一個**請求（公開商品頁、賣家中心、靜態路由）一起送出。「單獨持有即可
- *   操作」的識別碼必須把暴露面壓到最小，`Path=/adm` 做得到而 `__Host-` 做不到。
- *
- * 影子 cookie 風險（`__Secure-` 不禁 `Domain`，子網域可寫同名值）是**接受**的：
- * credential 沒有任何本地授權力，每一次使用都由 Gateway 重新驗證 ⇒ 影子值的後果
- * 是 9261／9270（fail-closed），不是越權。
- *
- * ⚠️ 全 repo 只有 `/adm/enter` 與 `/adm/api/session/end` 能寫這個 cookie 名
- * （`tests/delegated-operation-session.test.ts` 守著）。
- */
-
 export const PRODUCTION_DELEGATED_COOKIE_NAME =
 	"__Secure-hk_delegated_operation" as const;
 export const LOCAL_DELEGATED_COOKIE_NAME = "hk_delegated_operation" as const;
@@ -75,7 +57,6 @@ export function isSafeOperationCredential(value: unknown): value is string {
 	);
 }
 
-/** 只有 canonical 的 UTC RFC 3339 時間戳能跨過這道信任邊界。 */
 export function parseDelegatedExpiry(value: unknown): string | null {
 	if (
 		typeof value !== "string" ||
@@ -94,24 +75,6 @@ export function parseDelegatedExpiry(value: unknown): string | null {
 	return new Date(epoch).toISOString() === canonicalInput ? value : null;
 }
 
-/**
- * cookie 必須活得**比工作階段久一點**，而不是短一點（餘裕放在後面）。
- *
- * 早死一秒的後果不是「早一秒被踢出去」，而是**換一種錯誤**：
- * credential cookie 不在 ⇒ BFF 的 `GET current` 回 `401 CREDENTIAL_MISSING`（一個
- * **字串**碼，對不上 `DELEGATED_TERMINAL_BIZ_CODES` 的數字表）⇒ 工作區判成 `invalid`
- * 「目前無法確認代行工作階段」，而不是 `expired`「代行工作階段已到期」。dev 實測
- * cookie 比 `expiresAt` 早死 3.3 秒，於是 `labels.ts` 的 expired 那段文案**從來沒有
- * 出現過**，它是死碼。
- *
- * 反過來多活一分鐘沒有任何授權風險：credential 在本地不具任何授權力，每一次使用都由
- * Gateway 重新驗證，過期後一律 9270（fail-closed）—— 那正是我們要的那個碼。
- *
- * 30 秒不夠：工作階段狀態靠 30 秒一次的輪詢確認，餘裕短於一輪就可能整輪都沒問到。
- * 取 60 秒＝與 `DELEGATED_OPERATION_CLOCK_SKEW_SECONDS` 同一份時鐘誤差預算（cookie
- * 的 `Max-Age` 由**瀏覽器**的鐘計時，`expiresAt` 由**後端**的鐘決定，兩者本來就是跨鐘
- * 比較），同時容納傳輸延遲與 `Math.ceil` 之外的零頭。
- */
 export const DELEGATED_COOKIE_EXPIRY_GRACE_SECONDS = 60;
 
 export function createDelegatedCookieOptions(
@@ -154,17 +117,6 @@ export function clearDelegatedCookieOptions(
 	};
 }
 
-/**
- * 只有伺服器**明確證明**工作階段已終止，才可以清掉 credential cookie。
- *
- * 狀態碼本身不是證明：一個籠統的 401 可能只是上游拒絕，一個籠統的 404 可能是
- * 端點沒部署。要嘛是成功 body（`{"ended": true}`），要嘛是窄白名單內的終態業務碼。
- *
- * ⚠️ gateway 的 `DELETE current` 在「已 ended／expired／revoked」與「credential
- * 無法解析」時**都回 200 `{"ended": true}`**（冪等，L2803／L2805）——回 401／404
- * 會讓前端判定「結果不明」，把工作區寫入永久 latch 封鎖。所以下面的終態碼分支
- * 是防禦性的第二條路，不是主要路徑。
- */
 const TERMINAL_BIZ_CODES = new Set([9270, 9271, 9272, 9277]);
 
 export function isDelegatedEndProven(
@@ -187,7 +139,6 @@ export function isDelegatedEndProven(
 	);
 }
 
-/** 序列化成 `Set-Cookie`。route handler 直接寫 header，不經 `cookies()`。 */
 export function serializeDelegatedCookie(
 	name: (typeof DELEGATED_COOKIE_NAMES)[number],
 	value: string,

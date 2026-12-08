@@ -40,7 +40,6 @@ func (s *Service) Cards(ctx context.Context, at time.Time, ids []uuid.UUID, incl
 	return out, nil
 }
 
-// StoreIDs 批次讀商品所屬店家：沒刪除的商品，任何狀態、不看店家曝光。
 func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	if err := checkBatch(ids); err != nil {
 		return nil, err
@@ -59,7 +58,6 @@ func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-// StoresWithPublicProducts 回至少有一件公開商品（ACTIVE、沒刪除）且店家在 at 可曝光的店家 ID，升序。
 func (s *Service) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]int64, error) {
 	ids, err := s.q(ctx).ListStoresWithPublicProducts(ctx, at)
 	if err != nil {
@@ -113,12 +111,10 @@ func skuName(o1, o2 *string) string {
 	return strings.Join(parts, " / ")
 }
 
-// AddFavorite 把商品的收藏數加一（買家在收藏列同一個 transaction 內呼叫，D3）；商品不存在或已刪除回 model.ErrProductNotFound。
 func (s *Service) AddFavorite(ctx context.Context, productID uuid.UUID) error {
 	return s.favorite(ctx, productID, true)
 }
 
-// RemoveFavorite 把商品的收藏數減一，下限 0；商品不存在回 model.ErrProductNotFound，已刪除的商品照減（計數跟著收藏列走）。
 func (s *Service) RemoveFavorite(ctx context.Context, productID uuid.UUID) error {
 	return s.favorite(ctx, productID, false)
 }

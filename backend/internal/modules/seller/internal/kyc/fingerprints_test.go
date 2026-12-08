@@ -10,9 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 )
 
-// 申請寫入防詐保存的欄位只有統編（TAX_ID）；BANK_FINGERPRINT 不是申請的欄位（草稿的修剪只刪 TAX_ID 列，SQL 的 field = 'TAX_ID'），
-// 三個已刪的舊種類（D38）也不再認得：關聯帳號比對遇到它們是錯誤，不是命中。
-// mutation：把 fieldTaxID 改成 BANK_FINGERPRINT → 本測試失敗。
 func TestBankFingerprintIsNotAnApplicationHashField(t *testing.T) {
 	if fieldTaxID == fieldBankFingerprint || fieldTaxID != "TAX_ID" {
 		t.Fatalf("申請的欄位 %q 不能是 fingerprint 的欄位 %q", fieldTaxID, fieldBankFingerprint)
@@ -30,8 +27,6 @@ func TestBankFingerprintIsNotAnApplicationHashField(t *testing.T) {
 	}
 }
 
-// fingerprint 的 hash 輸入帶 provider（不同 provider 的同一字串不同），也不等於統編的輸入。
-// mutation：輸入不帶 provider → 第一個比較失敗；標籤與 IdentityTaxID 相同 → 最後一個比較失敗。
 func TestBankFingerprintInputIsScopedByProviderAndSeparatedFromKYCInputs(t *testing.T) {
 	a, b := model.BankFingerprintInput("stripe", "fp1"), model.BankFingerprintInput("other", "fp1")
 	if bytes.Equal(a, b) || bytes.Equal(a, model.BankFingerprintInput("stripe", "fp2")) {

@@ -22,13 +22,6 @@ import (
 
 func errSessionInvalid() error { return session.Invalid() }
 
-// Authenticate 驗證顧客的 session token 或後台 Access/dev token，回傳呼叫者。
-//
-// 後台 token 是 JWT，以 iss 精確比對選到後台 verifier；其他一律當顧客的 opaque session token，由 session 解析（閒置與絕對逾時、
-// 續期、帳號的停權與角色，每個請求都讀）。管理員第一次認證時建列（零角色）。停權是授權問題，不是認證問題：停權的帳號照樣認證成功，
-// 結果帶停權時間（Authenticated.SuspendedAt），由入口依動作的性質決定能做什麼（A7-D17、A7-D18）。
-//
-// 錯誤：token 無效、逾時或帳號刪除回 KindUnauthenticated；問不到公鑰或資料庫時回其他錯誤。
 func (m *Service) Authenticate(ctx context.Context, token string) (model.Authenticated, error) {
 	if token == "" {
 		return model.Authenticated{}, errSessionInvalid()

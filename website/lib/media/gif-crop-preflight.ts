@@ -22,23 +22,18 @@ export interface GifPreflightResult {
 	height: number;
 	frameCount: number;
 	decodedPixels: number;
-	/** Inclusive cumulative patch pixels, used to budget the selected decode prefix. */
+
 	decodedPixelPrefixes: number[];
-	/** Raw GIF delays, in milliseconds; zero-delay frames stay zero. */
+
 	frameDelaysMs: number[];
 	durationMs: number;
-	/** -1 omits the loop extension; 0 means infinite looping. */
+
 	loopCount: number;
 }
 
 const GIF_HEADER_BYTES = 6;
 const LOGICAL_SCREEN_DESCRIPTOR_BYTES = 7;
 
-/**
- * Structural scan with only a bounded delay list before gifuct builds its tree.
- * It rejects descriptor/extension bombs and reads loop metadata only from a
- * real application extension, never from matching bytes inside image payloads.
- */
 export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 	if (buffer.byteLength > GIF_CROP_MAX_BYTES) {
 		throw new GifPreflightError(

@@ -23,7 +23,7 @@ interface UseInvoiceProfilesResult {
 	profiles: InvoiceProfile[];
 	defaultProfile: InvoiceProfile | null;
 	loading: boolean;
-	/** 端點 1 本身失敗的訊息。mutation 的錯誤由呼叫端 catch（要分業務碼）。 */
+
 	error: string | null;
 	refresh: () => Promise<void>;
 	create: (
@@ -42,15 +42,6 @@ interface UseInvoiceProfilesResult {
 	) => Promise<InvoiceProfile>;
 }
 
-/**
- * 常用發票資料的 react-query 包裝（58A §B08）。三層分工照
- * `lib/hooks/useAddresses.ts`：repo 打 HTTP、hook 管快取、元件只拿資料。
- *
- * 🔴 `setDefault` **不做 optimistic update**（§B-1.0.9 B10t）：它同時改兩筆
- * （新預設 true、舊預設 false），本地模擬互斥一旦錯了就會出現「兩個預設」或
- * 「零個預設」，而畫面看起來完全正常，下一次結帳才靜默開錯載具。等後端回來
- * 再 invalidate 才是唯一不會說謊的做法。
- */
 export function useInvoiceProfiles(): UseInvoiceProfilesResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();

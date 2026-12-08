@@ -32,14 +32,10 @@ const (
 
 var rdbHolder atomic.Pointer[redis.Client]
 
-// SetRedisClient 注入 Redis client。
 func SetRedisClient(r *redis.Client) { rdbHolder.Store(r) }
 
-// GuardRedisClient 回傳注入的 Redis client（或 nil），給限流使用，不另開連線或注入點。
 func GuardRedisClient() *redis.Client { return rdbHolder.Load() }
 
-// SkipRoleCheck 測試環境跳過角色檢查（由 SKIP_ROLE_CHECK 環境變數控制）
-// 身分 header 仍然必須存在，僅跳過 requireSeller/requireAdmin 門檻
 var SkipRoleCheck = os.Getenv("SKIP_ROLE_CHECK") == "true"
 
 func init() {
@@ -139,10 +135,6 @@ func validAccountType(t int32) bool {
 	return (t >= 0 && t <= AccountTypeSellerAndBuyer) || t == AccountTypeAdmin
 }
 
-// JWTAuth 要求登入：信任單體帶的身分 header（見上方常數的說明），重建 gin ctx、往下游的 header 與 gRPC metadata。
-// 沒有或不合法時回 401。名稱沿用自 gateway 自己驗 JWT 的時期，讓既有的路由註冊不必改。
-//
-// 單體無法解析 session 時自己回 503，不會轉到這裡，所以這裡沒有 503。
 func JWTAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !authenticate(c) {
@@ -152,7 +144,6 @@ func JWTAuth() gin.HandlerFunc {
 	}
 }
 
-// OptionalJWTAuth 有身分 header 時套用，沒有時當成訪客；一律不中斷請求。
 func OptionalJWTAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, err := identityFromHeaders(c.Request.Header)
@@ -219,9 +210,6 @@ func formatInt64(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
-// RoleInSet reports whether the canonical role (1=buyer, 2=seller) is present
-// in the accountType bitmask. This is the validation that keeps an active role
-// from ever granting a capability the account does not hold.
 func RoleInSet(role, accountType int32) bool {
 	switch role {
 	case 1:

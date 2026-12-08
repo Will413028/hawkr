@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// App 是裝置 token 所屬的 App：BUYER 只收買家受眾的推播，SELLER 只收店家受眾的。
 type App string
 
 const (
@@ -18,7 +17,6 @@ const (
 	AppSeller App = "SELLER"
 )
 
-// MaxTokenLen 是 token 的長度上限（db/schema.sql 的 CHECK：1 到 4096 個字元）。
 const MaxTokenLen = 4096
 
 func validToken(token string) bool { return token != "" && len(token) <= MaxTokenLen }
@@ -36,9 +34,6 @@ func (s *Service) lockAccount(ctx context.Context, accountID int64) error {
 	return nil
 }
 
-// RegisterDeviceToken 註冊帳號的推播 token：同一個 token 換帳號登入時改綁給呼叫者，並更新最後註冊時間（App 每次啟動、回到前景都呼叫）。
-// 請求真的帶了語系（Accept-Language 協商成功）時，同一個 transaction 也把它記成帳號的 preferred_locale（只在與目前的值不同時寫；多語系 ADR D1「最後一次生效的 UI 語系」）；沒帶語系不動既有的偏好。
-// 先寫語系再共享鎖帳號：identity 的帳號列最先，且改值的 UPDATE 先取得排他鎖，不會從共享鎖升級而與同帳號的並行請求互相等待。
 func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app App, token string) error {
 	l := uitext.LocaleFrom(ctx)
 	switch {
@@ -64,7 +59,6 @@ func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app 
 	return nil
 }
 
-// DeleteDeviceToken 刪除帳號自己的一個 token；不存在或屬於別的帳號也成功，不洩漏它是否存在。
 func (s *Service) DeleteDeviceToken(ctx context.Context, accountID int64, token string) error {
 	if !validToken(token) {
 		return apperr.InvalidInputOn([]string{"Token"}, "%s", text.DeviceTokenInvalid(uitext.LocaleFrom(ctx)))

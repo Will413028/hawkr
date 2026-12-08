@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// App 實作 ReviewAppService。
 type App struct {
 	*presenter
 	reads  Reads
@@ -26,7 +25,6 @@ type App struct {
 
 var _ reviewv1alpha1connect.ReviewAppServiceHandler = (*App)(nil)
 
-// NewApp 建立登入者的評價 handler。能力宣告表（declarations）與 ReviewAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(reads Reads, writes Writes, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, reads, writes, buyers, stores, images, log)
 }

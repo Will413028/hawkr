@@ -290,7 +290,6 @@ func newGuardedEnv(t *testing.T, f *fakeCases) moderationv1alpha1connect.Moderat
 	return moderationv1alpha1connect.NewModerationAdminServiceClient(srv.Client(), srv.URL)
 }
 
-// 沒有權限的管理員每支方法都回 PERMISSION_DENIED、不到模組；OWNER 通過。
 func TestEveryMethodRequiresItsPermission(t *testing.T) {
 	f := &fakeCases{}
 	c := newGuardedEnv(t, f)

@@ -1,9 +1,3 @@
-/**
- * Google Identity Services loader. Loads the GSI client script once and
- * resolves the idToken (the `credential` in the callback) for a given button
- * container. No popup chain — GSI renders a declarative button.
- */
-
 export const GSI_SRC = "https://accounts.google.com/gsi/client";
 export const GSI_LOAD_TIMEOUT_MS = 8_000;
 export const GSI_RETRY_BACKOFF_MS = [750] as const;
@@ -277,10 +271,7 @@ export function loadGsi(options: GsiLoadOptions = {}): Promise<GsiLoadResult> {
 
 export interface GsiRenderOptions {
 	signal?: AbortSignal;
-	/**
-	 * 寫進 ID token 的 `nonce`（OIDC Core §3.2.2.1）：呼叫端要把 token 綁在某個 session 上時，由伺服器
-	 * 給、原樣交給 GSI，伺服器驗 token 時比對。沒有給就不帶。
-	 */
+
 	nonce?: string;
 }
 
@@ -291,7 +282,6 @@ function throwIfAborted(signal?: AbortSignal): void {
 	throw error;
 }
 
-/** Initialise GSI with a credential (idToken) callback and render its button into `el`. */
 export async function renderGoogleButton(
 	el: HTMLElement,
 	clientId: string,
@@ -345,7 +335,6 @@ export async function renderGoogleButton(
 	return loadResult;
 }
 
-/** Test-only reset for the module-level promise, timer, and owned script. */
 export function __resetGsiForTest(): void {
 	if (activeTimeout) {
 		clearTimeout(activeTimeout);

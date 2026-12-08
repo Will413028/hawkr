@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ListBuyerInvoiceProfiles 買家常用發票資料列表
 // @Summary      買家常用發票資料列表
 // @Description  買家常用發票資料列表（58 號設計書 §6.1 端點 1）
 // @Tags         電子發票 (Invoice)
@@ -60,7 +59,6 @@ func (h *Holder) ListBuyerInvoiceProfiles(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// CreateBuyerInvoiceProfile 新增買家常用發票資料
 // @Summary      新增買家常用發票資料
 // @Description  新增買家常用發票資料（58 號設計書 §6.1 端點 2）
 // @Tags         電子發票 (Invoice)
@@ -111,7 +109,6 @@ func (h *Holder) CreateBuyerInvoiceProfile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// UpdateBuyerInvoiceProfile 更新買家常用發票資料
 // @Summary      更新買家常用發票資料
 // @Description  更新買家常用發票資料（58 號設計書 §6.1 端點 3）
 // @Tags         電子發票 (Invoice)
@@ -169,7 +166,6 @@ func (h *Holder) UpdateBuyerInvoiceProfile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// DeleteBuyerInvoiceProfile 刪除買家常用發票資料
 // @Summary      刪除買家常用發票資料
 // @Description  刪除買家常用發票資料（58 號設計書 §6.1 端點 4）
 // @Tags         電子發票 (Invoice)
@@ -215,7 +211,6 @@ func (h *Holder) DeleteBuyerInvoiceProfile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// SetDefaultBuyerInvoiceProfile 設為預設的常用發票資料
 // @Summary      設為預設的常用發票資料
 // @Description  設為預設的常用發票資料（58 號設計書 §6.1 端點 5）
 // @Tags         電子發票 (Invoice)
@@ -261,7 +256,6 @@ func (h *Holder) SetDefaultBuyerInvoiceProfile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetOrderInvoice 查訂單的發票總覽
 // @Summary      查訂單的發票總覽
 // @Description  查訂單的發票總覽（58 號設計書 §6.1 端點 8）
 // @Tags         電子發票 (Invoice)
@@ -304,7 +298,6 @@ func (h *Holder) GetOrderInvoice(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetOrderInvoiceDocument 查訂單的發票文件詳情
 // @Summary      查訂單的發票文件詳情
 // @Description  查訂單的發票文件詳情（58 號設計書 §6.1 端點 9）
 // @Tags         電子發票 (Invoice)
@@ -354,7 +347,6 @@ func (h *Holder) GetOrderInvoiceDocument(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetOrderInvoiceDocumentFile 取得訂單發票 PDF 的下載資訊
 // @Summary      取得訂單發票 PDF 的下載資訊
 // @Description  取得訂單發票 PDF 的下載資訊（58 號設計書 §6.1 端點 10）
 // @Tags         電子發票 (Invoice)
@@ -408,7 +400,6 @@ func (h *Holder) GetOrderInvoiceDocumentFile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListBuyerInvoiceDocuments 買家發票中心列表
 // @Summary      買家發票中心列表
 // @Description  買家發票中心列表（58 號設計書 §6.1 端點 68）
 // @Tags         電子發票 (Invoice)
@@ -469,7 +460,6 @@ func (h *Holder) ListBuyerInvoiceDocuments(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetBuyerInvoiceDocument 查發票文件詳情（依 document_id）
 // @Summary      查發票文件詳情（依 document_id）
 // @Description  查發票文件詳情（依 document_id）（58 號設計書 §6.1 端點 69）
 // @Tags         電子發票 (Invoice)
@@ -512,7 +502,6 @@ func (h *Holder) GetBuyerInvoiceDocument(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetBuyerInvoiceDocumentFile 取得發票 PDF 的下載資訊（依 document_id）
 // @Summary      取得發票 PDF 的下載資訊（依 document_id）
 // @Description  取得發票 PDF 的下載資訊（依 document_id）（58 號設計書 §6.1 端點 70）
 // @Tags         電子發票 (Invoice)
@@ -560,7 +549,6 @@ func (h *Holder) GetBuyerInvoiceDocumentFile(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ResendBuyerInvoiceNotification 買家重寄發票通知
 // @Summary      買家重寄發票通知
 // @Description  買家重寄發票通知（58 號設計書 §6.1 端點 71）
 // @Tags         電子發票 (Invoice)
@@ -607,7 +595,6 @@ func (h *Holder) ResendBuyerInvoiceNotification(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// CreateInvoiceCorrection 買家申請修改發票資料
 // @Summary      買家申請修改發票資料
 // @Description  買家申請修改發票資料（58 號設計書 §6.1 端點 11）
 // @Tags         電子發票 (Invoice)
@@ -664,7 +651,6 @@ func (h *Holder) CreateInvoiceCorrection(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// GetInvoiceCorrection 查發票修改申請
 // @Summary      查發票修改申請
 // @Description  查發票修改申請（58 號設計書 §6.1 端點 12）
 // @Tags         電子發票 (Invoice)
@@ -714,7 +700,6 @@ func (h *Holder) GetInvoiceCorrection(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// CreateInvoiceComplaint 買家提出「未收到發票」申訴
 // @Summary      買家提出「未收到發票」申訴
 // @Description  買家提出「未收到發票」申訴（58 號設計書 §6.1 端點 13）
 // @Tags         電子發票 (Invoice)
@@ -770,7 +755,6 @@ func (h *Holder) CreateInvoiceComplaint(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListOrderInvoiceComplaints 查本訂單的申訴列表
 // @Summary      查本訂單的申訴列表
 // @Description  查本訂單的申訴列表（58 號設計書 §6.1 端點 14）
 // @Tags         電子發票 (Invoice)
@@ -832,7 +816,6 @@ func (h *Holder) ListOrderInvoiceComplaints(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetInvoiceComplaint 查申訴詳情
 // @Summary      查申訴詳情
 // @Description  查申訴詳情（58 號設計書 §6.1 端點 15）
 // @Tags         電子發票 (Invoice)
@@ -882,7 +865,6 @@ func (h *Holder) GetInvoiceComplaint(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RejectInvoiceComplaintResponse 買家駁回賣家的申訴回覆
 // @Summary      買家駁回賣家的申訴回覆
 // @Description  買家駁回賣家的申訴回覆（58 號設計書 §6.1 端點 63）
 // @Tags         電子發票 (Invoice)
@@ -945,7 +927,6 @@ func (h *Holder) RejectInvoiceComplaintResponse(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// WithdrawInvoiceComplaint 買家撤回申訴
 // @Summary      買家撤回申訴
 // @Description  買家撤回申訴（58 號設計書 §6.1 端點 64）
 // @Tags         電子發票 (Invoice)
@@ -1007,7 +988,6 @@ func (h *Holder) WithdrawInvoiceComplaint(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ReopenInvoiceComplaint 買家重新開啟申訴
 // @Summary      買家重新開啟申訴
 // @Description  買家重新開啟申訴（58 號設計書 §6.1 端點 65）
 // @Tags         電子發票 (Invoice)

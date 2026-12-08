@@ -74,12 +74,10 @@ type hashtagJSON struct {
 	DisplayName string `json:"display_name"`
 }
 
-// Get 讀店家自己的商品（任何狀態，沒刪除）。
 func (s *Service) Get(ctx context.Context, storeID int64, productID uuid.UUID) (model.Product, error) {
 	return s.load(ctx, s.q(ctx), productID, storeID, nil)
 }
 
-// OwnSku 讀店家自己的 SKU 此刻的內容與可購買性，含已刪除的 SKU 與商品；SKU 不存在或不是這家店的回 model.ErrSkuNotFound。
 func (s *Service) OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (model.SkuState, error) {
 	r, err := s.q(ctx).GetOwnSkuState(ctx, store.GetOwnSkuStateParams{ID: skuID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -94,13 +92,10 @@ func (s *Service) OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (m
 	}, nil
 }
 
-// GetPublic 讀公開可見的商品：ACTIVE 或 ARCHIVED（下架的商品頁保留，呼叫端以狀態決定可不可以買）、沒刪除、店家在 at 這一刻可曝光（at 是請求的 clock）；
-// 草稿與其他情況回 ErrProductNotFound。
 func (s *Service) GetPublic(ctx context.Context, productID uuid.UUID, at time.Time) (model.Product, error) {
 	return s.loadScoped(ctx, s.q(ctx), productID, scope{public: &at})
 }
 
-// GetAdmin 讀任何店家的商品（任何狀態，沒刪除）；後台唯讀用。
 func (s *Service) GetAdmin(ctx context.Context, productID uuid.UUID) (model.Product, error) {
 	return s.loadScoped(ctx, s.q(ctx), productID, scope{admin: true})
 }
@@ -250,7 +245,6 @@ func likePattern(q string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
 }
 
-// ListSeller 是賣家清單：店家自己的所有沒刪除的商品（任何狀態，不看曝光），最新建立的在前，可依狀態、庫存與關鍵字篩選。size 預設與上限是 model.MaxListPageSize。
 func (s *Service) ListSeller(ctx context.Context, storeID int64, f model.SellerFilter, after *model.ListCursor, size int32) (model.ProductPage, error) {
 	if err := checkSellerFilter(f); err != nil {
 		return model.ProductPage{}, err
@@ -271,7 +265,6 @@ func (s *Service) ListSeller(ctx context.Context, storeID int64, f model.SellerF
 	return finishPage(out, size), nil
 }
 
-// CountSeller 回店家自己符合篩選的商品數（篩選同 ListSeller）。
 func (s *Service) CountSeller(ctx context.Context, storeID int64, f model.SellerFilter) (int32, error) {
 	if err := checkSellerFilter(f); err != nil {
 		return 0, err
@@ -291,7 +284,6 @@ func checkSellerFilter(f model.SellerFilter) error {
 	return nil
 }
 
-// ListAdmin 是後台列表：全站沒刪除的商品（任何狀態），最新建立的在前；total 是符合篩選的總數（不隨游標變）。
 func (s *Service) ListAdmin(ctx context.Context, f model.AdminFilter, after *model.ListCursor, size int32) (model.ProductPage, int32, error) {
 	size = pageSize(size)
 	at, aid := timeCursor(after)
@@ -403,7 +395,6 @@ func nonNil[T any](s []T) []T {
 	return s
 }
 
-// SuggestNames 是搜尋框的商品名稱建議：可見商品的標題含 query，相關度高的在前，已去重，最多 limit 筆（1 到 20，其餘夾在範圍內）。
 func (s *Service) SuggestNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error) {
 	pat := likePattern(query)
 	if pat == "" {
@@ -425,7 +416,6 @@ func filterHashtags(raw []string) ([]string, error) {
 	return names, nil
 }
 
-// SuggestHashtags 是標籤建議：query 可帶開頭的 #；contains 為假是以 query 開頭。回可見商品數多的在前，最多 limit 筆（預設 10，上限 20）。
 func (s *Service) SuggestHashtags(ctx context.Context, at time.Time, query string, contains bool, limit int32) ([]model.HashtagCount, error) {
 	name, _, ok := hashtag.Normalize(query)
 	if !ok {
@@ -446,7 +436,6 @@ func (s *Service) SuggestHashtags(ctx context.Context, at time.Time, query strin
 	return out, nil
 }
 
-// TrendingHashtags 是熱門標籤：各標籤的可見商品數，多的在前，最多 limit 名（預設 20，上限 50）。
 func (s *Service) TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]model.HashtagCount, error) {
 	rows, err := s.q(ctx).TrendingHashtags(ctx, store.TrendingHashtagsParams{At: at, RowLimit: clamp(limit, 20, 50)})
 	if err != nil {

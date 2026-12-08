@@ -15,13 +15,9 @@ import { decideSellerChatAction, isOwnSellerTarget } from "./seller-chat-guard";
 interface SellerChatButtonProps {
 	sellerId: string;
 	className?: string;
-	/** Buyer-view preview keeps the exact CTA but must never open or mutate chat. */
+
 	previewMode?: boolean;
-	/**
-	 * Use the same message icon the buyer Navbar uses instead of the chat
-	 * bubble. Opt-in: the product-page CTA keeps the chat bubble on its filled
-	 * green pill.
-	 */
+
 	navbarIcon?: boolean;
 }
 

@@ -116,7 +116,6 @@ func (f *fixture) emailDelivery(t *testing.T, account int64) uuid.UUID {
 
 const buyerAddress = "buyer@example.com"
 
-// 暫時性錯誤：第一次送出失敗，投遞留在 PENDING 並回錯誤讓 River 重試；重試成功後只送出一次，之後再執行同一個 job 也不重送。
 func TestPushTransientErrorIsRetriedAndDeliveredOnce(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -153,7 +152,6 @@ func TestPushTransientErrorIsRetriedAndDeliveredOnce(t *testing.T) {
 	}
 }
 
-// 最後一次嘗試仍是暫時性錯誤：標永久失敗，不讓紀錄永遠停在 PENDING。
 func TestFinalAttemptOfATransientFailureMarksTheDeliveryFailed(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -168,7 +166,6 @@ func TestFinalAttemptOfATransientFailureMarksTheDeliveryFailed(t *testing.T) {
 	}
 }
 
-// 永久性錯誤（例如 INVALID_ARGUMENT）：不重試（不回錯誤）、標永久失敗，而且不能停用 token。
 func TestPushPermanentErrorIsNotRetriedAndKeepsTheToken(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -191,7 +188,6 @@ func TestPushPermanentErrorIsNotRetriedAndKeepsTheToken(t *testing.T) {
 	}
 }
 
-// email：暫時性錯誤重試後只寄一次，永久性錯誤不重試且不留送出文字；標題是帳號語系的文案。
 func TestEmailTransientErrorIsRetriedOnceAndPermanentErrorIsNot(t *testing.T) {
 	f := setupIntake(t)
 	transient, permanent := f.newAccount(t), f.newAccount(t)
@@ -225,7 +221,6 @@ func TestEmailTransientErrorIsRetriedOnceAndPermanentErrorIsNot(t *testing.T) {
 	}
 }
 
-// UNREGISTERED 與 SENDER_ID_MISMATCH 的 token 被停用（刪除），同一批收下的其他 token 保留，投遞算已送出。
 func TestPushUnregisteredTokenIsDeactivatedAndOthersKept(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -245,7 +240,6 @@ func TestPushUnregisteredTokenIsDeactivatedAndOthersKept(t *testing.T) {
 	}
 }
 
-// 所有 token 都失效：全部停用，投遞標永久失敗（沒有可送的裝置）。
 func TestPushWithOnlyUnregisteredTokensFailsTheDelivery(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -263,7 +257,6 @@ func TestPushWithOnlyUnregisteredTokensFailsTheDelivery(t *testing.T) {
 	}
 }
 
-// THIRD_PARTY_AUTH_ERROR 是設定問題：log 一筆 error 告警，token 不停用，投遞重試。
 func TestPushAuthErrorAlertsAndKeepsTheToken(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -282,7 +275,6 @@ func TestPushAuthErrorAlertsAndKeepsTheToken(t *testing.T) {
 	}
 }
 
-// BUYER 受眾只推 BUYER App、STORE 受眾只推 SELLER App：同一個帳號兩支 App 都有 token 時，不跨 App。
 func TestBuyerAudienceNeverPushesToTheSellerApp(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -312,7 +304,6 @@ func TestBuyerAudienceNeverPushesToTheSellerApp(t *testing.T) {
 	}
 }
 
-// 停權與刪帳號：帳號的 token 在發布事件的同一個 transaction 內消失（transaction rollback 時 token 還在，commit 後才真的沒有），別的帳號不受影響。
 func TestSuspensionAndAccountDeletionRemoveTokensInTheSameTransaction(t *testing.T) {
 	errRollback := errors.New("rollback")
 	cases := []struct {
@@ -366,7 +357,6 @@ func TestSuspensionAndAccountDeletionRemoveTokensInTheSameTransaction(t *testing
 	}
 }
 
-// 60 天沒有重新註冊的 token 被每日 job 清除，近期註冊過的留著。
 func TestStaleDeviceTokensArePurgedAfterSixtyDays(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -389,7 +379,6 @@ func testAddressHash(key []byte, normalized string) []byte {
 	return m.Sum(nil)
 }
 
-// 位址的雜湊在 suppression 名單內不寄（比對的是正規化後位址的雜湊；目前與輪替期間的舊密鑰都查），投遞標永久失敗。
 func TestSuppressedAddressIsNotEmailed(t *testing.T) {
 	for name, key := range map[string][]byte{"目前的密鑰": testSuppressionKeys.Current, "輪替期間的舊密鑰": testSuppressionKeys.Previous} {
 		t.Run(name, func(t *testing.T) {
@@ -412,7 +401,6 @@ func TestSuppressedAddressIsNotEmailed(t *testing.T) {
 	}
 }
 
-// 沒有設定雜湊密鑰時判斷不了名單：不寄、job 回錯誤重試（fail closed）。
 func TestEmailIsNotSentWithoutSuppressionKeys(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -430,7 +418,6 @@ func TestEmailIsNotSentWithoutSuppressionKeys(t *testing.T) {
 	}
 }
 
-// 只寄已驗證的信箱：自填的信箱與沒有信箱都不寄。
 func TestEmailOnlyGoesToAVerifiedAddress(t *testing.T) {
 	f := setupIntake(t)
 	selfEntered, none := f.newAccount(t), f.newAccount(t)
@@ -449,7 +436,6 @@ func TestEmailOnlyGoesToAVerifiedAddress(t *testing.T) {
 	}
 }
 
-// 送出前收件人已刪除：投遞標永久失敗、不寫送出文字，provider 沒有被呼叫（清除之後才執行的待送 job 不得寫回文字，R1-4）。
 func TestDeliveryToADeletedRecipientFailsWithoutSentText(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -493,7 +479,6 @@ func (b beforeMail) Send(ctx context.Context, e resend.Email) error {
 	return b.mail.Send(ctx, e)
 }
 
-// 有 token 收下之後，失效 token 的刪除失敗不得讓 job 回錯誤（重試會對已收到的裝置重推）：先定案 SENT，刪除失敗只記 log，token 留到下次推送再清（R1-2）。
 func TestTokenDeleteFailureAfterASuccessfulPushStillSettlesSent(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -533,7 +518,6 @@ func (f *fixture) deletingService(acct int64) *deliver.Service {
 	})
 }
 
-// 送出之後收件人才被刪除：provider 已收下，投遞照記 SENT，但不留送出文字與語系（D16；settle 的「sent 且收件人已不在」分支）。
 func TestRecipientDeletedAfterSendIsSentWithoutSentText(t *testing.T) {
 	ctx := context.Background()
 	t.Run("push", func(t *testing.T) {
@@ -568,7 +552,6 @@ func TestRecipientDeletedAfterSendIsSentWithoutSentText(t *testing.T) {
 	})
 }
 
-// 推播與 email 依帳號 preferred_locale 在送出時組字（讀真的 identity）：同一個意圖，英文帳號收到英文標題，投遞紀錄記下實際使用的語系。
 func TestEmailIsComposedInTheRecipientsPreferredLocale(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -599,7 +582,6 @@ func TestEmailIsComposedInTheRecipientsPreferredLocale(t *testing.T) {
 	}
 }
 
-// 帶圖片的型別：渠道 job 以注入的 ImageURL 組出絕對網址，送進 FCM 的請求本文有 apns.fcm_options.image；沒有圖的型別不帶。
 func TestPushOfAnImageTypeCarriesTheImageInTheFCMPayload(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -634,7 +616,6 @@ func TestPushOfAnImageTypeCarriesTheImageInTheFCMPayload(t *testing.T) {
 	}
 }
 
-// App 啟動時呼叫 RegisterDeviceToken 帶著協商出的語系：不同才更新帳號的 preferred_locale，之後的渠道 job 以新語系組字（整條路徑都是真的 identity）。
 func TestRegisterDeviceTokenRecordsTheRequestLocaleForLaterDeliveries(t *testing.T) {
 	f := setupIntake(t)
 	ctx := context.Background()
@@ -665,7 +646,6 @@ func TestRegisterDeviceTokenRecordsTheRequestLocaleForLaterDeliveries(t *testing
 	}
 }
 
-// 請求沒有帶語系（沒有 Accept-Language，ctx 只有預設值）時不得用預設的 zh-TW 蓋掉已存的 en。
 func TestRegisterDeviceTokenWithoutALocaleKeepsTheStoredPreference(t *testing.T) {
 	f := setupIntake(t)
 	ctx := context.Background()
@@ -684,7 +664,6 @@ func TestRegisterDeviceTokenWithoutALocaleKeepsTheStoredPreference(t *testing.T)
 	}
 }
 
-// 公告的推播文字讀取時才解析（參數只有公告 ID）：渠道 job 讀得到公告內容，推給收件人的 BUYER App。
 func TestAnnouncementPushIsDeliveredWithTheAnnouncementText(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	acct := f.newAccount(t)

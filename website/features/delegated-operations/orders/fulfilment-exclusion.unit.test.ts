@@ -43,7 +43,6 @@ function read(file: string): string {
 
 const delegatedFiles = DELEGATED_ORDER_DIRS.flatMap((dir) => walk(dir));
 
-/** 出貨／履約與「代行下不掛」的資料層。命中任一個都代表禁區被接回來了。 */
 const FORBIDDEN_IMPORT_TOKENS = [
 	"lib/seller/shipment",
 	"lib/after-sales",
@@ -55,10 +54,8 @@ const FORBIDDEN_IMPORT_TOKENS = [
 	"lib/orders/repo",
 ];
 
-/** 即時同步的訂閱者掛在賣家中心外框（代行用的是 `DelegatedWorkspaceFrame`，不會接回）。 */
 const SELLER_SHELL = "features/seller-center/components/SellerCenterShell.tsx";
 
-/** 畫面上的履約元素。`批次` 只出現在商品頁，訂單頁一顆都不准有。 */
 const FORBIDDEN_MARKUP_TOKENS = [
 	'type="checkbox"',
 	"批次",

@@ -43,12 +43,6 @@ import {
 	SUSPENDED_SELLER_CAPABILITIES,
 } from "./e2e/helpers/mock-gateway";
 
-/**
- * e2e 的 Connect fixture 必須是契約的真實 wire 形狀（website-e2e-verify「Mock 必須是真實的 wire 形狀」）：
- * 這裡把 fixture 交給生成碼的 proto3 JSON 解析器，欄位名或列舉名寫錯會當場丟錯，而不是在瀏覽器裡
- * 悄悄變成空值。
- */
-
 test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () => {
 	const message = fromJson(
 		GetMyStoreResponseSchema,

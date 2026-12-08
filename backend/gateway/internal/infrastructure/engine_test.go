@@ -28,13 +28,6 @@ func TestNewEngine_BodyGuardRunsBeforeAnyBodyRead(t *testing.T) {
 	}
 }
 
-// End-to-end: proves the write-deadline Unwrap() chain (Task 3's Logger
-// wrapping) and the streaming write-deadline code (Tasks 4/5) actually
-// compose through the real newEngine(...) middleware stack — each is only
-// proven in isolation elsewhere (logger_integration_test.go's
-// TestLogger_ResponseControllerCanSetDeadline; sse/stream_test.go and
-// handler/ai_stream_test.go's raw fake writers). httptest.NewRecorder()
-// doesn't support deadlines, so this needs a real connection.
 func TestNewEngine_WriteDeadlineSurvivesFullMiddlewareChain(t *testing.T) {
 	cfg := &config.Config{}
 	r := newEngine(cfg, zap.NewNop(), &handler.Holder{})

@@ -47,7 +47,6 @@ func (xBiz) DeleteAll(context.Context) (int64, error)                           
 func (xBiz) Insert(context.Context, time.Time, time.Time) error                   { return nil }
 func (f xBiz) SetCoverage(context.Context, time.Time, time.Time, time.Time) error { return nil }
 
-// Snapshot 回「推送時間 −30 天 ～ +400 天」的涵蓋區間：這些測試只需要區間罩得住測試日期。
 func (f xBiz) Snapshot(context.Context, time.Time, time.Time) ([]time.Time, *domain.BusinessDayCoverage, error) {
 	if f.synced == nil {
 		return nil, nil, nil
@@ -172,7 +171,6 @@ func xRow(id, buyerID int64, status string, version int64) domain.Complaint {
 	}
 }
 
-// 🔴 這是本檔最重要的一支。三支動作端點都必須通過——比 code 相同是不夠的。
 func TestComplaintActionsForeignAndMissingAreByteIdentical(t *testing.T) {
 	const foreignID, missingID int64 = 6001, 6002
 
@@ -229,7 +227,6 @@ func TestComplaintActionsForeignAndMissingAreByteIdentical(t *testing.T) {
 	}
 }
 
-// 建案的 Tier A：別人的訂單回 9301，與「這張訂單沒有發票文件」逐位元相同。
 func TestCreateComplaintForeignOrderIsByteIdenticalToMissingOrder(t *testing.T) {
 	s := newComplaintServer()
 
@@ -282,7 +279,6 @@ func TestCreateComplaintSuccessShape(t *testing.T) {
 	}
 }
 
-// 9310：HTTP 200 ＋ 非零 code ＋ **data 必須在**（前端要用 data.complaintId 導頁）。
 func TestCreateComplaintDuplicateCarriesExistingCaseInData(t *testing.T) {
 	existing := xRow(6100, xBuyerA, codemeta.InvoiceComplaintStatusOpen.Value, 0)
 	s := newComplaintServer(existing)
@@ -345,8 +341,6 @@ func TestComplaintActionsRejectMalformedArguments(t *testing.T) {
 	}
 }
 
-// expectedVersion = "0" 是合法值（chk_invcomp_version_nonneg 從 0 起算），
-// 不得與「缺席」共用一條路。
 func TestComplaintActionAcceptsZeroVersion(t *testing.T) {
 	s := newComplaintServer(xRow(6400, xBuyerA, codemeta.InvoiceComplaintStatusOpen.Value, 0))
 

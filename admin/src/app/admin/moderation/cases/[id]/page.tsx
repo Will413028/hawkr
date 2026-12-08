@@ -46,10 +46,6 @@ import "@/styles/pages/DelegatedOperations.css";
 
 const conflictText: ConflictText = CASE_CONFLICT_TEXT;
 
-/**
- * 社群檢舉案件詳情：案件與它的全部檢舉（舊到新）。進行中的案件可以決定（帶讀到的 etag；版本衝突時重讀）；
- * 已結案是終態，不顯示決定的操作。版本衝突時重讀；重讀後案件已結案（對話框隨之消失），衝突說明改用 toast。
- */
 export default function ModerationCaseDetailPage() {
 	const router = useRouter();
 	const params = useParams<{ id: string }>();

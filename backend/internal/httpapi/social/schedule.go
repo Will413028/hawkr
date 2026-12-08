@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-// ListPendingSchedules 是店主看自己店待發布的排程（含代行排的）。店家由 seller.CurrentStore 推導，只讀這家店的排程。
 func (h *App) ListPendingSchedules(ctx context.Context, req *connect.Request[pb.ListPendingSchedulesRequest]) (*connect.Response[pb.ListPendingSchedulesResponse], error) {
 	st, err := h.store(ctx)
 	if err != nil {
@@ -45,7 +44,6 @@ func (h *App) ListPendingSchedules(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(out), nil
 }
 
-// CancelPostSchedule 是店主取消貼文待發布的排程（不分發起者）。
 func (h *App) CancelPostSchedule(ctx context.Context, req *connect.Request[pb.CancelPostScheduleRequest]) (*connect.Response[pb.CancelPostScheduleResponse], error) {
 	id, err := rpc.ParseUUID("post_id", req.Msg.GetPostId())
 	if err != nil {

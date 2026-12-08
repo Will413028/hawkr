@@ -15,8 +15,6 @@ interface Props {
 	className?: string;
 }
 
-/** Platform arbitration (申訴 / 仲裁) timeline + decision. Read-only; shared by
- * the buyer detail page and the seller case drawer. */
 export function AfterSaleArbitrationCard({
 	arbitration,
 	className = "",

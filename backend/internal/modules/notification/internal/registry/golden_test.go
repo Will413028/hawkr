@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 每個型別在每個語系的固定輸出：改文案、改參數的格式或時間版面都會在這裡紅，要改就連預期一起改。
 func TestGoldenRendering(t *testing.T) {
 	cases := []struct {
 		typ    string
@@ -94,7 +93,6 @@ func TestGoldenRendering(t *testing.T) {
 	}
 }
 
-// 冪等鍵的固定輸出：事件來源身分變了，同一個事件會被當成新事件。
 func TestGoldenIdempotencyKeys(t *testing.T) {
 	const id = "0190a000-0000-7000-8000-000000000001"
 	for typ, params := range map[string]string{
@@ -109,8 +107,6 @@ func TestGoldenIdempotencyKeys(t *testing.T) {
 	}
 }
 
-// en 發佈門檻（multi-locale ADR）：型別能組出的每個值在 en 都有文字，不退回中文。政策分類是 policy.Values() 的全部（停權可用任何一個）。
-// 缺任何一個 en 文字，這個測試就紅；不在執行期偵測、也不退回 zh-TW。
 func TestEveryRenderableValueHasEnglishText(t *testing.T) {
 	han := regexp.MustCompile(`\p{Han}`)
 	e, _ := Lookup("account_suspended")
@@ -147,7 +143,6 @@ func TestEveryRenderableValueHasEnglishText(t *testing.T) {
 	}
 }
 
-// 公告：參數只有公告 ID，標題與內文來自 Load 解析出來的公告；任何請求語系都是同一份英文，Locale 是 EN。
 func TestGoldenAnnouncementRendering(t *testing.T) {
 	e, ok := Lookup("announcement")
 	if !ok {
@@ -200,7 +195,6 @@ func (s *announcementSource) Announcements(_ context.Context, ids []uuid.UUID) (
 	return out, nil
 }
 
-// Load 以一批參數裡的公告 ID 一次向 Sources 取文字：一次呼叫、結果同序、查不到的是零值、壞掉的快照只影響那一列；沒有 Load 的型別回零值。
 func TestLoadResolvesTheAnnouncementsInOneCall(t *testing.T) {
 	e, _ := Lookup("announcement")
 	known := uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")

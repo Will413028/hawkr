@@ -17,7 +17,6 @@ const (
 	contentPost  = "0190a000-0000-7000-8000-0000000000c3"
 )
 
-// 內容側每個型別在每個語系的固定輸出（含深連結與聚合鍵）：改文案、路徑或前綴都會紅，要改就連預期一起改。
 func TestGoldenContentRendering(t *testing.T) {
 	const at = `"occurred_at":"2026-11-23T04:30:00Z"`
 	posts := "/sellers/20260001/posts"
@@ -77,7 +76,6 @@ func TestGoldenContentRendering(t *testing.T) {
 	}
 }
 
-// 店家解析不到 store_code（沒有公開頁或已不存在）時，需要 store_code 的連結是空的，通知本身照常組出。
 func TestStoreCodeLinkIsEmptyWhenTheStoreDoesNotResolve(t *testing.T) {
 	for _, name := range []string{"comment_created", "post_liked", "post_published_item"} {
 		e, _ := Lookup(name)
@@ -89,7 +87,6 @@ func TestStoreCodeLinkIsEmptyWhenTheStoreDoesNotResolve(t *testing.T) {
 	}
 }
 
-// Load 一批參數只問一次 store_code，重複的店只問一次，查不到的是 0。
 func TestContentLoadResolvesStoreCodesInOneCall(t *testing.T) {
 	e, _ := Lookup("comment_created")
 	src := &announcementSource{codes: map[int64]int64{7: 20260001}}
@@ -106,7 +103,6 @@ func TestContentLoadResolvesStoreCodesInOneCall(t *testing.T) {
 	}
 }
 
-// 語系前綴（D20）由註冊表統一加：en 文字加 /en，zh-TW 不加，空連結維持空；對任何型別一樣，不是各型別自己記得加。
 func TestDeepLinkGetsTheLocalePrefixCentrally(t *testing.T) {
 	type linkParams struct {
 		Link string `json:"link"`
@@ -143,7 +139,6 @@ func TestDeepLinkGetsTheLocalePrefixCentrally(t *testing.T) {
 	}
 }
 
-// 店家號碼不合法的列（store_id <= 0）不進 StoreCodes 查詢，也不讓整批失敗：該列沒有連結，其餘照常解析。
 func TestContentLoadDropsInvalidStoreIDsBeforeTheLookup(t *testing.T) {
 	e, _ := Lookup("comment_created")
 	src := &announcementSource{codes: map[int64]int64{7: 20260001}}
@@ -165,7 +160,6 @@ func TestContentLoadDropsInvalidStoreIDsBeforeTheLookup(t *testing.T) {
 	}
 }
 
-// 補貨通知的推播圖片取自參數的 image_key（D14）。
 func TestProductRestockedCarriesThePushImageKey(t *testing.T) {
 	e, _ := Lookup("product_restocked")
 	raw, _, err := e.ExampleParams()
@@ -178,7 +172,6 @@ func TestProductRestockedCarriesThePushImageKey(t *testing.T) {
 	}
 }
 
-// 同一則貼文重新發布（公開、取消、再公開）的事件不同、貼文相同：母意圖的冪等鍵只看貼文。
 func TestPostPublishedIdempotencyKeyIgnoresTheEventID(t *testing.T) {
 	e, _ := Lookup("post_published")
 	key := func(event string) string {

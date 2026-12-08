@@ -15,17 +15,11 @@ import Link from "@/components/shared/Link";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { optionalText, type UiText, useUiText } from "@/lib/i18n/ui-text";
 
-/** 賣家自己的店，用來組討論串連結。 */
 export interface OwnStore {
 	id: string;
 	storeCode: string;
 }
 
-/**
- * 內容下架對象的連結：貼文與貼文留言連到賣家中心自己的貼文（下架中也看得到），討論區留言連到單一討論串頁。賣家點了看不到（`linkAvailable` 為 false，由伺服器依刪除與下架判斷）、
- * 快照不在或沒有連結目標時沒有連結。討論串頁的網址段是店家的 store_code，只有討論串屬於 `store`（賣家自己的店）時
- * 才讀得到，否則沒有連結。
- */
 export function contentHref(
 	content: ContentRef,
 	store?: OwnStore,
@@ -44,10 +38,6 @@ export function contentHref(
 	}
 }
 
-/**
- * 措施裡被下架的內容，逐則列出種類、摘要、發文時間與連結。快照已清空（`CLEARED`）時只列種類，
- * 並以目錄文案說明副本已超過保留期限刪除。
- */
 export function MeasureContents({
 	contents,
 	store,

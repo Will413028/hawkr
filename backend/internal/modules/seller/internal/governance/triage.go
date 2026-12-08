@@ -46,8 +46,6 @@ func joinCase(ctx context.Context, q *store.Queries, existing *store.SellerCase,
 	return joined, err == nil, err
 }
 
-// Triage 分案：判定平台判定類別，把通報掛到去處（Target）指定的案件：加入這家店那個類別進行中的案件，或開新案件（嚴重度）；去處此刻不成立回案件版本衝突。只有還沒有案件也沒有結果的通報可以
-// （Availability().Triage）。鎖順序：店家列 → 通報列（比對版本）→ 案件列；先做無狀態的驗證（類別的子集、去處的形狀與嚴重度的值），版本與狀態都不符時先回版本衝突。
 func (s *Service) Triage(ctx context.Context, in model.TriageReportInput) (model.AdminReport, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminReport{}, err

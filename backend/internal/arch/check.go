@@ -7,13 +7,11 @@ import (
 	"strings"
 )
 
-// Package 是一個套件與它 import 的套件（含測試檔的 import）。
 type Package struct {
 	ImportPath string
 	Imports    []string
 }
 
-// Violation 是一條違反依賴規則的紀錄。Import 為空代表違規的是套件本身的位置。
 type Violation struct {
 	Package string
 	Import  string
@@ -86,7 +84,6 @@ func locate(importPath string) location {
 	return location{layer: layerUnknown}
 }
 
-// Check 回傳 pkgs 違反依賴規則之處。modulesOnDisk 是 internal/modules 底下實際存在的目錄名。
 func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []Violation {
 	var out []Violation
 	for _, m := range modulesOnDisk {
@@ -114,7 +111,6 @@ func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []V
 	return out
 }
 
-// CheckInternal 檢查根套件與模組內部 package 的依賴圖。
 func CheckInternal(pkgs []Package, graphs map[string]InternalGraph, modulesOnDisk []string) []Violation {
 	var out []Violation
 	packagesOnDisk := make(map[string]bool, len(pkgs))
@@ -187,7 +183,6 @@ func CheckInternal(pkgs []Package, graphs map[string]InternalGraph, modulesOnDis
 	return out
 }
 
-// ValidateInternalGraphs 檢查圖的節點、邊與環。
 func ValidateInternalGraphs(graphs map[string]InternalGraph) []string {
 	var problems []string
 	for m, graph := range graphs {
@@ -251,7 +246,6 @@ func forbidden(from, to location, deps map[string][]string) string {
 	return ""
 }
 
-// ValidateTable 檢查依賴表本身：依賴的對象必須存在、不得依賴自己、不得重複、不得有環。
 func ValidateTable(deps map[string][]string) []string {
 	var problems []string
 	names := make([]string, 0, len(deps))

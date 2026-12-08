@@ -62,7 +62,6 @@ func ids(n int) []int64 {
 
 var actor = adminaudit.Actor{AdminID: 7, Action: "test"}
 
-// 原始名單長度超過上限立即拒絕，不查買家；上限內先去重再算 1 到 MaxIssueBatch：500 個不重複加重複的通過、501 個不重複被拒。
 func TestIssueBoundsTheRawListAndDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	b := &fakeBuyers{stop: true}
 	s := newService(b)
@@ -86,7 +85,6 @@ func TestIssueBoundsTheRawListAndDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	}
 }
 
-// 買家不存在：指出第一個在請求陣列的位置（重複的不影響位置），不碰資料庫。
 func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true, 13: true}}
 	s := newService(b)
@@ -96,7 +94,6 @@ func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 	}
 }
 
-// DESIGNATED 的名單與限店的店家在寫入前檢查：名單指出第一個不存在的位置；店家不存在或已關閉指出 StoreID，停權不擋。
 func TestCreateCampaignChecksTheTargetListBeforeWriting(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true}}
 	s := newService(b)

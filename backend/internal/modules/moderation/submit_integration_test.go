@@ -46,7 +46,6 @@ func (f *fixture) decideHide(t *testing.T, caseID uuid.UUID, version int64) (Cas
 	})
 }
 
-// 30 筆檢舉同一對象只有一個進行中案件；結案後 30 筆的推導結果都等於案件決定。
 func TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -94,7 +93,6 @@ func TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision(t *testing.T)
 	}
 }
 
-// 不違規：每筆檢舉的結果是 NO_VIOLATION，內容不處置。
 func TestNoViolationLeavesTheContentAndDerivesTheOutcome(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -110,7 +108,6 @@ func TestNoViolationLeavesTheContentAndDerivesTheOutcome(t *testing.T) {
 	}
 }
 
-// 結案後對同一對象的新檢舉開新案件；進行中重送回傳既有的檢舉，結案後同一位檢舉人可以再檢舉。
 func TestResendReturnsTheExistingReportAndAClosedCaseAllowsANewOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -133,7 +130,6 @@ func TestResendReturnsTheExistingReportAndAClosedCaseAllowsANewOne(t *testing.T)
 
 func errOf[T any](_ T, err error) error { return err }
 
-// 並行結案同一案只有一個成功，其餘回 VersionConflict。
 func TestConcurrentCloseHasExactlyOneWinner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -167,7 +163,6 @@ func TestConcurrentCloseHasExactlyOneWinner(t *testing.T) {
 	}
 }
 
-// 並行送出 25 筆不同對象的檢舉，成功數恰好 20。
 func TestConcurrentSubmitsAreCappedAtTheDailyLimit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -206,7 +201,6 @@ func TestConcurrentSubmitsAreCappedAtTheDailyLimit(t *testing.T) {
 	}
 }
 
-// 已到上限的檢舉人重送已檢舉過的對象回傳既有檢舉且成功，對新對象被拒絕（重送不吃額度）；換台北日後額度重算。
 func TestAtTheLimitAResendSucceedsButANewTargetIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -238,7 +232,6 @@ func TestAtTheLimitAResendSucceedsButANewTargetIsRefused(t *testing.T) {
 	}
 }
 
-// SD23：不驗證目標存在、不禁止檢舉自己。
 func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -292,7 +285,6 @@ func (f *fixture) storeOwnerBuyer(t *testing.T, w world) int64 {
 	return p.BuyerID
 }
 
-// 25 位不同檢舉人並行檢舉同一對象：只開一個進行中案件，25 筆檢舉全部掛進它（進行中案件的 partial UNIQUE 擋住並行開案）。
 func TestConcurrentReportsOfOneTargetShareExactlyOneOpenCase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -38,10 +38,6 @@ func (f *chargeFixture) topupSending(t *testing.T, orderNo string) (PaymentTrans
 	return tr, r
 }
 
-// 已算進轉帳金額的退款失敗：賣家少收 30，補一筆 30 的轉帳（新的冪等鍵、同一個 charge），恰好一次；轉帳列不變（amount 70、沒有第二筆轉帳列、沒有撤回），
-// 重跑 job 不再呼叫 provider。
-// mutation：退款失敗的 SQL 不進補差額 WAITING（FailRefundCall 拿掉 topup_status 的寫入）→ 沒有補差額、賣家少收，失敗。
-// mutation：補差額呼叫的金額改成 called.Amount + 1 → provider 收到的補差額金額不是 30，失敗。
 func TestADeductedRefundThatFailsGetsExactlyOneTopUpTransferToTheSeller(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -75,8 +71,6 @@ func TestADeductedRefundThatFailsGetsExactlyOneTopUpTransferToTheSeller(t *testi
 	f.noViolations(t)
 }
 
-// 沒有算進轉帳金額的退款失敗不補：轉帳成立之後才建立的退款（錢本來就留在平台，賣家的轉帳金額沒扣它），失敗時沒有補差額、沒有 job、不呼叫 provider。
-// mutation：退款失敗的 SQL 不看 transfer_deducted（FailRefundCall 的 WHEN transfer_deducted 改成 WHEN true）→ 補了 40 給賣家，失敗。
 func TestARefundThatWasNotDeductedFromTheTransferNeedsNoTopUpWhenItFails(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -99,8 +93,6 @@ func TestARefundThatWasNotDeductedFromTheTransferNeedsNoTopUpWhenItFails(t *test
 	f.noViolations(t)
 }
 
-// 轉帳結果不明時退款失敗：補差額等在 WAITING（還不知道賣家收到的是不是扣過的金額），轉帳成立的 transaction 才開始補差額並排 job。
-// mutation：acceptTransfer 成功後不呼叫 startTopups → 轉帳成立後補差額仍在 WAITING、沒有 job，失敗。
 func TestATopUpWaitsForTheTransferToSucceedBeforeItStarts(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -136,9 +128,6 @@ func TestATopUpWaitsForTheTransferToSucceedBeforeItStarts(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 轉帳換新鍵重新算定金額，已失敗的退款不在新的金額裡，賣家直接收到：補差額釋出（counted_in_new_amount），不補第二次（否則賣家多收 30）。
-// mutation：claimTransfer 的重算分支不釋出 WAITING 的補差額 → 轉帳成立時補差額被排出去，賣家多收，失敗。
-// mutation：claimTransfer 的重算分支不重寫 transfer_deducted → 失敗的退款仍標成已算進轉帳金額，下面的欄位檢查失敗。
 func TestAKeyRotationReleasesTheTopUpOfARefundTheNewAmountNoLongerCounts(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -171,8 +160,6 @@ func TestAKeyRotationReleasesTheTopUpOfARefundTheNewAmountNoLongerCounts(t *test
 	f.noViolations(t)
 }
 
-// 轉帳終局失敗（沒有搬錢）：等待中的補差額釋出（transfer_failed）並清掉「已算進轉帳金額」，之後新的轉帳以當時的退款重算，失敗的退款不在其中。
-// mutation：failTransfer 拿掉 settleTopupsWithoutTransfer → 補差額留在 WAITING，失敗。
 func TestAPermanentlyFailedTransferReleasesTheWaitingTopUp(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -197,8 +184,6 @@ func TestAPermanentlyFailedTransferReleasesTheWaitingTopUp(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 補差額被可重試拒絕（平台餘額不足、沒有執行）：換新冪等鍵重試，不計期限；重送被拒絕保持原鍵。
-// mutation：RotateRefundTopupKey 不換鍵（拿掉 topup_idempotency_key = gen_random_uuid()）→ 重試用同一把鍵，失敗。
 func TestARetryableRefusalOfTheTopUpRotatesItsIdempotencyKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -220,8 +205,6 @@ func TestARetryableRefusalOfTheTopUpRotatesItsIdempotencyKey(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 補差額結果不明：回應遺失（provider 那邊已有一筆）過了 ResendWindow 只查回，找到就收下，不建第二筆、不再呼叫 CreateTransfer、鍵不變。
-// mutation：topUp() 在過了視窗之後不走 lookupTopup 而直接重送 → 呼叫次數增加或出現第二筆補差額，失敗。
 func TestAnUnknownTopUpFoundByLookupCreatesNoSecondTransfer(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -240,9 +223,6 @@ func TestAnUnknownTopUpFoundByLookupCreatesNoSecondTransfer(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 補差額結果不明且 provider 那邊沒有：查無要滿 NotFoundAfter 才算證明上一次不存在，這時才換新鍵重送（錢不能留在平台）；沒滿就稍後再查、鍵不變。
-// mutation：lookupTopup 查無就換鍵、不等 NotFoundAfter → 未滿時鍵已被換，失敗。
-// mutation：lookupTopup 換鍵之後不清 topup_called_at（RotateRefundTopupKey 拿掉 topup_called_at = NULL）→ 新鍵不重送，失敗。
 func TestAnUnknownTopUpThatLookupProvesAbsentIsResentWithANewKeyOnlyAfterTheWait(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -269,8 +249,6 @@ func TestAnUnknownTopUpThatLookupProvesAbsentIsResentWithANewKeyOnlyAfterTheWait
 	f.noViolations(t)
 }
 
-// 補差額被 provider 永久拒絕：進 RELEASED（賣家少收，錢留在平台）並發 MoneyAnomaly 交後台，不重試。
-// mutation：releaseTopup 不發 MoneyAnomaly → 沒有告警事件，失敗。
 func TestAPermanentRefusalOfTheTopUpReleasesItAndAlertsTheMoneyAnomaly(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -287,8 +265,6 @@ func TestAPermanentRefusalOfTheTopUpReleasesItAndAlertsTheMoneyAnomaly(t *testin
 	f.noViolations(t)
 }
 
-// 補差額查回連續失敗進 ANOMALY（補掃不再重試、發 MoneyAnomaly）；後台結案成成功要核對 provider 證據（依列上的嘗試 ID 查回），成功進 DONE、失敗進 RELEASED，各留一筆稽核。
-// mutation：ResolveAnomaly 的 AnomalyTopup 不核對證據（verifyEvidence 直接回空的 proof）→ 錯的證據 ID 被收下，失敗。
 func TestATopUpAnomalyIsResolvedOnlyAgainstTheProvidersEvidence(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -341,9 +317,6 @@ func TestATopUpAnomalyIsResolvedOnlyAgainstTheProvidersEvidence(t *testing.T) {
 	f2.noViolations(t)
 }
 
-// 併發：兩筆已算進轉帳金額的退款失敗與轉帳成立同時進來（轉帳先回應遺失、列 PENDING），不管誰先誰後，每筆退款恰好排一個補差額 job、provider 那邊恰好多兩筆轉帳；
-// 同一筆補差額被兩個 job 同時執行也只補一次（同鍵冪等，後到的看到 DONE）。
-// mutation：startTopups 不鎖也不看 WAITING（WaitingTopups 改成不過濾 topup_status）→ 補差額被排到不該補的退款或重複排，失敗。
 func TestConcurrentRefundFailuresAndTransferSuccessNeverTopUpTwice(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

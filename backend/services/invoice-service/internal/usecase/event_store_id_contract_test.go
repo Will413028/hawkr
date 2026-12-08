@@ -794,7 +794,6 @@ var knownEventPayloadTypes = []string{
 	"complaintRespondedEvent", "resolvedExternallyEvent", "taxStatusChangedEvent",
 }
 
-// TestEventPayloadsObeyWireRoutingRules 是本 package 的實際 gate。
 func TestEventPayloadsObeyWireRoutingRules(t *testing.T) {
 	fset, files := parsePackageFiles(t, ".")
 	rep := checkEventPayloads(fset, files)
@@ -834,16 +833,6 @@ func TestEventPayloadsObeyWireRoutingRules(t *testing.T) {
 	}
 }
 
-// TestEventPayloadGateCatchesEveryKnownBypass 證明上面那道 gate **抓得到什麼**。
-//
-// 🔴 沒有這一支，把 checkEventPayloads 改成永遠回空也會全綠 —— 而那長得跟修好
-// 一模一樣。每個反例都刻意「長得像正例」：命名對、能編譯、下游讀得到那個 key。
-//
-// 🔴 注意這裡**只放編譯得過的繞道**。`ev.StoreID = strconv.FormatInt(...)`、
-// `s := ...; ev.StoreID = s`、`ev.StoreID = 自寫 helper(...)` 三種已經由
-// internal/eventwire 的不透明型別在編譯期擋掉（證據見
-// TestEventWireTypesCannotBeBuiltOutsideTheirPackage 與 scripts 側的變異實驗），
-// 不需要也不應該由 AST 層重複守。
 func TestEventPayloadGateCatchesEveryKnownBypass(t *testing.T) {
 	const preamble = "package usecase\nimport \"encoding/json\"\n"
 	bt := func(s string) string { return "`" + s + "`" }
@@ -1134,17 +1123,6 @@ func emit(i domain.Issuer, doc domain.Document) error {
 	}
 }
 
-// TestEventWireTypesCannotBeBuiltOutsideTheirPackage 守住**第一道線本身**。
-//
-// R2 把「欄位型別必須是 eventwire.StoreID」寫成規則，而那條規則的全部力量來自
-// 「eventwire.StoreID 在 package 外組不出來」。這一支就是在驗那個前提：
-//
-//	① 底層必須是 struct 且欄位全部未匯出 —— 換成 `type StoreID string` 的話
-//	   `StoreID("123")` 立刻編得過，整道保證當場失效且**不會有任何測試變紅**
-//	② 建構函式的參數型別必須是 domain 型別 —— 收 int64 的話
-//	   `StoreIDOf(doc.IssuerID)` 會編譯過，而那正是 P0-3 的那一行
-//	③ 建構函式集合必須等於 gate 的白名單 —— 新增一支而沒登記，R3 會擋；
-//	   登記了而 eventwire 沒有，這裡會擋。兩邊互相釘住。
 func TestEventWireTypesCannotBeBuiltOutsideTheirPackage(t *testing.T) {
 	_, files := parsePackageFiles(t, "../eventwire")
 

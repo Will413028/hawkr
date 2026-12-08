@@ -4,18 +4,6 @@ import { join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * 代行 BFF 只能有**一個**上游轉送點（56 號 §4.5 L1040）。
- *
- * ⚠️ 為什麼不是靠 `scripts/check-transport.ts`：那道 gate 的述詞是「`fetch(` 之後
- * 120 字內出現 gateway base 識別字」，只認得**行內**組 URL 的寫法。`_upstream.ts`
- * 先把 URL 存進變數（簽章要用同一個字串，行內組會變成兩份會漂移的運算式），
- * 於是它對這個形狀**系統性失明** —— allowlist 裡那一條登記因此是「日後改回行內
- * 寫法時仍然正確」的登記，不是現在的保證。真正的保證是這一支測試。
- *
- * 逾時、header allow-list、message 不透傳的政策集中在一支檔案裡才有意義；第二支
- * 自己打 gateway 的 route，會在沒有任何人發現的情況下少掉其中一項。
- */
 const BFF_ROOT = "app/(delegated)/adm";
 const FORWARDER = `${BFF_ROOT}/api/_upstream.ts`;
 const GATEWAY_BASE_TOKENS = /serverApiBase|apiBaseUrl|gatewayHost|API_BASE/;

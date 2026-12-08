@@ -54,10 +54,6 @@ func wantKind(t *testing.T, err error, kind apperr.Kind, what string) {
 	}
 }
 
-// 建立退款：transaction 內只寫 PENDING 列與一個退款 job（在 transaction 內排入），不呼叫 provider；同一把鍵重送回同一筆、不寫第二筆也不再排 job，
-// 內容不同回 FailedPrecondition；累計超過付款金額回 FailedPrecondition。
-// mutation：拿掉累計上限（taken+in.Amount > pay.Amount 的檢查）→ 第 101 元的退款被接受，失敗。
-// mutation：同一把鍵的查找拿掉（RefundByRequestKey 區塊）→ 第二次呼叫撞唯一索引，失敗。
 func TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentByKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -99,7 +95,6 @@ func TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentBy
 	f.noViolations(t)
 }
 
-// 建立退款的前置條件與輸入：付款不存在、未入帳被拒絕，金額與鍵不合是 InvalidInput，不能在 transaction 內呼叫。
 func TestCreateRefundRefusesWhatCannotBeRefunded(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -139,9 +134,6 @@ func TestCreateRefundRefusesWhatCannotBeRefunded(t *testing.T) {
 	}
 }
 
-// 併發：兩筆退款（各 60，付款 100）同時進來，只有一筆成立。證明競態真的形成：第一筆停在「已持有付款列鎖、列已寫入、尚未提交」（job 排入時阻塞），
-// 第二筆開始之後必須等在付款列的鎖上（pg_stat_activity 看得到 Lock 等待），而不是已經做完；等得到才放行第一筆，之後第二筆看見第一筆而被拒絕。
-// mutation：LockPaymentByOrderNo 拿掉 FOR UPDATE → 第二筆不會等鎖、在第一筆提交前就做完（加總看不到未提交的列），下面「第二筆在第一筆持有鎖時就結束」失敗。
 func TestTwoConcurrentRefundsThatTogetherExceedThePaymentCreateExactlyOne(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -206,10 +198,6 @@ func TestTwoConcurrentRefundsThatTogetherExceedThePaymentCreateExactlyOne(t *tes
 	}
 }
 
-// 退款 job：provider 在 transaction 外、帶列上的冪等鍵與付款的外部 ID；provider 回成功進 SUCCEEDED 並發 RefundChanged（transaction 內）；已終局的列再跑什麼都不做。
-// 自動退款成功額外發 AutoRefundCompleted（買家與店家、金額），失敗的自動退款只發 RefundChanged。
-// mutation：publishRefundResult 拿掉 AutoRefundCompleted 的發布 → 沒有自動退款事件，失敗。
-// mutation：publishRefundResult 對非自動退款也發 AutoRefundCompleted → 手動退款多一個事件，失敗。
 func TestTheRefundJobCallsTheProviderAndPublishesTheResultAndAutoRefundCompleted(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -241,8 +229,6 @@ func TestTheRefundJobCallsTheProviderAndPublishesTheResultAndAutoRefundCompleted
 	f.noViolations(t)
 }
 
-// 終局拒絕：進 FAILED（provider_refused）、發 RefundChanged、不發 AutoRefundCompleted，額度釋出（同額的新退款可以建立）。
-// mutation：NonFailedRefundTotal 連 FAILED 一起加總 → 額度沒有釋出，最後的重建失敗。
 func TestAPermanentRefundRefusalFailsTheRefundFreesTheQuotaAndPublishesOnlyRefundChanged(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -261,9 +247,6 @@ func TestAPermanentRefundRefusalFailsTheRefundFreesTheQuotaAndPublishesOnlyRefun
 	}
 }
 
-// 可重試拒絕（沒有執行）：第一次呼叫被拒絕才換新鍵、清掉呼叫時刻、回錯誤由 River 重試、列保持 PENDING，不計期限；之後以新鍵成功。重送被拒絕時前一次結果不明，保持原鍵。
-// mutation：refund() 把 callRetryable 當 callUnknown（同鍵重送）→ 「每次換新鍵」失敗。
-// mutation：重送被拒絕也換鍵（拿掉 firstCall 判斷）→ 重送那段的「不換鍵」失敗。
 func TestARetryableRefundRefusalRotatesTheKeyOnlyOnTheFirstCallOfAKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -301,10 +284,6 @@ func TestARetryableRefundRefusalRotatesTheKeyOnlyOnTheFirstCallOfAKey(t *testing
 	}
 }
 
-// 結果不明（回應遺失）：ResendWindow 內以同一把鍵重送取回同一筆退款（provider 只有一筆、不查回）；
-// 過了視窗只查回：找到就收下，不建第二筆（呼叫次數仍是 1、查回 1 次）。
-// mutation：過了視窗先換新鍵再呼叫 provider → provider 出現第二筆退款，失敗。
-// mutation：inResendWindow 判斷拿掉（永遠重送）→ 過視窗的列不查回，LookupCalls 為 0，失敗。
 func TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASecondRefund(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -335,8 +314,6 @@ func TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASeco
 	f.noViolations(t)
 }
 
-// 查無：過了視窗但還沒滿 NotFoundAfter 只回錯誤稍後再查、列不動；滿了才 FAILED（provider_not_found）、額度釋出、之後不再呼叫 provider。
-// mutation：lookupRefund 拿掉 NotFoundAfter 的等待 → 剛過視窗就 FAILED，第一段失敗。
 func TestAnUnknownRefundNotFoundIsFailedOnlyAfterTheNotFoundWait(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -358,9 +335,6 @@ func TestAnUnknownRefundNotFoundIsFailedOnlyAfterTheNotFoundWait(t *testing.T) {
 	f.createRefund(t, "RN-1", "k2", 100, false)
 }
 
-// 查回連續失敗到上限進 ANOMALY（原因 lookup_failed、發 MoneyAnomaly）：仍佔額度（超過上限的新退款被擋下）、補掃不再重排；成功的查回把次數歸零。
-// mutation：NonFailedRefundTotal 排除 ANOMALY（status NOT IN ('FAILED','ANOMALY')）→ 額度沒有被佔，最後的「仍佔額度」失敗。
-// mutation：lookupRefund 的 refundLookupFailed 不累計（n 永遠 0）→ 不進 ANOMALY，失敗。
 func TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndStopsTheSweep(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -393,7 +367,6 @@ func TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndS
 	}
 }
 
-// provider 回的金額與列不符（建立的回應）：進 ANOMALY（reply_mismatch）、發 MoneyAnomaly，不寫成功。
 func TestARefundReplyThatDoesNotMatchTheRowGoesToAnomaly(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -410,10 +383,6 @@ func TestARefundReplyThatDoesNotMatchTheRowGoesToAnomaly(t *testing.T) {
 	}
 }
 
-// provider 還在處理：REFUNDING 並記外部 ID；退款事件（內容宣稱 failed，不被信任）只排同步 job、不標記已處理；同步重讀 provider（成功）才進 SUCCEEDED、發事件，
-// 並把事件標為已處理。provider 回不認得的狀態時列不動、回錯誤、事件保持未處理。對不到本地退款的事件直接標記已處理、不排 job。
-// mutation：handleEvent 不查退款（退款事件被當成對不到付款）→ 沒有同步 job，失敗。
-// mutation：SyncRefund 拿掉 markEventsProcessed → 事件永遠未處理，失敗。
 func TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProcessed(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -465,7 +434,6 @@ func TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProces
 	f.noViolations(t)
 }
 
-// REFUNDING 之後 provider 回失敗：進 FAILED（記原因碼）、額度釋出、發 RefundChanged；已終局的列不被過期的「處理中」讀取倒退。
 func TestARefundThatFailsAtTheProviderAfterBeingAcceptedFreesTheQuota(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -487,9 +455,6 @@ func TestARefundThatFailsAtTheProviderAfterBeingAcceptedFreesTheQuota(t *testing
 	f.createRefund(t, "RG-1", "again", 100, false)
 }
 
-// 補掃：閒置的 PENDING 退款補排退款 job、閒置的 REFUNDING 補排退款同步、有舊的未處理事件的退款補排同步；剛寫入的與 ANOMALY、終局的不排。
-// mutation：掃描不查可呼叫的退款（CallableRefundIDs）→ 退款 job 沒有補排，失敗。
-// mutation：掃描不查 REFUNDING（RefundingRefundIDs）→ 同步 job 沒有補排，失敗。
 func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -543,9 +508,6 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	}
 }
 
-// 退款的 ANOMALY 人工結案：成功之前向 provider 以列上的嘗試 ID 查回證據（FindRefund）：亂貼的 ID、金額不符被擋下、列不動、沒有稽核紀錄；相符才結案成 REFUNDING 並排同步 job，
-// 同 transaction 寫一筆 adminaudit；失敗結案進 FAILED、額度釋出。
-// mutation：ResolveAnomaly 拿掉 verifyEvidence 的呼叫 → 亂貼的 ID 被記成退款，失敗。
 func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheSync(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -593,8 +555,6 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 	f.createRefund(t, "RZ-2", "again", 100, false)
 }
 
-// F1：累計上限的比較不溢位。付款 100、已有一筆 40，再要求 MaxInt64：taken+amount 回繞成負數會通過檢查。
-// mutation：refund-cap-overflow（改回 taken+in.Amount > pay.Amount）→ 這筆被接受，失敗。
 func TestARefundOfMaxInt64AfterAnExistingRefundIsRefusedByTheCap(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -607,8 +567,6 @@ func TestARefundOfMaxInt64AfterAnExistingRefundIsRefusedByTheCap(t *testing.T) {
 	}
 }
 
-// F2：同步讀取期間收到的退款事件不被併進執行中的 job 而遺失：同步回 again，由 worker 稍後再跑一輪。
-// mutation：refund-sync-no-again（SyncRefund 結尾改回直接 return nil, nil）→ again 為 false，失敗。
 func TestARefundEventArrivingWhileTheSyncReadsTheProviderAsksForAnotherRound(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture
@@ -651,8 +609,6 @@ func (a *afterGetRefund) GetRefund(ctx context.Context, externalID string) (Char
 	return snap, err
 }
 
-// F3：provider 已改成別的（付款屬於舊 provider）時退款在建立就被拒絕，不預留向賣家收回的額度、不寫退款列也不排 job。
-// mutation：refund-create-no-refundable-check（拿掉 CreateRefund 的 refundable 檢查）→ 寫了退款列並排退款 job，失敗。
 func TestARefundForAPaymentOfAnotherProviderIsRefusedBeforeAnyReversal(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -666,8 +622,6 @@ func TestARefundForAPaymentOfAnotherProviderIsRefusedBeforeAnyReversal(t *testin
 	}
 }
 
-// F4：別的 provider 的付款上的退款：事件對不到（不排同步 job、事件標已處理），直接呼叫同步也不讀、不改列、不發 MoneyAnomaly。
-// mutation：refund-event-no-provider-filter（RefundByExternal 拿掉 provider 條件）→ 排了同步 job，失敗；refund-sync-no-provider-skip（SyncRefund 拿掉 provider 比對）→ 列被改成 SUCCEEDED，失敗。
 func TestARefundOfAPaymentOfAnotherProviderIsNeitherRoutedNorSynced(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -689,8 +643,6 @@ func TestARefundOfAPaymentOfAnotherProviderIsNeitherRoutedNorSynced(t *testing.T
 	}
 }
 
-// F5：退款階段結案成功時，鎖住付款列後要確認付款的外部 ID 仍是核對證據時的那個；核對之後被改掉回 FailedPrecondition，列不動。
-// mutation：refund-resolve-parent-unchecked（拿掉對 pay.ExternalPaymentID 的比對）→ 結案成功，失敗。
 func TestResolvingARefundStageAnomalyFailsWhenThePaymentExternalIDChangedAfterTheEvidence(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture

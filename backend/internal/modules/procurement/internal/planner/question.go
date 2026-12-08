@@ -1,5 +1,3 @@
-// Package planner 決定一輪釐清要問什麼、要對買家說哪一類話：純函式，同樣輸入必得同樣輸出，不碰 DB、LLM。
-// 問句與選項只帶代碼，文字由 reply 套件依語系組出。
 package planner
 
 import (
@@ -9,10 +7,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 )
 
-// Prompt 是問題卡問句的代碼。
 type Prompt string
 
-// 問句。
 const (
 	PromptItem          Prompt = "ITEM"
 	PromptDeliveryCity  Prompt = "DELIVERY_CITY"
@@ -21,38 +17,32 @@ const (
 	PromptPackaging     Prompt = "PACKAGING"
 	PromptBudgetPerUnit Prompt = "BUDGET_PER_UNIT"
 	PromptDeliveryDate  Prompt = "DELIVERY_DATE"
-	// PromptItemChoices 是「有幾個相符的品項，請選一個」；PromptItemDescribe 是「找不到，請描述」。
+
 	PromptItemChoices  Prompt = "ITEM_CHOICES"
 	PromptItemDescribe Prompt = "ITEM_DESCRIBE"
-	// PromptItemGroupChoices 是「相符的品項分散在幾個大類，先選大類」。
+
 	PromptItemGroupChoices Prompt = "ITEM_GROUP_CHOICES"
 )
 
-// OptionKind 決定選項的顯示文字從哪來。
 type OptionKind string
 
-// 選項種類。
 const (
-	// OptionValue 的顯示文字就是 Value（縣市名、分類名）。
 	OptionValue OptionKind = "VALUE"
-	// OptionUnit 的顯示文字依 Value（單位代碼）查目錄。
+
 	OptionUnit OptionKind = "UNIT"
-	// OptionOther 是品項消歧固定附加的「其他，自己輸入」；OptionDescribe 是沒有候選時的「自行描述品項」。
+
 	OptionOther    OptionKind = "OTHER"
 	OptionDescribe OptionKind = "DESCRIBE"
 )
 
-// ItemOtherOptionID 是品項消歧固定附加的「其他」選項 ID；回答時用它辨認買家要自行描述品項。
 const ItemOtherOptionID = "item-other"
 
-// Option 是問題卡上的一個選項。Value 只出自伺服器白名單；client 只回傳 ID。
 type Option struct {
 	ID    string
 	Value string
 	Kind  OptionKind
 }
 
-// Question 是伺服器要買家回答的一個問題。
 type Question struct {
 	Slot          model.SlotKey
 	Prompt        Prompt
@@ -62,7 +52,6 @@ type Question struct {
 	CanSkip       bool
 }
 
-// MaxConsecutiveOptionalQuestions 是連續選填提問的上限；問滿後不再主動問，買家仍可自己打字提供。
 const MaxConsecutiveOptionalQuestions = 3
 
 var optionalSlotOrder = []model.SlotKey{
@@ -100,11 +89,6 @@ var (
 	}
 )
 
-// PickNext 決定這一輪要不要問、問哪個欄位。必填缺項優先（missing[0]，呼叫端已依固定序算好）；必填齊備後依 optionalSlotOrder
-// 找第一個沒有值、沒被買家明確跳過、依賴已滿足的選填欄位；連續問滿上限後回 nil。
-//
-// capExhausted 分辨兩種 nil：本來有欄位可問但被上限擋下（true），與真的沒東西可問（false）。前者的連續計數要原封不動延續到下一輪，
-// 後者才可歸零；呼叫端靠它分辨，不必另掃一遍優先序。
 func PickNext(s slots.Set, missing []model.SlotKey, skipped map[model.SlotKey]bool, streak int) (q *Question, capExhausted bool) {
 	if len(missing) > 0 {
 		return BuildFor(missing[0], s), false
@@ -132,9 +116,6 @@ func nextEligibleOptional(s slots.Set, skipped map[model.SlotKey]bool) (model.Sl
 	return "", false
 }
 
-// NextOptionalStreak 算這一輪要持久化的連續選填計數，供下一輪當 PickNext 的 streak。依序判斷：
-// 必填還沒齊（ready=false）歸零；品項消歧問句延續（它是持久的關卡，不是選填，疊加會讓之後報價必填的欄位永遠問不到）；
-// 問了一題選填加一；被上限擋下延續；其餘（真的沒東西可問）歸零。
 func NextOptionalStreak(ready bool, q *Question, capExhausted bool, prev int) int {
 	switch {
 	case !ready:
@@ -149,7 +130,6 @@ func NextOptionalStreak(ready bool, q *Question, capExhausted bool, prev int) in
 	return 0
 }
 
-// BuildFor 直接組出指定欄位的問題卡，不經過優先序與上限（回答、回退時用）。s 是目標狀態：數量這格要靠它決定問複合問題或單位追問。
 func BuildFor(key model.SlotKey, s slots.Set) *Question {
 	if key == slots.Quantity || key == slots.Unit {
 		return buildQuantity(s)
@@ -198,22 +178,16 @@ func filled(s slots.Set, key model.SlotKey) bool {
 	return false
 }
 
-// MaxItemOptions 是品項消歧卡最多列出的末層品項數（A9-D28(1)）；多的截掉，由買家用「其他」或打字縮小。
 const MaxItemOptions = 5
 
-// ItemCandidate 是品項消歧要買家選的一個末層分類。Label 是分類名稱（確認後存成 resolution label）；Path 是從大類到它的路徑，
-// 非空時是選項顯示的文字（買家靠大類分辨同名品項）。
 type ItemCandidate struct {
 	CategoryID uuid.UUID
 	Label      string
 	Path       string
 }
 
-// ItemOptionID 是候選的選項 ID；回答時用同一個規則比對買家送回來的 ID。
 func ItemOptionID(c ItemCandidate) string { return "category-" + c.CategoryID.String() }
 
-// BuildItemDisambiguation 把候選分類（呼叫端依 resolver 的排序給）組成品項消歧問題卡：最多 MaxItemOptions 個，加固定的「其他，自行描述」；
-// 開放自由輸入（打字是用新字詞重新解析，不是選擇結果）；不可跳過，品項身份未定時無法計價也無法詢價。沒有候選時只剩「自行描述品項」。
 func BuildItemDisambiguation(cands []ItemCandidate) *Question {
 	cands = cands[:min(len(cands), MaxItemOptions)]
 	opts := make([]Option, 0, len(cands)+1)
@@ -238,7 +212,6 @@ func copyOptions(in []Option) []Option {
 	return out
 }
 
-// BuildGroupDisambiguation 是先問大類的問題卡：每個候選是一個大類（Label 是大類名），最多 MaxItemOptions 個，加固定的「其他，自行描述」，開放自由輸入。
 func BuildGroupDisambiguation(groups []ItemCandidate) *Question {
 	groups = groups[:min(len(groups), MaxItemOptions)]
 	opts := make([]Option, 0, len(groups)+1)
@@ -249,7 +222,6 @@ func BuildGroupDisambiguation(groups []ItemCandidate) *Question {
 	return &Question{Slot: slots.ItemDisambiguation, Prompt: PromptItemGroupChoices, Options: opts, AllowFreeText: true}
 }
 
-// BuildItemDescribe 是請買家自由描述品項的問題卡：沒有選項，只收文字。
 func BuildItemDescribe() *Question {
 	return &Question{Slot: slots.ItemDisambiguation, Prompt: PromptItemDescribe, AllowFreeText: true}
 }

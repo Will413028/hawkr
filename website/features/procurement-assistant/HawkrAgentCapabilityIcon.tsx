@@ -17,10 +17,6 @@ interface HawkrAgentCapabilityIconProps {
 	icon: HawkrAgentCapabilityIconName;
 }
 
-/**
- * Entry capability glyph. Decorative: the adjacent HTML label and description
- * carry the accessible name.
- */
 export default function HawkrAgentCapabilityIcon({
 	icon,
 }: HawkrAgentCapabilityIconProps) {

@@ -14,14 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 )
 
-// Sync 是同步 job（payment.charge_sync）的內容：在 transaction 外重讀這筆付款的 PaymentIntent（不信事件內容；有效的嘗試一定讀，被取代的舊嘗試在還沒結案、
-// 或有未處理的事件時也讀，舊 PaymentIntent 晚到的成功才處理得到），在 transaction 內推導狀態寫入、狀態改變時發布 PaymentChanged，
-// 並經 platform inbox 把每個 PaymentIntent 在讀取開始前收到的事件整批標為已處理（事件只是「重讀」的訊號，handler 不標記，由涵蓋它的同步標記）。
-// 同步可能和別的同步或建立並行：寫入只在這次的讀取開始時間不早於嘗試列已存的 fetched_at 時進行，讀取過期（較新的讀取已寫入並標記）的這次不標記，仍以唯讀的 RoutePending 回答 again；
-// 判斷過的快照一律標記，包括與列的終局狀態衝突而保留列的（否則事件永遠未處理，job 每 2 秒 snooze 一次）。
-// 沒有外部 ID（還在建立中）的嘗試什麼都不做，由建立 job 負責。again 為 true 表示讀取期間又收到事件：呼叫方稍後再跑一輪。
-// 快照與列對不起來回 ErrAnomaly（永久，job 取消，記 error log，列不動，讀取開始前的事件標記已處理）；入帳卻還沒有 charge 的暫時性快照與不認得的狀態回一般錯誤，
-// 由 River 重試，事件保持未處理（掃描會重排）。
 func (s *Service) Sync(ctx context.Context, paymentID uuid.UUID) (again bool, err error) {
 	if s.d.Provider == nil {
 		return false, nil
@@ -99,9 +91,6 @@ func (s *Service) markEventsProcessed(ctx context.Context, provider, external st
 	})
 }
 
-// ReceiveEvent 接收 provider 的付款 webhook（HTTP 入口是 httpapi 的 POST /webhooks/stripe-payments，與收款帳戶的入口分開：一個 destination 一個 endpoint 一把簽章密鑰）：
-// 驗簽，在一個 transaction 內把事件（原始 payload，路由鍵是 PaymentIntent ID）寫進 platform inbox 並排入派送 job；(provider, event_id) 已存在的重送事件不再寫入、不再派送。
-// 驗過簽章但不處理的事件直接回 nil；簽章或格式不合回 InvalidInput，沒有設定 provider 回 FailedPrecondition。payload 不寫 log。
 func (s *Service) ReceiveEvent(ctx context.Context, header http.Header, body []byte) error {
 	p := s.d.Provider
 	if p == nil {

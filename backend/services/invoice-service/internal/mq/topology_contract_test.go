@@ -9,16 +9,6 @@ import (
 	"testing"
 )
 
-// TestSubscriptionMaxRetriesMatchesTopology 對拍 §6.3.17 五組成對登記中**唯一沒有 CI gate**
-// 的那一組：Go `Subscription.MaxRetries` ↔ `topology.yaml` 的 `retry.max_attempts`。
-//
-// 為什麼它值得一支測試：不一致不會編譯錯、不會讓任何既有測試變紅。`pkg/mq` 的 framework
-// 在 `MaxRetries > 0` 時會 passive 檢查 `{queue}.retry` exchange 存在，而那個 exchange
-// **只由 topology 的 `retry:` policy 產生** ⇒ 少了它，本機綠、CI 綠、上線整條 subscription
-// 被 skip，服務健康、`/metrics` 乾淨、DLQ 空的，而發票一張都不會開。
-//
-// 🔴 先斷言「找到的 consumer 數 > 0」：這類「逐項比對清單」的測試最常見的死法是清單為空
-// 而恆綠（路徑打錯、YAML 格式變了、Subscriptions 回空片段，三者都會讓它靜靜通過）。
 func TestSubscriptionMaxRetriesMatchesTopology(t *testing.T) {
 	subs := Subscriptions(
 		NewOrderPaidConsumer(nil, nil, nil, nil, nil, nil, nil),
@@ -112,11 +102,6 @@ func loadTopologyRetries(t *testing.T) map[string]int {
 	return out
 }
 
-// TestTopologyParserFindsKnownQueues 是上一支測試的**鑑別力**驗證。
-//
-// 解析器若因為 YAML 格式改變而回空 map，TestSubscriptionMaxRetriesMatchesTopology 會在
-// 「找不到 queue」那一支報錯——但如果有人把那條 `t.Errorf` 改成 `continue`，整支就恆綠了。
-// 這一支直接釘住「解析器認得出三條發票 queue，而且值是 3」。
 func TestTopologyParserFindsKnownQueues(t *testing.T) {
 	got := loadTopologyRetries(t)
 	for _, q := range []string{"invoice.order.paid", "invoice.order.refund.finalized", "invoice.order.cancelled"} {

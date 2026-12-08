@@ -1,18 +1,3 @@
-// Package envelope 提供 Hawkr 後端服務共用的統一 API 回應 envelope：
-// 成功／錯誤／分頁／gRPC 錯誤映射／proto passthrough 序列化，一份實作供
-// Gateway 與各微服務共用，不必各自手刻
-// c.JSON(status, gin.H{"code":N,"message"/"msg":...})。
-//
-// 本套件是 gateway/internal/response 的抽取結果（2026-08-14 pkg/envelope
-// 抽取計畫）：只搬移不含 Gateway 專屬商業政策的通用機制（Envelope／GrpcErr／
-// PageData／ProtoToRaw 及其依賴閉包）；Gateway 專屬的商業層（BizDeny／Biz／
-// OAuth 手機驗證／限流 429 header）仍留在 gateway/internal/response，該套件
-// 現在是本套件之上的一層薄轉發＋政策層，對外函式簽名與行為完全不變。
-//
-// ExtractTraceID 目前只認得 gin context key "trace_id"（由 gateway 的
-// TracingMiddleware 寫入）；非 gateway 呼叫端（尚未接等效 middleware）會退回
-// x-trace-id / x-request-id header fallback，取不到就是空字串——這是已知、
-// 可接受的漸進式行為，不是本套件的 bug。
 package envelope
 
 import (
@@ -28,10 +13,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Envelope 統一 API 回應結構
-// 成功: {code:0, message:"success", data:{...}}
-// 錯誤（通用）: {code:N, message:"...", traceId:"..."}
-// 錯誤（業務碼）: {code:9201, message:"...", messageZh:"...", traceId:"..."}
 type Envelope struct {
 	Data      interface{} `json:"data,omitempty"`
 	Message   string      `json:"message"`
@@ -54,15 +35,8 @@ func parseBizMessage(msg string) (int32, string) {
 	return int32(n), m[2]
 }
 
-// ParseBizMessage 是 parseBizMessage 的公開入口。
-//
-// 開放它是因為 Gateway 需要在本套分支策略之外做自己的 HTTP status 分流（代行營運
-// §6.5.2：9260 對 400、9262 對 403、9266 對 409 各自不同），而那張登錄表是 Gateway
-// 專屬概念、不該進共用模組。與其讓呼叫端各自重刻一份正則——規則一漂移就靜默解析
-// 失敗、回一個沒有恢復指引的通用碼——不如把唯一那份解析規則公開。
 func ParseBizMessage(msg string) (int32, string) { return parseBizMessage(msg) }
 
-// PageData 標準分頁結構（放在 Envelope.Data 中）
 type PageData struct {
 	Records  interface{} `json:"records"`
 	Total    string      `json:"total"`
@@ -70,15 +44,12 @@ type PageData struct {
 	PageSize string      `json:"pageSize"`
 }
 
-// OK 成功回應 {code:0, message:"success", data:{...}}
 func OK(c *gin.Context, data interface{}) {
 	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "success", Data: data})
 }
 
-// OKProto 成功回應（proto message 直接 passthrough，不二次編碼）
 func OKProto(c *gin.Context, msg proto.Message) { OK(c, ProtoToRaw(msg)) }
 
-// Page 分頁成功回應
 func Page(c *gin.Context, records interface{}, total, page, pageSize string) {
 	c.JSON(http.StatusOK, Envelope{
 		Code:    0,
@@ -92,7 +63,6 @@ func Page(c *gin.Context, records interface{}, total, page, pageSize string) {
 	})
 }
 
-// Err 通用錯誤回應
 func Err(c *gin.Context, httpStatus int, code int32, message string) {
 	c.JSON(httpStatus, Envelope{
 		Code:    code,
@@ -101,19 +71,14 @@ func Err(c *gin.Context, httpStatus int, code int32, message string) {
 	})
 }
 
-// BadRequest 400 錯誤
 func BadRequest(c *gin.Context, message string) {
 	Err(c, http.StatusBadRequest, 400, message)
 }
 
-// Unauthorized 401 未授權
 func Unauthorized(c *gin.Context) {
 	Err(c, http.StatusUnauthorized, 401, "unauthorized")
 }
 
-// AbortUnauthorized 401 未授權 + 自訂 message + 中止 handler chain。
-// 用於 middleware 風格的身分守門（取不到 accountId 就不該讓後續 handler 跑），
-// Unauthorized 只寫回應不中止、且訊息固定，兩者差異僅此。
 func AbortUnauthorized(c *gin.Context, message string) {
 	c.AbortWithStatusJSON(http.StatusUnauthorized, Envelope{
 		Code:    401,
@@ -122,24 +87,18 @@ func AbortUnauthorized(c *gin.Context, message string) {
 	})
 }
 
-// Forbidden 403 禁止存取
 func Forbidden(c *gin.Context, message string) {
 	Err(c, http.StatusForbidden, 403, message)
 }
 
-// NotFound 404 找不到資源
 func NotFound(c *gin.Context, message string) {
 	Err(c, http.StatusNotFound, 404, message)
 }
 
-// ServiceUnavailable 503 微服務不可達
 func ServiceUnavailable(c *gin.Context, service string) {
 	Err(c, http.StatusServiceUnavailable, 503, service+" service unavailable")
 }
 
-// GrpcResult 轉發 gRPC 回應
-// code=0 → 成功回應帶 data
-// code≠0 → 錯誤回應帶 traceId（不帶 data）
 func GrpcResult(c *gin.Context, code int32, message string, data interface{}) {
 	if code != 0 {
 		c.JSON(http.StatusOK, Envelope{
@@ -166,8 +125,6 @@ func writeBizCodeEnvelopeIfPrefixed(c *gin.Context, httpStatus int, msg string) 
 	return true
 }
 
-// GrpcErr 將 gRPC 錯誤轉為 HTTP 錯誤回應
-// 根據 gRPC status code 映射對應的 HTTP 狀態碼
 func GrpcErr(c *gin.Context, service string, err error) {
 	st, ok := grpcstatus.FromError(err)
 	if !ok {
@@ -219,17 +176,12 @@ func GrpcErr(c *gin.Context, service string, err error) {
 	}
 }
 
-// GrpcDomainErr 為 GrpcErr 的相容別名（issue #1479 起兩者行為完全一致：GrpcErr 的
-// FailedPrecondition 分支已統一做業務碼透傳，不再需要獨立函式區分「業務碼模式」）。
-// 保留此名稱只為既有呼叫點不必改動；新 handler 一律直接呼叫 GrpcErr。
 func GrpcDomainErr(c *gin.Context, service string, err error) {
 	GrpcErr(c, service, err)
 }
 
 var protoMarshaler = protojson.MarshalOptions{EmitUnpopulated: true}
 
-// ProtoToRaw 將 proto message 序列化為 json.RawMessage，
-// 可直接放入 gin.H 或 Envelope.Data 而不會被二次編碼。
 func ProtoToRaw(msg proto.Message) json.RawMessage {
 	b, err := protoMarshaler.Marshal(msg)
 	if err != nil {
@@ -238,11 +190,6 @@ func ProtoToRaw(msg proto.Message) json.RawMessage {
 	return b
 }
 
-// ExtractTraceID 從請求中提取 trace ID。
-//
-// 呼叫端若不是 gateway（尚未接等效的 tracing middleware 寫入 "trace_id"
-// context key），會退回讀 header——沒有 header 就是空字串，這是預期的
-// 漸進式行為，見本檔套件文件。
 func ExtractTraceID(c *gin.Context) string {
 	if tid, exists := c.Get("trace_id"); exists {
 		if s, ok := tid.(string); ok && s != "" {

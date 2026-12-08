@@ -2,27 +2,6 @@
 
 import * as React from "react";
 
-/**
- * Mouse drag-to-scroll with IG-style momentum for horizontal rails.
- * Touch is intentionally skipped — native `overflow-x: auto` already
- * gives buttery inertia on touch devices, and intercepting it makes
- * things worse.
- *
- * Mouse path:
- *   1. pointerdown — capture pointer, kill any in-flight inertia
- *   2. pointermove — drive `scrollLeft` directly + sample (t, x) into a
- *      ring buffer used to estimate release velocity
- *   3. pointerup   — compute px/ms over the last ~100ms and start a RAF
- *      loop that decays the velocity each frame (friction ≈ 0.94),
- *      bailing once it drops below 0.02 px/ms
- *
- * A drag past 5px also suppresses the trailing `click` (capture phase)
- * so the user doesn't accidentally activate a child link mid-drag.
- *
- * Native browser drag (the URL ghost from `<a>`/`<img>`) is suppressed
- * via `dragstart` preventDefault — pair with `user-drag: none` in CSS
- * for browsers where dragstart races differently.
- */
 export function useDragScroll(ref: React.RefObject<HTMLElement | null>) {
 	React.useEffect(() => {
 		const el = ref.current;

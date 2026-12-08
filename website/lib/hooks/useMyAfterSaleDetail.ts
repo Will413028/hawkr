@@ -18,7 +18,7 @@ import { useQueryIdentity } from "./useQueryIdentity";
 
 interface AfterSaleDetailData {
 	detail: AfterSaleDetail;
-	/** Arbitration timeline — only pulled once the case is appeal-locked. */
+
 	arbitration: AfterSaleArbitration | null;
 }
 
@@ -28,12 +28,6 @@ interface UseMyAfterSaleDetailResult {
 	error: string | null;
 }
 
-/**
- * One buyer after-sale case detail (+ arbitration), keyed by caseNo. Replaces
- * the per-mount `useEffect`+`load()` in {@link AfterSaleDetailClient}; after a
- * cancel / supplement / appeal, invalidate via
- * {@link useInvalidateMyAfterSaleDetail} instead of an imperative reload.
- */
 export function useMyAfterSaleDetail(
 	caseNo: string,
 ): UseMyAfterSaleDetailResult {
@@ -63,10 +57,6 @@ export function useMyAfterSaleDetail(
 	};
 }
 
-/**
- * Returns a stable callback that invalidates one case's detail query so the
- * page refetches — call it after a buyer action (cancel / supplement / etc.).
- */
 export function useInvalidateMyAfterSaleDetail(): (
 	caseNo: string,
 ) => Promise<void> {

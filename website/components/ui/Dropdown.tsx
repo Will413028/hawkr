@@ -8,46 +8,21 @@ import {
 	inputWrapperData,
 } from "./inputWrapperClasses";
 
-/**
- * Web port of the Seller App's `app_dropdown.dart` (lib/shared/widgets).
- *
- * Differences from the native `<Select>` adapter in `Input.tsx`:
- *   - Custom listbox rendered through a `createPortal` to `document.body`
- *     with `position: fixed` coordinates measured off the trigger, so the
- *     menu escapes parent `overflow` AND ancestors with `transform` /
- *     `filter` / `contain` (those create a containing block that defeats
- *     plain `position: fixed` — DatePicker hit the same trap). Rows match
- *     the App's pill treatment + olive highlight.
- *   - Optional in-menu search bar (mirrors the App's `showSearch` flag).
- *   - Keyboard navigation (↑ ↓ Home End Enter Esc) and roving focus.
- *   - Click-outside / Esc / scroll-on-window all dismiss.
- *
- * Trigger styling reuses the shared input-wrapper system (variant /
- * size / floating-label / invalid) so the dropdown sits in the same row
- * as `<Input>` without manual alignment.
- */
-
 type DropdownVariant = "flat" | "bordered" | "faded";
 type DropdownSize = "sm" | "md" | "lg";
 
 export interface DropdownItem {
 	value: string;
 	label: string;
-	/** Optional subtitle row, rendered in a softer tone below the label. */
+
 	description?: string;
 	disabled?: boolean;
-	/** Keep utility actions such as “create new” available while searching. */
+
 	alwaysVisible?: boolean;
-	/** The entry that stands for “no value” (like a placeholder `<option>`): when it
-	 * is the current value the trigger looks empty (placeholder text and style, label
-	 * not floated) while the menu still marks it as selected. */
+
 	empty?: boolean;
 }
 
-/**
- * `selected` is the entry equal to `value`; the menu marks it. `shown` is what the
- * trigger displays: the same entry, except that the `empty` entry shows nothing.
- */
 export function resolveDropdownSelection(
 	items: readonly DropdownItem[],
 	value: string | undefined,
@@ -60,7 +35,6 @@ export interface DropdownProps {
 	value: string | undefined;
 	onChange: (value: string) => void;
 
-	/** Either pre-built items or plain strings (used for both value + label). */
 	items: ReadonlyArray<DropdownItem | string>;
 	placeholder?: string;
 
@@ -75,12 +49,10 @@ export interface DropdownProps {
 	size?: DropdownSize;
 	floatingLabel?: boolean;
 
-	/** Show a search input above the item list. Off by default. */
 	searchable?: boolean;
-	/** Empty-state copy when search produces no matches. */
+
 	noResultsLabel?: string;
 
-	/** When true, the menu width matches the trigger; otherwise grows to fit. */
 	matchTriggerWidth?: boolean;
 
 	className?: string;
@@ -108,7 +80,6 @@ interface MenuPosition {
 	maxHeight: number;
 }
 
-/** @import import { Dropdown } from '@/components/ui/Dropdown'; */
 export function Dropdown({
 	value,
 	onChange,
@@ -143,7 +114,7 @@ export function Dropdown({
 	const [query, setQuery] = React.useState("");
 	const [activeIdx, setActiveIdx] = React.useState(-1);
 	const [hoverIdx, setHoverIdx] = React.useState(-1);
-	/** type-ahead：500ms 內連打的字母累積成前綴，跳到第一個符合的選項。 */
+
 	const typeaheadRef = React.useRef({ buffer: "", at: 0 });
 
 	const normalised = React.useMemo(() => normalise(items), [items]);

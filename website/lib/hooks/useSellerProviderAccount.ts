@@ -1,16 +1,3 @@
-/**
- * AMEGO 憑證帳號（58 §6.1 端點 23–27，58A §S03）。
- *
- * 三層形狀照 `useSellerInvoiceRemedy.ts`：repo（唯一 import 傳輸層）→ 本檔 hook →
- * `features/seller-center/invoices/amego/**`。
- *
- * 🔴 **`9330` 不是錯誤態**：它代表「這個賣家還沒開始串接」，是每個新賣家的必經狀態。
- * 當成錯誤處理會把 S03 的入口變成一片紅字，而那正是他要進來設定的地方。
- * ⇒ hook 把它折成 `notStarted`，並用 `meta.isExpectedError` 擋掉 Sentry 上報。
- *
- * 🔴 **capability 是 `CapInvoiceManage`（停權 BLOCK）**：與 S02（`CapInvoiceTaxRemedy`，
- * 停權放行）不同族，所以 query key 也刻意分開——見 `lib/query/keys.ts` 的註解。
- */
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,15 +23,14 @@ function isAccountMissing(error: unknown): boolean {
 
 export interface UseSellerProviderAccountResult {
 	account: SellerProviderAccount | null;
-	/** 後端 404 ＋ `9330` ⇒ 還沒開始串接。**不是錯誤**。 */
+
 	notStarted: boolean;
 	loading: boolean;
-	/** 真正的失敗（5xx／網路）。`9330` 不走這裡。 */
+
 	error: unknown;
 	refresh: () => Promise<void>;
 }
 
-/** 端點 23（S03 唯一資料源）。 */
 export function useSellerProviderAccount(): UseSellerProviderAccountResult {
 	const identity = useQueryIdentity();
 	const enabled = identity.activeRole === "seller";
@@ -69,22 +55,12 @@ export function useSellerProviderAccount(): UseSellerProviderAccountResult {
 	};
 }
 
-/**
- * `expectedVersion` 的預設值。
- *
- * 🔴 `notStarted`（還沒有列）時後端期待的是 **`"0"`**，不是空字串——樂觀鎖比的是
- * 數值。傳空字串會在 `strconv` 那層變成格式錯，而錯誤訊息會指向一個賣家看不懂的地方。
- */
 export function providerExpectedVersion(
 	account: SellerProviderAccount | null,
 ): string {
 	return account?.version || "0";
 }
 
-/**
- * 四支 mutation。**成功後一律 invalidate 端點 23 ＋ 總覽**：S01 的卡 2 顯示的是
- * 同一份 `providerStatus`，不一起失效的話賣家串完回到總覽仍看到「尚未設定」。
- */
 export interface UseProviderAccountActionsResult {
 	saveCredential: (args: { sellerTaxId: string; appKey: string }) => void;
 	savingCredential: boolean;

@@ -1,4 +1,3 @@
-// Package restock 提供補貨訂閱與通知目標。
 package restock
 
 import (
@@ -15,23 +14,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Now    func() time.Time
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-// Subscribe 建立 SKU 粒度的待通知訂閱（一次性，不設到期），同組重複訂閱冪等。productID 是 SKU 所屬的商品，供清單顯示；
-// SKU 存在與否、是否有貨由呼叫端（httpapi）經 catalog 確認，這裡不看 catalog。
 func (service *Service) Subscribe(ctx context.Context, buyerID int64, productID, skuID uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -53,7 +47,6 @@ func (service *Service) Subscribe(ctx context.Context, buyerID int64, productID,
 	})
 }
 
-// Unsubscribe 取消指定 SKU 的待通知訂閱。
 func (service *Service) Unsubscribe(ctx context.Context, buyerID int64, skuID uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -70,8 +63,6 @@ func (service *Service) Unsubscribe(ctx context.Context, buyerID int64, skuID uu
 	})
 }
 
-// PurgeSKUs 刪除這些 SKU 的全部待通知訂閱（商品或 SKU 刪除後，由 catalog 的清理 job 在 transaction 外呼叫）；沒有訂閱的 SKU 是 no-op，
-// 可重複呼叫，空清單回 nil。
 func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
 	if len(skuIDs) == 0 {
 		return nil
@@ -82,8 +73,6 @@ func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID) error
 	return store.New(service.deps.DB.Conn(ctx)).PurgeRestockSKUs(ctx, skuIDs)
 }
 
-// FanOut 在獨立 transaction 內處理某個 SKU 最多 Limit 筆（1..100）訂閱：通知並刪除（一次性），回傳這一批通知了幾筆與該 SKU 是否仍有待通知訂閱。
-// 事件的發生時間與顯示快照一律來自輸入，不在這裡補當下時間。其他 SKU 的訂閱（含同商品的）不被通知也不被刪除。
 func (service *Service) FanOut(ctx context.Context, input model.FanOutInput) (int, bool, error) {
 	if err := model.NonNil(input.ProductID, input.SKUID); err != nil {
 		return 0, false, err
@@ -131,7 +120,6 @@ func (service *Service) FanOut(ctx context.Context, input model.FanOutInput) (in
 	return notified, more, nil
 }
 
-// BatchCheck 批次查詢商品是否有 SKU 在待通知訂閱，輸入最多 100 個商品 ID。
 func (service *Service) BatchCheck(ctx context.Context, buyerID int64, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
@@ -153,7 +141,6 @@ func (service *Service) BatchCheck(ctx context.Context, buyerID int64, ids []uui
 	return result, err
 }
 
-// List 分頁列出 待通知補貨訂閱。
 func (service *Service) List(ctx context.Context, input model.RestockListInput) (model.RestockPage, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.RestockPage{}, err

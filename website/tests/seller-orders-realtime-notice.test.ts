@@ -5,14 +5,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RealtimeSyncNotice } from "../features/seller-center/orders/RealtimeSyncNotice";
 
-/**
- * 訂單頁丟掉串流的連線狀態，SSE 被
- * 429 回絕 / 重連預算耗盡時賣家沒有任何提示，只會看到一個安靜地不再更新的訂單
- * 列。以下兩層釘住修復：狀態列本身在「收不到更新」時真的渲染得出來，以及頁面
- * 確實有把連線狀態（`useSellerWorkspaceRealtimeStatus`）接出來並渲染（丟掉它時，
- * 第二個測試會紅）。
- */
-
 test("realtime 不可用（429 / 重連預算耗盡）時 UI 有提示", () => {
 	const html = renderToStaticMarkup(
 		React.createElement(RealtimeSyncNotice, { status: "unavailable" }),

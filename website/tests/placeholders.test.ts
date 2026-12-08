@@ -39,7 +39,6 @@ function sourceFiles(): string[] {
 	);
 }
 
-/** Local asset paths written as string or `url()` literals. */
 function assetReferences(text: string): string[] {
 	const refs: string[] = [];
 	for (const match of text.matchAll(/["'`(](\/[A-Za-z][^"'`()\s?#]*)/g)) {

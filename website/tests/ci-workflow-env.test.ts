@@ -11,7 +11,6 @@ const workflow = readFileSync(
 	"utf8",
 );
 
-/** `KEY: value` lines of the workflow's top-level `env:` block (every job and step inherits it). */
 function topLevelEnv(): Record<string, string> {
 	const block = /^env:\n((?:[ \t]+.*\n|[ \t]*\n)+)/m.exec(workflow)?.[1] ?? "";
 	const env: Record<string, string> = {};
@@ -24,12 +23,6 @@ function topLevelEnv(): Record<string, string> {
 	return env;
 }
 
-/**
- * website-ci.yml builds the site and runs its tests. Unset, the dev flavor's API base is the local monolith
- * (lib/config/env.ts DEV_GATEWAY_HOST): `next build` prerenders against it, and an unstubbed request in a test
- * goes there. The job pins both bases to a loopback address; this keeps a later edit of the workflow from
- * dropping that (the tests' own guard, tests/setup/hermetic.mjs, covers the test processes, not the build).
- */
 test("website CI pins both API bases to a loopback address for every step", () => {
 	const env = topLevelEnv();
 	for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"]) {

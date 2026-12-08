@@ -19,14 +19,6 @@ import {
 	useProcurementSession,
 } from "./useProcurementSession";
 
-/**
- * reload 恢復 pending interrupt 與 `resume()`（ResumeRun）。
- *
- * 1. 真的掛載 hook、走 `initialRequestId` → fetchSnapshot 那條 restore effect。
- * 2. `resume()` 這個 closure 本身：guard、全新的 client_request_id、請求形狀、成功路徑清空 pendingInterrupt 並交出 run_id、
- *    失敗路徑改用 `refreshCurrentSnapshot()` 讓伺服器的 snapshot 決定 pendingInterrupt 該清空還是維持。
- */
-
 const { toastErrorMock, rpc } = vi.hoisted(() => ({
 	toastErrorMock: vi.fn(),
 	rpc: { handlers: {} as Record<string, (request: never) => unknown> },
@@ -89,7 +81,6 @@ const snapshotWithOpenConfirmation = () =>
 
 const INTERRUPT = { interruptId: "int-1", reason: "CLARIFICATION" };
 
-/** 依序回傳 snapshot；用完之後一直回最後一個。 */
 function snapshots(...responses: GetSnapshotResponse[]) {
 	const read = vi.fn(() => {
 		const index = Math.min(read.mock.calls.length - 1, responses.length - 1);
@@ -181,11 +172,6 @@ describe("resume()（renderHook）", () => {
 		await waitFor(() => expect(result.current.pendingInterrupt).toBeNull());
 	});
 
-	/**
-	 * resume 失敗時不能假設 pendingInterrupt 還有效可以重試：FAILED_PRECONDITION 的 APPROVAL_ALREADY_RESOLVED 代表
-	 * 這個 interrupt 已被另一個請求解掉，重試永遠不會成功。修法是失敗後一律呼叫 refreshCurrentSnapshot()，
-	 * 讓伺服器的 snapshot 決定 pendingInterrupt 該清空還是維持。
-	 */
 	it("失敗且 interrupt 其實已經被解掉（APPROVAL_ALREADY_RESOLVED）：snapshot 校正出 pendingInterrupt 該清空", async () => {
 		const read = snapshots(
 			snapshotWithOpenConfirmation(),

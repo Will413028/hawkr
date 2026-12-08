@@ -2,9 +2,6 @@ package model
 
 import "testing"
 
-// TestNormalize_FoldsOnlyIdentityPreservingNoise pins each individual folding rule of
-// the normalizer, and pins that the rules it must NOT have (substring/fuzzy matching)
-// stay absent.
 func TestNormalize_FoldsOnlyIdentityPreservingNoise(t *testing.T) {
 	cases := []struct {
 		name string
@@ -50,8 +47,6 @@ func TestNormalize_FoldsOnlyIdentityPreservingNoise(t *testing.T) {
 	}
 }
 
-// TestNormalize_NeverLoops guards the strip loop's termination on inputs made
-// entirely of stackable company forms.
 func TestNormalize_NeverLoops(t *testing.T) {
 	if got := NormalizeHolderName("農場農場有限公司"); got != "" {
 		t.Errorf("NormalizeHolderName(疊加公司型態) = %q, want 空字串", got)
@@ -164,7 +159,6 @@ func TestMatch(t *testing.T) {
 	}
 }
 
-// TestMatchWithoutCompanyNameHasNoReference pins D37: a nil company name (an individual seller) is "no reference", never a match.
 func TestMatchWithoutCompanyNameHasNoReference(t *testing.T) {
 	got := MatchCertHolder("陳大明", nil)
 	if got.Matched || got.Field != CertHolderNone || got.HasReference {
@@ -172,9 +166,6 @@ func TestMatchWithoutCompanyNameHasNoReference(t *testing.T) {
 	}
 }
 
-// TestCertHolderField_PinWireValues pins the constants against the strings
-// MatchCertificateHolderResponse.matched_field carries; a rename here would
-// silently change what the audit trail records.
 func TestCertHolderField_PinWireValues(t *testing.T) {
 	pins := []struct {
 		got  CertHolderField

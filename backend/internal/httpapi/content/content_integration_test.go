@@ -178,8 +178,6 @@ func wantError(t *testing.T, err error, code connect.Code, reason string) errorD
 	return out
 }
 
-// 模組的驗證錯誤帶給使用者的文字，並以請求裡的路徑指出錯的欄位（ADR 2026-09-25-api-error-model D3、D4）；
-// 認證錯誤帶文字；client 的錯（沒帶 etag）只給開發者看。
 func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -219,8 +217,6 @@ func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	}
 }
 
-// 模組回報的每個欄位都對應到請求的路徑（ADR 2026-09-25-api-error-model D4）：對應表漏了一個欄位，client
-// 就只拿到摘要文字、標不出欄位。
 func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -279,8 +275,6 @@ func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 	}
 }
 
-// proto 上標 REQUIRED 的欄位（AIP-203），模組真的會擋：從一份合法的請求清掉那個欄位，錯誤要指出它的路徑。
-// 標了卻沒擋，或擋了別的欄位，這裡都會失敗。
 func TestRequiredFieldsAreEnforced(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -406,7 +400,6 @@ func TestAdminServiceRequiresAnAdmin(t *testing.T) {
 	}
 }
 
-// banner 的完整流程：建立、部分更新、版本衝突、換圖、刪除，前台只看得到該看的。
 func TestBannerLifecycle(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -519,7 +512,6 @@ func TestAppVersionGates(t *testing.T) {
 	}
 }
 
-// 公開讀取以 GET 呼叫：public, no-cache 加上 ETag，條件請求沒變時回 304；後台一律 private, no-store。
 func TestHTTPCaching(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -91,9 +91,6 @@ func (f *fixture) setContactEmails(t *testing.T, accountID int64, verified, self
 	must(t, err)
 }
 
-// 建立外部帳戶的當下才從 identity 讀帳號的聯絡信箱（已驗證的 email 優先於自填的，正規化後給 provider），不在核准時快照：核准之後、建立之前帳號的信箱改了，
-// provider 收到的是新的。
-// mutation：改成自填優先 → provider 收到 self@example.com，失敗；建立時讀核准當下記下的值（快照）→ provider 收到 pay.out@example.com，失敗。
 func TestCreateReadsTheAccountContactEmailAtCreationTimeVerifiedFirst(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -111,8 +108,6 @@ func TestCreateReadsTheAccountContactEmailAtCreationTimeVerifiedFirst(t *testing
 	}
 }
 
-// 核准不再檢查聯絡信箱（送審才檢查）：送審之後、核准之前帳號沒有信箱了，核准照常並排入建立 job；建立 job 讀不到信箱時不呼叫 provider、記成建立失敗。
-// mutation：建立 job 沒有信箱也呼叫 provider → provider 被呼叫，失敗；核准改回檢查信箱 → 核准被拒，失敗。
 func TestApprovalWithoutAContactEmailQueuesCreationAndCreationFailsWithoutCallingTheProvider(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -136,8 +131,6 @@ func TestApprovalWithoutAContactEmailQueuesCreationAndCreationFailsWithoutCallin
 	}
 }
 
-// 沒有已驗證的 email 時用自填的（identity 只存小寫的自填信箱，accounts_self_entered_email_check）。
-// mutation：建立只讀已驗證的 email → 沒有信箱，不建立，失敗。
 func TestCreateUsesTheSelfEnteredEmailWhenThereIsNoVerifiedOne(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -166,8 +159,6 @@ func (f *fixture) reapprove(t *testing.T, accountID int64, email string) {
 	must(t, approve(f, sub))
 }
 
-// 帳號沒有聯絡信箱（沒有已驗證的 email，也沒有自填的）時送出被拒：failed_precondition 與 CONTACT_EMAIL_REQUIRED，申請維持草稿；補上之後可以送出。
-// mutation：SubmitKYC 拿掉聯絡信箱的檢查 → 送出成功，失敗。
 func TestSubmitKYCRequiresAContactEmail(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -188,9 +179,6 @@ func TestSubmitKYCRequiresAContactEmail(t *testing.T) {
 	must(t, err)
 }
 
-// 再次核准時帳戶列已存在：核准的 transaction 只 INSERT 帳戶列（ON CONFLICT DO NOTHING），不鎖、不改 payment 的既有列（全域鎖順序 payment 先於
-// seller，收款開通 ADR D28）；還沒有外部帳戶的列重新排入建立 job，建立時送的是帳號當下的信箱（payment 不存信箱）。
-// mutation：RequestAccount 改成 ON CONFLICT DO UPDATE → integration 的 lockorder 檢查報核准鎖了下層的既有列，失敗。
 func TestReapprovalQueuesCreationAgainAndCreationUsesTheCurrentContactEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -205,8 +193,6 @@ func TestReapprovalQueuesCreationAgainAndCreationUsesTheCurrentContactEmail(t *t
 	}
 }
 
-// 核准的 transaction 內經 payment 寫「建立中」的列並排入建立 job，外部呼叫不在核准裡；沒有設定收款開通（payment 沒有 provider）時核准照常、不寫帳戶列。
-// mutation：核准不呼叫 RequestAccount → 沒有建立 job，失敗。
 func TestApprovalQueuesOneAccountCreationThroughPayment(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -226,10 +212,6 @@ func TestApprovalQueuesOneAccountCreationThroughPayment(t *testing.T) {
 	}
 }
 
-// 開通閘門看轉帳能力：平台審核核准、帳戶存在但轉帳能力沒有啟用時不可曝光，缺的條件是 ONBOARDING_COMPLETE；啟用後可曝光，再變成未啟用又不可曝光。
-// 副本由 payment 同步的 transaction 內的訂閱者（OnPayoutAccountChanged）寫入，seller 不讀 payment 的表。
-// mutation 1：store_requirement_flags 的 onboarding_complete 拿掉 `p.transfers_active` → 轉帳能力未啟用的店家仍可曝光，失敗。
-// mutation 2：payout.Apply 不寫副本（拿掉 UpsertPayoutCapability）→ 啟用後仍不可曝光、副本沒有列，失敗。
 func TestExposureRequiresTheTransfersCapabilityOfThePaymentAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

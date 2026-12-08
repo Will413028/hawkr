@@ -2,10 +2,6 @@ import { stripLocale } from "@/lib/intl/paths";
 
 const ACCOUNT_MESSAGES_ROOT = "/account/messages";
 
-/**
- * Buyer message threads own the full mobile viewport below the top navbar.
- * The list route deliberately keeps the global mobile bottom navigation.
- */
 export function isAccountMessageThreadPath(
 	rawPathname: string | null | undefined,
 ): boolean {

@@ -44,12 +44,6 @@ import {
 	validateTermination,
 } from "../src/app/admin/merchants/[id]/measure";
 
-/**
- * 終止合作（2c-3）的 admin 邏輯：標籤表窮舉 enum（新增值時失敗）、建立終止的驗證與請求、說明文字、request_id 的鍵、
- * 預定終止與申覆期限的呈現、關聯終止的可建立條件。時間都由測試傳入，不讀時鐘。
- */
-
-/** 建立終止可選的事由（伺服器給的清單的內容：enum 去掉 UNSPECIFIED 與 LINKED_ACCOUNT）。 */
 const SELECTABLE_GROUNDS: readonly TerminationGround[] = Object.values(
 	TerminationGround,
 ).filter(
@@ -65,7 +59,6 @@ function numericValues<T extends object>(e: T): number[] {
 	return Object.values(e).filter((v): v is number => typeof v === "number");
 }
 
-/** 標籤表必須有 enum 每個非 0 值的文字（0 是 UNSPECIFIED，不是有效值），而且表裡沒有多餘的鍵。 */
 function assertExhaustive(
 	name: string,
 	table: Record<number, string>,
@@ -85,7 +78,6 @@ function assertExhaustive(
 	);
 }
 
-/** 文字取自共用文案目錄的 enum：每個非 UNSPECIFIED 的值都查得到文字（不是「未知」），新增值時這裡會失敗。 */
 function assertCatalogCovers(
 	name: string,
 	labelOf: (value: never) => string,
@@ -104,7 +96,6 @@ function assertCatalogCovers(
 	assert.equal(labelOf(9999 as never), "未知", `${name}：不認得的值是「未知」`);
 }
 
-/** validateTermination 的錯誤（沒有錯誤是 undefined）。 */
 function errorOf(form: TerminationForm): string | undefined {
 	return validateTermination(form).error;
 }
@@ -121,7 +112,6 @@ function option(
 	});
 }
 
-/** 一般事由（店家詳情的 available_terminations）選到的終止合作。 */
 function available(
 	ground: TerminationGround,
 	violationRequirement: TerminationViolationRequirement,
@@ -134,7 +124,6 @@ function available(
 	};
 }
 
-/** 關聯帳號（LinkedAccount.termination_option）選到的終止合作。 */
 function linked(sourceMeasureId: string): TerminationChoice {
 	return {
 		from: "linked",
@@ -158,7 +147,6 @@ function form(patch: Partial<TerminationForm> = {}): TerminationForm {
 	};
 }
 
-/** 已選到終止合作的輸入（buildCreateTermination 與 terminationRequestKey 的參數）。 */
 function ready(
 	patch: Partial<TerminationForm> & { choice: TerminationChoice },
 ): TerminationForm & { choice: TerminationChoice } {

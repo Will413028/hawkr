@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 )
 
-// AdminModule 是後台維護的介面（*imageai.Module）。
 type AdminModule interface {
 	ListStylesForAdmin(ctx context.Context, category *imageai.StyleCategory) ([]imageai.AdminStyle, error)
 	ReadStyleForAdmin(ctx context.Context, id uuid.UUID) (imageai.AdminStyle, error)
@@ -28,7 +27,6 @@ type AdminModule interface {
 	DeleteQuota(ctx context.Context, actor imageai.Actor, storeID int64, version int64) error
 }
 
-// Admin 是 ImageAiAdminService 的 handler。授權（權限與稽核宣告）由 adminauth 的 interceptor 依 procedure 檢查；寫入的稽核紀錄由模組在同一個 transaction 內寫。
 type Admin struct {
 	m      AdminModule
 	images rpc.Images
@@ -36,7 +34,6 @@ type Admin struct {
 
 var _ imageaiv1alpha1connect.ImageAiAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler；images 組風格縮圖。
 func NewAdmin(m AdminModule, images rpc.Images) *Admin { return &Admin{m: m, images: images} }
 
 var (
@@ -91,8 +88,6 @@ func (h *Admin) CreateAiStyle(ctx context.Context, req *connect.Request[adminpb.
 	return connect.NewResponse(&adminpb.CreateAiStyleResponse{AiStyle: out}), nil
 }
 
-// UpdateAiStyle 把 update_mask 內的欄位套在目前的風格上，再整筆交給模組；name、category 不能改（IMMUTABLE，與目前不同回 invalid_argument）；
-// default_style 是 OUTPUT_ONLY，在 mask 裡也略過；版本由模組比對。
 func (h *Admin) UpdateAiStyle(ctx context.Context, req *connect.Request[adminpb.UpdateAiStyleRequest]) (*connect.Response[adminpb.UpdateAiStyleResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -133,7 +128,6 @@ func (h *Admin) UpdateAiStyle(ctx context.Context, req *connect.Request[adminpb.
 	return connect.NewResponse(&adminpb.UpdateAiStyleResponse{AiStyle: out}), nil
 }
 
-// SetDefaultAiStyle 把風格設成它用途的預設（自訂方法）；etag 選填，帶了由模組比對。
 func (h *Admin) SetDefaultAiStyle(ctx context.Context, req *connect.Request[adminpb.SetDefaultAiStyleRequest]) (*connect.Response[adminpb.SetDefaultAiStyleResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -189,8 +183,6 @@ func (h *Admin) GetAiQuota(ctx context.Context, req *connect.Request[adminpb.Get
 	return connect.NewResponse(&adminpb.GetAiQuotaResponse{AiQuota: toQuota(q)}), nil
 }
 
-// UpdateAiQuota 把 update_mask 內的欄位套在目前的額度（沒有個別設定時是預設額度）上，再交給模組；沒帶 etag 只能建立，建立時 weekly_limit 必填
-// （在 update_mask 裡，沒有 mask 時要非零），否則 invalid_argument（ai_quota.weekly_limit）。
 func (h *Admin) UpdateAiQuota(ctx context.Context, req *connect.Request[adminpb.UpdateAiQuotaRequest]) (*connect.Response[adminpb.UpdateAiQuotaResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {

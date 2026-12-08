@@ -39,11 +39,6 @@ func authPolicy(authFailures int) middleware.RateLimitPolicy {
 	}
 }
 
-// A source that keeps getting 401 is cut off once it exceeds the threshold.
-//
-// This also pins that the gate READS the counter rather than incrementing it:
-// were it gating with Allow, request #2 would already be refused (its own check
-// plus request #1's failure would reach a threshold of 3), instead of #4.
 func TestRateLimiter_AuthFailureThrottleTripsAfterThreshold(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized
@@ -62,8 +57,6 @@ func TestRateLimiter_AuthFailureThrottleTripsAfterThreshold(t *testing.T) {
 	}
 }
 
-// Successful traffic must never advance the auth-failure counter, otherwise a
-// busy legitimate client would eventually throttle itself.
 func TestRateLimiter_AuthFailureCounterIgnoresNon401(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusOK
@@ -76,8 +69,6 @@ func TestRateLimiter_AuthFailureCounterIgnoresNon401(t *testing.T) {
 	}
 }
 
-// A client that fails a few times and then authenticates keeps working: the
-// earlier failures must not have consumed its ability to make requests.
 func TestRateLimiter_AuthFailureBelowThresholdDoesNotBlockLaterSuccess(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized
@@ -96,7 +87,6 @@ func TestRateLimiter_AuthFailureBelowThresholdDoesNotBlockLaterSuccess(t *testin
 	}
 }
 
-// 0 disables the axis entirely — an escape hatch that must actually escape.
 func TestRateLimiter_AuthFailureThrottleDisabledWhenZero(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized
@@ -109,8 +99,6 @@ func TestRateLimiter_AuthFailureThrottleDisabledWhenZero(t *testing.T) {
 	}
 }
 
-// Exempt routes stay exempt: they are long-lived streams and callbacks whose
-// 401s must not accumulate into a block (a reconnect storm would trip it).
 func TestRateLimiter_AuthFailureIgnoresExemptRoutes(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	gin.SetMode(gin.TestMode)
@@ -162,9 +150,6 @@ func exhaustAuthFailures(t *testing.T, r *gin.Engine, status *int) {
 	}
 }
 
-// THE regression this scope fix exists for: once an IP is cut off from
-// authenticated routes, the routes that never needed credentials must keep
-// serving it. Anonymous reads have their own defence — the moderate tier quota.
 func TestRateLimiter_AuthFailureDoesNotBlockPublicReads(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized
@@ -180,8 +165,6 @@ func TestRateLimiter_AuthFailureDoesNotBlockPublicReads(t *testing.T) {
 	}
 }
 
-// The other half of the same invariant: the #106 loop stays blocked. Widening
-// the axis's exemptions must not have cost it the only thing it is there for.
 func TestRateLimiter_AuthFailureStillBlocksAuthenticatedRoutesWhilePublicPasses(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized
@@ -201,11 +184,6 @@ func TestRateLimiter_AuthFailureStillBlocksAuthenticatedRoutesWhilePublicPasses(
 	}
 }
 
-// /public/carts is OptionalJWT: it reads an identity when one is present but
-// never rejects a caller for lacking or holding a bad one — a failed token
-// resolves to "anonymous" and the request proceeds. So there is no failed
-// authentication to throttle, and blocking it would only break guest checkout
-// for everyone sharing the address.
 func TestRateLimiter_AuthFailureDoesNotBlockOptionalJWTPublicRoutes(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized
@@ -221,10 +199,6 @@ func TestRateLimiter_AuthFailureDoesNotBlockOptionalJWTPublicRoutes(t *testing.T
 	}
 }
 
-// Counting side, kept in step with the gating side: a route that requires no
-// credentials cannot produce a failed authentication attempt, so a 401 there
-// (necessarily from downstream) must not spend the address's budget. Otherwise
-// one misbehaving upstream would silently lock out authenticated traffic.
 func TestRateLimiter_AuthFailureCounterIgnoresPublicReads(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	status := http.StatusUnauthorized

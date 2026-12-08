@@ -13,8 +13,6 @@ import (
 	"github.com/google/go-querystring/query"
 )
 
-// Encrypt encrypts data using AES-256-GCM with 16-byte IV (PAYUNi spec)
-// Output: hex(base64(ciphertext) + ":::" + base64(tag))
 func Encrypt(data interface{}, key, iv string) (string, error) {
 	v, err := query.Values(data)
 	if err != nil {
@@ -29,7 +27,6 @@ func Encrypt(data interface{}, key, iv string) (string, error) {
 	return EncryptString(plainText, key, iv)
 }
 
-// EncryptString encrypts a raw string
 func EncryptString(plainText, key, iv string) (string, error) {
 	keyBytes := []byte(key)
 	ivBytes := []byte(iv)
@@ -74,7 +71,6 @@ func EncryptString(plainText, key, iv string) (string, error) {
 	return hex.EncodeToString([]byte(combined)), nil
 }
 
-// Decrypt decrypts the specialized PAYUNi format
 func Decrypt(encryptStr, key, iv string) (string, error) {
 	decodedHex, err := hex.DecodeString(encryptStr)
 	if err != nil {
@@ -127,7 +123,6 @@ func Decrypt(encryptStr, key, iv string) (string, error) {
 	return string(plaintext), nil
 }
 
-// GenerateHash SHA256(key + encryptInfo + iv).ToUpper()
 func GenerateHash(encryptInfo, key, iv string) string {
 	raw := fmt.Sprintf("%s%s%s", key, encryptInfo, iv)
 	hash := sha256.Sum256([]byte(raw))

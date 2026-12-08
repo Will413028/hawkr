@@ -27,22 +27,6 @@ import {
 } from "../governance";
 import AuditDetailDialog from "./AuditDetailDialog";
 
-/**
- * 跨工作階段的代行稽核紀錄（`GET /api/v1/admin/delegated-operations/audit-logs`，
- * 56 §11.3 P1；接線見 backend#2740）。
- *
- * 與 `SessionAuditConsole` 是**兩種視角、同一種列**：那支答「這一場代行做了什麼」，
- * 這支答「這家店／這位管理員**跨多場代行**被改過什麼」。回應共用同一份 parser。
- *
- * 這支端點在 backend PR #2723 就交付了，但到 #2740 之前零前端消費者 —— 管理員只能
- * 一場一場點進去看，而兩支專為它建的索引（`idx_aoal_target_created`／
- * `idx_aoal_actor_created`）一直在付寫入成本卻沒有任何查詢在用。
- *
- * ⚠️ **這裡沒有「跳到該工作階段」的連結，那不是漏做**：`AuditLogEntry` 這個 proto
- * message 不帶 `session_id`（實查 `api/proto/account/delegation.proto:276-315`），
- * 跨階段的列拿不到它。給一個假的連結比沒有更糟；要補得先改 proto。
- */
-
 const PAGE_SIZE = 20;
 
 interface FilterDraft {
@@ -63,10 +47,6 @@ const EMPTY_FILTERS: FilterDraft = {
 	dateTo: "",
 };
 
-/**
- * 草稿與已套用分開存：邊打字邊查會在使用者還沒輸入完的時候送出一個半截的 id，
- * 而那個查詢**會成功**（只是查錯人），畫面上分不出來。與 SessionListConsole 同源。
- */
 export default function AllAuditLogConsole() {
 	const [draft, setDraft] = useState<FilterDraft>(EMPTY_FILTERS);
 	const [applied, setApplied] = useState<FilterDraft>(EMPTY_FILTERS);

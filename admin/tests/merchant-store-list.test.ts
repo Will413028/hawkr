@@ -20,11 +20,6 @@ import {
 	textSearchRequest,
 } from "../src/lib/store-search";
 
-/**
- * 商家清單的篩選分頁 → ListStores 請求欄位（決策簡報 D4 第 1 點、K2、K4）與登入信箱的兩段查詢（K5）。
- * 這裡釘的是「哪個分頁送哪個欄位」；契約本身（欄位語意）由 proto 與後端測試守。
- */
-
 test("篩選分頁對應的請求欄位（D4 第 1 點）", () => {
 	const expected: Record<FilterTab, object> = {
 		all: {},

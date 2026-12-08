@@ -15,9 +15,7 @@ import { gotoStreamed } from "./helpers/streamed-navigation";
 const PATH = "/account/messages/assistant/demo";
 const PROCUREMENT_PATH = "/account/messages/assistant/procurement";
 const HANDOFF_STORAGE_KEY = "hawkr:hawkr-agent:search-handoff:v1";
-/** doc 55 §8.1 哨兵：raw chain-of-thought 任何一層命中（DOM/a11y tree）都是上線阻斷。
- * Connect 契約的 `TurnResult` 已沒有 reasoning 欄位，所以 mock 不再送它；斷言保留，
- * 守的是「client 不會自己把這類文字畫出來」。 */
+
 const REASONING_SENTINEL =
 	"SENTINEL-RAW-COT-品項已知，城市未知且為必填，優先詢問。";
 
@@ -34,12 +32,10 @@ const SLOT = {
 
 type Wire = Record<string, unknown>;
 
-/** 第 n 次命令（送出一輪或答題）之後的需求版本。 */
 function revisionOf(n: number): string {
 	return `123456789012345679${n}`;
 }
 
-/** 與前面所有 Messages 外殼請求無關的 REST 預設回應、買家身分與 session。 */
 async function setupShell(page: Page, appBaseURL: string) {
 	await page.route("**/api/v1/**", (route) =>
 		route.fulfill({
@@ -59,17 +55,11 @@ async function setupShell(page: Page, appBaseURL: string) {
 }
 
 interface ClarifyFlow {
-	/** SubmitTurn 收到的請求訊息。 */
 	submitTurnRequests: Wire[];
-	/** SubmitAnswer 收到的請求訊息。 */
+
 	answerRequests: Wire[];
 }
 
-/**
- * 釐清對話的 Connect 流程：`SubmitTurn` 受理後由 `WatchRun` 送出 `turn_result`，`SubmitAnswer` 直接回
- * `TurnResult`，`GetSnapshot` 回最近一次結果的需求狀態（必填都齊備才是 REQUIREMENT_READY）。
- * `turn(n)`／`answer(n, request)` 回 `TurnResult` 的欄位（ID 與版本由這裡補）；n 是命令的序號（送出與答題共用）。
- */
 async function mockClarifyFlow(
 	page: Page,
 	handlers: {

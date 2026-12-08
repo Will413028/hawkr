@@ -11,7 +11,7 @@ interface SellerShareCardPreviewProps {
 	storeName: string;
 	description: string;
 	prize: string;
-	/** 縣市名與鄉鎮市區名（顯示用）。 */
+
 	city: string;
 	district: string;
 	logoUrl?: string;

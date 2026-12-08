@@ -17,11 +17,6 @@ var expectedMetricNames = []string{
 	"invoice_worker_tick_interval_seconds",
 }
 
-// TestMetricsArePreRegisteredOnStartup 起一個 promhttp handler（與 pkg/server 的
-// /metrics 走同一個 DefaultGatherer），抓文字輸出，逐名斷言序列存在。
-//
-// 🔴 先斷言清單長度 > 0：清單寫空的話這支測試會恆綠，而那正是它要防的那種缺陷的
-// 同一個形狀。
 func TestMetricsArePreRegisteredOnStartup(t *testing.T) {
 	if len(expectedMetricNames) == 0 {
 		t.Fatal("expectedMetricNames 是空的 —— 這支測試會恆綠")
@@ -39,10 +34,6 @@ func TestMetricsArePreRegisteredOnStartup(t *testing.T) {
 	}
 }
 
-// TestMetricsLabelCombinationsArePreExpanded 守「預先展開」而不只是「型別存在」。
-//
-// 一個 CounterVec 即使註冊了，沒有 WithLabelValues 過的 label 組合仍然不會出現在
-// /metrics。告警若按 result="permanent_failed" 過濾，缺那一條就等於沒有告警。
 func TestMetricsLabelCombinationsArePreExpanded(t *testing.T) {
 	body := scrapeMetrics(t)
 	mustContain := []string{
@@ -65,8 +56,6 @@ func TestMetricsLabelCombinationsArePreExpanded(t *testing.T) {
 	}
 }
 
-// TestIssueResultDomainMatchesSpec 釘住 M1 的 7 個 result 值（§8.2.3 M1）。
-// 值域改了而告警規則沒跟著改，症狀是告警查一個不存在的 label 值 ⇒ 永不觸發。
 func TestIssueResultDomainMatchesSpec(t *testing.T) {
 	want := []string{"succeeded", "permanent_failed", "retry_exhausted", "unknown_terminal",
 		"cancelled", "not_applicable", "resolved_externally"}

@@ -5,12 +5,6 @@ import { describe, expect, it } from "vitest";
 import { PRODUCT_STATUS_LABEL, ProductStatus } from "@/lib/codemeta/enums";
 import { shelfStatusChange, targetStoreLabel } from "./confirm-content";
 
-/**
- * 確認抽屜是不可逆寫入前的最後一道人為關卡，設計書對它下了兩條逐字要求：
- * §6.5「顯示『以 ADM 身分替梨山盛花園上架商品』、理由、before／after、目前版本…」，
- * §4.1 對 `ADMIN_PRODUCT_PUBLISH` 的確認要求是「diff＋二次確認＋通知」。
- */
-
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EDIT_PAGE =
 	"features/delegated-operations/products/DelegatedProductEditPage.tsx";
@@ -29,10 +23,6 @@ describe("targetStoreLabel", () => {
 		expect(targetStoreLabel("   ", "2685914682")).toBe("店家 2685914682");
 	});
 
-	/**
-	 * ⚠️ 這一條是本節的重點：退回「本店」等於沒修 —— 在一個替別人操作的畫面上，
-	 * 「本店」既沒指出是哪一家，讀起來還像是管理員自己的店。
-	 */
 	it("拿不到店名時退店家編號，而不是「本店」", () => {
 		const label = targetStoreLabel(null, "2685914682");
 		expect(label).toBe("店家 2685914682");
@@ -97,10 +87,6 @@ describe("商品編輯頁：上／下架確認抽屜", () => {
 describe("貼文代發：署名列", () => {
 	const source = read(POST_COMPOSE);
 
-	/**
-	 * 設計書 §6.6 的「固定文案」＝不論拿不拿得到店名都要有這一行。原本是
-	 * `sellerName ? … : undefined`，退化時消失的偏偏是承載歸屬的那一行。
-	 */
 	it("代行分支不再以店名的有無決定整行的存在", () => {
 		expect(source).toMatch(
 			/以「\$\{targetStoreLabel\(sellerName, scope\.ownerStoreId\)\}」名義，由 ADM 代行發布/,

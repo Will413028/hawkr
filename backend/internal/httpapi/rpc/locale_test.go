@@ -98,7 +98,6 @@ func TestAcceptLanguageDecidesTheRequestLocale(t *testing.T) {
 	}
 }
 
-// 只有請求自己帶了、而且協商成功的語系才算「請求的語系」；其餘（沒有 header、不支援、解析失敗）讀到預設值但不得被當成使用者的選擇。
 func TestOnlyANegotiatedAcceptLanguageCountsAsRequested(t *testing.T) {
 	for header, want := range map[string]bool{"en": true, "zh-TW": true, "": false, "fr": false, ";;;not a tag": false} {
 		p := &localeProbe{}

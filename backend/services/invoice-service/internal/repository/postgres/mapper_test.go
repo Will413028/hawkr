@@ -87,11 +87,6 @@ func TestDecryptCredential_WrongKeyIsHardErrorAndLeaksNothing(t *testing.T) {
 	}
 }
 
-// TestRepositoryPackageDoesNotLog 是上一支測試的結構面補充。
-//
-// 「錯誤訊息不含明文」擋得住錯誤這條路，擋不住「有人在 repository 裡加一行
-// logger.Info("appKey", ...)」。本 package 從頭到尾不 log，這條測試把那件事釘住：
-// 一旦有人引入 logger，就必須先來改這支測試——而那正是需要有人思考的時刻。
 func TestRepositoryPackageDoesNotLog(t *testing.T) {
 	fset := token.NewFileSet()
 	entries, err := os.ReadDir(".")

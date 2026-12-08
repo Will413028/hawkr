@@ -40,10 +40,6 @@ func (f *fakeIdem) SetResult(_ context.Context, scope string, actorID int64, k s
 	return nil
 }
 
-// #3015：**同一把鍵 ＋ 不同 body** 是唯一有鑑別力的組合。
-//
-// 票上逐字記載：只做「同 key ＋ 同 body」會看到第二次被業務去重（9306）擋下，
-// **看起來像冪等生效** —— 那是巧合。原報告者第一次就是這樣差點判成 PASS。
 func TestClaimIdempotency(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)
@@ -127,7 +123,6 @@ func TestClaimIdempotency(t *testing.T) {
 	})
 }
 
-// 指紋必須涵蓋使用者改得動的每一欄；漏一欄，那一種改法就繞得過 9350。
 func TestRequestFingerprint(t *testing.T) {
 	base := RequestFingerprint("MOBILE", "/ABC1234", "", "", "label", "false")
 	for _, m := range [][]string{

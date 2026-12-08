@@ -1,8 +1,5 @@
--- Set comment to column: "counted" on table: "comments"
 COMMENT ON COLUMN "social"."comments"."counted" IS '此刻是否計入貼文的留言數與父留言的回覆數（沒有刪除、沒有未還原的隱藏、沒有內容下架、作者不在 inactive_authors，在 social.reevaluate_comments 求值）；只由 social.reevaluate_comments 維護，讀取直接用它，貼文的 comment_count 與留言的 reply_count 是這個旗標的加總';
--- Set comment to column: "counted" on table: "forum_entries"
 COMMENT ON COLUMN "social"."forum_entries"."counted" IS '此刻是否計入父討論區留言的回覆數（沒有刪除、沒有未還原的隱藏、沒有內容下架、作者不在 inactive_authors，在 social.reevaluate_forum_entries 求值）；只由 social.reevaluate_forum_entries 維護，讀取直接用它，父項的 reply_count 是這個旗標的加總';
--- Create "content_takedowns" table
 CREATE TABLE "social"."content_takedowns" (
   "measure_id" uuid NOT NULL,
   "post_id" uuid NULL,
@@ -14,19 +11,12 @@ CREATE TABLE "social"."content_takedowns" (
   CONSTRAINT "content_takedowns_post_id_fkey" FOREIGN KEY ("post_id") REFERENCES "social"."posts" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "content_takedowns_target_check" CHECK (num_nonnulls(post_id, comment_id, forum_entry_id) = 1)
 );
--- Create index "content_takedowns_comment" to table: "content_takedowns"
 CREATE INDEX "content_takedowns_comment" ON "social"."content_takedowns" ("comment_id") WHERE (comment_id IS NOT NULL);
--- Create index "content_takedowns_forum_entry" to table: "content_takedowns"
 CREATE INDEX "content_takedowns_forum_entry" ON "social"."content_takedowns" ("forum_entry_id") WHERE (forum_entry_id IS NOT NULL);
--- Create index "content_takedowns_measure_comment" to table: "content_takedowns"
 CREATE UNIQUE INDEX "content_takedowns_measure_comment" ON "social"."content_takedowns" ("measure_id", "comment_id") WHERE (comment_id IS NOT NULL);
--- Create index "content_takedowns_measure_forum_entry" to table: "content_takedowns"
 CREATE UNIQUE INDEX "content_takedowns_measure_forum_entry" ON "social"."content_takedowns" ("measure_id", "forum_entry_id") WHERE (forum_entry_id IS NOT NULL);
--- Create index "content_takedowns_measure_post" to table: "content_takedowns"
 CREATE UNIQUE INDEX "content_takedowns_measure_post" ON "social"."content_takedowns" ("measure_id", "post_id") WHERE (post_id IS NOT NULL);
--- Create index "content_takedowns_post" to table: "content_takedowns"
 CREATE INDEX "content_takedowns_post" ON "social"."content_takedowns" ("post_id") WHERE (post_id IS NOT NULL);
--- 重新求值的定義加上內容下架（Atlas 社群版略過函式，手寫；與 objects.sql 相同）
 CREATE OR REPLACE FUNCTION social.reevaluate_comments(ids UUID[]) RETURNS INTEGER
 LANGUAGE sql
 BEGIN ATOMIC

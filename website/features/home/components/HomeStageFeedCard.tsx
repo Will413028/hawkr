@@ -14,11 +14,6 @@ import { usePostInteractions } from "@/lib/hooks/useSocial";
 import { postCardPresetForMedia } from "@/lib/media/cdn";
 import { sellerPath } from "@/lib/seo/urls";
 
-/**
- * Same glyphs the post detail viewer uses, at the card's compact scale — the
- * hand-rolled 15px SVGs that used to live here drew a different heart and a
- * different speech bubble from the ones the viewer opens into.
- */
 const ACTION_ICON_SIZE = 20;
 
 interface Props {
@@ -26,11 +21,10 @@ interface Props {
 	imageSrc: string;
 	imagePriority?: boolean;
 	imageLoading?: "eager" | "lazy";
-	/** Guest tapped like — let the stage show the shared login modal. */
+
 	onRequireLogin: () => void;
 	onPrewarmPostDetail: () => void;
-	/** Opens the already-rendered home post immediately, without first waiting
-	 * for the `/feed?post=` route's server payload. */
+
 	onOpenPost: (
 		post: PostListItem,
 		originRect: DOMRect | undefined,

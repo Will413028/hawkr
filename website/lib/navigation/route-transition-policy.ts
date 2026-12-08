@@ -60,11 +60,6 @@ export function hasSamePersistentShell(
 	return Boolean(sourceShell && targetShell && sourceShell === targetShell);
 }
 
-/**
- * Programmatic navigation keeps the current page live while RSC data loads,
- * then gives an ordinary destination a short commit-arrival fade. Surfaces
- * with their own spatial or shell continuity deliberately stay instant.
- */
 export function shouldAnimateProgrammaticRoute(
 	sourcePath: string | null | undefined,
 	targetPath: string | null | undefined,

@@ -22,11 +22,6 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 
-/**
- * 社群檢舉案件清單（/admin/reports）：一個案件一列、預設只看進行中、keyset 的上一頁與下一頁
- * （上一頁退回走過的前一個 page token）、換篩選回第一頁。
- */
-
 const Page = requireFromTest("../src/app/admin/reports/page")
 	.default as unknown;
 const h = React.createElement;

@@ -4,7 +4,6 @@ import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
 import type { ProductLoadStatus } from "../hooks/useProductForm";
 
-/** 編輯草稿讀不到時取代表單：沒有可編輯的欄位，也就送不出更新。 */
 export default function ProductLoadFailure({
 	status,
 	onRetry,

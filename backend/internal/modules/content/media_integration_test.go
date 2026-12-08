@@ -101,7 +101,6 @@ func (f *realFixture) create(t *testing.T) (content.Banner, [2]uuid.UUID) {
 	return b, [2]uuid.UUID{pa, qa}
 }
 
-// 換圖：新資產在同一個 transaction 內確認，被換掉的資產標為刪除，沿用的不動。
 func TestReplacingABannerImageConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T) {
 	t.Parallel()
 	f := setupReal(t)
@@ -128,7 +127,6 @@ func TestReplacingABannerImageConfirmsTheNewAssetAndMarksTheOldDeleted(t *testin
 	}
 }
 
-// 回滾：換圖的 transaction 在 Confirm 之後失敗，新資產仍是暫存、舊資產與 banner 不變，同一個 token 重送成功。
 func TestRolledBackBannerWriteLeavesTheNewAssetStaged(t *testing.T) {
 	t.Parallel()
 	f := setupReal(t)
@@ -154,7 +152,6 @@ func TestRolledBackBannerWriteLeavesTheNewAssetStaged(t *testing.T) {
 	}
 }
 
-// 終態：刪除 banner 時兩張圖都標為刪除。
 func TestDeletingABannerMarksBothImagesDeleted(t *testing.T) {
 	t.Parallel()
 	f := setupReal(t)
@@ -169,7 +166,6 @@ func TestDeletingABannerMarksBothImagesDeleted(t *testing.T) {
 	}
 }
 
-// 別的上傳者的 token 不能確認：回錯誤，沒有 banner 寫入，資產維持暫存。
 func TestBannerRefusesATokenStagedByAnotherUploader(t *testing.T) {
 	t.Parallel()
 	f := setupReal(t)

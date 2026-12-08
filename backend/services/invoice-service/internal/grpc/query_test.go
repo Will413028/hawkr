@@ -78,9 +78,6 @@ func (q qAccounts) GetByIssuer(_ context.Context, issuerID int64, _ string) (dom
 	return domain.ProviderAccount{}, notFoundBiz(bizcode.InvoiceProviderAccountNotFound)
 }
 
-// GetByStoreID 照 SQL 的形狀：經 invoice_issuers 解析，查無回 9330。
-// 端點 46 靠它把「這個賣家根本沒設過 AMEGO 連線」與「設過但還沒設切點」分開 ——
-// 回空清單會把前者顯示成後者，而兩者的下一步不同。
 func (q qAccounts) GetByStoreID(_ context.Context, storeID int64, _ string) (domain.ProviderAccount, error) {
 	for _, v := range q.byStore {
 		if v.storeID == storeID {
@@ -95,7 +92,6 @@ type qPrefs struct {
 	byBuyer map[int64][]domain.BuyerPreference
 }
 
-// ListByBuyer 照 SQL 的形狀：buyer_id 是述詞，別人的 buyer_id 得到空集合。
 func (q qPrefs) ListByBuyer(_ context.Context, buyerID int64, limit int32) ([]domain.BuyerPreference, error) {
 	rows := q.byBuyer[buyerID]
 	if int32(len(rows)) > limit {
@@ -109,7 +105,6 @@ type qComplaints struct {
 	rows []domain.Complaint
 }
 
-// GetForBuyer 照 SQL 的形狀：id AND complainant_buyer_id 兩個條件同時成立才回列。
 func (q qComplaints) GetForBuyer(_ context.Context, id, buyerID int64) (domain.Complaint, error) {
 	for _, c := range q.rows {
 		if c.ID == id && c.ComplainantBuyerID == buyerID {
@@ -178,8 +173,6 @@ type qAudit struct {
 	appendErr     error
 }
 
-// LatestProviderCorrelationID：替身回固定值（#3031）。
-// 嵌入 domain.AuditRepository 只讓型別成立，實際呼叫會 nil-deref ⇒ 必須明寫。
 func (q *qAudit) LatestProviderCorrelationID(_ context.Context, _ int64) (string, error) {
 	return q.correlationID, nil
 }
@@ -276,11 +269,6 @@ func newQueryServer(t *testing.T, mut func(*qFixture)) *qFixture {
 
 func strp(s string) *string { return &s }
 
-// TestGetInvoiceComplaint_TierA_ForeignIsIndistinguishableFromMissing 是本波最重要的一支。
-//
-// 判準**不是**「回 404」，是「兩條路徑的回應位元組相同」（§8.1.4(d) 逐字）：
-// 只斷言 code 的測試擋不住「同樣 404 但 message 不同」——那是最常見的洩漏形狀，
-// 而它會讓攻擊者靠回應差異枚舉出「這個 complaint_id 存在，只是不是你的」。
 func TestGetInvoiceComplaint_TierA_ForeignIsIndistinguishableFromMissing(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	ctx := context.Background()
@@ -310,9 +298,6 @@ func TestGetInvoiceComplaint_TierA_ForeignIsIndistinguishableFromMissing(t *test
 	}
 }
 
-// TestGetInvoiceComplaint_OrderMismatchSharesTheSameNotFound 釘住第二條可能的洩漏路徑：
-// 申訴確實是這位買家的，但他傳了別的 order_no。那一樣是 not-found，**不得**另開一個碼
-// ——有第二個碼就等於在回應裡放一個可以區分兩者的旗標（§8.1.4(c) 的唯一裁定）。
 func TestGetInvoiceComplaint_OrderMismatchSharesTheSameNotFound(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	ctx := context.Background()
@@ -332,8 +317,6 @@ func TestGetInvoiceComplaint_OrderMismatchSharesTheSameNotFound(t *testing.T) {
 	assertProtoBytesEqual(t, mismatch, missing, "order_no 不匹配必須與不存在完全相同")
 }
 
-// TestListBuyerInvoiceProfiles_TierA_ForeignBuyerSeesEmpty 是列表型的 Tier A：
-// 別人的 buyer_id 得到的不是錯誤，而是與「這位買家還沒建過任何資料」完全相同的空列表。
 func TestListBuyerInvoiceProfiles_TierA_ForeignBuyerSeesEmpty(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	ctx := context.Background()
@@ -360,14 +343,6 @@ func TestListBuyerInvoiceProfiles_TierA_ForeignBuyerSeesEmpty(t *testing.T) {
 	assertProtoBytesEqual(t, other, unknown, "「別人的 buyer_id」與「沒有資料的 buyer_id」必須完全相同")
 }
 
-// TestGetSellerTaxProfile_TierA_ForeignStoreIsIndistinguishable 是賣家側的 Tier A 陰性。
-//
-// 賣家的擁有者述詞是兩段：invoice_issuers.issuer_ref_id = store_id（SQL）→ 再以 issuer_id
-// 取 profile。別的 store_id 解出別的 issuer ⇒ 拿不到這一列。
-//
-// 🔴 這裡同時釘住「issuer 查無」與「profile 查無」回同一個碼：GetByRef 內部把 ErrNoRows
-// 映成 9330（provider 語意），在稅務資格這條路徑上直接透出去，會讓「還沒有 issuer」與
-// 「有 issuer 但沒送過審」對外可分辨。
 func TestGetSellerTaxProfile_TierA_ForeignStoreIsIndistinguishable(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	ctx := context.Background()
@@ -390,7 +365,6 @@ func TestGetSellerTaxProfile_TierA_ForeignStoreIsIndistinguishable(t *testing.T)
 	}
 }
 
-// TestGetSellerProviderAccount_TierA_ForeignStoreIsIndistinguishable 同上，碼是 9330。
 func TestGetSellerProviderAccount_TierA_ForeignStoreIsIndistinguishable(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	ctx := context.Background()
@@ -424,10 +398,6 @@ func TestQueryRPCs_RejectMissingPrincipal(t *testing.T) {
 	}
 }
 
-// TestGetSellerProviderAccount_NeverExposesCredential 釘住 §8.1.2 層 1／§8.1.3 的 C 類規則。
-//
-// 判準是「整個序列化後的回應裡找不到明碼」，不是「某個欄位等於 last4」——後者擋不住
-// 「有人多加了一個欄位把 app_key 帶出去」，而那正是 proto 用 reserved 90 要防的形狀。
 func TestGetSellerProviderAccount_NeverExposesCredential(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	resp, err := fx.server.GetSellerProviderAccount(context.Background(),
@@ -445,8 +415,6 @@ func TestGetSellerProviderAccount_NeverExposesCredential(t *testing.T) {
 		"ENCRYPTED", "app_key", "appKey")
 }
 
-// TestListBuyerInvoiceProfiles_ReturnsMaskNotPlaintext 釘住「明碼不出服務邊界」：
-// display_value 取的是已落庫的 carrier_value_mask，本路徑**不解密**。
 func TestListBuyerInvoiceProfiles_ReturnsMaskNotPlaintext(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	resp, err := fx.server.ListBuyerInvoiceProfiles(context.Background(),
@@ -461,11 +429,6 @@ func TestListBuyerInvoiceProfiles_ReturnsMaskNotPlaintext(t *testing.T) {
 	assertNoSubstring(t, resp, "密文欄位不得出現在回應裡（列表路徑不解密）", "ENCRYPTED-BLOB")
 }
 
-// TestGetInvoiceDocumentForAdmin_RevealsPlaintextAndWritesAudit 釘住 §8.1.3(c) 裁定 2
-// 的**兩半**：ADM 端不遮罩，而且每一次揭露都留一列 INVOICE_PII_REVEAL。
-//
-// 只驗其中一半是不夠的：只驗「看得到明碼」＝ 把裁定的代價那一半刪掉也不會紅；
-// 只驗「有稽核」＝ 遮罩回去也不會紅，而 ADM 就查不了案。
 func TestGetInvoiceDocumentForAdmin_RevealsPlaintextAndWritesAudit(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	resp, err := fx.server.GetInvoiceDocumentForAdmin(context.Background(),
@@ -496,9 +459,6 @@ func TestGetInvoiceDocumentForAdmin_RevealsPlaintextAndWritesAudit(t *testing.T)
 	}
 }
 
-// TestGetInvoiceDocumentForAdmin_FailsClosedWhenAuditFails 釘住 fail-closed：
-// 稽核寫不進去就**不回明碼**。少了這一條，稽核在資料庫出問題時靜默失效而畫面完全正常
-// ——那正是「機制只讓問題被發現、沒讓問題不發生」的反面。
 func TestGetInvoiceDocumentForAdmin_FailsClosedWhenAuditFails(t *testing.T) {
 	fx := newQueryServer(t, func(f *qFixture) { f.audit.appendErr = errors.New("audit table down") })
 	resp, err := fx.server.GetInvoiceDocumentForAdmin(context.Background(),
@@ -511,8 +471,6 @@ func TestGetInvoiceDocumentForAdmin_FailsClosedWhenAuditFails(t *testing.T) {
 	}
 }
 
-// TestGetInvoiceJobForAdmin_MapsStateDerivedFlags 釘住 can_retry／can_cancel 的來源是
-// SQL 的 allowed-from（FAILED_PERMANENT 兩者皆可），不是「看起來像失敗的狀態」。
 func TestGetInvoiceJobForAdmin_MapsStateDerivedFlags(t *testing.T) {
 	fx := newQueryServer(t, nil)
 	resp, err := fx.server.GetInvoiceJobForAdmin(context.Background(),
@@ -601,7 +559,6 @@ func (qBizDays) DeleteAll(context.Context) (int64, error)                       
 func (qBizDays) Insert(context.Context, time.Time, time.Time) error                   { return nil }
 func (f qBizDays) SetCoverage(context.Context, time.Time, time.Time, time.Time) error { return nil }
 
-// Snapshot 回「推送時間 −30 天 ～ +400 天」的涵蓋區間：這些測試只需要區間罩得住測試日期。
 func (f qBizDays) Snapshot(context.Context, time.Time, time.Time) ([]time.Time, *domain.BusinessDayCoverage, error) {
 	if f.synced == nil {
 		return nil, nil, nil
@@ -612,14 +569,6 @@ func (f qBizDays) Snapshot(context.Context, time.Time, time.Time) ([]time.Time, 
 
 func syncedNow(t time.Time) *time.Time { v := t; return &v }
 
-// #3021 的第二個賦值點：端點 17（S02 頁面實際讀的那一支）。
-//
-// 🔴 **這支測試存在的理由是「同一個判準有兩份實作」**：2026-09-02 修 #3021 時
-// 只改了 SellerCapabilityView（端點 16），而 toSellerTaxProfileData 自己算
-// `p.ExtensionCount == 0` ⇒ dev 上實測 canRequestExtension 對 SUBMITTED 的賣家
-// **仍然是 true**，症狀完全沒消失。單元測試當時全綠，因為沒有任何一支看著這一格。
-//
-// 現在兩處都走 usecase.CanRequestTaxExtension；本測試釘住「端點 17 也吃到狀態條件」。
 func TestToSellerTaxProfileData_CanRequestExtensionHonoursStatus(t *testing.T) {
 	cases := []struct {
 		status string

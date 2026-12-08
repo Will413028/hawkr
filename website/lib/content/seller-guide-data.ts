@@ -1,16 +1,12 @@
 import zhTW from "../../messages/zh-TW.json";
-/**
- * 賣家操作手冊的內容。這個檔案是手冊文字的唯一來源，`/seller-guide` 頁面直接渲染它。
- * 每一節的步驟只寫該路由畫面上真的有的標題與按鈕；賣家中心的畫面改了，改這裡。
- */
 
 export interface SellerGuideItem {
 	id: string;
-	/** 手冊中的小節編號，例如 "4.2"。 */
+
 	no: string;
 	title: string;
 	summary?: string;
-	/** 對應的賣家中心頁面；帶有動態參數的路由不列出。 */
+
 	path?: string;
 	steps?: string[];
 	notes?: string[];
@@ -19,7 +15,7 @@ export interface SellerGuideItem {
 export interface SellerGuideChapter {
 	id: string;
 	name?: string;
-	/** 對應 `features/content/shared/ContentIcon` 的圖示名稱。 */
+
 	icon: string;
 	items: SellerGuideItem[];
 }

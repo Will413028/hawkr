@@ -14,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 )
 
-// 寫入 transaction 有時間上限：別的 transaction 持有該路徑要等的鎖時，每一條頂層寫入路徑都在鎖上等到上限，
-// 以逾時錯誤失敗，而不是無限等。
 func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -87,7 +85,6 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 	}
 }
 
-// 開始早於 lastOK、提交晚於斷線的送出：其 last_message_at 小於重連的 lastOK，補洞起點往回放 RecoveryMargin 才補得到。
 func TestSendStraddlingLastOKIsResyncedOnReconnect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

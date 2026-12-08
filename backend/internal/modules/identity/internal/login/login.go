@@ -1,4 +1,3 @@
-// Package login 是以 provider 身分登入、建帳、自動連結與手動連結（ADR 2026-10-30-identity-self-hosted-federated-login D1、D4）。
 package login
 
 import (
@@ -70,8 +69,6 @@ func nonEmpty(s string) *string {
 	return &s
 }
 
-// AutoLinkEligible 回報 id 是不是可以用 email 自動連結到既有帳號（D4）：只有 Google、email 已驗證，而且 email 的網域是 gmail.com
-// 或帶 hd；帶 hd 時 email 的網域必須等於 hd，不等就不符資格。LINE 沒有這個資格：它不保證 email 屬於本人。
 func AutoLinkEligible(id model.ProviderIdentity) bool {
 	if id.Provider != model.ProviderGoogle || !id.EmailVerified || id.Email == "" {
 		return false
@@ -87,12 +84,6 @@ func AutoLinkEligible(id model.ProviderIdentity) bool {
 	return strings.EqualFold(domain, gmailDomain)
 }
 
-// Login 以 provider 驗證過的身分登入，換發新 session（舊的登入前 token 同一個 transaction 刪除）：
-//   - 已有這個身分：登入它的帳號；帳號已刪除（身分是墓碑）回 KindUnauthenticated，不建新帳號；
-//   - 否則符合 AutoLinkEligible 且恰好一個存活帳號有符合資格的 Google 身分、其 email 等於這個已驗證 email：連結到該帳號；
-//   - 否則建立新帳號（沒有 email 也照樣建）與身分，發出 AccountCreated。
-//
-// 每次登入以已驗證 email 更新帳號的寄件地址與身分記錄的 email。停權的帳號照樣登入（A7-D18）。
 func (s *Service) Login(ctx context.Context, in model.LoginInput) (model.LoginResult, error) {
 	id, err := normalize(in.Identity)
 	if err != nil {
@@ -221,8 +212,6 @@ func (s *Service) insertIdentity(ctx context.Context, q *store.Queries, accountI
 	return nil
 }
 
-// Link 把 provider 身分手動連結到已登入的帳號。身分已連結到同一個帳號時成功（更新 email 記錄）；已屬於別的帳號回 AlreadyExists，
-// 什麼都不改。帳號不存在或已刪除回 NotFound。
 func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderIdentity) error {
 	id, err := normalize(in)
 	if err != nil {
@@ -263,7 +252,6 @@ func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderId
 	})
 }
 
-// ListLinked 回傳帳號已連結的登入身分，連結時間舊到新；不含 subject 與 email。同一 provider 可有多筆。
 func (s *Service) ListLinked(ctx context.Context, accountID int64) ([]model.LinkedIdentity, error) {
 	rows, err := s.q(ctx).ListIdentitiesOfAccount(ctx, accountID)
 	if err != nil {

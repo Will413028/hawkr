@@ -9,16 +9,11 @@ import RevokeMeasureDialog from "../measures/[id]/RevokeMeasureDialog";
 import { buildRevoke } from "../measures/measure-actions";
 
 interface Props {
-	/** 下架這則貼文的內容下架措施。 */
 	measureId: string;
 	onClose: () => void;
 	onRestored: () => void;
 }
 
-/**
- * 恢復貼文：撤銷下架它的措施（措施可能涵蓋多則內容，對話框列出全部），沒有第二個入口（社群模組沒有平台隱藏貼文）。先讀措施的現況與 etag，
- * 再用既有的撤銷對話框，撤銷原因只能是手動原因。
- */
 export default function RestorePostDialog({
 	measureId,
 	onClose,

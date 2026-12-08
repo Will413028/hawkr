@@ -1,13 +1,3 @@
-/**
- * Adapters between the seller-product API shape and the form draft.
- *
- *   - emptyDraft()           initial draft for `mode === "create"`
- *   - draftToCreateBody()    strip empty trailing description blocks before
- *                            POST /app/products
- *
- * Pure functions only — no React, no hooks. Keeps `useProductForm` lean.
- */
-
 import {
 	resolveShelfState,
 	resolveStatusCode,
@@ -39,12 +29,6 @@ const toNum = (v: unknown): number | undefined => {
 const toStr = (v: unknown): string | undefined =>
 	typeof v === "string" ? v : typeof v === "number" ? String(v) : undefined;
 
-/**
- * Detail/edit SKUs wire camelCase (`skuName`/`stockQty`/`salePrice`) while the
- * form draft is snake_case — bridge the fields the SKU editor reads so 規格名稱 /
- * 庫存 / 售價 / 單位 hydrate on edit. The detail endpoint omits the sale window
- * and original price, so those stay undefined.
- */
 function normaliseSkuFromApi(raw: unknown): ProductSku {
 	const r = (raw ?? {}) as Record<string, unknown>;
 	const rawShipping = Array.isArray(r.shippingMethods) ? r.shippingMethods : [];
@@ -106,13 +90,6 @@ export function emptyDraft(): SellerProductDetail {
 	};
 }
 
-/**
- * Resolve an image-gallery update (replacement array or functional updater)
- * against the current draft and recompute the derived `main_image`. The
- * functional form is what lets concurrent uploads accumulate: each resolves
- * against the freshest gallery rather than a stale closure snapshot, so a
- * multi-select keeps every image instead of last-write-wins collapsing to one.
- */
 export function applyImagesUpdate(
 	prev: SellerProductDetail,
 	next: ImageGalleryUpdate,
@@ -125,11 +102,6 @@ export function applyImagesUpdate(
 	};
 }
 
-/**
- * Build the POST/PUT body. The structured description compaction strips
- * empty trailing blocks so we don't persist `[{type:"text",content:""}]`
- * which the renderer would treat as "I had a description, it was empty".
- */
 export function draftToSubmitBody(
 	draft: SellerProductDetail,
 	statusOverride?: number,
@@ -198,7 +170,6 @@ export function draftToSubmitBody(
 	return body;
 }
 
-/** Reconcile an incoming product response into the form's canonical shape. */
 export function normaliseDraftFromApi(
 	raw: SellerProductDetail & Record<string, unknown>,
 ): SellerProductDetail {
@@ -264,47 +235,11 @@ export function normaliseDraftFromApi(
 	};
 }
 
-/** `> 0` for a form field that arrives as a (possibly empty / non-numeric) string. */
 function isPositive(value: unknown): boolean {
 	const n = Number(value);
 	return Number.isFinite(n) && n > 0;
 }
 
-/**
- * Everything wrong with this draft, in the order the seller reads the form.
- * An empty array means the draft will be accepted by the backend.
- *
- * Returning ALL of them (rather than the first) is the point: the backend
- * validates one rule at a time and returns on the first failure, so a seller
- * who left the 包裝尺寸 empty used to submit, get 「商品重量 必須大於 0」, fill the
- * weight, submit, get 「包裝長度 必須大於 0」, and so on — four round trips for one
- * missing section (#435). The form knows all four up front.
- *
- * Each rule below mirrors a real backend rejection; the citation is where that
- * rejection lives, so a divergence is traceable rather than folklore.
- * `tests/seller-product-required-fields.test.ts` pins the list.
- *
- *   name 非空             gateway seller_product.go:180 (binding:"required")
- *   categoryId 非空       gateway seller_product.go:181 (binding:"required")
- *   categoryId 為葉節點    ProductService.java:225 (L3 才解得出 lv2/lv1)
- *   unit ∈ WeightUnit     ProductService.java:253
- *   price > 0             ProductService.java:255
- *   salePrice > 0         ProductService.java:260
- *   salePrice < price     ProductService.java:263
- *   stockQty >= 0         ProductService.java:267
- *   weight > 0            ProductService.java:270
- *   lengthCm > 0          ProductService.java:273
- *   widthCm > 0           ProductService.java:276
- *   heightCm > 0          ProductService.java:279
- *
- * The same twelve run again on update (ProductService.java:444-504), so the
- * rules are mode-independent and this function needs no `mode` argument.
- *
- * `unit` has no rule here on purpose: `draftToSubmitBody` sends
- * `coerceWeightUnitCode(sku.unit)`, which cannot produce anything outside
- * WeightUnit, so the backend rule is unreachable from this form.
- * `idempotencyKey` likewise — `createProduct`/`updateProduct` mint one.
- */
 export function validateDraft(draft: SellerProductDetail): string[] {
 	const problems: string[] = [];
 
@@ -363,12 +298,6 @@ export interface ShelfButtons {
 	secondary: ShelfButton | null;
 }
 
-/**
- * 依當前狀態決定編輯頁底部按鈕（無 radio，狀態靠按鈕表達）。
- * - create：後端一律建成上架，故只有一顆「建立並上架」。
- * - 草稿/下架：可更新內容 → primary 存欄位不變狀態、secondary 上架。
- * - 上架(1)：後端拒絕內容更新，由頁面閘記處理，不會走到這裡。
- */
 export function resolveStatusButtons(
 	mode: "create" | "edit",
 	status: number,

@@ -72,8 +72,6 @@ func (f *fixture) inquiriesOf(t *testing.T, caseID uuid.UUID) []AdminInquiry {
 	}
 }
 
-// 發詢問：案件進入「等賣家」（不在待決定），期限預設 72 小時，案件的版本與 updated_at 前進，不發事件（沒有消費者）；
-// 同時只能有一筆還沒結束的；輸入不合法什麼都不寫。
 func TestCreateInquiryStartsTheWaitAndAllowsOnlyOneOpenInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -147,7 +145,6 @@ func TestCreateInquiryStartsTheWaitAndAllowsOnlyOneOpenInquiry(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 已結案的案件不能發詢問。
 func TestCreateInquiryIsBlockedOnAClosedCase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -162,8 +159,6 @@ func TestCreateInquiryIsBlockedOnAClosedCase(t *testing.T) {
 	}
 }
 
-// 關店不擋詢問（帳號還在，條款第 11.3 條的義務與案件都還在）；只有店家的個資已依保留期限清除（沒有聯絡資料可以問）才擋。
-// 已開著的詢問在關店與清理時都不動，照常可以記回覆或撤回。
 func TestCreateInquiryIsBlockedOnlyOnceTheStoreWasPurged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -206,8 +201,6 @@ func TestCreateInquiryIsBlockedOnlyOnceTheStoreWasPurged(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 冪等重送（AIP-155）：同一位管理員、同一個 request_id、同樣的內容回原本那一筆（目前的狀態），內容不同回 invalid_argument；範圍是 (管理員, request_id)，
-// 另一位管理員用同一個值是另一個請求；重送先於有狀態的驗證（原本那一筆已回覆、案件已結案之後，重送仍回原本那一筆）；期限不在重送時重新檢查。
 func TestCreateInquiryRequestIDReplaysTheSameInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -260,7 +253,6 @@ func TestCreateInquiryRequestIDReplaysTheSameInquiry(t *testing.T) {
 	}
 }
 
-// 兩個並行的發詢問（沒有 request_id）：鎖住案件之後 Availability 擋下後到的，只有一筆。
 func TestConcurrentInquiriesOnOneCaseLeaveExactlyOneOpen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -316,9 +308,6 @@ func TestConcurrentInquiriesOnOneCaseLeaveExactlyOneOpen(t *testing.T) {
 	}
 }
 
-// 收到的時間的精確度是秒：與詢問建立同一秒、但早於建立時間（建立有微秒）的收到時間記為建立當下（資料庫保證收到不早於建立），不被擋；早於建立那一秒的還是被擋。
-// 後台預設填入的「現在」是秒，剛建立就開對話框的回覆不能因此失敗。
-// mutation：下限改回以微秒比較（received.Before(CreatedAt)）→ 同一秒內的回覆被擋，斷言失敗；拿掉 received = CreatedAt → 資料庫的 CHECK 失敗，斷言失敗。
 func TestInquiryReplyReceivedInTheCreationSecondIsRecordedAsCreationTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -341,8 +330,6 @@ func TestInquiryReplyReceivedInTheCreationSecondIsRecordedAsCreationTime(t *test
 	}
 }
 
-// 記下回覆：收到的時間不早於詢問建立、不晚於現在；附件以管理員的身分轉正、必須是機敏檔，引用登記在詢問 ID；記下之後詢問結束、案件的版本前進；
-// 重送回原本那一則（已記過）；已撤回回錯誤。
 func TestRecordInquiryReply(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -428,7 +415,6 @@ func TestRecordInquiryReply(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 撤回：管理員撤回還沒回覆的詢問（案件版本前進、回到待決定）；重送回 already_withdrawn；撤回之後不能記回覆。
 func TestWithdrawInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -459,8 +445,6 @@ func TestWithdrawInquiry(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 晚記下的回覆讓案件回到「待決定」時，起算點是收到的時間，不是記下的時間（B11）：期限算的是平台拿到資訊之後的處理時間，不因晚登記而延長。
-// 管理員撤回從撤回的時間起算；系統撤回（結案）不重新起算。
 func TestALateRecordedReplyStartsTheDecisionClockAtTheReceiveTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -490,7 +474,6 @@ func TestALateRecordedReplyStartsTheDecisionClockAtTheReceiveTime(t *testing.T) 
 	}
 }
 
-// 結案時還沒結束的詢問由系統撤回（CASE_CLOSED，作者是結案的管理員）：決定，或通報都移走而以 NO_REPORTS 關閉。已回覆的詢問不動；結案不重新起算待決定。
 func TestClosingTheCaseWithdrawsItsOpenInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -536,7 +519,6 @@ func TestClosingTheCaseWithdrawsItsOpenInquiry(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 結案與記下回覆並行：不會留下已結案而還沒結束的詢問（J1），回覆與系統撤回只會有一個。
 func TestDecideAndAConcurrentReplyNeverLeaveAnOpenInquiryOnAClosedCase(t *testing.T) {
 	testdb.RequireStress(t)
 	t.Parallel()
@@ -577,7 +559,6 @@ func TestDecideAndAConcurrentReplyNeverLeaveAnOpenInquiryOnAClosedCase(t *testin
 	f.assertCaseInvariants(t)
 }
 
-// 發詢問、記下回覆與撤回都讓案件的 etag 前進：用舊 etag 的決定要失敗（它們改變「可以決定」與決定的依據）。
 func TestInquiryCommandsAdvanceTheCaseVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -608,8 +589,6 @@ func TestInquiryCommandsAdvanceTheCaseVersion(t *testing.T) {
 	staleDecision("撤回", iw.Case)
 }
 
-// 詢問附件的讀取：先寫讀取紀錄（誰、哪一張）再向 media 讀；以詢問 ID 定址，位置沒有附件、詢問不存在、種類與 ID 對不上都是 NotFound，而且不留紀錄、不問 media；
-// 紀錄寫不進去就不讀。
 func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -652,7 +631,6 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	}
 }
 
-// 案件清單的 awaiting_seller 篩選、「待決定」的判定與開始時間：SQL 的結果等於 Go 的判定式（同一個定義兩處實作，資料集測試鎖住一致）。
 func TestCaseListAwaitingSellerAgreesWithTheGoPredicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -780,7 +758,6 @@ func TestCaseListAwaitingSellerAgreesWithTheGoPredicates(t *testing.T) {
 	f.assertCaseInvariants(t)
 }
 
-// 詢問清單舊到新、分頁不漏不重；案件不存在回 NotFound。
 func TestListInquiriesIsOldestFirstAndPaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -809,7 +786,6 @@ func TestListInquiriesIsOldestFirstAndPaged(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 }
 
-// 詢問資料表的約束：每個案例只違反一條，而且指名是哪一條（wantViolates）。
 func TestCaseInquirySchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

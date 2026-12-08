@@ -67,8 +67,6 @@ func (f *fixture) count(t *testing.T) int {
 	return n
 }
 
-// 匯入寫滿全年、第一次匯入沒有被取代的天數，涵蓋看得到這一年，並寫一筆後台紀錄。
-// mutation：Import 不呼叫 audit.Record → 紀錄筆數為 0，失敗。
 func TestImportWritesTheWholeYearAndAnAuditRecord(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -96,8 +94,6 @@ func TestImportWritesTheWholeYearAndAnAuditRecord(t *testing.T) {
 	}
 }
 
-// 重匯同一年是整年取代：舊的備註與旗標被新內容覆蓋，天數不增加，回報被取代的天數。
-// mutation：upsert 的 DO UPDATE 只更新 note 不更新 holiday → 旗標沒變，失敗。
 func TestReimportReplacesTheYear(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -126,7 +122,6 @@ func TestReimportReplacesTheYear(t *testing.T) {
 	}
 }
 
-// 兩年各自涵蓋；沒有匯入的年份不在涵蓋裡，也不影響別年。
 func TestImportingAnotherYearKeepsTheFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -151,8 +146,6 @@ func TestImportingAnotherYearKeepsTheFirst(t *testing.T) {
 	}
 }
 
-// 解析失敗的匯入不寫任何資料也沒有紀錄；已匯入的年份不受影響。
-// mutation：Import 在解析前就刪掉該年資料 → 原有資料消失，失敗。
 func TestRejectedImportChangesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -174,8 +167,6 @@ func TestRejectedImportChangesNothing(t *testing.T) {
 	}
 }
 
-// 後台紀錄寫不進去（管理員 ID 不合）時，資料跟著 rollback。
-// mutation：把 audit.Record 移到 InTx 之外 → 資料已寫入，失敗。
 func TestImportRollsBackWhenTheAuditRecordFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -188,7 +179,6 @@ func TestImportRollsBackWhenTheAuditRecordFails(t *testing.T) {
 	}
 }
 
-// 沒有匯入任何年份時 Load 回空行事曆，所有查詢都算不出來。
 func TestEmptyStoreCoversNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -201,7 +191,6 @@ func TestEmptyStoreCoversNothing(t *testing.T) {
 	}
 }
 
-// DB 的 CHECK 是後備：備註頭尾有空白寫不進去。年份範圍由解析檢查，資料表沒有 year 欄。
 func TestSchemaRejectsPaddedNote(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -246,7 +235,6 @@ func TestImportRollsBackWhenASubscriberFails(t *testing.T) {
 	}
 }
 
-// 表沒有 year 欄、檢查與索引：年份範圍由解析檢查。
 func TestSchemaHasNoYearColumn(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

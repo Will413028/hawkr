@@ -4,7 +4,6 @@ import type { AppLocale } from "@/lib/intl/locales";
 import { localizeHref } from "@/lib/intl/navigation";
 import { type PollResult, pollPayment } from "./poll";
 
-/** 3DS／銀行導向完成後 Stripe 帶買家回來的網址；只帶訂單編號，結果一律以 GetPayment 為準。 */
 export function paymentReturnUrl(
 	origin: string,
 	locale: AppLocale,
@@ -17,11 +16,6 @@ export type ConfirmOutcome =
 	| { kind: "declined"; message: string | undefined }
 	| PollResult;
 
-/**
- * 送出付款：`stripe.confirmPayment` 只是把資料交給 Stripe，它回報的成功不算結果。
- * 沒有被即時拒絕（`error`）時，一律以 `read`（GetPayment）輪詢到伺服器說了算。
- * `declined.message` 是 Stripe 依 Elements 的 locale 給買家的拒絕說明。
- */
 export async function confirmAndSettle(options: {
 	stripe: Pick<Stripe, "confirmPayment">;
 	elements: StripeElements;

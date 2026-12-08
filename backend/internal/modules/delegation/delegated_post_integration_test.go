@@ -207,7 +207,6 @@ func (f *fixture) readPost(c DelegatedCaller, id uuid.UUID) (social.Post, error)
 	return p, err
 }
 
-// 每個寫入都留下恰好一列 SUCCEEDED 的稽核：動作、能力、資源、版本、操作理由、冪等鍵與 request_id 都對。
 func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -297,7 +296,6 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	}
 }
 
-// 以相同內容重送（同一個 request_id）：不呼叫 social、回同一篇貼文與同一列稽核，不再通知賣家，也不寫 FAILED。
 func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "replay2")
@@ -353,8 +351,6 @@ func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
 	}
 }
 
-// 並行的重送（同一個 session、同一個 request_id、內容相同）：兩個請求都成功，只有一篇貼文、一列 SUCCEEDED 稽核，沒有 FAILED；
-// 撞唯一鍵的那一個由 delegation 讀回稽核列收斂成重送，或由 social 自己的 request_id 去重（A7-D26）。
 func TestConcurrentReplaysConvergeOnOneWriteAndOneAuditRow(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "concurrent")
@@ -385,8 +381,6 @@ func TestConcurrentReplaysConvergeOnOneWriteAndOneAuditRow(t *testing.T) {
 	}
 }
 
-// social 的寫入失敗時，SUCCEEDED 稽核跟著 rollback（同一個 transaction），但另開 transaction 留下一列 FAILED（failure_reason 是 social 回的 ErrorReason VERSION_CONFLICT、沒有冪等鍵）；
-// 失敗的嘗試不占用 request_id，之後用同一個 request_id 重試成功。
 func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "rollback")
@@ -424,7 +418,6 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 	}
 }
 
-// 已撤銷、已結束的 session 寫不進去：沒有貼文、沒有 SUCCEEDED，被拒絕的嘗試留下 FAILED（撤銷 9271、到期 9270）。
 func TestEndedOrRevokedSessionCannotWriteAndLeavesFailedRows(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -480,7 +473,6 @@ func TestEndedOrRevokedSessionCannotWriteAndLeavesFailedRows(t *testing.T) {
 	wantFailureReason(t, "結束的 session", row.failureReason, "SESSION_EXPIRED")
 }
 
-// 缺能力被元件擋下：沒有 posts.write 不能建立與修改，沒有 posts.publish 不能發布、下架與排程，沒有 posts.read 不能讀；每一次都留下 FAILED（9262），讀取也一樣。
 func TestMissingCapabilityIsRejectedAndLeavesFailedRows(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "readonly", CapabilityPostsRead)
@@ -534,7 +526,6 @@ func TestMissingCapabilityIsRejectedAndLeavesFailedRows(t *testing.T) {
 	}
 }
 
-// 店家此刻不可代行：寫入與讀取都只被拒絕、寫 FAILED，session 不被撤銷、不被結束（請求時發現只拒絕，不撤銷）。
 func TestStoreNotDelegableAtRequestTimeRejectsWithoutRevoking(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -567,7 +558,6 @@ func TestStoreNotDelegableAtRequestTimeRejectsWithoutRevoking(t *testing.T) {
 	}
 }
 
-// 代行 session 只碰自己的目標店家：別家的貼文與不存在一樣 NotFound（讀取的業務失敗不稽核）；操作理由不合法被擋下，FAILED 列的操作原因是 NULL。
 func TestDelegatedReadsStayInTheTargetStoreAndTheReasonIsValidated(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "scope")
@@ -597,7 +587,6 @@ func TestDelegatedReadsStayInTheTargetStoreAndTheReasonIsValidated(t *testing.T)
 	}
 }
 
-// 排程：POST_SCHEDULE 的稽核先寫，到點發布時 POST_PUBLISH（SCHEDULED）繼承它的理由；model 的常數與 DB 的 CHECK 一致。
 func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -630,7 +619,6 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 	}
 }
 
-// 第五個觸發點：seller 的 StoreSuspended、StoreClosed 在同一個 transaction 內結束該店進行中的 session（結束，不是撤銷），別家店的 session 不受影響。
 func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 	for name, event := range map[string]func(storeID int64) any{
 		"StoreSuspended": func(id int64) any { return seller.StoreSuspended{StoreID: id, AccountID: id + 100, PeriodID: 1} },
@@ -689,7 +677,6 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 	}
 }
 
-// 沒有 ErrorReason 的失敗（內部錯誤）寫明確的 INTERNAL，不是空值。
 func TestReasonlessFailureRecordsInternal(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "reasonless")
@@ -710,7 +697,6 @@ func TestReasonlessFailureRecordsInternal(t *testing.T) {
 	wantFailureReason(t, "沒有原因的錯誤", row.failureReason, FailureReasonInternal)
 }
 
-// failure_reason 的 CHECK：FAILED 一定有值、值必須是 UPPER_SNAKE 代碼（不是 UNSPECIFIED）、非 FAILED 不得有值。
 func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "check")
@@ -743,7 +729,6 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 	}
 }
 
-// 店主自己的寫入（actor 傳 nil）一樣發事件，但訂閱者看到沒有代行者就略過：任何貼文寫入都不留稽核列（A7-D27）。
 func TestOwnerPostWritesLeaveNoAuditRows(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -781,8 +766,6 @@ func TestOwnerPostWritesLeaveNoAuditRows(t *testing.T) {
 	}
 }
 
-// 代行上傳（B1-D16）：缺 media.upload 的 session 被拒絕並留一列 FAILED（MEDIA_UPLOAD／MEDIA／CAPABILITY_DENIED，不通知賣家）；有能力的 session 通過檢查，
-// 而且成功的上傳（開會話與段上傳都不經 delegation 寫入）在這個 session 底下不留任何稽核列。
 func TestMediaUploadDenialLeavesAFailedRowAndSuccessLeavesNone(t *testing.T) {
 	f := build(t, true)
 	methodUpload := DelegatedMethod{Capability: CapabilityMediaUpload, Action: AuditMediaUpload, Resource: ResourceMedia}

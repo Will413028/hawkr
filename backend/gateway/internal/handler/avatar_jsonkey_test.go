@@ -6,16 +6,6 @@ import (
 	"testing"
 )
 
-// TestAvatarDTOs_OutwardJSONKeyIsFlatAvatarKey 釘住 G1 的收斂結果：每一個對外吐
-// 買家/使用者頭像的 DTO，wire 上都必須是扁平的 `avatarKey`／`avatarUrl`，不得帶
-// 主體前綴（49 §6.6 preamble：禁止對外透傳 proto 前綴）。
-//
-// 為什麼要逐 struct 釘：這些欄位散在 7 個檔案、由 5 個不同的 proto 家族餵養，
-// 「改了一處其他應該也對」正是 #1226 翻車的形狀。wire key 完全由 json tag 決定，
-// 所以 json.Marshal 一個樣本值就足以抓到任何一處靜默回退。
-//
-// 每個樣本值都刻意把兩個欄位都填非空——這些 DTO 多數帶 `,omitempty`，留空會讓
-// 欄位整個消失，斷言就會因為錯誤的理由而通過。
 func TestAvatarDTOs_OutwardJSONKeyIsFlatAvatarKey(t *testing.T) {
 	const key = "public/buyer_avatar/2623900520/a.png"
 	const url = "https://cdn.test/i/original/public/buyer_avatar/2623900520/a.png"

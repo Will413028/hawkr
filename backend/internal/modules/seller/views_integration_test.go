@@ -102,7 +102,6 @@ func (f *fixture) buckets(t *testing.T) []string {
 	return out
 }
 
-// 寫入端只追加原始事件：不解析商品所屬的店家（不呼叫 port）、不碰每日彙總。
 func TestRecordProductViewOnlyAppendsAnEvent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -130,8 +129,6 @@ func TestRecordProductViewOnlyAppendsAnEvent(t *testing.T) {
 	}
 }
 
-// 彙總以店家（store_id）為鍵、以事件 occurred_at 的台北日曆日為界，與處理時間無關：台北 23:59 的事件過了午夜才處理，
-// 仍然記在前一天。
 func TestRollupBucketsByStoreAndTaipeiDayOfOccurrence(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -176,7 +173,6 @@ func TestRollupBucketsByStoreAndTaipeiDayOfOccurrence(t *testing.T) {
 	}
 }
 
-// 兩家店、多個商品：各自累加，一批只呼叫一次 port（去重後的商品 ID）。
 func TestRollupResolvesDistinctProductsInOneCall(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -200,7 +196,6 @@ func TestRollupResolvesDistinctProductsInOneCall(t *testing.T) {
 	}
 }
 
-// 商品 port 暫時失敗：這批沒有任何事件被標記、沒有計數；恢復後重試只計一次。
 func TestRollupTransientPortErrorMarksNothingAndRetryCountsOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -225,7 +220,6 @@ func TestRollupTransientPortErrorMarksNothingAndRetryCountsOnce(t *testing.T) {
 	}
 }
 
-// 商品不存在或沒有店家：標為 UNRESOLVED，不計入任何地方，也不再重試（不會無限重試）。
 func TestRollupMarksUnresolvedProductsAndDoesNotRetryThem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -247,8 +241,6 @@ func TestRollupMarksUnresolvedProductsAndDoesNotRetryThem(t *testing.T) {
 	}
 }
 
-// 商品 port 解析出來的店家不在 seller.stores：該事件標為 UNRESOLVED（不計入），同一批其他事件照常計入，不讓每日彙總違反
-// store_id 的外鍵而卡住整批。
 func TestRollupMarksEventsOfUnknownStoresUnresolvedAndTheBatchContinues(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -283,7 +275,6 @@ func TestRollupMarksEventsOfUnknownStoresUnresolvedAndTheBatchContinues(t *testi
 	}
 }
 
-// 重跑不重複計數；一批的上限讓大量積壓分成多批，總數仍然正確。
 func TestRollupRerunDoesNotDoubleCountAndDrainsBacklog(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -304,7 +295,6 @@ func TestRollupRerunDoesNotDoubleCountAndDrainsBacklog(t *testing.T) {
 	}
 }
 
-// 並行的彙總不丟也不重複計數。
 func TestRollupConcurrentRunsCountEachEventOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -329,7 +319,6 @@ func TestRollupConcurrentRunsCountEachEventOnce(t *testing.T) {
 	}
 }
 
-// 重算的結果與逐步彙總相同；改壞的彙總會被修好，區間外的列不動；UNRESOLVED 與沒處理的事件不進重算。
 func TestRebuildMatchesIncrementalRollup(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -384,8 +373,6 @@ func TestRebuildMatchesIncrementalRollup(t *testing.T) {
 	}
 }
 
-// 重算與解析路徑一樣只認 seller.stores 裡有的店：切換之前已計入的事件帶著舊 seller-service 的店號（沒有 FK），重算略過它們，
-// 不被 product_views_daily 的 FK 擋下，也不影響其他店。
 func TestRebuildSkipsCountedEventsOfStoresThatDoNotExist(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -412,7 +399,6 @@ func TestRebuildSkipsCountedEventsOfStoresThatDoNotExist(t *testing.T) {
 	}
 }
 
-// 重算只涵蓋完整落在原始事件保留期內的台北日，且區間要合法。
 func TestRebuildRejectsRangesOutsideRetention(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -433,7 +419,6 @@ func TestRebuildRejectsRangesOutsideRetention(t *testing.T) {
 	}
 }
 
-// 清理只刪「已處理」且「發生時間早於 7 天前」的事件；沒處理的（再舊也留著，它還沒進彙總）與較新的都留著。
 func TestPurgeOnlyDeletesProcessedEventsOlderThanRetention(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -477,7 +462,6 @@ func TestPurgeOnlyDeletesProcessedEventsOlderThanRetention(t *testing.T) {
 	}
 }
 
-// 期間 [start, end) 以台北日曆日計、左閉右開；兩端各差一秒就分到不同的日子。
 func TestProductViewsBetweenCountsTaipeiDaysHalfOpen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -507,7 +491,6 @@ func TestProductViewsBetweenCountsTaipeiDaysHalfOpen(t *testing.T) {
 	}
 }
 
-// 別家店的瀏覽不混進來；storeID 不是正數、期間的兩端不是台北 00:00、起點不早於終點都被拒絕。
 func TestProductViewsBetweenIsIsolatedPerStoreAndValidatesInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

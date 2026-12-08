@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// SD4：reply_to 只接受同篇、沒有刪除、沒有隱藏的留言；回覆的父一律壓成頂層；回覆只限貼文所屬的店家（舊 social 的規則）。
 func TestSD4ReplyTargetMustBeReadableAndOnTheSamePost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -64,7 +63,6 @@ func TestSD4ReplyTargetMustBeReadableAndOnTheSamePost(t *testing.T) {
 	}
 }
 
-// SD5：重複刪除冪等，只扣一次、不做副作用。
 func TestSD5DeleteIsIdempotent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -98,7 +96,6 @@ func TestSD5DeleteIsIdempotent(t *testing.T) {
 	must(t, f.module.DeleteComment(ctx, f.asStore(t, storeID), c2.ID, 0))
 }
 
-// SD6：髒字詞典在所有寫入路徑（建立與編輯貼文、留言、討論區）都擋；長度與空白一併檢查。
 func TestSD6ProfanityFilterCoversEveryWritePath(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -148,7 +145,6 @@ func TestSD6ProfanityFilterCoversEveryWritePath(t *testing.T) {
 	}
 }
 
-// SD8：PostPublished 在轉為公開時發，建立草稿不發；已經公開時再發布不再發。
 func TestSD8PostPublishedFiresOnPublishNotOnDraft(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -202,7 +198,6 @@ func TestSD8PostPublishedFiresOnPublishNotOnDraft(t *testing.T) {
 	}
 }
 
-// SD9：推播預覽以 rune 截斷，100 個漢字的預覽是合法的 UTF-8。
 func TestSD9PreviewIsTruncatedByRunes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -221,7 +216,6 @@ func TestSD9PreviewIsTruncatedByRunes(t *testing.T) {
 	}
 }
 
-// SD24：貼文的商品在寫入時驗證存在、上架中且屬於該店（經 port），讀取時不重驗；查詢失敗不當成商品不存在。
 func TestSD24ProductIsVerifiedOnWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -255,7 +249,6 @@ func TestSD24ProductIsVerifiedOnWrite(t *testing.T) {
 	}
 }
 
-// SD19：標籤搜尋在查詢前驗證字元集（LIKE 的萬用字元不是標籤字元）；前綴與包含兩種。
 func TestSD19HashtagSearchValidatesCharacters(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -284,7 +277,6 @@ func TestSD19HashtagSearchValidatesCharacters(t *testing.T) {
 	}
 }
 
-// 標籤：整批替換、正規化與去重、數量與長度。
 func TestHashtagsAreAReplaceableValueSet(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -323,7 +315,6 @@ func TestHashtagsAreAReplaceableValueSet(t *testing.T) {
 	}
 }
 
-// 貼文以 version CAS 寫入：版本不符回 VersionConflict、不寫入；別家店的貼文是 NotFound。
 func TestPostWritesUseVersionCAS(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -359,7 +350,6 @@ func TestPostWritesUseVersionCAS(t *testing.T) {
 	}
 }
 
-// 店家身分的寫入以能力檢查：停權的店建立、編輯、發布貼文與留言都被擋（CapMarketing），下架與刪除自己的內容仍可（CapContentContract，停權時仍授予）。
 func TestStoreWritesAreGatedByCapabilities(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -404,7 +394,6 @@ func TestStoreWritesAreGatedByCapabilities(t *testing.T) {
 	}
 }
 
-// 買家身分的寫入要求買家是營運中：刪除中的買家不能留言、按讚、分享。
 func TestBuyerWritesRequireAnActiveBuyer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -430,7 +419,6 @@ func TestBuyerWritesRequireAnActiveBuyer(t *testing.T) {
 	}
 }
 
-// 換圖在同一個 transaction 內 Confirm 新資產、把舊資產標為刪除；回滾時新資產仍是暫存。
 func TestPostImageReplacementConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -461,7 +449,6 @@ func TestPostImageReplacementConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing
 	}
 }
 
-// 已確認過的 token 不能再用（B1-D23：只在同一個 transaction 內冪等）：client 不重送沒變的 token；重送被拒絕，目前的圖仍是 ACTIVE、貼文不變。
 func TestResendingTheCurrentImageTokenIsRejectedAndKeepsTheAssetActive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -482,7 +469,6 @@ func TestResendingTheCurrentImageTokenIsRejectedAndKeepsTheAssetActive(t *testin
 	}
 }
 
-// 回滾：換圖的 transaction 在 Confirm 之後失敗（版本以外的後續寫入出錯），新資產仍是暫存、舊資產與貼文不變。
 func TestRolledBackPostImageReplacementLeavesTheNewAssetStaged(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -518,8 +504,6 @@ func TestRolledBackPostImageReplacementLeavesTheNewAssetStaged(t *testing.T) {
 	}
 }
 
-// P1b：post_hashtags.published_at 是貼文 published_at 的複本（trigger 維護）。草稿的標籤列是 NULL；第一次發布寫進所有標籤列；
-// 已發布貼文之後才寫入的標籤列帶入貼文的值；下架再發布沿用；貼文的 published_at 發布後不能改。
 func TestHashtagPublishedAtIsACopyOfThePost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

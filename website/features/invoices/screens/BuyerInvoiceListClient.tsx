@@ -1,39 +1,5 @@
 "use client";
 
-import {
-	BuyerInvoiceSkeletonCards,
-	BuyerInvoiceSkeletonRows,
-} from "../components/BuyerInvoiceListSkeleton";
-
-/**
- * B09｜買家發票中心（列表，58A §B09）。整頁只打端點 68 一支。
- *
- * 四件事值得先讀：
- *
- *   1. **「開立人」欄是硬需求，不是裝飾**。方向一（賣家→買家）顯示賣家名稱、
- *      方向三（平台→買家）顯示平台名稱。不得省略此欄、也不得用平台名稱統一
- *      填充——付款商、平台與發票開立人是三件事，混在一起正是這一頁要消滅的
- *      混淆（58A §B09）。
- *   2. **發票號碼完整顯示，不遮罩**（58 §8.1.3(b) O 類與裁決 1）。它是買家自己
- *      的憑證號，遮掉之後這一頁就沒有可以拿去對帳的東西了。
- *   3. **致命錯誤態判 `!result` 而不是 `error || !result`**：背景 refetch 失敗時
- *      保留最後一份好資料，只有真的沒東西可顯示才換成錯誤畫面（同 B05）。
- *   4. **前端不自行過濾**：端點 68 的授權述詞已經只回自己是買受人的文件，
- *      在這裡再加一層過濾只會漏資料，不會多擋掉任何東西。
- *
- * 🔴 **狀態用買家的折疊投影**（`foldInvoiceDocumentStatus`），與賣家面的 11 原值
- * 是兩張表。共用賣家那份會讓買家看到「開立失敗」，而法規要求 provider 異常時對
- * 買家只說「處理中」。
- *
- * 🔴 **篩選狀態放 URL query 不放 React state**：瀏覽器上一頁回得到原篩選，也讓
- * 這一頁可以被深連結（與 S06 同一個慣例）。
- *
- * ⚠️ **不能用 `seller-table` / `seller-orders__table-wrap` 那組 class**：
- * `styles/features/seller-center.css` 只在 `app/[locale]/(seller)` 與 `app/(delegated)` 的
- * layout 被 import，`/account/*` 底下根本沒載入它 ⇒ 那些 class 在這一頁是死的
- * （表格會變成沒有框線、沒有間距的裸 table，而且編譯、lint、測試全部沉默）。
- */
-
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import Link from "@/components/shared/Link";
@@ -59,19 +25,21 @@ import { formatInvoiceAmount } from "@/lib/invoices/display";
 import { foldInvoiceDocumentStatus } from "@/lib/invoices/documentStatus";
 import type { BuyerInvoiceDocumentItem } from "@/lib/invoices/types";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
+import {
+	BuyerInvoiceSkeletonCards,
+	BuyerInvoiceSkeletonRows,
+} from "../components/BuyerInvoiceListSkeleton";
 
 const T = INVOICE_LIST_TEXT;
 const LIST_HREF = "/account/invoices";
 const COLUMNS = 6;
 
-/** `YYYY-MM-DD` 嚴格驗證。端點 68 對格式錯的日期回 400 ⇒ 不合法就**不發請求**。 */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidDate(raw: string): boolean {
 	return raw === "" || DATE_RE.test(raw);
 }
 
-/** 三個 `InvoiceDocumentKind` 值 ＋ 全部。中文一律取自 CodeMeta（§0.4 ⑤）。 */
 const KIND_FILTERS = [
 	{ value: "", label: T.filterAll },
 	{ value: InvoiceDocumentKind.B2C, label: "" },
@@ -79,17 +47,6 @@ const KIND_FILTERS = [
 	{ value: InvoiceDocumentKind.RECEIPT, label: "" },
 ] as const;
 
-/**
- * 買家投影與後端原值 1:1 的四個 `InvoiceDocumentStatus` ＋ 全部。中文一律取自
- * CodeMeta（§0.4 ⑤）。「處理中」與「已作廢」是折疊值，開不了 pill——判準與解封
- * 條件見 `features/invoices/i18n.ts` 的 `filterStatusLabel`。
- *
- * 🔴 **匯出是為了讓 `tests/buyer-invoice-status-filter-contract.test.ts` 守住
- * 「pill 標籤 ↔ 它篩出的集合」**：把任一顆換成折疊值（例如 `VOIDED`，其 label
- * 「已作廢」同時涵蓋 `SUPERSEDED`），lint / tsc / unit / architecture 四道全綠、
- * 零訊號，而買家點下去只會拿到其中一半的文件，另一半在畫面上寫著同樣四個字卻
- * 憑空消失。那道測試從 `foldInvoiceDocumentStatus` 推導 1:1 集合，不寫死碼值。
- */
 export const STATUS_FILTERS = [
 	{ value: "", label: T.filterAll },
 	{ value: InvoiceDocumentStatus.ISSUED, label: "" },
@@ -98,13 +55,11 @@ export const STATUS_FILTERS = [
 	{ value: InvoiceDocumentStatus.RESOLVED_EXTERNALLY, label: "" },
 ] as const;
 
-/** 值域外的類型退回原字串而不是空白——買家截圖問客服時那串碼是唯一的線索。 */
 function kindLabel(kind: string): string {
 	if (!kind) return "—";
 	return INVOICE_DOCUMENT_KIND_LABEL[kind] ?? kind;
 }
 
-/** 同 `kindLabel`：後端先上線一個前端還不知道的狀態時，退回原碼而不是空白 pill。 */
 function statusLabel(status: string): string {
 	if (!status) return "—";
 	return INVOICE_DOCUMENT_STATUS_LABEL[status] ?? status;
@@ -343,7 +298,6 @@ const TH_CLASS =
 	"px-3 py-2.5 text-xs font-bold tracking-wide text-foreground-soft whitespace-nowrap";
 const TD_CLASS = "px-3 py-3 align-middle text-hk-body";
 
-/** 空值一律 `—`，不猜也不留空白格（空白格看起來像版面壞了）。 */
 function dash(value: string): string {
 	return value || "—";
 }
@@ -387,11 +341,6 @@ function EmptyBody({
 	);
 }
 
-/**
- * 一列 = 一份文件。整列導向 B05 靠**發票號碼那一格的錨點**，不是 `<tr onClick>`：
- * 後者不是可聚焦元素、鍵盤與螢幕閱讀器都到不了，而這一頁唯一的動作就是「點進去」。
- * 發票號碼為空（尚未開立）時錨點文字換成「查看詳情」，連結本身不消失。
- */
 function DocumentRow({ item }: { item: BuyerInvoiceDocumentItem }) {
 	const { summary } = item;
 	const status = foldInvoiceDocumentStatus(summary.status);
@@ -426,7 +375,6 @@ function DocumentRow({ item }: { item: BuyerInvoiceDocumentItem }) {
 	);
 }
 
-/** <768px：開立日期＋狀態同一行、發票號碼為卡標題、開立人與金額各一行（§B09）。 */
 function DocumentCard({ item }: { item: BuyerInvoiceDocumentItem }) {
 	const { summary } = item;
 	const status = foldInvoiceDocumentStatus(summary.status);

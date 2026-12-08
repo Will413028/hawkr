@@ -330,13 +330,6 @@ func metricValue(m *dto.Metric) float64 {
 	return 0
 }
 
-// TestCheckoutHotPathNeverRelIesOnCarrierRewrite 斷言：結帳的三個 preserveData 碼
-// **是 handler 自己送出去的**，不是被 carrier 改寫出來的。
-//
-// 為什麼這條不是多餘的：body 斷言分不出「handler 寫對了」與「handler 寫錯但被
-// carrier 改正了」—— 兩者逐位元相同（writeBizEnvelope 是共用寫出點，那是刻意的）。
-// 唯一分得出來的是計數器。swallowed 一旦在結帳路徑上跳動，代表 checkout.go 的顯式
-// 分支失效、熱路徑改成依賴安全網 —— 那是必須有人知道的變化，即使前端看不出來。
 func TestCheckoutHotPathNeverReliesOnCarrierRewrite(t *testing.T) {
 	beforeSwallowed := bizcarrierCounterSum(t, "gateway_bizcode_swallowed_total")
 	beforeEscaped := bizcarrierCounterSum(t, "gateway_bizcode_escaped_total")
@@ -385,19 +378,6 @@ func TestCheckoutHotPathNeverReliesOnCarrierRewrite(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// checkout.go 唯一真正到得了 `Biz(c, 0, ...)` 的分支
-// ---------------------------------------------------------------------------
-//
-// checkout.go 的三個 response.Biz 呼叫點傳的是 resp.Code（不是字面 0），所以它們
-// **不是**第十種繞道的實例——但 CheckoutConfirm 的 priceChanged 分支
-// （`if resp.PriceChanged != nil && resp.PriceChanged.NewTotalAmount != ""`）
-// **沒有檢查 resp.Code**，所以 order-service 若回「code=0 ＋ PriceChanged 已填」，
-// 這裡就會真的呼叫 Biz(c, 0, ...) —— 熱路徑上唯一到得了那個形狀的地方。
-//
-// 本測試釘住它在 carrier idle 時的輸出逐欄不變。carrier armed 時它**應該**被改寫
-// （那正是第十種繞道要擋的東西），而今天不可能 armed：同一支 method 回 code=0 會
-// Disarm，而這個 handler 在 arm 之後不打第二支 RPC。
 func TestCheckoutConfirm_ZeroCodeWithPriceChanged_ShapeUnchanged(t *testing.T) {
 	r := newCheckoutPreserveRouter(t, &checkoutPreserveServer{
 		confirm: &orderpb.CheckoutConfirmResponse{

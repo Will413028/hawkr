@@ -13,30 +13,17 @@ import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay"
 interface FavoriteButtonProps {
 	productId: string | number;
 	productName?: string;
-	/**
-	 * Initial favourited state taken from the product-list wire
-	 * (`handler.ProductItem.isFavorited`). Pass this on grids so the heart
-	 * renders the right state with **zero** extra requests — never fan out a
-	 * `checkFavorite` per card.
-	 */
+
 	initialFavorited?: boolean;
-	/**
-	 * Per-product favourite total (被收藏數). When a number is supplied it shows
-	 * beside the heart and is optimistically ±1 on toggle. Leave `undefined`
-	 * (the field isn't on the wire yet — see B-192) and only the heart renders.
-	 */
+
 	count?: number | null;
-	/** Positioning / layout classes from the caller (e.g. `absolute right-3 top-3`). */
+
 	className?: string;
 	size?: number;
 }
 
-/** Mirrors `SellerSubscribeButton`: 350ms absorbs the human double-tap window
- *  so a fast double-click can't fire add+remove back to back. */
 const CLICK_THROTTLE_MS = 350;
 
-/** Matches the feed card's `formatCount` (萬 / k) so counts read the same
- *  everywhere in the product. */
 function formatCount(n: number): string {
 	if (n >= 10000) return `${(n / 10000).toFixed(1)}萬`;
 	if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;

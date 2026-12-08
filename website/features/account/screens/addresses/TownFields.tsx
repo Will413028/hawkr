@@ -6,10 +6,6 @@ import { Dropdown } from "@/components/ui";
 
 const COUNTY_ITEMS = COUNTIES.map((c) => ({ value: c.code, label: c.name }));
 
-/**
- * 縣市 → 鄉鎮市區的連動下拉。值是內政部代碼（縣市 5 碼、鄉鎮市區 8 碼），顯示名稱來自 twaddr.gen
- * （內政部寫法）。鄉鎮市區在選了縣市之前不能選；換縣市時，原本的鄉鎮市區不屬於新縣市就清掉。
- */
 export function TownFields({
 	countyCode,
 	townCode,

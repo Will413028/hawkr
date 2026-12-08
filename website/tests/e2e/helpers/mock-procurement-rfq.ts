@@ -9,19 +9,13 @@ import {
 } from "./mock-procurement-connect";
 import { gotoStreamed } from "./streamed-navigation";
 
-/**
- * 「一輪釐清 → 候選搜尋 → 價格試算 → 發布核准 → 發布」的 BuyerProcurementAppService Connect mock。
- * wire 形狀（proto3 JSON、streaming envelope）見 `mock-procurement-connect.ts`；欄位以
- * `api/hawkr/procurement/v1alpha1/procurement.proto` 為準。沒有確認快照這一步的方法（A9-D35）。
- */
-
 export const RFQ_PATH = "/account/messages/assistant/demo";
 export const RFQ_REQUEST_ID = "1234567890123456788";
 export const RFQ_CONVERSATION_ID = "1234567890123456790";
 export const RFQ_REVISION_ID = "1234567890123456791";
-/** 候選搜尋的 run。 */
+
 export const RFQ_RUN_ID = "1234567890123456800";
-/** 送出需求那一輪的 run。 */
+
 export const RFQ_TURN_RUN_ID = "1234567890123456799";
 export const RFQ_CANDIDATE_SET_ID = "candidate-set-e2e";
 export const RFQ_APPROVAL_ID = "1234567890123456803";
@@ -43,7 +37,6 @@ const RFQ_SLOTS = {
 	deliveryDate: { year: 2026, month: 9, day: 1 },
 };
 
-/** `PreviewRfqPriceResponse`。 */
 export function pricePreviewData(
 	overrides: {
 		buyerRequestedRange?: {
@@ -68,7 +61,6 @@ export function pricePreviewData(
 	};
 }
 
-/** `Candidate`：沒有 `store.id`，所以候選表走單一候選那一列（checkbox id `procurement-candidate-{id}`）。 */
 export function candidateJson(
 	id: string,
 	name: string,
@@ -85,7 +77,6 @@ export function candidateJson(
 	};
 }
 
-/** `GetCandidateSearchResponse`。 */
 export function candidateSearchJson(
 	status: "RUNNING" | "SUCCEEDED" | "FAILED",
 	candidates: readonly Record<string, unknown>[] = [],
@@ -100,7 +91,6 @@ export function candidateSearchJson(
 	};
 }
 
-/** `PreviewRfqPublicationResponse`。 */
 export function publicationApprovalJson(
 	overrides: Record<string, unknown> = {},
 ) {
@@ -115,7 +105,6 @@ export function publicationApprovalJson(
 	};
 }
 
-/** `ExecuteRfqPublicationResponse`。 */
 export function publicationResultJson(overrides: Record<string, unknown> = {}) {
 	return {
 		publicationId: RFQ_PUBLICATION_ID,
@@ -129,9 +118,6 @@ export function publicationResultJson(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-/**
- * `PublishedRfq`：`GetSnapshot` 與 `GetRuntimeSnapshot` 的 `publishedRfq`。三個 count 是發布當下的意圖分布。
- */
 export function publishedRfqJson(
 	counts: { recipientCount?: number; queuedCount?: number } = {},
 ) {
@@ -145,7 +131,6 @@ export function publishedRfqJson(
 	};
 }
 
-/** `GetSnapshotResponse`：需求已整理好、可以開始搜尋。 */
 export function snapshotReadyJson(extra: Record<string, unknown> = {}) {
 	return {
 		requestId: RFQ_REQUEST_ID,
@@ -159,7 +144,6 @@ export function snapshotReadyJson(extra: Record<string, unknown> = {}) {
 	};
 }
 
-/** `GetRuntimeSnapshotResponse`：預設帶一筆已發布的結果（R-02 三區版面的事實來源）。 */
 export function runtimeSnapshotJson(extra: Record<string, unknown> = {}) {
 	return {
 		conversationId: RFQ_CONVERSATION_ID,
@@ -174,30 +158,25 @@ export function runtimeSnapshotJson(extra: Record<string, unknown> = {}) {
 	};
 }
 
-/**
- * 每個處理器收到請求訊息（proto3 JSON），回應訊息；丟 `ConnectFailure` 回 Connect 錯誤，
- * 回 `ABORT_REQUEST` 讓請求在網路層失敗。
- */
 type Handler = (request: Record<string, unknown>) => unknown;
 
 export interface RfqMockOptions {
-	/** 停在 searching 階段：不等候選資料出現就回傳。搜尋列的 e2e 用。 */
 	stopAtSearching?: boolean;
-	/** `PreviewRfqPrice`。 */
+
 	previewHandler?: Handler;
-	/** `GetCandidateSearch`。預設立刻回 SUCCEEDED 與一筆候選。 */
+
 	candidateSearchPollHandler?: Handler;
-	/** `PreviewRfqPublication`。 */
+
 	publicationPreviewHandler?: Handler;
-	/** `ExecuteRfqPublication`。 */
+
 	publicationExecuteHandler?: Handler;
-	/** 搜尋 run 的 `WatchRun` 事件。預設只有 `run_accepted` 與 `finished`（A9-D29）；有 `finished` 之後串流正常結束。 */
+
 	searchWatchFrames?: () => readonly Record<string, unknown>[];
-	/** `GetRuntimeSnapshot`（R-02 三區版面的發布事實來源）。預設帶一筆 `publishedRfq`。 */
+
 	runtimeSnapshotHandler?: Handler;
-	/** `ListSellerResponses`。預設空清單——「0 筆」是一次成功讀取的結論，跟「尚未取得」是兩件事。 */
+
 	sellerResponsesHandler?: Handler;
-	/** `GetSnapshot`。重整還原那條路徑要靠它注入 `publishedRfq`。 */
+
 	snapshotHandler?: Handler;
 }
 

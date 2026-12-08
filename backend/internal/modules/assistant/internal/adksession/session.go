@@ -28,7 +28,6 @@ func (s *liveSession) UserID() string  { return s.userID }
 
 func (s *liveSession) State() session.State { return &liveState{mu: &s.mu, state: s.state} }
 
-// Events 回傳快照，呼叫端迭代時不必持有 session 的鎖。
 func (s *liveSession) Events() session.Events {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

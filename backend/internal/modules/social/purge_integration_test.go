@@ -17,8 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
-// 買家刪帳：進入刪除中與關閉各在同一個 transaction 記複本、重新求值並排清除 job；可見性在 job 跑之前已由旗標擋住；job 軟刪留言與討論區留言、
-// 刪讚與分享、重算計數、排快取失效；重跑結果相同。
 func TestBuyerDeletionEnqueuesAnIdempotentPurge(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -87,8 +85,6 @@ func TestBuyerDeletionEnqueuesAnIdempotentPurge(t *testing.T) {
 	}
 }
 
-// 店家退場（StoreRetired）：訂閱者只排清除 job；可見性在 job 之前由曝光規則擋住；job 軟刪貼文並把圖片標記刪除、軟刪討論區留言與店家身分的留言；
-// 標籤的數量在讀取時算，退場之後不再算它的貼文（SD16）；重跑結果相同。
 func TestStoreRetirementEnqueuesAnIdempotentPurge(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -153,9 +149,6 @@ func TestStoreRetirementEnqueuesAnIdempotentPurge(t *testing.T) {
 	}
 }
 
-// DR-A4（計畫 P2：實體刪除由 job 執行）：買家刪帳的清除 job 不只軟刪，還把他全部已刪除的留言與討論區留言的內文設為 NULL（包含他在申請之前自己刪掉、
-// 內文還留著的），列保留讓討論串結構與佔位項目還在。清除之後 social 的任何文字欄位都找不到他寫過的字；別人的內容不受影響；
-// 作者自己刪除時仍然保留內文（不改一般刪除存的東西）。
 func TestBuyerPurgeScrubsBodiesAndKeepsTombstones(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -257,8 +250,6 @@ func TestBuyerPurgeScrubsBodiesAndKeepsTombstones(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "內文清除之後")
 }
 
-// FDR4：沒有開啟中的訂單時，買家直接從營運中關閉（BuyerDeleted），沒有 BuyerDeletionRequested。OnBuyerDeleted 因此不是多餘的重複：
-// 它要記下複本、讓旗標與計數立即改好，並排清除 job（唯一的入口）。少了它，這條路徑上買家的內容照常公開、計入，也永遠不會被清除。
 func TestDirectCloseStillHidesUncountsAndPurges(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -291,8 +282,6 @@ func TestDirectCloseStillHidesUncountsAndPurges(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "直接關閉之後")
 }
 
-// 每日對帳核對複本與 buyer.pub_inactive_buyers：訂閱者漏了（這裡直接改買家的狀態、不經事件）時補上複本、讓內容重新求值，並計入漂移；
-// 補完再對帳不再有漂移。
 func TestReconcileAddsTheBuyersTheSubscriberMissed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -322,7 +311,6 @@ func TestReconcileAddsTheBuyersTheSubscriberMissed(t *testing.T) {
 	}
 }
 
-// R2：買家刪帳的清除 job 軟刪他在各店討論區的留言，要送各店店面頁的快取失效（與隱藏討論區留言相同的 tag），每家店一次，不重複。
 func TestBuyerPurgeBustsTheStorePagesOfTheirForumEntries(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -372,7 +360,6 @@ func (q *queue) sweptIDs(t *testing.T, kind, field string) []int64 {
 	return out
 }
 
-// 保底掃描（買家）：不再營運中又還有內容的買家補排清除 job；沒有內容的刪帳者與還在營運的買家都不排；清除完成後不再排。
 func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -402,7 +389,6 @@ func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft(t *testing.T) {
 	}
 }
 
-// 保底掃描（店家）：已退場又還有內容的店家補排清除 job；內容清完的退場店、還在營運但有內容的店都不排。
 func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

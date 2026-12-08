@@ -2,14 +2,12 @@ import type { Page } from "@playwright/test";
 
 declare global {
 	interface Window {
-		/** Test-only bridge: captures the GSI callback so the mock button can invoke it. */
 		__gsiCb?: (response: { credential: string }) => void;
-		/** Test-only: the `nonce` of every `initialize` call, in order (undefined = none given). */
+
 		__gsiNonces?: (string | undefined)[];
 	}
 }
 
-/** Stub window.google.accounts.id so GIS buttons emit a test idToken. */
 export async function installProviderMocks(
 	page: Page,
 	idToken = "test-id-token",

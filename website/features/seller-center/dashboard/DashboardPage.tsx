@@ -104,7 +104,6 @@ export default function DashboardPage() {
 		[pendingAfterSales],
 	);
 
-	// most urgent entry; independent of the dash rollup so it shows even before
 	const todos = React.useMemo(() => {
 		const list = buildTodos(dash, {
 			afterSalesDescription: afterSalesTodoDescription,
@@ -462,7 +461,7 @@ interface DisplayRow {
 	buyer: string;
 	buyerPhone?: string;
 	product: string;
-	/** Quantity as a string; "" for after-sale rows (rendered as "—"). */
+
 	qty: string;
 	amount: string;
 	delivery: string;
@@ -523,11 +522,6 @@ function toDisplayRow(row: ActionRow): DisplayRow {
 	};
 }
 
-/**
- * 賣家儀表板抬頭的「今天」。以**台北**牆上時間計算，不是裝置時區：這是台灣商家
- * 的營運日期，賣家人在國外時該看到的仍是台灣的今天（出貨期限、對帳都以它為準）。
- * 排版 `YYYY-MM-DD 週X` 既有 formatter 湊不出來，所以走 `taipeiParts` 逃生門。
- */
 function formatToday(): string {
 	const parts = taipeiParts(Date.now());
 	if (!parts) return "";
@@ -536,8 +530,6 @@ function formatToday(): string {
 	return `${parts.year}-${pad(parts.month)}-${pad(parts.day)} 週${weekdays[parts.weekday]}`;
 }
 
-/** Seller-action after-sale states (codemeta AfterSaleCaseStatus): 0 待處理,
- *  30 已收退貨待確認. Other states are filtered out upstream. */
 function afterSaleStatusLabel(status: string): string {
 	switch (status) {
 		case "0":
@@ -641,10 +633,6 @@ function formatAfterSalesTodoDescription(
 	return latestCreatedLabel ? `最新售後申請：${latestCreatedLabel}` : undefined;
 }
 
-/**
- * 今日待辦的三種前提：第一次讀取中（沒有資料也沒有失敗）、不知道（第一次讀取失敗，或
- * `orderStatusCounts` 沒設）、讀到了。「不知道」不是「沒有待辦」。
- */
 export function todosPhaseOf(
 	dash: SellerDashboard | null,
 	loadFailed: boolean,
@@ -715,7 +703,7 @@ interface StatItem {
 	value: string;
 	change: string;
 	changeNeutral?: boolean;
-	/** 數字所屬的期間；訂單狀態是目前快照，沒有期間。 */
+
 	caption?: string;
 	icon: React.ReactNode;
 }
@@ -776,10 +764,6 @@ export function buildStats(dash: SellerDashboard | null): StatItem[] {
 	];
 }
 
-/**
- * 較前 7 日的成長百分比（`periodGrowthPercent` 由兩個期間算出）。前期為 0 或區塊沒設
- * 時沒有基準，畫中性的破折號，不掛期間詞（「較前 7 日 —」讀不出意思）。
- */
 export function formatGrowth(percent: number | undefined): {
 	text: string;
 	neutral: boolean;

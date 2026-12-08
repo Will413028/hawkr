@@ -3,11 +3,6 @@
 import HomeCompactSearch from "@/features/home/components/HomeCompactSearch";
 import { useAuth } from "@/lib/auth/context";
 
-/**
- * Signed-in members need the full navbar action rail on mobile. Keep search in
- * the home content flow instead, where `home-fixed-section` gives it the exact
- * same horizontal bounds as the category bar directly below it.
- */
 export default function HomeMemberMobileSearch() {
 	const { status } = useAuth();
 

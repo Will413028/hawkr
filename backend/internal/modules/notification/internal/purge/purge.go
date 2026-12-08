@@ -1,5 +1,3 @@
-// Package purge 是 notification 的兩種清除：保留期清除（收件匣、投遞紀錄、意圖到期硬刪，D2、D15）與個資清除（身分刪除或退場後，
-// 該收件人的收件匣、偏好、送出文字與意圖參數，D16）。兩者都由 job 分批做、每批一個 transaction、可重跑；同步訂閱者只排 job。
 package purge
 
 import (
@@ -19,10 +17,8 @@ const retentionDays = 180
 
 const batchSize = 500
 
-// SweepInterval 是保留期清除的間隔。
 const SweepInterval = 24 * time.Hour
 
-// Deps 是清除的依賴。
 type Deps struct {
 	DB     *db.DB
 	Jobs   jobs.Enqueuer
@@ -30,17 +26,12 @@ type Deps struct {
 	Logger *slog.Logger
 }
 
-// Service 執行保留期清除與個資清除。
 type Service struct{ d Deps }
 
-// New 建立 Service。
 func New(d Deps) *Service { return &Service{d: d} }
 
-// Swept 是一次保留期清除各表刪掉的列數。
 type Swept struct{ Deliveries, Intents, InboxItems int64 }
 
-// Sweep 硬刪超過保留期的資料：先刪 created_at 過期的投遞紀錄，再刪過期且已沒有投遞紀錄的意圖（投遞紀錄還在保留期內的意圖留著，
-// deliveries.intent_id 是 RESTRICT），收件匣列以 updated_at 起算。每批一個 transaction，做到沒有剩下為止。
 func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 	cutoff := s.d.Now().UTC().Add(-retentionDays * 24 * time.Hour)
 	var out Swept
@@ -88,13 +79,10 @@ func (s *Service) batches(ctx context.Context, run func(q *store.Queries) (int64
 	}
 }
 
-// SweepArgs 是保留期清除 job。
 type SweepArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (SweepArgs) Kind() string { return "notification.retention_sweep" }
 
-// InsertOpts 以 SweepInterval 為唯一性的時間窗：同一個週期內的排程與重啟合併，窗過了就能再排。
 func (SweepArgs) InsertOpts() river.InsertOpts {
 	o := jobs.SweepOpts(SweepInterval)
 	o.MaxAttempts = 3
@@ -106,7 +94,6 @@ type sweepWorker struct {
 	svc *Service
 }
 
-// Work 執行保留期清除；失敗由 River 重試（冪等）。
 func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error {
 	swept, err := w.svc.Sweep(ctx)
 	if err != nil {
@@ -116,10 +103,8 @@ func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error {
 	return nil
 }
 
-// Timeout 是一次清除的時間上限；超過時 job 重試，從剩下的列接著做。
 func (w *sweepWorker) Timeout(*river.Job[SweepArgs]) time.Duration { return 5 * time.Minute }
 
-// PeriodicJobs 回傳啟動即執行、每 SweepInterval 的保留期清除與過期裝置 token 清除。
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(
@@ -142,7 +127,6 @@ func (s *Service) log() *slog.Logger {
 	return slog.Default()
 }
 
-// AddWorkers 登記清除的 River worker。
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &sweepWorker{svc: s})
 	river.AddWorker(workers, &recipientWorker{svc: s})

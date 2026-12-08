@@ -27,7 +27,6 @@ func b2bThreeLines(t *testing.T) (*IssueDraft, AllowanceContext) {
 	}
 }
 
-// §5A.9.4 的實例逐位元對照：delta = +1 吸收到 line_seq 最大的那一行。
 func TestAllowance_FullAllowanceTailAbsorption(t *testing.T) {
 	d, ctx := b2bThreeLines(t)
 	ad, err := BuildAllowanceDraft(d.Lines, 900, ctx)
@@ -61,7 +60,6 @@ func TestAllowance_FullAllowanceTailAbsorption(t *testing.T) {
 	}
 }
 
-// base 必須是剩餘額而不是原始額：第二次部分退款不得讓已折完的行再被折一次。
 func TestAllowance_SecondPartialUsesRemainingBase(t *testing.T) {
 	d, ctx := b2bThreeLines(t)
 	lines := append([]Line(nil), d.Lines...)
@@ -104,7 +102,6 @@ func TestAllowance_SecondPartialUsesRemainingBase(t *testing.T) {
 	}
 }
 
-// 上游確實會產生超額輸入（aftersales 每張新單都拿 total_actual_amount 當上限、不扣既退）。
 func TestAllowance_ExceedsRemainingBaseIsBlockedAtBuild(t *testing.T) {
 	d, ctx := b2bThreeLines(t)
 	_, err := BuildAllowanceDraft(d.Lines, 901, ctx)
@@ -114,7 +111,6 @@ func TestAllowance_ExceedsRemainingBaseIsBlockedAtBuild(t *testing.T) {
 	}
 }
 
-// 免稅／零稅率行不拆稅（AMEGO 折讓固定未稅，但免稅行的未稅額 ＝ 含稅額）。
 func TestAllowance_ExemptLineNotSplit(t *testing.T) {
 	d := newExampleDraft(t, []exItem{{"生鮮", 1, 500, TaxCategoryExempt}}, 0, 0, B2CBuyerIdentifier)
 	if err := d.Validate(); err != nil {
@@ -135,7 +131,6 @@ func TestAllowance_ExemptLineNotSplit(t *testing.T) {
 	}
 }
 
-// 未決 U5 的 B 版開關：B2C 原發票 tax_amount = 0 時可關掉逐行拆稅。
 func TestAllowance_B2CSplitTaxSwitch(t *testing.T) {
 	d := newExampleDraft(t, []exItem{{"甲", 1, 900, TaxCategoryTaxable}}, 0, 0, B2CBuyerIdentifier)
 	base := AllowanceContext{
@@ -165,7 +160,6 @@ func TestAllowance_B2CSplitTaxSwitch(t *testing.T) {
 	}
 }
 
-// 逐條把 A16–A19 各弄壞一次。
 func TestAllowanceDraftValidate_MutationPerAssertion(t *testing.T) {
 	build := func(t *testing.T) *AllowanceDraft {
 		t.Helper()

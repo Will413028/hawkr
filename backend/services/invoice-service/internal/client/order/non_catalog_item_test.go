@@ -45,14 +45,12 @@ func TestMapItems_CatalogLine_SkuIDStillParsed(t *testing.T) {
 	}
 }
 
-// 放寬的只有「缺值」，不是「亂值」：非空但非 UUID 代表上游壞了，仍然要擋。
 func TestMapItems_MalformedSkuIDStillRejected(t *testing.T) {
 	if _, err := mapItems([]*pb.OrderInvoiceSnapshotItem{nonCatalogItem("5150")}); err == nil {
 		t.Fatal("非 UUID 的 sku_id 應該仍然被擋下")
 	}
 }
 
-// 回歸防護：放寬 sku_id **不得**連帶放寬其他數值欄位。
 func TestMapItems_OtherNumericFieldsStillRequired(t *testing.T) {
 	for _, tc := range []struct {
 		name string

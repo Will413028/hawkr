@@ -24,8 +24,6 @@ var mediaUploadMethod = moddelegation.DelegatedMethod{
 	Resource:   moddelegation.ResourceMedia,
 }
 
-// DelegatedDeclaration 是 MediaDelegatedService 每個方法的代行宣告（API 設計規範（Connect）§二的 Delegated）：需要的能力 media.upload（B1-D16），
-// 以及被拒絕時稽核列的動作與資源種類。上傳本身不寫成功的稽核（稽核留在擁有者確認時的寫入），所以動作 MEDIA_UPLOAD 只會出現在 FAILED 列。
 var DelegatedDeclaration = httpdelegation.Declaration{
 	Service: pb.File_hawkr_media_v1alpha1_media_proto.Services().ByName("MediaDelegatedService"),
 	Methods: map[string]moddelegation.DelegatedMethod{
@@ -36,12 +34,10 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 	},
 }
 
-// DelegationReader 是 handler 需要的 delegation 公開 API（*delegation.Module）：能力與店家可代行的檢查（DelegatedRead）。
 type DelegationReader interface {
 	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(ctx context.Context, st seller.Store) error) error
 }
 
-// DelegatedUploads 是代行開會話的來源（*media.Module）。
 type DelegatedUploads interface {
 	BeginUpload(ctx context.Context, uploader media.Uploader, in media.BeginInput) (media.BeginResult, error)
 	CompleteUpload(ctx context.Context, uploader media.Uploader, token string) error
@@ -49,7 +45,6 @@ type DelegatedUploads interface {
 	BeginSecureUpload(ctx context.Context, uploader media.Uploader, size int64) (media.SecureBeginResult, error)
 }
 
-// Delegated 實作 MediaDelegatedService：只做傳輸；授權在 delegation 的 DelegatedRead，會話在 media 模組。
 type Delegated struct {
 	runner  DelegationReader
 	uploads DelegatedUploads
@@ -58,7 +53,6 @@ type Delegated struct {
 
 var _ mediav1alpha1connect.MediaDelegatedServiceHandler = (*Delegated)(nil)
 
-// NewDelegated 建立 handler；uploads 為 nil 介面時（media 還沒接上，由呼叫方明確傳 nil，不是裝著 nil 指標的介面）授權過後回 unavailable。
 func NewDelegated(runner DelegationReader, uploads DelegatedUploads, log *slog.Logger) *Delegated {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -66,8 +60,6 @@ func NewDelegated(runner DelegationReader, uploads DelegatedUploads, log *slog.L
 	return &Delegated{runner: runner, uploads: uploads, log: log}
 }
 
-// BeginSecureUpload 以代行 session 的管理員為上傳者開會話（B1-D16）：Uploader 是 {ID: 管理員, Admin: true, Store: 被代行的店家}，會話綁定那家店；段上傳與預覽走後台路由，只有這位管理員在同一家店的代行 session 之下能續傳，擁有者確認時也要帶同一家店。
-// 成功不寫代行稽核；缺 media.upload 或店家不可代行由 DelegatedRead 拒絕並寫 FAILED。
 func (h *Delegated) BeginSecureUpload(ctx context.Context, req *connect.Request[pb.MediaDelegatedServiceBeginSecureUploadRequest]) (*connect.Response[pb.MediaDelegatedServiceBeginSecureUploadResponse], error) {
 	c, err := httpdelegation.CallerFrom(ctx)
 	if err != nil {
@@ -110,7 +102,6 @@ func (h *Delegated) withUploader(ctx context.Context, fn func(ctx context.Contex
 	})
 }
 
-// BeginUpload 為代行店家宣告公開圖片上傳；成功不寫代行稽核。
 func (h *Delegated) BeginUpload(ctx context.Context, req *connect.Request[pb.MediaDelegatedServiceBeginUploadRequest]) (*connect.Response[pb.MediaDelegatedServiceBeginUploadResponse], error) {
 	var res media.BeginResult
 	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader) error {
@@ -129,7 +120,6 @@ func (h *Delegated) BeginUpload(ctx context.Context, req *connect.Request[pb.Med
 	}), nil
 }
 
-// CompleteUpload 通知伺服器開始處理；只有同一位管理員在同一家店的暫存能完成。
 func (h *Delegated) CompleteUpload(ctx context.Context, req *connect.Request[pb.MediaDelegatedServiceCompleteUploadRequest]) (*connect.Response[pb.MediaDelegatedServiceCompleteUploadResponse], error) {
 	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader) error {
 		return h.uploads.CompleteUpload(ctx, u, req.Msg.GetStagedToken())
@@ -140,7 +130,6 @@ func (h *Delegated) CompleteUpload(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(&pb.MediaDelegatedServiceCompleteUploadResponse{}), nil
 }
 
-// GetUpload 讀暫存的處理狀態；處理被拒絕以 state 與 reject_reason 回報，不是錯誤。
 func (h *Delegated) GetUpload(ctx context.Context, req *connect.Request[pb.MediaDelegatedServiceGetUploadRequest]) (*connect.Response[pb.MediaDelegatedServiceGetUploadResponse], error) {
 	var st media.UploadStatus
 	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader) error {

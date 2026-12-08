@@ -27,12 +27,6 @@ import {
 } from "./testing/watch-events";
 import { useProcurementSession } from "./useProcurementSession";
 
-/**
- * applyTurnResult 從 turn_result 推導 pendingInterrupt、submitTurn 的 FAILED_PRECONDITION 對 reason 敏感、
- * 普通選填問句與分類中斷的 snapshot 還原，以及問題卡答題的傳輸路由：有未回覆的 interrupt 時走
- * ResumeRun（再 WatchRun 取結果），不打 SubmitAnswer。以 in-memory Connect transport 當伺服器。
- */
-
 const { toastErrorMock, rpc } = vi.hoisted(() => ({
 	toastErrorMock: vi.fn(),
 	rpc: { handlers: {} as Record<string, (request: never) => unknown> },
@@ -117,7 +111,6 @@ function openConfirmation(
 	});
 }
 
-/** 依序回傳 snapshot；用完之後一直回最後一個。 */
 function snapshots(...responses: Array<GetSnapshotResponse | Error>) {
 	const read = vi.fn(() => {
 		const next =
@@ -142,7 +135,6 @@ function reasonError(code: Code, reason: string) {
 	]);
 }
 
-/** 送出一輪並落在「品項消歧待選」的 interrupt 上。 */
 async function arriveAtOpenCropInterrupt() {
 	rpc.handlers.submitTurn = () => submitTurnResponse();
 	rpc.handlers.watchRun = watchWith(

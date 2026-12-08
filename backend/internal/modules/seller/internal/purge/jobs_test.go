@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// 啟動即執行、每小時補跑，同一小時的排程與重啟合併（同 buyer 的清理）。
 func TestPeriodicConfiguration(t *testing.T) {
 	periodicJobs := New(Deps{DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
 	if len(periodicJobs) != 1 {

@@ -1,69 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Dependency-override gate.
- *
- * `overrides` in pnpm-workspace.yaml is us overriding a version decision that
- * belongs to somebody else's package. That is legitimate when a transitive
- * dependency has an advisory and the intermediate package has not bumped yet:
- * we cannot patch ajv, so we raise the floor on what ajv resolves. What makes
- * it debt is that nothing ever forces the entry back out again — the upstream
- * fix lands, the override stays, and it silently pins the tree for years.
- *
- * So each entry must earn its place on every CI run. Five rules (plus a
- * sixth for `allowBuilds`, below):
- *
- * 1. It must carry `REMOVE-WHEN: requesters-demand >=<version>` — the version
- *    at which the entry stops being necessary. No entry without a stated exit.
- *
- * 2. The value must be BOUNDED. `>=3.1.4` is not a pin, it is a subscription:
- *    pnpm resolves it to the newest thing on the registry, so `fast-uri`
- *    silently rode from 3.x into 4.1.1 — a major ajv never declared — and that
- *    borrowed major is what picked up GHSA-7p8r-x3mc-p8w7 and took the deploy
- *    gate down on 2026-08-03. An override must name a range it cannot escape.
- *
- * 3. The overridden package must still be in the tree at all. Drop the
- *    dependency that dragged it in and the entry becomes dead config.
- *
- * 4. The redundancy check, and the reason this file exists: read what every
- *    upstream requester actually declares. Once they all demand the
- *    REMOVE-WHEN version or newer, the override is doing nothing — the gate
- *    turns red and names the entry to delete. A comment saying "remove this
- *    later" is a wish; this is the thing that comes to collect.
- *
- * 5. Rules 1-4 assume the override remains inside every upstream requester's
- *    declared range. Sometimes one workspace-wide security floor cannot do
- *    that. `postcss` is the current example: Next pins 8.5.23 exactly, while the
- *    workspace needs a bounded `^8.5.23` security floor for other requesters.
- *    The floor is safe, but it is still broader than Next declared and must be
- *    reviewed explicitly rather than silently widening an exact dependency.
- *
- *    That is a legitimate exception, but it must be a STATED one. So whenever
- *    the forced range is not a subset of what a requester declares, the entry
- *    must carry `EXCEEDS-UPSTREAM: <requester>, <requester>` naming exactly the
- *    packages it overshoots. The gate compares that list against what it
- *    computes, both directions:
- *      - overshooting somebody who is not listed → red (a silent superset,
- *        which is the state this rule was written to end)
- *      - listing somebody we no longer overshoot → red (delete that name; if
- *        the list empties, delete the marker, and rule 4 will usually be
- *        telling you to delete the whole entry by then)
- *
- *    So the marker cannot be used to wave the check through. It is a claim
- *    about the tree, re-checked on every run, and it goes stale loudly.
- *
- * 6. `allowBuilds` has the same disease: a package that left the tree keeps its
- *    install-script approval forever. Every entry must still be in the tree
- *    (same `present` set as rule 3); otherwise delete it.
- *
- * 7. The npm `overrides` of backend/workers/image-gateway get rules 1-5 too
- *    (scoped under the requester, notes in `//overrides`; see the npm section
- *    below), checked against its package-lock.json.
- *
- * Rules 4 and 5 only ever fire when the tree has genuinely moved, which is
- * exactly when editing the entry is safe.
- */
-
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -71,27 +7,21 @@ const root = process.env.CHECK_OVERRIDES_ROOT ?? join(import.meta.dirname, "..")
 const failures: string[] = [];
 
 type Override = {
-	/** Package being overridden, e.g. `brace-expansion`. */
+
 	name: string;
-	/** Optional selector from a `pkg@range` key — scopes which line we target. */
+
 	selector: string | null;
-	/** Version/range we force it to. */
+
 	value: string;
-	/** Version from `REMOVE-WHEN: requesters-demand >=X`. */
+
 	removeWhen: string | null;
-	/**
-	 * Requester names from `EXCEEDS-UPSTREAM: a, b`, or null when the entry
-	 * carries no such marker. An empty array means the marker was written with
-	 * nothing after it, which rule 5 rejects the same as a wrong list.
-	 */
+
 	exceedsUpstream: string[] | null;
 	line: number;
 };
 
-
 type Version = [number, number, number];
 
-/** Shared by the pnpm comments and the npm `//overrides` notes. */
 function parseNotes(text: string): {
 	removeWhen: string | null;
 	exceedsUpstream: string[] | null;
@@ -120,11 +50,6 @@ function compare(a: Version, b: Version): number {
 	return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
-/**
- * Lowest version a range can resolve to. Returns null when the range is not a
- * plain registry range (`workspace:`, `npm:`, git URLs) or uses alternation —
- * we would rather skip a requester than wrongly declare an override redundant.
- */
 function rangeFloor(range: string): Version | null {
 	const r = range.trim();
 	if (!r || r.includes("||")) return null;
@@ -133,12 +58,6 @@ function rangeFloor(range: string): Version | null {
 	return parseVersion(r.replace(/^[\^~><=\s]+/, ""));
 }
 
-/**
- * Half-open interval `[lo, hi)` a range can resolve within; `hi === null` means
- * unbounded above. Returns null for anything this deliberately small parser
- * cannot read exactly (alternation, compound `>=x <y`, protocol specifiers) —
- * a skipped requester can only make rule 5 quieter, never wrong.
- */
 type Interval = { lo: Version; hi: Version | null };
 
 function rangeInterval(range: string): Interval | null {
@@ -165,7 +84,6 @@ function rangeInterval(range: string): Interval | null {
 	return { lo, hi: [lo[0], lo[1], lo[2] + 1] };
 }
 
-/** Is every version `inner` admits also admitted by `outer`? */
 function containsInterval(outer: Interval, inner: Interval): boolean {
 	if (compare(outer.lo, inner.lo) > 0) return false;
 	if (outer.hi === null) return true;
@@ -173,14 +91,12 @@ function containsInterval(outer: Interval, inner: Interval): boolean {
 	return compare(inner.hi, outer.hi) <= 0;
 }
 
-/** A bounded range cannot drift into a major nobody declared (rule 2). */
 function isBounded(value: string): boolean {
 	const v = value.trim();
 	if (!v || /^[*x]$/.test(v)) return false;
 	if (/^>=?[^=]/.test(v)) return false;
 	return true;
 }
-
 
 const workspacePath = join(root, "pnpm-workspace.yaml");
 const workspaceLines = readFileSync(workspacePath, "utf8").split("\n");
@@ -241,7 +157,6 @@ if (overrides.length === 0) {
 	process.exit(1);
 }
 
-
 const pnpmStore = join(root, "node_modules/.pnpm");
 
 let storeEntries: string[];
@@ -254,12 +169,11 @@ try {
 	process.exit(1);
 }
 
-/** pkg name -> list of { requester, declared range } */
 const requesters = new Map<
 	string,
 	{ name: string; by: string; range: string }[]
 >();
-/** every package name present in the tree (rule 3) */
+
 const present = new Set<string>();
 
 function readManifest(dir: string): void {
@@ -316,14 +230,8 @@ for (const entry of storeEntries) {
 	}
 }
 
-
 type Requester = { name: string; by: string; range: string };
 
-/**
- * Rules 1-5 for one override. `all` is every declaration of the overridden
- * package by the requesters the override applies to; `inTree` says whether the
- * override still has anything to act on (rule 3).
- */
 function checkOverride(o: Override, where: string, all: Requester[], inTree: boolean): void {
 
 	if (!o.removeWhen) {
@@ -447,7 +355,6 @@ for (const o of overrides) {
 		present.has(o.name),
 	);
 }
-
 
 const npmDir = "backend/workers/image-gateway";
 let npmCount = 0;

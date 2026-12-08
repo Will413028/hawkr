@@ -1,6 +1,4 @@
--- Add new schema named "seller"
 CREATE SCHEMA "seller";
--- Create "stores" table
 CREATE TABLE "seller"."stores" (
   "store_id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "store_code" bigint NOT NULL,
@@ -47,13 +45,9 @@ CREATE TABLE "seller"."stores" (
   CONSTRAINT "stores_version_check" CHECK (version >= 1),
   CONSTRAINT "stores_website_url_check" CHECK ((website_url ~ '^https?://[^/?#]+'::text) AND (char_length(website_url) <= 500))
 );
--- Create index "stores_account" to table: "stores"
 CREATE INDEX "stores_account" ON "seller"."stores" ("account_id");
--- Create index "stores_current_account" to table: "stores"
 CREATE UNIQUE INDEX "stores_current_account" ON "seller"."stores" ("account_id") WHERE (status <> 'CLOSED'::text);
--- Create index "stores_store_code" to table: "stores"
 CREATE UNIQUE INDEX "stores_store_code" ON "seller"."stores" ("store_code");
--- Create "suspension_periods" table
 CREATE TABLE "seller"."suspension_periods" (
   "period_id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "store_id" bigint NOT NULL,
@@ -63,9 +57,7 @@ CREATE TABLE "seller"."suspension_periods" (
   CONSTRAINT "suspension_periods_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "seller"."stores" ("store_id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "suspension_periods_ended_check" CHECK ((ended_at IS NULL) OR (ended_at >= started_at))
 );
--- Create index "suspension_periods_open" to table: "suspension_periods"
 CREATE UNIQUE INDEX "suspension_periods_open" ON "seller"."suspension_periods" ("store_id") WHERE (ended_at IS NULL);
--- Create "suspensions" table
 CREATE TABLE "seller"."suspensions" (
   "suspension_id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "store_id" bigint NOT NULL,
@@ -83,7 +75,5 @@ CREATE TABLE "seller"."suspensions" (
   CONSTRAINT "suspensions_other_detail_check" CHECK ((reason <> 'OTHER'::text) OR (detail IS NOT NULL)),
   CONSTRAINT "suspensions_reason_check" CHECK (reason = ANY (ARRAY['POLICY_VIOLATION'::text, 'REPEATED_WARNING_IGNORED'::text, 'OTHER'::text]))
 );
--- Create index "suspensions_active" to table: "suspensions"
 CREATE UNIQUE INDEX "suspensions_active" ON "seller"."suspensions" ("store_id") WHERE (lifted_at IS NULL);
--- Create index "suspensions_store" to table: "suspensions"
 CREATE INDEX "suspensions_store" ON "seller"."suspensions" ("store_id", "suspended_at" DESC, "suspension_id" DESC);

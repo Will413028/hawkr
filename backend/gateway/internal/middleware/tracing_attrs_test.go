@@ -8,8 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// #2451 privacy 條 9：span name 與 attributes 不含 raw path（dynamic ID）
-// 與 raw query——那些留在 access log 層，span 只承載低基數 route template。
 func TestTracingMiddleware_SpanAttrs_NoRawPathOrQuery(t *testing.T) {
 	exporter := setupTracingTest(t)
 	gin.SetMode(gin.TestMode)
@@ -58,8 +56,6 @@ func TestTracingMiddleware_SpanAttrs_NoRawPathOrQuery(t *testing.T) {
 	}
 }
 
-// unmatched route（404 probe、掃描器亂打的路徑）不得把 raw path 當 span
-// name——高基數又可能含垃圾輸入；固定值即可，路徑本身看 access log。
 func TestTracingMiddleware_UnmatchedRoute_LowCardinalitySpanName(t *testing.T) {
 	exporter := setupTracingTest(t)
 	gin.SetMode(gin.TestMode)

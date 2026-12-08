@@ -1,5 +1,3 @@
-// Package notification 實作 notification 的 Connect 傳輸。admin.go 是後台公告（NotificationAdminService）：欄位與錯誤路徑對應、列舉與時間轉成 proto；
-// 驗證、冪等與派送都在 modules/notification，這裡不重做。
 package notification
 
 import (
@@ -19,30 +17,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 )
 
-// Announcements 是公告的來源與處理者（*notification.Module）。
 type Announcements interface {
 	CreateAnnouncement(ctx context.Context, in notification.CreateAnnouncementInput) (notification.Announcement, error)
 	ListAnnouncements(ctx context.Context, after *notification.AnnouncementCursor, size int32) (notification.AnnouncementPage, error)
 }
 
-// Deliveries 是投遞紀錄的重送與未觸達查詢的處理者（*notification.Module）。
 type Deliveries interface {
 	ResendDeliveries(ctx context.Context, in notification.ResendInput) (notification.ResendResult, error)
 	ListUnreachedNotifications(ctx context.Context, in notification.UnreachedInput) (notification.UnreachedPage, error)
 }
 
-// AdminSource 是 Admin 需要的全部來源（*notification.Module）。
 type AdminSource interface {
 	Announcements
 	Deliveries
 }
 
-// Admin 實作 NotificationAdminService。授權（只有管理員、逐方法的權限、audited）由 rpc 的 interceptor 與 adminauth 的宣告表檢查。
 type Admin struct{ m AdminSource }
 
 var _ notificationv1alpha1connect.NotificationAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(m AdminSource) *Admin { return &Admin{m: m} }
 
 var (
@@ -55,7 +48,6 @@ var (
 	unreachedPaths = rpc.FieldPaths{"Days": "days", "PageSize": "page_size"}
 )
 
-// CreateAnnouncement 建立一則公告並排入派送。
 func (h *Admin) CreateAnnouncement(ctx context.Context, req *connect.Request[adminpb.CreateAnnouncementRequest]) (*connect.Response[adminpb.CreateAnnouncementResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -80,7 +72,6 @@ func (h *Admin) CreateAnnouncement(ctx context.Context, req *connect.Request[adm
 	return connect.NewResponse(&adminpb.CreateAnnouncementResponse{Announcement: announcementPB(a)}), nil
 }
 
-// ListAnnouncements 列出公告，新到舊。
 func (h *Admin) ListAnnouncements(ctx context.Context, req *connect.Request[adminpb.ListAnnouncementsRequest]) (*connect.Response[adminpb.ListAnnouncementsResponse], error) {
 	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAdminServiceListAnnouncementsProcedure)
 	after, err := rpc.ValidCursor[notification.AnnouncementCursor](scope, req.Msg.GetPageToken())
@@ -113,7 +104,6 @@ func announcementPB(a notification.Announcement) *adminpb.Announcement {
 	return out
 }
 
-// ResendDeliveries 重排永久失敗且原因可重送的投遞。
 func (h *Admin) ResendDeliveries(ctx context.Context, req *connect.Request[adminpb.ResendDeliveriesRequest]) (*connect.Response[adminpb.ResendDeliveriesResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -143,7 +133,6 @@ func timeOf(ts *timestamppb.Timestamp) time.Time {
 	return ts.AsTime()
 }
 
-// ListUnreachedNotifications 列出近期交易必要通知中沒有觸達的收件人。
 func (h *Admin) ListUnreachedNotifications(ctx context.Context, req *connect.Request[adminpb.ListUnreachedNotificationsRequest]) (*connect.Response[adminpb.ListUnreachedNotificationsResponse], error) {
 	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAdminServiceListUnreachedNotificationsProcedure, strconv.Itoa(int(req.Msg.GetDays())))
 	after, err := rpc.ValidCursor[notification.UnreachedCursor](scope, req.Msg.GetPageToken())

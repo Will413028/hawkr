@@ -15,7 +15,6 @@ const statusPendingPayment = "0"
 
 const maxPaymentOrderNoRunes = 64
 
-// PaymentOrder 是 GetOrderForPayment 的已解析投影：付款依它寫成快照。
 type PaymentOrder struct {
 	OrderNo     string
 	BuyerID     int64
@@ -25,8 +24,6 @@ type PaymentOrder struct {
 	ProductName string
 }
 
-// OrderForPayment 讀訂單的應付資訊。訂單不存在回 ErrOrderNotFound；傳輸錯誤、其他 code 與任何不合法的欄位都回一般錯誤（fail-closed，不推定為不存在）。
-// Payable 只有待付款狀態為真；不認得的狀態值不是有效值，回錯誤而不是推定為不可付。
 func (c *Client) OrderForPayment(ctx context.Context, orderNo string) (PaymentOrder, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

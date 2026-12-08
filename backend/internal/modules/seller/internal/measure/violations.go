@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Violation 讀取一筆認定（admin，只讀）；不存在回 NotFound。
 func (s *Service) Violation(ctx context.Context, violationID uuid.UUID) (model.Violation, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.ViolationByID(ctx, violationID)
@@ -29,7 +28,6 @@ func (s *Service) Violation(ctx context.Context, violationID uuid.UUID) (model.V
 	return out[0], nil
 }
 
-// Violations 是 admin 的認定列表，新到舊，可依店家、帳號、狀態篩選。
 func (s *Service) Violations(ctx context.Context, in model.ViolationListInput) (model.ViolationPage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {

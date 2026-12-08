@@ -235,11 +235,6 @@ async function readBodyWithLimit(request: Request) {
 	return { ok: true as const, text };
 }
 
-/**
- * Public seller-interest intake. The browser talks only to this same-origin
- * boundary; this handler validates and forwards to the existing Google Form.
- * No lead fields are logged or returned.
- */
 export async function POST(request: Request) {
 	if (!isSameOrigin(request)) {
 		return jsonError(

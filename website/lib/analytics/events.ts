@@ -1,9 +1,3 @@
-/**
- * Typed GA4 ecommerce event functions. Each trackX wraps a pure build*
- * helper (unit-testable) + a single track() dispatch. value/currency follow
- * GA4 recommended-events semantics.
- */
-
 import type { CartInput } from "@/lib/cart";
 import type { CartItem } from "@/lib/cart/types";
 import { parsePriceValue } from "@/lib/cart/types";
@@ -141,7 +135,6 @@ export interface PurchaseParams {
 	items: GA4Item[];
 }
 
-/** Pure: build a GA4 purchase payload from one Order (one order = one txn). */
 export function buildPurchaseParams(order: Order): PurchaseParams {
 	const shipping = parsePriceValue(order.shippingFee);
 	return {
@@ -168,10 +161,6 @@ export interface SellerLeadAnalyticsContext {
 	serviceInterest: "none" | "managed";
 }
 
-/**
- * Track an accepted seller contact request as GA4's recommended lead event.
- * The typed input intentionally contains only non-PII categorical fields.
- */
 export function trackSellerLead(context: SellerLeadAnalyticsContext): void {
 	track("generate_lead", {
 		lead_source: "seller_pricing",
@@ -181,11 +170,6 @@ export function trackSellerLead(context: SellerLeadAnalyticsContext): void {
 	});
 }
 
-/**
- * Track completion of the seller setup flow. This is intentionally not GA4's
- * recommended `sign_up`: an existing buyer can add a seller role without
- * creating a new Hawkr account.
- */
 export function trackSellerOnboardingCompleted(
 	sellerProfileAction: "created" | "updated",
 ): void {

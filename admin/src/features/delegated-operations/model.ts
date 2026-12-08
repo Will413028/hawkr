@@ -31,17 +31,13 @@ export interface DelegatedOperationPreflight {
 	reasonOptions: DelegatedOperationReasonOption[];
 	capabilities: import("./policy").DelegatedOperationCapability[];
 	ttlSeconds: number;
-	/** Idle window the server will enforce; the dialog must not restate it. */
+
 	idleSeconds: number;
 	caseReferenceRequired: boolean;
 }
 
 export type DelegatedOperationSessionStatus = "active" | "expired" | "revoked";
 
-/**
- * Browser-safe session context. It intentionally has no operation credential,
- * seller credential, bearer token, or server-owned operation-session ID.
- */
 export interface DelegatedOperationSessionSummary {
 	target: DelegatedOperationTarget;
 	actor: DelegatedOperationActor;
@@ -58,11 +54,7 @@ export interface StartDelegatedOperationRequest {
 	storeId: string;
 	reasonCode: string;
 	caseReference: string | null;
-	/**
-	 * Optional shorter window chosen in the dialog. Absent means "use whatever
-	 * preflight issued"; the server still clamps to the preflight value, so this
-	 * can only narrow the audited window, never widen it.
-	 */
+
 	ttlSeconds?: number;
 }
 
@@ -142,7 +134,6 @@ function parseReason(value: unknown): DelegatedOperationReasonOption | null {
 	};
 }
 
-/** Only canonical UTC RFC 3339 timestamps cross this trust boundary. */
 export function parseDelegatedOperationExpiry(value: unknown): string | null {
 	if (
 		typeof value !== "string" ||
@@ -211,20 +202,9 @@ export function isDelegatedOperationPreflightDenied(value: unknown): boolean {
 	return isRecord(value) && value.allowed === false;
 }
 
-/**
- * 被拒絕時的原因。與 `isDelegatedOperationPreflightDenied` 分成兩支是刻意的：
- * 「是不是拒絕」必須在**任何**情況下都答得出來（fail-closed），「為什麼拒絕」
- * 則可以缺席退回通用句 —— 兩者合成一支，一份沒帶 `deniedLabel` 的回應就會從
- * 「拒絕」掉進「契約錯誤」，操作者看到的是 502 而不是原因。
- *
- * 前端**不建** `deniedCode → 中文` 對照表：拒絕原因的措辭由後端逐次下發
- * （`gateway/internal/handler/admin_delegation.go` 的 `deniedLabel`，值來自
- * 單體 `backend/internal/modules/identity/delegation.go` 的 `deniedLabel`），
- * 同 `actionLabel`／`changedFields[].label` 的理由。`deniedCode` 只作技術參考顯示。
- */
 export interface DelegatedOperationPreflightDenial {
 	allowed: false;
-	/** 9264／9265／9268／9269／9272／9286…（`pkg/errors/bizcode/bizcode.go`）。 */
+
 	deniedCode: number;
 	deniedLabel: string;
 }
@@ -354,10 +334,6 @@ export function deriveDelegatedOperationState(
 	return "active";
 }
 
-/**
- * A successful create response and the authoritative current response must
- * describe the same exact operation context before the client may navigate.
- */
 export function isSameDelegatedOperationSession(
 	started: DelegatedOperationSessionSummary,
 	current: DelegatedOperationSessionSummary,

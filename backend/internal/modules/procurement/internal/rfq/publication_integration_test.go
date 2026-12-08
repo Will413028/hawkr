@@ -159,7 +159,6 @@ func TestPreviewPublicationStaleBranches(t *testing.T) {
 	}
 }
 
-// 輸入檢查先於讀取與鎖：區間不合法、補充說明過長又帶著過時的版本，回的是輸入的錯誤，不是版本衝突。
 func TestPreviewPublicationValidatesInputsBeforeTheRevisionCheck(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
@@ -233,8 +232,6 @@ func TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit(t *testing.T)
 	}
 }
 
-// 回價期限以營業時區（台北）的今天為界：期限是今天可以，早於今天回 INVALID_ARGUMENT。
-// 時間選在台北已經是 11/23、UTC 還是 11/22：以 UTC 判斷的實作會把 11/22 當成今天。
 func TestPreviewPublicationResponseDeadlineIsBoundedByTodayInTaipei(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
@@ -499,7 +496,6 @@ func TestExecuteStaleBranchesLeaveTheApprovalPending(t *testing.T) {
 	pending("核准凍的版本")
 }
 
-// 版本對得上但狀態不是 PENDING 的核准不能領走。只靠 version 擋的實作（拿掉 state = 'PENDING'）會讓這個測試變紅。
 func TestExecuteRejectsAnApprovalWhoseVersionMatchesButIsNotPending(t *testing.T) {
 	for _, state := range []string{"EXECUTING", "SUCCEEDED"} {
 		f := newFixture(t)
@@ -516,7 +512,6 @@ func TestExecuteRejectsAnApprovalWhoseVersionMatchesButIsNotPending(t *testing.T
 	}
 }
 
-// 狀態對（PENDING）但版本不是預覽回的那個：只靠 state 擋的實作（拿掉 version = $版本）會讓這個測試變紅。
 func TestExecuteRejectsAnApprovalVersionThatIsNotTheOnePreviewReturned(t *testing.T) {
 	f := newFixture(t)
 	p := f.approved(f.publicationIn())
@@ -532,7 +527,6 @@ func TestExecuteRejectsAnApprovalVersionThatIsNotTheOnePreviewReturned(t *testin
 	}
 }
 
-// 核准到 expires_at 的那一刻起就過期（expires_at 之前有效、等於 expires_at 已過期）。
 func TestExecuteApprovalExpiryBoundary(t *testing.T) {
 	f := newFixture(t)
 	p := f.approved(f.publicationIn())
@@ -548,7 +542,6 @@ func TestExecuteApprovalExpiryBoundary(t *testing.T) {
 	}
 }
 
-// 需求狀態改變不產生新版本，所以 Execute 要再查一次；被拒時核准維持 PENDING（領取一起還原）。
 func TestExecuteRequiresAReadyOrMatchingRequest(t *testing.T) {
 	f := newFixture(t)
 	p := f.approved(f.publicationIn())
@@ -568,7 +561,6 @@ func TestExecuteRequiresAReadyOrMatchingRequest(t *testing.T) {
 	}
 }
 
-// 核准存候選集，執行時重驗它仍是有效的候選集；預覽之後同一版本又搜尋成功就失效。
 func TestExecuteDirectRechecksTheEffectiveCandidateSet(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(10, 20)
@@ -598,7 +590,6 @@ func TestExecuteDirectStillWorksWhileTheCandidateSetIsEffective(t *testing.T) {
 	}
 }
 
-// 回價期限在 Execute 時再查一次：預覽時是今天、執行時台北已是隔天，核准不能執行，也不改核准。
 func TestExecuteRechecksTheResponseDeadlineInTaipei(t *testing.T) {
 	f := newFixture(t)
 	in := f.publicationIn()
@@ -616,7 +607,6 @@ func TestExecuteRechecksTheResponseDeadlineInTaipei(t *testing.T) {
 	}
 }
 
-// Execute 重送比對 approval_version；版本不同回 INVALID_ARGUMENT，不回放。
 func TestExecuteReplayComparesTheApprovalVersion(t *testing.T) {
 	f := newFixture(t)
 	p := f.approved(f.publicationIn())
@@ -634,7 +624,6 @@ func TestExecuteReplayComparesTheApprovalVersion(t *testing.T) {
 	wantInvalid(t, err, "client_request_id")
 }
 
-// 原子性：事件訂閱者失敗時，發布、邀請與核准的 PENDING→EXECUTING 一起還原，同一份核准與同一把鍵可以重試成功。
 func TestExecuteIsAtomicWhenTheEventSubscriberFails(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(10, 20)
@@ -658,7 +647,6 @@ func TestExecuteIsAtomicWhenTheEventSubscriberFails(t *testing.T) {
 	}
 }
 
-// 原子性：第二個邀請寫入失敗時（第一個已寫入），發布、第一個邀請與核准一起還原，也沒有事件。
 func TestExecuteIsAtomicWhenAnInviteInsertFails(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(10, 20)
@@ -685,7 +673,6 @@ func TestExecuteIsAtomicWhenAnInviteInsertFails(t *testing.T) {
 	}
 }
 
-// 併發重送：同一把鍵同時兩次，只建一次發布與事件，另一個回放。
 func TestExecuteConcurrentRetriesCreateOnePublicationAndOneEvent(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(10, 20)

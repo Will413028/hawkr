@@ -46,7 +46,6 @@ func (cBizDays) DeleteAll(context.Context) (int64, error)                       
 func (cBizDays) Insert(context.Context, time.Time, time.Time) error                   { return nil }
 func (f cBizDays) SetCoverage(context.Context, time.Time, time.Time, time.Time) error { return nil }
 
-// Snapshot 回「推送時間 −30 天 ～ +400 天」的涵蓋區間：這些測試只需要區間罩得住測試日期。
 func (f cBizDays) Snapshot(context.Context, time.Time, time.Time) ([]time.Time, *domain.BusinessDayCoverage, error) {
 	if f.synced == nil {
 		return f.holidays, nil, nil
@@ -92,9 +91,6 @@ func (r *cComplaints) ResolveExpiredBuyerReviews(_ context.Context, _, reopenAll
 	return r.reviewRows, nil
 }
 
-// EscalateOverdue 是 K05 的候選查詢＋升級。真實述詞（status='OVERDUE' AND
-// overdue_at <= escalate_before）由 repository 的 integration test 守；本 fake 只把
-// 呼叫端算出來的 escalate_before 留下來讓測試斷言。
 func (r *cComplaints) EscalateOverdue(_ context.Context, _, escalateBefore time.Time, _ int32) ([]domain.Complaint, error) {
 	r.escalateCalls++
 	r.escalateBefore = escalateBefore
@@ -104,8 +100,6 @@ func (r *cComplaints) EscalateOverdue(_ context.Context, _, escalateBefore time.
 	return r.escalateRows, nil
 }
 
-// MarkOverdue 是 K04 的候選查詢＋標記。fake 只回預先擺好的列，
-// 真實述詞（status='OPEN' AND sla_due_at <= now）由 repository 的 integration test 守。
 func (r *cComplaints) MarkOverdue(_ context.Context, _ time.Time, _ int32) ([]domain.Complaint, error) {
 	r.overdueCalls++
 	if r.overdueErr != nil {
@@ -122,7 +116,6 @@ func newComplaintRepo(rows ...domain.Complaint) *cComplaints {
 	return r
 }
 
-// GetForBuyer 逐字照 GetInvoiceComplaintForBuyer：id ＋ complainant_buyer_id 兩條述詞。
 func (r *cComplaints) GetForBuyer(_ context.Context, id, buyerID int64) (domain.Complaint, error) {
 	row, ok := r.rows[id]
 	if !ok || row.ComplainantBuyerID != buyerID {
@@ -149,7 +142,6 @@ func (r *cComplaints) CountWithdrawnByDocument(context.Context, int64) (int64, e
 	return r.withdrawn, nil
 }
 
-// Create 照 uq_invcomp_open_per_document：同一 document 已有未結案案件即 inserted=false。
 func (r *cComplaints) Create(_ context.Context, in domain.NewComplaint) (domain.Complaint, bool, error) {
 	r.created = append(r.created, in)
 	for _, row := range r.rows {
@@ -171,7 +163,6 @@ func (r *cComplaints) Create(_ context.Context, in domain.NewComplaint) (domain.
 	return row, true, nil
 }
 
-// EscalateByBuyer 逐字照 K07 的 WHERE：狀態 ＋ 買家 ＋ 版本。
 func (r *cComplaints) EscalateByBuyer(_ context.Context, id, buyerID, expectedVersion int64, now time.Time) (bool, error) {
 	row, ok := r.rows[id]
 	if !ok || row.Status != codemeta.InvoiceComplaintStatusSellerResponded.Value ||
@@ -185,7 +176,6 @@ func (r *cComplaints) EscalateByBuyer(_ context.Context, id, buyerID, expectedVe
 	return true, nil
 }
 
-// Withdraw 逐字照 K11 的 WHERE：三個 allowed-from ＋ 買家 ＋ 版本。
 func (r *cComplaints) Withdraw(_ context.Context, id, buyerID, expectedVersion int64, now time.Time) (bool, error) {
 	row, ok := r.rows[id]
 	allowed := []string{
@@ -204,7 +194,6 @@ func (r *cComplaints) Withdraw(_ context.Context, id, buyerID, expectedVersion i
 	return true, nil
 }
 
-// Reopen 逐字照 K13 的 WHERE：RESOLVED ＋ 買家 ＋ 版本 ＋ reopen_count < 2 ＋ 冷卻已過。
 func (r *cComplaints) Reopen(_ context.Context, id, buyerID, expectedVersion int64, slaDueAt, now time.Time) (bool, error) {
 	row, ok := r.rows[id]
 	if !ok || row.Status != codemeta.InvoiceComplaintStatusResolved.Value ||
@@ -323,7 +312,6 @@ func TestFileComplaintCreatesCaseWithSlaEventAndOutbox(t *testing.T) {
 	}
 }
 
-// 9311：開票觸發時點 + 24h 之前不開放。不設閘 ⇒ 申訴變催單管道 ⇒ 誤判違規 ⇒ 停權。
 func TestFileComplaintBeforeGateReturns9311(t *testing.T) {
 	fx := newComplaintUC(t)
 	fx.docs.docs[cBuyerA] = []domain.Document{{ID: cDocID, IssuerID: cIssuer, CreatedAt: cNow.Add(-time.Hour)}}
@@ -337,7 +325,6 @@ func TestFileComplaintBeforeGateReturns9311(t *testing.T) {
 	}
 }
 
-// 9310：已有進行中案件 ⇒ 不是錯誤，回既有那一件（HTTP 200 ＋ data.complaintId）。
 func TestFileComplaintDuplicateReturnsExistingCase(t *testing.T) {
 	existing := complaintRow(4242, cBuyerA, codemeta.InvoiceComplaintStatusOpen.Value, 0)
 	fx := newComplaintUC(t, existing)
@@ -354,7 +341,6 @@ func TestFileComplaintDuplicateReturnsExistingCase(t *testing.T) {
 	}
 }
 
-// 9336：撤回不是免費的重來鍵——同一 document 已 WITHDRAWN 兩件即擋下。
 func TestFileComplaintWithdrawQuotaExhaustedReturns9336(t *testing.T) {
 	fx := newComplaintUC(t)
 	fx.repo.withdrawn = 2
@@ -365,7 +351,6 @@ func TestFileComplaintWithdrawQuotaExhaustedReturns9336(t *testing.T) {
 	}
 }
 
-// Tier A：別人的訂單得到空清單 ⇒ 與「這張訂單沒有發票文件」共用 9301。
 func TestFileComplaintForeignOrderReturns9301(t *testing.T) {
 	fx := newComplaintUC(t)
 
@@ -393,7 +378,6 @@ func TestFileComplaintRejectsUnknownReasonCodeAndLongDescription(t *testing.T) {
 	}
 }
 
-// 行事曆從未同步 ⇒ 落硬上限（偏晚），**不得**退化成 3 自然日。
 func TestFileComplaintWithStaleCalendarUsesHardCap(t *testing.T) {
 	fx := newComplaintUC(t)
 	fx.uc.businessDay = cBizDays{synced: nil}
@@ -487,7 +471,6 @@ func TestReopenResetsSlaAndBumpsCount(t *testing.T) {
 	}
 }
 
-// 🔴 狀態機陰性：不合法的來源狀態一律 9336，且資料未被改動。
 func TestActionsFromDisallowedStatusReturn9336AndDoNotMutate(t *testing.T) {
 	cases := []struct {
 		name string
@@ -532,7 +515,6 @@ func TestActionsFromDisallowedStatusReturn9336AndDoNotMutate(t *testing.T) {
 	}
 }
 
-// 重開的另外兩條守衛：次數用完、冷卻未到，兩者都回 9336。
 func TestReopenGuardsOnCountAndCooldown(t *testing.T) {
 	past := cNow.Add(-time.Hour)
 	future := cNow.Add(time.Hour)
@@ -568,7 +550,6 @@ func TestReopenGuardsOnCountAndCooldown(t *testing.T) {
 	}
 }
 
-// 版本不符回 9322，且不得改到資料。
 func TestActionsWithStaleVersionReturn9322(t *testing.T) {
 	row := complaintRow(5006, cBuyerA, codemeta.InvoiceComplaintStatusSellerResponded.Value, 9)
 	fx := newComplaintUC(t, row)
@@ -584,7 +565,6 @@ func TestActionsWithStaleVersionReturn9322(t *testing.T) {
 	}
 }
 
-// 🔴 Tier A：拿 A 的身分操作 B 的案件，回的必須與「不存在」同一個碼。
 func TestActionsAreOwnerScoped(t *testing.T) {
 	row := complaintRow(5007, cBuyerB, codemeta.InvoiceComplaintStatusSellerResponded.Value, 0)
 	fx := newComplaintUC(t, row)
@@ -606,7 +586,6 @@ func TestActionsAreOwnerScoped(t *testing.T) {
 	}
 }
 
-// order_no 不匹配走**同一個** 9309 出口，不另開碼。
 func TestActionsWithMismatchedOrderReturnSameNotFound(t *testing.T) {
 	row := complaintRow(5008, cBuyerA, codemeta.InvoiceComplaintStatusSellerResponded.Value, 0)
 	fx := newComplaintUC(t, row)
@@ -644,8 +623,6 @@ func (f failingTx) WithTx(ctx context.Context, fn func(ctx context.Context) erro
 	return f.err
 }
 
-// 建案的三個寫入（案件、時間軸、outbox）必須同進同退：交易失敗時呼叫端拿到錯誤，
-// 不得回一個「看起來成功」的結果。
 func TestFileComplaintPropagatesTransactionFailure(t *testing.T) {
 	fx := newComplaintUC(t)
 	boom := errors.New("commit failed")
@@ -676,16 +653,6 @@ func errAsBiz(err error) (int32, string, bool) {
 	return int32(de.Code), de.DomainMessage(), true
 }
 
-// 逾期的申訴必須標成 OVERDUE **並**通知賣家。
-//
-// 🔴 這支之前不存在，而 ComplaintRepository.MarkOverdue 早就實作好了、零呼叫端 ⇒
-// 逾期的申訴永遠停在 OPEN、賣家不會被催、ADM 的 OVERDUE 分頁恆空，
-// 而 3 個工作天是本模組對買家的承諾。
-// K05：OVERDUE 滿 24 小時 → ESCALATED_TO_ADM。
-//
-// 🔴 這支之前不存在，而 ComplaintRepository.EscalateOverdue 從介面到 sqlc 生成物
-// 一應俱全、零呼叫端 ⇒ OVERDUE 的三條出邊裡唯一不需要外人動作的那條從來不會發生，
-// 申訴永遠停在 OVERDUE、平台永遠不會接手。dev 上 7500699963840528384 卡了 5 天。
 func TestEscalateOverdueComplaints_TransitionsAndLeavesTrail(t *testing.T) {
 	f := newComplaintUC(t)
 	f.repo.escalateRows = []domain.Complaint{
@@ -729,11 +696,6 @@ func TestEscalateOverdueComplaints_TransitionsAndLeavesTrail(t *testing.T) {
 	}
 }
 
-// K06：賣家已回覆、買家異議期屆滿 → RESOLVED（逾期視為接受）。
-//
-// 🔴 這支之前不存在，而 SQL 註解逐字寫著「這是 K06 唯一的觸發者」——那個唯一的
-// 觸發者零呼叫端 ⇒ 案件永遠停在 SELLER_RESPONDED。dev 上 7500462677014085632
-// 的 buyer_review_due_at 是 2026-09-04，卡了 4 天。
 func TestResolveExpiredBuyerReviews_ResolvesAndLeavesTrail(t *testing.T) {
 	f := newComplaintUC(t)
 	f.repo.reviewRows = []domain.Complaint{
@@ -772,7 +734,6 @@ func TestResolveExpiredBuyerReviews_ResolvesAndLeavesTrail(t *testing.T) {
 	}
 }
 
-// 空集合不是錯誤，也不得留下任何痕跡。
 func TestEscalateOverdueComplaints_EmptyIsNotAnError(t *testing.T) {
 	f := newComplaintUC(t)
 	n, err := f.uc.EscalateOverdueComplaints(context.Background(), cNow)
@@ -821,8 +782,6 @@ func TestSweepOverdueComplaints_EmitsOnePerRow(t *testing.T) {
 	}
 }
 
-// 沒有逾期的案子 ⇒ 一列 outbox 都不該有。
-// 沒有這一支，一個「每輪都發」的實作也會讓上面那支通過。
 func TestSweepOverdueComplaints_NothingDueEmitsNothing(t *testing.T) {
 	f := newComplaintUC(t)
 
@@ -835,10 +794,6 @@ func TestSweepOverdueComplaints_NothingDueEmitsNothing(t *testing.T) {
 	}
 }
 
-// 標記與事件在同一個交易內：事件寫入失敗 ⇒ 整批 rollback。
-//
-// 🔴 分開做的話，標記成功而事件失敗時該筆已經離開候選集合（status 不再是 OPEN）
-// ⇒ 通知永遠不會補發，而且完全無聲。
 func TestSweepOverdueComplaints_OutboxFailureRollsBack(t *testing.T) {
 	f := newComplaintUC(t)
 	f.repo.overdueRows = []domain.Complaint{complaintRow(7003, cBuyerA, "OVERDUE", 2)}
@@ -849,12 +804,6 @@ func TestSweepOverdueComplaints_OutboxFailureRollsBack(t *testing.T) {
 	}
 }
 
-// I7：申訴的每一次 status 轉移都要有一列 invoice_status_history（#3109）。
-//
-// 🔴 在 2026-09-04 之前申訴軸**只寫 invoice_complaint_events**（買家可見時間軸），
-// 完全不寫稽核表。dev 實證：`subject_type='COMPLAINT'` 的歷程全表只有 1 列，
-// 而那一列是 K09 違規計數專用的 —— K01–K13 的狀態轉移一列都沒有，
-// 於是 A10 稽核與 AuditTrailDrawer 對申訴軸整段空白。
 func TestComplaintTransition_WritesStatusHistory(t *testing.T) {
 	row := complaintRow(4242, cBuyerA, codemeta.InvoiceComplaintStatusOpen.Value, 0)
 	fx := newComplaintUC(t, row)

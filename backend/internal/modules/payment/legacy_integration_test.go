@@ -21,7 +21,6 @@ func (f *chargeFixture) closeOrder(t *testing.T, orderNo string) bool {
 	return queued
 }
 
-// 訂單取消或逾期時關閉等待中的付款：排關閉 job，job 在 transaction 外向 provider 取消，結果照一般路徑寫成 CANCELED 並發 PaymentChanged。
 func TestCloseOrderPaymentCancelsAnAwaitingIntentThroughAJob(t *testing.T) {
 	f := setupCharge(t)
 	f.order("O-CLOSE", 11, 7, 100)
@@ -53,7 +52,6 @@ func TestCloseOrderPaymentQueuesNothingWhenThereIsNothingToCancel(t *testing.T) 
 	}
 }
 
-// 取消與買家付款競態：provider 已入帳時取消回入帳的快照，付款記成入帳（入帳勝出），訂單一方依訂單已取消發起自動退款。
 func TestCloseJobThatLosesTheRaceAgainstAPaymentRecordsTheSuccess(t *testing.T) {
 	f := setupCharge(t)
 	f.order("O-RACE", 11, 7, 100)
@@ -65,8 +63,6 @@ func TestCloseJobThatLosesTheRaceAgainstAPaymentRecordsTheSuccess(t *testing.T) 
 	}
 }
 
-// 付款還在建立中（沒有 PaymentIntent）時關閉 job 等建立收斂：建立還沒成功就回錯誤（job snooze 重試、不放棄），收斂成等待付款之後同一次呼叫接著取消，不留下沒人取消的 PaymentIntent（D-G）。
-// mutation：Close 在建立中直接放棄（回 nil）→ 付款留在 CREATING，這個測試失敗。
 func TestCloseJobWaitsForACreatingPaymentToConvergeThenCancelsItWithoutAnOrphanIntent(t *testing.T) {
 	f := setupCharge(t)
 	f.order("O-WAIT", 11, 7, 100)

@@ -220,7 +220,6 @@ func TestSecureUpload_BeginRejectsSizeOutOfRangeInvalidUploaderAndTransaction(t 
 	noObjects(t, f)
 }
 
-// 三段的檔案上傳後讀回位元組相同（B1-3c1 驗收）；每段是各自的物件、各自的 key、各自的 nonce。
 func TestSecureUpload_ThreeChunksReadBackIdentical(t *testing.T) {
 	f := setup(t)
 	data := threeChunkData()
@@ -309,7 +308,6 @@ func TestSecureUpload_AcceptsImagesAndPDF(t *testing.T) {
 	}
 }
 
-// 宣告 PDF 實為任意位元組：第 0 段在寫任何物件之前被拒，會話轉 REJECTED。
 func TestSecureUpload_FirstChunkNotPDFOrImageRejectsSessionAndWritesNoObject(t *testing.T) {
 	heic := append([]byte{0, 0, 0, 0x18}, []byte("ftypheic")...)
 	for name, data := range map[string][]byte{
@@ -341,7 +339,6 @@ func TestSecureUpload_FirstChunkNotPDFOrImageRejectsSessionAndWritesNoObject(t *
 	}
 }
 
-// 只有第 0 段看 magic bytes：後面的段是任意位元組（密文串流的後半本來就沒有檔頭）。
 func TestSecureUpload_LaterChunksAreNotSniffed(t *testing.T) {
 	f := setup(t)
 	uploadSecure(t, f, owner, threeChunkData())
@@ -396,7 +393,6 @@ func TestSecureUpload_PutSecureChunkRefusesTransactionAndInvalidUploader(t *test
 	noObjects(t, f)
 }
 
-// 非上傳者與不存在的 token 是同一個 NotFound，而且不寫物件。
 func TestSecureUpload_ChunkOfAnotherUploaderOrUnknownTokenIsNotFound(t *testing.T) {
 	f := setup(t)
 	b := beginSecure(t, f, owner, 100)
@@ -418,7 +414,6 @@ func TestSecureUpload_ChunkOfAnotherUploaderOrUnknownTokenIsNotFound(t *testing.
 	noObjects(t, f)
 }
 
-// index 跳號：FailedPrecondition 並帶 next_index，不寫物件。
 func TestSecureUpload_SkippedIndexIsFailedPreconditionWithNextIndex(t *testing.T) {
 	f := setup(t)
 	b := beginSecure(t, f, owner, 2*media.SecureChunkSize+1)
@@ -430,7 +425,6 @@ func TestSecureUpload_SkippedIndexIsFailedPreconditionWithNextIndex(t *testing.T
 	noObjects(t, f)
 }
 
-// 重送已接受的段：FailedPrecondition 與正確的 next_index，已寫的物件不變。
 func TestSecureUpload_ResendingAnAcceptedChunkReturnsNextIndex(t *testing.T) {
 	f := setup(t)
 	data := threeChunkData()
@@ -449,7 +443,6 @@ func TestSecureUpload_ResendingAnAcceptedChunkReturnsNextIndex(t *testing.T) {
 	}
 }
 
-// 最後一段送完之後再送任何一段：FailedPrecondition，next_index 是段總數（client 知道已經完成）。
 func TestSecureUpload_AfterCompletionAnyChunkReturnsChunkCountAsNextIndex(t *testing.T) {
 	f := setup(t)
 	data := pdfOf(100)
@@ -461,7 +454,6 @@ func TestSecureUpload_AfterCompletionAnyChunkReturnsChunkCountAsNextIndex(t *tes
 	}
 }
 
-// 長度檢查：宣告的 length 不等於該段應有長度（body 本身長度正確）、實際位元組比宣告短、比宣告長，各被拒且不寫物件。
 func TestSecureUpload_ChunkLengthMismatchIsRejectedWithoutWrites(t *testing.T) {
 	f := setup(t)
 	data := pdfOf(100)
@@ -487,7 +479,6 @@ func TestSecureUpload_ChunkLengthMismatchIsRejectedWithoutWrites(t *testing.T) {
 	}
 }
 
-// 中間段必須剛好 SecureChunkSize，最後一段是餘數。
 func TestSecureUpload_MiddleChunkMustBeExactlyTheChunkSize(t *testing.T) {
 	f := setup(t)
 	data := threeChunkData()
@@ -513,7 +504,6 @@ func TestSecureUpload_ExpiredSessionIsFailedPreconditionAndGCReclaimsIt(t *testi
 	}
 }
 
-// UPLOADING 過期後 GC 刪掉已寫的段與沒推進成功的孤兒嘗試；列轉 DELETED。
 func TestGC_ReclaimsExpiredUploadingSessionChunksAndOrphans(t *testing.T) {
 	f := setup(t)
 	data := threeChunkData()
@@ -549,7 +539,6 @@ func TestGC_ReclaimsExpiredUploadingSessionChunksAndOrphans(t *testing.T) {
 	}
 }
 
-// 已確認的機敏資產被擁有者刪除：所有段的物件（含沒記錄的孤兒）一併被刪。
 func TestMarkDeleted_RemovesEveryChunkObjectOfASecureAsset(t *testing.T) {
 	f := setup(t)
 	res := uploadSecure(t, f, owner, threeChunkData())
@@ -605,7 +594,6 @@ func TestSecureUpload_ConcurrentChunkLimitIsResourceExhausted(t *testing.T) {
 	}
 }
 
-// 兩個並行請求送同一段：讀回的內容是推進成功那方的，輸家的物件被刪，輸家得到帶 next_index 的 FailedPrecondition。
 func TestSecureUpload_ConcurrentSameChunkReadsBackTheWinnerAndDeletesTheLoserObject(t *testing.T) {
 	f := setup(t)
 	size := media.SecureChunkSize + 1
@@ -649,7 +637,6 @@ func TestSecureUpload_ConcurrentSameChunkReadsBackTheWinnerAndDeletesTheLoserObj
 	}
 }
 
-// 跳號測試（store 層）：next_index 不等於這段序號時條件式推進 0 列、next_index 不變。
 func TestAdvanceSecureUpload_SkippedIndexAdvancesNothing(t *testing.T) {
 	f := setup(t)
 	b := beginSecure(t, f, owner, 2*media.SecureChunkSize+1)
@@ -693,7 +680,6 @@ func TestSecureUpload_NoPlaintextInAnyPutOrStoredObject(t *testing.T) {
 	}
 }
 
-// 對應 test-map 列 95：密文開銷依 B1-D4 的格式改寫（原名 TestConfirmSecure_PassesWithCipherOverhead）。
 func TestSecureUpload_CiphertextOverheadIsOutsideTheRecordedPlainSize(t *testing.T) {
 	f := setup(t)
 	data := pdfOf(70_000)
@@ -712,7 +698,6 @@ func TestSecureUpload_CiphertextOverheadIsOutsideTheRecordedPlainSize(t *testing
 	}
 }
 
-// 對應 test-map 列 97：機敏物件的實際型別一律是 octet-stream（原名 TestConfirmSecure_SkipsContentTypeCheck）。
 func TestSecureUpload_ObjectTypeIsOctetStreamWhileAssetKeepsRecognisedType(t *testing.T) {
 	f := setup(t)
 	res := uploadSecure(t, f, owner, pngMagic)
@@ -730,7 +715,6 @@ func TestSecureUpload_ObjectTypeIsOctetStreamWhileAssetKeepsRecognisedType(t *te
 	}
 }
 
-// 對應 test-map 列 101（原名 TestPutSecure_RefusesWhenMasterKeyMissing）。
 func TestSecureUpload_RefusesWhenKeyringMissing(t *testing.T) {
 	f := setup(t)
 	m := f.withKeyring(nil)
@@ -757,7 +741,6 @@ func TestSecureUpload_RefusesWhenKeyringMissing(t *testing.T) {
 	noObjects(t, f)
 }
 
-// 寫物件失敗：這一段回錯誤、會話不動（仍 UPLOADING、next_index 不變、沒有資產與物件）；儲存恢復後同一段可以重送完成。
 func TestSecureUpload_PutFailureLeavesSessionResumable(t *testing.T) {
 	f := setup(t)
 	data := pdfOf(100)
@@ -799,7 +782,6 @@ func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID, asse
 	return uploadID, assetID
 }
 
-// 機敏列走處理 job 是永久失敗（機敏上傳不經處理 job）。
 func TestProcess_SecureRowIsPermanentFailure(t *testing.T) {
 	f := setup(t)
 	id, _ := insertCraftedSecure(t, f, "UPLOADED")
@@ -817,7 +799,6 @@ func TestProcess_SecureRowIsPermanentFailure(t *testing.T) {
 	}
 }
 
-// 對應 test-map 列 9、12（原名 TestReadSecure_ReturnsPlaintextForAsset、TestReadSecure_DecryptsStoredObject）。
 func TestReadSecure_ReturnsPlaintextForAssetAcrossSegments(t *testing.T) {
 	f := setup(t)
 	data := pdfOf(200_000)
@@ -853,7 +834,6 @@ func TestReadSecure_NotFoundAfterOwnerDeletes(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 }
 
-// 對應 test-map 列 17（原名 TestReadSecure_RejectsPublicAsset）。
 func TestReadSecure_RejectsPublicAsset(t *testing.T) {
 	f := setup(t)
 	res := ready(t, f, owner)
@@ -909,7 +889,6 @@ func readFails(t *testing.T, f *fixture, assetID uuid.UUID) (delivered int) {
 	return len(b)
 }
 
-// 資產讀到的每一段都要在原位：對調兩段、刪掉最後一段（列與物件）、放進別的資產的段、改段總數，各讓讀取失敗而且不交出被動過的段的明文。
 func TestReadSecure_SwappedDroppedForeignOrRecountedChunksFailToRead(t *testing.T) {
 	data := threeChunkData()
 	cases := map[string]func(t *testing.T, f *fixture, a media.ConfirmedAsset){
@@ -1000,7 +979,6 @@ func TestReadSecure_SwappedDroppedForeignOrRecountedChunksFailToRead(t *testing.
 	}
 }
 
-// 對應 test-map 列 18、96（原名 TestReadSecure_TruncatedCiphertextFailsBeforeAnyPlaintext、TestConfirmSecure_RejectsMissingAuthTag）。
 func TestReadSecure_TamperedTruncatedOrTaglessCiphertextFailsBeforeAnyPlaintext(t *testing.T) {
 	cases := map[string]func([]byte) []byte{
 		"truncated":       func(b []byte) []byte { return b[:len(b)-10] },
@@ -1138,7 +1116,6 @@ func TestRewrapDEKs_AfterRotationOldKekCanBeDropped(t *testing.T) {
 	}
 }
 
-// 金鑰輪替：還在 UPLOADING 的會話也被重新包裹，只留新 KEK 後會話照樣完成並讀得回。
 func TestRewrapDEKs_UploadingSessionIsRewrappedAndCompletesWithOnlyTheNewKek(t *testing.T) {
 	f := setup(t)
 	data := threeChunkData()
@@ -1178,7 +1155,6 @@ func TestRewrapDEKs_UploadingSessionIsRewrappedAndCompletesWithOnlyTheNewKek(t *
 	}
 }
 
-// 列出之後、更新之前列上的 kek_id 已被別方改掉：帶舊 kek_id 的更新影響 0 列，wrapped_dek 不被覆寫，資產仍可讀。
 func TestRewrapAsset_StaleOldKekIDUpdatesNothingAndKeepsTheWrappedDEK(t *testing.T) {
 	f := setup(t)
 	res := uploadSecure(t, f, owner, pdfOf(1000))
@@ -1253,7 +1229,6 @@ func secureChunkRows(t *testing.T, f *fixture) int {
 	return n
 }
 
-// 資產被擁有者刪除、標為 DELETED 之後，它的 secure_chunks 列也沒了。
 func TestDeleteAssets_RemovesTheSecureChunkRowsOfADeletedAsset(t *testing.T) {
 	f := setup(t)
 	res := uploadSecure(t, f, owner, threeChunkData())
@@ -1273,7 +1248,6 @@ func TestDeleteAssets_RemovesTheSecureChunkRowsOfADeletedAsset(t *testing.T) {
 	}
 }
 
-// 過期的上傳中會話被 GC 回收後，它已推進的段記錄也沒了。
 func TestCollectGarbage_RemovesTheSecureChunkRowsOfAnExpiredSession(t *testing.T) {
 	f := setup(t)
 	data := threeChunkData()
@@ -1293,7 +1267,6 @@ func TestCollectGarbage_RemovesTheSecureChunkRowsOfAnExpiredSession(t *testing.T
 	}
 }
 
-// 代行會話綁定被代行的店家（B1-D16）：同一個管理員換一家店、或不帶店家，續傳與轉正都像 token 不存在；同一家店才成立。
 func TestSecureUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 	f := setup(t)
 	admin := media.Uploader{ID: 41, Admin: true, Store: 5}

@@ -69,7 +69,6 @@ func searcherOf(c publicProducts) productSearch {
 	return productSearch{catalog: c, now: func() time.Time { return searchNow }}
 }
 
-// 翻頁用上一頁的游標（資料不變時）：每一頁都不重複、不遺漏，最後一頁沒有 Next。
 func TestProductSearchKeysetPagesNeitherRepeatNorSkip(t *testing.T) {
 	const total = searchPageSize*2 + 20
 	f := newFakeCatalog(total)
@@ -119,7 +118,6 @@ func TestProductSearchOnlyAFullPageHasANextCursor(t *testing.T) {
 	}
 }
 
-// 分類查詢只帶分類篩選、關鍵字查詢只帶關鍵字；一律依銷量、用模組的時鐘、每頁 searchPageSize 筆。
 func TestProductSearchMapsTheQueryOntoCatalogsFilter(t *testing.T) {
 	cat := searchUUID(18)
 	f := newFakeCatalog(3)
@@ -205,7 +203,6 @@ func TestTaxonomyMapsCatalogCategoriesToNodes(t *testing.T) {
 	}
 }
 
-// 游標編碼再解碼要還原 (排序鍵, 商品 ID) 兩個欄位。
 func TestSearchCursorRoundTripKeepsKeyAndID(t *testing.T) {
 	in := &catalog.ListCursor{Key: 42, ID: searchUUID(7)}
 	out, err := decodeSearchCursor(encodeSearchCursor(in))

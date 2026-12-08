@@ -443,7 +443,6 @@ test("Connect proxy forwards the credentials and every Set-Cookie", async () => 
 	}
 });
 
-/** 本機代理的環境：NODE_ENV=production 加上 Playwright 的開關，與單體的位址。 */
 async function withLocalProxy(run: () => Promise<void>): Promise<void> {
 	const originalFetch = globalThis.fetch;
 	const originalNodeEnv = process.env.NODE_ENV;
@@ -468,7 +467,6 @@ async function withLocalProxy(run: () => Promise<void>): Promise<void> {
 	}
 }
 
-/** 單體發起登入的 302：Location 與兩個 Set-Cookie。 */
 function loginRedirect(): Response {
 	const headers = new Headers({
 		location: "https://accounts.google.com/o/oauth2/v2/auth?x=1",

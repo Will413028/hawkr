@@ -22,7 +22,6 @@ func stringsOf[T ~string](vs []T) []string {
 	return out
 }
 
-// DB 的 CHECK 列出的值與 Go 的值集合一致（儲存的代碼是 UPPER_SNAKE）。
 func TestChecksMatchGo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -58,8 +57,6 @@ func TestChecksMatchGo(t *testing.T) {
 	}
 }
 
-// 案件的 CHECK 擋掉不合法的狀態：決定、管理員、結案時間同為 NULL 或同不為 NULL；違規帶類別與處置、不違規不帶；處置種類與對象種類要搭配；
-// 合法的組合照常寫入。
 func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -162,7 +159,6 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	}
 }
 
-// 撤銷欄位（reversed_*）的 CHECK：三欄同有同無；只有處置是 HIDE 的已結案案件可以有；撤銷不早於結案；原因頭尾不得有空白；合法的撤銷照常寫入。
 func TestCaseReversalChecks(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -5,27 +5,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { takePickedFiles } from "@/lib/media/pick-files";
 
-/**
- * `<input type="file">` 的選檔順序：**先具體化，再清空**。
- *
- * `input.files` 是 live FileList，`input.value = ""` 會就地清空它。代行工作區的商品
- * 建立／編輯兩頁曾先清空再把那個參考傳給上傳函式，於是接收端的
- * `if (files.length === 0) return;` 每次都早退 —— 圖片數不變、錯誤訊息為空、儲存鈕
- * 仍 disabled、**零筆網路請求**。整條媒體上傳 100% 失效，而畫面上什麼訊號都沒有。
- *
- * 這種靜默失效沒有型別、編譯或既有測試擋得住（兩行都合法、順序才是錯的），所以這支
- * 檔案守兩件事：
- * ① `takePickedFiles` 的順序本身（行為測試，用一個忠實模擬 live 語意的假 input）
- * ② 全 repo 不得再出現「把 live FileList 存進變數，然後在用它之前清空 `value`」
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** 把 live FileList 存進變數（沒有 `Array.from` / `?.[0]` 這類具體化）。 */
 const KEEPS_LIVE_LIST = /(?:const|let|var)\s+\w+\s*=\s*[\w.]*\.files\s*;/g;
-/** 同一段裡把 `value` 清成空字串。 */
+
 const CLEARS_VALUE = /\.value\s*=\s*(""|'')/;
-/** 兩者相隔多遠仍算同一個 handler。 */
+
 const WINDOW = 240;
 
 function walk(dir: string): string[] {
@@ -53,7 +38,6 @@ function sourceFiles(): string[] {
 		.filter((path) => !/\.(test|spec|unit\.test)\.tsx?$/.test(path));
 }
 
-/** 一段原始碼裡「留著 live FileList 又清空 value」的每一處（回行號）。 */
 function clearBeforeUseHits(src: string): number[] {
 	const hits: number[] = [];
 	KEEPS_LIVE_LIST.lastIndex = 0;
@@ -68,12 +52,6 @@ function clearBeforeUseHits(src: string): number[] {
 	return hits;
 }
 
-/**
- * 忠實模擬 live FileList：`value = ""` 就地清空清單。
- *
- * 這正是瀏覽器的行為，也是整個 bug 的機制 —— 假 input 若不模擬它，下面的行為測試
- * 就會對真正的錯誤形狀失明。
- */
 function liveFileInput(files: File[]): HTMLInputElement {
 	const list: File[] = files;
 	return {

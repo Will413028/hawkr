@@ -8,7 +8,7 @@ import { updateUrlParams } from "@/lib/navigation/url-params";
 
 interface CategoryFilterPopoverProps {
 	tree: CategoryNode[];
-	/** Canonical category ids from SSR, sourced from `?categories=…` (csv). */
+
 	selected: string[];
 }
 
@@ -84,9 +84,7 @@ export default function CategoryFilterPopover({
 		() => new Set(selected),
 	);
 	const [expandedL2, setExpandedL2] = React.useState<Set<string>>(new Set());
-	/** Trigger-anchored coordinates for the portalled panel. Recomputed
-	 * on open + on scroll/resize while open. Null on first render before
-	 * the trigger has mounted (portal must wait for client-side mount). */
+
 	const [coords, setCoords] = React.useState<{
 		top?: number;
 		bottom?: number;

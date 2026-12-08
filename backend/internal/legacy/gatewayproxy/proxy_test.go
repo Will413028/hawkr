@@ -71,8 +71,6 @@ func get(t *testing.T, url string, header map[string]string) string {
 	return string(b)
 }
 
-// X-Login-Role 由代理從 client 的 X-Active-Role 提示加上帳號實際的角色推導（舊 REST 的工作區提示，Connect 不讀）；
-// client 送來的 X-Login-Role、X-Active-Role 都不會原樣轉出。
 func TestIdentityHeadersComeOnlyFromTheEntry(t *testing.T) {
 	seller := identity.Principal{Kind: identity.PrincipalAccount, ID: 7, Roles: []identity.Role{identity.RoleSeller}}
 	cases := []struct {
@@ -115,7 +113,6 @@ func TestIdentityHeadersComeOnlyFromTheEntry(t *testing.T) {
 	}
 }
 
-// SSE 每一筆都要馬上送到 client，不能等緩衝滿或回應結束。
 func TestServerSentEventsAreFlushedPerEvent(t *testing.T) {
 	release := make(chan struct{})
 	front := start(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +151,6 @@ func TestServerSentEventsAreFlushedPerEvent(t *testing.T) {
 	}
 }
 
-// WebSocket 的 upgrade 經過代理，兩邊可以雙向傳資料。
 func TestWebSocketUpgradePassesThrough(t *testing.T) {
 	front := start(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Upgrade") != "websocket" {
@@ -200,7 +196,6 @@ func TestWebSocketUpgradePassesThrough(t *testing.T) {
 	}
 }
 
-// 上傳的 multipart 原樣串流過去；大小由 gateway 自己的分級限制，代理不擋（這裡 3 MiB，超過單體 Connect 的 2 MiB）。
 func TestMultipartBodiesStreamThrough(t *testing.T) {
 	front := start(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f, _, err := r.FormFile("file")

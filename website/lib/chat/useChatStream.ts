@@ -8,10 +8,6 @@ import {
 } from "./stream";
 import type { ChatSide, ConnectionState } from "./types";
 
-/**
- * 訂閱某一方的共用聊天串流（全站一條，引用計數，見 `acquireChatStream`）。
- * `onEvent` 以最新的 callback 呼叫，不因 callback 換新而重新訂閱。
- */
 export function useChatStream(
 	side: ChatSide,
 	enabled: boolean,

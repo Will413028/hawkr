@@ -1,5 +1,3 @@
-// Package extract 把買家的一則自然語言訊息轉成 slots.Patch：一次模型呼叫，職責只有「抽出訊息裡明確提到的欄位」，
-// 控制流程（下一題問什麼）不在模型手上。呼叫內最多重試一次（A9-D28(2)、ADR E7）：platform/llm 關掉了 SDK 的重試，重試只在這一層。
 package extract
 
 import (
@@ -20,27 +18,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
-// 時間預算（A9-D28(2)）：單次 30 秒、含重試與退避總共 70 秒，低於 run 的 2 分鐘 job 上限。
 const (
 	AttemptTimeout = 30 * time.Second
 	TotalBudget    = 70 * time.Second
-	// BackoffBase 是重試前退避的基準，實際等待是 BackoffBase 加上最多 BackoffBase 的隨機抖動。
+
 	BackoffBase = 500 * time.Millisecond
-	// MaxMessageRunes 是買家訊息進入 prompt 前的長度上限；自由文字沒有天然上限，邊界設在序列化進 prompt 的這一點。
+
 	MaxMessageRunes = 2000
 )
 
-// Shape 是結構化輸出的取得方式：兩個 provider 不能共用（DeepSeek 的 response schema 路徑會被強制成 strict mode，所有欄位變必填）。
 type Shape int
 
 const (
-	// ShapeSchema 走原生 response schema（Gemini）。
 	ShapeSchema Shape = iota
-	// ShapeToolCall 強制模型呼叫一個 tool，用它的參數當結果（DeepSeek）。
+
 	ShapeToolCall
 )
 
-// ShapeFor 依 provider 選結構化輸出的取得方式；不認得的 provider 回錯誤。
 func ShapeFor(p llm.Provider) (Shape, error) {
 	switch p {
 	case llm.Gemini:
@@ -53,11 +47,6 @@ func ShapeFor(p llm.Provider) (Shape, error) {
 
 const toolName = "extract_slot_patch"
 
-// Error 是抽取失敗。Unavailable 為真代表模型服務沒有給出可用答案（逾時、429、5xx，重試用盡）；
-// 其餘（4xx、停用、安全過濾等帶 ErrorCode 的拒答、結束原因不是 STOP、重試後仍格式錯誤或 OTHER／MALFORMED_FUNCTION_CALL）為假。
-// 回答只在結束原因為 STOP 時成立：有內容但被截斷或過濾（MAX_TOKENS、SAFETY 等）的回應不採用。
-// 重試規則：逾時、429、5xx、連線層錯誤、格式錯誤與 ErrorCode 或結束原因為 OTHER、MALFORMED_FUNCTION_CALL、UNSPECIFIED、空值（輸出不明或壞掉）重試一次；
-// 4xx、停用與 nonRetryableCodes 內的 ErrorCode 或結束原因（安全過濾、截斷等，同樣輸入重試只會得到同樣結果）不重試。
 type Error struct {
 	Unavailable bool
 	Err         error
@@ -66,7 +55,6 @@ type Error struct {
 func (e *Error) Error() string { return fmt.Sprintf("extract：%v", e.Err) }
 func (e *Error) Unwrap() error { return e.Err }
 
-// Extractor 包住一個 model.LLM。
 type Extractor struct {
 	llm       adkmodel.LLM
 	modelName string
@@ -77,7 +65,6 @@ type Extractor struct {
 	jitter                               func() float64
 }
 
-// New 建立 Extractor。
 func New(l adkmodel.LLM, modelName string, shape Shape) *Extractor {
 	return &Extractor{
 		llm: l, modelName: modelName, shape: shape,
@@ -97,7 +84,6 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Extract 抽出 message 裡明確提到的欄位。ctx 被取消時立刻回 ctx 的錯誤（不是 *Error）。
 func (e *Extractor) Extract(ctx context.Context, message string, known slots.Set) (slots.Patch, error) {
 	if r := []rune(message); len(r) > MaxMessageRunes {
 		message = string(r[:MaxMessageRunes])

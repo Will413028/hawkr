@@ -15,8 +15,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// relay job 在排入送出的 job 之後才失敗（逾時、worker 當掉）時 River 會重跑整個 relay；同一則事件只能有一個送出的 job，
-// 否則 Java product 與 notification 收到兩次。unique 只看 event_id：統計在兩次之間改變時 payload 不同，仍然只有一個。
 func TestRelayRetryEnqueuesOnePublishJobPerEvent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

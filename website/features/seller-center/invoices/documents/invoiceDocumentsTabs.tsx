@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * S12｜銷項／進項兩個分頁的共用 tab 列（58A §S12）。
- *
- * 🔴 **不新開路由**：同一個心智概念（「我的發票」）分兩個資料集，用 tab 比兩條路由
- * 好找；`?tab=issued`（預設）／`?tab=received`。
- *
- * 🔴 **為什麼是分頁而不是一個列表加篩選**：兩者是**不同的法律角色**——銷項要對開立
- * 字軌與作廢期限、可作廢可折讓；進項是報稅憑證、唯讀、匯出格式不同。混在一個列表
- * 裡，「作廢」這種只對銷項合法的操作會難以分流，而使用者一眼也分不出哪些是自己開的。
- */
-
 import { ScFilters, ScPill } from "@/components/shared/ScPrimitives";
 
 export const INVOICE_DOCUMENTS_TABS = [
@@ -21,7 +10,6 @@ export const INVOICE_DOCUMENTS_TABS = [
 export type InvoiceDocumentsTab =
 	(typeof INVOICE_DOCUMENTS_TABS)[number]["value"];
 
-/** URL 的 `?tab=` 只接受兩個值，其餘一律退回銷項。 */
 export function normalizeInvoiceDocumentsTab(raw: string): InvoiceDocumentsTab {
 	return raw === "received" ? "received" : "issued";
 }

@@ -21,7 +21,6 @@ func stringsOf[T ~string](vs []T) []string {
 	return out
 }
 
-// TestChecksMatchGo：DB 的 CHECK 列出的值與 Go 的列舉一致（儲存的代碼是 UPPER_SNAKE）。
 func TestChecksMatchGo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -62,7 +61,6 @@ func TestChecksMatchGo(t *testing.T) {
 	}
 }
 
-// 同篇由 DB 保證：parent_id、reply_to_id 指到別篇的留言時 DB 就拒絕；兩層（父必須是頂層）由 Go 保證；討論區同理（同店）。
 func TestSamePostIsEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -98,7 +96,6 @@ func TestSamePostIsEnforcedByTheDatabase(t *testing.T) {
 	}
 }
 
-// 計數的 CHECK (>= 0)：維護出錯時寫入失敗，不靜默漂移成負數。
 func TestStatsRejectNegativeCounts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -110,8 +107,6 @@ func TestStatsRejectNegativeCounts(t *testing.T) {
 	}
 }
 
-// 讀取只看旗標 counted（visibility.Counted）：列出回覆與探測「底下有沒有可見的回覆」的 partial index 的述詞必須是 counted。planner 無法從
-// counted 證明 deleted_at IS NULL，述詞若還是後者，索引用不上，熱門貼文頂層留言從 1.7 ms 變 196 ms（Seq Scan comments，step-1a-perf 的 R4 重量）。
 func TestReplyIndexesAreOnTheCountedFlag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

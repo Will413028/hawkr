@@ -1,24 +1,3 @@
-/**
- * Preloaded into every test process: `pnpm run test:unit` (`--import ./tests/setup/hermetic.mjs`), every
- * Vitest worker (`setupFiles` in vitest.config.ts) and every subprocess a test spawns (`hermeticEnv()` in
- * tests/helpers/hermetic-env.ts puts it in `NODE_OPTIONS`).
- *
- * A test must never reach a real host. Unset, the dev flavor's server API base is the local monolith
- * (lib/config/env.ts DEV_GATEWAY_HOST), so a request a test forgot to stub would go there.
- *
- * 1. `API_BASE_URL` and `NEXT_PUBLIC_API_BASE_URL` are pinned to a loopback discard port before any module
- *    reads the env, unless the test already chose a loopback (or same-origin relative) value.
- * 2. `NEXT_PUBLIC_WEB_ORIGIN`, `NEXT_PUBLIC_ADM_ORIGIN` and `NEXT_PUBLIC_MEDIA_BASE_URL` get fixed reserved-name (RFC 2606) values when
- *    unset, so assertions on canonical and media URLs do not depend on the developer's `.env.local`.
- * 3. Every way out of the process refuses a host that is not loopback, and says so by name:
- *      - global `fetch` and `WebSocket`,
- *      - `http.request/get`, `https.request/get`, `http2.connect`,
- *      - and, underneath all of them (undici, ws, jsdom's XHR, msw's pass-through, a bare `net.connect`),
- *        `net.Socket.prototype.connect`.
- *    A test that needs an answer installs its own stub (msw, a `fetch` stub, a loopback server).
- *
- * Plain JavaScript on purpose: a subprocess loads it through `NODE_OPTIONS` without any TypeScript loader.
- */
 import http from "node:http";
 import http2 from "node:http2";
 import https from "node:https";
@@ -51,7 +30,6 @@ function refusal(what, host) {
 	);
 }
 
-/** The host a `http(s).request(url|options, options?, cb?)` call is about, or null for a unix socket. */
 function requestHost(args) {
 	const [first, second] = args;
 	if (typeof first === "string" || first instanceof URL) {
@@ -92,7 +70,6 @@ http2.connect = function guarded(authority, ...rest) {
 	return realHttp2Connect.call(this, authority, ...rest);
 };
 
-/** The host a `Socket.prototype.connect` call is about, or null for a unix socket. */
 function connectHost(args) {
 	let [first, second] = args;
 	if (Array.isArray(first)) [first, second] = first;

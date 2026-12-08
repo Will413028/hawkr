@@ -1,8 +1,3 @@
-/**
- * 商店設定表單與 `Store` 的對照：表單的欄位、與伺服器版本比對出要寫入的欄位。
- * 地址是一個單位（`Store.address`，update_mask 列 address 時整個換掉），所以縣市、鄉鎮市區、明細一起比。
- */
-
 import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	countyCodeOfTownCode,
@@ -23,7 +18,7 @@ export interface StoreForm {
 	contactName: string;
 	contactMobile: string;
 	supportEmail: string;
-	/** 縣市代碼（5 碼）；選了縣市還沒選鄉鎮市區時 townCode 是空字串。 */
+
 	countyCode: string;
 	townCode: string;
 	addressDetail: string;
@@ -50,7 +45,6 @@ export function storeFormOf(store: Store | undefined): StoreForm {
 	};
 }
 
-/** 表單相對於伺服器版本改了哪些欄位；只回有改的，沒改的不出現（不列進 update_mask）。 */
 export function storeFormChanges(
 	form: StoreForm,
 	baseline: StoreForm,
@@ -92,7 +86,6 @@ export function storeFormChanges(
 	return changes;
 }
 
-/** KYC 頁送出時寫進店家的資料：地址與聯絡資料相對於伺服器上的店家改了哪些欄位。 */
 export function storeChangesFromKyc(
 	store: Store | undefined,
 	draft: {
@@ -117,7 +110,6 @@ export function storeChangesFromKyc(
 
 const ADDRESS_INCOMPLETE_MESSAGE = "請選擇縣市與鄉鎮市區";
 
-/** 有地址明細就一定要有鄉鎮市區：契約不接受只有明細的地址。 */
 export function storeFormAddressError(form: StoreForm): string | undefined {
 	if (form.addressDetail.trim() !== "" && form.townCode === "") {
 		return ADDRESS_INCOMPLETE_MESSAGE;
@@ -125,7 +117,6 @@ export function storeFormAddressError(form: StoreForm): string | undefined {
 	return undefined;
 }
 
-/** KYC 頁的地址輸入：選了縣市或填了明細卻沒有鄉鎮市區，是還沒完成的本機修改（不能當成已儲存，也不能送出）。 */
 export function storeAddressInputError(address: {
 	countyCode: string;
 	townCode: string;
@@ -140,12 +131,10 @@ export function storeAddressInputError(address: {
 	return undefined;
 }
 
-/** 已填的聯絡資料的格式錯誤；空白表示清掉，格式以契約為準（手機 09 開頭 10 碼、信箱、聯絡人最多 50 字）。 */
 export function storeFormContactErrors(form: StoreForm): StoreContactErrors {
 	return storeContactErrors(form);
 }
 
-/** 代行確認抽屜的變更摘要用的欄位標籤（取表單自己的標籤）。 */
 export const STORE_CHANGE_LABELS = {
 	storeName: "商店名稱",
 	description: "商店介紹",
@@ -160,7 +149,6 @@ export const STORE_CHANGE_LABELS = {
 
 export type StoreChangeField = keyof typeof STORE_CHANGE_LABELS;
 
-/** 某個欄位在表單上的顯示值（變更摘要的 before／after）。 */
 export function storeFormDisplay(
 	form: StoreForm,
 	field: StoreChangeField,

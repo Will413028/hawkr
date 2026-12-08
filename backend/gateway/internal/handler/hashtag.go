@@ -9,13 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SearchHashtagsResponse 對應 /api/v1/public/hashtags 與 /api/v1/app/hashtags 回應 data。
 type SearchHashtagsResponse struct {
 	Items []HashtagItem `json:"items"`
 }
 
-// SearchHashtags hashtag 自動補全（02 §5.12）。
-//
 // @Summary      Hashtag 自動補全
 // @Description  依 prefix 模糊查詢 hashtag，僅回傳 product_count > 0；mode 支援 prefix（預設）/ contain（IG 風格）。
 // @Tags         Hashtag
@@ -60,20 +57,15 @@ func (h *Holder) SearchHashtags(c *gin.Context) {
 	})
 }
 
-// PopularHashtagItem 對應 GetPopularHashtagsResponse.records 條目。
-// 33-商品 Hashtag 模組詳細設計書 §5.2.5 / §6.2。
 type PopularHashtagItem struct {
-	Hashtag string `json:"hashtag"` // 區間內最多 ACTIVE 商品使用的原始大小寫版本
-	Count   string `json:"count"`   // 區間內 distinct ACTIVE 商品數（對外數字一律 string，見 docs/dev-guidelines/java-microservices-development-guidelines.md §2）
+	Hashtag string `json:"hashtag"`
+	Count   string `json:"count"`
 }
 
-// GetPopularHashtagsResponse 對應 /api/v1/public/hashtags/popular 回應 data。
 type GetPopularHashtagsResponse struct {
 	Records []PopularHashtagItem `json:"records"`
 }
 
-// GetPopularHashtags 區間熱門 hashtag 查詢（33-商品 Hashtag 模組詳細設計書 §5.2）。
-//
 // @Summary      取得區間熱門 Hashtag
 // @Description  依日期區間查詢熱門 hashtag 排行，依被掛上的 distinct ACTIVE 商品數降冪排序。
 // @Description  startFrom / endTo 皆可空，預設近 1 個月；兩端日期皆 inclusive；區間最大 1 年。

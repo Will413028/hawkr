@@ -101,7 +101,6 @@ func TestClassify(t *testing.T) {
 	}
 }
 
-// 沒有推導過的停權狀態（nil）不能當成未停權：兩個出口都回錯誤（fail-closed）。
 func TestUnderivedSanctionsAreRejected(t *testing.T) {
 	if got, err := Classify(nil); err == nil {
 		t.Errorf("Classify(nil) 不得當成有效值：%v", got)
@@ -120,8 +119,6 @@ func termination(basis seller.MeasureBasis, ground seller.TerminationGround) sel
 	return m
 }
 
-// 終止合作在舊契約是管理員停權（9603）：不論依據是認定或契約條款（依據認定的終止不能被分成 SUSPENDED_GOVERNANCE），標籤優先用終止事由。
-// mutation：Classify 拿掉 kind 判斷，依據認定的終止變成違規停權、契約依據的終止回錯誤。
 func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.T) {
 	for _, ground := range seller.TerminationGroundValues() {
 		basis := seller.BasisContract
@@ -146,7 +143,6 @@ func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.
 	}
 }
 
-// 空的種類、沒有事由的終止、不認得的事由都不得當成有效值傳下去。
 func TestUnknownKindAndMissingGroundAreRejected(t *testing.T) {
 	if got, err := Classify(seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7(), Basis: seller.BasisRisk})); err == nil {
 		t.Errorf("空的種類不得當成有效值：%v", got)

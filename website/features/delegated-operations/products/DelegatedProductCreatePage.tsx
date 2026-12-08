@@ -28,42 +28,10 @@ import DelegatedAreaUnauthorized from "../components/DelegatedAreaUnauthorized";
 import { targetStoreLabel } from "../confirm-content";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 
-/**
- * 代行工作區・上架新商品（mockup §4.4.2 的 `＋ 上架新商品`／§6.1.8 `POST .../products`）。
- *
- * **為什麼不是 `features/seller-center/products/ProductFormPage.tsx` 的一個分支**：
- * 與編輯頁同一個判準（見 `DelegatedProductEditPage` 頂註）。額外兩點只在建立這一面
- * 成立：
- * - 那支表單的分類選擇器 `CategorySelector` 綁 `/app/categories/tree`（**authed**）
- *   與「順手新建分類」（`POST /app/categories`）—— 代行的瀏覽器在 www 上沒有登入
- *   態，前者恆 401（分類下拉恆空 ⇒ 商品建不出來），後者更是代行不該有的能力
- * - 它綁賣家自己的認證閘記（`useCertGate`）與 AI 上架助手，兩者在代行下都沒有資料來源
- *
- * **§3.4 三件必備在這一頁的處置**：
- * - ① 修改原因、③ 通知賣家 —— 由共用確認抽屜承擔（`scope.confirmMutation`）
- * - ② `expectedVersion`：**建立沒有目前版本**（新資源，create 的 DTO 連這個欄位都
- *   沒有，帶了就是 9260）。抽屜因此改為明說「不適用」而不是留白 —— 留白會讓人以為
- *   是漏畫的，而這一頁本來就是三件必備裡唯一合法缺一件的情境。
- *   ⚠️ 接著上架時**又需要版本**：`/publish` 的 `expectedVersion` 取自建立回應的
- *   `version`，那是它唯一的來源（重抓一次 detail 也拿得到，但重抓與建立之間的任何
- *   寫入都會讓上架打在別人的版本上）。
- *
- * **兩條路徑分開命名**（A-5 的教訓：mockup 把「儲存」畫成實際會發布的按鈕）：
- * - `儲存，暫不上架` → 一支呼叫、一筆稽核列，商品落 4003 未上架，買家看不到
- * - `儲存並上架` → 兩支呼叫、**兩筆稽核列**，需要 `products.publish`
- *
- * **「暫不上架」是主要按鈕**：建立與上架是兩個 capability，把上架畫成預設會讓一次
- * 誤點就對買家可見。反過來，只留一顆按鈕（無論是哪一顆）就是把選擇藏成預設 ——
- * 操作者無從得知自己剛才做了哪一種。沒有 `products.publish` 時上架那顆**不渲染**
- * （L3857），但底下會補一行說明本次工作階段沒有這個授權，否則畫面退回「只有一顆
- * 按鈕」，看起來又像沒有選擇。
- */
-
-/** `product.name` 的真正上限是 `VARCHAR(255)`；mockup 上的「/ 60 字」是假的（D4）。 */
 const NAME_MAX = 255;
-/** 商品圖片上限（L3049）。 */
+
 const IMAGE_MAX = 10;
-/** 規格數上限（Gateway `validateProductSkus`）。 */
+
 const SKU_MAX = 20;
 
 type ImageDraft = { key: string; stagedToken: string; previewUrl: string };
@@ -108,13 +76,6 @@ function positive(value: string): boolean {
 	return Number.isFinite(n) && n > 0;
 }
 
-/**
- * 建立前的前端驗證。
- *
- * 這裡不是「防呆」：product-service 逐條驗、**第一條失敗就 return**，所以少填四欄
- * 的表單會換來四次各只講一欄的 400（賣家自助端 #435 的原始症狀）。代行更糟一層 ——
- * 代行 BFF 不透傳 message，操作者只會看到「代行請求失敗（代碼 9260）」。
- */
 function validate(
 	name: string,
 	categoryId: string,
@@ -203,10 +164,7 @@ export default function DelegatedProductCreatePage() {
 	const [skus, setSkus] = React.useState<SkuDraft[]>(() => [emptySku()]);
 	const [errors, setErrors] = React.useState<string[]>([]);
 	const [error, setError] = React.useState<string | null>(null);
-	/**
-	 * 送出中的是哪一條路徑。用意圖而不是布林：兩顆按鈕各自帶 loading，布林會讓
-	 * 「儲存並上架」的等待轉圈畫在「暫不上架」那顆上，操作者會以為自己按錯了。
-	 */
+
 	const [submittingIntent, setSubmittingIntent] = React.useState<
 		null | "draft" | "publish"
 	>(null);
@@ -214,7 +172,6 @@ export default function DelegatedProductCreatePage() {
 	const [uploading, setUploading] = React.useState(false);
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-	/** 分類樹：匿名端點（代行瀏覽器沒有登入態），快取鍵與 `/app` 那份分開。 */
 	const categoryQuery = useQuery({
 		queryKey: ["categories", "tree", "public"],
 		queryFn: fetchPublicCategoryTree,
@@ -236,7 +193,6 @@ export default function DelegatedProductCreatePage() {
 			prev.map((sku) => (sku.key === key ? { ...sku, ...next } : sku)),
 		);
 
-	/** 送出前的三欄表（B20）。建立沒有 before，`before` 一律是「（新增）」。 */
 	const changes = React.useMemo<SellerMutationChange[]>(() => {
 		const rows: SellerMutationChange[] = [
 			{ field: "商品名稱", before: "（新增）", after: name.trim() },

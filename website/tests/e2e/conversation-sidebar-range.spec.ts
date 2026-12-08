@@ -5,13 +5,6 @@ import {
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 
-/**
- * 側欄清單底部的計數（設計稿 01／03／04 的「顯示 1 - 6 / 6」）。
- *
- * 數字規則的單元測試在 `lib/chat/__tests__/list-range.unit.test.ts`，接線的源碼
- * 斷言在 `tests/conversation-sidebar-range.test.ts`。這一支補的是那兩層都證明
- * 不了的事：這一列真的畫進側欄、而且捲動清單時它留在原地。
- */
 const PEERS = [
 	"梨山盛花園",
 	"綠野有機農場",

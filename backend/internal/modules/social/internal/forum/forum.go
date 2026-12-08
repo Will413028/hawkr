@@ -1,5 +1,3 @@
-// Package forum 是店家的討論區：買家與店家都可以留言與回覆（回覆的父一律壓成頂層）；規則同貼文的留言（作者本人編輯、被隱藏不能編輯、
-// 作者或該店刪除且冪等、頂層不可見而底下有可見回覆時回佔位項目），容器是店家：店家要可曝光才公開。
 package forum
 
 import (
@@ -26,7 +24,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Deps 是討論區服務的依賴。
 type Deps struct {
 	DB     *db.DB
 	Actors actor.Resolver
@@ -34,10 +31,8 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是討論區的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -82,8 +77,6 @@ func (s *Service) currentOf(ctx context.Context, q *store.Queries, row store.Soc
 	return withStats(ctx, q, out)
 }
 
-// Readable 回店 storeID 的討論區對呼叫者此刻可不可以讀與寫：店家可曝光，而且（買家身分時）沒有封鎖這家店；店主以店家身分讀，不套個人封鎖。
-// 新增留言的前置檢查與 viewer_can_comment 同用這一個判斷。
 func (s *Service) Readable(ctx context.Context, c model.Caller, storeID int64, now time.Time) (bool, error) {
 	ok, err := reads.Flag(ctx, s.d.DB.Conn(ctx), reads.ForumIsReadable(storeID, now, actor.ViewerFor(c, storeID)))
 	if err != nil {
@@ -92,8 +85,6 @@ func (s *Service) Readable(ctx context.Context, c model.Caller, storeID int64, n
 	return ok, nil
 }
 
-// Create 在店家的討論區新增留言或回覆。店家要可曝光；互動者依歸屬推導（呼叫者此刻的店是這家店 → STORE，要有 CapMarketing，否則是買家）。
-// 回覆的父一律壓成頂層，reply_to 只接受同一個討論區同一串（父本身或父底下的回覆）、看得到的留言，沒給時是父留言。
 func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInput) (model.ForumEntry, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, in.Body, model.MaxCommentBodyRunes, true)
 	if err != nil {
@@ -210,7 +201,6 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, r
 
 func rpcID(storeID int64) string { return strconv.FormatInt(storeID, 10) }
 
-// Update 修改討論區留言：只限作者本人；被隱藏的不能修改；已刪除的是 NotFound（SD7）。version 與目前的不符回 VersionConflict、不寫入。回傳修改後的完整項目（含回覆數）。
 func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, version int64, newText string) (model.ForumEntry, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, newText, model.MaxCommentBodyRunes, true)
 	if err != nil {
@@ -268,7 +258,6 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 	return updated, nil
 }
 
-// Delete 刪除討論區留言（軟刪）：作者本人，或該店。已經刪除的冪等；version 非 0 時與目前的不符回 VersionConflict。店家身分的刪除要 CapContentContract。
 func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, version int64) error {
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -342,8 +331,6 @@ func pageOf(rows []reads.EntryRow, size int32) model.ForumPage {
 	return out
 }
 
-// ListTopLevel 列出店家討論區的頂層留言（依建立時間由舊到新的 keyset）；店家要可曝光而且觀看者沒有封鎖這家店，否則是空的一頁。
-// 店主以店家身分讀自己的討論區，不套個人封鎖；被觀看者的封鎖排除的作者，整則不出現。
 func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, storeID int64, after *model.CommentCursor, size int32) (model.ForumPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -358,8 +345,6 @@ func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, storeID int6
 	return s.finish(ctx, c, storeID, rows, size, now)
 }
 
-// ListReplies 列出店 storeID 的頂層討論區留言 parentID 的回覆（父留言可以已刪除或被隱藏，但不能被觀看者的封鎖排除）。
-// 父留言不存在、不是頂層或不屬於 storeID 都是 NotFound，不論這一頁有沒有內容。
 func (s *Service) ListReplies(ctx context.Context, c model.Caller, storeID int64, parentID uuid.UUID, after *model.CommentCursor, size int32) (model.ForumPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -381,7 +366,6 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, storeID int64
 	return s.finish(ctx, c, parent.StoreID, rows, size, now)
 }
 
-// GetThread 讀單一討論串：頂層項目與回覆的第一頁（規則同 ListTopLevel 與 ListReplies，頂層沒有列就是 NotFound）。
 func (s *Service) GetThread(ctx context.Context, c model.Caller, storeID int64, threadID uuid.UUID, size int32) (model.ForumThreadView, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {

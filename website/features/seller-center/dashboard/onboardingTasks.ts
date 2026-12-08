@@ -20,7 +20,6 @@ import type { SellerOnboardingTaskId } from "./dashboardUiStore";
 
 export type OnboardingTaskGroup = "required" | "recommended";
 
-/** 任務的下一步：換頁。 */
 export type OnboardingNext = { kind: "link"; href: string; label: string };
 
 export interface OnboardingTask {
@@ -30,8 +29,7 @@ export interface OnboardingTask {
 	description: string;
 	panelTitle: string;
 	panelDescription?: string;
-	/** Omitted when the task leaves nothing to do — the panel then shows
-	 * status only, with no action button. */
+
 	next?: OnboardingNext;
 	icon: AppIconName;
 	completed: boolean;
@@ -44,10 +42,6 @@ export const ONBOARDING_GROUP_LABEL: Record<OnboardingTaskGroup, string> = {
 	recommended: "建議完成",
 };
 
-/**
- * 必要任務只有圖示與路由 id 是 client 的（依任務 id，不依狀態，是分支）；描述與面板文字取自共用文案目錄，
- * 標題、狀態句、狀態與下一步都來自伺服器的 `GetMyOnboarding`（D26、D27）。
- */
 const REQUIRED_PRESENTATION: Readonly<
 	Partial<Record<OnboardingTaskId, Pick<OnboardingTask, "id" | "icon">>>
 > = {
@@ -57,7 +51,6 @@ const REQUIRED_PRESENTATION: Readonly<
 	[OnboardingTaskId.SHIPPING_FEE]: { id: "shipping_fee", icon: "truck" },
 };
 
-/** action 對到網頁的位置（網頁與 App 的位置不同，路由是 client 的）；按鈕文字由共用文案目錄依 action 決定。 */
 function nextOf(
 	ut: UiText,
 	action: OnboardingAction,
@@ -79,7 +72,6 @@ function nextOf(
 	}
 }
 
-/** 沒有專屬呈現的必要任務（伺服器新增的 id）：圖示是中性的預設，id 是由伺服器 id 組的。 */
 function genericRequiredPresentation(
 	task: ServerOnboardingTask,
 ): Pick<OnboardingTask, "id" | "icon"> {
@@ -155,9 +147,6 @@ function buildRecommendedTasks({
 	];
 }
 
-/**
- * 必要任務取自伺服器的開通摘要（`onboarding`，還沒讀到或讀取失敗是 null：沒有必要任務）；建議任務由 client 組（D31 Q1）。
- */
 export function buildOnboardingTasks({
 	ut,
 	my,

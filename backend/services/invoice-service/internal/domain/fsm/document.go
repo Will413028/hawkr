@@ -1,19 +1,7 @@
-// Package fsm 承載 invoice-service 的狀態轉移表。
-//
-// 每一條轉移都是 CAS，述詞形如 WHERE id=? AND status IN (<allowed_from>) AND version=?。
-// ⇒ allowed-from 漏一個起點 ＝ rows=0 靜默失敗：不拋例外、不進 DLQ、不告警，該筆永遠留在
-// 原狀態。本 package 的 From 欄就是 allowed-from 的 SSOT，由 §7.3 的轉換表逐列抄來。
-//
-// 一律正面列舉狀態值，禁止 NOT IN／<> 這類否定述詞（I-28）：值域日後長胖時，否定述詞會把
-// 新狀態靜默納入候選集合。
 package fsm
 
 import "github.com/Will413028/hawkr/go-pkg/codemeta"
 
-// DocumentTransition 是 M1（invoice_documents.status）的一列轉移。
-//
-// M1 在設計書中不編號 ⇒ 本表以 (From, To) 為自然鍵，該鍵在 M1 上唯一（M2 不唯一，故用 J 碼）。
-// From 為空表示由 [*] 建立。
 type DocumentTransition struct {
 	From    []string
 	To      string
@@ -34,7 +22,6 @@ var (
 	docResolvedExternally   = codemeta.InvoiceDocumentStatusResolvedExternally.Value
 )
 
-// DocumentTransitions 是 §7.3.1 的 17 列轉移，順序與設計書的表格逐列對應。
 var DocumentTransitions = []DocumentTransition{
 	{From: nil, To: docPending, Trigger: "order.paid 消費 / ADM 手動建單（AMEGO_AUTO 或 PLATFORM_RECEIPT）"},
 	{From: nil, To: docNotApplicable, Trigger: "決策樹判定不由平台開立，或 ZERO_AMOUNT"},
@@ -55,11 +42,6 @@ var DocumentTransitions = []DocumentTransition{
 	{From: []string{docVoided, docIssued}, To: docSuperseded, Trigger: "重開文件已 ISSUED"},
 }
 
-// DocumentTerminalStates 是 M1 的終態。
-//
-// ISSUED 刻意不在其中：它是靜止態而非封閉終態——隨時可以再走 VOIDING、SUPERSEDED，或被折讓
-// （折讓不改原件 status，只改 allowance_total_amount）。任何「document 已到終態就可以停止追蹤
-// ／可以清理」的實作假設都是錯的：法定保存 5 年，且第 5 年仍可能有折讓。
 var DocumentTerminalStates = []string{
 	docCancelledBeforeIssue,
 	docNotApplicable,
@@ -68,8 +50,6 @@ var DocumentTerminalStates = []string{
 	docVoided,
 }
 
-// DocumentAllowedFrom 回傳「要轉進 to 這個狀態」時 CAS 述詞該正面列舉的來源狀態集合。
-// 第二個回傳值為 false 表示沒有任何轉移以 to 為目標。
 func DocumentAllowedFrom(to string) ([]string, bool) {
 	seen := map[string]struct{}{}
 	out := []string{}
@@ -90,7 +70,6 @@ func DocumentAllowedFrom(to string) ([]string, bool) {
 	return out, found
 }
 
-// CanTransitionDocument 回報 from → to 是不是 M1 上的一條合法邊。
 func CanTransitionDocument(from, to string) bool {
 	for _, t := range DocumentTransitions {
 		if t.To != to {
@@ -105,7 +84,6 @@ func CanTransitionDocument(from, to string) bool {
 	return false
 }
 
-// IsDocumentTerminal 回報該狀態是否為 M1 終態。
 func IsDocumentTerminal(status string) bool {
 	for _, s := range DocumentTerminalStates {
 		if s == status {

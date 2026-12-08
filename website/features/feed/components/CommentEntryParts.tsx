@@ -4,11 +4,6 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 
-/**
- * 留言與討論區發言共用的就地編輯框與操作列（編輯、刪除、封鎖此人）：
- * 貼文留言（PostComments）與店家討論區（SellerMessageTab）是同一套互動。
- */
-
 export function CommentEditor({
 	draft,
 	onDraftChange,
@@ -72,7 +67,6 @@ export function CommentEditor({
 	);
 }
 
-/** 留言與討論區所有失敗訊息共用的 danger 錯誤框。 */
 export function CommentErrorBox({
 	children,
 	className = "",

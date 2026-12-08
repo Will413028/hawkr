@@ -1,12 +1,3 @@
-// Package rating 是商品評分的非同步投影（D3）：評分是 review 擁有的衍生統計，由週期 worker 重算後以絕對值寫進 catalog。
-//   - 評價集合改變的 transaction（提交、隱藏、還原、刪帳清除）只在同 transaction 登記商品到 rating_recompute_queue，不碰 catalog：
-//     review 鎖了自己的列之後不能再等 catalog 的列（platform/lockorder，catalog 排在 review 之前）。
-//   - worker 以 SKIP LOCKED 認領到期列並寫租約與 claim_token（認領是獨立的 transaction；先即時請求後對帳登記的列，一輪反覆認領直到沒有到期列或 job 時限將到），
-//     每個商品一個 transaction：先鎖 catalog 商品列，再無鎖讀統計，與目前的評分不同才 SetRating 並排商品頁與店家頁的快取失效
-//     （失效在寫入之後，同 transaction，commit 才可見），最後只在 seq 沒變且 claim_token 還是自己的時刪列。
-//     seq 變了表示處理中又有新請求（統計可能已過時）：重排而不是刪，所以處理中到的請求不會遺失；claim_token 變了表示租約已被別人接手：不動那一列。
-//   - 失敗在同一列累計次數並指數退避，超過 MaxAttempts 設 failed_at 停手、列保留（含 last_error），之後的即時請求會重置它（對帳不會）。商品不存在不重試：刪列。
-//   - 週期對帳把每個有評價的商品登記一次（低優先），補買家停用或復用等不經評價寫入的統計變動（統計 join buyer.pub_inactive_buyers()）。
 package rating
 
 import (
@@ -30,18 +21,16 @@ import (
 )
 
 const (
-	// Interval 是 worker 的輪詢週期。
 	Interval = 30 * time.Second
-	// ReconcileInterval 是全量對帳的週期：不經評價寫入的變動（買家停用或復用）最久這麼久後被補正；
-	// 對帳只登記，統計沒變的商品不寫 catalog、不排快取失效，所以一小時一次的成本是每個有評價的商品一次讀。
+
 	ReconcileInterval = time.Hour
-	// Lease 是認領的租約：必須長於一輪處理的時間（job 的 Timeout 較短），crash 的 worker 留下的列在它過後被重新認領。
+
 	Lease = 5 * time.Minute
-	// MaxAttempts 是失敗累計到幾次就停手。
+
 	MaxAttempts = 5
-	// BatchSize 是一輪最多認領幾列。
+
 	BatchSize = 100
-	// ReconcileBatch 是對帳每個 transaction 登記幾個商品。
+
 	ReconcileBatch = 500
 
 	backoffBase = time.Minute
@@ -51,7 +40,6 @@ const (
 	failTimeout = 10 * time.Second
 )
 
-// Backoff 是第 attempts 次失敗（從 1 起）之後到下一次嘗試的等待：一分鐘起倍增，上限一小時。
 func Backoff(attempts int32) time.Duration {
 	d := backoffBase
 	for i := int32(1); i < attempts && d < backoffMax; i++ {
@@ -60,28 +48,24 @@ func Backoff(attempts int32) time.Duration {
 	return min(d, backoffMax)
 }
 
-// Deps 是評分投影的依賴。
 type Deps struct {
 	DB      *db.DB
 	Jobs    jobs.Enqueuer
 	Catalog model.Catalog
-	// Stores 讀店家（取 store_code 組店家頁的快取失效 tag）。
+
 	Stores Stores
-	// NewID 產生認領的 claim_token，組裝點給 uuid.NewV7。
+
 	NewID  func() uuid.UUID
 	Now    func() time.Time
 	Logger *slog.Logger
 }
 
-// Stores 是讀店家的 seller 公開 API。
 type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-// Service 是評分投影的 use case。
 type Service struct{ d Deps }
 
-// New 建立評分投影。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -93,8 +77,6 @@ type claimed struct {
 	token     uuid.UUID
 }
 
-// Run 是 worker 一輪的內容：反覆認領到期的列（先即時請求後對帳）、逐商品處理，直到沒有到期列、ctx 結束或 job 時限將到。
-// 商品的失敗記在列上、不回傳；只有佇列表本身的資料庫錯誤才回 error。ctx 結束時已認領未處理的列留著租約，租約過後被重新認領。
 func (s *Service) Run(ctx context.Context) error {
 	var errs []error
 	for !s.stopping(ctx) {
@@ -221,7 +203,6 @@ func (s *Service) fail(ctx context.Context, c claimed, procErr error) error {
 	return nil
 }
 
-// Reconcile 把每個有評價的商品登記一次（product_id 游標分批，每批一個 transaction；游標是該批挑到的最大 product_id）；已停手的列不動；回傳挑到的商品數。
 func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	total := 0
 	after := uuid.Nil()
@@ -247,10 +228,8 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	}
 }
 
-// RunArgs 是週期 job 的參數（種類 review.rating_run）。
 type RunArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (RunArgs) Kind() string { return "review.rating_run" }
 
 type runWorker struct {
@@ -262,13 +241,10 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
-// ReconcileArgs 是全量對帳的參數（種類 review.rating_reconcile）。
 type ReconcileArgs struct{}
 
-// Kind 是 River 的 job 種類。
 func (ReconcileArgs) Kind() string { return "review.rating_reconcile" }
 
-// InsertOpts 以 ReconcileInterval 為唯一性的時間窗：同一個週期內的排程與重啟合併。
 func (ReconcileArgs) InsertOpts() river.InsertOpts {
 	o := jobs.SweepOpts(ReconcileInterval)
 	o.MaxAttempts = 1
@@ -287,13 +263,11 @@ func (w *reconcileWorker) Work(ctx context.Context, _ *river.Job[ReconcileArgs])
 
 func (w *reconcileWorker) Timeout(*river.Job[ReconcileArgs]) time.Duration { return 10 * time.Minute }
 
-// AddWorkers 登記週期 job 的 River worker。
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &runWorker{svc: s})
 	river.AddWorker(workers, &reconcileWorker{svc: s})
 }
 
-// PeriodicJobs 回傳每 Interval 處理一輪待重算列、每 ReconcileInterval 全量對帳的排程。處理只試一次：下一個週期就是重試，失敗的列在表上。
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(

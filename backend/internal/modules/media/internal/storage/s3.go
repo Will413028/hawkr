@@ -14,7 +14,6 @@ import (
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
-// S3 是 aws-sdk-go-v2 的 Store 實作，R2 與 s3compat 共用。
 type S3 struct {
 	bucket  string
 	client  *s3.Client
@@ -23,7 +22,6 @@ type S3 struct {
 
 var _ Store = (*S3)(nil)
 
-// New 依設定建構 S3；設定不完整時回傳錯誤，不退回 fake。不做網路呼叫。
 func New(cfg Config) (*S3, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -73,7 +71,6 @@ func presignHeaders(in PresignPutInput) map[string]string {
 	}
 }
 
-// PresignPut 實作 Store。
 func (s *S3) PresignPut(ctx context.Context, in PresignPutInput) (PresignedPut, error) {
 	if err := validatePresign(in); err != nil {
 		return PresignedPut{}, err
@@ -92,7 +89,6 @@ func (s *S3) PresignPut(ctx context.Context, in PresignPutInput) (PresignedPut, 
 	return PresignedPut{URL: req.URL, Headers: presignHeaders(in)}, nil
 }
 
-// Get 實作 Store。
 func (s *S3) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	if err != nil {
@@ -104,7 +100,6 @@ func (s *S3) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	return out.Body, nil
 }
 
-// Head 實作 Store。
 func (s *S3) Head(ctx context.Context, key string) (ObjectInfo, error) {
 	out, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	if err != nil {
@@ -116,7 +111,6 @@ func (s *S3) Head(ctx context.Context, key string) (ObjectInfo, error) {
 	return ObjectInfo{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType), CacheControl: aws.ToString(out.CacheControl)}, nil
 }
 
-// Put 實作 Store。
 func (s *S3) Put(ctx context.Context, in PutInput) error {
 	if in.Key == "" {
 		return errors.New("storage: empty key")
@@ -162,7 +156,6 @@ func (s *S3) Put(ctx context.Context, in PutInput) error {
 	return nil
 }
 
-// Delete 實作 Store；S3 的 DeleteObject 對不存在的物件本來就回成功。
 func (s *S3) Delete(ctx context.Context, key string) error {
 	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
 		return fmt.Errorf("storage: delete: %w", err)
@@ -170,7 +163,6 @@ func (s *S3) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-// List 實作 Store：ListObjectsV2 依 continuation token 分頁取完。
 func (s *S3) List(ctx context.Context, prefix string) ([]string, error) {
 	if prefix == "" {
 		return nil, errors.New("storage: empty prefix")

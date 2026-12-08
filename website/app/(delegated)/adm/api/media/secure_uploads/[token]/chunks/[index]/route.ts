@@ -4,14 +4,6 @@ import {
 	secureUploadTokenSegment,
 } from "../../../../../_forward";
 
-/**
- * `PUT /adm/api/media/secure_uploads/{token}/chunks/{index}` →
- * `PUT /api/files/delegated/secure_uploads/{token}/chunks/{index}`（單體檔案端點，B1-D16／D17）。
- *
- * body 是原始位元組（一段，上限 4 MiB），原樣轉送；授權只有 operation credential（cookie → `X-HK-Operation-Session`），
- * 上傳者與店家由單體從 session 取得。
- */
-
 type RouteContext = { params: Promise<{ token: string; index: string }> };
 
 export async function PUT(

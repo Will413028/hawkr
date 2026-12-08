@@ -1,10 +1,5 @@
 import { forwardDelegated, numericSegment } from "../../../_forward";
 
-/**
- * `POST /adm/api/storefront/{storeId}/cover` →
- * `POST /admin/sellers/{storeId}/storefront/cover`（`storefront.write`，§6.1.7）。
- */
-
 type RouteContext = { params: Promise<{ storeId: string }> };
 
 export async function POST(

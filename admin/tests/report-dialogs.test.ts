@@ -37,11 +37,6 @@ import {
 } from "./fixtures/dom-harness";
 import { kase, outcome, report, target } from "./fixtures/report-fixtures";
 
-/**
- * 商家通報的六個對話框實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）：開啟時讀什麼、讀完之前能不能送出、
- * 選項只來自伺服器、驗證訊息、送出的請求形狀、失敗時保留輸入並就地顯示原因、Escape 關閉。
- */
-
 const Triage = requireFromTest(
 	"../src/app/admin/violation-reports/[id]/TriageReportDialog",
 ).default as unknown;
@@ -68,7 +63,6 @@ function transportWith(handlers: Handlers): Transport {
 	});
 }
 
-/** 前 n 次呼叫以網路層失敗回應（像 fetch 斷線：connect-es 把 TypeError 包成 ConnectError），之後交給原本的 transport。 */
 function failingFirst(inner: Transport, times: number): Transport {
 	let remaining = times;
 	return {
@@ -117,10 +111,6 @@ function pick(id: string, value: number | string) {
 const FOOD = PolicyCategory.FOOD_SAFETY;
 const FRAUD = PolicyCategory.FRAUD;
 
-/**
- * 伺服器隨通報給的去處（triage_targets）：每個平台判定類別一筆；食安已有進行中的案件（高、3 筆通報、etag c-9），其餘會開新案件。
- * `except` 是移動時不含的目前類別。
- */
 function serverTargets(except?: PolicyCategory) {
 	return STORE_ASSESSABLE_CATEGORIES.filter((c) => c !== except).map((c) =>
 		c === FOOD
@@ -151,7 +141,6 @@ function triageProps(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-/** 分案與移動不再讀案件清單：去處隨通報來，對話框一開啟就能用，沒有載入與讀取失敗的狀態。 */
 const caseListReads: unknown[] = [];
 const noReads = transportWith({
 	listCases: ((req: unknown) => {

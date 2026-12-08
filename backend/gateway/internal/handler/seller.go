@@ -11,7 +11,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// GetSellerProducts 取得指定商家的商品列表（公開 API，僅 ACTIVE）
 // @Summary      取得商家的商品列表
 // @Description  根據商家帳號 ID 取得該商家上架中的商品列表，支援分類篩選、關鍵字搜尋與分頁
 // @Tags         商家 (Seller)

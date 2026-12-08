@@ -11,8 +11,6 @@ import (
 	"uuid"
 )
 
-// seller schema 的每一張表都要有種子的處理方式：只因使用而存在的店家子列由 clearChildrenSQL 清除，其餘（店家本身、公告列、不屬於店家的名單）
-// 保留。新增的表沒有分類就失敗，讓維護者決定；漏掉會讓重跑 dev-seed 留下舊的 KYC、停權等，種子店家不再回到 fixture。
 func TestEverySellerTableHasASeedDecision(t *testing.T) {
 	kept := []string{"stores", "store_closures", "store_exposures", "prospects", "prospect_contacts", "prospect_distinct_pairs", "prospect_categories"}
 	schema, err := os.ReadFile("../../db/schema.sql")
@@ -52,7 +50,6 @@ func TestEverySellerTableHasASeedDecision(t *testing.T) {
 	}
 }
 
-// 「生效中的措施」不在 devseed 寫第二份：種子檢查問 stint.EffectiveMany（EffectiveMeasures 那一支查詢），自己的 SQL 不讀 measures。
 func TestDevSeedHasNoMeasureSQLOfItsOwn(t *testing.T) {
 	src, err := os.ReadFile("devseed.go")
 	if err != nil {

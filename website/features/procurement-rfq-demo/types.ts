@@ -1,28 +1,7 @@
-/**
- * 買家出價 → 賣家接受 → 買家確認 的可操作 demo。
- *
- * 買家那半吃真資料——真 request slots、真候選名單，出價區間也真的送去伺服器試算；
- * 賣家那半仍是 local state，但它顯示的是買家這次真的定稿的那張詢價單，
- * 所以整條流程是連貫的。
- *
- * ⛔ 硬界線：本 demo 不呼叫 `POST /quote-batches`。那支會建立
- * `procurement_quote_invites` 並經 outbox 發 `procurement.quote.invite.created`
- * 到 RabbitMQ，是真的會通知賣家的。demo 只呼叫價格試算（純計算、不寫入），
- * 不對任何賣家產生訊息。
- */
-
-/** 三個步驟就是這條線的全部：買家出價、賣家決定、買家確認。 */
 export type DemoStep = "buyer-offer" | "seller-inbox" | "buyer-confirm";
 
-/** 賣家對「買家已定稿條件」的處置。原型 seller-response 的三個選項。 */
 export type SellerDecision = "pending" | "accepted" | "disputed" | "declined";
 
-/**
- * 買家這次的需求事實，全部來自 `GET /requests/{id}/snapshot` 的 slots。
- *
- * 值一律原樣搬運，demo 不補值也不推測——缺的就顯示為未填，讓 demo 誠實反映
- * 真實資料狀態。
- */
 export interface DemoRequirement {
 	requestId: string;
 	revisionId: string;
@@ -32,14 +11,10 @@ export interface DemoRequirement {
 	packaging: string | null;
 	deliveryCity: string | null;
 	deliveryDate: string | null;
-	/** 買家在釐清輪填的「單價預算」。這就是原型 rfq-compose 說的「理想價」。 */
+
 	budgetPerUnit: number | null;
 }
 
-/**
- * 收件對象。取自最新一輪 CANDIDATE_SEARCH 的候選，只留買家已勾選的那些
- * ——沒勾選的不是收件人，放進來會讓「要發給誰」這件事失真。
- */
 export interface DemoCandidate {
 	candidateId: string;
 	displayName: string;
@@ -47,12 +22,6 @@ export interface DemoCandidate {
 	unverifiableFactCount: number;
 }
 
-/**
- * 詢價總額區間，伺服器依「本次單價範圍 × 需求數量」算出。
- *
- * 刻意不由前端自己乘：單價的基準是 basisQuantity/basisUnit，GRAM 品項前端
- * 自己乘會錯 1000 倍（gateway swagger 明寫這條）。數量沒填時後端回 null。
- */
 export interface DemoQuoteTotalRange {
 	lower: number;
 	upper: number;
@@ -60,31 +29,28 @@ export interface DemoQuoteTotalRange {
 	quantityUnit: string;
 }
 
-/** 買家定稿的出價。理想價與可接受區間都會原樣交給賣家。 */
 export interface DemoBuyerOffer {
 	idealUnitPrice: number;
 	minUnitPrice: number;
 	maxUnitPrice: number;
-	/** 這次出價依據的需求版本。 */
+
 	revisionId: string;
 	confirmedAt: string;
 }
 
-/** 賣家的回覆。異議時可帶一個調整後的單價，婉拒時只有理由。 */
 export interface DemoSellerResponse {
 	decision: SellerDecision;
-	/** 只有 disputed 才有值：賣家提出的替代單價。 */
+
 	counterUnitPrice: number | null;
 	note: string;
 	respondedAt: string | null;
 }
 
-/** demo 一次載入所需的全部真資料。 */
 export interface DemoContext {
 	requirement: DemoRequirement;
-	/** 買家已勾選的收件對象；沒有候選搜尋紀錄時為空陣列。 */
+
 	candidates: DemoCandidate[];
-	/** 找不到 CANDIDATE_SEARCH run 時的原因，用來誠實說明為何名單是空的。 */
+
 	candidatesUnavailableReason: string | null;
 	quoteTotalRange: DemoQuoteTotalRange | null;
 }

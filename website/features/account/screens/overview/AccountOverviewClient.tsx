@@ -20,31 +20,6 @@ import { imageUri } from "@/lib/media/image";
 import type { Order } from "@/lib/orders/types";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
-/**
- * Account home — buyer personalized overview.
- *
- * Three big blocks:
- *   1. Stat strip — consumption snapshot (orders / spend / AOV / coupons /
- *      member cards / favorites / following). Each card links to the relevant
- *      detail surface.
- *   2. Two-column panel:
- *      - 訂單待辦: accurate per-status counts from `useOrderStatusCounts`
- *        (one /app/orders call per bucket, page-size 1 → cheap totals).
- *      - 消費洞察: period-switched aggregates derived locally from the
- *        loaded order page — top sellers, top categories, last purchase,
- *        and an honest "this page" subtotal disclaimer.
- *   3. 收藏與回購: horizontal scroll of favorite products with quick links
- *      back to the PDP for one-tap re-buy.
- *
- * Notes:
- *   - All aggregates run client-side off existing list hooks; no new
- *     backend endpoints required. Trade-off is the totals are capped at
- *     the order list page (20 by default) — good enough for "recent
- *     activity" overview without a dedicated /dashboard aggregator.
- *   - Period switcher operates on the same loaded page, filtered by
- *     `createdAt`. Switching periods doesn't refetch.
- */
-
 const PERIOD_OPTIONS = [
 	{ key: "30d", label: "近 30 天", days: 30 },
 	{ key: "90d", label: "近 90 天", days: 90 },
@@ -144,14 +119,10 @@ interface RankedEntry {
 	name: string;
 	count: number;
 	spend: number;
-	/** Max `createdAt` (ms) of contributing orders — drives "上次 X 月 X 日". */
+
 	lastOrderMs: number;
 }
 
-/**
- * Rank sellers/items by frequency over an order list. Returns descending
- * order; ties broken by total spend. Used for "Top 3 常買賣家 / 常買商品".
- */
 function rankSellers(orders: Order[]): RankedEntry[] {
 	const map = new Map<string, RankedEntry>();
 	for (const o of orders) {

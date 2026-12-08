@@ -19,16 +19,6 @@ import { usePathname } from "@/lib/intl/navigation";
 import { isAccountMessageThreadPath } from "@/lib/navigation/message-thread";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-/**
- * Persistent shell for `/account/messages` and `/account/messages/[targetId]`.
- *
- * Owning the sidebar at the layout level (rather than inside each
- * page-level client component) keeps the conversation list mounted
- * across navigation between the list view and individual threads —
- * the previous structure re-mounted everything on every click, which
- * read as a "flash" because the avatar/name/list each transitioned
- * through their loading state again.
- */
 const THREAD_HREF_BASE = "/account/messages";
 
 export default function MessagesLayout({

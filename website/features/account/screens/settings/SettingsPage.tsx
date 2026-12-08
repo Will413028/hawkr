@@ -10,12 +10,6 @@ import { DISPLAY_ROW } from "./settings-row";
 
 export const metadata = { title: "設定" };
 
-/**
- * 顯示 rows（`DISPLAY_ROW`）carry a control instead of a link. This page stays a Server Component; the two
- * controls, the sign-in methods and the delete-account section are the only client islands on it.
- */
-
-/** `extra` is an optional client island rendered inside the section's card, after its item list. */
 export const SECTIONS: readonly {
 	group: string;
 	items: readonly { label: string; href: string; desc: string }[];

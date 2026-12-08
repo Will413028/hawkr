@@ -18,54 +18,45 @@ const dashboardBudget = time.Second
 
 const dashboardDays = 7
 
-// SalesWindow 是訂單統計的時間窗 [Start, End)，以付款時間比對。
 type SalesWindow struct {
 	Start, End time.Time
 }
 
-// SalesStats 是一個時間窗內的成立訂單統計：已付款、未取消、未全額退款的訂單（口徑由訂單的擁有者定義）。
 type SalesStats struct {
-	Orders    int64 // 成立訂單數
-	Customers int64 // 成立訂單的不重複買家數
-	Revenue   int64 // 營收（新台幣元）：實付金額扣掉已完成的退款金額
+	Orders    int64
+	Customers int64
+	Revenue   int64
 }
 
-// OrderStatusCounts 是店家訂單狀態的目前快照（賣家工作台四桶）。
 type OrderStatusCounts struct {
 	PendingShipment int64
 	InProgress      int64
-	Closed          int64 // 已結束，含已取消與全額退款，不是成交數
+	Closed          int64
 	Aftersales      int64
 }
 
-// DashboardOrders 是儀表板的訂單來源（訂單還在舊服務，由組裝點接上）：失敗回錯誤，不推定為沒有訂單。SalesStats 依 windows
-// 的順序逐窗回傳，窗內沒有訂單時各值是 0。
 type DashboardOrders interface {
 	SalesStats(ctx context.Context, storeID int64, windows []SalesWindow) ([]SalesStats, error)
 	StatusCounts(ctx context.Context, storeID int64) (OrderStatusCounts, error)
 }
 
-// ProductViews 是儀表板的商品瀏覽數來源（seller 模組）：[start, end) 是左閉右開的期間，兩端必須是台北的 00:00。
 type ProductViews interface {
 	ProductViewsBetween(ctx context.Context, storeID int64, start, end time.Time) (int64, error)
 }
 
-// FollowerStats 是儀表板的粉絲來源（buyer 模組擁有追蹤）：一次回傳粉絲總數與每個期間 [Start, End) 內新增的追蹤數，
-// 總數與各期間來自同一個 snapshot。
 type FollowerStats interface {
 	SubscriberStats(ctx context.Context, storeID int64, windows []buyer.TimeWindow) (buyer.SubscriberStats, error)
 }
 
-// Dashboard 是 GetMyDashboard 的來源與時鐘；組裝點（httpapi.NewHandler）必須提供三個來源。
 type Dashboard struct {
 	Orders    DashboardOrders
 	Views     ProductViews
 	Followers FollowerStats
-	// Now 是目前時間；nil 時用 time.Now。
+
 	Now func() time.Time
-	// Budget 是讀每個來源的時間上限；零值時用 dashboardBudget。
+
 	Budget time.Duration
-	// Log 記錄讀不到的區塊；nil 時不記錄。
+
 	Log *slog.Logger
 }
 
@@ -105,8 +96,6 @@ func dashboardPeriods(now time.Time) (current, previous dashboardPeriod) {
 	return current, previous
 }
 
-// GetMyDashboard 平行讀四個區塊（銷售、粉絲、商品瀏覽數、訂單狀態），各自有 dashboardBudget：任何一個失敗、逾時或數值放不進
-// 契約的 int32，只讓它的區塊不設（記 warn），不會變成 0，也不讓方法失敗。四個 goroutine 各寫自己的欄位。
 func (h *App) GetMyDashboard(ctx context.Context, _ *connect.Request[pb.GetMyDashboardRequest]) (*connect.Response[pb.GetMyDashboardResponse], error) {
 	current, err := storeFrom(ctx)
 	if err != nil {

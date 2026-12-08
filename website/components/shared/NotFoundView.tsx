@@ -7,16 +7,6 @@ import StatusPageLayout, {
 	STATUS_PAGE_PRIMARY_ACTION_CLASS,
 } from "@/components/shared/StatusPageLayout";
 
-/**
- * Body of the app-wide 404, split out of app/[locale]/not-found.tsx so that route file
- * can be a server component and therefore export `metadata` — a 404 that
- * inherits the root title claims to be the home page in the tab, the history
- * entry and the share card.
- *
- * Shares `StatusPageLayout` with ErrorState so dead links and crashed segments
- * read as the same family, but without the retry button — there is nothing to
- * retry on a missing page, so both actions route the buyer onward.
- */
 export default function NotFoundView() {
 	return (
 		<StatusPageLayout

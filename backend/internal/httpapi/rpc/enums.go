@@ -14,8 +14,6 @@ type protoEnum interface {
 	protoreflect.Enum
 }
 
-// EnumFromProto 把請求裡的列舉轉成模組的值。UNSPECIFIED 轉成空字串，不認得的數字轉成它的十進位字串，
-// 兩者都由模組回報不認得的值。
 func EnumFromProto[T ~string, E protoEnum](e E) T {
 	d := e.Descriptor()
 	v := d.Values().ByNumber(e.Number())
@@ -28,8 +26,6 @@ func EnumFromProto[T ~string, E protoEnum](e E) T {
 	return T(strings.TrimPrefix(string(v.Name()), enumPrefix(d)))
 }
 
-// EnumToProto 把模組的值轉成契約的列舉。契約沒有的值轉成 UNSPECIFIED；每個模組值域的 EnumMismatches
-// 測試擋下這種情況。
 func EnumToProto[E protoEnum, T ~string](t T) E {
 	var zero E
 	d := zero.Descriptor()
@@ -40,8 +36,6 @@ func EnumToProto[E protoEnum, T ~string](t T) E {
 	return E(v.Number())
 }
 
-// EnumMismatches 列出模組的值域 values 與契約的列舉 E 對不上的地方，給測試用：每個模組的值都要轉得成
-// proto 的值再轉回來，每個 proto 的值（UNSPECIFIED 除外）也都要是模組的值。
 func EnumMismatches[E protoEnum, T ~string](values []T) []string {
 	var zero E
 	d := zero.Descriptor()

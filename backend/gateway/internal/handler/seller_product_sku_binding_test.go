@@ -13,10 +13,6 @@ import (
 	"google.golang.org/grpc"
 )
 
-// CreateSkuInput 上的 binding:"required" 只有在父欄位帶 `dive` 時才會生效。
-// 沒有 dive 的話那些標籤完全是裝飾——dev 實測（2026-08-05）省略 stockQty、送空
-// skuName 都得到 200 created，真正的把關只在 Java 端，而讀 Gateway 這段程式碼的人
-// 會以為這裡擋得住。本測試把「標籤真的有作用」釘住。
 func TestCreateSellerProduct_NestedSkuValidationIsEnforced(t *testing.T) {
 	const validSku = `{"skuName":"s1","unit":"3301","price":"100","stockQty":"5",` +
 		`"weight":"1","lengthCm":"10","widthCm":"10","heightCm":"10"}`
@@ -67,8 +63,6 @@ func TestCreateSellerProduct_NestedSkuValidationIsEnforced(t *testing.T) {
 	}
 }
 
-// 更新走 PATCH 語意，必填集合與建立不同（dev 實測：只帶 id + 材積可成功更新），
-// 因此 UpdateSkuInput 不得沿用 CreateSkuInput 的必填標籤。
 func TestUpdateSellerProduct_SkuPatchSemantics(t *testing.T) {
 	cases := []struct {
 		name       string

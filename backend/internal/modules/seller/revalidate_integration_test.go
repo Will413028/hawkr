@@ -26,8 +26,6 @@ func (f *fixture) revalidations(s Store) int {
 	return n
 }
 
-// 收款帳戶的轉帳能力是開通閘門的輸入：同步 job 在結果寫入的 transaction 內重新公告並排入快取失效；能力沒有變的同步不排。
-// mutation：Sync 拿掉 stint.InvalidateByID → 啟用與停用都沒有排入快取失效，失敗。
 func TestPaymentAccountCapabilityChangesInvalidateTheStorePage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -49,7 +47,6 @@ func TestPaymentAccountCapabilityChangesInvalidateTheStorePage(t *testing.T) {
 	}
 }
 
-// KYC 申請的狀態是曝光的輸入：送出、取消、核准、退回各排入一次。
 func TestKYCStatusChangesInvalidateTheStorePage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -77,7 +74,6 @@ func TestKYCStatusChangesInvalidateTheStorePage(t *testing.T) {
 	}
 }
 
-// 兩段清理都改變店家頁與卡片（退場清掉說明與圖片，個資清理清掉店名）：各自在自己的 transaction 內排入快取失效。
 func TestPurgeInvalidatesTheStorePage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

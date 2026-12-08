@@ -8,11 +8,6 @@ import { RETURN_PATH_HEADER } from "./return-path";
 import type { Identity } from "./storage";
 import { decideZone } from "./zone";
 
-/**
- * 受保護區 layout 的伺服器端判定（`decideZone`）：導向用 `redirect()`，通過回 `"allow"`，
- * 單體暫時答不出來回 `unavailable`。通過時帶這個請求由伺服器確認過的身分（`ZoneIdentityProvider` 的來源）。
- * 讀 cookie 與 header，所以只能在 `<Suspense>` 內呼叫。
- */
 export async function requireZone(
 	required: RequiredAccess,
 ): Promise<{ kind: "allow"; identity: Identity } | { kind: "unavailable" }> {

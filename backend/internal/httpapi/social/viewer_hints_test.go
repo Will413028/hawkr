@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-// 店主的 viewer_can_comment 與 viewer_can_reply 要與寫入的前置檢查（貼文公開可讀）一致：草稿與下架的貼文寫入會 NotFound，提示不能是 true。
 func TestOwnerPostViewerCanCommentRequiresReadablePost(t *testing.T) {
 	for _, c := range []struct {
 		name       string
@@ -59,7 +58,6 @@ func TestOwnerCommentViewerCanReplyRequiresReadablePost(t *testing.T) {
 	}
 }
 
-// 討論區的提示與新增討論區留言的前置檢查同源：店家不可曝光（或觀看者被封鎖）時寫入 NotFound，店主與買家的提示都要是 false。
 func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	e := social.ForumEntry{ID: uuid.New(), StoreID: 5, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}, Body: "x", CreatedAt: now, UpdatedAt: now}

@@ -25,20 +25,6 @@ import { armProgrammaticRouteMotion } from "@/lib/navigation/programmatic-route-
 import { queryKeys } from "@/lib/query/keys";
 import type { MyStore } from "@/lib/seller/store";
 
-/**
- * 全站統一的頁面連結，轉出 view-transitions fork 的 Link（fork 原因見
- * components/shared/view-transitions.tsx 檔頭）。
- *
- * 點擊導航時以瀏覽器原生 View Transitions API 過渡：舊頁/新頁由合成器
- * 截圖 crossfade，取代 PageTransition 早前的 wrapper transform 進場動畫
- * （transform 會劫持 fixed 定位、把整頁提升成合成層）。轉場「型態」由
- * PageTransition 在點擊當下蓋到 <html data-vt>（fade/rise/slide/zoom/none），
- * 對應 CSS 在 styles/components/page-transition.css；Tab 切換、persistent
- * shell、商品快速檢視等瞬切場景蓋 data-vt="none" 跳過動畫。
- *
- * 不支援 View Transitions 的瀏覽器自動降級為無動畫直接切頁。之後若遷移
- * 到 Next 原生 viewTransition，只需改這一個檔案。
- */
 type LinkProps = React.ComponentProps<typeof ViewTransitionLink>;
 
 function isPlainPrimaryClick(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -115,10 +101,6 @@ const SELLER_WALLET_ORDER_PARAMS = {
 	pageSize: 20,
 } as const;
 
-/**
- * 錢包預取的判斷在動態載入的模組裡：Link 在每一頁的 bundle 裡，不能為了一個判斷把 seller 生成碼拉進來。
- * 還沒載入（第一次）時，目的地一律視為需要預取，預取會先載入它。
- */
 let walletTransactionRule:
 	| typeof import("@/lib/seller/wallet-transactions").walletShowsTransactions
 	| undefined;
@@ -129,17 +111,9 @@ let platformApprovedRule:
 let latestNavigationIntent = 0;
 
 const COMMIT_POLL_INTERVAL_MS = 120;
-/** Under navigation-watchdog's 10s hard-reload so its recovery, not a stuck
- * rail, owns the truly-hung case. */
+
 const COMMIT_POLL_MAX_MS = 8_000;
 
-/**
- * Keep the delayed-atomic rail alive until the navigation actually commits
- * (App Router updates `location` at commit). Ending at data-settle would play
- * a completion sweep while the screen is still on the old page — for tab and
- * same-shell targets PageTransition intentionally never takes over, so that
- * premature sweep would be followed by pure silence for the whole RSC fetch.
- */
 function endNavPendingWhenCommitted(
 	end: (options?: { abort?: boolean }) => void,
 	sourceHref: string,
@@ -159,13 +133,6 @@ function endNavPendingWhenCommitted(
 	window.setTimeout(tick, COMMIT_POLL_INTERVAL_MS);
 }
 
-/**
- * Warms client-query destinations (seller wallet, notifications, seller
- * workspace) while a link is hovered/focused; if the user clicks before the
- * warm settles, keep the current committed page visible and navigate only
- * once the atomic ensure resolves. The home route is server-rendered and
- * needs no client-side warm-up — it streams its own content per request.
- */
 export default function Link(props: LinkProps) {
 	const { onNavigate: _onNavigate, ...forwardedProps } = props;
 	const queryClient = React.useContext(QueryClientContext);
@@ -184,7 +151,7 @@ export default function Link(props: LinkProps) {
 	);
 	const navigationPendingRef = React.useRef(false);
 	const observedIntentRef = React.useRef<string | null>(null);
-	// global rail reports that a navigation is happening, but not that THIS link
+
 	const [deferred, setDeferred] = React.useState(false);
 	const target = props.as ?? props.href;
 	const targetRole = protectedRoleForTarget(target);
@@ -437,7 +404,7 @@ export default function Link(props: LinkProps) {
 			event.preventDefault();
 			navigationPendingRef.current = true;
 			setDeferred(true);
-			// wait on the global progress rail. PageTransition's own signal
+
 			const endNavPending = beginNavPending();
 			void ensureDestination()
 				.catch(() => undefined)

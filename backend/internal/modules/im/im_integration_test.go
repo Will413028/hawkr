@@ -28,8 +28,6 @@ const (
 	b2 = int64(12)
 )
 
-// seq：兩個 goroutine 對同一個（還不存在的）對話並行送 50 則，seq 是 1..100 且不重複，對話只有一列；結束時寄件人各自那一方的游標等於
-// 他最後一則的 seq。
 func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -77,7 +75,6 @@ func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
 	}
 }
 
-// 已讀游標：買家寄 3 則後店家的未讀是 3、買家是 0；MarkRead 只前進、不超過 last_seq；CHECK 擋下超出範圍的游標。
 func TestUnreadEquationAndMarkRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -134,7 +131,6 @@ func TestUnreadEquationAndMarkRead(t *testing.T) {
 	}
 }
 
-// 讀取方法不改狀態（E12）：ListMessages、MessagesAfter、ListConversations、UnreadTotal 跑完後兩個游標都不變。
 func TestReadsDoNotMoveTheReadCursors(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -166,7 +162,6 @@ func TestReadsDoNotMoveTheReadCursors(t *testing.T) {
 	}
 }
 
-// ID9：插入 25 則，以 beforeSeq 翻三頁，不重複、不漏；翻頁中間有新訊息插入時頁面穩定。
 func TestListMessagesKeysetPagesAreStable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -211,7 +206,6 @@ func TestListMessagesKeysetPagesAreStable(t *testing.T) {
 	}
 }
 
-// ID6：A 的對話 ID 交給 B 讀或寫，回 NotFound；同一個數字同時是 buyer_id 與 store_id 時不會讀到另一個身分空間的對話。
 func TestConversationAuthorizationIsByIDAndSide(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -247,7 +241,6 @@ func TestConversationAuthorizationIsByIDAndSide(t *testing.T) {
 	}
 }
 
-// ID5：seller.Store 或 Orders 回錯誤時，送出回錯誤，訊息表沒有新列。
 func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -282,7 +275,6 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 	})
 }
 
-// ID1：隱藏最後一則之後，列表的預覽 Hidden=true 而且不帶文字；還原後恢復；抹除之後 Erased=true。
 func TestPreviewIsDerivedFromTheLastMessage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -363,7 +355,6 @@ func (f *fixture) erased(t *testing.T, kind string) (erased, kept int64) {
 		f.scalar(t, "SELECT count(*) FROM im.messages WHERE sender_kind = $1 AND erased_at IS NULL AND content IS NOT NULL", kind)
 }
 
-// ID3：同一個帳號有買家與店家兩個身分；BuyerDeleted 之後只有買家身分寄的訊息被抹除，店家身分寄的還在；StoreRetired 反之。
 func TestErasureIsPerIdentity(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -404,8 +395,6 @@ func TestErasureIsPerIdentity(t *testing.T) {
 	}
 }
 
-// 買家關閉、店家退場之後送出被擋：寄件人已停用是 FailedPrecondition，寄給已停用者是 RECEIVER_DELETED；兩者都不留列。
-// 讀取側也要對：relay 的 receiver_inactive 讀擁有者的 pub 函式。
 func TestPartiesCannotSendOrReceiveAfterClosedOrRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -460,7 +449,6 @@ func mustMessageID(t *testing.T, f *fixture, buyerID int64) uuid.UUID {
 	return id
 }
 
-// 刪帳申請中的買家仍可聊天（計畫「不能動」）：BeginDeletion 之後買家與店家雙向仍可送、訊息不被抹除、沒有抹除 job；CloseForDeletion 之後才擋、才有 job。
 func TestPendingDeletionBuyerCanStillSend(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -486,7 +474,6 @@ func TestPendingDeletionBuyerCanStillSend(t *testing.T) {
 	}
 }
 
-// Send 不得在寫入 transaction 內呼叫 legacy 的 Orders（列鎖不跨網路呼叫）：封鎖時 guard 會查進行中的訂單，替身記下呼叫時 ctx 是否帶 transaction。
 func TestSendCallsOrdersOutsideTheWriteTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -503,7 +490,6 @@ func TestSendCallsOrdersOutsideTheWriteTransaction(t *testing.T) {
 	}
 }
 
-// 刪帳的訂閱者排抹除 job（拿掉 Enqueue 時這個測試失敗）；不存任何複本。
 func TestSubscriberEnqueuesTheEraseJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -517,7 +503,6 @@ func TestSubscriberEnqueuesTheEraseJob(t *testing.T) {
 	}
 }
 
-// 抹除 job：分批、重跑結果相同；只抹該身分；保留列與 seq。
 func TestEraseJobBatchesAndIsRerunnable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -555,7 +540,6 @@ func TestEraseJobBatchesAndIsRerunnable(t *testing.T) {
 	}
 }
 
-// 保底掃描：job 被丟棄後，已關閉或已退場又有未抹除訊息的身分被補排（來源是擁有者的 pub 函式）；抹完之後不再補排。
 func TestSweepRequeuesDroppedEraseJobs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -576,7 +560,6 @@ func TestSweepRequeuesDroppedEraseJobs(t *testing.T) {
 	}
 }
 
-// 保底掃描分頁走完全部：超過一頁（100）時最後面的身分也會被補排，前面的身分一直失敗不會讓它餓死。
 func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -616,7 +599,6 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	}
 }
 
-// 圖片訊息送出時在同一個 transaction 內 Confirm；抹除圖片訊息時把圖標為刪除。
 func TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -641,7 +623,6 @@ func TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted(t *testing.T) {
 	}
 }
 
-// 回滾：送出的 transaction 在 Confirm 之後失敗，沒有訊息、圖片仍是暫存，同一個 token 重送成功。
 func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -670,7 +651,6 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 	}
 }
 
-// 別人的 token 不能確認：回錯誤，沒有訊息，資產維持暫存。
 func TestImageSendRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -724,8 +704,6 @@ func (f *fixture) waitLockWaiter(t *testing.T, done <-chan error) {
 	}
 }
 
-// 刪帳競態：Send 的 transaction 持買家列的 FOR KEY SHARE 時，買家關閉（FOR UPDATE）要等；Send 先提交，之後的送出被擋。
-// 拿掉 Send 的 LockNotClosed 時關閉不會等，這個測試失敗。
 func TestSendWaitsForClosingAndIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -755,7 +733,6 @@ func TestSendWaitsForClosingAndIsRejected(t *testing.T) {
 	}
 }
 
-// 店家退場的批次對被守門鎖住的店 FOR UPDATE SKIP LOCKED：Send 持守門鎖時跳過它、不等；Send 提交之後下一輪才選得到。
 func TestRetireSkipsAStoreHeldByASend(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -785,8 +762,6 @@ func TestRetireSkipsAStoreHeldByASend(t *testing.T) {
 	}
 }
 
-// Restore 帶來源參照：沒有未還原的隱藏與隱藏是別案造成的是兩種不同的 FailedPrecondition，後者不動隱藏。
-// 殺死的變異：Restore 忽略 SourceRef；兩種情況回同一句。
 func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -818,7 +793,6 @@ func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	}
 }
 
-// 檢舉證據的前後文：已隱藏的訊息（文字或圖片）是墓碑，只帶旗標，不帶 Text 與 AssetID；未隱藏的照常帶內容。
 func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -867,7 +841,6 @@ func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	}
 }
 
-// 店家依買家取對話：只回自己店與該買家的對話；別家店的買家、買家方、不存在的買家都是同一個 not_found；預覽與未讀同 ListConversations。
 func TestStoreConversationByBuyerIsScopedToTheCallersStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

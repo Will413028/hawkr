@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 
-/** Same token shape as extractPostTags (#letters/digits/underscore, CJK-safe). */
 const HASHTAG_TOKEN_RE = /#[\p{L}\p{N}_]+/gu;
 
-/** Preserve the source text and glyph metrics while tinting post hashtags. */
 export function highlightHashtags(text: string): ReactNode {
 	const nodes: ReactNode[] = [];
 	let cursor = 0;

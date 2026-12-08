@@ -17,18 +17,12 @@ import {
 } from "../measure-actions";
 
 interface UpdateMeasureDialogProps {
-	/** 要修改的措施；版本衝突時呼叫端重讀，這裡的輸入照舊、之後的送出帶新的 etag。 */
 	measure: Measure;
 	onClose: () => void;
-	/** 送出修改；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
-	/** form 是目前的輸入，baseline 是管理員開始編輯時（或上次重讀時沒動過的欄位）的值：只有與 baseline 不同的欄位才是管理員改的。 */
+
 	onConfirm: (form: UpdateForm, baseline: UpdateForm) => Promise<void>;
 }
 
-/**
- * 修改措施：給賣家的理由與結束時間。理由只在 can_update_statement 時可以編輯；結束時間的上下限依 can_extend／can_shorten；
- * 不能改的欄位旁邊顯示伺服器給的原因。沒有改任何欄位時送出鍵停用。
- */
 export default function UpdateMeasureDialog({
 	measure,
 	onClose,

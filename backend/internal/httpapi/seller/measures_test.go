@@ -39,7 +39,6 @@ func measureFixture() model.Measure {
 	}
 }
 
-// 賣家只看到給賣家的理由、依據的認定與期間；內部註記、複審期限與管理員的識別不對外，etag 由賣家看得到的版本產生。
 func TestMeasureResponseOmitsInternalFields(t *testing.T) {
 	m := measureFixture()
 	out := toMeasure(uitext.ZhTW, m)
@@ -59,7 +58,6 @@ func TestMeasureResponseOmitsInternalFields(t *testing.T) {
 	}
 }
 
-// can_appeal 取自模組的共用判斷（與 SubmitAppeal 的前置檢查同一個規則），不由 state 與 appeal 在傳輸層推導。
 func TestMeasureCanAppealIsTheModulesSharedRule(t *testing.T) {
 	base := measureFixture()
 	base.Requests = nil
@@ -78,7 +76,6 @@ func TestMeasureCanAppealIsTheModulesSharedRule(t *testing.T) {
 	}
 }
 
-// 期間：警告沒有；停權帶開始與結束，沒有固定期間時不設結束。
 func TestMeasureResponseCarriesThePeriod(t *testing.T) {
 	m := measureFixture()
 	period := toMeasure(uitext.ZhTW, m).GetPeriod()
@@ -106,7 +103,6 @@ func TestSellerMeasureOutputsCascadeRoots(t *testing.T) {
 	}
 }
 
-// 措施與申覆以登入的帳號為範圍：模組收到的是呼叫者的帳號 ID（不是店家的）；page token 只對同一個帳號與同一組篩選有效。
 func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := measureFixture()
 	m := &kycModule{measure: v, listOut: model.MeasurePage{Items: []model.Measure{v}, Next: &model.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
@@ -142,8 +138,6 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	}
 }
 
-// 解除請求：請求照轉給模組（帳號是登入的呼叫者）、etag 必填；回應帶解除請求紀錄（新到舊，不帶佐證與裁定的管理員）、可否請求解除、冷卻的結束時間與
-// 下一次被駁回會開始的冷卻長度（都由模組推導，不在傳輸層算）。
 func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	v := measureFixture()
 	read := v.CreatedAt.Add(time.Hour)
@@ -253,8 +247,6 @@ func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 
 func int64Ptr(v int64) *int64 { return &v }
 
-// 賣家看到的終止合作：事由、申覆期限與不能申覆的原因由伺服器給；期間的開始時間是 starts_at（預告終止在未來）。期限那一刻起 can_appeal 是 false、
-// 原因含 APPEAL_WINDOW_ENDED；來源措施 id 不輸出（那是另一個帳號的措施）。
 func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	m := terminationFixture(model.GroundNotice, model.BasisContract)
 	source := uuid.NewV7()
@@ -301,7 +293,6 @@ func containsAdminID(text string) bool {
 	return false
 }
 
-// 內容下架的對象給賣家看（賣家據此知道申覆的是哪些內容），其他種類沒有。
 func TestMeasureResponseCarriesTheTakedownContents(t *testing.T) {
 	m := measureFixture()
 	post, comment := uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a1"), uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a2")

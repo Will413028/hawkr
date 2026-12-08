@@ -18,7 +18,6 @@ import {
 	replyIsOffSystem,
 } from "./inquiryDisplay";
 
-/** 狀態標籤與逾期標記。 */
 export function InquiryChips({ inquiry }: { inquiry: SellerInquiry }) {
 	const t = useTranslations("seller.inquiries");
 	const ut = useUiText();
@@ -40,7 +39,6 @@ export function InquiryChips({ inquiry }: { inquiry: SellerInquiry }) {
 	);
 }
 
-/** 種類、發出時間與期限的說明行。 */
 export function InquiryMeta({ inquiry }: { inquiry: SellerInquiry }) {
 	const t = useTranslations("seller.inquiries");
 	const ut = useUiText();
@@ -67,7 +65,6 @@ export function InquiryMeta({ inquiry }: { inquiry: SellerInquiry }) {
 	);
 }
 
-/** 已回覆的內容：回覆內文、管道、時間與附件數（附件是機敏檔，只顯示數量）。 */
 export function InquiryReplyView({ inquiry }: { inquiry: SellerInquiry }) {
 	const t = useTranslations("seller.inquiries");
 	const ut = useUiText();
@@ -108,7 +105,6 @@ export function InquiryReplyView({ inquiry }: { inquiry: SellerInquiry }) {
 	);
 }
 
-/** 撤回後唯讀的說明。 */
 export function InquiryWithdrawnNote({ inquiry }: { inquiry: SellerInquiry }) {
 	const t = useTranslations("seller.inquiries");
 	if (inquiryBody(inquiry) !== "withdrawn") return null;

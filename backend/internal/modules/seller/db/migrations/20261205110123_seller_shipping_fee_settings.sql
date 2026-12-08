@@ -1,4 +1,3 @@
--- Create "shipping_fee_settings" table
 CREATE TABLE "seller"."shipping_fee_settings" (
   "store_id" bigint NOT NULL,
   "flat_fee" bigint NOT NULL,

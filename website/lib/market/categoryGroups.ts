@@ -1,21 +1,7 @@
-/**
- * Top-level category groups, derived from `/public/categories/tree`.
- *
- * A product list row (`handler.ProductItem`) carries only the leaf it was filed
- * under — `categoryId` is the lv2 id on today's list wire, and detail rows may
- * carry an lv3 — with no lv1 ancestor. The home shelves are themed by lv1
- * ("海鮮", "水果" …), so deciding whether a product belongs on a shelf needs
- * the ancestor the wire omits. This index is every lv1 node with the ids of all
- * its descendants: a few KB shipped inside the home bootstrap, instead of the
- * ~200KB tree the market filters fetch on demand.
- *
- * Pure and client-safe: the server page and the browser refresh both run it
- * through `buildHomeSnapshot`.
- */
 export interface CategoryGroup {
 	id: string;
 	name: string;
-	/** Ids of every descendant node at any depth, excluding `id` itself. */
+
 	descendantIds: string[];
 }
 
@@ -58,11 +44,6 @@ function collectDescendantIds(
 	}
 }
 
-/**
- * The public tree endpoint answers with the root array directly; the market
- * filter code also passes `{ list: [...] }` envelopes around. Accept both, and
- * treat anything else as "no tree" rather than guessing.
- */
 function rootsOf(tree: unknown): unknown[] {
 	if (Array.isArray(tree)) return tree;
 	const list = (tree as { list?: unknown } | null)?.list;
@@ -84,12 +65,10 @@ export function categoryGroupsFromTree(tree: unknown): CategoryGroup[] {
 	return groups;
 }
 
-/** Every id that counts as "inside" a group: the group's own plus its subtree. */
 export function categoryGroupMemberIds(group: CategoryGroup): Set<string> {
 	return new Set([group.id, ...group.descendantIds]);
 }
 
-/** The group a product's leaf `categoryId` rolls up to, if any. */
 export function findCategoryGroupByName(
 	groups: readonly CategoryGroup[],
 	name: string,
@@ -98,9 +77,6 @@ export function findCategoryGroupByName(
 	return groups.find((group) => group.name === wanted);
 }
 
-/** Leaf category id/name as strings, or nothing at all when the wire carries
- *  none — the keys are omitted (not `undefined`) so snapshot equality checks
- *  keep treating "no category" and "field absent" as the same shape. */
 export function readCategory(product: {
 	categoryId?: string | number;
 	categoryLv2Id?: string | number;

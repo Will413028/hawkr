@@ -21,14 +21,13 @@ function formatDateTime(raw: string): string {
 
 interface Props {
 	aftersale: AfterSaleCase;
-	/** Wraps the whole card in a link (buyer list). */
+
 	href?: string;
-	/** Footer actions (seller mobile cards put CTAs here). */
+
 	footer?: React.ReactNode;
 	className?: string;
 }
 
-/** Shared after-sale case card — buyer history list + seller mobile cards. */
 export function AfterSaleCaseCard({
 	aftersale,
 	href,

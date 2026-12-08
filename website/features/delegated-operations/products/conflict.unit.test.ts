@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 import { draftFromDetail, keepMyEdits } from "./conflict";
 import type { DelegatedProductDetail } from "./repo";
 
-/**
- * 版本衝突（9266）的兩個出口在資料上的差別（契約 L5346）。
- *
- * 「複製我的內容」最容易寫錯的方向是把它做成「用我的整份狀態覆蓋」：那正是這條契約
- * 要防的事（覆寫賣家較新的修改），而且它的失敗是靜默的 —— 送出去請求完全合法、
- * `expectedVersion` 相符（因為是剛抓的）、回 `code: 0`。
- */
-
 function detail(over: Partial<DelegatedProductDetail> = {}) {
 	return {
 		productId: "9100",

@@ -47,10 +47,6 @@ func TestConfig_LoadDefaults(t *testing.T) {
 	}
 }
 
-// 未設 MEDIA_BASE_URL 時**啟動失敗**（backend#2283）：媒體域名不做新舊相容，dev 一律
-// test-media.example.com、prod 一律 media.example.com。舊行為是回退
-// 一個已退役的舊 OSS 網域，DNS 一撤就靜默吐死連結；回退任何一個
-// 域名都是猜，所以直接讓它起不來。
 func TestConfig_LoadMediaBaseURLRequired(t *testing.T) {
 	t.Setenv("MEDIA_BASE_URL", "")
 	if _, err := Load(); err == nil {

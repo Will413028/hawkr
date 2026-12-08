@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AppName 是 ADK 的 app 名稱，session 以 (AppName, 買家 ID, session ID) 為鍵。
 const AppName = "hawkr_ai"
 
 const temperature = float32(0.3)
@@ -70,17 +69,16 @@ func coordinatorInstruction(loc uitext.Locale) string {
 - 保持簡潔友善。` + replyRule(loc)
 }
 
-// Deps 是為一輪建構 agent 所需的依賴。
 type Deps struct {
 	Orders Orders
 	Model  model.LLM
-	// BuyerID 是這一輪的買家；tool 只服務這個買家。
+
 	BuyerID int64
-	// Now 回現在時間（必填）。
+
 	Now func() time.Time
-	// Locale 是請求的語系：買家訊息的語言判斷不了時，agent 用它回覆。
+
 	Locale uitext.Locale
-	// OnTool 在每次 tool 呼叫結束時被呼叫一次（成功、失敗、參數驗證失敗、panic 都算）；可能從多個 goroutine 同時呼叫。
+
 	OnTool func(ToolCall)
 }
 
@@ -128,7 +126,6 @@ func (d Deps) specialist(name, description, instruction string, tools ...*guarde
 	return a, nil
 }
 
-// OrdersSpecialist 是「訂單」入口直接使用的 agent。
 func (d Deps) OrdersSpecialist() (agent.Agent, error) {
 	list, err := d.myOrdersTool()
 	if err != nil {
@@ -141,7 +138,6 @@ func (d Deps) OrdersSpecialist() (agent.Agent, error) {
 	return d.specialist("buyer_order_specialist", "查詢買家訂單清單與單筆訂單詳情", orderSpecialistInstruction(d.Locale), list, detail)
 }
 
-// TrackingSpecialist 是「物流」入口直接使用的 agent。
 func (d Deps) TrackingSpecialist() (agent.Agent, error) {
 	track, err := d.trackingTool()
 	if err != nil {
@@ -150,8 +146,6 @@ func (d Deps) TrackingSpecialist() (agent.Agent, error) {
 	return d.specialist("buyer_tracking_specialist", "查詢買家包裹的物流狀態", trackingSpecialistInstruction(d.Locale), track)
 }
 
-// Coordinator 是一般問答使用的 agent：不掛 function tool，兩個 specialist 以 agenttool 包起來；
-// agenttool 會把 coordinator 的 session state（含 buyer_id）複製給 specialist。
 func (d Deps) Coordinator() (agent.Agent, error) {
 	orders, err := d.OrdersSpecialist()
 	if err != nil {

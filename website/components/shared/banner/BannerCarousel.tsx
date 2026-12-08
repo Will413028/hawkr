@@ -21,17 +21,8 @@ import {
 	FEATURE_CARD_WELL,
 } from "./featureCard";
 
-/** Horizontal travel (px) past which a pointer/touch swipe commits to the
- *  next / previous banner instead of snapping back. */
 const SWIPE_THRESHOLD = 48;
 
-/**
- * 上一張 / 下一張 chrome. Same frosted-glass surface as the navbar theme
- * toggle (`--page-theme-toggle-*`), so the two read as one control language
- * in both themes; 44×44 outright, overlaid on the vertical centre of the
- * slide so it never sits on the caption (bottom of the slide) or the dots
- * (outside the viewport). `compact` (the megamenu slot) has no room for it.
- */
 const ARROW_CHROME =
 	"absolute top-1/2 z-10 -translate-y-1/2 inline-flex size-11 shrink-0 items-center justify-center rounded-full p-0 cursor-pointer " +
 	"bg-[var(--page-theme-toggle-bg)] border border-[var(--page-theme-toggle-border)] text-[var(--page-theme-toggle-fg)] backdrop-blur-[6px] " +
@@ -40,36 +31,16 @@ const ARROW_CHROME =
 	"focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary-strong)] focus-visible:outline-offset-2";
 
 interface BannerCarouselProps {
-	/**
-	 * Banners prefetched by a server component. When omitted the carousel
-	 * lazy-fetches on mount — useful for client-only surfaces like the
-	 * megamenu where there's no server boundary handy.
-	 */
 	initialBanners?: Banner[];
-	/** Visual scale. `hero` for the homepage top, `compact` for embeds. */
+
 	size?: "hero" | "compact";
-	/** Auto-rotate interval. Set to 0 to disable auto-rotation. */
+
 	intervalMs?: number;
-	/** Heading text rendered above the slide area. Omit to hide. */
+
 	heading?: string;
 	className?: string;
 }
 
-/**
- * Buyer-facing rotating banner carousel. A valid empty source list renders
- * nothing; transport and backend failures remain Query errors so the shared
- * Query retry policy gets a chance to recover before the surface degrades.
- *
- * Used on:
- *   - Homepage hero zone (size="hero", SSR-prefetched banners)
- *   - Hawkr 市集 megamenu's right slot (size="compact", lazy-fetched)
- *
- * Auto-rotation holds while the cursor is over the carousel, while focus is
- * anywhere inside it, while the tab is hidden, and is switched off entirely
- * under `prefers-reduced-motion` (`useCarouselAutoplay`). Without the focus
- * and reduced-motion halves a keyboard user had no way to stop it at all
- * (WCAG 2.2.2).
- */
 export default function BannerCarousel({
 	initialBanners,
 	size = "hero",
@@ -77,7 +48,6 @@ export default function BannerCarousel({
 	heading,
 	className,
 }: BannerCarouselProps) {
-	// dataUpdatedAt=0, which under the global 30s staleTime would trigger a
 	const query = useQuery({
 		queryKey: queryKeys.banners.list(),
 		queryFn: () => fetchBanners(),
@@ -218,10 +188,8 @@ export default function BannerCarousel({
 					<span className="sr-only">
 						第 {active + 1} 張，共 {banners.length} 張
 					</span>
-					{/* All slides live in one flex track that slides left/right, so a
-					 *  swipe reads as a real card switch and every slide image is
-					 *  already in the DOM (no "loads after you swipe" gap).
-					 *  biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the dot tablist and each banner control remain accessible and keyboard-operable. */}
+
+					{/* biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the dot tablist and each banner control remain accessible and keyboard-operable. */}
 					<div
 						className="flex h-full w-full gap-[16px] select-none touch-pan-y [&_img]:pointer-events-none"
 						style={{

@@ -8,19 +8,6 @@ import { fetchSellerProducts } from "@/lib/api";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
-/**
- * Third-column context panel for buyer↔seller threads — the Airbnb
- * "Reservation" slot. A marketplace conversation is almost always
- * about a product or an order, so the panel keeps that commerce
- * context (shop card + a few products + storefront CTA) on screen
- * next to the thread instead of leaving the right edge a void.
- *
- * Only rendered on the buyer side (the peer is a seller with a public
- * profile) and only displayed at >=1440px via `.chat-context` CSS —
- * below that the thread keeps the full width. Renders nothing until
- * the seller profile resolves so the grid never shows an empty rail.
- */
-
 interface ProductLite {
 	id: string;
 	name: string;

@@ -34,8 +34,6 @@ func (f *fixture) reviewsOf(t *testing.T, b buyer.Profile) int64 {
 	return f.scalar(t, "SELECT count(*) FROM review.reviews WHERE buyer_id = $1", b.BuyerID)
 }
 
-// RD4：刪帳申請（BeginDeletion）提交的同一刻起，買家的評價不可讀、不計分（公開述詞 join buyer.pub_inactive_buyers()）；列還在，
-// 沒有訂閱者也沒有 job。
 func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -78,7 +76,6 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 	}
 }
 
-// 兩個事件都訂：先申請後關閉，或直接關閉，訂閱者都只排清除 job（River 以買家合併），不寫任何複本。
 func TestSubscribersEnqueueOnePurgeJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -106,7 +103,6 @@ func TestSubscribersEnqueueOnePurgeJob(t *testing.T) {
 	}
 }
 
-// RD4：purge job 刪列與圖片列、把附圖標為刪除並排快取失效；其他買家不動；重跑結果相同。
 func TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -162,7 +158,6 @@ func TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable(t *
 	}
 }
 
-// purge 分批：超過一批的評價全部刪完（一批 200）。
 func TestPurgeLoopsOverBatches(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -184,7 +179,6 @@ func TestPurgeLoopsOverBatches(t *testing.T) {
 	}
 }
 
-// 保底掃描：在 buyer.pub_inactive_buyers() 又還有評價列、而且沒有排隊中的清除 job 的買家補排一個；沒有評價列的買家與還在營運的買家都不排。
 func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithReviewsLeft(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -219,7 +213,6 @@ func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithReviewsLeft(t *testing.T) {
 	}
 }
 
-// 保底掃描分頁走完全部：超過一頁（100）時最後面的買家也會被補排，前面的買家一直失敗不會讓它餓死。
 func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -254,7 +247,6 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	}
 }
 
-// 刪除時每批在同 transaction 登記商品的評分待重算（跨批合併成每商品一列），worker 跑過才寫 catalog；做完之後重跑不再呼叫。
 func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -304,8 +296,6 @@ func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 	}
 }
 
-// F1：Submit 在 transaction 內第一句 buyer.LockActive，與買家轉移的列鎖互斥。BeginDeletion 的 transaction 未提交時 Submit 在買家列上等；
-// 提交後 Submit 要被擋下，不能留下刪帳者的評價（清除 job 找不到列就結束，之後不會再有人刪）。
 func TestSubmitIsRejectedAfterDeletionRequestAndWaitsForTheGuard(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -1,5 +1,3 @@
--- pub_content_takedown 加 measure_created_at（措施的建立時間）：social 的複本以它判定同一則貼文被多個措施下架時哪個最早。
--- 複合型別與函式 Atlas 社群版不處理，這支 migration 是手寫的（單體規則 6）；定義與 objects.sql 相同。
 DROP FUNCTION seller.pub_content_takedowns();
 DROP TYPE seller.pub_content_takedown;
 

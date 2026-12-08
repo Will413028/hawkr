@@ -27,8 +27,6 @@ func TestCarrierTypeToAmego(t *testing.T) {
 	}
 }
 
-// invoice_documents.carrier_type 存的是 AMEGO 原生詞彙，不是 enum 的 Value ——
-// 兩者對手機條碼是 "3J0002" vs "MOBILE_BARCODE"，混用不會編譯錯。
 func TestCarrierAmegoVocabularyIsNotEnumValue(t *testing.T) {
 	got, _ := CarrierTypeToAmego(codemeta.InvoiceCarrierTypeMobileBarcode)
 	if got == codemeta.InvoiceCarrierTypeMobileBarcode.Value {
@@ -39,7 +37,6 @@ func TestCarrierAmegoVocabularyIsNotEnumValue(t *testing.T) {
 	}
 }
 
-// 反向不是函式：TAX_ID 與 DONATION 的 AMEGO 詞彙都是空字串。
 func TestCarrierTypeFromAmego(t *testing.T) {
 	if got, ok := CarrierTypeFromAmego("3J0002"); !ok || got.Code != codemeta.InvoiceCarrierTypeMobileBarcode.Code {
 		t.Fatalf("= (%+v, %v)", got, ok)

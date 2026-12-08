@@ -317,7 +317,6 @@ test("csp-report endpoint still reports eval from an external source", async () 
 	]);
 });
 
-// webpack 打包進 @editorjs/image 的 global polyfill：new Function("return this")，
 test("csp-report endpoint ignores the bundled `return this` global probe", async () => {
 	captured.length = 0;
 	const res = await POST(

@@ -14,28 +14,22 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ErrNoCurrentBuyer means the account has no current buyer stint.
 var ErrNoCurrentBuyer = errors.New("buyerid: account has no current buyer")
 
 type BuyerGetter interface {
 	GetProfile(ctx context.Context, accountID int64) (*pb.BuyerInfo, error)
 }
 
-// GetterFunc adapts a plain func to BuyerGetter（測試 seam）。
 type GetterFunc func(ctx context.Context, accountID int64) (*pb.BuyerInfo, error)
 
-// GetProfile implements BuyerGetter.
 func (f GetterFunc) GetProfile(ctx context.Context, accountID int64) (*pb.BuyerInfo, error) {
 	return f(ctx, accountID)
 }
 
 type Resolver struct{ buyer BuyerGetter }
 
-// New 建立業務身分解析器。
 func New(buyer BuyerGetter) *Resolver { return &Resolver{buyer: buyer} }
 
-// CurrentBuyerID resolves accountID to the CURRENT buyer_id.
-// 回傳 ErrNoCurrentBuyer 表示無現任買家 stint。
 func (r *Resolver) CurrentBuyerID(ctx context.Context, accountID identity.AccountID) (identity.BuyerID, error) {
 	rawAccountID := int64(accountID)
 

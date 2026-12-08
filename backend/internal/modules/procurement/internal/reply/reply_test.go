@@ -62,7 +62,6 @@ func TestRenderParity(t *testing.T) {
 	}
 }
 
-// 每個 act 在每個語系都有段落，段落有種類與文字。
 func TestEveryActRendersInEveryLocale(t *testing.T) {
 	q := planner.BuildFor(slots.Packaging, slots.Set{})
 	for _, l := range []uitext.Locale{zh, en} {
@@ -165,7 +164,6 @@ func TestRecordedValueRendersBooleans(t *testing.T) {
 	}
 }
 
-// 問題卡的文字。
 func TestQuestionTextParity(t *testing.T) {
 	prompts := map[model.SlotKey]string{
 		slots.Item: "這次想採購什麼品項？", slots.DeliveryCity: "要送到哪個城市呢？", slots.Packaging: "包裝上有什麼需求嗎？",

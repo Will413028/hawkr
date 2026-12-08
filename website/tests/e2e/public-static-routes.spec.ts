@@ -51,12 +51,6 @@ const EXPECTED_PUBLIC_STATIC_ROUTES = [
 	"/user-policy",
 ] as const;
 
-/**
- * These pages are canonical App Router entries, but a direct guest visit cannot
- * render their guarded workflow without state created on the previous step.
- * Keep each intentional client redirect explicit so a new surprise redirect
- * cannot silently weaken the smoke test.
- */
 const EXPECTED_FINAL_PATHNAME: Partial<Record<string, string>> = {
 	"/payment/return": "/login",
 	"/seller/onboarding": "/login",

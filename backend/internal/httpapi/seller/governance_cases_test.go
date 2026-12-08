@@ -32,8 +32,6 @@ func outcomesOf(r *adminpb.Report) []pb.ReportOutcome {
 	return out
 }
 
-// 通報的 can_*、available_outcomes 與 can_cite_as_source 取自模組的 Availability（不輸出原因）：待分案的可以分案、不能移動、不能設為已採取措施；
-// 案件裡有導出措施的可以設為已採取措施；被否定的結果與已關閉的店家不能當認定的來源。
 func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
 	awaiting := foodSafetyReport()
 	got := toReport(awaiting)
@@ -69,7 +67,6 @@ func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
 	}
 }
 
-// 案件的 can_*、decision_options 取自模組的 Availability；decision_options 帶結案時會帶入沒有結果的通報的結果（client 不自己對應）。
 func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 	for name, c := range map[string]struct {
 		facts   model.CaseFacts
@@ -114,7 +111,6 @@ func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 	}
 }
 
-// 回應從不帶原因：沒有任何欄位說「為什麼不能」（K4′：按鈕依 can_* 隱藏，不顯示原因）。
 func TestAvailabilityIsNeverSerializedAsReasons(t *testing.T) {
 	raw := protojson.Format(toCase(caseFixture(model.CaseFacts{}))) + protojson.Format(toReport(foodSafetyReport()))
 	var reasons []string
@@ -131,7 +127,6 @@ func TestAvailabilityIsNeverSerializedAsReasons(t *testing.T) {
 	}
 }
 
-// 改狀態的指令一律要帶 etag（決定依據通報或案件的內容，補充會在狀態不變時改變內容）；沒帶的請求不呼叫模組。
 func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
 	m := &governanceModule{report: foodSafetyReport(), cases: caseFixture(model.CaseFacts{})}
 	h := NewTestGovernance(t, m)
@@ -168,7 +163,6 @@ func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
 	}
 }
 
-// 分案與移動：去處（加入進行中的案件或開新案件）原樣轉給模組，由模組驗證意圖此刻仍然成立；被移動的原案件關閉會帶出來。
 func TestMoveReportReportsTheClosedSourceCase(t *testing.T) {
 	report := foodSafetyReport()
 	m := &governanceModule{report: report, moveResult: model.MoveReportResult{Report: report, SourceCaseClosed: true}}
@@ -185,7 +179,6 @@ func TestMoveReportReportsTheClosedSourceCase(t *testing.T) {
 	}
 }
 
-// 案件清單與詳情：篩選照轉給模組，page token 綁在篩選上；案件的移動與「有新的補充」依模組的值轉出。
 func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 	cursor := &model.CaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
 	c := caseFixture(model.CaseFacts{})
@@ -226,7 +219,6 @@ func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 	}
 }
 
-// 案件註記：管理員取自呼叫者、不帶 etag；page token 綁在案件上；改嚴重度的註記帶改前與改後，措施的註記不帶。
 func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
 	caseID := uuid.NewV7()
 	cursor := &model.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
@@ -265,7 +257,6 @@ func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 建立措施與措施清單的新欄位：source_case_id 進模組輸入、格式不對不呼叫模組；兩個來源篩選綁在 page token 上。
 func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	m := &governanceModule{measure: riskMeasureFixture()}
 	h := NewTestGovernance(t, m)
@@ -309,9 +300,6 @@ func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	}
 }
 
-// 建立措施帶的來源案件有問題（不存在或不是這家店的）時，模組以 SourceCaseID 回 invalid_argument；每一種措施的欄位對應都要把它指到請求的 source_case_id。
-// 少了對應，client 拿到的 invalid_argument 沒有 BadRequest，interceptor 還會以 error 等級記錄「欄位沒有附給 client」（handler 的 bug）。
-// 錯誤經過和線上相同的攔截器才轉成 connect 錯誤（欄位路徑在那裡對應）。模組端的欄位名由整合測試 TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore 鎖住。
 func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing.T) {
 	finding := &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
@@ -353,8 +341,6 @@ func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing
 	}
 }
 
-// 伺服器輸出 client 本來要自己推導的東西（設計審查 #1、#4、#8）：每個可設定的結果帶 negates_source（同 Outcome.Negates）、生效的類別、分案與移動的去處
-// （有進行中的案件帶 id／嚴重度／etag，沒有就只有類別）、有沒有沒看過的補充（最新一則的編號大於看過的編號）。
 func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 	awaiting := foodSafetyReport()
 	caseID := uuid.NewV7()
@@ -395,8 +381,6 @@ func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 	}
 }
 
-// 分案與移動的去處（oneof）：加入帶案件 id 與 etag、開新案件帶嚴重度；格式不對的案件 id 與 etag 是 invalid_argument（指到 target 底下的欄位）；
-// 沒有設去處的原樣交給模組，由它以 target 欄位錯誤回應（去處是否成立由模組在鎖內驗證）。
 func TestTriageAndMoveForwardTheExplicitTarget(t *testing.T) {
 	report := foodSafetyReport()
 	m := &governanceModule{report: report, moveResult: model.MoveReportResult{Report: report}}

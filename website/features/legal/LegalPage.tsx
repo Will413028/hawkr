@@ -12,7 +12,7 @@ interface LegalPageProps {
 	lastUpdated: string;
 	description: string;
 	sections: LegalSection[];
-	/** Use the more opaque frosted-glass card surface (matches the FAQ page). */
+
 	solidCards?: boolean;
 }
 

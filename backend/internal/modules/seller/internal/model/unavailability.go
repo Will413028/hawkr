@@ -8,20 +8,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AppealUnavailability 是賣家此刻不能申覆的一個原因與它給使用者看的一句話；API 的 AppealUnavailability.message 與 SubmitAppeal 被拒絕時錯誤的
-// LocalizedMessage 都是 Message，只有 AppealUnavailabilities 這一個產生點。
 type AppealUnavailability struct {
 	Reason  AppealUnavailableReason
 	Message uitext.Message
 }
 
-// RemediationUnavailability 是賣家此刻不能請求解除的一個原因與它給使用者看的一句話；產生點只有 RemediationUnavailabilities。
 type RemediationUnavailability struct {
 	Reason  RemediationUnavailableReason
 	Message uitext.Message
 }
 
-// AppealUnavailabilities 是賣家此刻不能申覆的原因與句子（語系 l），順序同 AppealUnavailableReasons；空表示可以申覆。
 func (m Measure) AppealUnavailabilities(l uitext.Locale) []AppealUnavailability {
 	var out []AppealUnavailability
 	for _, r := range m.AppealUnavailableReasons() {
@@ -44,8 +40,6 @@ func appealUnavailableText(l uitext.Locale, r AppealUnavailableReason) uitext.Me
 	return uitext.Message{}
 }
 
-// RemediationUnavailabilities 是賣家此刻不能請求解除的原因與句子（語系 l），順序同 RemediationUnavailableReasons；空表示可以請求。
-// NOT_ACTIVE 依措施是否已撤銷選句；COOLDOWN 帶冷卻結束時間（台北時間，秒數進位到分鐘）。
 func (m Measure) RemediationUnavailabilities(l uitext.Locale) []RemediationUnavailability {
 	var out []RemediationUnavailability
 	for _, r := range m.RemediationUnavailableReasons() {
@@ -81,8 +75,6 @@ func cooldownTime(l uitext.Locale, t time.Time) string {
 	return uitext.FormatDateTime(l, twtime.MinuteCeil(t))
 }
 
-// OpeningUnavailability 是帳號此刻不能申請開店的一個原因與它給使用者看的一句話；GetMyStoreOpening 的 message 與 ApplyStore 被拒絕時錯誤的
-// LocalizedMessage 都是 Message（OpeningBlocker.Text）。
 type OpeningUnavailability struct {
 	Blocker OpeningBlocker
 	Message uitext.Message

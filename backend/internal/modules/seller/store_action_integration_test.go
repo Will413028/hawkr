@@ -67,9 +67,6 @@ func (f *fixture) effectiveAt(t *testing.T, accountID int64, at time.Time) bool 
 	return f.count(t, "SELECT count(*) FROM seller.effective_measures($2::timestamptz) WHERE account_id = $1", accountID, at) > 0
 }
 
-// 已關閉的店建立警告、停權與風險措施：GetStore 的原因、CreateMeasure 的錯誤、案件與通報的原因是同一句（StoreActionUnavailableText），
-// 而且是 failed_precondition，不是 not_found。
-// mutation：案件或通報改回自己的句子 → 句子斷言失敗；CreateMeasure 改回 NotFound → 類別斷言失敗。
 func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywhere(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -103,11 +100,6 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 	}
 }
 
-// 店家不是營運中時商家認證審核暫停（已關閉）：核准、退回、重新查詢都是 failed_precondition，訊息是原因清單的第一句（同一個函式）；申請維持 SUBMITTED、
-// 不在待辦、沒有審核期限；撤銷終止合作恢復營業之後回到待辦，開始時間是恢復營業的時刻（期限從那時起算）。
-// mutation：review_kyc_application 拿掉 s.status = 'ACTIVE' → 暫停期間仍在待辦（這個測試與下面兩個轉紅）。
-// 注意：這個測試抓不到「開始時間不取 reopened_at」：現行唯一的恢復營業路徑是撤銷終止合作，撤銷同時結束停權（revoked_at 與 reopened_at 是同一個時刻），
-// account_sanction_lifted_at 給出同一個值；reopened_at 項由 TestKYCReviewStartsFromTheReopeningWhenItIsTheLatest 單獨鎖住。
 func TestKYCReviewPausesWhileTheStoreIsClosedAndResumesFromTheReopening(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -167,11 +159,6 @@ func TestKYCReviewPausesWhileTheStoreIsClosedAndResumesFromTheReopening(t *testi
 	}
 }
 
-// 等待刪除：與已關閉同一條（審核暫停），句子是 N6；不在待辦；等待刪除沒有反向，所以不會回來。
-// 審核待辦的開始時間取這個 stint 最近一次恢復營業的時間（store_closures.reopened_at），即使它晚於送出時間與停權結束的時間。
-// 現行唯一的恢復營業路徑（撤銷終止合作）讓 reopened_at 與停權結束是同一個時刻，所以這裡走完撤銷之後直接以 SQL 把 reopened_at 往後挪，
-// 造出 reopened_at 嚴格晚於另外兩個候選時刻的狀態。
-// mutation：review_kyc_application 的 greatest 拿掉 reopened_at 那一項 → 開始時間變成停權結束（撤銷）的時刻，這個測試轉紅。
 func TestKYCReviewStartsFromTheReopeningWhenItIsTheLatest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -225,9 +212,6 @@ func TestKYCReviewPausesWhileTheStoreIsPendingDeletion(t *testing.T) {
 	}
 }
 
-// 帳號停權：核准被擋（ACCOUNT_SUSPENDED，N7）、退回與重新查詢照舊可用；件不在待辦、沒有期限；停權結束（到期或撤銷）時回到待辦，
-// 開始時間是結束的時刻；停權在送件前就結束的，開始仍是送出時間。
-// mutation：review_kyc_application 不取 account_sanction_lifted_at → 停權結束後開始仍是送出時間。
 func TestKYCReviewPausesDuringSuspensionAndResumesWhenItEnds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -279,7 +263,6 @@ func TestKYCReviewPausesDuringSuspensionAndResumesWhenItEnds(t *testing.T) {
 	}
 }
 
-// 停權時退回照舊可用（員工確定要退的件不必等停權結束）。
 func TestRejectingDuringSuspensionStillWorks(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -291,7 +274,6 @@ func TestRejectingDuringSuspensionStillWorks(t *testing.T) {
 	}
 }
 
-// 停權在送件前就結束的：開始仍是送出時間（只算真的生效過、結束時間晚於 starts_at 的，而且是在送出之前的那一次不影響較晚的送出）。
 func TestASuspensionThatEndedBeforeSubmittingDoesNotMoveTheStart(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -308,9 +290,6 @@ func TestASuspensionThatEndedBeforeSubmittingDoesNotMoveTheStart(t *testing.T) {
 	}
 }
 
-// 「待審核」只有一個定義：待辦（review_kyc_application）的店家集合 ＝ 清單的「待審核」分頁 ＝ 統計卡 ＝ Go 對每筆審核中的申請算核准原因為空的集合。
-// 資料集：營運中、已關閉、等待刪除、停權、恢復營業、身分命中（核准會失敗但仍在待辦，讓員工退回）、已核准。
-// mutation：統計改回 k.status = 'SUBMITTED' → 數量與集合不一致。
 func TestAwaitingReviewIsOneDefinitionAcrossTheQueueTheListAndTheStats(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

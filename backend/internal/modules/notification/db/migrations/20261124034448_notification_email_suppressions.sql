@@ -1,4 +1,3 @@
--- Create "email_suppressions" table
 CREATE TABLE "notification"."email_suppressions" (
   "address_hash" bytea NOT NULL,
   "reason" text NOT NULL,

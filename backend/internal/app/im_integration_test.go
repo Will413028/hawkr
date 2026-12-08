@@ -56,9 +56,6 @@ type imNoOrders struct{}
 
 func (imNoOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) { return false, nil }
 
-// 刪帳時機（A6-D14 W4 (ii)）：newIM 只訂 BuyerDeleted。BuyerDeletionRequested（buyer 的 BeginDeletion）之後買家仍能送出、訊息不被抹除、沒有抹除 job；
-// BuyerDeleted（CloseForDeletion）之後才排抹除 job、擋送出（守門 LockNotClosed 讀 buyer 的狀態），抹除 job 跑完才抹除。
-// 這是正式組裝（newIM）的測試：加訂 BuyerDeletionRequested 時它失敗。
 func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

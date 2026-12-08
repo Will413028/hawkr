@@ -106,8 +106,6 @@ func TestGetPaymentFacts_FieldMapping(t *testing.T) {
 	}
 }
 
-// TestGetPaymentFacts_DeadlineOnWire 驗 deadline 真的走了 grpc-timeout header。
-// 用對端讀回來的剩餘時間，而不是看 client 有沒有呼叫 WithTimeout——後者是白盒推理。
 func TestGetPaymentFacts_DeadlineOnWire(t *testing.T) {
 	srv := &fakePayment{resp: okResp(&pb.PaymentFactsData{
 		TradeNo: "T1", PayTime: "2026-08-30T01:05:00Z",
@@ -125,9 +123,6 @@ func TestGetPaymentFacts_DeadlineOnWire(t *testing.T) {
 	}
 }
 
-// TestGetPaymentFacts_ProviderPaidAtTriState 是本檔最重要的一支：
-// 「欄位未設」與「欄位設成空字串」必須落到不同的行為。
-// 用 GetProviderPaidAt() 直接取會把兩者塌成 ""，這支就是那個變異的偵測器。
 func TestGetPaymentFacts_ProviderPaidAtTriState(t *testing.T) {
 	payTime := time.Date(2026, 8, 30, 1, 5, 0, 0, time.UTC)
 
@@ -163,8 +158,6 @@ func TestGetPaymentFacts_ProviderPaidAtTriState(t *testing.T) {
 	})
 }
 
-// TestGetPaymentFacts_DownstreamErrorsNeverReturnZeroValue 逐條驗 fail-loud。
-// 任何一條退化成「零值 ＋ nil error」都會開出一張日期或金額基準錯誤的發票。
 func TestGetPaymentFacts_DownstreamErrorsNeverReturnZeroValue(t *testing.T) {
 	cases := []struct {
 		name    string

@@ -108,11 +108,6 @@ func validateReq() *pb.ValidateOrderInvoiceInputInternalRequest {
 	}
 }
 
-// TestResolveOrderInvoiceModeInternal_RejectsNonInternalCall 守 §5.2：
-// 這兩支只給服務間呼叫，使用者面（gateway 代理過來、不帶 x-internal-service）一律拒絕。
-//
-// 判準是**兩件事**：回錯誤，而且 **data 是空的**。只斷言「有錯誤」的測試擋不住
-// 「回了錯誤卻同時把 data 填好」這個形狀 —— 而 gRPC 允許 response 與 error 併回。
 func TestResolveOrderInvoiceModeInternal_RejectsNonInternalCall(t *testing.T) {
 	s := newServer(approvedSeller())
 
@@ -145,8 +140,6 @@ func assertDeniedWithNoData(t *testing.T, respIsNil bool, err error) {
 	}
 }
 
-// TestRequireInternalCall_AcceptsInternalCall 是閘門的陰性面：
-// 帶了 header 的呼叫必須通過。少了這一支，把閘門寫成「一律拒絕」也會全綠。
 func TestRequireInternalCall_AcceptsInternalCall(t *testing.T) {
 	if err := requireInternalCall(internalCtx()); err != nil {
 		t.Fatalf("內部呼叫不該被擋：%v", err)
@@ -186,10 +179,6 @@ func TestResolveOrderInvoiceModeInternal_Success(t *testing.T) {
 	}
 }
 
-// TestResolveOrderInvoiceModeInternal_MissingStoreID：契約違規回 InvalidArgument。
-//
-// 靜默當成 0 的話，決策樹會回一個看起來很合理的 LEGACY_MANUAL，
-// 而真正的問題（呼叫端沒帶 store_id）永遠不會有人發現。
 func TestResolveOrderInvoiceModeInternal_MissingStoreID(t *testing.T) {
 	s := newServer(approvedSeller())
 	req := resolveReq()
@@ -220,11 +209,6 @@ func TestValidateOrderInvoiceInputInternal_Success(t *testing.T) {
 	}
 }
 
-// TestValidateOrderInvoiceInputInternal_RejectionStillCarriesData 守
-// 「驗證失敗回非 0 業務碼，且**不得** code=0 ＋ 空 data」。
-//
-// 9326 是最能說明理由的那一格：§6.1.2 對它明文要求 `data.intakeLimit` 帶現況
-// （HTTP 200 ＋ preserveData）。回 code≠0 ＋ 空 data 的話，「上限還差多少」永遠到不了前端。
 func TestValidateOrderInvoiceInputInternal_RejectionStillCarriesData(t *testing.T) {
 	s := newServer(blockedPendingSeller())
 

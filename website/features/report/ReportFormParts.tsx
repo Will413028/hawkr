@@ -11,9 +11,6 @@ import AfterSalePhotoUploader, {
 } from "@/features/after-sales/components/AfterSalePhotoUploader";
 import { DESCRIPTION_MAX, EVIDENCE_MAX } from "./report-logic";
 
-/**
- * 佐證上傳的狀態：每次開啟表單清空；關閉或重開之前開始的上傳，完成時不寫回（避免舊照片出現在新表單）。
- */
 export function useEvidenceUploads(open: boolean) {
 	const [photos, setPhotos] = React.useState<StagedPhoto[]>([]);
 	const [uploading, setUploading] = React.useState(false);
@@ -78,7 +75,6 @@ export function EvidenceField({
 	);
 }
 
-/** 說明欄：以字元計長的計數（修剪後，與伺服器一致）。 */
 export function DescriptionField({
 	value,
 	onChange,
@@ -121,13 +117,11 @@ export function DescriptionField({
 }
 
 export interface SubmitFailureView {
-	/** 伺服器欄位違規，鍵是欄位路徑。 */
 	fields: Record<string, string>;
-	/** 表單層的訊息；欄位違規都有對應欄位時為空字串。 */
+
 	message: string;
 }
 
-/** 把送出失敗對應到表單：欄位違規顯示在欄位上，沒有任何欄位對得上的才併入表單層訊息。 */
 export function submitFailureView(
 	e: unknown,
 	defaults: Parameters<typeof submitError>[1],

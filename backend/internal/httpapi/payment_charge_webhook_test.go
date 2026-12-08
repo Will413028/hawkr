@@ -26,8 +26,6 @@ func chargeWebhookRouter(charge *recordingChargeEvents, log *slog.Logger) http.H
 	return withChargeWebhook(charge, log, http.NotFoundHandler())
 }
 
-// 付款是 snapshot event（內含完整物件），本文上限比 thin event 的收款帳戶寬；超過付款自己的上限仍在呼叫模組之前擋下。
-// mutation：付款路由改回用收款帳戶的 64 KiB 上限 → 100 KiB 的本文回 413，失敗。
 func TestChargeWebhookAcceptsSnapshotSizedBodiesButStillCapsThem(t *testing.T) {
 	charge := &recordingChargeEvents{}
 	h := chargeWebhookRouter(charge, slog.New(slog.DiscardHandler))
@@ -39,7 +37,6 @@ func TestChargeWebhookAcceptsSnapshotSizedBodiesButStillCapsThem(t *testing.T) {
 	}
 }
 
-// 付款 webhook 失敗的 log 用付款自己的標籤，不是「收款」開頭的帳戶文字。
 func TestChargeWebhookFailureLogNamesThePaymentDestination(t *testing.T) {
 	var logs bytes.Buffer
 	h := chargeWebhookRouter(&recordingChargeEvents{err: errors.New("db down")}, slog.New(slog.NewTextHandler(&logs, nil)))
@@ -51,7 +48,6 @@ func TestChargeWebhookFailureLogNamesThePaymentDestination(t *testing.T) {
 	}
 }
 
-// 付款事件有自己的路由：它到達付款的處理者而不是收款帳戶的處理者（兩個 destination 兩把簽章密鑰），同樣不經 CSRF 與 session，其他路徑仍被擋下。
 func TestChargeWebhookIsSeparateFromTheAccountWebhook(t *testing.T) {
 	account, charge := &recordingEvents{}, &recordingChargeEvents{}
 	csrf, err := newCSRF([]string{"https://app.test"})

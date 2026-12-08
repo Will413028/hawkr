@@ -1,12 +1,3 @@
-/**
- * Domain type → GA4Item mappers. Centralizes the data traps:
- *  - currency is the constant TWD (site hardcodes NT$);
- *  - price comes from numeric fields / parsePriceValue, never the formatted
- *    string (which contains "NT$" + thousands separators);
- *  - item_id is a stringified int64 snowflake (precision-safe);
- *  - item_variant is the skuId (absent in list contexts → omitted).
- */
-
 import type { CartInput } from "@/lib/cart";
 import type { CartItem } from "@/lib/cart/types";
 import { parsePriceValue } from "@/lib/cart/types";
@@ -14,7 +5,6 @@ import type { MarketProductItem } from "@/lib/market/types";
 import type { OrderItem } from "@/lib/orders/types";
 import type { GA4Item } from "./types";
 
-/** Drop undefined keys so payloads stay clean in DebugView. */
 function compact(item: GA4Item): GA4Item {
 	for (const k of Object.keys(item) as (keyof GA4Item)[]) {
 		if (item[k] === undefined) delete item[k];
@@ -67,7 +57,6 @@ export function orderItemToGA4(it: OrderItem): GA4Item {
 	});
 }
 
-/** Sum of price*quantity across items, for the event-level `value`. */
 export function sumValue(
 	items: { price?: number; quantity?: number }[],
 ): number {

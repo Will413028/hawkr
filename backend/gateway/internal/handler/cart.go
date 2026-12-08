@@ -12,69 +12,61 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AddToCartRequest 加入購物車請求
 type AddToCartRequest struct {
 	GuestID  string `json:"guestId"`
 	SkuID    string `json:"skuId" binding:"required"`
 	Quantity string `json:"quantity" binding:"required"`
 }
 
-// SetItemQuantityRequest 設定購物車商品數量請求
 type SetItemQuantityRequest struct {
 	GuestID  string `json:"guestId"`
 	Quantity string `json:"quantity" binding:"required"`
 }
 
-// MergeCartResponseData 合併購物車回應 data（§5.3）
 type MergeCartResponseData struct {
-	RemovedSelfOwnedCount string `json:"removedSelfOwnedCount"` // 合併過程中靜默移除的自家商品品項數（distinct SKU count，數字字串）
+	RemovedSelfOwnedCount string `json:"removedSelfOwnedCount"`
 }
 
-// MergeCartRequest 合併購物車請求
 type MergeCartRequest struct {
 	GuestID string `json:"guestId" binding:"required"`
 }
 
-// CartModifyResponse 購物車修改回應
 type CartModifyResponse struct {
 	TotalItems string `json:"totalItems"`
 }
 
-// CartListResponse 購物車列表回應
 type CartListResponse struct {
 	EstimatedTotalAmount string              `json:"estimatedTotalAmount"`
 	TotalItems           string              `json:"totalItems"`
 	Groups               []CartGroupResponse `json:"groups"`
 }
 
-// CartGroupResponse 購物車賣家分組
 type CartGroupResponse struct {
 	StoreId        string             `json:"storeId"`
 	SellerName     string             `json:"sellerName"`
-	LogoKey        string             `json:"logoKey"`        // 賣家 Logo objectKey（SSOT；49 §6.1）
-	LogoUrl        string             `json:"logoUrl"`        // 賣家 Logo 顯示 URL（Gateway 組）
-	SellerCity     string             `json:"sellerCity"`     // 賣家縣市（如「桃園市」）
-	SellerDistrict string             `json:"sellerDistrict"` // 賣家區域（如「桃園區」）
-	StoreCode      string             `json:"storeCode"`      // 賣家短碼
+	LogoKey        string             `json:"logoKey"`
+	LogoUrl        string             `json:"logoUrl"`
+	SellerCity     string             `json:"sellerCity"`
+	SellerDistrict string             `json:"sellerDistrict"`
+	StoreCode      string             `json:"storeCode"`
 	Items          []CartItemResponse `json:"items"`
 }
 
-// CartItemResponse 購物車商品項目
 type CartItemResponse struct {
 	SkuId             string   `json:"skuId"`
 	Quantity          string   `json:"quantity"`
 	Name              string   `json:"name"`
-	Price             string   `json:"price"`               // 加入時實際成交單價快照（特價優先）
-	ListPrice         string   `json:"listPrice,omitempty"` // 加入時原價快照（給前端 strike-through 顯示用，等於 Price 時表示加入時無特價）
+	Price             string   `json:"price"`
+	ListPrice         string   `json:"listPrice,omitempty"`
 	Status            string   `json:"status"`
 	ProductId         string   `json:"productId"`
 	SpecName          string   `json:"specName"`
-	ImageKey          string   `json:"imageKey"`                    // 商品主圖 objectKey（SSOT；49 §6.1）
-	ImageUrl          string   `json:"imageUrl"`                    // 商品主圖顯示 URL（Gateway 組）
-	StockQty          string   `json:"stockQty"`                    // 即時庫存數量
-	DeliveryTemps     []string `json:"deliveryTemps"`               // 配送溫層（3201=常溫, 3202=冷藏, 3203=冷凍）
-	Purchasable       bool     `json:"purchasable"`                 // 本筆 row 是否可購買（前端據此反灰 / disable checkbox）
-	UnavailableReason string   `json:"unavailableReason,omitempty"` // 不可購買原因（CartItemUnavailableReason value：DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）
+	ImageKey          string   `json:"imageKey"`
+	ImageUrl          string   `json:"imageUrl"`
+	StockQty          string   `json:"stockQty"`
+	DeliveryTemps     []string `json:"deliveryTemps"`
+	Purchasable       bool     `json:"purchasable"`
+	UnavailableReason string   `json:"unavailableReason,omitempty"`
 }
 
 func getOptionalAccountID(c *gin.Context) int64 {
@@ -104,7 +96,6 @@ func (h *Holder) resolveCartBuyerID(c *gin.Context, accountID int64) (int64, boo
 	return int64(resolved), true
 }
 
-// AddToCart 加入購物車
 // @Summary      加入購物車
 // @Description  將指定 SKU 加入購物車，支援訪客（需提供 guestId）及登入會員
 // @Tags         購物車 (Cart)
@@ -154,7 +145,6 @@ func (h *Holder) AddToCart(c *gin.Context) {
 	})
 }
 
-// GetCartList 查詢購物車
 // @Summary      查詢購物車內容
 // @Description  取得購物車商品列表，依賣家分組顯示。支援訪客（需提供 guest_id）及登入會員
 // @Tags         購物車 (Cart)
@@ -228,7 +218,6 @@ func (h *Holder) GetCartList(c *gin.Context) {
 	})
 }
 
-// SetItemQuantity 設定商品數量（0 = 刪除）
 // @Summary      設定購物車商品數量
 // @Description  更新購物車中指定 SKU 的數量，設為 0 等同刪除該商品。支援訪客（需提供 guestId）及登入會員
 // @Tags         購物車 (Cart)
@@ -279,7 +268,6 @@ func (h *Holder) SetItemQuantity(c *gin.Context) {
 	})
 }
 
-// MergeCart 合併購物車（登入後，訪客車 → 會員車）
 // @Summary      合併購物車
 // @Description  登入後將訪客購物車合併至會員購物車，需提供訪客 guestId。同帳號上架的商品在合併時靜默移除，移除數量回傳於 removedSelfOwnedCount（§5.3）
 // @Tags         購物車 (Cart)
@@ -329,7 +317,6 @@ func (h *Holder) MergeCart(c *gin.Context) {
 	})
 }
 
-// DeleteCartItem 刪除購物車商品（SetItemQuantity quantity=0 的快捷方式）
 // @Summary      刪除購物車商品
 // @Description  刪除購物車中指定 SKU 的商品（等同將數量設為 0）。支援訪客（需提供 guest_id）及登入會員
 // @Tags         購物車 (Cart)

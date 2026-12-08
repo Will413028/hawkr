@@ -116,7 +116,6 @@ func sameIDs(t *testing.T, label string, got []coupon.VoucherExpiring, want ...c
 	}
 }
 
-// 提醒窗是 (now, now+24h]：進窗才提醒，重跑與時間往後都不重發；事件內容與寫入的紀錄正確。
 func TestExpiryReminderEmitsOncePerVoucherWhenItEntersTheWindow(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 0, nil)
@@ -147,7 +146,6 @@ func TestExpiryReminderEmitsOncePerVoucherWhenItEntersTheWindow(t *testing.T) {
 	}
 }
 
-// 只有 AVAILABLE 的券算：LOCKED、VOIDED（D5 提前結束）都不提醒。
 func TestExpiryReminderSkipsLockedAndVoidedVouchers(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 0, nil)
@@ -165,7 +163,6 @@ func TestExpiryReminderSkipsLockedAndVoidedVouchers(t *testing.T) {
 	sameIDs(t, "只有 AVAILABLE", f.run(), vOpen)
 }
 
-// 進窗時被 LOCKED、之後釋放回 AVAILABLE 的券，下一輪照樣提醒。
 func TestExpiryReminderRemindsAVoucherReleasedAfterBeingLocked(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 0, nil)
@@ -183,7 +180,6 @@ func TestExpiryReminderRemindsAVoucherReleasedAfterBeingLocked(t *testing.T) {
 	sameIDs(t, "釋放後", f.run(), v)
 }
 
-// 晚領的券：領券時離到期不少於 24 小時就提醒；不足 24 小時的領到時已在窗內，不補提醒。
 func TestExpiryReminderCoversLateClaimsWithEnoughLeadButNotShortWindowClaims(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 0, nil)
@@ -211,7 +207,6 @@ func TestExpiryReminderSkipsVouchersThatAlreadyExpired(t *testing.T) {
 	}
 }
 
-// 批次小於券數：一次 Run 處理完所有批。
 func TestExpiryReminderProcessesEveryBatch(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 2, nil)
@@ -227,7 +222,6 @@ func TestExpiryReminderProcessesEveryBatch(t *testing.T) {
 	}
 }
 
-// 一張券的 handler 失敗不擋其他券，失敗的券不留提醒紀錄、下一輪重試。
 func TestExpiryReminderIsolatesAFailingVoucher(t *testing.T) {
 	t.Parallel()
 	var bad atomic.Pointer[uuid.UUID]
@@ -260,7 +254,6 @@ func TestExpiryReminderIsolatesAFailingVoucher(t *testing.T) {
 	sameIDs(t, "下一輪重試失敗的券", got, vs[0])
 }
 
-// 沒有具名 handler 時失敗關閉：別的訂閱者不算，不寫提醒紀錄。
 func TestExpiryReminderFailsClosedWithoutTheNamedSubscriber(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 0, nil)

@@ -167,8 +167,6 @@ func (f *fixture) storeOwner(t *testing.T) (account, storeID int64) {
 
 var governanceAt = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 
-// 店家面型別：每個來源事件在 worker 解析成店主帳號與店，寫進該店的收件匣，並依型別的渠道排推播與 email 投遞紀錄；停權措施不另發（由 StoreSuspended 通知）。
-// mutation：拿掉 subscriptions.go 裡治理側的任何一列 → 對應列的收件匣是空的，這個測試紅。
 func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
@@ -245,9 +243,6 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	}
 }
 
-// 接受申覆或解除請求時 seller 同 transaction 也發 MeasureRevoked（APPEAL_ACCEPTED）、MeasureEnded（帶 RequestID）：同一次處置只有
-// store_measure_request_decided 一則（D3），文案依裁定；管理員直接撤銷或結束照常通知。
-// mutation：OnMeasureRevoked 或 OnMeasureEnded 不略過接受請求的處置 → 收件匣多一列，這個測試紅。
 func TestAcceptedDecisionIsTheOnlyNoticeForTheDisposition(t *testing.T) {
 	f := setupGovernance(t, nil)
 	ctx := context.Background()
@@ -284,8 +279,6 @@ func TestAcceptedDecisionIsTheOnlyNoticeForTheDisposition(t *testing.T) {
 	}
 }
 
-// 確認信（店家等待刪除、買家刪帳申請）：只有 email 投遞紀錄、沒有收件匣列；信箱位址在寄送時才向 identity 讀，不在意圖參數、收件匣列與任何 job 參數裡。
-// mutation：把位址放進 StorePendingDeletionParams 或 BuyerDeletionRequestedParams → 位址出現在意圖參數，這個測試紅。
 func TestConfirmationEmailsNeverPutTheAddressInAnyJobParams(t *testing.T) {
 	f := setupGovernance(t, nil)
 	ctx := context.Background()
@@ -346,8 +339,6 @@ func TestConfirmationEmailsNeverPutTheAddressInAnyJobParams(t *testing.T) {
 	}
 }
 
-// 檢舉確認（seller 來源的買家檢舉人、moderation 來源的店家檢舉人）：收件匣、推播之外寄確認信；位址在寄送時向 identity 讀，不在意圖參數與 job 參數裡。
-// mutation：OnSellerReportReceived 把位址放進意圖參數 → 位址出現在意圖參數，這個測試紅。
 func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) {
 	f := setupGovernance(t, nil)
 	ctx := context.Background()
@@ -405,8 +396,6 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	}
 }
 
-// 作者通知只給買家作者：social、review、im 的隱藏與還原、social 的警告各寫一列；店家作者（social 的店家、im 的店家寄的訊息）不通知。
-// mutation：messageAuthorBuyer 不檢查種類（店家作者也通知）→ 店家的 AuthorID 被當買家，這個測試紅。
 func TestAuthorNoticesGoToBuyerAuthorsOnly(t *testing.T) {
 	f := setupGovernance(t, nil)
 	account, buyerID := f.newBuyer(t)
@@ -430,7 +419,6 @@ func TestAuthorNoticesGoToBuyerAuthorsOnly(t *testing.T) {
 	}
 }
 
-// 檢舉人收到確認與結果：seller 的買家檢舉人、moderation 的買家與店家檢舉人各一則；檢舉結果只說結果類別。
 func TestReporterNoticesCoverBuyersAndStores(t *testing.T) {
 	f := setupGovernance(t, nil)
 	ctx := context.Background()
@@ -464,10 +452,6 @@ func TestReporterNoticesCoverBuyersAndStores(t *testing.T) {
 	}
 }
 
-// 結案的 fan-out：moderation.CaseClosedEvent 的母意圖分頁讀自己那一邊的檢舉人，買家與店家檢舉人各自收到 report_resolved；每頁 2 位、共多頁，
-// 下一頁從游標接著讀，重跑整條鏈不重複。
-// mutation：resolver.CaseReporters 不從游標讀（每頁從頭）→ 這個測試紅。
-// mutation：店家的母意圖 moderation_case_closed_stores 不登記（ModerationCaseClosedParents 拿掉第二個）→ 店家檢舉人沒有列，這個測試紅。
 func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	var items []moderation.Reporter
 	reporters := &fakeReporters{}
@@ -541,8 +525,6 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	}
 }
 
-// 撥款：只有第一次啟用通知（重送、再啟用都不再寫）；補件期限的提醒一個檔位一則，同一個事件重跑不重複，期限改了是新的提醒，檔位不同是另一則。
-// mutation：payout_account_deadline 的冪等鍵拿掉檔位 → 7 天與 1 天只剩一則，這個測試紅。
 func TestPayoutNoticesFireOncePerActivationAndPerDeadlineTier(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
@@ -578,8 +560,6 @@ func TestPayoutNoticesFireOncePerActivationAndPerDeadlineTier(t *testing.T) {
 	}
 }
 
-// 代行完成：參數只有稽核列 ID、目標店與帳號、權限與動作（列舉）和時間；代行者名稱、標籤、資源名稱、事由與案件參照都不進參數。
-// mutation：OnDelegationOperationCompleted 把 ActionLabel 放進參數 → 參數多一個欄位與自由文字，這個測試紅。
 func TestDelegationNoticeParamsHaveNoNamesOrFreeText(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
@@ -615,7 +595,6 @@ func TestDelegationNoticeParamsHaveNoNamesOrFreeText(t *testing.T) {
 	}
 }
 
-// 詢價發布：每個被邀請的店家一則 rfq_invited（邀請 ID 是冪等鍵），事件重送不重複。
 func TestRfqPublishedInvitesEachStoreOnce(t *testing.T) {
 	f := setupGovernance(t, nil)
 	var invites []procurement.RfqInvite

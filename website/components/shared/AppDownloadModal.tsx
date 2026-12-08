@@ -9,14 +9,6 @@ interface AppDownloadModalProps {
 	onClose: () => void;
 }
 
-/**
- * 買家 app「Hawkr」只發 iOS（2026-06 上架）。QR 與 App Store 按鈕皆指向 App Store 頁。
- *
- * Built on the shared `Dialog`: the hand-rolled portal here had no focus trap,
- * no initial focus, no focus return, and a full-screen backdrop button that
- * was the dialog's first Tab stop. `Dialog` owns all of that (plus Escape and
- * the body scroll lock), so none of it is re-implemented.
- */
 const APP_STORE_URL = "https://apps.apple.com/tw/app/id6757265571";
 
 export default function AppDownloadModal({

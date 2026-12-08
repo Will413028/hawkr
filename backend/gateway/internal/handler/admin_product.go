@@ -12,13 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// UpdateProductStatusRequest 管理員更新商品狀態請求
 type UpdateProductStatusRequest struct {
-	Status string `json:"status" binding:"required"` // 目標狀態碼 (4003=下架, 4004=上架)
+	Status string `json:"status" binding:"required"`
 }
 
-// SearchAdminProducts 管理員查詢商品列表（不限賣家、不限狀態）
-// GET /api/v1/admin/products
 // @Summary      管理員查詢商品列表
 // @Description  管理員查詢所有商品，可依關鍵字、賣家、狀態篩選，不限賣家與狀態
 // @Tags         管理員 (Admin)
@@ -109,8 +106,6 @@ func (h *Holder) SearchAdminProducts(c *gin.Context) {
 	response.Page(c, products, resp.Total, resp.Page, resp.PageSize)
 }
 
-// GetAdminProductDetail 管理員取得商品詳情（不限擁有者、不限狀態）
-// GET /api/v1/admin/products/:id
 // @Summary      管理員取得商品詳情
 // @Description  管理員取得任意商品的完整詳情，不檢查擁有者，不限狀態
 // @Tags         管理員 (Admin)
@@ -144,8 +139,6 @@ func (h *Holder) GetAdminProductDetail(c *gin.Context) {
 	response.OK(c, convertToProductDetail(h.MediaBaseURL, resp.Data))
 }
 
-// UpdateAdminProductStatus 管理員更新商品狀態（上架/下架）
-// PUT /api/v1/admin/products/:id/status
 // @Summary      管理員更新商品狀態
 // @Description  管理員更新指定商品的狀態（上架 / 下架）
 // @Tags         管理員 (Admin)

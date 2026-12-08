@@ -24,18 +24,9 @@ const (
 	complaintBuyerReviewWindow = 72 * time.Hour
 )
 
-// ErrComplaintActionInvalid 是 action 不在賣家可選三值內。
-//
-// 它是**契約違規不是業務結果** ⇒ 400，不借 9336：9336 的語意是「這個動作在目前狀態
-// 下不允許」，而值域外的字串連「是哪個動作」都答不出來。
 var ErrComplaintActionInvalid = errors.New(
 	"invoice: action must be one of RESENT / REISSUED / NEED_PLATFORM_HELP")
 
-// SellerComplaint 是 S10 的寫入 usecase。
-//
-// 它與 Complaint（買家側）分開的理由不是「賣家 vs 買家」而是**歸屬鍵不同**：買家側的
-// 述詞是 complainant_buyer_id、賣家側是經 invoice_issuers 解析的 store_id。共用一個
-// 型別會讓兩個歸屬鍵在同一組方法上流動，而那正是 Tier A 最容易破的地方。
 type SellerComplaint struct {
 	tx          database.TxManager
 	complaints  domain.ComplaintRepository
@@ -48,7 +39,6 @@ type SellerComplaint struct {
 	log *zap.Logger
 }
 
-// NewSellerComplaint 組出 S10 的寫入 usecase。
 func NewSellerComplaint(
 	tx database.TxManager,
 	complaints domain.ComplaintRepository,
@@ -66,7 +56,6 @@ func NewSellerComplaint(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (u *SellerComplaint) WithClock(now func() time.Time) *SellerComplaint {
 	if now != nil {
 		u.now = now
@@ -74,7 +63,6 @@ func (u *SellerComplaint) WithClock(now func() time.Time) *SellerComplaint {
 	return u
 }
 
-// RespondComplaintInput 是端點 36 的輸入。
 type RespondComplaintInput struct {
 	StoreID         int64
 	ComplaintID     int64
@@ -84,13 +72,6 @@ type RespondComplaintInput struct {
 	IdempotencyKey  string
 }
 
-// Respond 讓賣家回覆一件申訴（端點 36）。
-//
-// 🔴 NEED_PLATFORM_HELP **必須是合法選項**（端點 36 定版②）：它把案件推進
-// ESCALATED_TO_ADM，在賣家側的 S09 歸入「已回覆」分頁。把它做成「不算回覆」的後果是
-// 賣家請求平台協助之後仍被 SLA 計為逾期。
-//
-// 🔴 NEED_PLATFORM_HELP 必填說明（§7.3.5 K03）；另外兩個動作的 note 可空。
 func (u *SellerComplaint) Respond(ctx context.Context, in RespondComplaintInput) (ComplaintView, error) {
 	action, err := normalizeSellerComplaintAction(in.Action)
 	if err != nil {

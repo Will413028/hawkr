@@ -42,7 +42,7 @@ interface ApiEnvelope {
 	message?: string;
 	traceId?: string;
 	data?: unknown;
-	/** preflight 被拒時 BFF 一併帶回的業務碼（9264／9269／9272／9286…），供技術參考顯示。 */
+
 	deniedCode?: number;
 }
 
@@ -126,11 +126,6 @@ export async function getDelegatedOperationPreflight(
 	return parsePreflight(envelope.data);
 }
 
-/**
- * 建立工作階段是頂層表單導覽（跨 host 的 303 只有瀏覽器跟得動），所以這裡沒有
- * 對應的 start 函式 —— 送出動作在 `OperationPreflightDialog` 的 `<form>` 上。
- * 這把 key 只是隨表單一起送出的欄位，讓同一次申請重試時仍是同一個請求。
- */
 export function createDelegatedOperationIdempotencyKey(): string {
 	if (!globalThis.crypto?.randomUUID) {
 		throw new DelegatedOperationClientError(
@@ -144,12 +139,6 @@ export function createDelegatedOperationIdempotencyKey(): string {
 
 const GOVERNANCE_PREFIX = "/api/admin/delegated-operations";
 
-/**
- * 工作階段列表（治理回看）。
- *
- * 解析不過時**丟例外而不是回空頁**：一份「看起來是空的」列表與一份真的沒有任何代行
- * 活動的列表，在畫面上長得一模一樣，而後者正是治理最想確認的結論。
- */
 export async function listDelegatedOperationSessions(
 	query: Partial<DelegatedSessionListQuery>,
 ): Promise<DelegatedOperationSessionPage> {
@@ -185,13 +174,6 @@ export async function getDelegatedSessionReport(
 	return parsed;
 }
 
-/**
- * 跨工作階段稽核紀錄（治理回看）。
- *
- * 解析不過時**丟例外而不是回空頁**：理由同 listDelegatedOperationSessions —— 一份
- * 「看起來是空的」稽核列表與一份真的沒有任何代行動作的列表，在畫面上長得一模一樣，
- * 而後者正是治理最想確認的結論。
- */
 export async function listAllDelegatedAuditLogs(
 	query: Partial<DelegatedAllAuditLogQuery>,
 ): Promise<DelegatedAuditLogPage> {
@@ -229,10 +211,6 @@ export async function listDelegatedAuditLogs(
 	return parsed;
 }
 
-/**
- * 撤銷。`idempotencyKey` 由呼叫端持有並在重試時沿用：撤銷已生效但回應沒收到時，
- * 換一把新鍵會讓後端把它當成第二次撤銷。
- */
 export async function revokeDelegatedSession(input: {
 	sessionId: string;
 	revokeReason: string;
@@ -260,19 +238,6 @@ export async function revokeDelegatedSession(input: {
 	return parsed;
 }
 
-/**
- * 授權面錯誤 → 給人看的一句話。
- *
- * **一律以業務碼分派，不看 HTTP status**：9286（找不到授權設定）就是 404，而 404
- * 同時也是「這個環境沒有這支端點」的形狀。既有的
- * `MerchantOperationEntry` 有一條 `status === 404 || 503 ⇒「代行營運目前未啟用」`
- * 的分支——那是為 preflight 寫的（它真的會回 404 表示服務未啟用），授權面沿用會把
- * 「這家店還沒開通」講成「代行營運未啟用」，而兩者的下一步分別是「按下開通」與
- * 「找維運」。
- *
- * BFF 的 `safeUpstreamError` 不透傳上游訊息，所以碼是唯一還原得出語意的東西；碼本身
- * 一併顯示供客服／工單追。
- */
 export function delegationAuthorizationErrorText(
 	error: unknown,
 	fallback: string,
@@ -289,13 +254,6 @@ export function delegationAuthorizationErrorText(
 	return `${base}${code}${trace}`;
 }
 
-/**
- * 「這家店可不可以被代行、範圍多大」，發生在任何工作階段之前。身分同為 ADM
- * session，走同一支 `requestEnvelope`（同一份錯誤形狀、同一組 same-origin 標頭）。
- *
- * ⚠️ 全部走 `/api/admin/delegated-operations/**` 這條專用 same-origin route，不走
- * 泛用的 catch-all 代理：後者不會經過 parser、`safeUpstreamError` 與 no-store。
- */
 const AUTHORIZATION_PREFIX = "/api/admin/delegated-operations/authorizations";
 
 function jsonInit(method: "POST" | "PUT", body: unknown): RequestInit {
@@ -338,10 +296,6 @@ export async function getDelegationAuthorization(
 	return parsed;
 }
 
-/**
- * 開通／復權。`idempotencyKey` 由呼叫端持有並在重試時沿用：開通已生效但回應沒收到
- * 時，換一把新鍵會讓後端把它當成第二次開通並回 9285。
- */
 export async function grantDelegationAuthorization(input: {
 	storeId: string;
 	scope: DelegationAuthorizationScope;

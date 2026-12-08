@@ -21,9 +21,9 @@ import { isPostHidden } from "./postHidden";
 interface Props {
 	open: boolean;
 	post: PostListItem | null;
-	/** 店家的 `PUBLIC_LISTING` 是否啟用；不知道（代行、尚未載入）時是 `undefined`。 */
+
 	storePublic: boolean | undefined;
-	/** 代行的工作區：封鎖用店主自己的賣家身分呼叫，代行者不能用。 */
+
 	delegated?: boolean;
 	onClose: () => void;
 }
@@ -37,16 +37,6 @@ function formatCount(n: number | null | undefined): string {
 	return v.toLocaleString();
 }
 
-/**
- * Seller-side popup that shows a single post in an overlay (matches the
- * LoginRequiredModal pattern — portal + backdrop + Escape + scroll-lock)
- * so the seller can read engagement and reply to buyer comments without
- * leaving the seller-center posts page. Reuses the buyer-facing
- * `<PostComments>` for the comment thread; any logged-in user (including
- * the seller themselves) can post a reply through its composer. The owner reads
- * and deletes the thread even when the post is not public right now (store not
- * listed, unpublished, platform-hidden); a line says why buyers cannot see it.
- */
 export default function SellerPostDetailModal({
 	open,
 	post,

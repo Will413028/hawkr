@@ -1,9 +1,3 @@
-// Package gatewayproxy 把還沒搬進單體的 REST、SSE 與 WebSocket 轉給舊的 gateway（遷移計畫 A2：入口從 gateway
-// 移到單體，ADR 2026-09-26-external-contract-protobuf-connect D6），並帶上入口解析的呼叫者業務身分（ADR
-// 2026-09-29-seller-suspension-and-business-identity-in-monolith）。最後一個模組搬完、gateway 刪除時一起刪除。
-//
-// 認證在單體的入口完成：gateway 不再讀 cookie 或 Bearer，改成信任這裡帶的身分 header（API 設計規範（Connect）§二
-// 的「單體→gateway 的身分」）。client 自己帶來的身分 header 一律先刪掉。
 package gatewayproxy
 
 import (
@@ -31,11 +25,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Prefixes 是轉給 gateway 的路徑：舊的 REST（/api/v1/），以及金流、物流的回跳、webhook 與網域驗證檔這些本來就
-// 在根目錄的路由。
 var Prefixes = []string{"/api/v1/", "/webhook/", "/payment/", "/store_map/", "/atm-refund/", "/.well-known/"}
 
-// 身分 header（gateway 讀它們重建身分）。X-Active-Role 由單體解析成 X-Login-Role，不往下傳。
 const (
 	HeaderAccountID       = "X-Account-Id"
 	HeaderAccountType     = "X-Account-Type"
@@ -43,8 +34,7 @@ const (
 	HeaderBuyerID         = "X-Buyer-Id"
 	HeaderStoreID         = "X-Store-Id"
 	HeaderSellerSuspended = "X-Seller-Suspended"
-	// HeaderSellerCapabilities 是 seller 模組推導的現任店家能力（逗號分隔的能力 token，與 X-Store-Id 同時出現）；gateway
-	// 只檢查成員資格，不自己從停權或生命週期推導。
+
 	HeaderSellerCapabilities = "X-Seller-Capabilities"
 	headerActiveRole         = "X-Active-Role"
 )
@@ -54,26 +44,21 @@ const (
 	responseHeaderTimeout = 60 * time.Second
 )
 
-// Caller 是入口認證過的呼叫者。組裝點從入口的 ctx 取出它（httpapi 的 rpc.PrincipalFrom），legacy 因此不依賴傳輸層。
 type Caller struct {
 	Principal       identity.Principal
 	BuyerID         int64
 	StoreID         int64
 	SellerSuspended string
-	// SellerCapabilities 是現任店家目前啟用的動作類能力（seller 模組推導，含開通閘門的前置條件）。
+
 	SellerCapabilities []seller.Capability
 }
 
-// CallerOf 從請求的 ctx 取出呼叫者；沒有登入時回傳 false。
 type CallerOf func(context.Context) (Caller, bool)
 
-// BuyerLookup 讀取帳號的現任 buyer_id；buyer 模組滿足它，找不到時回 apperr 的 NotFound。
 type BuyerLookup interface {
 	CurrentBuyerID(context.Context, int64) (int64, error)
 }
 
-// SellerLookup 讀取帳號現任店家與它的停權狀態和生效中的措施（同一次讀取）；seller 模組滿足它，沒有現任店家（沒有或已關閉）時回
-// apperr 的 NotFound。
 type SellerLookup interface {
 	CurrentStore(context.Context, int64) (seller.Store, error)
 }
@@ -182,7 +167,6 @@ func internalError(w http.ResponseWriter) {
 	_, _ = w.Write([]byte(`{"code":500,"message":"系統錯誤，請稍後再試"}`))
 }
 
-// New 建立轉給 gateway 的 handler。gatewayURL 例如 http://127.0.0.1:9900。
 func New(gatewayURL string, callerOf CallerOf, buyers BuyerLookup, sellers SellerLookup, tp trace.TracerProvider, log *slog.Logger) (http.Handler, error) {
 	if callerOf == nil {
 		return nil, errors.New("gatewayproxy：需要 CallerOf")
@@ -221,11 +205,8 @@ func New(gatewayURL string, callerOf CallerOf, buyers BuyerLookup, sellers Selle
 	return &forwarder{proxy: proxy, callerOf: callerOf, buyers: buyers, sellers: sellers, log: log}, nil
 }
 
-// SessionCookie 是單體 session cookie 的名稱，必須等於 rpc.SessionCookie（legacy 不依賴 httpapi，httpapi 的 TestGatewayProxyStripsTheSessionCookieName 守住兩者相同）。
 const SessionCookie = "__Host-hk_session"
 
-// StripSessionCredentials 刪掉 h 裡單體的 session 憑證：Authorization 整個刪除，Cookie 只移除 session cookie（SessionCookie），其他 cookie
-// 原樣保留。gateway 只信單體解析出的身分 header（SetIdentity），不收原始憑證（ADR 2026-10-30-identity-self-hosted-federated-login D1）。
 func StripSessionCredentials(h http.Header) {
 	h.Del("Authorization")
 	lines := h.Values("Cookie")
@@ -250,8 +231,6 @@ func StripSessionCredentials(h http.Header) {
 	}
 }
 
-// SetIdentity 刪掉 h 裡 client 帶來的身分 header，登入時（ok）再依入口認證過的呼叫者與解析的業務身分設上（#1859）。
-// 沒有登入時不設，gateway 當成訪客。
 func SetIdentity(h http.Header, c Caller, ok bool) {
 	hint := h.Get(headerActiveRole)
 	for _, k := range []string{HeaderAccountID, HeaderAccountType, HeaderLoginRole, headerActiveRole, HeaderBuyerID, HeaderStoreID, HeaderSellerSuspended, HeaderSellerCapabilities} {

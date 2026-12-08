@@ -8,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// CD1：值域只有 NORMAL 與 VIP；BLOCKLIST（含舊的小寫）、空字串與任意字串都不是分類。
 func TestCustomerTypeDomain(t *testing.T) {
 	t.Parallel()
 	for _, ok := range []CustomerType{TypeNormal, TypeVIP} {
@@ -23,7 +22,6 @@ func TestCustomerTypeDomain(t *testing.T) {
 	}
 }
 
-// CD8：Customer 型別沒有任何聯絡或個資欄位（A6-D8：CRM 只顯示暱稱與訂單統計；暱稱由 httpapi 經 buyer 補）。
 func TestCustomerHasNoContactFields(t *testing.T) {
 	t.Parallel()
 	typ := reflect.TypeOf(Customer{})

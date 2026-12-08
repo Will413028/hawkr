@@ -1,6 +1,3 @@
--- 依 objects.sql 重建 drop_objects 拿掉的 view 與函式，並建立新增的物件。Atlas 社群版略過函式、view 與複合型別，這支 migration 是手寫的（單體規則 6）；
--- 定義與 objects.sql 相同（TestSchemaFileMatchesMigrations），註解見 objects.sql。
-
 CREATE VIEW seller.store_requirement_flags AS
 SELECT s.store_id,
        s.account_id,

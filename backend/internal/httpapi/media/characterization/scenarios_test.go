@@ -141,8 +141,6 @@ var scenarios = []ch.Scenario[Driver]{
 	}},
 }
 
-// 情境清單本身的檢查（不需要服務）：名稱不可重複，否則 CI 的 job 紀錄分不出是哪一個。本機與 lint 的預設建置
-// 沒有 gateway tag，也靠它讓 scenarios 在預設建置裡有使用。
 func TestScenarioNamesAreUnique(t *testing.T) {
 	seen := map[string]bool{}
 	for _, s := range scenarios {

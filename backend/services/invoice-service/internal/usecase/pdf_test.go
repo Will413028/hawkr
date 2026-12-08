@@ -8,12 +8,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TestLooksLikePDF 釘住 §8.1.5 P8 的第二句硬要求。
-//
-// 🔴 為什麼非有不可（P8 逐字）：AMEGO 的 `file_url` 過期或被竄改時回
-// **HTTP 200 ＋ 中文純文字**。只看狀態碼會把那段文字當成 PDF 存進自有儲存，
-// 而業務表會記下 pdf_object_key ⇒ 買家點下載才發現拿到壞檔，
-// 且此時 AMEGO 那份可能已超過 180 天、再也抓不回來。
 func TestLooksLikePDF(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -36,15 +30,6 @@ func TestLooksLikePDF(t *testing.T) {
 	}
 }
 
-// TestDownloadStyleFor 釘住 §8.1.5 第 3 條：「沒打統編的發票只有 0」。
-//
-// 🔴 這是 2026-08-31 dev 實測抓到的真 bug：我原本寫死 DownloadStyle:1，
-// 而那張 B2C 發票的 recipient_tax_id 是十個 0 ⇒ AMEGO 連續回 code 53
-// 「該發票類型不可下載」，眼看要燒完 8 次重試然後以 Error 級「放棄」收場，
-// 而根本沒有任何東西壞掉。
-//
-// ⚠️ AMEGO **不會幫你擋**：同一條規格寫著「對 download_style 無值域驗證，
-// 傳 9 仍回 code:0 並產出 URL」——但「沒統編卻傳非 0」它會回 53。
 func TestDownloadStyleFor(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -63,15 +48,6 @@ func TestDownloadStyleFor(t *testing.T) {
 	}
 }
 
-// TestIsNotDownloadable 釘住 code 53 的分流。
-//
-// 🔴 §8.1.5 第 4 條逐字：「53 在官方錯誤表出現兩次且語意不同，**不可只靠 code 分支，
-// 必須同時記錄 msg**」。兩個語意（載具中獎前無 PDF ⇒ 9312 正常業務分支／該類型
-// 不可下載）的共同點是「再重試 8 次也不會變」⇒ 一律停止且**不燒 attempt**。
-//
-// 為什麼不能讓它燒完 8 次：那條路徑會印 Error 級的「放棄」log，而那是留給
-// 「法規要 5 年、AMEGO 只給 180 天，這份沒補就永久取不回」的真實風險用的。
-// 把正常業務分支混進去，第二次就會被當成狼來了。
 func TestIsNotDownloadable(t *testing.T) {
 	if !isNotDownloadable(&amego.APIError{Code: "53", Msg: "該發票類型不可下載"}) {
 		t.Error("code 53 應判為不可下載")

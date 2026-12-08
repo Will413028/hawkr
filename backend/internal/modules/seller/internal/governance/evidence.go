@@ -11,11 +11,6 @@ import (
 
 func errEvidenceNotFound() error { return apperr.NotFound("找不到這張佐證") }
 
-// ReadEvidence 讀一張佐證（後台）。授權是呼叫方的事（後台的權限，見 httpapi/adminauth）；這裡只要求管理員 ID，沒有理由或
-// 限時授權（看佐證是審案的本體）。通報或請求不存在、位置沒有佐證是 NotFound。
-// 順序是安全性質（與 KYC 證件的讀取相同）：（1）transaction 內寫一列 append-only 的讀取紀錄（誰、哪一張、何時；以外鍵指向
-// 那一張佐證，佐證寫入後不可改，所以就是送出的檔；不含內容），commit 之後才（2）向 media 讀內容。紀錄寫不進去就不讀（fail closed）；讀取失敗時紀錄仍在（嘗試也是紀錄）。
-// media 讀不到時的結果見 model.ReadSecure。
 func (s *Service) ReadEvidence(ctx context.Context, in model.ReadEvidenceInput) (model.FileContent, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.FileContent{}, err

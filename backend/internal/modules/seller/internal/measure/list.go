@@ -61,7 +61,6 @@ func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID int6
 	return active, scheduled, err
 }
 
-// AccountMeasures 是賣家自己的措施：帳號所有 stint 上的（措施的效果以帳號為單位），新到舊；state 篩選此刻的狀態。
 func (s *Service) AccountMeasures(ctx context.Context, in model.AccountMeasureListInput) (model.MeasurePage, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.MeasurePage{}, err
@@ -100,10 +99,6 @@ func (s *Service) AccountMeasures(ctx context.Context, in model.AccountMeasureLi
 	return page, err
 }
 
-// AdminMeasures 是 admin 的措施列表。預設新到舊；收件匣排序的優先序是 ReviewDue（只列複審到期的 RISK 措施：成員是 seller.review_measure_review(now)，
-// 生效中、現在不早於 review_by 前 24 小時，依 review_by 舊到新）、RequestState 是 PENDING（待處理請求的收件匣，申覆與解除請求在同一條查詢，依請求提出時間舊到新），
-// 其餘篩選照常套用（組合合法）。RequestState 是集合篩選：措施上有任一筆請求（RequestKind 不為 nil 時只看那個種類）對外的狀態
-// （model.Measure.EffectiveRequest）是這個狀態，所以措施已結束而儲存為 PENDING 的解除請求算 CLOSED、不在 PENDING 的收件匣裡。
 func (s *Service) AdminMeasures(ctx context.Context, in model.AdminMeasureListInput) (model.MeasurePage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {
@@ -198,8 +193,6 @@ func (s *Service) AdminMeasures(ctx context.Context, in model.AdminMeasureListIn
 	return page, err
 }
 
-// StoreWithActive 讀取指定的 stint（含已關閉的）與帳號此刻生效中的停權措施：店家、停權狀態、措施內容與可建立的終止事由（TerminationGrounds）來自同一個快照、同一個
-// 時間點，中間有人結束、撤銷或到期也不會讀到互相矛盾的結果。
 func (s *Service) StoreWithActive(ctx context.Context, storeID int64) (model.StoreMeasures, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.StoreMeasures{}, err

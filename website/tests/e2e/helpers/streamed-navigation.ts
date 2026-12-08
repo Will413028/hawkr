@@ -1,18 +1,5 @@
 import type { Page, Response } from "@playwright/test";
 
-/**
- * Navigation for e2e specs. Pages contain streamed Suspense boundaries, and
- * `domcontentloaded` fires before React reveals the streamed content: until
- * then a hidden staging copy `body > div[hidden][id^="S:"]` coexists with the
- * hydrated page, so text and CSS locators can hit strict-mode duplicates. A
- * boundary still showing its fallback has a `template[id^="B:"]` marker and no
- * staging copy yet, so these helpers resolve only once neither a pending
- * marker nor a staging copy remains. Specs must not pass
- * `waitUntil: "domcontentloaded"` themselves (scripts/check-e2e-streamed-goto.ts).
- * Without `options.timeout` the navigation and the reveal wait each use their
- * own Playwright defaults; when it is set, it is one deadline shared by both
- * (0 means no limit, as in Playwright).
- */
 const STAGING_SELECTOR = 'template[id^="B:"], body > div[hidden][id^="S:"]';
 
 type GotoOptions = NonNullable<Parameters<Page["goto"]>[1]>;

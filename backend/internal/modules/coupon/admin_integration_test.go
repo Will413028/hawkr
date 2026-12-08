@@ -38,7 +38,6 @@ func (f *fixture) adminDraft(mod ...func(*coupon.CreateCampaignInput)) coupon.Ca
 	return c
 }
 
-// 六支後台寫入各留一筆後台動作紀錄，對象、管理員與動作都對；發行者是呼叫的管理員，輸入帶的發行者被忽略。
 func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -82,7 +81,6 @@ func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 	}
 }
 
-// 紀錄與領域變更同一個 transaction：領域失敗不留紀錄；紀錄寫不進去（沒有管理員身分）領域變更跟著回滾。
 func TestAdminAuditAndDomainChangeCommitOrRollBackTogether(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -113,7 +111,6 @@ func TestAdminAuditAndDomainChangeCommitOrRollBackTogether(t *testing.T) {
 	}
 }
 
-// 唯讀方法不寫後台紀錄。
 func TestAdminReadsWriteNoAuditRow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -174,7 +171,6 @@ func campaignIDs(p coupon.AdminCampaignPage) []uuid.UUID {
 	return out
 }
 
-// 後台列表看得到平台與店家的活動，依狀態與發行者篩選，不含補償活動；翻頁不重不漏。
 func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -243,7 +239,6 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 	}
 }
 
-// 明細含上限（未設定與有上限分得開）、已發數量與各狀態券數；補償活動也讀得到。
 func TestAdminGetCampaignShowsLimitIssuedAndCounts(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -276,7 +271,6 @@ func (f *fixture) platformDesignated(buyers ...int64) coupon.Campaign {
 	return c
 }
 
-// 指定發放只能用在平台的活動：店家發的 DESIGNATED 活動回 NOT_FOUND，不建券、不留紀錄。
 func TestAdminIssueRejectsAStoreCampaign(t *testing.T) {
 	f := setup(t)
 	shop := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
@@ -292,7 +286,6 @@ func TestAdminIssueRejectsAStoreCampaign(t *testing.T) {
 	}
 }
 
-// 後台只能結束平台發的非補償活動：店家活動與補償活動都回 NOT_FOUND，活動、券與紀錄都不變。
 func TestAdminEndCampaignRejectsStoreAndCompensationCampaigns(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -322,7 +315,6 @@ func TestAdminEndCampaignRejectsStoreAndCompensationCampaigns(t *testing.T) {
 	}
 }
 
-// 發放先去重再檢查 1 到 500 位：500 個不重複加 1 個重複成功且只發 500 張；501 個不重複被拒。
 func TestAdminIssueDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -344,7 +336,6 @@ func TestAdminIssueDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	}
 }
 
-// 結束活動的稽核紀錄與活動操作紀錄用同一個去空白後的 reason：全空白的理由兩邊都是空。
 func TestAdminEndCampaignAuditUsesTheNormalizedReason(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -371,7 +362,6 @@ func TestAdminEndCampaignAuditUsesTheNormalizedReason(t *testing.T) {
 	}
 }
 
-// 指定發放對補償活動（無論發行者）回 NOT_FOUND，不建券：補償券只由系統依來源冪等發放。
 func TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -392,7 +382,6 @@ func TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt(t *testing.T) {
 	}
 }
 
-// 稽核紀錄的 granted_buyers 是去重後的人數，不是請求的原始個數。
 func TestAdminIssueAuditRecordsTheDeduplicatedBuyerCount(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -405,7 +394,6 @@ func TestAdminIssueAuditRecordsTheDeduplicatedBuyerCount(t *testing.T) {
 	}
 }
 
-// 後台發布只限平台發的非補償活動：店家發的 DRAFT 活動回 NOT_FOUND 且狀態不變、不留紀錄；平台的照常發布。
 func TestAdminPublishRejectsAStoreCampaign(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -452,7 +440,6 @@ func TestAdminCreateDesignatedCampaignHasNoStoreScope(t *testing.T) {
 	}
 }
 
-// 非 DESIGNATED 的活動帶名單：不查買家，維持「名單只給 DESIGNATED」的錯誤。
 func TestAdminCreateCampaignLooksUpBuyersOnlyForDesignated(t *testing.T) {
 	f := setup(t)
 	f.buyers.missing[buyer1] = true

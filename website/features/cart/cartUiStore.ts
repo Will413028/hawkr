@@ -9,7 +9,7 @@ export interface AppliedCoupon {
 	title: string;
 	kind: CartAvailableCoupon["kind"];
 	estimatedDiscount: number;
-	/** 券適用賣家的 store surrogate（來自 `applicableStoreId`；空 = 全平台券）。 */
+
 	storeId: string;
 }
 

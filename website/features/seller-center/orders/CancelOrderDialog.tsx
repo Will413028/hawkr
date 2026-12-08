@@ -19,11 +19,6 @@ const CANCEL_REASON_ITEMS: ReadonlyArray<{ value: string; label: string }> = [
 	SellerCancelReason.OTHER,
 ].map((value) => ({ value, label: SELLER_CANCEL_REASON_LABEL[value] }));
 
-/**
- * 賣家取消訂單對話框 — 列表頁 kebab 與訂單詳情抽屜共用。後端
- * seller_cancellations endpoint 只接受 待出貨(paid/preparing) 狀態，呼叫端
- * 需先以 `canCancelOrder(order)` 把關，取消成功後系統會自動退款給買家。
- */
 export default function CancelOrderDialog({
 	order,
 	onClose,
@@ -116,7 +111,6 @@ export default function CancelOrderDialog({
 	);
 }
 
-/** 賣家可取消的狀態：待出貨(paid/preparing)。後端只接受 status 10/20。 */
 export function canCancelOrder(order: Pick<Order, "status">): boolean {
 	return order.status === "paid" || order.status === "preparing";
 }

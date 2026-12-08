@@ -1,14 +1,8 @@
 import type { AuthStatus } from "./session-state";
 
-/**
- * Which auth affordance the navbar's right rail shows. Single decision point so
- * the "登入 link vs skeleton vs member menu" choice can't drift between the places
- * the JSX branches.
- */
 export type AuthRailMode = "skeleton" | "guest" | "buyer" | "seller";
 
 export interface AuthRailInput {
-	/** The server's session answer; `unknown` until it arrives. */
 	status: AuthStatus;
 	activeRole: "buyer" | "seller" | null;
 }

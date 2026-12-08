@@ -27,35 +27,24 @@ export type FeedFilterMode = "all" | "followed";
 
 interface InfiniteFeedProps {
 	initialPosts: PostListItem[];
-	/** Public feed opts in; seller storefronts keep their existing eager policy. */
+
 	progressiveImages?: boolean;
 	initialPage?: number;
-	/** The page_token after `initialPosts`; empty or omitted means the seed is
-	 * the whole list (no further page). */
+
 	initialNextPageToken?: string;
 	pageSize?: number;
 	sellerId?: number | string;
 	hashtag?: string;
 	initialSeedFailed?: boolean;
-	/** Set by routes whose server render already fetched page one for this
-	 * scope (seller posts), so the seed is kept instead of being refetched. */
+
 	initialPostsMatchQuery?: boolean;
 	hasActiveFilter?: boolean;
-	/**
-	 * `"all"` shows every fetched post; `"followed"` keeps only posts
-	 * whose `sellerId` is in `followedIds`. Filter runs client-side
-	 * because `/public/posts` doesn't accept a subscribed query
-	 * (tracked in docs/backend-issues/feed-subscribed.md).
-	 */
+
 	filterMode?: FeedFilterMode;
 	activeTab?: FeedListSnapshotTab;
-	/** Post id from a deep link (e.g. /feed?post=123 from the megamenu's
-	 *  本週主題 card). When this id is present in `visiblePosts`, the
-	 *  detail viewer opens to it on mount. Fires once per id. */
+
 	initialPostId?: string;
-	/** Deep-linked post fetched on the client (ISR route reads `?post` without a
-	 *  server render). Prepended to the visible list so the viewer can open it
-	 *  even when it is not part of the canonical feed page. */
+
 	deepLinkPost?: PostListItem | null;
 	restoredSnapshot?: FeedListSnapshot | null;
 }

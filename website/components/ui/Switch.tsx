@@ -12,13 +12,6 @@ export interface SwitchProps {
 	className?: string;
 }
 
-/**
- * Hawkr boolean switch. HeroUI supplies React Aria keyboard, focus and
- * switch semantics; the brand scope maps its checked state to our theme
- * tokens. Keep labels outside this control so settings rows can own their
- * responsive layout without duplicating switch mechanics.
- * @import import { Switch } from '@/components/ui/Switch';
- */
 export function Switch({
 	checked,
 	onCheckedChange,

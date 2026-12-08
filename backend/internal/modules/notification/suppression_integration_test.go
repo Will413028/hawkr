@@ -131,8 +131,6 @@ func (f *webhookFixture) receive(t *testing.T, id, body string) {
 	}
 }
 
-// 永久退信與投訴：先寫 platform/inbox（這時 suppression 名單還沒有）並排派送 job，派送之後位址的雜湊才進名單（原因分 HARD_BOUNCE 與 COMPLAINT）；
-// 暫時退信與未定的退信不寫入；同一則事件重送不重複寫入、不重複排 job。
 func TestBounceAndComplaintWebhooksGoThroughTheInboxBeforeSuppression(t *testing.T) {
 	t.Parallel()
 	f := setupWebhook(t, resendSecret)
@@ -163,7 +161,6 @@ func TestBounceAndComplaintWebhooksGoThroughTheInboxBeforeSuppression(t *testing
 	}
 }
 
-// 名單沒有明文位址的欄位；inbox 的 payload 從寫入起就只有原因與雜湊（處理前後都沒有位址、也沒有原始事件的其他欄位）。
 func TestSuppressionKeepsNoPlainAddressAnywhere(t *testing.T) {
 	t.Parallel()
 	f := setupWebhook(t, resendSecret)
@@ -199,7 +196,6 @@ func TestSuppressionKeepsNoPlainAddressAnywhere(t *testing.T) {
 	check("處理後")
 }
 
-// 退信可由管理員（內部方法）移除，投訴永遠不可移除；位址不在名單回 false。輪替期間舊密鑰寫的列同樣找得到；投訴會把先前的退信列升級成 COMPLAINT。
 func TestHardBounceIsRemovableButComplaintIsNot(t *testing.T) {
 	t.Parallel()
 	f := setupWebhook(t, resendSecret)
@@ -251,7 +247,6 @@ func (f *webhookFixture) mustInsertHash(t *testing.T, key []byte, address, reaso
 	}
 }
 
-// 簽章不合回 invalid_argument、沒有寫入；沒有設定密鑰回 failed_precondition。
 func TestResendWebhookRejectsBadSignaturesAndMissingSecret(t *testing.T) {
 	t.Parallel()
 	f := setupWebhook(t, resendSecret)

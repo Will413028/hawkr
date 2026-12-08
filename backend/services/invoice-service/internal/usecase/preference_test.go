@@ -204,11 +204,6 @@ func prefAmegoErr(code string) error {
 	return &amego.APIError{Endpoint: "/json/barcode", Code: code, Msg: "x", Class: amego.ClassPermanent}
 }
 
-// 手機條碼在**存進 DB 之前**要先驗存在性（#3256 入口層）。
-//
-// 🔴 這一層之前不存在：dev 實測時我送了一個明顯無效的 /ZZZZZZZ，profile 照樣建立成功
-// （displayValue 都遮罩好了），直到付款後開票才被 AMEGO 擋下。買家要等到那時才知道
-// 自己打錯了，而那時只剩「轉人工」一條路。
 func TestPreferenceCreate_RejectsNonExistentBarcode(t *testing.T) {
 	for _, tc := range []struct{ name, code string }{
 		{"不存在", "9000113"},
@@ -234,10 +229,6 @@ func TestPreferenceCreate_RejectsNonExistentBarcode(t *testing.T) {
 	}
 }
 
-// 🔴 fail-open：驗證服務本身出問題時不得擋住買家存載具。
-//
-// 這支是上面那支的鑑別力來源：少了它，一個「只要 VerifyMobileBarcode 回錯就擋」的
-// 實作也會通過——而那會讓一次 AMEGO 逾時把所有買家的載具設定都擋掉。
 func TestPreferenceCreate_BarcodeVerifyFailureIsFailOpen(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -263,7 +254,6 @@ func TestPreferenceCreate_BarcodeVerifyFailureIsFailOpen(t *testing.T) {
 	}
 }
 
-// 非手機條碼不呼叫驗證：/json/barcode 只驗手機條碼，拿捐贈碼去問是白費一次配額。
 func TestPreferenceCreate_NonBarcodeSkipsVerification(t *testing.T) {
 	uc, _ := newPreferenceHarness(t)
 	v := &stubBarcodeVerifier{}
@@ -403,8 +393,6 @@ func TestPreference_Create_LimitExceeded(t *testing.T) {
 	}
 }
 
-// TestPreference_Create_LimitIsPerBuyer 釘住「上限述詞帶 buyer_id」：
-// 別人的 20 筆不該讓我建不了第 1 筆。
 func TestPreference_Create_LimitIsPerBuyer(t *testing.T) {
 	rows := make([]domain.BuyerPreference, 0, buyerProfileCap)
 	for i := 0; i < buyerProfileCap; i++ {
@@ -479,9 +467,6 @@ func TestPreference_Delete(t *testing.T) {
 	}
 }
 
-// TestPreference_Delete_DefaultIsBlocked 釘住 9304：刪除預設一律擋、不自動改指。
-//
-// 自動改指會讓下一次結帳靜默換成另一種載具，而發票開錯載具只能作廢重開。
 func TestPreference_Delete_DefaultIsBlocked(t *testing.T) {
 	uc, repo := newPreferenceHarness(t, carrierRow(502, prefBuyerA, "/AAA***1", true))
 
@@ -515,11 +500,6 @@ func TestPreference_SetDefault_ExactlyOneDefault(t *testing.T) {
 	}
 }
 
-// TestPreference_SetDefault_ForeignIDKeepsMyDefault 是本檔最重要的一格。
-//
-// ClearDefault 與 SetDefault 若不同交易（或失敗不 rollback），打一個不屬於你的 id
-// 會把你原本的預設清掉：前端收到 404，而你的預設**真的沒了**，下一次結帳靜默開成
-// 無載具發票。
 func TestPreference_SetDefault_ForeignIDKeepsMyDefault(t *testing.T) {
 	uc, repo := newPreferenceHarness(t,
 		carrierRow(701, prefBuyerA, "/AAA***1", true),

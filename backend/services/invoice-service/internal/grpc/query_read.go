@@ -13,7 +13,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ListBuyerInvoiceDocuments 是 B09 買家發票中心（端點 68）。
 func (s *InvoiceServer) ListBuyerInvoiceDocuments(
 	ctx context.Context, req *pb.ListBuyerInvoiceDocumentsRequest,
 ) (*pb.ListBuyerInvoiceDocumentsResponse, error) {
@@ -61,9 +60,6 @@ func (s *InvoiceServer) ListBuyerInvoiceDocuments(
 	}, nil
 }
 
-// GetBuyerInvoiceDocument 是 B05 的 document-scoped 入口（端點 69）。
-//
-// 不帶 order_no：方向三（平台 → 買家）的發票沒有訂單，帶了就填不出來。
 func (s *InvoiceServer) GetBuyerInvoiceDocument(
 	ctx context.Context, req *pb.GetBuyerInvoiceDocumentRequest,
 ) (*pb.GetInvoiceDocumentResponse, error) {
@@ -86,10 +82,6 @@ func (s *InvoiceServer) GetBuyerInvoiceDocument(
 	return &pb.GetInvoiceDocumentResponse{Code: 0, Message: msgSuccess, Data: s.toDetail(view)}, nil
 }
 
-// GetInvoiceDocument 是 B05 的 order-scoped 入口（端點 9）。
-//
-// order_no 不匹配走**同一個** 9301（§8.1.4(c)）：另開一個碼等於在回應裡放一個
-// 可以區分「不是你的」與「不存在」的旗標。
 func (s *InvoiceServer) GetInvoiceDocument(
 	ctx context.Context, req *pb.GetInvoiceDocumentRequest,
 ) (*pb.GetInvoiceDocumentResponse, error) {
@@ -112,11 +104,6 @@ func (s *InvoiceServer) GetInvoiceDocument(
 	return &pb.GetInvoiceDocumentResponse{Code: 0, Message: msgSuccess, Data: s.toDetail(view)}, nil
 }
 
-// GetOrderInvoice 回一張訂單的發票現況（B04，端點 8）。
-//
-// 🔴 **documents 是 repeated 且必須全帶**：一張訂單在 VOID_AND_REISSUE 之後會有多份
-// 文件（舊的 SUPERSEDED、新的指回鏈頭）。只取第一筆的實作會讓買家看到作廢前的舊發票，
-// 而畫面完全正常 —— 那正是 ListOrderDocumentsForBuyer 被寫成 :many 的理由。
 func (s *InvoiceServer) GetOrderInvoice(
 	ctx context.Context, req *pb.GetOrderInvoiceRequest,
 ) (*pb.GetOrderInvoiceResponse, error) {
@@ -164,7 +151,6 @@ func (s *InvoiceServer) GetOrderInvoice(
 	}, nil
 }
 
-// GetInvoiceCorrection 回買家自己的一件修改申請（端點 12）。
 func (s *InvoiceServer) GetInvoiceCorrection(
 	ctx context.Context, req *pb.GetInvoiceCorrectionRequest,
 ) (*pb.InvoiceCorrectionResponse, error) {
@@ -201,9 +187,6 @@ func toCorrectionData(r domain.CorrectionRequest) *pb.InvoiceCorrectionData {
 	}
 }
 
-// ListOrderInvoiceComplaints 回這張訂單底下這位買家的申訴案（端點 13 的 GET）。
-//
-// 它是「拿到 9310 之後要看得到既有案件」的落點；清單端點的 Tier A 正確形狀是空 records。
 func (s *InvoiceServer) ListOrderInvoiceComplaints(
 	ctx context.Context, req *pb.ListOrderInvoiceComplaintsRequest,
 ) (*pb.ListInvoiceComplaintsResponse, error) {
@@ -250,11 +233,6 @@ func (s *InvoiceServer) complaintListResponse(
 	}
 }
 
-// GetSellerInvoiceOverview 是 S01 發票與稅籍總覽（端點 16）。
-//
-// 🔴 **沒有任何業務碼**：賣家還沒有 issuer／稅務資格／provider 帳號都是正常狀態
-// （上線當天的全體），一律回 code 0 ＋ 三態投影值。回 404 會讓每一位賣家的
-// 側欄入口都是死的。
 func (s *InvoiceServer) GetSellerInvoiceOverview(
 	ctx context.Context, req *pb.GetSellerInvoiceOverviewRequest,
 ) (*pb.GetSellerInvoiceOverviewResponse, error) {
@@ -294,7 +272,6 @@ func (s *InvoiceServer) GetSellerInvoiceOverview(
 	}, nil
 }
 
-// ListSellerInvoiceDocuments 是 S06 賣家銷項紀錄（端點 30）。
 func (s *InvoiceServer) ListSellerInvoiceDocuments(
 	ctx context.Context, req *pb.ListSellerInvoiceDocumentsRequest,
 ) (*pb.ListSellerInvoiceDocumentsResponse, error) {
@@ -364,11 +341,6 @@ func buyerKindOf(doc domain.Document) string {
 	return "B2C"
 }
 
-// GetSellerInvoiceDocument 是 S07 賣家發票明細（端點 31）。
-//
-// 🔴 **本支是遮罩函式的第一條生產路徑**：賣家不是買家個資的資料主體 ⇒ 載具識別碼
-// 依 §8.1.3(b) 必須遮罩，而遮罩發生在 usecase（它才知道 viewer 是誰）。
-// 本層拿到的 CarrierSummary 已經是遮罩後的值 —— **不要在這裡再解一次密**。
 func (s *InvoiceServer) GetSellerInvoiceDocument(
 	ctx context.Context, req *pb.GetSellerInvoiceDocumentRequest,
 ) (*pb.GetSellerInvoiceDocumentResponse, error) {
@@ -404,11 +376,6 @@ func (s *InvoiceServer) GetSellerInvoiceDocument(
 	}, nil
 }
 
-// ListSellerReceivedInvoiceDocuments 是 S12 賣家進項（端點 72）。
-//
-// 🔴 它與端點 30 是**兩個資料集**：銷項可作廢可折讓、進項是唯讀報稅憑證。
-// 進項的列裡刻意沒有任何動作相關欄位（沒有 latest_job_id／can_*）——
-// 賣家對別人開給他的發票沒有作廢的法律地位。
 func (s *InvoiceServer) ListSellerReceivedInvoiceDocuments(
 	ctx context.Context, req *pb.ListSellerReceivedInvoiceDocumentsRequest,
 ) (*pb.ListSellerReceivedInvoiceDocumentsResponse, error) {
@@ -453,7 +420,6 @@ func (s *InvoiceServer) ListSellerReceivedInvoiceDocuments(
 	}, nil
 }
 
-// GetSellerInvoiceJob 是 S08 賣家異常詳情（端點 33）。
 func (s *InvoiceServer) GetSellerInvoiceJob(
 	ctx context.Context, req *pb.GetSellerInvoiceJobRequest,
 ) (*pb.GetSellerInvoiceJobResponse, error) {
@@ -476,11 +442,6 @@ func (s *InvoiceServer) GetSellerInvoiceJob(
 	return &pb.GetSellerInvoiceJobResponse{Code: 0, Message: msgSuccess, Data: s.toJobInfoView(view)}, nil
 }
 
-// ListOrderExternalIssuances 是子路由 62R（端點 62 的前置讀取）。
-//
-// 🔴 述詞寫死在 usecase、**不接受任何 status query**：放寬就退化成 S08 的等價物，
-// 而 S08 對停權賣家是 BLOCK（§3 D16）—— 述詞是這條路由的安全邊界，不是效能優化。
-// 查無／越權／訂單不存在一律 code 0 ＋ 空 records，不回 9340。
 func (s *InvoiceServer) ListOrderExternalIssuances(
 	ctx context.Context, req *pb.ListOrderExternalIssuancesRequest,
 ) (*pb.ListOrderExternalIssuancesResponse, error) {
@@ -514,10 +475,6 @@ func (s *InvoiceServer) ListOrderExternalIssuances(
 
 const sellerComplaintSortCreatedDesc = "created_at_desc"
 
-// ListSellerInvoiceComplaints 是 S09 賣家申訴列表（端點 34）。
-//
-// status query 是**視圖名不是狀態值**（§6.1.11）：三個視圖互斥且窮盡。
-// ⚠️ 這與 ADM 側的端點 58 規則相反（那裡的 OVERDUE 刻意是交集視圖），兩處不可互相套用。
 func (s *InvoiceServer) ListSellerInvoiceComplaints(
 	ctx context.Context, req *pb.ListSellerInvoiceComplaintsRequest,
 ) (*pb.ListInvoiceComplaintsResponse, error) {
@@ -549,7 +506,6 @@ func (s *InvoiceServer) ListSellerInvoiceComplaints(
 	return s.complaintListResponse(ctx, out, toComplaintInfo, true), nil
 }
 
-// GetSellerInvoiceComplaint 是 S10 賣家申訴詳情（端點 35）。
 func (s *InvoiceServer) GetSellerInvoiceComplaint(
 	ctx context.Context, req *pb.GetSellerInvoiceComplaintRequest,
 ) (*pb.InvoiceComplaintResponse, error) {
@@ -574,14 +530,6 @@ func (s *InvoiceServer) GetSellerInvoiceComplaint(
 	return &pb.InvoiceComplaintResponse{Code: 0, Message: msgSuccess, Data: info}, nil
 }
 
-// GetInvoiceOverviewForAdmin 是 A01 營運總覽（端點 37）。
-//
-// 🔴 8 個 KPI 是**封閉列舉**，每一個都帶著自己的口徑（definition）出去：沒有口徑的
-// 儀表板數字會讓兩個人看同一個畫面得到不同結論，而 A01 是排班決定「今天先處理什麼」
-// 的依據。
-//
-// 🔴 near_deadline 是 pending_tax_reviews 的子集、needs_manual 與 pending_jobs
-// 不相交但都不是全集 ⇒ **A01 不得顯示任何合計**。
 func (s *InvoiceServer) GetInvoiceOverviewForAdmin(
 	ctx context.Context, req *pb.GetInvoiceOverviewForAdminRequest,
 ) (*pb.GetInvoiceOverviewForAdminResponse, error) {
@@ -622,10 +570,6 @@ func kpiValueOf(k usecase.KpiItem) string {
 	return fmtInt64(k.Value)
 }
 
-// ListTaxReviewsForAdmin 是 A02 稅務身分審核佇列（端點 38）。
-//
-// filter 是**視圖名不是狀態值**，且六個 filter **不互斥**（NEAR_DEADLINE 與 EXTENDED
-// 是交集視圖）⇒ 六個 filter 的筆數加總 ≠ 總筆數，A02 的 UI 不得顯示「合計」。
 func (s *InvoiceServer) ListTaxReviewsForAdmin(
 	ctx context.Context, req *pb.ListTaxReviewsForAdminRequest,
 ) (*pb.ListTaxReviewsForAdminResponse, error) {
@@ -700,11 +644,6 @@ func fmtOptInt64(v *int64) string {
 	return strconv.FormatInt(*v, 10)
 }
 
-// ListProviderAccountsForAdmin 是 A04 AMEGO 串接監控（端點 42）。
-//
-// 🔴 status 是**含三態投影**的值：查無 provider account 列 ⇒ NOT_STARTED（上線當天
-// 的全體），有列但 status 為未知值 ⇒ CONFIG_ERROR。照需求書字面把空值一律當成
-// 配置錯誤，上線當天每一個既有賣家都會被標成配置錯誤（§6.1.13）。
 func (s *InvoiceServer) ListProviderAccountsForAdmin(
 	ctx context.Context, req *pb.ListProviderAccountsForAdminRequest,
 ) (*pb.ListProviderAccountsForAdminResponse, error) {
@@ -756,10 +695,6 @@ func (s *InvoiceServer) ListProviderAccountsForAdmin(
 	}, nil
 }
 
-// ListInvoiceDocumentsForAdmin 是 A12 全平台發票文件（端點 47）。
-//
-// store_id 在這裡是**篩選不是授權**（不給 ＝ 全平台）——這正是它不能與端點 30
-// 共用一支查詢的理由：後者的 store_id 是必填的授權述詞。
 func (s *InvoiceServer) ListInvoiceDocumentsForAdmin(
 	ctx context.Context, req *pb.ListInvoiceDocumentsForAdminRequest,
 ) (*pb.ListInvoiceDocumentsForAdminResponse, error) {
@@ -798,11 +733,6 @@ func (s *InvoiceServer) ListInvoiceDocumentsForAdmin(
 	}, nil
 }
 
-// ListInvoiceJobsForAdmin 是 A05 工作與異常佇列（端點 50）。
-//
-// 🔴 tab 是六個分頁名，它們是 20 個 job 狀態的**分割**（聯集 ＝ 20、兩兩交集 ＝ 空）。
-// 🔴 upload_status 與 tab **正交、不是第七個分頁**：它是「發票開出來了，但財政部端
-// 沒收到」那一類的唯一入口 —— 那些 job 落 COMPLETED，與真正完成的混在同一頁。
 func (s *InvoiceServer) ListInvoiceJobsForAdmin(
 	ctx context.Context, req *pb.ListInvoiceJobsForAdminRequest,
 ) (*pb.ListInvoiceJobsForAdminResponse, error) {
@@ -841,10 +771,6 @@ func (s *InvoiceServer) ListInvoiceJobsForAdmin(
 	}, nil
 }
 
-// ListInvoiceComplaintsForAdmin 是 A07 申訴處理佇列（端點 58）。
-//
-// 🔴 五個 tab **不互斥**（OVERDUE 是橫切視圖）⇒ 加總 ≠ 總筆數，A07 的 UI 不得顯示
-// 「合計」、也不得用「總數 − 其他四頁」倒算任何一頁。這與端點 50 的六分頁**規則相反**。
 func (s *InvoiceServer) ListInvoiceComplaintsForAdmin(
 	ctx context.Context, req *pb.ListInvoiceComplaintsForAdminRequest,
 ) (*pb.ListInvoiceComplaintsResponse, error) {
@@ -893,10 +819,6 @@ func (s *InvoiceServer) ListInvoiceComplaintsForAdmin(
 	}, nil
 }
 
-// ListInvoiceAuditLogsForAdmin 是 A10 稽核查詢（端點 61）。
-//
-// ⚠️ before_json／after_json 的遮罩在**寫入時**完成（§6.1.14）：查詢時遮罩表示
-// DB 裡存著明文，而本表保存 5 年 ＝ 一個五年期的明文 PII 倉庫。本支原樣回傳。
 func (s *InvoiceServer) ListInvoiceAuditLogsForAdmin(
 	ctx context.Context, req *pb.ListInvoiceAuditLogsForAdminRequest,
 ) (*pb.ListInvoiceAuditLogsForAdminResponse, error) {
@@ -1105,14 +1027,6 @@ func invalidViewError(err error, field string) error {
 	return status.Errorf(codes.InvalidArgument, "%s: %v", field, err)
 }
 
-// GetSellerInvoiceCapabilitySimple 回這位賣家目前有沒有開票能力。
-//
-// 🔴 它與 S01 總覽（端點 16）**讀同一份投影**，不另算一次：兩份實作漂移的症狀是
-// 「seller-service 說這位賣家可以自動開票、發票模組說不行」，而兩邊都不會報錯。
-// 這與 checkout 的 ResolveMode 一律經 domain.ResolveFulfillmentMode 是同一條理由。
-//
-// 內部 RPC ⇒ 必須過 HMAC 簽章閘（§5.2）：本支回的是賣家的稅務審核狀態與接單上限，
-// 不是可以讓任何同 namespace 的 pod 拿走的東西。
 func (s *InvoiceServer) GetSellerInvoiceCapabilitySimple(
 	ctx context.Context, req *pb.GetSellerInvoiceCapabilitySimpleRequest,
 ) (*pb.GetSellerInvoiceCapabilitySimpleResponse, error) {
@@ -1144,16 +1058,11 @@ func (s *InvoiceServer) GetSellerInvoiceCapabilitySimple(
 	}, nil
 }
 
-// WithCalendarMirror 掛上行事曆鏡像的 usecase；用 setter 是因為 NewInvoiceServer 已有 19 個位置參數。
 func (s *InvoiceServer) WithCalendarMirror(m *usecase.BusinessCalendarMirror) *InvoiceServer {
 	s.calendar = m
 	return s
 }
 
-// ReplaceBusinessDayMirror 收單體推送的涵蓋區間與假日，同一交易內整段覆蓋。
-//
-// 內部 RPC ⇒ 過 requireInternalCall（HMAC 簽章由 interceptor 驗）。日期不合整批拒絕回
-// InvalidArgument；交易失敗回 Internal，兩者都保留舊鏡像，單體下次對帳會重送。
 func (s *InvoiceServer) ReplaceBusinessDayMirror(
 	ctx context.Context, req *pb.ReplaceBusinessDayMirrorRequest,
 ) (*pb.ReplaceBusinessDayMirrorResponse, error) {

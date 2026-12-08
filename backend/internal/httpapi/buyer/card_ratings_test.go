@@ -75,7 +75,6 @@ func followsFixture(t *testing.T, ratings *countedRatings) (*App, context.Contex
 	return mustApp(t, m, rpc.Images{}, Ports{Stores: fakeStores{cards: cards}}, stats), ctx
 }
 
-// 追蹤清單的卡片帶所在地與評分；評價來源沒回的店是確實沒有評價；整份清單只讀一次評價。
 func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 	ratings := &countedRatings{stats: map[int64]httpseller.RatingStats{1: {Count: 8, Average: 4.25}}}
 	h, ctx := followsFixture(t, ratings)
@@ -95,7 +94,6 @@ func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 	}
 }
 
-// 評價失敗不影響清單：卡片照常、評分不設、RPC 成功（不轉成 Unavailable）。
 func TestAFailedRatingReadDoesNotFailTheList(t *testing.T) {
 	ratings := &countedRatings{err: errors.New("review unavailable")}
 	h, ctx := followsFixture(t, ratings)

@@ -1,15 +1,3 @@
-// Package prospect 是商家名單（站外業者的 BD 名單）：建立（含建立前的比對）、清單、讀取、部分更新、封存與還原、合併、
-// 手動轉成店家、統編對帳、疑似重複、採購候選搜尋與主要聯絡 email，以及品牌圖片。來源是 seller-service 的 seller_prospects
-// （遷移計畫 A3b 步驟 7c 階段 4）；聯絡方式與比對的模型見 ADR 2026-10-04-prospect-contact-points-and-matching。
-//
-// 聯絡方式（email、電話、網站、社群帳號）是 prospect_contacts 的清單：值是管理員輸入的原值，比對鍵由解析器推導（可為空），
-// 某個類型有聯絡方式時恰好一個是主要的；建立與更新整批替換。比對鍵不唯一：建立、修改聯絡方式與還原時，與其他未封存的業者
-// 有相同比對鍵、而且沒有標記為不是同一家的，回 PROSPECT_MATCH_FOUND；管理員確認不是同一家（ConfirmedDistinct）後在同一個
-// transaction 記下 prospect_distinct_pairs 再寫入。合併把輸家的聯絡方式併入贏家、配對改掛贏家，輸家封存。統編是權威識別碼，
-// 在未封存（進行中或已入駐）的業者之間由資料庫保證唯一。名稱相同與比對鍵相同的配對都只交給人判斷（建立前的比對與疑似重複清單），永不自動合併。
-//
-// 寫入以整列的 version 做樂觀鎖（文字、聯絡方式與圖片共用）。品牌圖片在寫入的 transaction 內 Confirm，被換掉的圖與封存、合併清掉的圖
-// 在同一個 transaction 內 MarkDeleted，與店家的 logo、封面同一種做法。
 package prospect
 
 import (
@@ -33,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -41,10 +28,8 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是商家名單的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func errVersionConflict() error { return apperr.VersionConflict("業者資料已被修改") }
@@ -105,9 +90,6 @@ func load(ctx context.Context, q *store.Queries, row store.SellerProspect) (mode
 	return p, nil
 }
 
-// Create 建立一個業者；聯絡方式與分類在同一個 transaction 寫入。統編已被別的未封存業者持有時回 AlreadyExists（reason PROSPECT_TAX_ID_HELD，metadata prospectIds 是持有者的
-// ID）；聯絡方式的比對鍵與其他未封存業者相同、而且沒有標記為不是同一家時回 PROSPECT_MATCH_FOUND，ConfirmedDistinct 涵蓋全部
-// 相符的業者時才建立，並在同一個 transaction 記下這些配對（建立之前用 Preview 看有哪些可能的重複）。
 func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (model.Prospect, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.Prospect{}, err
@@ -167,9 +149,6 @@ func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (mod
 	return out, nil
 }
 
-// Preview 建立之前的比對：回傳可能是同一家的業者，每個業者只出現一次、取最高的層級（T1 統編相同；T2 聯絡方式的比對鍵相同；
-// T3 名稱相同，只供人判斷）。T1 讓 Create 被拒絕；T2 讓 Create 回 PROSPECT_MATCH_FOUND（確認不是同一家才建立）。聯絡方式
-// 只用來推導比對鍵，不要求主要的。
 func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([]model.ProspectMatch, error) {
 	for _, c := range in.Contacts {
 		if !slices.Contains(model.ContactKindValues(), c.Kind) {
@@ -248,7 +227,6 @@ func tierRank(t model.ProspectMatchTier) int {
 	return 2
 }
 
-// Get 讀一個業者（任何狀態），帶聯絡方式與分類。
 func (s *Service) Get(ctx context.Context, id int64) (model.Prospect, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Prospect{}, err
@@ -261,7 +239,6 @@ func (s *Service) Get(ctx context.Context, id int64) (model.Prospect, error) {
 	return load(ctx, q, row)
 }
 
-// List 是 admin 的清單：預設只看 ACTIVE，新到舊的 keyset，預設 20、上限 100。
 func (s *Service) List(ctx context.Context, in model.ProspectListInput) (model.ProspectPage, error) {
 	size, err := pagination.PageSize(in.PageSize, 20, 100)
 	if err != nil {
@@ -365,13 +342,6 @@ func planUpdate(ctx context.Context, q *store.Queries, row store.SellerProspect,
 	return plan, nil
 }
 
-// Update 部分更新（只有 ACTIVE 的業者可以改）：nil 保留原值，空字串清成沒有值，合併後整體再驗證一次；ExpectedVersion 不符回
-// VersionConflict，沒有任何改變時回傳目前的業者、不寫入（版本不變，過期的版本照樣衝突）。Contacts 非 nil 時整批替換聯絡方式：
-// 改變時新的比對鍵與其他未封存業者相同、而且沒有標記為不是同一家，回 PROSPECT_MATCH_FOUND（ConfirmedDistinct 涵蓋全部相符的
-// 業者時才寫入，並在同一個 transaction 記下配對）；統編被別的未封存業者持有回 FailedPrecondition（reason PROSPECT_TAX_ID_HELD）。
-//
-// Logo、Cover 非 nil 時換圖：先做所有不需寫入的判斷（狀態、版本、驗證、統編、聯絡方式的比對，被拒絕的請求不消耗 staged token），
-// 再於同一個版本條件的 transaction 內 Confirm 新圖、寫入文字、聯絡方式與圖片的 key 與 asset ID，並把被換掉的圖 MarkDeleted；任何一步失敗整筆回滾。
 func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (model.Prospect, error) {
 	if err := model.Positive(in.ProspectID, in.AdminID); err != nil {
 		return model.Prospect{}, err

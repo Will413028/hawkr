@@ -172,8 +172,6 @@ func wantCode(t *testing.T, err error, code connect.Code) {
 	}
 }
 
-// 建帳就是買家（ADR 2026-09-30-account-created-provisions-buyer）：第一次 GetSession 建帳時同一個 transaction 就有
-// 買家；買家不是角色（W5），roles 是空的。帶 X-Active-Role: SELLER 首次登入也一樣：Connect 不讀它，帳號還不是賣家。
 func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})
@@ -425,7 +423,6 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-// GetAccount 以 ID 讀一個存活的帳號；不存在與已刪除（墓碑）的都回 not_found，與 ListAccounts 只列存活帳號一致。
 func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})

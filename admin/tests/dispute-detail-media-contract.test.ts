@@ -6,26 +6,6 @@ import {
 	selectDisputePhotoKeys,
 } from "../src/lib/disputes/detail";
 
-/**
- * `GET /api/v1/admin/after_sales/{case_no}` 的媒體欄位契約。
- *
- * 兩份 fixture 是 gateway 的**實打回應原文**（2026-08-05 重新擷取，
- * `curl -H "Authorization: Bearer <admin JWT>" \
- *   http://127.0.0.1:19900/api/v1/admin/after_sales/{A674611149,A882981464}`）。
- * 打的是本機建置的 gateway 經 SSH 通道接 dev cluster 的 aftersales-service —— 因為
- * 頭像欄位收斂（`buyerAvatarKey`/`buyerAvatarUrl` → `avatarKey`/`avatarUrl`，49 §6.6
- * 扁平成對）的 backend commit 當時尚未部署到 test-api。除這兩欄外，回應與前一版
- * 擷取逐欄一致。
- * 不是手寫的期望值 —— 手寫 wire shape 正是這個 bug 的成因：爭議詳情頁自己宣告了
- * `evidence: { url, thumbnailUrl }`、`items: { productName, unitPrice }`、
- * `caseDetail.appealSubmittedAt`、`timeline: { desc }` 四組 gateway 從來沒送過的欄位，
- * TypeScript 全程無異議，畫面就一路空框 / 印 "undefined"（hawkr-website#430 A2）。
- *
- * 因此本檔的斷言分兩種，缺一不可：
- *   正向 — 選取器對實打回應取得到值（照片非空、金額轉得出數字）
- *   反向 — 舊欄位名在 wire 上**確實不存在**（否則「兩個名字都讀」的相容層照樣會通過）
- */
-
 const APPEAL_CASE = {
 	adminContext: {
 		buyerAppealReason: "不同意賣家拒絕理由",

@@ -267,10 +267,7 @@ export default function HomeCompactMarketStage({
 				</header>
 				{activeFeed ? (
 					<div className="relative flex-1 min-h-0 overflow-hidden">
-						{/* All feed cards live in one flex track, same as the Hawkr 動態
-						    dropdown carousel, so drag reveals the adjacent card before
-						    snapping to it.
-						    biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the arrow buttons and the card's own keyboard handler remain the accessible controls. */}
+						{/* biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the arrow buttons and the card's own keyboard handler remain the accessible controls. */}
 						<div
 							className="flex h-full w-full gap-[16px] select-none touch-pan-y [&_img]:pointer-events-none"
 							style={{
@@ -401,7 +398,6 @@ export default function HomeCompactMarketStage({
 												loading="eager"
 												fetchPriority="low"
 												className="size-full object-cover"
-												// The unlayered global img baseline uses height:auto. Pin
 												style={{ width: "100%", height: "100%" }}
 											/>
 										</div>

@@ -12,7 +12,6 @@ import (
 	orderpb "github.com/Will413028/hawkr/backend/internal/legacy/gen/order"
 )
 
-// BuyerOrder 是買家訂單列表的一列。
 type BuyerOrder struct {
 	OrderNo    string
 	Status     string
@@ -22,7 +21,6 @@ type BuyerOrder struct {
 	ItemCount  int64
 }
 
-// BuyerOrderDetail 是買家看到的單筆訂單摘要。
 type BuyerOrderDetail struct {
 	OrderNo        string
 	Status         string
@@ -35,23 +33,20 @@ type BuyerOrderDetail struct {
 	ShippingFee    int64
 }
 
-// RfqOrderCommand 是 RFQ 成交建單命令。AcceptanceID 是 order-service 的冪等鍵；明細是 non-catalog line，不帶 SKU ID
-// 與配送溫層。
 type RfqOrderCommand struct {
 	AcceptanceID int64
 	BuyerID      int64
-	// StoreID 是訂單賣方的 store。
+
 	StoreID int64
-	// TotalAmount 是成交總額，等於 UnitPrice 加 ShippingFee。
+
 	TotalAmount int64
 	ShippingFee int64
 	UnitPrice   int64
-	// SkuName 是含數量與單位的真實成交品名。
+
 	SkuName string
 	Lane    string
 }
 
-// RfqOrderResult 是 order-service 的建單回應。Code 原樣帶回，由呼叫端分類終態拒絕與可重試；Code 為 0 時其餘欄位才有意義。
 type RfqOrderResult struct {
 	Code            int32
 	Message         string
@@ -76,7 +71,6 @@ func orderTime(raw string) (time.Time, error) {
 	return time.UnixMilli(ms).UTC(), nil
 }
 
-// MyOrders 查詢買家的訂單；statusFilter 為空表示全部，多值以逗號分隔。buyerID 是目前的 buyer_id，不是登入帳號 ID。
 func (c *Client) MyOrders(ctx context.Context, buyerID int64, statusFilter string, page, pageSize int) ([]BuyerOrder, error) {
 	if buyerID <= 0 || page < 1 || pageSize < 1 {
 		return nil, fmt.Errorf("orderservice：MyOrders 參數不合法")
@@ -117,7 +111,6 @@ func (c *Client) MyOrders(ctx context.Context, buyerID int64, statusFilter strin
 	return out, nil
 }
 
-// BuyerOrderDetail 查詢買家的單筆訂單；訂單不存在或不屬於該買家時回 ErrOrderNotFound。
 func (c *Client) BuyerOrderDetail(ctx context.Context, buyerID int64, orderNo string) (BuyerOrderDetail, error) {
 	if buyerID <= 0 || strings.TrimSpace(orderNo) == "" {
 		return BuyerOrderDetail{}, fmt.Errorf("orderservice：BuyerOrderDetail 參數不合法")
@@ -158,8 +151,6 @@ func (c *Client) BuyerOrderDetail(ctx context.Context, buyerID int64, orderNo st
 	}, nil
 }
 
-// CreateRfqOrder 投遞 RFQ 成交建單命令，冪等鍵是 AcceptanceID。回應的非 0 code 不在這一層變成 error：
-// 「冪等命中」與「被拒絕」要由呼叫端分辨。
 func (c *Client) CreateRfqOrder(ctx context.Context, cmd RfqOrderCommand) (RfqOrderResult, error) {
 	if cmd.AcceptanceID <= 0 || cmd.BuyerID <= 0 || cmd.StoreID <= 0 || cmd.TotalAmount < 0 || cmd.ShippingFee < 0 || cmd.UnitPrice < 0 || strings.TrimSpace(cmd.SkuName) == "" || cmd.Lane == "" {
 		return RfqOrderResult{}, fmt.Errorf("orderservice：CreateRfqOrder 命令不完整")

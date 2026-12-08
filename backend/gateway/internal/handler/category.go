@@ -10,7 +10,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Category represents a product category (API response format)
 type Category struct {
 	ID         string      `json:"id"`
 	Name       string      `json:"name"`
@@ -21,30 +20,25 @@ type Category struct {
 	Children   []*Category `json:"children,omitempty"`
 }
 
-// CreateCategoryRequest is the request body for creating a category
 type CreateCategoryRequest struct {
 	ParentID string `json:"parentId"`
 	Name     string `json:"name" binding:"required"`
 }
 
-// UpdateCategoryRequest is the request body for updating a category name
 type UpdateCategoryRequest struct {
 	Name string `json:"name" binding:"required"`
 }
 
-// BatchSoftDeleteCategoryRequest is the request body for batch soft-delete
 type BatchSoftDeleteCategoryRequest struct {
 	CategoryIDs []string `json:"categoryIds" binding:"required"`
 }
 
-// BatchChangeProductCategoryRequest is the request body for batch changing product category
 type BatchChangeProductCategoryRequest struct {
 	SourceCategoryID string   `json:"sourceCategoryId,omitempty"`
 	TargetCategoryID string   `json:"targetCategoryId" binding:"required"`
 	ProductIDs       []string `json:"productIds,omitempty"`
 }
 
-// GetCategoryList
 // @Summary 取得分類列表（扁平結構）
 // @Description 取得所有啟用中的商品分類，以扁平列表格式回傳。公開 API，僅返回 ACTIVE 狀態的分類。
 // @Tags 分類 (Category)
@@ -67,7 +61,6 @@ func (h *Holder) GetCategoryList(c *gin.Context) {
 	response.OK(c, flattenCategoryTree(resp.Categories))
 }
 
-// GetCategoryTree
 // @Summary 取得分類樹狀結構
 // @Description 取得所有啟用中的商品分類，以巢狀樹狀結構回傳。公開 API，僅返回 ACTIVE 狀態的分類。
 // @Tags 分類 (Category)
@@ -89,7 +82,6 @@ func (h *Holder) GetCategoryTree(c *gin.Context) {
 	response.OK(c, convertCategoryNodeTree(resp.Categories))
 }
 
-// GetSellerCategoryTree
 // @Summary 取得賣家分類樹狀結構
 // @Description 取得賣家可見的商品分類樹（僅 ACTIVE 狀態，2026-04-25 新政策後不再含 self-pending）。
 // @Tags 分類 (Category)
@@ -117,7 +109,6 @@ func (h *Holder) GetSellerCategoryTree(c *gin.Context) {
 	response.OK(c, convertCategoryNodeTree(resp.Categories))
 }
 
-// GetCategoryByID
 // @Summary 依 ID 取得單一分類
 // @Description 公開 API，僅返回 ACTIVE 狀態的分類。
 // @Tags 分類 (Category)
@@ -150,7 +141,6 @@ func (h *Holder) GetCategoryByID(c *gin.Context) {
 	})
 }
 
-// GetCategoryChildren
 // @Summary 取得分類的直接子分類
 // @Description 公開 API，僅返回 ACTIVE 狀態的子分類。
 // @Tags 分類 (Category)
@@ -185,7 +175,6 @@ func (h *Holder) GetCategoryChildren(c *gin.Context) {
 	response.OK(c, categories)
 }
 
-// GetCategoryPath
 // @Summary 取得分類路徑
 // @Description 公開 API，僅返回 ACTIVE 狀態分類的路徑。
 // @Tags 分類 (Category)
@@ -221,7 +210,6 @@ func (h *Holder) GetCategoryPath(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// CreateCategory
 // @Summary 賣家新增分類
 // @Description 新增分類（任何層級皆可，2026-04-25 新政策）。同名同父若已存在 ACTIVE 分類，會自動套用既有 ID 透明回傳；撞到軟刪除同名則回 CATEGORY_NAME_RESERVED。
 // @Tags 分類 (Category)
@@ -256,7 +244,6 @@ func (h *Holder) CreateCategory(c *gin.Context) {
 	response.OK(c, protoToCategory(resp.Category))
 }
 
-// GetAdminCategoryTree
 // @Summary 管理員取得分類樹
 // @Description 預設僅顯示 ACTIVE 分類；加 query `?include=deleted` 顯示含軟刪除分類。需要管理員權限。
 // @Tags 管理員 (Admin)
@@ -285,7 +272,6 @@ func (h *Holder) GetAdminCategoryTree(c *gin.Context) {
 	response.OK(c, convertCategoryNodeTree(resp.Categories))
 }
 
-// CreateCategoryAdmin
 // @Summary 管理員新增分類
 // @Description 任何層級皆可新增；同名同父自動套用，撞軟刪除回 CATEGORY_NAME_RESERVED。
 // @Tags 管理員 (Admin)
@@ -318,7 +304,6 @@ func (h *Holder) CreateCategoryAdmin(c *gin.Context) {
 	response.OK(c, protoToCategory(resp.Category))
 }
 
-// UpdateCategoryAdmin
 // @Summary 管理員修改分類名稱
 // @Description 僅可改 name，不可改 parent_id。改父類別請走「批次更換商品分類」 API。
 // @Tags 管理員 (Admin)
@@ -358,7 +343,6 @@ func (h *Holder) UpdateCategoryAdmin(c *gin.Context) {
 	response.OK(c, protoToCategory(resp.Category))
 }
 
-// BatchSoftDeleteCategoryAdmin
 // @Summary 管理員批次軟刪除分類
 // @Description 按拓樸排序執行（L3→L2→L1）；底下無商品+無 ACTIVE 子分類才能刪；任一筆失敗整批 rollback。
 // @Tags 管理員 (Admin)
@@ -392,7 +376,6 @@ func (h *Holder) BatchSoftDeleteCategoryAdmin(c *gin.Context) {
 	response.OK(c, map[string]interface{}{"deletedIds": resp.DeletedIds})
 }
 
-// RestoreCategoryAdmin
 // @Summary 管理員還原已軟刪除分類
 // @Description 還原 status=9003 的分類；若同名同父已存在 ACTIVE 或父分類已軟刪除則拒絕。
 // @Tags 管理員 (Admin)

@@ -103,8 +103,6 @@ func TestSubmit_PlatformReceiptProducesPdfAndIssues(t *testing.T) {
 	}
 }
 
-// 🔴 版面資料的內容才是這張票真正交付的東西。狀態值對而資料錯，買家拿到的是一份
-// 出據人錯誤或帶著別人個資的正式文件——那比沒有收據更糟。
 func TestSubmit_PlatformReceiptRendersCorrectData(t *testing.T) {
 	h := receiptHarness(t, true)
 	if err := h.uc.Submit(context.Background(), 900002); err != nil {
@@ -143,7 +141,6 @@ func TestSubmit_PlatformReceiptRendersCorrectData(t *testing.T) {
 	}
 }
 
-// 授權在「建立 document」與「產製」之間被取消 ⇒ 轉人工，不得以賣家名義產出。
 func TestSubmit_PlatformReceiptWithoutAuthorizationGoesManual(t *testing.T) {
 	h := receiptHarness(t, false)
 
@@ -174,7 +171,6 @@ func TestSubmit_PlatformReceiptWithoutAuthorizationGoesManual(t *testing.T) {
 	}
 }
 
-// 資料湊不齊（缺法定名稱）⇒ 轉人工。重試一百次也一樣，所以不留在退避曲線上。
 func TestSubmit_PlatformReceiptMissingLegalNameGoesManual(t *testing.T) {
 	h := receiptHarness(t, true)
 	h.uc.profiles.(*fakeProfileRepo).profile.LegalName = nil
@@ -193,8 +189,6 @@ func TestSubmit_PlatformReceiptMissingLegalNameGoesManual(t *testing.T) {
 	}
 }
 
-// 上傳失敗 ⇒ **回 error 讓 operation 留在退避曲線上重試**，不是轉人工也不是落 ISSUED。
-// 這一格守的是「暫時性故障不得被當成永久結論」。
 func TestSubmit_PlatformReceiptUploadFailureIsRetryable(t *testing.T) {
 	h := receiptHarness(t, true)
 	h.receiptS.err = context.DeadlineExceeded

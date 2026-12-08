@@ -1,4 +1,3 @@
-// pkg/identity/identity_test.go
 package identity_test
 
 import (

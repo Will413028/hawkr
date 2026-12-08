@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// GovernanceModule 是後台治理 handler 使用的模組方法（ADR 2026-10-18-seller-governance-consolidated）。
 type GovernanceModule interface {
 	AdminReports(context.Context, model.ReportListInput) (model.AdminReportPage, error)
 	Report(ctx context.Context, reportID uuid.UUID) (model.AdminReport, error)
@@ -66,7 +65,6 @@ type GovernanceModule interface {
 	AdminViolations(context.Context, model.ViolationListInput) (model.ViolationPage, error)
 }
 
-// Governance 是 SellerGovernanceAdminService 的 handler。授權（管理員、每支方法的權限）由 adminauth 的 interceptor 檢查。
 type Governance struct {
 	m      GovernanceModule
 	images rpc.Images
@@ -80,16 +78,14 @@ type ContentOwners interface {
 
 var _ sellerv1alpha1connect.SellerGovernanceAdminServiceHandler = (*Governance)(nil)
 
-// GovernanceDeps 是 NewGovernance 的相依，全部必填。
 type GovernanceDeps struct {
 	Module        GovernanceModule
 	Images        rpc.Images
 	ContentOwners ContentOwners
-	// Links 回報措施內容快照的連結目標還在不在（讀措施時用）。
+
 	Links ContentSource
 }
 
-// NewGovernance 建立後台治理的 handler；Images 給轉報資料裡店家的 logo 與封面。後台直接建立內容下架時，內容須是這家店現存（沒有刪除）的內容，由 handler 向 social 讀取快照核對並取得內容版本；social 的同 transaction 訂閱者另擋別家店的內容。
 func NewGovernance(d GovernanceDeps) (*Governance, error) {
 	if d.Module == nil {
 		return nil, errors.New("seller governance：需要 Module")
@@ -539,7 +535,6 @@ func (h *Governance) ChangeCaseSeverity(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&adminpb.ChangeCaseSeverityResponse{Case: toCase(c)}), nil
 }
 
-// CreateCaseNote 新增案件的內部註記：不帶 etag，也不改案件的任何 etag；severity_change 只由 ChangeCaseSeverity 寫，這裡不採用。
 func (h *Governance) CreateCaseNote(ctx context.Context, req *connect.Request[adminpb.CreateCaseNoteRequest]) (*connect.Response[adminpb.CreateCaseNoteResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -556,7 +551,6 @@ func (h *Governance) CreateCaseNote(ctx context.Context, req *connect.Request[ad
 	return connect.NewResponse(&adminpb.CreateCaseNoteResponse{Note: toNote(note)}), nil
 }
 
-// ListCaseNotes 是案件內部註記的分頁讀取（舊到新）。page token 綁定案件，換一個案件就從第一頁開始。
 func (h *Governance) ListCaseNotes(ctx context.Context, req *connect.Request[adminpb.ListCaseNotesRequest]) (*connect.Response[adminpb.ListCaseNotesResponse], error) {
 	msg := req.Msg
 	id, err := rpc.ParseUUID("case_id", msg.GetCaseId())

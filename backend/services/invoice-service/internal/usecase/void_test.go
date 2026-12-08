@@ -109,9 +109,6 @@ func (f *voidOps) MarkFailed(_ context.Context, _ int64, _ string, _ time.Time) 
 	return true, nil
 }
 
-// MarkFailedWithProviderResult **記下 provider 兩欄**（#3082）：AMEGO 的碼從
-// invoice_status_history.reason_code 移到 invoice_operations.provider_code。
-// 只計數的替身對「碼有沒有真的落到對的欄位」完全沒有反應。
 func (f *voidOps) MarkFailedWithProviderResult(_ context.Context, in domain.MarkOperationProviderResult) (bool, error) {
 	f.failCalls++
 	f.gotProviderCode = in.ProviderCode
@@ -119,9 +116,6 @@ func (f *voidOps) MarkFailedWithProviderResult(_ context.Context, in domain.Mark
 	return true, nil
 }
 
-// MarkWaitingConfirmation 鏡射 SQL 的 allowed-from
-// `IN ('SENDING','PROVIDER_STATUS_RECHECK')` —— 後者是 INV.rc 查不到結果時
-// 「繼續等」的那條路（J31），少了它 scheduleVoidRecheck 必然 rows=0。
 func (f *voidOps) MarkWaitingConfirmation(_ context.Context, in domain.MarkOperationUnknown) (bool, error) {
 	op := f.byID[in.ID]
 	if op.Status != codemeta.InvoiceOperationStatusSending.Value &&
@@ -139,11 +133,6 @@ func (f *voidOps) MarkWaitingConfirmation(_ context.Context, in domain.MarkOpera
 	return true, nil
 }
 
-// MarkDone **鏡射 SQL 的 allowed-from**（`AND status = 'SENDING'`）——那是 INV.op lane。
-//
-// 🔴 原本無條件回 true，於是「從 INV.rc lane 呼叫它」這個真實缺陷在測試裡看不見：
-// ClaimInvoiceRecheck 已把 DB status 蓋成 PROVIDER_STATUS_RECHECK ⇒ 真實 DB 上
-// rows=0，而呼叫端把 rows 丟給 `_`。替身不鏡射守衛 ⇒ 驗的是替身不是系統。
 func (f *voidOps) MarkDone(_ context.Context, id int64, _ time.Time) (bool, error) {
 	if f.byID[id].Status != codemeta.InvoiceOperationStatusSending.Value {
 		return false, nil
@@ -154,8 +143,6 @@ func (f *voidOps) MarkDone(_ context.Context, id int64, _ time.Time) (bool, erro
 	return true, nil
 }
 
-// MarkRecheckResolved 是 INV.rc lane 的收尾（db/queries 的 ⑧），
-// allowed-from `AND status = 'PROVIDER_STATUS_RECHECK'`。
 func (f *voidOps) MarkRecheckResolved(_ context.Context, in domain.MarkRecheckResult) (bool, error) {
 	if f.byID[in.ID].Status != codemeta.InvoiceOperationStatusProviderStatusRecheck.Value {
 		return false, nil
@@ -349,11 +336,6 @@ func newVoidHarness(t *testing.T) *voidHarness {
 	return &voidHarness{uc: uc, adjs: adjs, docs: docs, ops: ops, corrs: corrs, prov: prov, outbox: outbox, calls: seq}
 }
 
-// 受理（f0501 回 code:0）⇒ operation 進 WAITING_CONFIRMATION，document **留在 VOIDING**。
-//
-// 🔴 受理不等於已作廢：f0501 回 0 之後 invoice_query 的 invoice_type 仍是 C0401，
-// 作廢只是排進 AMEGO 的 wait[]。這裡若直接寫 VOIDED，R10 會提早觸發 ⇒ 原票還沒真的
-// 作廢就開出新票 ⇒ 同一筆交易兩張有效發票，而發票是法定憑證、無法回收。
 func TestSubmitVoid_AcceptedGoesToWaitingConfirmationNotVoided(t *testing.T) {
 	h := newVoidHarness(t)
 
@@ -371,10 +353,6 @@ func TestSubmitVoid_AcceptedGoesToWaitingConfirmationNotVoided(t *testing.T) {
 	}
 }
 
-// R05：AMEGO 明確拒絕作廢（3050141 已存在折讓）。
-//
-// 同一事務內四件事，缺一都會留下不一致的組合。特別是 ②：document 留在 VOIDING
-// 的話沒有任何掃描器會把它撿回來（VOIDING 不在任一候選集合內）。
 func TestSubmitVoid_RejectedRestoresDocumentAndRejectsCorrection(t *testing.T) {
 	h := newVoidHarness(t)
 	h.corrs.open[voidDocID] = domain.CorrectionRequest{
@@ -398,10 +376,6 @@ func TestSubmitVoid_RejectedRestoresDocumentAndRejectsCorrection(t *testing.T) {
 	}
 }
 
-// 3050126（已超過修改期限）對映 PAST_VOID_DEADLINE。
-//
-// 與上一支分開測而不是表格化：兩個碼各自來自不同的權威來源段落，合成一支測試
-// 會讓其中一個改錯時另一個仍然綠。
 func TestSubmitVoid_RejectedMapsPastVoidDeadline(t *testing.T) {
 	h := newVoidHarness(t)
 	h.corrs.open[voidDocID] = domain.CorrectionRequest{ID: 8001}
@@ -415,10 +389,6 @@ func TestSubmitVoid_RejectedMapsPastVoidDeadline(t *testing.T) {
 	}
 }
 
-// 3050121「開立中」是 Retryable，**不是** R05。
-//
-// 🔴 把它當永久失敗會讓買家在法定期限內明明作廢得了卻被拒——而 3050121 只代表
-// 上一個異動還在 AMEGO 的佇列裡，等 30~60 秒就好。
 func TestSubmitVoid_InProgressCodeRetriesNotRejects(t *testing.T) {
 	h := newVoidHarness(t)
 	h.corrs.open[voidDocID] = domain.CorrectionRequest{ID: 8001}
@@ -435,10 +405,6 @@ func TestSubmitVoid_InProgressCodeRetriesNotRejects(t *testing.T) {
 	}
 }
 
-// R05 必須把 R04 建好的重開票一起收掉。
-//
-// 不收的後果是兩個靜默終點：那張 PENDING 的重開票沒有任何 operation 會撿它
-// （REISSUE operation 停在 CREATED），而賣家面與 ADM 會把它顯示成「待開立」。
 func TestSubmitVoid_RejectedCancelsPendingReissue(t *testing.T) {
 	h := newVoidHarness(t)
 	h.corrs.open[voidDocID] = domain.CorrectionRequest{ID: 8001}
@@ -463,7 +429,6 @@ func TestSubmitVoid_RejectedCancelsPendingReissue(t *testing.T) {
 	}
 }
 
-// invoice_type 還是 C0401 ⇒ 還在 wait[] 佇列裡，這是**正常**的中間狀態。
 func TestConfirmVoid_StillPendingReschedules(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0401"}
@@ -479,14 +444,6 @@ func TestConfirmVoid_StillPendingReschedules(t *testing.T) {
 	}
 }
 
-// P3：作廢確認成功必須發 invoice.voided（#3055 的橫向稽查）。
-//
-// 🔴 這一支從**外緣**（ConfirmVoid）進去，不直接呼叫 emitVoided：
-// 「函式寫對了但沒有人呼叫它」是本服務反覆出現的那個 class，而直接呼叫 emitter 的
-// 測試對「接線被拿掉」完全無感 —— 本支的第一版就是那樣，變異驗證沒轉紅才發現。
-//
-// 陰性對照在 TestConfirmVoid_StillPendingReschedules：C0401（還沒真的作廢）那條路
-// 一列 outbox 都不該有，所以「每次確認都發」的寫法會讓它轉紅。
 func TestConfirmVoid_EmitsVoidedEvent(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0501"}
@@ -516,8 +473,6 @@ func TestConfirmVoid_EmitsVoidedEvent(t *testing.T) {
 	}
 }
 
-// 陰性對照：還沒真的作廢（C0401）⇒ 一列 outbox 都不該有。
-// 沒有這一支，一個「每次確認都發」的實作也會讓上面那支通過。
 func TestConfirmVoid_StillPendingEmitsNothing(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0401"}
@@ -531,11 +486,6 @@ func TestConfirmVoid_StillPendingEmitsNothing(t *testing.T) {
 	}
 }
 
-// invoice_type = C0501 ⇒ 作廢真的完成。同一事務內 document → VOIDED
-// 並把 REISSUE operation 推到 READY。
-//
-// 🔴 推進那一步是重開票**唯一**的執行者。少了它，原票已作廢、新票永遠不開、
-// correction 永遠停在 VOID_REISSUE_IN_PROGRESS，而且完全不報錯。
 func TestConfirmVoid_ConfirmedMarksVoidedAndPromotesReissue(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0501"}
@@ -561,7 +511,6 @@ func TestConfirmVoid_ConfirmedMarksVoidedAndPromotesReissue(t *testing.T) {
 	}
 }
 
-// 沒有重開票（退款折讓路徑建的 VOID）⇒ 確認成功但不推任何東西，且不得報錯。
 func TestConfirmVoid_NoReissueIsNotAnError(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0501"}
@@ -586,14 +535,6 @@ func (f *voidOps) MarkRetryExhausted(_ context.Context, _ int64, _ string, _ tim
 	return true, nil
 }
 
-// 3050123「已存在註銷」→ PROVIDER_STATE_CONFLICT，**不是** ALREADY_REPORTED。
-//
-// 這一支守的是 DEC-20260831-234750 的裁決結果。它曾經是錯的：設計書與 CodeMeta
-// 都寫「已申報」，而 AMEGO 官方碼表、amego/codes.go 與同一份設計書的時序圖都寫
-// 「已存在註銷」——碼義不是我方能定義的。
-//
-// 錯的後果不是資料瑕疵而是**誤導**：買家讀到「發票已申報」會去找國稅局，
-// 而實際上該去找賣家釐清那筆註銷。
 func TestSubmitVoid_AlreadyCancelledMapsProviderStateConflict(t *testing.T) {
 	h := newVoidHarness(t)
 	h.corrs.open[voidDocID] = domain.CorrectionRequest{ID: 8001}
@@ -615,10 +556,6 @@ func TestSubmitVoid_AlreadyCancelledMapsProviderStateConflict(t *testing.T) {
 	}
 }
 
-// ALREADY_REPORTED 不得由任何 f0501 回應碼觸發。
-//
-// 它的唯一寫入者是 R02 的預檢（ReportedStatus 純函式）。若哪天有人把它接回某個
-// provider 碼，這一支會轉紅——那正是本次要防的回歸。
 func TestVoidRejectReasonOf_NeverMapsToAlreadyReported(t *testing.T) {
 	for _, code := range []string{"3050121", "3050122", "3050123", "3050125", "3050126", "3050131", "3050141", "9999999"} {
 		if got := voidRejectReasonOf(code); got == codemeta.InvoiceCorrectionRejectReasonAlreadyReported.Value {
@@ -633,11 +570,6 @@ func (f *voidOps) MarkRecheckUnresolved(_ context.Context, in domain.MarkRecheck
 	return true, nil
 }
 
-// 作廢確認不得無限重查。
-//
-// 🔴 少了上界，「AMEGO 一直不把 invoice_type 翻成 C0501」會讓 document 永遠停在
-// VOIDING —— 而 VOIDING 不在任何掃描器的候選集合裡、也不在 M7／M32 的指標涵蓋內
-// （#2959 ⑧）⇒ 沒有任何訊號的永久停滯，買家看到的是「處理中」。
 func TestConfirmVoid_GivesUpAfterWindow(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0401"}
@@ -663,7 +595,6 @@ func TestConfirmVoid_GivesUpAfterWindow(t *testing.T) {
 	}
 }
 
-// 窗口內仍在重查 —— 這是**正常**的中間狀態，不得提早放棄。
 func TestConfirmVoid_WithinWindowKeepsWaiting(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0401"}
@@ -683,13 +614,6 @@ func TestConfirmVoid_WithinWindowKeepsWaiting(t *testing.T) {
 	}
 }
 
-// TestVoidAxis_AdvancesAdjustmentAlongsideOperation 守「作廢軸要推進 adjustment」。
-//
-// 🔴 這一段在 #3073 之前**整個不存在**，而症狀完全無聲：dev 上 12 筆 VOID adjustment
-// 全部停在 PENDING，operation 早就進了 FAILED_PERMANENT／PROVIDER_STATUS_RECHECK、
-// document 也已經 VOIDED／SUPERSEDED —— 那張表的狀態機從來沒有被驅動過。
-// 沒有任何測試、任何指標、任何告警看得到它，因為在折讓執行軸落地之前
-// 那張表在 dev 上也只有 12 列、沒有人在看。
 func TestVoidAxis_AdvancesAdjustmentAlongsideOperation(t *testing.T) {
 	t.Run("claim ⇒ SENDING", func(t *testing.T) {
 		h := newVoidHarness(t)
@@ -731,14 +655,6 @@ func TestVoidAxis_AdvancesAdjustmentAlongsideOperation(t *testing.T) {
 	})
 }
 
-// TestVoidAxis_AdjustmentNoRowsIsNotAnError 守「歷史列不得讓作廢重新失敗」。
-//
-// #3073 之前建的 VOID adjustment 停在 PENDING，而它們的 operation 可能已經走完。
-// 那些 operation 重投時會走到 advanceAdjustment 而 allowed-from 對不上 ⇒ rows=0。
-// 回 error 會讓一批早就處理完的作廢重新變成失敗。
-//
-// ⚠️ **折讓軸不能這樣寫**：那裡的 adjustment 是主體（單號、三個金額欄、累計落帳
-// 都掛在它身上），rows=0 代表狀態機破了、必須 rollback。同一張表在兩條軸上的角色不同。
 func TestVoidAxis_AdjustmentNoRowsIsNotAnError(t *testing.T) {
 	h := newVoidHarness(t)
 	h.adjs.markFail = true
@@ -752,14 +668,6 @@ func TestVoidAxis_AdjustmentNoRowsIsNotAnError(t *testing.T) {
 	}
 }
 
-// 作廢確認過（VOIDED）之後又被重開票取代（SUPERSEDED），而這個 operation 因為某種
-// 原因回到 recheck ⇒ MarkVoided 的 allowed-from 只有 VOIDING ⇒ rows=0。
-//
-// 🔴 原本這裡回 error，而 INV.rc 的迴圈只 log 一行就 continue、unknown_since 從不推進
-// ⇒ scheduleVoidRecheck 的 24h 放棄門檻永遠到不了 ⇒ **一個沒有出口的迴圈，而且每一輪
-// 都真的打一次 AMEGO**。dev 實測 4 筆列在單一 pod 的 43 分鐘內產生 84 次
-// invoice.rc.confirm_void_failed，沒有任何告警看得到
-// （invoice_adjustment_stuck_rows 對 WAITING_CONFIRMATION 刻意不計數）。
 func TestConfirmVoid_SupersededDocumentSettlesInsteadOfLooping(t *testing.T) {
 	h := newVoidHarness(t)
 	doc := h.docs.byID[voidDocID]
@@ -785,19 +693,6 @@ func TestConfirmVoid_SupersededDocumentSettlesInsteadOfLooping(t *testing.T) {
 	}
 }
 
-// 🔴 dev 實測（第 3 輪 INV58R3-ALW01）撞到的那條：document **已經是 VOIDED**。
-//
-// 時序是這樣壞掉的：
-//  1. 主路徑成功把 document VOIDING → VOIDED、adjustment → COMPLETED、發了 invoice.voided
-//  2. 但同一個事務裡的 operation 收尾走 MarkDone（守 SENDING），而此刻 DB 上的 status
-//     是 ClaimInvoiceRecheck 蓋上去的 PROVIDER_STATUS_RECHECK ⇒ **rows=0**，
-//     且該回傳被丟給 `_` ⇒ 完全無聲，還照樣寫了一條 SUCCEEDED 的假軌跡
-//  3. 之後每一輪 INV.rc 都落到 `doc.Status == VOIDED` 這個 early-return 分支，
-//     而它**只呼叫 promoteReissue 就 return nil** ⇒ operation 永遠留在候選集合裡
-//
-// 實測證據：document VOIDED、adjustment COMPLETED、outbox invoice.voided 已 done，
-// 而 operation 停在 PROVIDER_STATUS_RECHECK，updated_at 每 60 秒前進一次、
-// unknown_since 從不推進 ⇒ scheduleVoidRecheck 的 24h 放棄門檻永遠到不了。
 func TestConfirmVoid_AlreadyVoidedStillSettlesOperation(t *testing.T) {
 	h := newVoidHarness(t)
 	doc := h.docs.byID[voidDocID]
@@ -825,8 +720,6 @@ func TestConfirmVoid_AlreadyVoidedStillSettlesOperation(t *testing.T) {
 	}
 }
 
-// 鑑別力：rows=0 不是一律吞掉。document 停在**不該**出現的狀態時仍要硬錯，
-// 否則上面那個修法就等於把 MarkVoided 的 CAS 整個關掉。
 func TestConfirmVoid_UnexpectedStatusStillErrorsOnZeroRows(t *testing.T) {
 	h := newVoidHarness(t)
 	doc := h.docs.byID[voidDocID]
@@ -845,9 +738,6 @@ func TestConfirmVoid_UnexpectedStatusStillErrorsOnZeroRows(t *testing.T) {
 	}
 }
 
-// G15 在作廢軸：operation 放棄（→ FAILED_UNKNOWN）時 adjustment 必須一起離開
-// WAITING_CONFIRMATION。少了它，adjustment 永遠停在那一格，而
-// invoice_adjustment_stuck_rows 對該狀態刻意不計數 ⇒ 指標上完全不存在。
 func TestConfirmVoid_GiveUpAlsoAdvancesAdjustment(t *testing.T) {
 	h := newVoidHarness(t)
 	h.prov.detail = &amego.InvoiceDetail{InvoiceNumber: voidInvNo, InvoiceType: "C0401"}

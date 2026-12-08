@@ -84,11 +84,6 @@ const render = (
 	options?: Parameters<typeof renderWithoutIntl>[1],
 ) => renderWithoutIntl(ui, { ...options, wrapper: IntlTestWrapper });
 
-/**
- * The sliding pill is plain CSS now (framer-motion was removed from this
- * globally mounted component), so its target position is read straight off the
- * inline `transform` instead of a mocked `animate.x`.
- */
 function indicatorX() {
 	const style = document
 		.querySelector("[data-mobile-nav-active-indicator]")

@@ -93,8 +93,6 @@ func TestInvoiceWriteRoutesAllRequireIdempotencyKey(t *testing.T) {
 	}
 }
 
-// 對照組：證明這道 gate 抓得到「少掛一條」。
-// 沒有它的話，掃描器寫壞成「永遠掃不到未覆蓋的路由」也一樣是全綠。
 func TestInvoiceIdempotencyCoverageGateHasDiscrimination(t *testing.T) {
 	routes := []writeRoute{
 		{group: "buyerProfiles", method: "POST", path: "X"},

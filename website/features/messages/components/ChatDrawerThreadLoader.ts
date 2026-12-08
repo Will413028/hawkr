@@ -17,11 +17,6 @@ export interface ChatDrawerThreadResource {
 	prewarm: () => void;
 }
 
-/**
- * Keeps the drawer's code-split request stable across close/reopen cycles.
- * Concurrent opens share one request, successful modules stay warm, and a
- * rejected request is released so the visible retry can make a fresh attempt.
- */
 export function createChatDrawerThreadResource(
 	importer: () => Promise<ChatDrawerThreadModule>,
 ): ChatDrawerThreadResource {
@@ -74,11 +69,6 @@ export const chatDrawerThreadResource = createChatDrawerThreadResource(
 	() => import("@/features/account/screens/messages/ThreadClient"),
 );
 
-/**
- * Optional intent hook for an owning entry point (pointer/focus). It never
- * mounts the thread or starts chat subscriptions, and speculative failures do
- * not become unhandled rejections.
- */
 export function prewarmChatDrawerThread(): void {
 	chatDrawerThreadResource.prewarm();
 }

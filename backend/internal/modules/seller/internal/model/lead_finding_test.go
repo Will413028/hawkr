@@ -64,7 +64,6 @@ func TestSeverityRankOrdersFromLowToCritical(t *testing.T) {
 	}
 }
 
-// 主要依據是引用的認定中最嚴重的，不論清單怎麼排：CRITICAL > HIGH > MEDIUM > LOW；最嚴重的不是最新的也不是最舊的。
 func TestLeadFindingOfIsTheMostSevereWhateverTheOrder(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	low := finding(1, SeverityLow, at.Add(4*time.Hour))
@@ -85,7 +84,6 @@ func TestLeadFindingOfIsTheMostSevereWhateverTheOrder(t *testing.T) {
 	}
 }
 
-// 同嚴重度取最新建立的；嚴重度比建立時間優先（比較新但比較不嚴重的不會取代）。
 func TestLeadFindingOfTakesTheNewestAmongTheSameSeverity(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	oldHigh := finding(1, SeverityHigh, at)
@@ -101,7 +99,6 @@ func TestLeadFindingOfTakesTheNewestAmongTheSameSeverity(t *testing.T) {
 	}
 }
 
-// 嚴重度與建立時間都相同時取 ID 較大的：結果仍然只取決於這一組認定。
 func TestLeadFindingOfBreaksAFullTieByTheLargerID(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	a, b, c := finding(1, SeverityHigh, at), finding(3, SeverityHigh, at), finding(2, SeverityHigh, at)
@@ -120,7 +117,6 @@ func TestLeadFindingOfOneOrNone(t *testing.T) {
 	}
 }
 
-// 不改動呼叫端的清單。
 func TestLeadFindingOfDoesNotReorderTheList(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	cited := []Violation{finding(1, SeverityLow, at), finding(2, SeverityCritical, at), finding(3, SeverityHigh, at)}

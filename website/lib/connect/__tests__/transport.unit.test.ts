@@ -47,7 +47,6 @@ import {
 	suspensionInterceptor,
 } from "../transport";
 
-/** 前 failures.length 次呼叫依序丟出這些錯誤，之後成功；回傳 client 與呼叫次數。 */
 function fakeService(failures: ConnectError[], interceptors: Interceptor[]) {
 	let calls = 0;
 	const transport = createRouterTransport(
@@ -234,7 +233,6 @@ describe("optionalAuthTransport", () => {
 });
 
 describe("authExpiredInterceptor", () => {
-	/** 一個 AppService、一個公開 service：每個方法都丟出 error。 */
 	function identityServices(error: ConnectError, interceptors: Interceptor[]) {
 		const transport = createRouterTransport(
 			(router) => {
@@ -658,7 +656,7 @@ describe("authedTransport", () => {
 
 describe("Accept-Language（ADR 2026-10-17 D1：UI 語系由 client transport 送，單一值）", () => {
 	const fetchMock = vi.fn<typeof fetch>();
-	/** 瀏覽器：vitest 的 node 環境沒有 window；有 window 才有「目前頁面的語系」。 */
+
 	function browser(pageLang?: string) {
 		vi.stubGlobal("window", globalThis);
 		vi.stubGlobal("document", { documentElement: { lang: pageLang ?? "" } });

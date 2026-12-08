@@ -1,4 +1,3 @@
--- Create "rating_recompute_queue" table
 CREATE TABLE "review"."rating_recompute_queue" (
   "product_id" uuid NOT NULL,
   "seq" bigint NOT NULL DEFAULT 1,
@@ -14,5 +13,4 @@ CREATE TABLE "review"."rating_recompute_queue" (
   CONSTRAINT "rating_recompute_queue_priority_check" CHECK (priority = ANY (ARRAY[0, 1])),
   CONSTRAINT "rating_recompute_queue_seq_check" CHECK (seq >= 1)
 );
--- Create index "rating_recompute_queue_due" to table: "rating_recompute_queue"
 CREATE INDEX "rating_recompute_queue_due" ON "review"."rating_recompute_queue" ("priority", "due_at") WHERE (failed_at IS NULL);

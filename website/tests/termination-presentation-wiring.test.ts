@@ -4,7 +4,6 @@ import test from "node:test";
 import { KYC_PRIVACY_NOTICE } from "../features/legal/documents/sellerKycNotice.gen";
 import { SELLER_TERMS } from "../features/legal/documents/sellerTerms.gen";
 
-/** 去掉所有空白：JSX 會把長句斷在任意位置。 */
 function compact(relativePath: string) {
 	return readFileSync(
 		new URL(`../${relativePath}`, import.meta.url),

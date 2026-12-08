@@ -87,10 +87,8 @@ func (s *Service) publishOrderAnomaly(ctx context.Context, kind model.AnomalyKin
 	})
 }
 
-// TransferGroupOf 是付款的 transfer_group（一個 charge、N 筆轉帳都帶它）：付款群組的 ID。
 func TransferGroupOf(paymentID uuid.UUID) string { return paymentID.String() }
 
-// ListClockSkew 是查回的 created 下限對時鐘誤差的餘裕：下限取「這把鍵第一次呼叫的記錄時刻」往前推它，本機時鐘比 provider 慢也不會把剛建好的物件排除在列表之外。
 const ListClockSkew = 5 * time.Minute
 
 func createdLowerBound(calledAt time.Time) time.Time { return calledAt.Add(-ListClockSkew).UTC() }

@@ -1,14 +1,8 @@
-/**
- * 未觸達通知頁的畫面邏輯：失敗原因與渠道結果的顯示文字。
- * 觸達只看推播與 email 的投遞紀錄，收件匣不是渠道；分類與渠道的文字來自共用文案目錄，失敗原因只有後台這一端顯示。
- */
-
 import { DeliveryFailureReason } from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
 import type { NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import { notificationNotificationChannel } from "@hawkr/ui-text/keys";
 import { staffTextOrUnknown, unknownText } from "./ui-text";
 
-/** 往回看的天數（伺服器上限 90 天）。 */
 export const UNREACHED_DAYS = 7;
 
 const FAILURE_REASON_TEXT: Partial<Record<DeliveryFailureReason, string>> = {
@@ -27,12 +21,10 @@ const FAILURE_REASON_TEXT: Partial<Record<DeliveryFailureReason, string>> = {
 	[DeliveryFailureReason.CHANNEL_UNSUPPORTED]: "渠道不支援",
 };
 
-/** 不在對照表的值與 UNSPECIFIED 顯示「未知」。 */
 export function failureReasonText(reason: DeliveryFailureReason): string {
 	return FAILURE_REASON_TEXT[reason] ?? unknownText();
 }
 
-/** 一個渠道的結果，例如「推播：沒有可推播的裝置」。 */
 export function channelResultText(
 	channel: NotificationChannel,
 	reason: DeliveryFailureReason,

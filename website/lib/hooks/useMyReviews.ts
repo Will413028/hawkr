@@ -16,13 +16,12 @@ interface UseMyReviewsResult {
 	reviews: Review[];
 	loading: boolean;
 	loadingMore: boolean;
-	/** 讀取失敗（與「沒有評價」分開）。 */
+
 	error: unknown;
 	hasMore: boolean;
 	loadMore: () => Promise<void>;
 }
 
-/** 買家自己寫過的評價（`ListMyReviews`，page_token 分頁）。商品圖、規格與單價由伺服器隨評價回傳。 */
 export function useMyReviews(): UseMyReviewsResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();

@@ -19,7 +19,6 @@ func isSpaceRunes() []rune {
 	return out
 }
 
-// SpaceClass 與 unicode.IsSpace 是同一個集合、同一個順序，且只用 \uXXXX（沒有範圍或類別）。
 func TestSpaceClassIsUnicodeIsSpace(t *testing.T) {
 	inner, ok := strings.CutPrefix(SpaceClass, "[")
 	if !ok || !strings.HasSuffix(inner, "]") {
@@ -43,7 +42,6 @@ func TestSpaceClassIsUnicodeIsSpace(t *testing.T) {
 	}
 }
 
-// Trim 去掉的正好是 SpaceClass 的碼位：每個空白在頭、尾都被去掉，不是空白的相鄰碼位（ZWSP、U+180E、BOM 等）保留，中間的空白保留。
 func TestTrimRemovesExactlyTheSpaceClass(t *testing.T) {
 	for _, r := range isSpaceRunes() {
 		s := string(r)
@@ -64,8 +62,6 @@ func TestCheckExpandsToTheColumnAndPattern(t *testing.T) {
 	}
 }
 
-// 寫入端用 trimtext.Trim 或 strings.TrimSpace 都可以（單體規則 9）：對每一個碼位，兩者去掉的完全相同，而且去掉的正好是
-// unicode.IsSpace 的碼位（SpaceClass 的集合，TestSpaceClassIsUnicodeIsSpace）。逐碼位檢查頭、尾與單獨一個字元。
 func TestTrimAndStringsTrimSpaceRemoveTheSameSetOverAllRunes(t *testing.T) {
 	removed := 0
 	for r := rune(0); r <= unicode.MaxRune; r++ {

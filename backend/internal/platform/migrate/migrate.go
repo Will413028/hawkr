@@ -1,8 +1,3 @@
-// Package migrate 在部署時套用各模組的 schema migration（ADR D3）。
-//
-// migration 檔 embed 進 binary，所以部署的 image 永遠只套用它自己帶的 migration，
-// 不會出現「部署的程式」與「套用的 migration」不是同一個版本。檔案在開發時由 Atlas
-// 產生（atlas migrate diff），這裡負責驗證 atlas.sum 與套用，執行期不需要 Atlas CLI。
 package migrate
 
 import (
@@ -23,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Module 是一個模組的 migration：Dir 的根放 *.sql 與 atlas.sum，Name 同時是它的 schema 名。
 type Module struct {
 	Name string
 	Dir  fs.FS
@@ -42,11 +36,8 @@ func (f file) checksum() string {
 
 var extensions = []string{"pg_trgm"}
 
-// Extensions 回傳平台擁有的 extension 名稱。
 func Extensions() []string { return append([]string(nil), extensions...) }
 
-// ExtensionsSQL 回傳安裝 Extensions 的 SQL，每個 extension 一行：套用 migration 前的 Apply、
-// 以及產生 migration 時 Atlas 的 dev database（scripts/atlas-diff.sh）用的是同一份。
 func ExtensionsSQL() string {
 	var b strings.Builder
 	for _, e := range extensions {
@@ -55,8 +46,6 @@ func ExtensionsSQL() string {
 	return b.String()
 }
 
-// InstallExtensions 在 database 上安裝 Extensions。Apply 在套用任何模組之前呼叫它；
-// 不經 Apply 直接套用模組 desired state（schema.sql）的測試要自己先呼叫。
 func InstallExtensions(ctx context.Context, d *db.DB) error {
 	if _, err := d.Pool().Exec(ctx, ExtensionsSQL()); err != nil {
 		return fmt.Errorf("migrate：安裝 extension：%w", err)
@@ -66,7 +55,6 @@ func InstallExtensions(ctx context.Context, d *db.DB) error {
 
 const lockKey = 7_236_915_402
 
-// Apply 依序套用 mods 裡尚未套用的 migration。任何模組驗證失敗時，什麼都不套用。
 func Apply(ctx context.Context, d *db.DB, mods []Module) error {
 	loaded := make([][]file, len(mods))
 	for i, m := range mods {
@@ -258,11 +246,6 @@ func sumFile(files []file) string {
 	return b.String()
 }
 
-// ForeignObjects 列出 database 裡不屬於 module 自己 schema 的物件。
-//
-// 在只套用過這個模組 migration 的空 database 上呼叫：migration 若參照別的模組
-// （例如跨 schema FK），套用時就會失敗；若把物件建在別的 schema（包括 public），
-// 這裡會列出來（擴充套件自己的物件不算：它們屬於擴充，不是模組建的，例如 pg_trgm 的函式）。兩者合起來保證模組只碰自己的 schema（ADR D3）。
 func ForeignObjects(ctx context.Context, d *db.DB, module string) ([]string, error) {
 	const q = `
 		SELECT 'schema ' || nspname
@@ -298,12 +281,6 @@ func ForeignObjects(ctx context.Context, d *db.DB, module string) ([]string, err
 	return out, nil
 }
 
-// DescribeSchema 以文字列出 schema 裡的物件定義，順序固定：表與複合型別的欄位（型別、NOT NULL、預設值、
-// identity、generated、collation、註解）、約束、索引、sequence、view、函式、enum 與 domain、trigger。
-//
-// 用來比對兩個 database 的同一個 schema 是否相同：模組的 schema.sql 加 objects.sql（Atlas 的 desired
-// state 加手寫的 view 與函式，也是 sqlc 讀的檔）與 migration 套用後的結果若不同，sqlc 生成的程式就是對著一份
-// 不存在的 schema 寫的。
 func DescribeSchema(ctx context.Context, d *db.DB, schema string) (string, error) {
 	const q = `
 		SELECT 'column ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod)
@@ -379,11 +356,6 @@ func DescribeSchema(ctx context.Context, d *db.DB, schema string) (string, error
 	return strings.Join(lines, "\n"), nil
 }
 
-// DescribePub 以文字列出 schema 裡發布的讀取介面（名字是 pub_* 的關聯與函式）的形狀，順序固定：關聯（表、view 或複合型別，
-// 不分種類）的每個欄位的名稱與型別，函式的參數與回傳。不比 NOT NULL：複合型別的欄位沒有 NOT NULL，契約檔（db/pub.sql）以表宣告、
-// 寫 NOT NULL 是擁有者的承諾。
-//
-// 用來比對擁有者的 db/pub.sql（套到空 database）與 migration 套用後的真實物件：兩邊的輸出相同，消費端的 sqlc 讀到的形狀就是真的。
 func DescribePub(ctx context.Context, d *db.DB, schema string) (string, error) {
 	const q = `
 		SELECT 'relation ' || c.relname || ' column ' || a.attnum || ' ' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod)
@@ -407,12 +379,6 @@ func DescribePub(ctx context.Context, d *db.DB, schema string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-// FunctionsBreakingRule6 列出 schema 裡違反單體規則 6 的函式與程序，每筆是「名稱：原因」：
-//   - 不是以 BEGIN ATOMIC 寫的（BEGIN ATOMIC 的函式才有 Postgres 的依賴追蹤，底層欄位改型別或刪除時被拒絕；`$$` 字串的函式到下一次呼叫才失敗）；
-//   - 回傳表、view 的整列（`RETURNS [SETOF] <表>`：表加欄位之後內聯時就失敗）。回傳型別要是 CREATE TYPE 的複合型別或純量。
-//
-// 屬於 extension 的函式不算（不是模組寫的）。觸發函式（RETURNS trigger）不受 BEGIN ATOMIC 限制：Postgres 只允許以 plpgsql 等程序語言
-// 寫它，SQL 函式不能回傳 trigger；它由 CREATE TRIGGER 綁在表上，不被別的模組呼叫。
 func FunctionsBreakingRule6(ctx context.Context, d *db.DB, schema string) ([]string, error) {
 	rows, err := d.Conn(ctx).Query(ctx, `
 		SELECT p.proname || '：' || CASE WHEN p.prosqlbody IS NULL THEN '不是 BEGIN ATOMIC' ELSE '回傳 ' || c.oid::regclass::text || ' 的整列' END
@@ -434,10 +400,8 @@ func FunctionsBreakingRule6(ctx context.Context, d *db.DB, schema string) ([]str
 	return out, nil
 }
 
-// ErrNoSchema 表示模組的 migration 沒有建立與模組同名的 schema。
 var ErrNoSchema = errors.New("migrate：模組的 migration 必須建立與模組同名的 schema")
 
-// HasOwnSchema 回報 database 裡是否有與 module 同名的 schema。
 func HasOwnSchema(ctx context.Context, d *db.DB, module string) error {
 	var exists bool
 	if err := d.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)", module).Scan(&exists); err != nil {

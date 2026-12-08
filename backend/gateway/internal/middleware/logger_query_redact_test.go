@@ -2,10 +2,6 @@ package middleware
 
 import "testing"
 
-// The guest cart identifier is a bearer credential with no signature and no
-// ownership check behind it (#2295 ③), and it travels by query string on the
-// GET and DELETE cart routes. Before this, a value posted in a JSON body was
-// redacted while the same value in ?guest_id= went into the access log verbatim.
 func TestRedactQuery(t *testing.T) {
 	const R = `"[REDACTED]"`
 	cases := []struct {
@@ -42,27 +38,12 @@ func TestRedactQuery(t *testing.T) {
 	}
 }
 
-// isSensitiveKey must do exact-match lookup (plus the fixed
-// sensitiveKeySuffixes list), never substring/prefix matching against the
-// rest of sensitiveKeys. "guest_identity" (normalized "guestidentity")
-// begins with "guestid" — the exact key for the guest-cart bearer
-// credential (#2295 ③) — but names a completely unrelated field. Before
-// #2506 (Task 2) introduced shouldRedact's default-deny, TestRedactQuery's
-// "substring is not a match" case proved this on its own (a substring-match
-// regression would have redacted it, same as today, but a correct
-// implementation left it in plaintext). Under the new allowlist, that case
-// redacts "guest_identity" either way — via correct default-deny, or via a
-// regressed isSensitiveKey — so the two are no longer distinguishable
-// through redactQuery. This test pins the exact-match invariant directly at
-// the layer that owns it, independent of allowedKeys/shouldRedact.
 func TestIsSensitiveKey_LookalikeNotSubstringMatched(t *testing.T) {
 	if isSensitiveKey(normalizeKey("guest_identity")) {
 		t.Fatalf(`isSensitiveKey must do exact-match, not substring/prefix match — "guest_identity" is not "guestid"`)
 	}
 }
 
-// Body-side coverage of the same key, so the two transports cannot drift apart
-// again without a test going red.
 func TestRedactBodyCoversGuestId(t *testing.T) {
 	got := redactBody([]byte(`{"guestId":"abc-123","skuId":"361"}`))
 	want := `{"guestId":"[REDACTED]","skuId":"361"}`

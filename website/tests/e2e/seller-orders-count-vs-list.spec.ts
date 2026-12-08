@@ -7,29 +7,12 @@ import {
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 
-/**
- * 訂單管理「數字 vs 清單」的可信度契約（#377 第三項）。
- *
- * 該票報「共 27 筆／已完成 27，但 chips 與清單皆 0」。頁面上這兩組數字來自
- * **兩支不同的後端端點**：
- *   - 四張統計卡 + 頁首「共 N 筆訂單」 → `GetMyDashboard`（`order_status_counts`）
- *   - 清單本身                    → `/app/orders?view=seller`（前端再分桶）
- *
- * 於是「已完成 27、清單 0」有兩種完全不同的解釋，讀碼分不出來：
- *   (a) 使用者停在預設的「待出貨」tab，該賣家確實 0 筆待出貨 —— 正確渲染；
- *   (b) 兩個來源真的不一致 —— bug。
- *
- * 這支測試把 (a) 釘死：同一份「pending 0 / in_transit 0 / completed 27」資料
- * 下，預設 tab 必須是空清單，切到已完成必須看得到 27 筆。任何一邊
- * 壞掉都會轉紅，於是往後再收到同款回報時能直接分辨是哪一種。
- */
-
 const SELLER_ID = "200";
 const ACTIVE_ROLE_KEY = "hkui:auth:active-role";
 const LOADER_KEY = "hawkr:initial-loader-seen";
-/** 與 #377 截圖同一個數字，讓測試與票面直接對得起來。 */
+
 const COMPLETED_COUNT = 27;
-/** SellerOrdersPage 的 ORDER_PAGE_SIZE —— 首屏只鋪這麼多列，其餘靠「載入更多」。 */
+
 const ORDER_PAGE_SIZE = 20;
 
 const SELLER_STORE: MockStore = {
@@ -37,7 +20,6 @@ const SELLER_STORE: MockStore = {
 	storeName: "數字對帳測試商店",
 };
 
-/** 27 筆已完成訂單 —— `status` 用語意名，repo 的 normalizeStatus 原樣放行。 */
 const COMPLETED_ORDERS = Array.from({ length: COMPLETED_COUNT }, (_, i) => {
 	const orderNo = `HK-DONE-${String(i + 1).padStart(2, "0")}`;
 	return {
@@ -126,7 +108,6 @@ async function prepareSellerOrdersPage(page: Page, baseURL: string) {
 	);
 }
 
-/** 統計卡（SummaryStatCard 是 button[role=tab]）：以卡片標題為錨。 */
 function statCard(page: Page, label: string) {
 	return page
 		.locator(".seller-inventory__stats .seller-inventory__stat")
@@ -134,9 +115,6 @@ function statCard(page: Page, label: string) {
 		.first();
 }
 
-/** 桌面 table 與手機 card list 會同時存在 DOM，但 responsive CSS 一次只呈現一份。
- *  所有清單斷言都必須鎖在目前可見的 presentation，否則文字 locator 會同時命中
- *  隱藏的另一份 DOM，且 mobile project 也只會驗到隱藏的桌面 table。 */
 function visibleOrdersSurface(page: Page) {
 	return page.locator(
 		".seller-orders__desktop-view:visible, .seller-orders__mobile-view:visible",
@@ -155,7 +133,6 @@ function emptyOrdersState(page: Page) {
 	});
 }
 
-/** 只在 EVIDENCE_DIR 有設時截圖（本機取證用；CI 不設，等於 no-op）。 */
 async function captureEvidence(page: Page, name: string) {
 	const dir = process.env.EVIDENCE_DIR;
 	if (!dir) return;

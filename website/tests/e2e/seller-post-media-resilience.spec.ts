@@ -24,7 +24,6 @@ const SELLER_STORE: MockStore = {
 	storeName: "動態圖片測試商店",
 };
 
-/** SocialAppService.ListMyPosts 回的 `Post`（protobuf JSON：int64 與 enum 是字串）。 */
 const POST = {
 	id: "5f0c9a52-7a4e-4f0b-8d2e-3b7c2a1d9e11",
 	store: {

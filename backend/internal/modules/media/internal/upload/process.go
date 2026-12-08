@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// ProcessInput 是處理一筆已上傳暫存的輸入；FinalKey 在 CompleteUpload 時就產生並記在暫存列，重試寫同一個 key。
 type ProcessInput struct {
 	UploadID            uuid.UUID
 	Visibility          model.Visibility
@@ -26,7 +25,6 @@ type ProcessInput struct {
 	DeclaredMD5         string
 }
 
-// ProcessResult 是處理寫出的正式物件：資產列的 size 與型別取自這裡，不取宣告值。
 type ProcessResult struct {
 	SizeBytes   int64
 	ContentType string
@@ -34,25 +32,18 @@ type ProcessResult struct {
 	PDQQuality  *int16
 }
 
-// ProcessFunc 讀暫存物件、驗證、剝除或加密後寫入 in.FinalKey。永久失敗回 model.Permanent，其餘錯誤視為暫時失敗由 River 重試。
-// 它在 transaction 外呼叫（ctx 不帶 transaction）。
 type ProcessFunc func(ctx context.Context, in ProcessInput) (ProcessResult, error)
 
-// MaxAttempts 是處理 job 的重試上限；用盡時暫存列標為 REJECTED（PROCESSING_FAILED）。
 const MaxAttempts = model.ProcessMaxAttempts
 
-// ProcessTimeout 是一次處理的時間上限。
 const ProcessTimeout = model.ProcessTimeout
 
-// ProcessArgs 是處理 job 的參數（job 種類 media.process_upload）。
 type ProcessArgs struct {
 	UploadID uuid.UUID `json:"upload_id" river:"unique"`
 }
 
-// Kind 是 River 的 job 種類。
 func (ProcessArgs) Kind() string { return "media.process_upload" }
 
-// InsertOpts 讓同一筆暫存還沒結束的處理 job 合併。
 func (ProcessArgs) InsertOpts() river.InsertOpts {
 	opts := jobs.UniqueByArgs(MaxAttempts)
 	opts.Queue = model.ProcessQueue
@@ -64,9 +55,6 @@ func (s *Service) enqueueProcess(ctx context.Context, id uuid.UUID) error {
 	return s.d.Jobs.Enqueue(ctx, ProcessArgs{UploadID: id}, &opts)
 }
 
-// Process 處理一筆 UPLOADED 的暫存：成功時以條件式 transaction 建資產列並轉 READY；永久失敗立即轉 REJECTED；暫時失敗回錯誤讓 River
-// 重試，用盡（attempt >= maxAttempts）轉 REJECTED（PROCESSING_FAILED）；列在處理中途過期，條件式轉換失敗，刪掉剛寫的正式物件並轉 REJECTED（EXPIRED）。
-// 不是 UPLOADED 的列直接回 nil（重複的 job、已被處理過）。不得在 transaction 內呼叫。
 func (s *Service) Process(ctx context.Context, id uuid.UUID, attempt, maxAttempts int) error {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return err
@@ -196,15 +184,12 @@ type processWorker struct {
 	svc *Service
 }
 
-// Work 處理一筆暫存；重複執行安全（不是 UPLOADED 的列直接略過）。
 func (w *processWorker) Work(ctx context.Context, job *river.Job[ProcessArgs]) error {
 	return w.svc.Process(ctx, job.Args.UploadID, job.Attempt, job.MaxAttempts)
 }
 
-// Timeout 是一次處理的時間上限。
 func (w *processWorker) Timeout(*river.Job[ProcessArgs]) time.Duration { return ProcessTimeout }
 
-// AddWorkers 登記處理 job 的 River worker。
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &processWorker{svc: s})
 	river.AddWorker(workers, &copyWorker{svc: s})

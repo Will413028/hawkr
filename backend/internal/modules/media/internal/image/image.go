@@ -1,8 +1,3 @@
-// Package image 辨認 JPEG、PNG、WebP、GIF，並以 libvips 重新編碼：解碼後套用方向、轉成 sRGB、丟掉全部 metadata 再編碼。
-//
-// 重新編碼讓輸出只含像素，不依賴逐位元組解析各容器的區段結構；代價是有損（JPEG 品質 90）與需要系統的 libvips。
-// 輸出：靜態不透明 → JPEG；有透明 → PNG；動態 → 原格式的動態輸出（GIF、WebP）。
-// 規格見 docs/adr/2026-11-22-media-public-image-reencode.md。
 package image
 
 import (
@@ -17,7 +12,6 @@ import (
 	"github.com/cshum/vipsgen/vips"
 )
 
-// Format 是輸入或輸出的圖片格式。
 type Format string
 
 const (
@@ -29,7 +23,6 @@ const (
 
 const pdqMaxWorkingDimension = 512
 
-// ContentType 回傳格式對應的 MIME 型別。
 func (f Format) ContentType() string {
 	switch f {
 	case JPEG:
@@ -44,16 +37,12 @@ func (f Format) ContentType() string {
 	return ""
 }
 
-// ErrUnrecognized 表示開頭的位元組不是四種支援的格式（HEIC 等也在此）。
 var ErrUnrecognized = errors.New("image: unrecognized format")
 
-// ErrMalformed 表示辨認得出格式但無法解碼；呼叫方必須拒絕，不可退回原檔。
 var ErrMalformed = errors.New("image: malformed data")
 
-// ErrProcessing 表示輸入以外的永久失敗：管線遇到本不該出現的狀態（例如無法判斷的 alpha 格式），重試不會變好，也不是輸入的格式問題。
 var ErrProcessing = errors.New("image: processing failed")
 
-// ErrTooLarge 表示像素數超過 model 定義的上限；在解碼像素之前就回傳。
 var ErrTooLarge = errors.New("image: pixel count over limit")
 
 const jpegQuality = 90
@@ -68,7 +57,6 @@ func startVips() {
 	})
 }
 
-// Detect 依 magic bytes 辨認格式；辨認不出回 ErrUnrecognized。
 func Detect(d []byte) (Format, error) {
 	switch {
 	case len(d) >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF:
@@ -83,7 +71,6 @@ func Detect(d []byte) (Format, error) {
 	return "", ErrUnrecognized
 }
 
-// Result 是 Sanitize 的輸出：重新編碼後的位元組與實際輸出格式。
 type Result struct {
 	Data       []byte
 	Format     Format
@@ -91,20 +78,16 @@ type Result struct {
 	PDQQuality *int
 }
 
-// Limits 是解碼前的像素上限，值由呼叫方從 model 的單一定義傳入；三個欄位都必須為正，否則 Sanitize 回錯誤、不處理任何輸入。
 type Limits struct {
-	// FramePixels 是單一影格的像素上限。
 	FramePixels int64
-	// AnimatedPixels 是動態圖「影格數 x 每格像素」的上限。
+
 	AnimatedPixels int64
-	// MaxDimension 是單邊像素上限（寬或高），套用在所有輸出。
+
 	MaxDimension int
 }
 
-// MaxAnimatedWebPDimension 是動態 WebP 單邊像素的編碼上限（WebP 格式的 14 位元尺寸欄位）；超過的輸入在標頭階段永久拒收，不進編碼。
 const MaxAnimatedWebPDimension = 16383
 
-// ErrInvalidLimits 表示 Limits 有非正的欄位：零值會讓每個輸入都被當成超過上限，那是設定錯誤，不是輸入的問題。
 var ErrInvalidLimits = errors.New("image: limits must be positive")
 
 func (l Limits) validate() error {
@@ -114,13 +97,6 @@ func (l Limits) validate() error {
 	return nil
 }
 
-// Sanitize 先檢查 Limits，再辨認格式、讀標頭檢查像素上限與單邊上限，接著完整解碼、套用方向（靜態圖）、轉 sRGB、
-// 判斷有無透明、丟掉全部 metadata 後重新編碼。
-// Limits 有非正的欄位回 ErrInvalidLimits；辨認不出（含 APNG）回 ErrUnrecognized；輸入的載入、標頭或像素解碼失敗回 ErrMalformed；
-// 超過像素或單邊上限回 ErrTooLarge；
-// 無法判斷 alpha 的像素格式與沒有動態編碼器的格式回 ErrProcessing（永久、非輸入問題）；
-// 轉色、套用方向與編碼的失敗是輸入以外的原因，回一般錯誤（呼叫方當暫時失敗重試）。
-// ctx 在載入前與每個耗時步驟之間檢查，取消回 ctx 的錯誤；libvips 的單一運算跑起來後 vipsgen 沒有中止的介面，不可取消。
 func Sanitize(ctx context.Context, d []byte, lim Limits) (Result, error) {
 	return sanitize(ctx, d, lim, nil)
 }

@@ -11,13 +11,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// RetentionPeriod 是 run 事件在 run 結束後保留的時間（A9-D20 R1）。
 const RetentionPeriod = 7 * 24 * time.Hour
 
-// PurgeInterval 是事件清除的週期。
 const PurgeInterval = time.Hour
 
-// Purger 清除結束超過保留期的 run 的事件並推進 min_available_seq。
 type Purger struct {
 	DB     *db.DB
 	Ledger Ledger
@@ -25,7 +22,6 @@ type Purger struct {
 
 const purgeBatch = 100
 
-// Purge 分批清除，直到沒有符合條件的 run，回傳刪除的事件數。
 func (p Purger) Purge(ctx context.Context) (int64, error) {
 	cutoff := p.Ledger.Now().Add(-RetentionPeriod)
 	return drainExpired(ctx, func(ctx context.Context) (int64, int64, error) {
@@ -54,7 +50,6 @@ func drainExpired(ctx context.Context, step func(context.Context) (runs, events 
 	}
 }
 
-// PurgeArgs 是週期清除的 job。
 type PurgeArgs struct{}
 
 func (PurgeArgs) Kind() string { return "procurement.run_event_purge" }

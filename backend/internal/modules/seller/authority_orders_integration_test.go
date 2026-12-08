@@ -85,7 +85,6 @@ func wantInvalid(t *testing.T, err error, field, sentence string) {
 	}
 }
 
-// 登記：預設期限依種類、保存期限是收文後 184 天、對象逐家列出涵蓋狀態；沒有店家的帳號照樣登記（no_seller_data）。
 func TestCreateAuthorityOrderDefaultsAndCoverage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -120,7 +119,6 @@ func TestCreateAuthorityOrderDefaultsAndCoverage(t *testing.T) {
 	}
 }
 
-// 登記的輸入檢查：每一種拒絕都指到欄位並用核准的句子。
 func TestCreateAuthorityOrderRejectsBadInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -172,7 +170,6 @@ func TestCreateAuthorityOrderRejectsBadInput(t *testing.T) {
 	}
 }
 
-// 冪等鍵的範圍是（登記的管理員, request_id）：同一位管理員同樣的內容回原本那一份，內容不同回 invalid_argument，另一位管理員不會讀到別人的。
 func TestCreateAuthorityOrderRequestIDIsScopedToTheAdmin(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -207,8 +204,6 @@ func TestCreateAuthorityOrderRequestIDIsScopedToTheAdmin(t *testing.T) {
 	}
 }
 
-// 保存只擋被指名的帳號（或店家）的清理：指名帳號——全部的 stint 都不清；指名店家——同帳號的另一個 stint 照清；別的帳號照清；hold_until 到期那一刻照清。
-// mutation：StoreHolds 的保存條件拿掉 `pt.store_id IS NULL OR` → 指名帳號的測試失敗；改成只看帳號 → 指名店家的測試失敗。
 func TestAuthorityHoldStopsThePurgeOnlyForTheNamedStoreOrAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -261,9 +256,6 @@ func TestAuthorityHoldStopsThePurgeOnlyForTheNamedStoreOrAccount(t *testing.T) {
 	}
 }
 
-// 第一段清理（退場）鎖住候選之後再問保存：寫入保存的一方（這裡是登記來函，最壞的情形：不鎖店家列）在第一個語句開始之後 commit，
-// 鎖住之後的 StoreHolds（新的快照）看得到它，這家店不退場（§2.4 情形 2）。
-// mutation：purge.retireBatch 拿掉鎖住之後的 StoreHolds（或改成在選候選之前問）→ 店家退場，斷言失敗。
 func TestPurgeRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -284,8 +276,6 @@ func TestPurgeRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-// 第二段清理（個資）的同一種交錯：店家已退場，B 在第二段的第一個語句之後 commit 保存，鎖住之後的 StoreHolds 看得到它，個資不清。
-// mutation：purge.purgeBatch 拿掉 StoreHolds → 個資被清，斷言失敗。
 func TestPurgeStageTwoRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -313,9 +303,6 @@ func TestPurgeStageTwoRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testi
 	}
 }
 
-// 第二段清理也重新判斷申覆的 legal hold：已退場的店家，帳號上之後才建立的終止合作（21.3，建在已關閉的最近 stint）有待處理的申覆，
-// B 在第二段的第一個語句之後 commit 申覆（以原始 SQL，不鎖店家列：最壞的寫入方），鎖住之後的 StoreHolds 看得到它，個資不清。
-// mutation：holds 對第二段傳 appeal=false → 個資被清，斷言失敗。
 func TestPurgeStageTwoRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -357,9 +344,6 @@ func (f *fixture) insertRawOrder(t *testing.T, tx pgx.Tx, accountID int64, holdU
 	must(t, err)
 }
 
-// 登記在清理之後才拿到店家列：清理先鎖住候選、登記等鎖；清理 commit 之後登記成功，那家店的涵蓋狀態是「登記之前已依保留期限清除」（§2.4 情形 3），
-// 不是競態而是登記太晚。涵蓋狀態不比較時鐘：清理的實例時鐘比登記的實例快 1 小時（清理寫的 pii_purged_at 晚於登記的 registered_at），狀態仍是「登記之前已清除」。
-// mutation：StoreCoverageOf 改回 `purgedAt <= RegisteredAt` 判斷（或拿掉 InsertAuthorityOrderPrepurgedStores）→ 狀態變成 PURGED_AFTER_HOLD_ENDED，斷言失敗。
 func TestAuthorityOrderRegisteredAfterThePurgeShowsAlreadyPurged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -406,9 +390,6 @@ func TestAuthorityOrderRegisteredAfterThePurgeShowsAlreadyPurged(t *testing.T) {
 	}
 }
 
-// 保存期限已過、店家被清理之後才延長（設計允許已到期也能延長）：已清理的店家是「保存期限已過後清除」，不因目前的 hold_active 為 true 而變成保存中或保存期限已過；
-// 還沒清理的另一家（同一份來函之外的對照）不受影響。
-// mutation：StoreCoverageOf 拿掉 purgedAt != nil 的分支 → 已清理的店家變成 HELD，斷言失敗。
 func TestExtendingTheHoldAfterThePurgeKeepsTheStoreShownPurged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -435,9 +416,6 @@ func TestExtendingTheHoldAfterThePurgeKeepsTheStoreShownPurged(t *testing.T) {
 	}
 }
 
-// 恢復營業不看來函的保存（保存只擋刪除、不改變業務結果）：保留期內撤銷終止，被保存的店家照常恢復；保留期已滿而被保存的店家，撤銷終止時和沒有來函的店家一樣
-// 只撤銷紀錄、不恢復營業，只是還沒被清理。
-// mutation：closing.ReopenPlan 也看 StoreHolds 的 preservation_hold → 被保存而保留期已滿的店家與對照組的結果不同（保留期內的 reopen 不受影響），斷言失敗。
 func TestReopenIgnoresTheAuthorityHold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -476,9 +454,6 @@ func TestReopenIgnoresTheAuthorityHold(t *testing.T) {
 	}
 }
 
-// 調取資料完成時，保存期限取收文與提供兩者較晚的（設計 Q5 (b)）：提供時間晚於收文時延到提供時間＋184 天並記一列 DATA_PROVIDED；
-// 提供時間等於收文時沒有變（不記）；已經被延得更遠的不縮短。提供時間必須在 [收文, 現在]，而且只有調取資料的來函可以帶。
-// mutation：HoldAfterProvision 改成取較早的或把延長條件反過來 → 這裡失敗。
 func TestCompletingADataRequestExtendsTheHoldToSixMonthsAfterProvision(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -533,7 +508,6 @@ func TestCompletingADataRequestExtendsTheHoldToSixMonthsAfterProvision(t *testin
 	}
 }
 
-// 完成時每個對象都要有告知；暫不告知必填確認日期；由措施告知只限暫停帳號、限制商品而且已有導出的措施；已完成不能再完成；etag 過時回版本衝突。
 func TestCompletingAnOrderRequiresAndValidatesEveryTargetNotice(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -597,7 +571,6 @@ func TestCompletingAnOrderRequiresAndValidatesEveryTargetNotice(t *testing.T) {
 	wantBlocked(t, err, "這筆來函已完成。")
 }
 
-// 暫不告知之後：改成已告知或寫新的確認日期，每次改變留歷史（被取代的值、誰、何時）、讓版本前進；只有暫不告知的對象能改；不能改成由措施告知。
 func TestWithheldNoticeCanBeReplacedAndKeepsHistory(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -645,7 +618,6 @@ func TestWithheldNoticeCanBeReplacedAndKeepsHistory(t *testing.T) {
 	wantInvalid(t, err, "Notice.RecheckOn", "暫不告知時，請填寫向機關確認的日期")
 }
 
-// 延長保存只能延長、已完成也能延、留下前後值與原因；hold_until 等於最後一列的 to_until（J5）。
 func TestExtendingTheHoldIsOnlyForwardAndKeepsHistory(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -703,7 +675,6 @@ func (f *fixture) assertHoldInvariant(t *testing.T) {
 	}
 }
 
-// 清單：OPEN 依期限舊到新，其他依收文時間新到舊；翻頁不漏不重；狀態與帳號篩選等於 Open() 與指名。
 func TestListAuthorityOrdersOrderingAndFilters(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -766,9 +737,6 @@ func TestListAuthorityOrdersOrderingAndFilters(t *testing.T) {
 	f.assertHoldInvariant(t)
 }
 
-// 措施的來源來函：來函必須指名措施的帳號（指名店家時只算那一家，同帳號的另一個 stint 的措施被拒）；認定可以引用來函；
-// ListMeasures(source_authority_order_id) 是 明確連結 ∪ 認定引用（含引用既有認定的措施），與「由措施告知」用的 AuthorityOrderMeasureTargets 同一個定義。
-// mutation：少掉清單其中一條（明確連結或認定引用）的條件 → 這裡的集合少一筆而失敗。
 func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -889,8 +857,6 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	f.assertHoldInvariant(t)
 }
 
-// 來函保存的述詞只有一份（StoreHolds），店家個資的清理在鎖住候選之後問它；這個資料集鎖住「哪些來函算有效」：每個情境一個帳號的店家剛好保留期滿，
-// 同一個時間點跑一次清理。被保存的（指名帳號、指名店家、有效期限內）留下，沒有來函與保存已到期的清掉。
 func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -945,7 +911,6 @@ func (f *fixture) holdOrderAt(t *testing.T, accountID int64, storeID *int64, rec
 	return f.createOrder(t, in)
 }
 
-// 來函資料表的約束：每個案例只違反一條，而且指名是哪一條（wantViolates）。
 func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1050,13 +1015,6 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 	}
 }
 
-// 撤銷登記（登記錯誤）：只在完成之前、必附原因、etag 相符；撤銷之後不在處理中、保存不再有效、不能完成、延長或記下告知，也不能再當作措施的來源；
-// 紀錄保留（時間、管理員、原因）。同一位管理員重送回 AlreadyRevoked（不比 etag 與原因），別的管理員回 failed_precondition；已完成的來函不能撤銷。
-// 可用性（Availability().Revoke 與 API 的 can_revoke）與指令接受什麼一致。
-// mutation：RevokeAuthorityOrder 把 etag 比較放回可用性檢查之前 → 拿撤銷之前的 etag 的第二位管理員得到版本衝突，斷言失敗；
-// StoreCoverageOf 拿掉 Revoked 的分支 → 撤銷之後的店家變成 HOLD_ENDED，斷言失敗；
-// Availability 的 Revoke 不看 Completed → 已完成的來函 can_revoke 為真而指令被 SQL 擋成版本衝突，斷言失敗；
-// checkNamingOrders 不看 revoked → 以撤銷的來函建立措施成功，斷言失敗。
 func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1136,10 +1094,6 @@ func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 	wantBlocked(t, err, "這筆來函已完成。")
 }
 
-// 記下告知與建立措施入口的可用性由伺服器推導：完成之前沒有告知（不是暫不告知）、暫不告知的對象可以記、已告知的不行；
-// 對象範圍內每家店的建立措施：開著的店兩者都可以，已關閉的店不能建立一般措施，已關閉而且是帳號最近的 stint 仍可建立終止合作（21.3），
-// 已關閉而帳號有較新店家的都不行。與 RecordAuthorityTargetNotice、CreateMeasure 接受什麼一致。
-// mutation：RecordNotice 的原因不看 notice.Kind → 已告知的對象 can_record_notice 為真，斷言失敗；CanCreateMeasureOn 不看 Closed → 關閉的店可以建立，斷言失敗。
 func TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1198,8 +1152,6 @@ func (f *fixture) riskFromOrder(storeID int64, order uuid.UUID) CreateMeasureInp
 	}
 }
 
-// 兩位管理員同時用撤銷之前的 etag 撤銷同一份來函：來函列鎖把兩者串行，恰好一個成功，另一個看到已撤銷而回 failed_precondition（不是版本衝突）。
-// mutation：RevokeAuthorityOrder 先比 etag 再問可用性 → 後到的得到版本衝突，斷言失敗。
 func TestTwoAdminsRevokingConcurrentlyGetOneSuccessAndOneFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

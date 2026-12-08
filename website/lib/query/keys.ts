@@ -12,18 +12,6 @@ function idPrefix(id: QueryIdentity | null | undefined) {
 
 export type { DelegatedIdentity };
 
-/**
- * 代行工作區的快取前綴（56 號 §4.5 定案第 4 條）。
- *
- * 不能沿用 `QueryIdentity`：代行的瀏覽器在 www 上**沒有登入態**，`accountId` 與
- * `activeRole` 恆為 `null` ⇒ 先後代行 A 店與 B 店會共用同一個快取槽，第二家直接
- * 看到第一家的資料；管理員本人剛好也是賣家時，還會與他自己的商品列表撞在一起。
- * 兩種都是**靜默**的。
- *
- * `issuedAt` 讓「同一個管理員對同一家店的前後兩次工作階段」也彼此隔離。根前綴恆為
- * `"delegated"`：結束代行時清空是一次 `removeQueries({queryKey:["delegated"]})`，
- * 且絕不誤刪買家／賣家快取。
- */
 function delegatedPrefix(id: DelegatedIdentity) {
 	return [
 		"delegated",
@@ -146,11 +134,10 @@ export const queryKeys = {
 	assistant: {
 		conversations: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["assistant", ...idPrefix(id), "conversations", params ?? {}] as const,
-		/** 單一對話的完整紀錄。快取住才有「側欄點回上一個對話瞬間就有內容」
-		 * ——切換會讓右側 workspace remount，掛載時能同步讀到這份就不閃骨架。 */
+
 		transcript: (id: QueryIdentity, conversationId: string) =>
 			["assistant", ...idPrefix(id), "transcript", conversationId] as const,
-		/** 需求快照（slots／stage 的權威來源），依 requestId。 */
+
 		snapshot: (id: QueryIdentity, requestId: string) =>
 			["assistant", ...idPrefix(id), "snapshot", requestId] as const,
 	},
@@ -272,7 +259,7 @@ export const queryKeys = {
 				String(sellerId),
 				params ?? {},
 			] as const,
-		/** 一家店所有討論串頁的快取（`forumThread` 的共同前綴）。 */
+
 		forumThreads: (id: QueryIdentity, sellerId: string | number) =>
 			["seller", ...idPrefix(id), "forum-thread", String(sellerId)] as const,
 		forumThread: (
@@ -412,7 +399,7 @@ export const queryKeys = {
 		reviews: (id: string | number, params?: Record<string, unknown>) =>
 			["products", "reviews", String(id), params ?? {}] as const,
 	},
-	// Global category tree (`/app/categories/tree`) — the same content for
+
 	categories: {
 		tree: () => ["categories", "tree"] as const,
 		publicTree: () => ["categories", "tree", "public"] as const,
@@ -428,15 +415,7 @@ export const queryKeys = {
 	banners: {
 		list: () => ["banners", "list"] as const,
 	},
-	/**
-	 * 代行工作區（`/adm`）。與 `seller.*` 是**兩個鍵空間**：同一支端點在兩條路徑下
-	 * 回的是不同店家的資料，共用鍵就是跨店外洩。
-	 *
-	 * `["delegated","session","current"]`（工作階段本身）刻意不在這裡：它是 identity
-	 * 的來源、不吃 identity 前綴，定義在
-	 * `features/delegated-operations/state/session-client.ts` 的
-	 * `DELEGATED_SESSION_QUERY_KEY`，本檔不另立第二份。
-	 */
+
 	delegated: {
 		storefront: (id: DelegatedIdentity) =>
 			[...delegatedPrefix(id), "storefront"] as const,
@@ -465,12 +444,10 @@ export const queryKeys = {
 			[...delegatedPrefix(id), "audit-logs", params ?? {}] as const,
 	},
 	sellers: {
-		/** 公開商品列表（/sellers/{id}/products）——非 identity-scoped，與認證版
-		 * queryKeys.seller.products（/app/products）是不同鍵空間。 */
 		products: (id: string | number, params?: Record<string, unknown>) =>
 			["sellers", "products", String(id), params ?? {}] as const,
 		productsRoot: () => ["sellers", "products"] as const,
-		/** 參照入口的店家卡片（BatchGetStores）；ids 排序去重後當鍵。 */
+
 		cards: (ids: readonly string[]) => ["sellers", "cards", ...ids] as const,
 	},
 };

@@ -110,8 +110,6 @@ func refundBody(eventID, caseNo, orderNo, outcome string, amount int, ext string
 	return fmt.Sprintf(`{"event_id":%q,"case_no":%q,"order_no":%q,"refund_outcome":%q,"refund_amount":"%d","external_ref_id":%q}`, eventID, caseNo, orderNo, outcome, amount, ext)
 }
 
-// 重放冪等（端到端）：同一 order.completed 送兩次、同一退款以不同 event_id 重發（Java 每小時重發都換 UUID）、同 external_ref_id 送兩次，
-// 每個 job 都真的執行過（不靠 River 的唯一鍵）→ total_spent、order_count、ledger 列數不變。
 func TestReplaysThroughConsumerAreIdempotent(t *testing.T) {
 	t.Parallel()
 	e := setup(t, parties{"O1": {71, 5}})
@@ -148,7 +146,6 @@ func TestReplaysThroughConsumerAreIdempotent(t *testing.T) {
 	}
 }
 
-// 缺 external_ref_id 時用 case_no 導出鍵：同一個 case 的重發同樣只扣一次。
 func TestRefundWithoutExternalRefIDDedupsOnCaseNo(t *testing.T) {
 	t.Parallel()
 	e := setup(t, parties{"O1": {71, 5}})
@@ -168,7 +165,6 @@ func TestRefundWithoutExternalRefIDDedupsOnCaseNo(t *testing.T) {
 	}
 }
 
-// 退款事件經真的 River 排程：同冪等鍵、不同 event_id 的重發只排一個 job（唯一鍵是退款鍵，不是 event_id）。
 func TestRefundRedeliveryEnqueuesOneRiverJob(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -198,7 +194,6 @@ func TestRefundRedeliveryEnqueuesOneRiverJob(t *testing.T) {
 	}
 }
 
-// 事件順序（端到端）：訂單→全額→部分（重試排後）total_spent 為 0；全額退款先到、訂單後到也是 0；退款先到不建客戶列。
 func TestOutOfOrderEventsThroughConsumer(t *testing.T) {
 	t.Parallel()
 	e := setup(t, parties{"O1": {71, 5}, "O2": {71, 5}, "O3": {72, 5}})

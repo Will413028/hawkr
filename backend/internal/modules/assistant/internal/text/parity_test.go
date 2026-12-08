@@ -28,7 +28,6 @@ func defaultKeys(t *testing.T, name string) map[string]bool {
 	return keys
 }
 
-// 預設受眾的每個 key 在 en 都要有文字；staff 受眾只有 zh-TW（ADR 2026-10-17 D1），不在比對範圍。
 func TestEnglishCoversEveryDefaultAudienceKey(t *testing.T) {
 	zh := defaultKeys(t, "zh-TW.json")
 	en := defaultKeys(t, "en.json")

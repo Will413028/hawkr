@@ -7,8 +7,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 )
 
-// 狀態只由快照推導，除了入帳（終局）之外直接跟著快照走；入帳一律勝出，之後的快照不倒退它。
-// mutation：Next 讓 SUCCEEDED 之後的快照也能改狀態 → 下面入帳不被覆蓋的列失敗。
 func TestNextFollowsTheDecisionTable(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -42,7 +40,6 @@ func TestNextFollowsTheDecisionTable(t *testing.T) {
 	}
 }
 
-// 不認得的狀態與空值不是有效值：不推導出下一個狀態，回錯誤（呼叫方不寫入）。
 func TestNextRejectsAStateThatIsNotAValue(t *testing.T) {
 	t.Parallel()
 	for _, s := range []State{StateUnknown, "", "requires_capture"} {

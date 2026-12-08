@@ -75,7 +75,6 @@ function normalize(value, type) {
 	throw new Error(`Unsupported token type ${type}`);
 }
 
-/** Validate declarations against the source contract; never modifies source. */
 export function checkCrossPlatformTokens({
 	webRoot = defaultRoot,
 	contract,

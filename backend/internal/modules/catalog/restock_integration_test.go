@@ -157,7 +157,6 @@ func TestRestockIsEnqueuedWhenAProductBecomesActiveWithStock(t *testing.T) {
 	}
 }
 
-// 商品切成 ACTIVE 與另一個 SKU 的 0 到正庫存並行時，兩邊的 transaction 互相看不到對方：啟用不讀庫存，每個沒刪除的 SKU 都排，執行時再確認。
 func TestActivationEnqueuesEveryLiveSkuRegardlessOfStock(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
@@ -312,7 +311,6 @@ func TestRestockTransitionsWithinTheWindowCoalesceIntoOneNotification(t *testing
 	}
 }
 
-// 處理中（已被認領）的列又來新轉換：完成時不能刪掉它，要重新排，第二次轉換才不會遺失。
 func TestRestockTransitionWhileTheRowIsClaimedIsNotLost(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
@@ -350,7 +348,6 @@ func TestRestockTransitionWhileTheRowIsClaimedIsNotLost(t *testing.T) {
 	}
 }
 
-// worker 認領後 crash：租約沒過不重複處理，租約過了重新處理。
 func TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)

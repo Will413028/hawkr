@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
 )
 
-// NewProcessor 組出處理 job 的內容：public 走 PublicProcess；機敏檔案經單體分段上傳（PutSecureChunk），不經處理 job，
-// 處理 job 遇到 SECURE 列是永久失敗（沒有人該為它排 job）。
 func NewProcessor(store storage.Store) ProcessFunc {
 	return func(ctx context.Context, in ProcessInput) (ProcessResult, error) {
 		if in.Visibility != model.VisibilityPublic {
@@ -27,9 +25,6 @@ func NewProcessor(store storage.Store) ProcessFunc {
 	}
 }
 
-// PublicProcess 讀 tmp 物件，驗實際大小與 MD5 等於宣告，辨認格式、重新編碼（去 metadata、轉 sRGB、套用方向），寫到 in.FinalKey。
-// 大小、MD5 不符與辨認不出（含無法解碼、超過像素上限）是永久失敗；儲存錯誤原樣回傳，由 River 重試。
-// 宣告大小超過 model.MaxPublicUploadSize 的直接拒絕；記憶體以宣告大小為上限：多讀一個位元組就能判斷「比宣告大」，不必把任意大的物件讀完。
 func PublicProcess(ctx context.Context, store storage.Store, in ProcessInput) (ProcessResult, error) {
 	if in.DeclaredSize > model.MaxPublicUploadSize {
 		return ProcessResult{}, model.Permanent(model.RejectSizeMismatch,

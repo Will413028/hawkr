@@ -134,9 +134,6 @@ func parseProspectURL(raw string) (domain, social string) {
 	return "", platform + ":" + handle
 }
 
-// ContactMatchKey 是一個聯絡方式的比對鍵（帶種類前綴：EMAIL:、PHONE:、DOMAIN:、SOCIAL:），遷移與 admin 建檔共用這個解析器。
-// 空字串代表這個聯絡方式不具識別力（佔位值、共用平台、短網址、貼文路徑、沒有數字的電話），呼叫端必須存成沒有比對鍵、
-// 絕不可以拿空字串進 WHERE。網站欄位的值是社群網址時鍵是 SOCIAL:；社群欄位的值不是社群網址時沒有鍵。
 func ContactMatchKey(kind ContactKind, value string) string {
 	switch kind {
 	case ContactEmail:

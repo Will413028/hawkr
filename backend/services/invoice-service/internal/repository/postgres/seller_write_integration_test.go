@@ -1,15 +1,5 @@
 //go:build integration
 
-// 本檔跑真的 SQL，守兩件單元測試驗不到的事：
-//
-//	① **端點 36 的三條述詞（allowed-from ＋ 擁有者 ＋ 版本）真的在 SQL 裡**。
-//	   fake 的 casFails 旗標是測試自己設的，它證明「呼叫端把 rows=0 當守衛不成立」，
-//	   證明不了述詞本身。
-//	② **FailOpenForIssuer 這句 `UPDATE ... FROM` 真的送得到 PostgreSQL**。
-//	   它的 SET 右手邊同時解析兩張表，而 invoice_operations 與 invoice_documents
-//	   都有 version 欄 —— 寫成 `version = version + 1` 會在執行時 42702
-//	   （column reference "version" is ambiguous）。sqlc generate 過、go build 過、
-//	   單元測試過，只有真的送到 PostgreSQL 才會現形（該 query 的註解逐字寫了這件事）。
 package postgres
 
 import (
@@ -164,13 +154,6 @@ func TestIntegration_Complaint_SellerRespondGuards(t *testing.T) {
 	})
 }
 
-// TestIntegration_Operation_FailOpenForIssuer 是這句 `UPDATE ... FROM` 的**首次實跑**。
-//
-// 三件事一起驗：
-//
-//	① 語句真的送得出去（42702 ambiguous 只有在這裡才會現形）
-//	② allowed-from ＝ 20 值減四個終態，**正面列出**：終態的四筆不得被打到
-//	③ Count 的述詞與 Fail 的 allowed-from 逐字相同 ⇒ 兩者的數字必須一致
 func TestIntegration_Operation_FailOpenForIssuer(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

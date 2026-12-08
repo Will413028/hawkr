@@ -116,7 +116,6 @@ func TestStripeCapabilitiesFollowTheCollectionMode(t *testing.T) {
 	}
 }
 
-// 收件方式取自帳戶列（ConfigureInput.Collection），不是行程設定：adapter 設定成相反的值，完成設定的 dashboard 仍跟著列走。
 func TestStripeConfigureAccountUsesTheDashboardOfTheStoredCollection(t *testing.T) {
 	for stored, dash := range map[model.RequirementCollection]string{model.CollectionProvider: "express", model.CollectionPlatform: "none"} {
 		configured := model.CollectionProvider
@@ -147,7 +146,6 @@ func TestStripeConfigureAccountUsesTheDashboardOfTheStoredCollection(t *testing.
 	}
 }
 
-// 沒有聯絡信箱時不呼叫 Stripe：有收款設定的帳戶沒有信箱一定被拒，重試也不會成功。
 func TestStripeConfigureAccountWithoutContactEmailIsPermanentAndSendsNothing(t *testing.T) {
 	called := false
 	replay := twoStepResponder(t)
@@ -160,7 +158,6 @@ func TestStripeConfigureAccountWithoutContactEmailIsPermanentAndSendsNothing(t *
 	}
 }
 
-// 取得 ID 重送沿用同一把鍵：adapter 原樣把 AcquireInput 的鍵送成建立請求的 Idempotency-Key，本文只有 metadata.store_id 與 metadata.hawkr_namespace，沒有任何擁有者個資。
 func TestStripeAcquireAccountSendsTheGivenKeyAndAFixedBodyOnEveryAttempt(t *testing.T) {
 	var reqs []string
 	replay := twoStepResponder(t)
@@ -185,7 +182,6 @@ func TestStripeAcquireAccountSendsTheGivenKeyAndAFixedBodyOnEveryAttempt(t *test
 	}
 }
 
-// 已在 Stripe 關閉的帳戶：FetchAccount 回 Closed 的快照，只讀帳戶一次，不讀銀行帳號、不當成錯誤。
 func TestStripeFetchAccountOfAClosedAccountReturnsClosedWithoutReadingBankAccounts(t *testing.T) {
 	var paths []string
 	p := stripeProvider(t, model.CollectionProvider, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -326,7 +322,6 @@ func TestStripeFetchMapsCapabilityStatesAndResolutions(t *testing.T) {
 	}
 }
 
-// 沒有轉帳能力的回應是格式錯誤：回一般錯誤（重試），不產生快照，不能被存成審核中。
 func TestStripeFetchWithoutTheTransfersCapabilityIsARetryableError(t *testing.T) {
 	for name, body := range map[string]string{
 		"沒有 recipient 設定":     `{"id":"acct_1","configuration":{"recipient":null},"requirements":null}`,
@@ -404,8 +399,6 @@ func TestStripeParseEventMapsSignatureIgnoredAndAccepted(t *testing.T) {
 	}
 }
 
-// FetchAccount 把外部銀行帳號的 fingerprint 放進快照；讀 fingerprint 失敗（5xx）整個呼叫失敗且是一般錯誤（job 重試），不產生沒有 fingerprint 的快照。
-// mutation：adapter 不呼叫 ListBankAccountFingerprints → 快照沒有 fingerprint；吞掉列表錯誤 → 第二段沒有錯誤；把錯誤轉成 ErrPermanent → errors.Is 檢查失敗。
 func TestStripeFetchFillsBankFingerprintsAndFailsWholeWhenTheListFails(t *testing.T) {
 	retrieve := fixtureResponder(t, "retrieve_provider_new")
 	list := fixtureResponder(t, "external_accounts_bank")
@@ -442,7 +435,6 @@ func TestStripeFetchFillsBankFingerprintsAndFailsWholeWhenTheListFails(t *testin
 	}
 }
 
-// 關閉：不存在的帳戶與空 ID 是永久失敗，暫時性的 5xx 是一般錯誤（job 重試），成功回 nil。
 func TestStripeCloseAccountClassifiesErrors(t *testing.T) {
 	p := stripeProvider(t, model.CollectionProvider, fixtureResponder(t, "retrieve_not_found"))
 	if err := p.CloseAccount(context.Background(), "acct_doesnotexist000"); !errors.Is(err, ErrPermanent) {
@@ -466,7 +458,6 @@ func TestStripeCloseAccountClassifiesErrors(t *testing.T) {
 	}
 }
 
-// 認證（401）與權限（403）失敗是設定問題（金鑰填錯或輪替），修正後重試會成功，不算金流商拒絕：不得包成 ErrPermanent（清理的 7 天期限涵蓋它，D60）。
 func TestClassifyTreatsAuthenticationAndPermissionFailuresAsRetryable(t *testing.T) {
 	for status, want := range map[int]bool{400: true, 401: false, 403: false, 404: true, 429: false, 500: false} {
 		err := classify(&stripe.APIError{Status: status})

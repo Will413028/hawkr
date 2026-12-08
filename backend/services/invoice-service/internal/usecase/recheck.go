@@ -27,12 +27,10 @@ func derefOr(s *string) string {
 	return *s
 }
 
-// RecheckQuerier 是候選集合①需要的出站面。
 type RecheckQuerier interface {
 	QueryInvoiceByOrderID(ctx context.Context, c amego.Credential, orderID string) (*amego.InvoiceDetail, error)
 }
 
-// RecheckOperationStore 是候選集合①需要的 repository 面。
 type RecheckOperationStore interface {
 	FetchPendingRechecks(ctx context.Context, now time.Time, limit int32) ([]domain.Operation, error)
 	ClaimRecheck(ctx context.Context, id int64, now, leaseUntil time.Time) (bool, error)
@@ -41,7 +39,6 @@ type RecheckOperationStore interface {
 	UpdateRecheckAttempt(ctx context.Context, in domain.UpdateRecheckAttempt) (bool, error)
 }
 
-// RecheckDocumentStore 是兩組候選都要用的 document 面。
 type RecheckDocumentStore interface {
 	GetByID(ctx context.Context, id int64) (domain.Document, error)
 	FetchDueUploadRechecks(ctx context.Context, now time.Time, limit int32) ([]domain.Document, error)
@@ -49,33 +46,19 @@ type RecheckDocumentStore interface {
 	RecordUploadRecheckResult(ctx context.Context, id int64, providerUploadStatus *int16, now time.Time, nextAt *time.Time) error
 }
 
-// RecheckVoidConfirmer 是作廢軸的確認面。
-//
-// 🔴 為什麼 INV.rc 要分派而不是讓 VOID operation 走原本那條路：probeOperation 打的是
-// invoice_query type=order 並以「查得到發票號碼」當成「開立成功」。作廢單走進去
-// 會查到那張**仍然存在的**發票 ⇒ 判成 Resolved ⇒ 把 document 寫回 ISSUED，
-// 等於把剛送出去的作廢從帳上抹掉，而且完全不報錯。
 type RecheckVoidConfirmer interface {
 	ConfirmVoid(ctx context.Context, op domain.Operation) error
 }
 
-// RecheckAllowanceConfirmer 是折讓軸的確認面。
-//
-// 🔴 與作廢同一個理由、不同的後果：折讓 operation 走 probeOperation 會查到那張
-// **仍然存在的原發票**、判成 Resolved ⇒ operation 被標成完成，而折讓到底開沒開
-// 沒有任何人知道，adjustment 永遠停在 WAITING_CONFIRMATION。折讓只能拿我方自產的
-// allowance_number 打 allowance_query，見 Allowance.ConfirmAllowance。
 type RecheckAllowanceConfirmer interface {
 	ConfirmAllowance(ctx context.Context, op domain.Operation) error
 }
 
-// RecheckCredentialSource 供解密憑證。
 type RecheckCredentialSource interface {
 	GetByIssuer(ctx context.Context, issuerID int64, provider string) (domain.ProviderAccount, error)
 	WithDecryptedCredential(ctx context.Context, id int64, fn func(providerTaxID, appKey string) error) error
 }
 
-// Recheck 是 INV.rc 的 usecase。
 type Recheck struct {
 	voids      RecheckVoidConfirmer
 	allowances RecheckAllowanceConfirmer
@@ -88,7 +71,6 @@ type Recheck struct {
 	now        func() time.Time
 }
 
-// NewRecheck 建 INV.rc usecase。
 func NewRecheck(
 	ops RecheckOperationStore, docs RecheckDocumentStore,
 	accounts RecheckCredentialSource, querier RecheckQuerier,
@@ -99,9 +81,6 @@ func NewRecheck(
 		amego: querier, audit: audit, log: orNop(log), now: now}
 }
 
-// RunOnce 跑一輪：先對帳①、再覆查②。
-//
-// 兩組獨立，①失敗不擋②——它們是不同的候選集合、不同的租約、不同的業務後果。
 func (u *Recheck) RunOnce(ctx context.Context) error {
 	var firstErr error
 	if err := u.reconcileOperations(ctx); err != nil {

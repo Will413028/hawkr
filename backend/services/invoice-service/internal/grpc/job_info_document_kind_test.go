@@ -9,16 +9,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// toJobInfo 必須把 document_kind 帶下去（#3066 裁決 B 的 ADM 面收尾）。
-//
-// 🔴 **這一欄漏掉是完全無聲的**：不會編譯錯、不會讓任何既有測試轉紅。症狀是
-// 端點 51（A06 詳情）與端點 48 的 relatedJobs 兩個入口的 documentKind 恆為空字串，
-// 而列表面（端點 50／33）走 toJobInfoView 的 SQL 版本**有值** ⇒ 同一份契約在兩個
-// 入口說不同的話。dev 實測（2026-09-05）三種 operation type 皆為 ""。
-//
-// 連帶壞掉的是 shipmentUnaffectedNotice：noticeForKind 對未知 kind 退回發票措辭，
-// 於是免用統一發票的賣家在 A06 讀到「發票開立與出貨進度互不影響」——一件他這輩子
-// 不會遇到的事。
 func TestToJobInfo_CarriesDocumentKind(t *testing.T) {
 	s := &InvoiceServer{query: &usecase.Query{}, log: zap.NewNop()}
 	op := domain.Operation{

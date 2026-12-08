@@ -2,17 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * S05 頁面對「審核進行中」與「已核定」兩種賣家都得講對話（DEC-20260905-015836 選 A）。
- *
- * 端點 29 的 allowed-from 放寬之後，這一頁第一次會被**還沒核定**的賣家看到。原本的
- * 副標與 Chip 都是無條件寫死「已核定」，對那批人逐字是假的。
- *
- * 🔴 **為什麼是原始碼契約而不是純函式測試**：這一頁沒有可抽出來的判準函式，兩句話
- * 直接寫在 JSX 裡，而本 repo 的 seller-center 沒有 component render harness
- * （同 `sellerInvoicePresentation.unit.test.ts` 的範圍誠實標註）。這裡驗的是「兩句
- * 話有沒有掛在 `approved` 上」，畫面實際長怎樣由 dev 截圖負責。
- */
 const PAGE = join(
 	import.meta.dirname,
 	"..",

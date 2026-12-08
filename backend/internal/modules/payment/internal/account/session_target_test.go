@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 開通 session 的前置條件（託管連結與內嵌共用同一個檢查）：關閉中、沒有外部帳戶、半建立（有外部 ID 但第二步沒成功）、provider 不符、被停用都是 failed_precondition。
 func TestSessionTargetRequiresAnOpenExistingAccountOfTheConfiguredProvider(t *testing.T) {
 	ext := "acct_1"
 	now := time.Now()

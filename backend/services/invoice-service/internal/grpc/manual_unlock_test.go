@@ -171,8 +171,6 @@ func TestRequestManualUnlock_Success(t *testing.T) {
 	}
 }
 
-// 🔴 9344 是 preserveData 碼：code 非零，但 data 必須帶既有那一列的 unlockId。
-// 少了 data，ADM 前端拿不到導向覆核對話框的 id ⇒ A4 走不下去。
 func TestRequestManualUnlock_Duplicate_Returns9344WithData(t *testing.T) {
 	unlocks := &muUnlocks{}
 	s, _ := muServer(muCancelledOp(), unlocks)
@@ -265,7 +263,6 @@ func TestApproveManualUnlock_Success(t *testing.T) {
 	}
 }
 
-// 9345 走 409（envelope 業務碼），不是 gRPC error。
 func TestApproveManualUnlock_SameActorReturns9345(t *testing.T) {
 	unlocks := &muUnlocks{}
 	s, ops := muServer(muCancelledOp(), unlocks)
@@ -288,10 +285,6 @@ func TestApproveManualUnlock_SameActorReturns9345(t *testing.T) {
 	}
 }
 
-// 端點 54 與 55 對「作業不存在」必須回逐位元相同的 envelope。
-//
-// 為什麼逐位元比：只要有一支多帶了一個欄位（例如把 unlock_id 回填進 data），
-// 就等於對外洩漏「這個 id 存在與否」以外的資訊，而前端會對同一件事寫出兩種處理。
 func TestManualUnlock_JobNotFoundIsByteIdentical(t *testing.T) {
 	ops := &muOps{notFound: true}
 	uc := usecase.NewAdminJob(nopTx{}, ops, nil, nil, muAudit{}, nil, &muUnlocks{}, nil, nil,
@@ -324,7 +317,6 @@ func TestManualUnlock_JobNotFoundIsByteIdentical(t *testing.T) {
 	}
 }
 
-// unlock_id 不屬於這個 job ⇒ 與「不存在」同回 9340，且 data 必須是空的。
 func TestApproveManualUnlock_ForeignUnlockIsNotFound(t *testing.T) {
 	unlocks := &muUnlocks{rows: []domain.ManualUnlock{{
 		ID: muUnlockID, OperationID: 999999,

@@ -51,9 +51,6 @@ func (noOrders) OrderForPayment(context.Context, string) (payment.PaymentOrder, 
 	return payment.PaymentOrder{}, errors.New("not used")
 }
 
-// adminauth 宣告為 audited 的每一支 payment 後台 RPC，經真的 Connect handler 與真的資料庫呼叫一次，都恰好寫一筆後台紀錄（動作是它的 procedure 名稱、
-// 管理員是呼叫者、對象是情境操作的那一列：收款帳戶是店家，異常結案是那筆付款）；宣告了 audited 卻沒有這裡的情境、或情境沒有寫紀錄，都失敗。
-// mutation：把任一個 use case 的 s.audit 呼叫拿掉 → 該 procedure 的紀錄是 0 筆，失敗；宣告表新增一支 audited 的 payment RPC 而沒有補情境 → 「沒有情境」失敗。
 func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(

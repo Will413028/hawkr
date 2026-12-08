@@ -73,8 +73,6 @@ func (f *chargeFixture) repay(t *testing.T, orderNo string) (Payment, string, st
 	return p, oldExt, newExt
 }
 
-// 新建付款的列帶著說明寫進去（payments_description_check 不接受空字串），同時寫第一個有效的嘗試，冪等鍵與列上的相同。
-// mutation：ensureRow 的 InsertPayment 拿掉 Description → 每筆新付款的 INSERT 違反 CHECK，建立失敗。
 func TestANewPaymentIsWrittenWithItsDescriptionAndItsFirstAttempt(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -93,9 +91,6 @@ func TestANewPaymentIsWrittenWithItsDescriptionAndItsFirstAttempt(t *testing.T) 
 	}
 }
 
-// 重付之後，舊 PaymentIntent 晚到成功：事件依外部 ID 經歷程表對回付款列，付款列記成功（成功優先於取消）並發事件，
-// 舊嘗試成為有效的、新的 PaymentIntent 排取消（job，transaction 外呼叫 provider）；事件標記已處理。
-// mutation：PaymentByExternal 改回只比付款列上的外部 ID → 舊 ID 對不到列、事件被丟棄，付款列沒有入帳，失敗。
 func TestALateSuccessOfTheOldIntentAfterARepayIsRecordedAndTheNewIntentIsCanceled(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -128,10 +123,6 @@ func TestALateSuccessOfTheOldIntentAfterARepayIsRecordedAndTheNewIntentIsCancele
 	f.noViolations(t)
 }
 
-// 舊 PaymentIntent 晚到成功被採用的同一次同步裡，原本有效的新 PaymentIntent 就要排取消：不能靠之後再讀到新 PaymentIntent 的快照才補排
-// （那條路徑只在新的還是等待付款或處理中才會排）。這裡新 PaymentIntent 在 provider 那邊已是 canceled，讀它的快照不會觸發取消，
-// 取消 job 只可能來自採用舊嘗試的那一步（採用時嘗試列上新嘗試還沒結案）。
-// mutation：applyLate 的 lateAdopt 拿掉「原有效嘗試排取消」→ 沒有任何取消 job，失敗。
 func TestAdoptingTheLateSuccessOfTheOldIntentSchedulesTheNewIntentCancelInTheSameSync(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -150,8 +141,6 @@ func TestAdoptingTheLateSuccessOfTheOldIntentSchedulesTheNewIntentCancelInTheSam
 	}
 }
 
-// 兩個 PaymentIntent 都成功：付款列保持第一個入帳的，第二個記成重複入帳（後台查得到、記 error log），不發第二次入帳事件，不自動退款（沒有退款列）。
-// mutation：lateOutcomeOf 把「列已入帳又成功」當成採用 → 第二筆覆蓋第一筆，失敗。
 func TestTwoSucceededIntentsAreFlaggedForTheBackOfficeAndNeverRefundedAutomatically(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -179,7 +168,6 @@ func TestTwoSucceededIntentsAreFlaggedForTheBackOfficeAndNeverRefundedAutomatica
 	}
 }
 
-// 取消與入帳競態：舊 PaymentIntent 晚到成功、新的排了取消，取消送出前新的也入帳了：取消的結果是 provider 的入帳快照，記成重複入帳而不是取消。
 func TestACancelThatLosesTheRaceToAPaymentMarksTheExcessPayment(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -198,8 +186,6 @@ func TestACancelThatLosesTheRaceToAPaymentMarksTheExcessPayment(t *testing.T) {
 	}
 }
 
-// 舊 PaymentIntent 的同步不能把舊 ID 寫回剛重設的列：重付後新的建立還沒有結果（列是 CREATING、沒有外部 ID），讀到舊 PaymentIntent 的快照只更新歷程表，付款列不動。
-// mutation：applySnapshot 拿掉「被取代的嘗試只更新嘗試列」的分支（一律寫付款列）→ 付款列被寫上舊外部 ID，失敗。
 func TestAnOldIntentSyncNeverWritesItsIDBackOntoAResetRow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -227,8 +213,6 @@ func TestAnOldIntentSyncNeverWritesItsIDBackOntoAResetRow(t *testing.T) {
 	}
 }
 
-// 已派送但還沒同步的舊 PaymentIntent 事件由掃描補排同步並處理完：事件的外部 ID 經歷程表對到付款，不會在 inbox 永遠未處理。
-// mutation：PaymentIDsByExternal 改回只比付款列上的外部 ID → 掃描排不出同步，事件永遠未處理，失敗。
 func TestAnEventOfASupersededIntentIsSweptAndFullyProcessed(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -253,8 +237,6 @@ func TestAnEventOfASupersededIntentIsSweptAndFullyProcessed(t *testing.T) {
 	}
 }
 
-// 建立中的列屬於別的 provider、而且呼叫過（結果不明）：目前設定的 provider 查不到舊 provider 的物件，所以不依時間改綁，進 ANOMALY（發 MoneyAnomaly、不呼叫 provider、不換鍵）。
-// mutation：create() 拿掉 CreateCalledAt 的檢查（呼叫過的列也走 rebind）且 RebindCreatingPayment 拿掉 create_called_at 的條件 → 過了查無的時刻被改綁並建出第二個 PaymentIntent，失敗。
 func TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRebound(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -281,7 +263,6 @@ func TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRe
 	}
 }
 
-// 從沒呼叫過的列屬於別的 provider：直接改成目前的（沒有東西可能已經建在舊 provider）。
 func TestACreatingRowOfAnotherProviderThatWasNeverCalledIsReboundAtOnce(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -296,8 +277,6 @@ func TestACreatingRowOfAnotherProviderThatWasNeverCalledIsReboundAtOnce(t *testi
 	}
 }
 
-// 回快照的 provider 與嘗試登記的不同（呼叫進行中別的設定改綁了這一列）：快照丟棄，不把這個 provider 的 ID 寫到標成另一個 provider 的列。
-// mutation：applySnapshot 拿掉 provider 比對 → 付款列被寫上外部 ID，失敗。
 func TestASnapshotForAnAttemptOfAnotherProviderIsDiscarded(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -312,8 +291,6 @@ func TestASnapshotForAnAttemptOfAnotherProviderIsDiscarded(t *testing.T) {
 	}
 }
 
-// 入帳卻還沒有 charge 的暫時性快照：不寫入、事件保持未處理（掃描與重試會重讀）、錯誤不是永久失敗；provider 補齊之後入帳並標記事件。
-// mutation：入帳缺 charge 時改回 ErrAnomaly（Sync 標記事件已處理）→ 事件被標記，補齊之後也不會重讀，失敗。
 func TestAnIncompleteSuccessSnapshotKeepsItsEventsUnprocessedUntilItIsComplete(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

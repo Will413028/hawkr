@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GetInvoiceOverviewForAdmin ADM 發票營運總覽
 // @Summary      ADM 發票營運總覽
 // @Description  ADM 發票營運總覽（58 號設計書 §6.1 端點 37）
 // @Tags         管理員 (Admin)
@@ -45,7 +44,6 @@ func (h *Holder) GetInvoiceOverviewForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListTaxReviewsForAdmin ADM 稅務身分審核佇列
 // @Summary      ADM 稅務身分審核佇列
 // @Description  ADM 稅務身分審核佇列（58 號設計書 §6.1 端點 38）
 // @Tags         管理員 (Admin)
@@ -104,7 +102,6 @@ func (h *Holder) ListTaxReviewsForAdmin(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetTaxReviewForAdmin ADM 稅務身分審核詳情
 // @Summary      ADM 稅務身分審核詳情
 // @Description  ADM 稅務身分審核詳情（58 號設計書 §6.1 端點 39）
 // @Tags         管理員 (Admin)
@@ -163,7 +160,6 @@ func fillAdminTaxDocumentPaths(d *SellerTaxProfileData, storeID string) {
 	}
 }
 
-// DecideTaxReviewForAdmin ADM 稅務身分審核裁決
 // @Summary      ADM 稅務身分審核裁決
 // @Description  ADM 稅務身分審核裁決（58 號設計書 §6.1 端點 40）
 // @Tags         管理員 (Admin)
@@ -226,7 +222,6 @@ func (h *Holder) DecideTaxReviewForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// DecideTaxExtensionForAdmin ADM 稅務補件延長裁決
 // @Summary      ADM 稅務補件延長裁決
 // @Description  ADM 稅務補件延長裁決（58 號設計書 §6.1 端點 41）
 // @Tags         管理員 (Admin)
@@ -286,7 +281,6 @@ func (h *Holder) DecideTaxExtensionForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListProviderAccountsForAdmin ADM AMEGO 帳號列表
 // @Summary      ADM AMEGO 帳號列表
 // @Description  ADM AMEGO 帳號列表（58 號設計書 §6.1 端點 42）
 // @Tags         管理員 (Admin)
@@ -345,7 +339,6 @@ func (h *Holder) ListProviderAccountsForAdmin(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetProviderAccountForAdmin ADM AMEGO 帳號詳情
 // @Summary      ADM AMEGO 帳號詳情
 // @Description  ADM AMEGO 帳號詳情（58 號設計書 §6.1 端點 43）
 // @Tags         管理員 (Admin)
@@ -390,7 +383,6 @@ func (h *Holder) GetProviderAccountForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// HealthCheckProviderAccountForAdmin ADM AMEGO 帳號健康檢查
 // @Summary      ADM AMEGO 帳號健康檢查
 // @Description  ADM AMEGO 帳號健康檢查（58 號設計書 §6.1 端點 44）
 // @Tags         管理員 (Admin)
@@ -438,7 +430,6 @@ func (h *Holder) HealthCheckProviderAccountForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// DeactivateProviderAccountForAdmin ADM 停用 AMEGO 帳號
 // @Summary      ADM 停用 AMEGO 帳號
 // @Description  ADM 停用 AMEGO 帳號（58 號設計書 §6.1 端點 45）
 // @Tags         管理員 (Admin)
@@ -497,7 +488,6 @@ func (h *Holder) DeactivateProviderAccountForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListProviderCutoversForAdmin ADM AMEGO 切換紀錄
 // @Summary      ADM AMEGO 切換紀錄
 // @Description  ADM AMEGO 切換紀錄（58 號設計書 §6.1 端點 46）
 // @Tags         管理員 (Admin)
@@ -561,7 +551,6 @@ func (h *Holder) ListProviderCutoversForAdmin(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// ListInvoiceDocumentsForAdmin ADM 發票文件列表
 // @Summary      ADM 發票文件列表
 // @Description  ADM 發票文件列表（58 號設計書 §6.1 端點 47）
 // @Tags         管理員 (Admin)
@@ -630,7 +619,6 @@ func (h *Holder) ListInvoiceDocumentsForAdmin(c *gin.Context) {
 	response.OK(c, pageData)
 }
 
-// GetInvoiceDocumentForAdmin ADM 發票文件詳情
 // @Summary      ADM 發票文件詳情
 // @Description  ADM 發票文件詳情（58 號設計書 §6.1 端點 48）
 // @Tags         管理員 (Admin)
@@ -675,7 +663,6 @@ func (h *Holder) GetInvoiceDocumentForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ResendInvoiceNotificationForAdmin ADM 重寄發票通知
 // @Summary      ADM 重寄發票通知
 // @Description  ADM 重寄發票通知（58 號設計書 §6.1 端點 49）
 // @Tags         管理員 (Admin)
@@ -732,7 +719,6 @@ func (h *Holder) ResendInvoiceNotificationForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListInvoiceJobsForAdmin ADM 發票工作佇列
 // @Summary      ADM 發票工作佇列
 // @Description  ADM 發票工作佇列（58 號設計書 §6.1 端點 50）
 // @Tags         管理員 (Admin)
@@ -799,7 +785,6 @@ func (h *Holder) ListInvoiceJobsForAdmin(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetInvoiceJobForAdmin ADM 發票工作詳情
 // @Summary      ADM 發票工作詳情
 // @Description  ADM 發票工作詳情（58 號設計書 §6.1 端點 51）
 // @Tags         管理員 (Admin)
@@ -844,7 +829,6 @@ func (h *Holder) GetInvoiceJobForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RetryInvoiceJobForAdmin ADM 安全重試發票工作
 // @Summary      ADM 安全重試發票工作
 // @Description  ADM 安全重試發票工作（58 號設計書 §6.1 端點 52）
 // @Tags         管理員 (Admin)
@@ -903,7 +887,6 @@ func (h *Holder) RetryInvoiceJobForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ResumeInvoiceDocumentForAdmin ADM 將待人工處理的發票文件送回自動線
 // @Summary      ADM 將待人工處理的發票文件送回自動線
 // @Description  ADM 將待人工處理、且尚無任何開票作業的發票文件送回自動線（58 號設計書 §6.1 端點 73）。自動線落 AWAITING_MANUAL 時不建 operation，那些文件沒有 job_id 可用，端點 52／53／56 全部組不出請求；本端點是它們唯一的入口，成功後會補建一件開票作業並回傳其 jobId。
 // @Tags         管理員 (Admin)
@@ -962,7 +945,6 @@ func (h *Holder) ResumeInvoiceDocumentForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// CancelInvoiceJobForAdmin ADM 受控取消發票工作
 // @Summary      ADM 受控取消發票工作
 // @Description  ADM 受控取消發票工作（58 號設計書 §6.1 端點 53）
 // @Tags         管理員 (Admin)
@@ -1022,7 +1004,6 @@ func (h *Holder) CancelInvoiceJobForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RequestManualUnlockForAdmin ADM 申請人工出口解鎖
 // @Summary      ADM 申請人工出口解鎖
 // @Description  ADM 申請人工出口解鎖（58 號設計書 §6.1 端點 54）。allowed-from 有兩個：CANCELLED_BY_ADMIN（不帶證據）與 CANCEL_BLOCKED_UNKNOWN（cancelEvidenceKind 必填，覆核時同一交易內走 J28→J29）。
 // @Tags         管理員 (Admin)
@@ -1041,9 +1022,7 @@ func (h *Holder) CancelInvoiceJobForAdmin(c *gin.Context) {
 // @Failure      429  {object}  object{code=int,message=string}  "請求過於頻繁"
 // @Failure      503  {object}  object{code=int,message=string}  "invoice-service 不可用或逾時"
 // @Router       /admin/invoices/jobs/{job_id}/manual_unlocks [post]
-//
-// 200 ＋ 9344：已有一個等待覆核的解鎖請求，`data.unlockId` 是**既有那一列**的 id
-// （preserveData，§6.1.0(13)）。
+
 func (h *Holder) RequestManualUnlockForAdmin(c *gin.Context) {
 	accountID, ok := getAccountID(c)
 	if !ok {
@@ -1088,7 +1067,6 @@ func (h *Holder) RequestManualUnlockForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ApproveManualUnlockForAdmin ADM 核准人工出口解鎖
 // @Summary      ADM 核准人工出口解鎖
 // @Description  ADM 核准人工出口解鎖（58 號設計書 §6.1 端點 55）
 // @Tags         管理員 (Admin)
@@ -1154,7 +1132,6 @@ func (h *Holder) ApproveManualUnlockForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ReportManualResultForAdmin ADM 回報人工處理結果
 // @Summary      ADM 回報人工處理結果
 // @Description  ADM 回報人工處理結果（58 號設計書 §6.1 端點 56）
 // @Tags         管理員 (Admin)
@@ -1215,7 +1192,6 @@ func (h *Holder) ReportManualResultForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// CreateManualIssuanceForAdmin ADM 手動開立發票
 // @Summary      ADM 手動開立發票
 // @Description  ADM 手動開立發票（58 號設計書 §6.1 端點 57）
 // @Tags         管理員 (Admin)
@@ -1268,7 +1244,6 @@ func (h *Holder) CreateManualIssuanceForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListInvoiceComplaintsForAdmin ADM 申訴列表
 // @Summary      ADM 申訴列表
 // @Description  ADM 申訴列表（58 號設計書 §6.1 端點 58）
 // @Tags         管理員 (Admin)
@@ -1331,7 +1306,6 @@ func (h *Holder) ListInvoiceComplaintsForAdmin(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// GetInvoiceComplaintForAdmin ADM 申訴詳情
 // @Summary      ADM 申訴詳情
 // @Description  ADM 申訴詳情（58 號設計書 §6.1 端點 59）
 // @Tags         管理員 (Admin)
@@ -1376,7 +1350,6 @@ func (h *Holder) GetInvoiceComplaintForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ActOnInvoiceComplaintForAdmin ADM 申訴處理動作
 // @Summary      ADM 申訴處理動作
 // @Description  ADM 申訴處理動作（58 號設計書 §6.1 端點 60）
 // @Tags         管理員 (Admin)
@@ -1436,7 +1409,6 @@ func (h *Holder) ActOnInvoiceComplaintForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// ListInvoiceAuditLogsForAdmin ADM 發票稽核紀錄
 // @Summary      ADM 發票稽核紀錄
 // @Description  ADM 發票稽核紀錄（58 號設計書 §6.1 端點 61）
 // @Tags         管理員 (Admin)
@@ -1507,7 +1479,6 @@ func (h *Holder) ListInvoiceAuditLogsForAdmin(c *gin.Context) {
 	response.Page(c, records, data.GetTotal(), data.GetPage(), data.GetPageSize())
 }
 
-// ReactivateProviderAccountForAdmin ADM 恢復 AMEGO 帳號
 // @Summary      ADM 恢復 AMEGO 帳號
 // @Description  ADM 恢復 AMEGO 帳號（58 號設計書 §6.1 端點 66）
 // @Tags         管理員 (Admin)
@@ -1566,7 +1537,6 @@ func (h *Holder) ReactivateProviderAccountForAdmin(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// RevokeProviderAccountForAdmin ADM 撤銷 AMEGO 帳號
 // @Summary      ADM 撤銷 AMEGO 帳號
 // @Description  ADM 撤銷 AMEGO 帳號（58 號設計書 §6.1 端點 67）
 // @Tags         管理員 (Admin)

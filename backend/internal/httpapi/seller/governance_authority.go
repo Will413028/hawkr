@@ -190,7 +190,6 @@ func authorityTargetProductError(ctx context.Context, err error, targets []model
 	return err, false
 }
 
-// ListAuthorityOrders 是來函的分頁讀取。page token 綁定篩選（狀態、帳號），換了篩選就從第一頁開始。
 func (h *Governance) ListAuthorityOrders(ctx context.Context, req *connect.Request[adminpb.ListAuthorityOrdersRequest]) (*connect.Response[adminpb.ListAuthorityOrdersResponse], error) {
 	msg := req.Msg
 	in := model.AuthorityOrderListInput{PageSize: msg.GetPageSize()}

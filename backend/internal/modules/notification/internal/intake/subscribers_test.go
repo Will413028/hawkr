@@ -79,7 +79,6 @@ func funcs(t *testing.T, file string) ([]*ast.FuncDecl, map[string]string) {
 	return out, importNames(f)
 }
 
-// 同步訂閱者在來源的 transaction 內執行，失敗會讓來源 rollback：除了白名單的 token 清除，只准呼叫 Accept（subscribers_governance.go 由 subscribers_governance_test.go 守，它有自己的純函式清單）。
 func TestSynchronousSubscribersOnlyAccept(t *testing.T) {
 	files, err := filepath.Glob("subscribers*.go")
 	if err != nil || len(files) == 0 {
@@ -116,7 +115,6 @@ func TestSynchronousSubscribersOnlyAccept(t *testing.T) {
 
 var pureSubscriberHelpers = []string{"partyOf"}
 
-// Accept 是同步路徑上唯一碰資料的函式：只登記意圖列、排 job，不讀偏好、不寫收件匣、不鎖帳號。
 func TestAcceptOnlyInsertsTheIntentAndEnqueues(t *testing.T) {
 	const store = "github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	allowed := []string{
@@ -138,7 +136,6 @@ func TestAcceptOnlyInsertsTheIntentAndEnqueues(t *testing.T) {
 	t.Fatal("找不到 Accept")
 }
 
-// 允許清單比對的是「完整套件路徑加名稱」：同名的別的套件函式（例如 seller.New）不會因為 store.New 被允許而通過。
 func TestAcceptAllowListResolvesPackages(t *testing.T) {
 	src := "package x\n\nimport (\n\t\"fmt\"\n\t\"github.com/Will413028/hawkr/backend/internal/modules/seller\"\n\tpgx \"github.com/jackc/pgx/v5\"\n)\n\n" +
 		"func Accept() { _ = seller.New(); _ = fmt.Errorf(\"x\"); _ = pgx.Connect(); s.d.Lookup() }\n"
@@ -154,7 +151,6 @@ func TestAcceptAllowListResolvesPackages(t *testing.T) {
 	}
 }
 
-// 白名單內的訂閱者只准呼叫刪 token 的 helper，helper 只准刪 token（不排 job、不讀別的模組、不碰別的表）。
 func TestTokenPurgeSubscribersOnlyDeleteTokens(t *testing.T) {
 	fns, imports := funcs(t, "subscribers.go")
 	seen := 0
@@ -182,7 +178,6 @@ func TestTokenPurgeSubscribersOnlyDeleteTokens(t *testing.T) {
 	}
 }
 
-// 只認買家與店家；不認得的種類不默默當成買家，Side 留空讓 worker 以 ErrBadParams 取消。
 func TestPartyOfDoesNotGuessTheSide(t *testing.T) {
 	for _, c := range []struct {
 		kind social.ActorKind

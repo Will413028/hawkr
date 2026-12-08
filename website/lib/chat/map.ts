@@ -66,7 +66,6 @@ function buyerName(b: ChatBuyer | undefined): string {
 	return b?.deleted ? "" : (b?.name ?? "");
 }
 
-/** 對話列表的一列。`side` 是呼叫者的一方，決定「對方」是店家還是買家。 */
 export function conversationFromProto(
 	c: ProtoConversation,
 	side: ChatSide,
@@ -96,10 +95,6 @@ export function conversationFromProto(
 	};
 }
 
-/**
- * 對話列表與通知上的預覽文字：文字取伺服器給的預覽，其餘取共用文案目錄；
- * 不支援的種類取目錄的「不支援的訊息」，不自己寫句子。
- */
 export function previewText(ut: UiText, p: ChatPreview | undefined): string {
 	if (!p) return "";
 	if (p.erased) return ut(chatPreviewErased());
@@ -109,7 +104,6 @@ export function previewText(ut: UiText, p: ChatPreview | undefined): string {
 	return ut(chatMessageUnsupportedKind());
 }
 
-/** 對話對方的名稱：已刪除的買家取共用文案目錄，沒有名稱時是空字串。 */
 export function peerName(
 	ut: UiText,
 	c: Pick<Conversation, "targetNickname" | "targetDeleted">,

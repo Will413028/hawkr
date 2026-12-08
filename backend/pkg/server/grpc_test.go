@@ -34,9 +34,6 @@ func TestBuildServerOptions_StreamInterceptorsToggle(t *testing.T) {
 	}
 }
 
-// TestBuildServerOptions_MaxMsgSize verifies MaxRecvMsgSize/MaxSendMsgSize only
-// append a grpc.ServerOption when non-zero — the zero value must not add a
-// spurious 0-byte limit (that would break every RPC).
 func TestBuildServerOptions_MaxMsgSize(t *testing.T) {
 	logger := zap.NewNop()
 
@@ -51,11 +48,6 @@ func TestBuildServerOptions_MaxMsgSize(t *testing.T) {
 	}
 }
 
-// TestBuildServerOptions_ExtraInterceptorsRunAfterStandardChain verifies
-// ExtraUnaryInterceptors/ExtraStreamInterceptors are appended after the
-// standard chain (they run last, wrapping the innermost handler), matching
-// the position ai-service's method-policy interceptors held before migrating
-// to pkg/server.
 func TestBuildServerOptions_ExtraInterceptorsRunAfterStandardChain(t *testing.T) {
 	logger := zap.NewNop()
 	var ran bool
@@ -76,10 +68,6 @@ func TestBuildServerOptions_ExtraInterceptorsRunAfterStandardChain(t *testing.T)
 	}
 }
 
-// TestBuildServerOptions_LoggingOptionsThreadThrough verifies LoggingOptions
-// (e.g. WithExpectedCodes) reach interceptor.LoggingInterceptor — this is what
-// lets the identity module migrate to pkg/server.NewGRPCServer without losing its
-// issue #2072 expected-code handling.
 func TestBuildServerOptions_LoggingOptionsThreadThrough(t *testing.T) {
 	logger := zap.NewNop()
 

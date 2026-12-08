@@ -12,8 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
-// TakedownContentError 是內容下架的對象不成立：內容存在但不是措施的店家自己寫的（買家寫的內容走隱藏）。訂閱者回這個錯誤讓建立措施的
-// transaction 回滾；呼叫方用 errors.As 取出是哪一則。
 type TakedownContentError struct {
 	Kind contentkind.Kind
 	ID   uuid.UUID
@@ -23,7 +21,6 @@ func (e *TakedownContentError) Error() string {
 	return fmt.Sprintf("social：內容下架的對象是別家店寫的：%s %s", e.Kind, e.ID)
 }
 
-// Content 是內容下架的一個對象：種類加 social 的列 ID。
 type Content struct {
 	Kind contentkind.Kind
 	ID   uuid.UUID
@@ -55,11 +52,6 @@ func splitContents(cs []Content) (contentSet, error) {
 
 func (c contentSet) empty() bool { return len(c.posts)+len(c.comments)+len(c.entries) == 0 }
 
-// ApplyTakedowns 把一個內容下架措施的對象寫進複本（social.content_takedowns），讓留言與討論區留言重新求值，並排受影響的貼文與店面頁的快取失效。
-// 它是 seller 的 MeasureCreated（內容下架）的訂閱者，措施的每一條建立入口（後台 handler、CreateInTx 的呼叫方）都經過它，所以「存在的內容，作者是
-// 措施的店家 storeID」（已軟刪或已清除的內容成立但不寫複本，沒有可隱藏的東西；已清除內容的歸屬由 moderation 以案件快照核對）這條不變量在這裡、同一個 transaction 內核對：鎖住留言與討論區留言的列之後核對，不成立回 *model.TakedownContentError 讓措施回滾。貼文的作者是所屬店家、不可變，歸屬核對不受鎖影響；核對之後被店家軟刪只是多一列複本，對帳不動它。必須在呼叫方的 transaction 內：複本、旗標、計數與 job 一起提交或回滾。
-// 鎖的順序同 MarkAuthorInactive：先依 id 鎖貼文列（排程發布的鎖順序是貼文列在前，與店家清除一致），再鎖留言與討論區留言的列，再核對，取消被下架貼文的待發布排程
-// （TAKEN_DOWN），再寫複本，再以兩次集合呼叫求值（函式依序鎖整批 stats），不另呼叫 Lock。貼文沒有計入旗標，公開讀取的述詞直接看複本。冪等：複本已經有的列不重複寫，沒有新增時不重新求值。
 func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, storeID int64, at time.Time, contents []Content) error {
 	return s.applyTakedowns(ctx, measureID, at, contents, func(ctx context.Context, set contentSet) (contentSet, error) {
 		return s.checkTakedownOwnership(ctx, storeID, set)
@@ -69,9 +61,6 @@ func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, store
 	})
 }
 
-// ApplyMissingTakedowns 是每日對帳的補漏：把 seller 發布的生效中下架裡複本沒有的列補上。不核對歸屬（措施已經生效，內容之後可以被作者刪除）；
-// transaction 的第一句鎖住 seller 措施生效中的對象（seller.pub_lock_content_takedowns，seller 先於 social，在鎖貼文列之前）：撤銷尚未提交時等它，提交後寫入的語句讀不到已撤銷的列，
-// 所以讀到「缺」的清單之後才被撤銷的措施不會被寫回；補漏持鎖期間撤銷也等它，撤銷再刪這些列。
 func (s *Service) ApplyMissingTakedowns(ctx context.Context, measureID uuid.UUID, at time.Time, contents []Content) error {
 	return s.applyTakedowns(ctx, measureID, at, contents, nil, func(ctx context.Context, q *store.Queries) error {
 		if _, err := q.LockActiveTakedownsOfMeasure(ctx, measureID); err != nil {
@@ -182,7 +171,6 @@ func liveIDs(ids []uuid.UUID, gone map[uuid.UUID]bool) []uuid.UUID {
 	return out
 }
 
-// ReleaseTakedowns 刪除一個措施的全部複本（MeasureRevoked 的訂閱者），讓留言與討論區留言重新求值並排快取失效；沒有複本時什麼都不做（冪等）。
 func (s *Service) ReleaseTakedowns(ctx context.Context, measureID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))

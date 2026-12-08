@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-// #2506: general PII the old blacklist never covered must now default to
-// redacted. These are the exact field names issue #2506's evidence section
-// named — auth.go/buyer.go/checkout.go/shipping.go/seller_crm.go/
-// aftersales.go/address.go — spanning personal names, contact details,
-// free-text notes, and address components.
 func TestRedactBody_GeneralPIIDefaultsRedacted(t *testing.T) {
 	cases := []struct{ key, value string }{
 		{"phone", "0912345678"},
@@ -63,9 +58,6 @@ func TestRedactBody_GeneralPIIDefaultsRedacted(t *testing.T) {
 	}
 }
 
-// An entirely new/unclassified field name must default to redacted — this
-// is the core structural fix: the old blacklist defaulted new fields to
-// plaintext, the allowlist defaults them to redacted.
 func TestRedactBody_UnknownKeyDefaultsRedacted(t *testing.T) {
 	out := redactBody([]byte(`{"someBrandNewFieldNobodyHasClassifiedYet":"secret-shaped-value"}`))
 	if strings.Contains(out, "secret-shaped-value") {
@@ -76,8 +68,6 @@ func TestRedactBody_UnknownKeyDefaultsRedacted(t *testing.T) {
 	}
 }
 
-// otpCode/authorizationCode are one-time credentials (Task 2 Step 1), not
-// general PII — pin them separately from the PII table above.
 func TestRedactBody_OneTimeCredentials(t *testing.T) {
 	out := redactBody([]byte(`{"otpCode":"123456","authorizationCode":"c123.abc"}`))
 	for _, secret := range []string{"123456", "c123.abc"} {
@@ -87,10 +77,6 @@ func TestRedactBody_OneTimeCredentials(t *testing.T) {
 	}
 }
 
-// Everything the pre-#2506 test suite already asserted survives redaction
-// must keep surviving — the allowlist is a superset of every key the old
-// blacklist implicitly allowed through and that a real test already pinned
-// as "benign". This is the regression guard for the flip itself.
 func TestRedactBody_AllowlistCoversPreExistingBenignFields(t *testing.T) {
 	cases := []struct{ key, value string }{
 		{"completion_tokens", "1234"},
@@ -117,11 +103,6 @@ func TestRedactBody_AllowlistCoversPreExistingBenignFields(t *testing.T) {
 	}
 }
 
-// #2506 whole-branch review Fix C: nothing in the pre-existing suite directly
-// proved sensitiveKeys wins over extraAllowed (Task 4's diagnostic escape
-// hatch's per-request allowlist addition). shouldRedact's belt-and-suspenders
-// security claim rests entirely on isSensitiveKey being checked before
-// extraAllowed — this pins that exact ordering.
 func TestShouldRedact_SensitiveKeysWinsOverExtraAllowed(t *testing.T) {
 	extra := map[string]struct{}{"password": {}}
 	if !shouldRedact(normalizeKey("password"), extra) {

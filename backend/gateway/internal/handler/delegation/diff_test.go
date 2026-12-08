@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// 規則表以外的欄位一律不進快照，這是 fail-safe 的核心：某天 seller DTO 長出
-// bankAccount，它不會因為「沒人記得登記」而自動流進一張永久保存、全體管理員可查的
-// 稽核表。反向漏記（規則表有、DTO 沒有）只會少一列 diff，代價遠小於多洩一個欄位。
 func TestProject_DropsUnregisteredFields(t *testing.T) {
 	got := Project("storefront", map[string]any{
 		"name":        "梨山盛花園",
@@ -26,8 +23,6 @@ func TestProject_DropsUnregisteredFields(t *testing.T) {
 	}
 }
 
-// 變更判定用原始值，顯示值才套 formatter。順序反過來會漏記：truncate(60) 讓兩段只有
-// 第 200 字不同的長文字看起來相同，先比較就直接被排除掉了。
 func TestDiff_ComparesRawValuesNotFormattedOnes(t *testing.T) {
 	long := strings.Repeat("甲", 199)
 	before := map[string]any{"description": long + "乙"}
@@ -52,8 +47,6 @@ func TestDiff_UnchangedFieldsAreOmitted(t *testing.T) {
 	}
 }
 
-// before 缺鍵而 after 有值時，before 必須輸出該 formatter 的空值形態，不得是 null 或
-// undefined：ChangedField.before/.after 是 proto string，UI 三欄表也不處理缺值。
 func TestDiff_MissingSideRendersEmptyForm(t *testing.T) {
 	fields := Diff("product",
 		map[string]any{},
@@ -71,8 +64,6 @@ func TestDiff_MissingSideRendersEmptyForm(t *testing.T) {
 	}
 }
 
-// 建立類沒有 before，所以每一個欄位都走「單側缺鍵」那條路。缺席側渲染成 formatter 的
-// 空形之後，若在場側渲染成同一個字串，這一列講的是「從沒有變成沒有」——它不是變更。
 func TestDiff_CreateDoesNotInventZeroCountChanges(t *testing.T) {
 	after := Project("product", map[string]any{
 		"name":   "檸檬",
@@ -105,7 +96,6 @@ func TestDiff_CreateDoesNotInventZeroCountChanges(t *testing.T) {
 	}
 }
 
-// Plain／Truncate 的空形是「—」，於是缺席側與空字串側渲染成同一個「— → —」。
 func TestDiff_MissingSideMatchingEmptyStringIsNotAChange(t *testing.T) {
 	after := map[string]any{"origin": "", "description": "", "name": "檸檬"}
 	for _, f := range Diff("product", map[string]any{}, after, nil) {
@@ -116,7 +106,6 @@ func TestDiff_MissingSideMatchingEmptyStringIsNotAChange(t *testing.T) {
 	}
 }
 
-// 反方向同樣要擋：after 缺鍵而 before 是零值時，也是「從沒有變成沒有」。
 func TestDiff_AbsentAfterMatchingZeroBeforeIsNotAChange(t *testing.T) {
 	before := Project("product", map[string]any{"images": "0", "name": "檸檬"})
 	got := map[string]bool{}
@@ -131,8 +120,6 @@ func TestDiff_AbsentAfterMatchingZeroBeforeIsNotAChange(t *testing.T) {
 	}
 }
 
-// enum 的 Label 一律查生成的 CodeMeta 表。自行意譯的失敗形狀是 drift 而非錯誤：
-// 沒有任何測試會告訴你哪一邊才對。4004 是「已上架」不是「上架中」。
 func TestDiff_EnumLabelsComeFromCodeMeta(t *testing.T) {
 	fields := Diff("product",
 		map[string]any{"status": "4003"},
@@ -148,8 +135,6 @@ func TestDiff_EnumLabelsComeFromCodeMeta(t *testing.T) {
 	}
 }
 
-// 超限時整欄改存佔位物件，不得截斷 JSON 字串：截斷後不是合法 JSON，寫進 jsonb 會得到
-// 22P02。也不得讓 intent 失敗——那是 fail-closed，會為了「快照太大」拒絕一次合法寫入。
 func TestMarshalSnapshot_OversizeBecomesValidPlaceholder(t *testing.T) {
 	huge := map[string]any{"description": strings.Repeat("字", 40000)}
 	payload, oversize := MarshalSnapshot(huge)
@@ -179,8 +164,6 @@ func TestMarshalSnapshot_NormalSizePassesThrough(t *testing.T) {
 	}
 }
 
-// order 的規則表是空的：ORDER_PII_REVEAL 沒有任何欄位被改，兩個快照都只存
-// {"revealedFields":[…]}，一律不存 PII 值本身。
 func TestDiff_OrderRuleTableIsEmpty(t *testing.T) {
 	if len(DelegationDiffRules["order"]) != 0 {
 		t.Error("order 的規則表必須是空的——訂單面唯讀")
@@ -190,9 +173,6 @@ func TestDiff_OrderRuleTableIsEmpty(t *testing.T) {
 	}
 }
 
-// 這是本 bug 的最小重現：before 是完整投影、after 只有一個鍵（媒體端點的寫入回應就
-// 是這個形狀），於是缺席的每一欄都被記成「被清空」。dev 實測換一次 logo 得到 10 列，
-// 其中 9 列是從未發生的變更。
 func TestDiff_UnscopedComparisonInventsChangesForAbsentKeys(t *testing.T) {
 	before := Project("storefront", map[string]any{
 		"name": "梨山盛花園", "city": "台中市", "district": "和平區",
@@ -213,11 +193,6 @@ func TestDiff_UnscopedComparisonInventsChangesForAbsentKeys(t *testing.T) {
 	}
 }
 
-// 第二種形狀：鍵**在**、值是零值。上下架端點的寫入回應曾經帶著空的 hashtags，於是
-// 每次上架都虛報一列「主題標籤被清空」，而 DB 裡一列未動。
-//
-// ⚠️ 這一種「兩側鍵集合相同」，所以任何只比較鍵集合的不變式都抓不到它——真正的防線
-// 是把比較範圍收窄到這次 mutation 動得到的欄位。
 func TestDiff_ScopeAlsoContainsZeroValuedPresentKeys(t *testing.T) {
 	before := Project("product", map[string]any{"status": "4003", "hashtags": "無籽檸檬", "name": "檸檬"})
 	after := Project("product", map[string]any{"status": "4004", "hashtags": "", "name": "檸檬"})
@@ -232,7 +207,6 @@ func TestDiff_ScopeAlsoContainsZeroValuedPresentKeys(t *testing.T) {
 	}
 }
 
-// 收窄不得吃掉正常路徑：PATCH 走全表比較，改幾欄就記幾欄。
 func TestDiff_NilScopeStillComparesTheWholeRuleTable(t *testing.T) {
 	before := Project("product", map[string]any{"name": "檸檬", "images": "3", "origin": "屏東"})
 	after := Project("product", map[string]any{"name": "有機檸檬", "images": "5", "origin": "屏東"})
@@ -246,9 +220,6 @@ func TestDiff_NilScopeStillComparesTheWholeRuleTable(t *testing.T) {
 	}
 }
 
-// scope 內不在規則表的欄名會被靜默略過，所以**打錯一個字就等於什麼都不比較**：
-// 端點照樣回 200、稽核列照樣寫入、changed_fields 恆為空，沒有任何訊號。
-// 這支測試就是那個 typo 的偵測器。
 func TestDiffScopes_OnlyReferenceRegisteredFields(t *testing.T) {
 	scopes := map[string]struct {
 		resourceType string
@@ -274,8 +245,6 @@ func TestDiffScopes_OnlyReferenceRegisteredFields(t *testing.T) {
 	}
 }
 
-// Scope* 必須每次回新的 slice。回同一個套件層變數的話，任一呼叫端 append 一次就改掉
-// 其他所有呼叫端的比較範圍，而那個錯誤不編譯失敗、不轉紅。
 func TestDiffScopes_ReturnFreshSlices(t *testing.T) {
 	a := ScopeProductStatus()
 	a = append(a, "name")
@@ -285,10 +254,6 @@ func TestDiffScopes_ReturnFreshSlices(t *testing.T) {
 	}
 }
 
-// certifications 投影的是 CertificationType **碼值**（`3701、3702`），不是標籤名。
-// 這一列曾經登記成 truncate/60，於是稽核三欄表的「產品驗證」永久存成一串數字 ——
-// 而稽核快照是永久紀錄，diff.go 的檔頭又明令 admin repo 不得自建第二份對照表，
-// 那個顯示是前端補不了的。
 func TestDiff_CertificationCodesResolveToLabels(t *testing.T) {
 	fields := Diff("product",
 		map[string]any{"certifications": "3701"},
@@ -307,8 +272,6 @@ func TestDiff_CertificationCodesResolveToLabels(t *testing.T) {
 	}
 }
 
-// 認不得的碼值原樣輸出，且**不得**因為其中一段查不到就讓整格退成 —— 或空字串：
-// 認證是法規宣稱，因為隔壁一段不認得就把它從稽核上抹掉是最糟的失敗形態。
 func TestDiff_UnknownCertificationSegmentSurvivesAlongsideKnownOnes(t *testing.T) {
 	fields := Diff("product",
 		map[string]any{"certifications": "3701"},
@@ -321,12 +284,6 @@ func TestDiff_UnknownCertificationSegmentSurvivesAlongsideKnownOnes(t *testing.T
 	}
 }
 
-// 規則表裡每一個 enum 名都必須在 enumLabel 的 switch 裡有對應的 case。
-//
-// 少一個 case 不會編譯失敗、不會有既有測試轉紅 —— default 分支原樣回傳碼值，於是那個
-// 欄位從登記那天起就在稽核上顯示數字。這正是 certifications 當初的失效形狀，只是它
-// 當時連 enum 都沒登記。⚠️ 判準用「解析後 != 原碼值」而不是「switch 有沒有這個字串」：
-// 後者可以靠寫一個回傳 value 的 case 騙過去。
 func TestDiff_EveryRegisteredEnumNameResolves(t *testing.T) {
 	probes := map[string]string{
 		"ProductStatus":         "4004",

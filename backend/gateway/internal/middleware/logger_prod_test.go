@@ -81,13 +81,6 @@ func TestLoggerProd_RecordsActorIDAndBoundedError(t *testing.T) {
 	}
 }
 
-// #2506 whole-branch review Fix B: loggerMetadataOnly must still surface
-// app_version/app_type — the only fields
-// monitoring/grafana/provisioning/dashboards/json/app-versions.json's panels
-// and monitoring/loki/rules/fake/app-version.yml's AppVersionGarbageValues
-// alert actually query, and prod is the only environment where that
-// capability matters. These are bounded via truncateHeaderValue, same class
-// as xff (which loggerMetadataOnly already kept).
 func TestLoggerProd_RecordsBoundedAppVersionHeaders(t *testing.T) {
 	t.Setenv("ENV", "prod")
 	core, logs := observer.New(zap.InfoLevel)

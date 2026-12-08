@@ -1,8 +1,3 @@
-// Package schedule 是排程發布的資料與取消：post_schedules 的列轉換、取消事件與快取失效。到點發布與排程的建立在 post（它們要用貼文的發布路徑）；
-// 取消的入口在這裡，讓貼文的刪除、清除與內容下架不必依賴 post。
-//
-// 鎖順序：貼文列 → 排程列。每個取消都以呼叫方已鎖貼文列為前提（FromLockedPosts），或自己先依 ID 由小到大鎖貼文列再取消
-// （ByScheduler、OfStoreByKind）；別的模組的呼叫要在鎖自己的列之前呼叫，且必須在 transaction 內。
 package schedule
 
 import (
@@ -17,24 +12,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// VersionBump 說明被取消排程的貼文版本由誰遞增：取消排程改變貼文的狀態組合，持有舊 etag 的編輯與發布要重新讀取，所以每個取消路徑都要遞增一次。
 type VersionBump bool
 
 const (
-	// BumpVersion 由 Canceler 遞增（呼叫方沒有自己寫貼文列）。
 	BumpVersion VersionBump = true
-	// CallerBumps 是呼叫方在同一個 transaction 自己遞增（發布、刪除、排程、店主取消），或貼文列已被清除。
+
 	CallerBumps VersionBump = false
 )
 
-// Canceler 取消待發布的排程：同一個 transaction 內改列、遞增貼文版本、發 PostScheduleCanceled。有待發布排程的貼文不是公開的，取消排程不改變公開狀態，所以不排快取失效；
-// 讓貼文公開狀態改變的呼叫方（發布、刪除、內容下架、店家清除）自己排。
 type Canceler struct {
 	DB     *db.DB
 	Events *events.Bus
 }
 
-// Of 把 store 的列轉成模組型別。
 func Of(r store.SocialPostSchedule) model.Schedule {
 	s := model.Schedule{
 		ID: r.ID, PostID: r.PostID, StoreID: r.StoreID, PublishAt: r.PublishAt,
@@ -47,7 +37,6 @@ func Of(r store.SocialPostSchedule) model.Schedule {
 	return s
 }
 
-// After 是排程已被寫成 CANCELED 之後的副作用：bump 為 BumpVersion 時遞增這些貼文的版本（貼文列已鎖），每筆發事件。
 func (c Canceler) After(ctx context.Context, rows []store.SocialPostSchedule, now time.Time, bump VersionBump) error {
 	if bump == BumpVersion && len(rows) > 0 {
 		postIDs := make([]uuid.UUID, len(rows))
@@ -82,7 +71,6 @@ func ids(rows []store.SocialPostSchedule) []uuid.UUID {
 	return out
 }
 
-// FromLockedPosts 取消這些貼文的待發布排程。呼叫方已鎖這些貼文列，bump 說明版本由誰遞增。回傳被取消的排程 ID；沒有待發布的排程是 no-op。
 func (c Canceler) FromLockedPosts(ctx context.Context, postIDs []uuid.UUID, reason model.CancelReason, now time.Time, bump VersionBump) ([]uuid.UUID, error) {
 	if len(postIDs) == 0 {
 		return nil, nil
@@ -98,8 +86,6 @@ func (c Canceler) FromLockedPosts(ctx context.Context, postIDs []uuid.UUID, reas
 	return ids(rows), nil
 }
 
-// ByScheduler 取消某個發起者（種類加一批 ref）所有待發布的排程。空的 refs 是 no-op。先以不鎖的讀取找出貼文，依 ID 由小到大鎖貼文列，
-// 再取消仍是 PENDING 的；不鎖讀取與加鎖之間才新排的不在這一輪（由到點的授權重驗擋下）。必須在 transaction 內。
 func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs []string, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
 	if len(refs) == 0 {
 		return nil, nil
@@ -132,7 +118,6 @@ func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs
 	return out, err
 }
 
-// OfStoreByKind 取消某家店某種發起者所有待發布的排程（撤回店家授權時取消該店所有代行的排程）。
 func (c Canceler) OfStoreByKind(ctx context.Context, storeID int64, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
 	var out []uuid.UUID
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {

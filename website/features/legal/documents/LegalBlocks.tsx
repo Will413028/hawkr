@@ -111,7 +111,6 @@ function Block({ block }: { block: LegalBlock }) {
 	}
 }
 
-/** 渲染投影的區塊；h2 是分節的邊界，由頁面切成 LegalPage 的 section，這裡不畫。 */
 export function LegalBlocks({ blocks }: { blocks: readonly LegalBlock[] }) {
 	return (
 		<>

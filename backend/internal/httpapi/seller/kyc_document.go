@@ -11,25 +11,21 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// OwnDocumentRoute 是賣家讀自己補充文件端點的 ServeMux 樣式。
 const OwnDocumentRoute = "GET /api/files/seller/kyc/{document}"
 
 func ownDocumentURI(position int) string {
 	return "/api/files/seller/kyc/" + strconv.Itoa(position)
 }
 
-// OwnDocumentModule 是端點需要的模組方法。
 type OwnDocumentModule interface {
 	ReadOwnKYCDocument(context.Context, model.ReadOwnKYCDocumentInput) (model.FileContent, error)
 }
 
-// OwnDocuments 是賣家讀自己證件的 handler。
 type OwnDocuments struct {
 	m   OwnDocumentModule
 	log *slog.Logger
 }
 
-// NewOwnDocuments 建立端點的 handler。
 func NewOwnDocuments(m OwnDocumentModule, log *slog.Logger) *OwnDocuments {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

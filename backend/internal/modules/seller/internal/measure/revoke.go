@@ -23,11 +23,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Revoke 撤銷措施（原因要是 ManualRevokeReasonValues；接受申覆只由裁定申覆寫入，連帶撤銷只由連帶撤銷寫入）；版本要與
-// 讀到的相符（不符回 VersionConflict，先於狀態檢查，撤銷已經生效後帶舊版本再撤銷一樣回 VersionConflict，不寫入）。申覆待裁定時
-// 要先裁定。RevokeFindings 為 true 時一併撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施（只限依據認定的措施）。
-// 同一個 transaction 解除措施的效果、重算停權狀態，發出 MeasureRevoked。撤銷終止合作時，它關閉的店家在申覆期間內於同一個 transaction 恢復營業，
-// 以它為來源的關聯終止一併撤銷（見 revoke）。
 func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (model.Measure, error) {
 	actor := in.Revoker
 	if actor.AdminID == nil && actor.SystemCause == nil {

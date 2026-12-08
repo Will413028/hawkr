@@ -49,11 +49,6 @@ import {
 } from "../src/lib/unavailability";
 import { SERVER_TEXT, why } from "./fixtures/measure-unavailability";
 
-/**
- * 措施詳情的純邏輯：操作列顯示與停用、伺服器原因的文字、修改措施的欄位限制與 update_mask、裁定與撤銷等請求。
- * 能不能做、為什麼不能，都由伺服器的 can_* 與 *_unavailabilities（原因與伺服器的文字）決定；這裡只驗證呈現。時間用注入的 now。
- */
-
 const NOW = new Date("2026-10-16T02:00:00Z");
 const HOUR = 60 * 60 * 1000;
 const END = new Date(NOW.getTime() + 48 * HOUR);

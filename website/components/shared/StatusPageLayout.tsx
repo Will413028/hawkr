@@ -3,35 +3,20 @@ import { cn } from "@/lib/utils/cn";
 
 export interface StatusPageLayoutProps
 	extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
-	/** Icon or illustration shown inside the cream porthole disc. */
 	media: React.ReactNode;
-	/** Extra padding for the disc; the artwork's own bleed decides it. */
+
 	discClassName?: string;
 	eyebrow: React.ReactNode;
 	title: React.ReactNode;
 	description: React.ReactNode;
-	/** Pill button row. */
+
 	actions: React.ReactNode;
-	/** Optional line under the actions (e.g. the error digest). */
+
 	footnote?: React.ReactNode;
-	/**
-	 * Announce the panel when it replaces page content. Error boundaries set
-	 * it: swapping a page for an error view on a soft navigation is otherwise
-	 * completely silent to assistive tech. It lands on the inner section so
-	 * the `main` landmark is not overwritten.
-	 */
+
 	announce?: boolean;
 }
 
-/**
- * Shared chrome for the app's terminal pages (crashed segment, 404). The two
- * were near line-for-line duplicates — same disc, eyebrow, clamped h1, copy
- * and pill row — differing only in artwork, copy and button count.
- *
- * The caller keeps ownership of `data-hk-route-terminal-ready`: it is passed
- * through the rest props onto the `main` element, so each terminal page still
- * declares its own marker value.
- */
 export default function StatusPageLayout({
 	media,
 	discClassName,
@@ -83,14 +68,8 @@ export default function StatusPageLayout({
 	);
 }
 
-/** Primary pill shared by both terminal pages. */
 export const STATUS_PAGE_PRIMARY_ACTION_CLASS =
 	"inline-flex min-h-11 cursor-pointer items-center justify-center rounded-hk-pill border border-hk-primary bg-hk-primary px-6 text-sm font-semibold text-hk-inverse no-underline transition-colors hover:border-hk-primary-hover hover:bg-hk-primary-hover";
 
-/**
- * Secondary "escape hatch" pill shared by both terminal pages. The dark
- * colours are `--page-status-link-*`; three verbatim copies of those two
- * literals used to sit inline here and in the login modal footer.
- */
 export const STATUS_PAGE_GHOST_ACTION_CLASS =
 	"inline-flex min-h-11 items-center justify-center rounded-hk-pill border border-hk-border-soft bg-hk-surface-card px-6 text-sm font-semibold text-hk-body no-underline transition-colors hover:text-hk-heading dark:bg-transparent dark:text-[var(--page-status-link-fg)] dark:hover:text-[var(--page-status-link-hover-fg)]";

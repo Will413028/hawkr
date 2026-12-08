@@ -192,8 +192,6 @@ func (f *fixture) waitForLockWaiter(ctx context.Context) {
 	}
 }
 
-// R6：回答 run 的提交鎖順序是提問的 run、中斷、回答的 run（ledger 的 lockAskingOf）。asking run 被別人鎖住時，
-// 提交的 transaction 必須卡在 asking run 上、還沒鎖自己的 run：舊的順序（先鎖自己的 run）會讓回答 run 的列被鎖住。
 func TestAnswerCommitLocksTheAskingRunBeforeItsOwnRun(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

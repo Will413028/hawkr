@@ -17,10 +17,6 @@ type sqlcConfig struct {
 	} `yaml:"sql"`
 }
 
-// CheckSQLCConfig 回報模組 module 的 sqlc.yaml（config 是檔案內容）違反的規則：模組有自己的 db/schema.sql（schema 為真）時，每個 sql 項目的
-// schema 清單必須正好列一次；沒有時（沒有自己資料的模組）不得列，而且至少讀一份依賴表允許的 pub.sql。模組有 db/objects.sql（objects 為真）時
-// 緊接著 schema.sql 列一次 objects.sql（view 與函式建在表上，順序在後），沒有時不得列；其餘只能是依賴表（deps）允許的模組的
-// `../../<模組>/db/pub.sql`，不得重複。
 func CheckSQLCConfig(module string, config []byte, deps map[string][]string, schema, objects bool) []string {
 	var cfg sqlcConfig
 	if err := yaml.Unmarshal(config, &cfg); err != nil {
@@ -107,9 +103,6 @@ var (
 	returnsSetOf = regexp.MustCompile(`(?is)\bRETURNS\s+SETOF\s+([a-z_]+)\.([a-z0-9_]+)\b`)
 )
 
-// CheckPubSQL 回報模組 module 的 db/pub.sql（content 是檔案內容）違反的規則：只能有 `CREATE SCHEMA <module>`（sqlc 要先有 schema）與
-// `CREATE TABLE|VIEW|FUNCTION <module>.pub_*`；函式必須 RETURNS SETOF `<module>.pub_*`（sqlc 不型別化 RETURNS TABLE 與複合型別）；
-// 至少要有一個 pub_* 物件。
 func CheckPubSQL(module, content string) []string {
 	body := dollarQuoted.ReplaceAllString(content, "$$$$")
 	body = lineComment.ReplaceAllString(body, "")
@@ -149,8 +142,6 @@ func CheckPubSQL(module, content string) []string {
 	return out
 }
 
-// PubShapes 回傳 pub.sql（content）宣告成 TABLE 的 pub_*（`<module>.<名字>`）。它們只是函式回傳列的形狀（sqlc 要表才型別化欄位），
-// 真實物件是複合型別：消費端的 query 寫 `FROM seller.pub_exposable_store` 能通過 sqlc generate，到執行期才失敗。
 func PubShapes(module, content string) []string {
 	body := dollarQuoted.ReplaceAllString(content, "$$$$")
 	body = lineComment.ReplaceAllString(body, "")
@@ -164,9 +155,6 @@ func PubShapes(module, content string) []string {
 	return out
 }
 
-// CheckPubShapeUse 回報 query 檔（content）直接參照 shapes（PubShapes 的結果）的地方：消費端只能呼叫擁有者的 pub_* 函式，不能
-// SELECT、INSERT 或 join 形狀本身。名字後面緊接著字母、數字或底線的不算（`seller.pub_exposable_stores(...)` 是函式）。比對前去掉
-// `--` 與 `/* */` 註解、引號識別字換成名字、點的前後空白去掉（normalizeSQLNames），`"seller"."pub_exposable_store"` 也擋得到。
 func CheckPubShapeUse(module, file, content string, shapes []string) []string {
 	body := normalizeSQLNames(content)
 	var out []string
@@ -184,10 +172,6 @@ var (
 	desiredStmt = regexp.MustCompile(`(?is)^CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:TEMP|TEMPORARY|RECURSIVE|MATERIALIZED)\s+)*(VIEW|FUNCTION|PROCEDURE|TYPE|DOMAIN|AGGREGATE|TRIGGER|RULE)\b`)
 )
 
-// CheckDesiredStateSplit 回報模組 db/ 的 desired state 放錯檔的語句（file 是 schema.sql 或 objects.sql，content 是檔案內容）：
-//   - schema.sql 是 Atlas（`atlas migrate diff`）唯一讀的檔，只放表、約束與索引；view、函式、程序、型別、domain、aggregate、trigger
-//     與 rule 放 objects.sql（Atlas 社群版遇到 view 直接報錯，其餘不處理，一律手寫 migration，單體規則 6）；enum 型別例外，Atlas 會 diff 它，放 schema.sql；
-//   - objects.sql 只放上面那些（與它們的 COMMENT ON），表與索引放回 schema.sql，Atlas 才產生得出它們的 migration。
 func CheckDesiredStateSplit(module, file, content string) []string {
 	body := dollarQuoted.ReplaceAllString(StripSQLComments(content), "$$$$")
 	var out []string

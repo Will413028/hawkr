@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-// TestOrderInvoiceStateNoticesCoverEveryState 守住「新增了一個 state 卻忘了文案」。
-//
-// 🔴 查表落空回的是**空字串**，不是錯誤：買家會看到一個沒有說明文字的橫幅，
-// 而後端一切正常、log 乾淨。這正是 §3.10 的形狀（看不到就放行），所以要有東西
-// 替它出聲。#2904 新增第 9 個值時，這一格是最容易漏的。
 func TestOrderInvoiceStateNoticesCoverEveryState(t *testing.T) {
 	states := []string{
 		orderInvoiceStateAwaitingPayment,
@@ -34,17 +29,6 @@ func TestOrderInvoiceStateNoticesCoverEveryState(t *testing.T) {
 	}
 }
 
-// TestOrderInvoiceStatesAreNotPrefixesOfDocumentStatuses 釘住 §6.1.3「兩套字串不可
-// 互相代入」的**可機械檢查的那一半**。
-//
-// ⚠️ 兩套值域刻意**不是**互斥的：`ISSUED`／`VOIDED` 在兩邊都存在，而那是設計上的
-// 恆等映射（documentStatusToBuyerState 有 ISSUED→ISSUED、VOIDED→VOIDED）。所以
-// 「值不得重複」是錯的斷言——本測試曾經那樣寫，實跑當場被這兩個值推翻。
-//
-// 真正抓得到的是**前綴**：一個 buyer state 若以某個 document status 為前綴而語意不同，
-// 任何 HasPrefix／startsWith／`switch` 的 fallthrough 都會把兩者混在一起。#2904 因此
-// 沒有把新值命名為 `NOT_APPLICABLE_CANCELLED`（`NOT_APPLICABLE` 是 document status，
-// 映到 SELLER_WILL_ISSUE），改用 `ORDER_CANCELLED`。
 func TestOrderInvoiceStatesAreNotPrefixesOfDocumentStatuses(t *testing.T) {
 	if len(orderInvoiceStateNotices) == 0 || len(documentStatusToBuyerState) == 0 {
 		t.Fatal("兩份值域之一是空的 —— 這支測試會恆綠")
@@ -67,8 +51,6 @@ func TestOrderInvoiceStatesAreNotPrefixesOfDocumentStatuses(t *testing.T) {
 	}
 }
 
-// TestOrderCancelledStateIsPrefixFree 是上一支的鑑別力驗證：餵一個「長得像正例的
-// 反例」，比對邏輯必須抓得到。
 func TestOrderCancelledStateIsPrefixFree(t *testing.T) {
 	const rejected = "NOT_APPLICABLE_CANCELLED"
 	hit := false

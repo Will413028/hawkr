@@ -21,10 +21,6 @@ import {
 } from "@/lib/seller/measures";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/**
- * 措施與申覆以帳號為範圍，伺服器只要求登入（店家全關、停權的帳號一樣讀得到），所以不看 active role。key 仍帶
- * 身分：切換工作區一律整頁重載，不會雙讀。
- */
 function useMeasuresStatus(): AuthStatus {
 	return useAccountStatus();
 }
@@ -43,9 +39,6 @@ function failureText(
 	return error ? errorText(error, defaults) : null;
 }
 
-/**
- * 賣家自己的措施（`ListMyMeasures`）。`state` 預設不篩（措施與申覆頁），停權公告傳 `ACTIVE`。
- */
 export function useSellerMeasures(
 	state: MeasureState = MeasureState.UNSPECIFIED,
 ): UseSellerMeasuresResult {
@@ -71,9 +64,6 @@ export function useSellerMeasures(
 	};
 }
 
-/**
- * 有沒有措施（`ListMyMeasures` 的第一筆），給開店頁的提示卡。讀取中或失敗都是 false：提示卡不顯示、也不擋開店。
- */
 export function useHasMeasures(): boolean {
 	const identity = useQueryIdentity();
 	const status = useMeasuresStatus();
@@ -86,18 +76,14 @@ export function useHasMeasures(): boolean {
 
 interface UseSellerMeasureResult {
 	measure: SellerMeasure | null;
-	/** 第一次讀取中（還沒有資料也沒有錯誤）。 */
+
 	loading: boolean;
 	error: string | null;
-	/** 伺服器說找不到或不屬於目前帳號（`not_found`、`permission_denied`）。 */
+
 	notFound: boolean;
 	refetch: () => Promise<void>;
 }
 
-/**
- * 單筆措施（`GetMyMeasure`），給 `/seller/measures/[id]` 與兩個請求頁。列表已讀過就用列表裡的那筆當初值
- * （資料新舊沿用列表的更新時間），所以網址可以直接開啟或重新整理。
- */
 export function useSellerMeasure(measureId: string): UseSellerMeasureResult {
 	const defaults = useDefaultErrorText();
 	const queryClient = useQueryClient();
@@ -128,9 +114,6 @@ export function useSellerMeasure(measureId: string): UseSellerMeasureResult {
 	};
 }
 
-/**
- * 把伺服器剛回的措施寫回單筆與（不篩的）列表的快取（列表沒讀過就不動）；`id` 對得上才換，順序不變。
- */
 export function useAdoptMeasure(): (latest: SellerMeasure) => void {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
@@ -152,10 +135,6 @@ export function useAdoptMeasure(): (latest: SellerMeasure) => void {
 	);
 }
 
-/**
- * Returns a stable callback that invalidates every measure query (lists and single reads) so they
- * refetch after a successful appeal submission or a conflict.
- */
 export function useInvalidateSellerMeasures(): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
@@ -168,10 +147,6 @@ export function useInvalidateSellerMeasures(): () => Promise<void> {
 	);
 }
 
-/**
- * 提出申覆，成功後把回傳的措施寫回快取，再讓措施 family（列表、開店頁的 exists、單筆）重新載入。不包成
- * `useMutation`：請求頁自己持有忙碌與錯誤狀態，只有一個呼叫端。
- */
 export function useSubmitSellerAppeal(): (
 	measure: Pick<SellerMeasure, "id" | "etag">,
 	input: SubmitAppealInput,
@@ -189,7 +164,6 @@ export function useSubmitSellerAppeal(): (
 	);
 }
 
-/** 請求解除；其餘同 `useSubmitSellerAppeal`。 */
 export function useSubmitSellerRemediation(): (
 	measure: Pick<SellerMeasure, "id" | "etag">,
 	input: SubmitAppealInput,

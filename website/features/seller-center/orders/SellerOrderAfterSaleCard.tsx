@@ -42,11 +42,6 @@ function nextStep(status: string, appealState?: string): string {
 	}
 }
 
-/**
- * Seller order-detail 售後案件 card. The actual processing happens on the
- * 售後處理 tab; this card surfaces the latest case + a deep link that opens
- * the case drawer there (?tab=aftersale&caseNo=…).
- */
 export function SellerOrderAfterSaleCard({
 	aftersale,
 }: {

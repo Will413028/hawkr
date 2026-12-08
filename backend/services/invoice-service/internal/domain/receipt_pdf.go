@@ -10,25 +10,16 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-// ReceiptLayoutVersion 是收據版面的版本。改版面就改它。
-//
-// 它與 SelfIssueTermsVersion 是兩件事：後者是賣家簽的授權條款版本，這個是紙面長相。
 const ReceiptLayoutVersion = "2026-09-02"
 
-// ReceiptNotInvoiceNotice 是版面上那一行「這不是統一發票」的定版文字。
-//
-// 🔴 **不得省略**：買家拿到一張長得像單據的 PDF，若不明說它不是統一發票，
-// 他可能拿去報帳而被退件——而那時候賣家與平台都已經無從補救。
 const ReceiptNotInvoiceNotice = "本收據非統一發票，出據人依法免用統一發票（統一發票使用辦法第 4 條第 1 項第 1 款）。"
 
-// ReceiptSeller 是出據人（賣家）。
 type ReceiptSeller struct {
-	LegalName string // 法定名稱；空字串時退回 DisplayName
-	TaxID     string // 統一編號；免用者為空
+	LegalName string
+	TaxID     string
 	Address   string
 }
 
-// ReceiptLine 是收據上的一列品項。
 type ReceiptLine struct {
 	Name      string
 	Quantity  int32
@@ -36,29 +27,17 @@ type ReceiptLine struct {
 	Amount    int64
 }
 
-// ReceiptData 是產一張收據所需的全部資料。
-//
-// 🔴 **不含買家姓名／電話／地址／email**：收據上的買受人一律是「消費者」
-// （§5.1.5 的同一條規則：recipient_name 永不含自然人真實姓名）。
-// 這份 PDF 會落進 media 的 secure/ 前綴並保存 5 年，多帶一個個資欄就是多五年的風險。
 type ReceiptData struct {
 	ReceiptNo   string
 	OrderNo     string
-	IssuedAt    time.Time // 台北曆日
+	IssuedAt    time.Time
 	Seller      ReceiptSeller
 	Lines       []ReceiptLine
 	TotalAmount int64
 }
 
-// ReceiptRenderer 產出收據 PDF 的位元組。
 type ReceiptRenderer struct{ fontTTF []byte }
 
-// NewReceiptRenderer 以一份 TTF 字型建出 renderer。
-//
-// 🔴 **必須是 TTF，TTC 不行**：alpine 的 font-noto-cjk／font-wqy-zenhei 都是 .ttc，
-// 而 fpdf 對 TTC 回 "get metrics Error: not supported" 之後把字型當成未定義
-// ——症狀是 OutputFileAndClose 回 "undefined font"，不是產出一張沒有中文的 PDF。
-// ⇒ 字型由 Dockerfile 抓一份釘住 SHA256 的 Noto Sans TC（OFL）進 image。
 func NewReceiptRenderer(fontTTF []byte) (*ReceiptRenderer, error) {
 	if len(fontTTF) == 0 {
 		return nil, fmt.Errorf("invoice: receipt renderer needs a TTF font (got 0 bytes)")
@@ -66,11 +45,6 @@ func NewReceiptRenderer(fontTTF []byte) (*ReceiptRenderer, error) {
 	return &ReceiptRenderer{fontTTF: fontTTF}, nil
 }
 
-// Render 產出一張收據的 PDF。
-//
-// 🔴 產出後**自驗 magic bytes**：fpdf 對字型問題是「回 error 或吐一個沒有內容的檔」，
-// 而呼叫端會把回傳的 bytes 當收據存進 media 並寄給買家。§8.1.5 P8 對 AMEGO 的 PDF
-// 也是同一條規矩（只看 status 會把錯誤頁存成 PDF），本地產製沒有理由更寬鬆。
 func (r *ReceiptRenderer) Render(d ReceiptData) ([]byte, error) {
 	if d.ReceiptNo == "" {
 		return nil, fmt.Errorf("invoice: receipt needs a receipt_no")

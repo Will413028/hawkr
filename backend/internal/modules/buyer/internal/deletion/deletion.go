@@ -1,4 +1,3 @@
-// Package deletion 管理買家身分的關閉與個資清理。
 package deletion
 
 import (
@@ -13,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// Deps 是刪除流程需要的資料庫、事件與 media。
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -22,17 +20,14 @@ type Deps struct {
 	Now      func() time.Time
 }
 
-// Service 執行買家關閉與個資清理。
 type Service struct {
 	deps Deps
 }
 
-// New 建立刪除服務；Now 由組裝點提供。
 func New(deps Deps) *Service {
 	return &Service{deps: deps}
 }
 
-// Lock 在呼叫方的 transaction 內鎖住買家列，不改任何東西；買家不存在回 NotFound。前置條件同 BeginDeletion。
 func (service *Service) Lock(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -41,10 +36,6 @@ func (service *Service) Lock(ctx context.Context, buyerID int64) error {
 	return model.Error(err)
 }
 
-// BeginDeletion 將存活的 stint 標記為待刪，並在同一個 transaction 發布 BuyerDeletionRequested；重複呼叫不增加版本、不重複發布。
-//
-// 前置條件：只由 accountdeletion 在它的 transaction 內、已以 identity.LockAccount 鎖住帳號列之後呼叫（鎖順序：帳號列先於
-// 買家列）。本模組不自己鎖帳號，也沒有第二條關閉買家的路徑。
 func (service *Service) BeginDeletion(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -71,10 +62,6 @@ func (service *Service) BeginDeletion(ctx context.Context, buyerID int64) error 
 	})
 }
 
-// CloseForDeletion 關閉存活的 stint；已關閉時成功（重送安全）。呼叫方負責確認未結訂單並在同一個 transaction 刪除帳號。
-//
-// 前置條件同 BeginDeletion：只由 accountdeletion 在它的 transaction 內、已鎖住帳號列之後呼叫；關閉買家只有這一條路徑
-// （帳號活著 ⇔ 買家活著，ADR 2026-09-30-account-created-provisions-buyer）。
 func (service *Service) CloseForDeletion(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -147,7 +134,6 @@ func (service *Service) retireAvatar(ctx context.Context, current store.BuyerBuy
 	return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{*current.AvatarAssetID})
 }
 
-// CleanupPII 清理已關閉超過 30 天的 stint，按 buyer_id 分批處理至沒有可清理資料。
 func (service *Service) CleanupPII(ctx context.Context) error {
 	cutoff := service.deps.Now().UTC().AddDate(0, 0, -30)
 	for {

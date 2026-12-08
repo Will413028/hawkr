@@ -1,8 +1,3 @@
-// Package turn 執行買家助理的一輪對話：受理後立刻回輪次 ID，agent 在背景跑，事件放記憶體的緩衝；
-// 同一個對話同時只允許一輪進行中，每位買家另有同時輪次數與每分鐘送出次數的上限（記憶體計數，單體是單一進程）。
-//
-// 這個套件不開 transaction，也不接受已在 transaction 內的 ctx：agent 執行包含 LLM 呼叫（backend/AGENTS.md 規則 5），
-// session 的寫入由 session.Service 自己在最上層開 transaction（adksession 在外層 transaction 內回 ErrInOuterTx）。
 package turn
 
 import (
@@ -36,16 +31,14 @@ import (
 )
 
 const (
-	// DefaultBufferCapacity 是每輪事件數的上限（含終止事件）。緩衝只增不減，不覆蓋舊事件；寫滿時這一輪以失敗結束。
-	// 一則回覆的 text 增量通常是逐 token 一個事件，4096 留給長回覆的餘裕。
 	DefaultBufferCapacity = 4096
-	// DefaultRetention 是一輪結束後，輪次與它的事件還能被訂閱的時間。
+
 	DefaultRetention = 10 * time.Minute
-	// DefaultTimeout 是一輪從開始到結束的上限；到了就以失敗結束，釋放對話的佔用。
+
 	DefaultTimeout = 2 * time.Minute
-	// DefaultMaxConcurrentTurns 是每位買家同時進行中的輪次上限（跨對話）。
+
 	DefaultMaxConcurrentTurns = 2
-	// DefaultMaxSubmitsPerMinute 是每位買家每分鐘的送出次數上限。
+
 	DefaultMaxSubmitsPerMinute = 10
 	submitWindow               = time.Minute
 	concurrentRetryAfter       = 5 * time.Second
@@ -53,7 +46,6 @@ const (
 	minBufferCapacity = 2
 )
 
-// Config 是執行器的依賴與參數；Now、Sessions、Model、Orders 必填，其餘零值取預設。
 type Config struct {
 	Sessions session.Service
 	Model    adkmodel.LLM
@@ -63,27 +55,23 @@ type Config struct {
 	BufferCapacity int
 	Retention      time.Duration
 	Timeout        time.Duration
-	// MaxConcurrentTurns 與 MaxSubmitsPerMinute 是每位買家的上限，零值取預設。
+
 	MaxConcurrentTurns  int
 	MaxSubmitsPerMinute int
 
-	// ToolObserver 在每次 tool 呼叫結束時被呼叫（含模型送的參數的拷貝），可為 nil。參數不進對外事件；
-	// 這個觀察點給測試的 characterization 比對與日後的指標。可能從多個 goroutine 同時呼叫。
 	ToolObserver func(buyeragent.ToolCall)
 }
 
-// SubmitInput 是送出一則訊息。
 type SubmitInput struct {
 	BuyerID   int64
 	Topic     model.Topic
-	SessionID string // 空字串表示開新的對話
+	SessionID string
 	Message   string
-	ImageURL  string // 空字串表示沒有圖
-	// RequestID 是冪等鍵（client_request_id）；空字串表示不做冪等。範圍是同一位買家，見 Submit。
+	ImageURL  string
+
 	RequestID string
 }
 
-// Ref 是受理後的結果。
 type Ref struct {
 	TurnID    string
 	SessionID string
@@ -95,7 +83,6 @@ type turnState struct {
 	stop    context.CancelFunc
 }
 
-// Executor 是輪次執行器。
 type Executor struct {
 	cfg Config
 
@@ -119,7 +106,6 @@ type idemEntry struct {
 	ref   Ref
 }
 
-// New 建立執行器。
 func New(cfg Config) *Executor {
 	if cfg.Now == nil || cfg.Sessions == nil || cfg.Model == nil || cfg.Orders == nil {
 		panic("turn：Config 的 Now、Sessions、Model、Orders 都必填")
@@ -144,7 +130,6 @@ func New(cfg Config) *Executor {
 	return &Executor{cfg: cfg, base: base, cancel: cancel, turns: map[string]*turnState{}, active: map[string]struct{}{}, running: map[int64]int{}, recent: map[int64][]time.Time{}, idem: map[string]*idemEntry{}}
 }
 
-// Shutdown 取消所有進行中的輪次（它們以失敗結束）並等它們收尾，或等到 ctx 結束。
 func (e *Executor) Shutdown(ctx context.Context) error {
 	e.mu.Lock()
 	e.closed = true
@@ -230,12 +215,6 @@ func (e *Executor) install(ctx context.Context, t *turnState) string {
 	return id
 }
 
-// Submit 受理一則訊息：驗證、解析（或建立）對話、佔用對話，然後在背景跑 agent，立刻回輪次 ID。
-//
-// 冪等：in.RequestID 非空時，鍵是（買家，RequestID）。同一個鍵、同樣的內容再送，原樣回第一次的
-// Ref（不開新的一輪，也不看對話是否已有一輪進行中）；同一個鍵、內容不同回 ErrIdempotencyMismatch。紀錄與該輪
-// 的保留期一起存活、一起清除（輪次被清掉後鍵就失效）。第一次受理失敗的不留紀錄，重送當作新請求；
-// 第一次還在受理中時，重送等它的結果。
 func (e *Executor) Submit(ctx context.Context, in SubmitInput) (Ref, error) {
 	if _, ok := db.TxFrom(ctx); ok {
 		return Ref{}, model.ErrOuterTx
@@ -418,8 +397,6 @@ func (e *Executor) submit(ctx context.Context, in SubmitInput) (Ref, error) {
 	return Ref{TurnID: turnID, SessionID: sessionID}, nil
 }
 
-// Abort 讓買家自己的這一輪以失敗結束：取消它的執行，輪次照一般的失敗流程先釋放對話與同時輪次的名額，
-// 再把終止的 error 事件寫進緩衝，所有訂閱者看到同一個結尾。輪次不存在、不是這位買家的、已結束的都不做事。
 func (e *Executor) Abort(buyerID int64, turnID string) {
 	e.mu.Lock()
 	t, ok := e.turns[turnID]
@@ -584,10 +561,6 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 	return model.Event{Kind: model.EventFinished, SessionID: sessionID}
 }
 
-// Watch 訂閱一輪的事件，從 cursor 之後開始（空字串是從頭）。輪次不存在或不屬於 buyerID 回 ErrTurnNotFound，
-// cursor 超前於最新事件（或不是伺服器發的值）回 ErrCursorAhead，在回傳迭代器之前判定；緩衝不覆蓋舊事件，所以沒有過期。
-//
-// 迭代器依序給事件，在終止事件之後結束；ctx 結束時正常結束（呼叫者用自己的期限，例如 100 秒，決定要不要續看）。
 func (e *Executor) Watch(ctx context.Context, buyerID int64, turnID, cursor string) (iter.Seq2[model.Event, error], error) {
 	e.mu.Lock()
 	e.sweepLocked(e.cfg.Now())

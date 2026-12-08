@@ -8,10 +8,6 @@ import (
 	"github.com/Will413028/hawkr/go-pkg/errors/bizcode"
 )
 
-// The golden file is one of the four places the closed enumeration lives (Go
-// constants / golden / two delegation-module CHECK constraints). CI compares all four
-// with scripts/check-delegation-capability-closure.py; this test keeps the two
-// in-repo Go-side copies honest without needing the workflow to run.
 func TestAdminCapabilitiesMatchGolden(t *testing.T) {
 	raw, err := os.ReadFile("testdata/admin_capabilities.golden")
 	if err != nil {

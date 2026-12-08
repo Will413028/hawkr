@@ -1,4 +1,3 @@
-// Package oidc 驗證各 issuer 的 JWT 簽章與 claims。
 package oidc
 
 import (
@@ -32,19 +31,16 @@ const (
 	claimLeeway          = 5 * time.Second
 )
 
-// ErrInvalid 表示 token 無效：簽章、issuer、audience、期限或格式不對。
 var ErrInvalid = errors.New("oidc：token 無效")
 
-// Config 是一組允許的 issuer、金鑰來源與 claim policy。
 type Config struct {
 	Issuers      []string
 	JWKSURL      string
 	PublicKey    *rsa.PublicKey
 	PublicKeyPEM string
-	// Algorithm 是遠端公鑰（JWKSURL）簽章的演算法：RS256（預設）或 ES256（LINE 原生 SDK 的 ID token，ADR docs/adr/2026-10-30-identity-self-hosted-federated-login.md 的約束）。
-	// 只收這一種；HMACSecret 與固定的 RSA 公鑰另有自己的演算法，不能設它。
+
 	Algorithm string
-	// HMACSecret 驗 HS256 的 token（LINE web 登入的 ID token 以 channel secret 簽）；設了就只收 HS256。
+
 	HMACSecret []byte
 	Audiences  []string
 	Validators []jwt.Validator
@@ -53,26 +49,24 @@ type Config struct {
 	Context    context.Context
 }
 
-// Claims 是驗證過的 token 內容。
 type Claims struct {
 	Subject       string
 	Email         string
 	EmailVerified bool
-	// Audience 是 token 的 aud 裡被接受的那一個。
+
 	Audience string
-	// Name 是使用者的姓名（Google 的 name）；沒有時是空字串。
+
 	Name string
-	// HostedDomain 是 Google 的 hd claim（Workspace 網域），沒有時是空字串。
+
 	HostedDomain string
-	// AuthorizedParty 是 token 的 azp claim（Google 原生登入：取得 token 的 client），沒有時是空字串。
+
 	AuthorizedParty string
-	// Nonce 是 token 的 nonce claim，沒有時是空字串。
+
 	Nonce string
-	// IssuedAt 是 token 的 iat，沒有時是零值。
+
 	IssuedAt time.Time
 }
 
-// Verifier 驗證指定 issuer 集合的 token。
 type Verifier struct {
 	cfg         Config
 	key         any
@@ -84,7 +78,6 @@ type Verifier struct {
 	refreshing  chan struct{}
 }
 
-// New 建立 Verifier；遠端公鑰在第一次驗證時載入。
 func New(cfg Config) (*Verifier, error) {
 	if len(cfg.Issuers) == 0 || slices.Contains(cfg.Issuers, "") || (cfg.JWKSURL == "" && cfg.PublicKey == nil && cfg.PublicKeyPEM == "" && len(cfg.HMACSecret) == 0) || ((cfg.JWKSURL != "" || len(cfg.HMACSecret) > 0) && len(cfg.Audiences) == 0) {
 		return nil, errors.New("oidc：issuer、公鑰與 audience 都要設定")
@@ -212,7 +205,6 @@ func (v *Verifier) refresh(cache *jwk.Cache) {
 	v.mu.Unlock()
 }
 
-// Verify 驗證 token；ErrInvalid 是憑證錯誤，其他錯誤表示公鑰服務無法使用。
 func (v *Verifier) Verify(ctx context.Context, raw string) (Claims, error) {
 	header, _, ok := strings.Cut(raw, ".")
 	if !ok {

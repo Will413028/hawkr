@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// Each call site owns its budget. A shared one would let the noisiest site spend
-// the window and silence the others — the exact failure sampling exists to stop.
 func TestLogSampler_CallSitesDoNotShareABudget(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	noisy := newLogSampler(time.Minute, 1)
@@ -33,9 +31,6 @@ func TestLogSampler_CallSitesDoNotShareABudget(t *testing.T) {
 	}
 }
 
-// The count must cover repeats of an already-logged key, not just keys turned
-// away by the cap: a sustained flood is one key, and reporting 0 for it would
-// make a 100x incident read as a one-off.
 func TestLogSampler_CountsRepeatsNotOnlyCapOverflow(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	s := newLogSampler(time.Minute, 10)

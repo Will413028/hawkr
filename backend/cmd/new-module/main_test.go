@@ -47,7 +47,6 @@ func scaffold(t *testing.T, legacy string) string {
 
 var templateAction = regexp.MustCompile(`\{\{(\.|if |end|else|")`)
 
-// 產生的 Go 檔都要是合法而且已經 gofmt 過的：模板改壞時在這裡失敗，不必等下一個模組搬遷才發現。
 func TestGeneratedFilesAreValid(t *testing.T) {
 	for _, legacy := range []string{"", "account-service"} {
 		root := scaffold(t, legacy)
@@ -214,8 +213,6 @@ func TestNewModulePreparesRegistrationsBeforeWriting(t *testing.T) {
 	}
 }
 
-// CARRYOVER.md 要有兩張盤點表，而且留著空列：填好之前 TestEveryMovedModuleHasACarryOverAudit 失敗。
-// AGENTS.md 只留連結，盤點不進每次都載入的指令檔。
 func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
 	dir := filepath.Join(scaffold(t, "account-service"), "internal", "modules", "invoice")
 	read := func(name string) string {
@@ -246,7 +243,6 @@ func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
 	}
 }
 
-// 模組 AGENTS.md 指向模組規格，並說明子領域 AGENTS.md 的規則；節的形狀由 agentfile-lint 的 R2 檢查（repo-hygiene）。
 func TestGeneratedAgentsPointsToTheSpec(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(scaffold(t, ""), "internal", "modules", "invoice", "AGENTS.md"))
 	if err != nil {

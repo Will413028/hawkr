@@ -1,15 +1,5 @@
 import { hasAsciiControlCharacters, isSafeOpaqueId } from "./policy";
 
-/**
- * 治理視角的三支查詢（撤銷／稽核紀錄／工作階段摘要）共用的 DTO 與 parser。
- *
- * 與 `model.ts` 分開的理由：那一份描述「建立工作階段」這條路徑上瀏覽器摸得到的
- * 東西（preflight、session summary），它的 fail-closed 是為了「不要在憑證不明時
- * 進工作區」；這一份描述**已經發生過的事**，它的 fail-closed 是為了「不要顯示一份
- * 不完整的稽核紀錄」——後者一旦少一列，畫面上看起來完全正常。
- */
-
-/** `chk_aoal_result`。PENDING 是合法終態，不是過渡狀態。 */
 export const DELEGATED_AUDIT_RESULTS = [
 	"SUCCEEDED",
 	"FAILED",
@@ -17,7 +7,6 @@ export const DELEGATED_AUDIT_RESULTS = [
 ] as const;
 export type DelegatedAuditResult = (typeof DELEGATED_AUDIT_RESULTS)[number];
 
-/** `chk_aoal_resource_type`。 */
 export const DELEGATED_AUDIT_RESOURCE_TYPES = [
 	"storefront",
 	"product",
@@ -28,30 +17,10 @@ export const DELEGATED_AUDIT_RESOURCE_TYPES = [
 export type DelegatedAuditResourceType =
 	(typeof DELEGATED_AUDIT_RESOURCE_TYPES)[number];
 
-/** `chk_aoal_risk_level`。 */
 export const DELEGATED_AUDIT_RISK_LEVELS = ["low", "medium", "high"] as const;
 export type DelegatedAuditRiskLevel =
 	(typeof DELEGATED_AUDIT_RISK_LEVELS)[number];
 
-/**
- * `DelegationAuditAction` 的封閉二十值（56 §6.5.3）。
- *
- * 這裡只存**值域**，稽核列的中文由後端逐列下發的 `actionLabel` 決定（同
- * `changedFields[].label` 的理由）。值域留在前端是為了讓篩選送出前就擋掉不合法
- * 值：gateway 對未知篩選值回 9260，靜默送出只會換來一次 400。
- *
- * ⚠️ 篩選下拉是例外，因為它必須在**任何資料到達之前**就列滿這 20 個選項，此時
- * 權威中文還不存在。那一份引導用的中文在 `src/lib/codemeta/generated.ts` 的
- * `DELEGATION_AUDIT_ACTION_LABEL`，且被兩件事綁住：本常數與它的鍵集合必須相等
- * （`tests/delegated-operations-ui-contract.test.ts` 斷言），以及資料一到就以
- * `actionLabel` 就地覆蓋。
- *
- * ⚠️ **新增一個動作時，那一半不能在 admin 手改** —— `generated.ts` 是 backend
- * `generate.sh --admin` 的產物（DO NOT EDIT，CI 檢查 drift）。CodeMeta 已凍結、不再新增值域
- * （ADR 2026-09-25-codemeta-retirement），所以凍結之後新增的動作（`MEDIA_UPLOAD`，B1-D16）的引導
- * 中文放在 `labels.ts` 的 `DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS`；
- * 兩邊鍵集合的聯集與本常數不等時上面那支測試會紅。
- */
 export const DELEGATED_AUDIT_ACTIONS = [
 	"STOREFRONT_UPDATE",
 	"STOREFRONT_LOGO_UPDATE",
@@ -76,7 +45,6 @@ export const DELEGATED_AUDIT_ACTIONS = [
 ] as const;
 export type DelegatedAuditAction = (typeof DELEGATED_AUDIT_ACTIONS)[number];
 
-/** 工作階段終態三值（`delegated_operation_sessions.status`）。 */
 export const DELEGATED_SESSION_STATUSES = [
 	"active",
 	"expired",
@@ -123,13 +91,7 @@ export interface DelegatedAuditLogEntry {
 	caseReference: string | null;
 	result: DelegatedAuditResult;
 	bizCode: number;
-	/**
-	 * `bizCode` 的中文說明，由後端查 CodeMeta 錯誤碼表下發。
-	 *
-	 * ⚠️ **不得在前端自建碼→文案對照表**：那是第二份 CodeMeta 鏡像，Markdown 改了
-	 * 文案它不會轉紅，只是從那天起顯示舊字串。後端拿不出說明時是空字串，此時退回
-	 * 只顯示 `bizCode`——顯示原碼還追得到，一句自己編的「未知錯誤」則會蓋掉線索。
-	 */
+
 	bizCodeLabel: string;
 	resourceVersionBefore: string;
 	resourceVersionAfter: string;
@@ -138,9 +100,9 @@ export interface DelegatedAuditLogEntry {
 	requestId: string;
 	idempotencyKey: string;
 	origin: string;
-	/** `user_agent` 原文。解析成「Chrome 126 (macOS)」是呈現，不是後端欄位。 */
+
 	userAgent: string;
-	/** 語意是「代行完成事件已發布至 MQ」，不是「賣家已收到」。 */
+
 	notifiedAt: string | null;
 }
 
@@ -162,32 +124,15 @@ export interface DelegatedSessionReport {
 	status: DelegatedSessionStatus;
 	operationCount: number;
 	riskOperationCount: number;
-	/**
-	 * 只有 0 才可以顯示「所有結果均已確認」，而 0 還不夠 —— 一筆紀錄都沒有時那句
-	 * 也不能說（對空集合的全稱宣稱），見 `SessionAuditConsole` 的 `hasAuditRecords`。
-	 * ⚠️ 措辭刻意不用「寫入」：同頁「變更摘要」欄的「未寫入」講的是領域寫入，主語不同。
-	 */
+
 	pendingAuditCount: number;
 	notifiedSeller: boolean;
-	/**
-	 * 結構恆為 0（代行 capability 封閉列舉裡沒有履約／財務能力），也正是
-	 * 「未執行任何出貨或財務操作」那句宣稱的資料來源。⚠️ 非零＝三層鎖定被打穿。
-	 * 它與 `pendingAuditCount` **不同源、不得連動**。
-	 */
+
 	fulfillmentActionCount: number;
 	financeActionCount: number;
-	/** 單位是天（設定值下發），前端不得把「2 年」寫死。 */
+
 	auditRetentionDays: number;
-	/**
-	 * 撤銷四件套。未撤銷時後端回 JSON null（gateway 明言不得 omitempty）。
-	 *
-	 * 缺欄（undefined）與 null 一律當成「沒有」：ADM 與 gateway 各自 promote，要求它們
-	 * 存在會讓兩者之間那段窗口整份摘要 fail closed —— 為了三個補充欄位把整張稽核頁擋掉，
-	 * 代價不對等。型別錯仍舊整份失敗（同 `bizCodeLabel` 的理由）。
-	 *
-	 * ⚠️ `revokedByAdminDisplayName` 填的是 `admin_accounts.email` —— 該表沒有顯示名
-	 * 欄位，與 `actor.displayName` 同一個來源。顯示時的標籤不得寫「姓名」。
-	 */
+
 	revokedAt: string | null;
 	revokedByAdminId: string | null;
 	revokedByAdminDisplayName: string | null;
@@ -198,7 +143,7 @@ export interface DelegatedSessionRevocation {
 	sessionId: string;
 	status: DelegatedSessionStatus;
 	revision: number;
-	/** 冪等重放時是第一次撤銷的時刻，不是 now()。 */
+
 	revokedAt: string;
 }
 
@@ -212,15 +157,6 @@ export interface DelegatedAuditLogQuery {
 	dateTo: string;
 }
 
-/**
- * 跨工作階段稽核查詢（`GET /api/v1/admin/delegated-operations/audit-logs`，56 §11.3 P1）。
- *
- * 比 per-session 版多兩個**精確比對**欄：`actorAdminId`（這位管理員做過什麼）與
- * `storeId`（這家店被動過什麼）。兩者都是可選、可同時給。
- *
- * 與 per-session 版**共用同一個回應形狀**（同一份 parseDelegatedAuditLogPage），差別
- * 只在「查哪些列」——這是後端刻意的設計，前端不得為它另建 parser。
- */
 export interface DelegatedAllAuditLogQuery extends DelegatedAuditLogQuery {
 	actorAdminId: string;
 	storeId: string;
@@ -228,41 +164,18 @@ export interface DelegatedAllAuditLogQuery extends DelegatedAuditLogQuery {
 
 type UnknownRecord = Record<string, unknown>;
 
-/**
- * ⚠️ 以下解析原語（`isRecord`／`parseTimestamp`／`parseNullableTimestamp`／
- * `parseCountString`／`parseText`／`parseNullableText`／`isOneOf`）對外 export，
- * 供同 feature 的 `authorization.ts`（代行**授權列**治理，backend#2444）使用。
- *
- * 抄一份過去會得到兩套「什麼叫合法的時間／計數／自由文字」，而漂移的症狀是同一份
- * 上游回應在一個面板上通過、在另一個面板上被判契約錯——兩邊各自單看都正確。
- * 授權面與稽核面同屬治理視角、對同一個 gateway 群組作答，共用一份原語是對的。
- */
 export function isRecord(value: unknown): value is UnknownRecord {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * gateway 的 `delegatedVersionRE`。工作階段 ID、操作者 admin id、店家 store_id 三者
- * 共用同一組值域（都是 TSID 數字字串），但**主語不同**，所以留兩個名字：混用時讀的人
- * 會以為某處把 admin id 當成了 session id 在用。
- */
 export function isDelegatedNumericId(value: unknown): value is string {
 	return typeof value === "string" && /^\d{1,19}$/u.test(value);
 }
 
-/** `sessionId` 是 TSID 數字字串（gateway 的 `^\d{1,19}$`）。 */
 export function isDelegatedSessionId(value: unknown): value is string {
 	return isDelegatedNumericId(value);
 }
 
-/**
- * 工作階段代號（`OPS-` ＋ 13 碼 Crockford base32）。
- *
- * 三處同一份形狀：DB 的 `chk_dos_display_code_format`、delegation 模組的
- * `domain.IsValidDisplayCode`、gateway 列表端點的 `delegatedDisplayCodeRE`。gateway
- * 對格式錯的代號回 9260 而不是放行 —— 未驗證的錯字會換來一個空白頁，讀起來像「沒有
- * 這個工作階段」而不是「你打錯了」，而前端這一份存在的理由完全相同。
- */
 export function isDelegatedDisplayCode(value: unknown): value is string {
 	return typeof value === "string" && /^OPS-[0-9A-Z]{13}$/u.test(value);
 }
@@ -272,18 +185,6 @@ export type DelegatedLookupIntent =
 	| { kind: "displayCode"; displayCode: string }
 	| { kind: "invalid" };
 
-/**
- * 入口頁那個查詢框收到一串字之後該做什麼。**兩種識別碼都要收**，因為兩者都是操作者
- * 手上真的會有的東西：數字 ID 出現在詳情頁網址與維運 SQL，`OPS-` 代號出現在工單、
- * 稽核截圖與治理台的摘要卡（那張卡顯示的就是代號，複製貼過來必須查得到）。
- *
- * 兩者的下一步不同，所以不能合成一種：數字 ID 唯一指向一個工作階段 ⇒ 直接跳詳情頁；
- * 代號則是列表的一個**篩選軸**（gateway 的 `display_code` 是精確比對，但仍走列表端點，
- * 回的是一頁而不是一筆）。
- *
- * 大小寫在這裡正規化而不是拒絕：代號的權威形態是全大寫，而從 log 或聊天視窗貼過來的
- * 常是小寫。拒絕它只會讓人以為代號打錯了。
- */
 export function resolveDelegatedLookup(raw: string): DelegatedLookupIntent {
 	const trimmed = raw.trim();
 	const upper = trimmed.toUpperCase();
@@ -296,7 +197,6 @@ export function resolveDelegatedLookup(raw: string): DelegatedLookupIntent {
 	return { kind: "invalid" };
 }
 
-/** 撤銷理由：trim 後 1–200 字、無控制字元（gateway 同一組值域）。 */
 export function isDelegatedRevokeReason(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
@@ -306,7 +206,6 @@ export function isDelegatedRevokeReason(value: unknown): value is string {
 	);
 }
 
-/** 只接受標準 UTC RFC 3339；帶偏移或缺 `Z` 的值一律拒絕。 */
 export function parseTimestamp(value: unknown): string | null {
 	if (
 		typeof value !== "string" ||
@@ -329,14 +228,6 @@ export function parseNullableTimestamp(value: unknown): {
 		: { ok: true, value: parsed };
 }
 
-/**
- * 「數字對外一律 string」的一般情形：`total`／各種計數過線時都是十進位字串。
- * 空字串與帶正負號的值一律拒絕 —— `Number("")` 是 0，靜默當成零筆是最糟的失敗。
- *
- * ⚠️ 也接受非負安全整數，因為**同一份資料會被解析兩次**：BFF 解析上游、瀏覽器再
- * 解析 BFF 的回應，而第二次看到的是第一次的產物（已經是 number）。parser 不冪等
- * 的症狀是治理頁永遠顯示「摘要格式不完整」，而兩邊各自單看都正確。
- */
 export function parseCountString(value: unknown): number | null {
 	if (typeof value === "number") {
 		return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -346,7 +237,6 @@ export function parseCountString(value: unknown): number | null {
 	return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-/** 自由文字欄位（後端無值時是空字串，不是 null）。 */
 export function parseText(value: unknown, maxLength: number): string | null {
 	if (typeof value !== "string" || value.length > maxLength) return null;
 	return hasAsciiControlCharacters(value) ? null : value;
@@ -420,12 +310,6 @@ export function isOneOf<T extends string>(
 	);
 }
 
-/**
- * ⚠️ 單列不合契約時整頁失敗，**不是**跳過那一列。
- *
- * 稽核紀錄是爭議時的舉證：靜默丟掉一列之後，畫面上剩下的每一列看起來都正常，
- * 而少掉的那一列正是最可能不正常的那一列。整頁報錯至少讓人知道要去查。
- */
 export function parseDelegatedAuditLogEntry(
 	value: unknown,
 ): DelegatedAuditLogEntry | null {
@@ -631,10 +515,6 @@ export function parseDelegatedSessionRevocation(
 	};
 }
 
-/**
- * 把使用者選的篩選轉成 gateway 的 query。空字串代表不篩選，因此**不送出**該參數：
- * 送一個空值過去會被值域檢查判為不合法而整支回 9260。
- */
 export function buildDelegatedAuditLogSearch(
 	query: Partial<DelegatedAuditLogQuery>,
 ): URLSearchParams {
@@ -659,14 +539,6 @@ export function buildDelegatedAuditLogSearch(
 	return search;
 }
 
-/**
- * `GET /api/v1/admin/delegated-operations` 的一列。
- *
- * 與 `DelegatedSessionReport`（單一工作階段的摘要）是兩種形狀，不可互相冒充：摘要回
- * 的是**算出來的統計**（操作數、風險數、未確認數、保留天數），列表回的是**這個工作
- * 階段是誰在什麼授權下開的**。把列表列餵給摘要 parser 會整頁 fail closed，反之則會在
- * 畫面上顯示一排 0。
- */
 export interface DelegatedSessionReason {
 	code: string;
 	label: string;
@@ -683,11 +555,7 @@ export interface DelegatedOperationSessionRecord {
 	issuedAt: string;
 	expiresAt: string;
 	endedAt: string | null;
-	/**
-	 * ⚠️ `expired` 是 delegation 模組讀取當下以**單一** now() 對整頁逐列推導的，DB 只
-	 * 存 active／revoked。前端不得自己拿 `expiresAt` 與瀏覽器時間再推一次：那會讓同一
-	 * 列在列表與詳情頁上各有一個狀態，而讀的人正在比對時序。
-	 */
+
 	status: DelegatedSessionStatus;
 	revokedAt: string | null;
 	revokedByAdminId: string | null;
@@ -720,14 +588,6 @@ function parseSessionReason(value: unknown): DelegatedSessionReason | null {
 	return { code, label };
 }
 
-/**
- * 能力清單只驗形狀，不驗值域。
- *
- * `policy.ts` 那支 `parseDelegatedOperationCapabilities` 會丟掉未知值、依賴不齊時整份
- * 作廢——那是**要進工作區之前**的 fail-closed。這裡是治理回看：一列歷史授權若含有
- * ADM 還不認得的能力（後端加了新能力、ADM 尚未跟上），把它丟掉等於在稽核畫面上少報
- * 代行者拿過的權限，而那正是回看的人最需要看到的東西。
- */
 function parseSessionCapabilities(value: unknown): string[] | null {
 	if (!Array.isArray(value)) return null;
 	const parsed: string[] = [];
@@ -798,12 +658,6 @@ export function parseDelegatedOperationSessionRecord(
 	};
 }
 
-/**
- * ⚠️ 同 `parseDelegatedAuditLogPage`：單列不合契約時整頁失敗，不是跳過那一列。
- *
- * 這一頁是「這段期間誰代行了哪些店」的全集。靜默丟掉一列之後，剩下的每一列看起來
- * 都正常，而少掉的那一列正是最可能不正常的那一列。
- */
 export function parseDelegatedOperationSessionPage(
 	value: unknown,
 ): DelegatedOperationSessionPage | null {
@@ -830,14 +684,6 @@ export function parseDelegatedOperationSessionPage(
 	return { records, total, page, pageSize };
 }
 
-/**
- * 同 `buildDelegatedAuditLogSearch`：空字串代表不篩選，因此**不送出**該參數 ——
- * 送一個空值過去會被 gateway 的值域檢查判為 9260。
- *
- * 格式不合的識別碼也不送：gateway 對它回 9260（`delegationIDFilter` 明言「不得靜默
- * 丟棄」），而使用者一邊打字一邊查詢的中途狀態必然有半截的值，每一次按鍵都換來一次
- * 400 沒有意義。真正的守門在後端，這裡只是不要拿一個必被拒絕的值去問。
- */
 export function buildDelegatedSessionSearch(
 	query: Partial<DelegatedSessionListQuery>,
 ): URLSearchParams {
@@ -862,17 +708,6 @@ export function buildDelegatedSessionSearch(
 	return search;
 }
 
-/**
- * 跨工作階段稽核查詢的 query string。
- *
- * 建在 buildDelegatedAuditLogSearch 之上而不是複製一份：兩者的 page／page_size／三個
- * 篩選／兩個時間欄必須逐字相同，否則同一組條件在兩個畫面上會查出不同的列，而那個
- * 差異不會有任何東西轉紅。
- *
- * ⚠️ 兩個 id 欄只在**非空**時送出。送空字串會讓後端把它當成一個要精確比對的值，
- * 於是「不篩選」變成「比對空字串」⇒ 永遠零筆，而畫面上與「這家店真的沒被動過」
- * 長得一模一樣。
- */
 export function buildDelegatedAllAuditLogSearch(
 	query: Partial<DelegatedAllAuditLogQuery>,
 ): URLSearchParams {
@@ -882,7 +717,6 @@ export function buildDelegatedAllAuditLogSearch(
 	return search;
 }
 
-/** 跨工作階段稽核的 react-query key。理由同 delegatedSessionListQueryKey。 */
 export function delegatedAllAuditLogQueryKey(
 	query: Partial<DelegatedAllAuditLogQuery>,
 ): readonly [string, string, string] {
@@ -893,13 +727,6 @@ export function delegatedAllAuditLogQueryKey(
 	] as const;
 }
 
-/**
- * 列表查詢的 react-query key。
- *
- * 直接用送出去的 query string 當 key，而不是另外攤一個物件：兩者若各寫一份，篩選改了
- * 但 key 沒跟著改的那一刻，畫面會拿快取裡上一組條件的結果當新結果顯示 —— 而它看起來
- * 完全正常（有資料、有分頁、只是內容是舊的）。
- */
 export function delegatedSessionListQueryKey(
 	query: Partial<DelegatedSessionListQuery>,
 ): readonly [string, string, string] {

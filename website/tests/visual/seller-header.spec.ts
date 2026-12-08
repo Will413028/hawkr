@@ -4,50 +4,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { mockMyStore, setupGatewayMocks } from "../e2e/helpers/mock-gateway";
 import type { Theme } from "./_helpers";
 
-/**
- * Computed-style gate for the seller SellerHeader Tailwind migration (子刀 5).
- *
- * The seller header only renders on /seller-center/* (RoleAwareNavbar branches
- * on pathname) and its content layout is guarded by ZoneGate/WorkspaceAlign required=
- * "seller", so — unlike the buyer navbar gate — there is no guest route that
- * shows it. This gate fakes a logged-in seller: it route-mocks the gateway
- * (setupGatewayMocks with a seller-bit identity + session probe) and pins the
- * stored active-role to "seller" so WorkspaceAlign passes. SellerCenterShell
- * then mounts `.seller-shell`, which is what activates the route-scoped
- * `body .page-wrapper:has(.seller-shell) .seller-header__inner` surface
- * overrides in seller-center.css — the values this gate must preserve.
- *
- * The header's live styling is split: navigation-shell.css (`body .seller-
- * header*`, loaded everywhere) supplies the layout + children, and
- * seller-center.css (the `:has(.seller-shell)` overrides + dark block) supplies
- * the pill surface and dark colours. The migration folds the RESOLVED values
- * into inline Tailwind on RoleAwareNavbar.tsx and deletes the matching CSS;
- * every value here must stay byte-identical (toEqual).
- *
- * Out of scope (子刀 6, untouched): the shared `.site-nav-user__menu*` dropdown
- * the SellerAccountMenu opens. Only the header chrome is gated.
- *
- * Regenerate the baseline (only when the header intentionally changes) by
- * running with CAPTURE=1 against the pre-change tree and copying the printed
- * JSON into seller-header.baseline.json.
- *
- * ── 為什麼不再 `test.skip(!!process.env.CI)`（web#386 同型殘留）────────────
- * 原本檔頭寫「Local-only (needs a running app + the mocked gateway); skipped in
- * CI」，skip 理由字串則與 `tests/visual/mobile-bottom-nav.spec.ts` 逐字相同：
- * 「computed-style gate needs a running app server」。兩個前提都不成立：
- *   1. app server —— `playwright.config.ts` 的 `webServer` 在 CI 會 `pnpm start`
- *      起一台真的 production server，同資料夾的其他 spec 全都靠它（#386 已證偽
- *      同一句理由）。
- *   2. mocked gateway —— `setupGatewayMocks` 是 Playwright 的 `page.route()`
- *      攔截，跑在瀏覽器層，本來就不需要任何後端；`tests/e2e/` 的多支 spec 已
- *      在 CI 用同一個 helper。
- * #386 修掉了票面點名的兩支，這支（與 `auto-hide-nav-shell.spec.ts`）帶著同一
- * 句已證偽的理由留了下來，於是這道 computed-style 閘門從建立起就零保障。現在
- * 讓它真的跑：full E2E（main push / PR 進 main）跑到，並由檔內既有的
- * `testInfo.project.name !== "chromium"` 收斂成 mouse-only 的 chromium 專屬；
- * dev push 的 chromium smoke 子集不含本檔。
- */
-
 const baseline = JSON.parse(
 	readFileSync(
 		fileURLToPath(new URL("./seller-header.baseline.json", import.meta.url)),
@@ -64,12 +20,6 @@ const baseline = JSON.parse(
 const THEME_STORAGE_KEY = "hk:theme";
 const ACTIVE_ROLE_KEY = "hkui:auth:active-role";
 
-/**
- * Land on the seller workspace as a logged-in seller: mock the gateway session
- * probe (seller-bit identity), pin theme + active-role before first paint, then
- * wait for both the header and `.seller-shell` (the latter activates the
- * `:has(.seller-shell)` surface overrides) plus fonts.
- */
 async function gotoSellerHeader(
 	page: Page,
 	theme: Theme,

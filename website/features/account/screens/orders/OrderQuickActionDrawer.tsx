@@ -19,15 +19,6 @@ import {
 } from "@/lib/orders/types";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
-/**
- * Buyer order quick-action drawer — the list-page counterpart of the seller
- * order drawer. Same shared {@link Drawer} primitive: an in-drawer mutation
- * (確認收貨) fires `onMutated` so the list re-syncs immediately, orthogonal to
- * `onClose` (#1247). Tapping a row opens this right-side drawer with the
- * order summary plus the status-appropriate「下一步」action so the buyer can
- * act (付款 / 查看物流 / 確認收貨 / 退換貨 / 評價) without leaving the list.
- * 「查看訂單詳情」deep-links to the full `/account/orders/[orderNo]` page.
- */
 export default function OrderQuickActionDrawer({
 	order,
 	aftersale,
@@ -42,11 +33,9 @@ export default function OrderQuickActionDrawer({
 	afterSaleLoading?: boolean;
 	open: boolean;
 	onClose: () => void;
-	/** Fired the moment an in-drawer mutation (確認收貨) succeeds so the list
-	 * re-syncs immediately — orthogonal to onClose (#1247). */
+
 	onMutated?: () => void;
-	/** When the caller only has an order number and is still fetching the full
-	 *  order (e.g. the 會員卡 spending list), show a loading state in the body. */
+
 	loading?: boolean;
 }) {
 	const router = useObservedRouter("order_quick_action_drawer");
@@ -285,11 +274,6 @@ export default function OrderQuickActionDrawer({
 	);
 }
 
-/**
- * Status-driven primary action(s) inside the drawer footer. Complex flows
- * (付款重試) deep-link to the detail page where the retry sheet lives; light
- * flows act in place or link to the dedicated sub-route.
- */
 function NextStepActions({
 	order,
 	aftersale,

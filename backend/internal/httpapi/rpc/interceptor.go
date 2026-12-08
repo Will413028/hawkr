@@ -16,9 +16,6 @@ const (
 	maxTimeout     = 60 * time.Second
 )
 
-// NewInterceptor 回傳每個 Connect handler 都要掛的 interceptor。一個 interceptor 依序做完：
-// 語系協商（Accept-Language，寫進 ctx 並標 Vary；admin 固定 zh-TW）→ 授權（依 service 的使用者類別；呼叫者由入口的認證中介層放進 ctx）→ 逾時 → 呼叫 handler → 錯誤轉換 →
-// log，所以 log 看得到最後回給 client 的錯誤碼，授權失敗也會被記錄。
 func NewInterceptor(log *slog.Logger) connect.Interceptor {
 	return &interceptor{log: log}
 }

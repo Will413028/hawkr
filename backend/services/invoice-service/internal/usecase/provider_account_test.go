@@ -103,9 +103,6 @@ func TestProviderAccount_PutCredentials_FirstBind(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_PutCredentials_TaxIDMismatch 驗 9334。
-//
-// 這一格必須在**寫入之前**擋：開錯抬頭的發票不能改只能作廢重開，而作廢有法定窗口。
 func TestProviderAccount_PutCredentials_TaxIDMismatch(t *testing.T) {
 	fx := newProviderFixture(domain.ProviderAccount{})
 	fx.accounts.getErr = notFoundErr(bizcode.InvoiceProviderAccountNotFound)
@@ -120,7 +117,6 @@ func TestProviderAccount_PutCredentials_TaxIDMismatch(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_PutCredentials_NotApproved 驗 9321（稅務身分未核准）。
 func TestProviderAccount_PutCredentials_NotApproved(t *testing.T) {
 	fx := newProviderFixture(domain.ProviderAccount{})
 	fx.accounts.getErr = notFoundErr(bizcode.InvoiceProviderAccountNotFound)
@@ -135,8 +131,6 @@ func TestProviderAccount_PutCredentials_NotApproved(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_PutCredentials_ActiveRejected 驗 allowed-from：ACTIVE 的換 key
-// 必須走端點 27 輪替。fake 以 resubmitOK=false 模擬 SQL 的 rows=0。
 func TestProviderAccount_PutCredentials_ActiveRejected(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 5))
 	fx.accounts.resubmitOK = false
@@ -151,10 +145,6 @@ func TestProviderAccount_PutCredentials_ActiveRejected(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_PutCredentials_FingerprintTaken 驗 9337。
-//
-// 🔴 **不得回 9331**：那會把賣家引導去改一把其實正確的金鑰，而正解是「這組憑證已被
-// 別人綁走」。兩者的處置完全相反。
 func TestProviderAccount_PutCredentials_FingerprintTaken(t *testing.T) {
 	fx := newProviderFixture(accountAt("INVALID_CREDENTIAL", 5))
 	fx.accounts.taken = true
@@ -182,10 +172,6 @@ func TestProviderAccount_PutCredentials_VersionConflict(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_AppKeyNeverLeavesRepository 是明文旁路的專屬斷言。
-//
-// AppKey 只能出現在 repository 的寫入參數裡。回應（ProviderAccountView）、狀態歷程
-// （append-only）與 ADM 稽核（5 年保存）任何一處出現它都是外洩。
 func TestProviderAccount_AppKeyNeverLeavesRepository(t *testing.T) {
 	fx := newProviderFixture(domain.ProviderAccount{})
 	fx.accounts.getErr = notFoundErr(bizcode.InvoiceProviderAccountNotFound)
@@ -261,7 +247,6 @@ func TestProviderAccount_Verify_Success(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Verify_InvalidCredential 驗 P04：code 16 ⇒ INVALID_CREDENTIAL ＋ 9331。
 func TestProviderAccount_Verify_InvalidCredential(t *testing.T) {
 	fx := newProviderFixture(accountAt("CREDENTIAL_SUBMITTED", 2))
 	fx.provider.verify.banErr = &amego.APIError{Code: "16", Class: amego.ClassPermanent}
@@ -281,7 +266,6 @@ func TestProviderAccount_Verify_InvalidCredential(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Verify_ProviderRejected 驗 P05：code 13 ⇒ PROVIDER_REJECTED。
 func TestProviderAccount_Verify_ProviderRejected(t *testing.T) {
 	fx := newProviderFixture(accountAt("INVALID_CREDENTIAL", 2))
 	fx.provider.verify.banErr = &amego.APIError{Code: "13", Class: amego.ClassManual}
@@ -294,9 +278,6 @@ func TestProviderAccount_Verify_ProviderRejected(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Verify_Unavailable 驗 P06：code 10 ⇒ PROVIDER_UNAVAILABLE ＋ 9332。
-//
-// 🔴 9331 與 9332 必須分得開：一個要賣家改 AppKey，一個要賣家**不要**改 AppKey。
 func TestProviderAccount_Verify_Unavailable(t *testing.T) {
 	fx := newProviderFixture(accountAt("CREDENTIAL_SUBMITTED", 2))
 	fx.provider.verify.banErr = &amego.APIError{Code: "10", Class: amego.ClassRetryable}
@@ -310,10 +291,6 @@ func TestProviderAccount_Verify_Unavailable(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Verify_NoUsableTrack 驗 P03 的第三項。
-//
-// 少了它，賣家會通過全部檢查、看到綠色「已啟用」，然後每一筆開票都回 3040111 字軌不足
-// ——那是重試多久都不會好的錯誤，而失敗高峰正好落在期初。
 func TestProviderAccount_Verify_NoUsableTrack(t *testing.T) {
 	fx := newProviderFixture(accountAt("CREDENTIAL_SUBMITTED", 2))
 	fx.provider.verify.tracks = []amego.Track{{Code: "AB", TrackAPICode: ""}}
@@ -327,10 +304,6 @@ func TestProviderAccount_Verify_NoUsableTrack(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Verify_EnvGuard 驗環境閘門：**status 完全不動**。
-//
-// ENV_GUARD 是我方的環境設定問題，不是這位賣家的憑證問題。把它記成賣家的帳號狀態，
-// 會在環境修好之後留下一個假的錯誤狀態，而沒有人會回來清。
 func TestProviderAccount_Verify_EnvGuard(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 	fx.provider.verify.banErr = &amego.APIError{Code: amego.CodeEnvGuard, Class: amego.ClassManual}
@@ -350,7 +323,6 @@ func TestProviderAccount_Verify_EnvGuard(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Verify_StateNotAllowed 驗 rows=0 ⇒ 9333，且不得續打 AMEGO。
 func TestProviderAccount_Verify_StateNotAllowed(t *testing.T) {
 	fx := newProviderFixture(accountAt("REVOKED", 9))
 	fx.accounts.startVerifyOK = false
@@ -385,9 +357,6 @@ func TestProviderAccount_Activate(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Activate_Backdated 驗硬規則③：不接受回溯。
-//
-// 把新設定套用到歷史訂單，等於對一批已經以別的方式處理過的訂單重新開票。
 func TestProviderAccount_Activate_Backdated(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 6))
 
@@ -402,8 +371,6 @@ func TestProviderAccount_Activate_Backdated(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Activate_NotVerified 驗硬規則①：未先驗證通過 ⇒ 9333。
-// fake 以 cutoverOK=false 模擬 SQL 的 `AND status='ACTIVE'` rows=0。
 func TestProviderAccount_Activate_NotVerified(t *testing.T) {
 	fx := newProviderFixture(accountAt("CREDENTIAL_VERIFYING", 6))
 	fx.accounts.cutoverOK = false
@@ -440,9 +407,6 @@ func TestProviderAccount_Rotate_Success(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Rotate_VerifyFails 驗 P13：**保留原 key、不覆蓋**。
-//
-// 覆蓋後才驗證失敗 ＝ 該賣家從那一刻起每一筆開票都失敗，而 UI 上 status 仍是 ACTIVE。
 func TestProviderAccount_Rotate_VerifyFails(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 8))
 	fx.provider.verify.banErr = &amego.APIError{Code: "16", Class: amego.ClassPermanent}
@@ -462,9 +426,6 @@ func TestProviderAccount_Rotate_VerifyFails(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Rotate_SameKey 驗 U3：與現行憑證相同 ⇒ 什麼都不做。
-//
-// 放行的後果是賣家以為換過了，而外洩的那一把還在用。
 func TestProviderAccount_Rotate_SameKey(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 8))
 	fx.accounts.matches = true
@@ -478,7 +439,6 @@ func TestProviderAccount_Rotate_SameKey(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_HealthCheck_ActiveStaysActive 驗定版③：ACTIVE 通過 ⇒ status 完全不動。
 func TestProviderAccount_HealthCheck_ActiveStaysActive(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 
@@ -502,7 +462,6 @@ func TestProviderAccount_HealthCheck_ActiveStaysActive(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_HealthCheck_UnavailableDoesNotTouchStatus 驗定版③ 的核心那一句。
 func TestProviderAccount_HealthCheck_UnavailableDoesNotTouchStatus(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 	fx.provider.verify.banErr = &amego.APIError{Code: "18", Class: amego.ClassRetryable}
@@ -519,7 +478,6 @@ func TestProviderAccount_HealthCheck_UnavailableDoesNotTouchStatus(t *testing.T)
 	}
 }
 
-// TestProviderAccount_HealthCheck_CredentialFaultLandsError 驗定版③ 的另一半。
 func TestProviderAccount_HealthCheck_CredentialFaultLandsError(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 	fx.provider.verify.banErr = &amego.APIError{Code: "12", Class: amego.ClassManual}
@@ -577,7 +535,6 @@ func TestProviderAccount_Deactivate(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Deactivate_NotConfirmed 驗 confirmed=true 是硬守衛。
 func TestProviderAccount_Deactivate_NotConfirmed(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 
@@ -593,9 +550,6 @@ func TestProviderAccount_Deactivate_NotConfirmed(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Deactivate_ReasonRequired 驗必填理由。
-//
-// chk_invadmaudit_reason 要求 length ≥ 1；空理由的稽核列等於沒有稽核。
 func TestProviderAccount_Deactivate_ReasonRequired(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 
@@ -635,7 +589,6 @@ func TestProviderAccount_Reactivate(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Reactivate_WrongSource 驗 P15 的 allowed-from 只有 SUSPENDED。
 func TestProviderAccount_Reactivate_WrongSource(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 5))
 
@@ -666,10 +619,6 @@ func TestProviderAccount_Revoke_FromActive(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Revoke_FromSuspendedSkipsFailOpen 驗「不再打一次」。
-//
-// 那批 operation 已在端點 45 被打成 FAILED_PERMANENT，再打一次會把 completed_at
-// 往後推、洗掉「什麼時候被停的」。
 func TestProviderAccount_Revoke_FromSuspendedSkipsFailOpen(t *testing.T) {
 	fx := newProviderFixture(accountAt("SUSPENDED", 4))
 
@@ -684,8 +633,6 @@ func TestProviderAccount_Revoke_FromSuspendedSkipsFailOpen(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Revoke_AlreadyRevoked 是破壞性防護②：
-// 已 REVOKED 的列撤不了第二次，而且**不會靜默成功**。
 func TestProviderAccount_Revoke_AlreadyRevoked(t *testing.T) {
 	fx := newProviderFixture(accountAt("REVOKED", 9))
 	fx.accounts.revokeOK = false
@@ -701,8 +648,6 @@ func TestProviderAccount_Revoke_AlreadyRevoked(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Revoke_NotFound 是破壞性防護①：
-// **沒有「查不到就當可以撤銷」的分支**。
 func TestProviderAccount_Revoke_NotFound(t *testing.T) {
 	fx := newProviderFixture(domain.ProviderAccount{})
 	fx.accounts.getErr = notFoundErr(bizcode.InvoiceProviderAccountNotFound)
@@ -717,7 +662,6 @@ func TestProviderAccount_Revoke_NotFound(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_Revoke_VersionConflict 是破壞性防護③。
 func TestProviderAccount_Revoke_VersionConflict(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 
@@ -731,9 +675,6 @@ func TestProviderAccount_Revoke_VersionConflict(t *testing.T) {
 	}
 }
 
-// TestProviderAccount_TierA_UnknownStoreIsIndistinguishable 驗越權與查無共用 9330。
-//
-// store_id 是 GetByRef 的述詞之一 ⇒ 別的 store_id 解出別的 issuer、拿不到這一列。
 func TestProviderAccount_TierA_UnknownStoreIsIndistinguishable(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 4))
 	fx.issuers.err = notFoundErr(bizcode.InvoiceProviderAccountNotFound)
@@ -773,8 +714,6 @@ func assertBiz(t *testing.T, err error, code int32) {
 	}
 }
 
-// 端點 26 必須在**同一交易**內留下一列切點歷史，否則端點 46 永遠是空清單，
-// 而空清單看起來就像「這個賣家還沒設過切點」。
 func TestProviderAccount_Activate_RecordsCutoverHistory(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 6))
 	cutover := providerNow.Add(2 * time.Hour)
@@ -802,8 +741,6 @@ func TestProviderAccount_Activate_RecordsCutoverHistory(t *testing.T) {
 	}
 }
 
-// 第二次設定切點必須**先關舊列**：uq_invpc_open_per_account 只允許一列現行有效，
-// 少了 CloseOpen 會撞 23505（對賣家是一句 500，不是任何業務碼）。
 func TestProviderAccount_Activate_ClosesPreviousCutoverFirst(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 6))
 	if _, err := fx.uc.Activate(context.Background(), ActivateProviderAccountInput{
@@ -836,8 +773,6 @@ func TestProviderAccount_Activate_ClosesPreviousCutoverFirst(t *testing.T) {
 	}
 }
 
-// 端點 67 撤銷是 M4 終態：自動開立就此停止 ⇒ 現行那一列切點必須被關。
-// 少了它，端點 46 會顯示一個「至今仍有效」的切點，而連線早就被撤銷了。
 func TestProviderAccount_Revoke_ClosesOpenCutover(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 6))
 	if _, err := fx.uc.Activate(context.Background(), ActivateProviderAccountInput{
@@ -860,8 +795,6 @@ func TestProviderAccount_Revoke_ClosesOpenCutover(t *testing.T) {
 	}
 }
 
-// 反面：端點 45 停用是**可逆的**（P15 可恢復）⇒ 不得關掉切點列。
-// 關掉再開會在歷史上造出一段假的「重新設定」，而賣家從未按過端點 26。
 func TestProviderAccount_Deactivate_KeepsOpenCutover(t *testing.T) {
 	fx := newProviderFixture(accountAt("ACTIVE", 6))
 	if _, err := fx.uc.Activate(context.Background(), ActivateProviderAccountInput{
@@ -882,14 +815,6 @@ func TestProviderAccount_Deactivate_KeepsOpenCutover(t *testing.T) {
 	}
 }
 
-// TestProviderOutcomeFromError_ManualCodesAreNotReportedAsTransient 守「先看 Class 再談重試」。
-//
-// 🔴 事故形狀（2026-09-01 dev 實測）：AMEGO 對 /json/ban_query 回
-// `{"code":99,"msg":"第1筆 統一編號格式錯誤"}`，而 99 不在明確碼清單裡 ⇒ 落 default
-// ⇒ 賣家看到「暫時無法連線，請稍後再試（**請勿更改 AppKey**）」。兩句話都把他推向
-// 錯的下一步：這個錯誤重試一萬次也不會好，而該改的正是憑證裡的統編。
-//
-// 這條 production 走得到：端點 24 對統編只驗 `^[0-9]{8}$`、不驗檢查碼。
 func TestProviderOutcomeFromError_ManualCodesAreNotReportedAsTransient(t *testing.T) {
 	for _, tc := range []struct {
 		name          string

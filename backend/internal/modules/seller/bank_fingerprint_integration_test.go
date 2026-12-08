@@ -36,10 +36,6 @@ func (f *fixture) fingerprintRows(t *testing.T, storeID int64) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1 AND field = 'BANK_FINGERPRINT'", storeID)
 }
 
-// 兩個不同帳號的店綁同一個 provider fingerprint：同步把它寫進 account_identity_hashes，處分其中一個之後另一個出現在關聯帳號、標成銀行帳號、
-// 只列出：不能建立關聯終止（清單 false、CreateMeasure 拒絕），也不自動建立措施。fingerprint 不同的店不命中。
-// mutation：Sync 不呼叫 RecordBankFingerprints → 清單沒有帳號 O；LinkedAccountHits 拿掉 account_identity_hashes 那一支 → 同；
-// SnapshotMeasureIdentities 不把 BANK_FINGERPRINT 對成 BANK_ACCOUNT → 同（kind 變 ID_CARD 對不上）；CountsAsGround 對銀行帳號回 true → can_create 變 true。
 func TestSharedProviderBankFingerprintIsListedButNeverTerminates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -69,11 +65,6 @@ func TestSharedProviderBankFingerprintIsListedButNeverTerminates(t *testing.T) {
 	_ = accountS
 }
 
-// 寫入的形狀：每個 fingerprint 每把 HMAC 金鑰一列；重複同步不增加列；fingerprint 之後從快照消失，列仍保留（已掛上並經 provider 驗證的事實，只由過期刪除）；
-// 新的 fingerprint 另外加列；資料庫裡沒有 fingerprint 明文。
-// 金鑰環是兩把金鑰（輪替之後），列數斷言為 2 把 × fingerprint 數。
-// mutation：只用第一把金鑰寫（Sum 取代 SumAll）→ 列數 N 而不是 2N，斷言失敗；INSERT 拿掉 ON CONFLICT → 第二輪同步失敗或重複；
-// Sync 在 fingerprint 消失時修剪 → 保留的那一步失敗；寫入明文 → 明文檢查失敗。
 func TestBankFingerprintRowsAreIdempotentKeptAndNeverPlaintext(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -105,8 +96,6 @@ func TestBankFingerprintRowsAreIdempotentKeptAndNeverPlaintext(t *testing.T) {
 	}
 }
 
-// 措施的快照含 fingerprint 的 hash（kind BANK_ACCOUNT），快照裡沒有明文。
-// mutation：SnapshotMeasureIdentities 不複製 BANK_FINGERPRINT → 快照列數少；對成 TAX_ID → kind 檢查失敗。
 func TestMeasureSnapshotCarriesTheBankFingerprintAsBankAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -120,8 +109,6 @@ func TestMeasureSnapshotCarriesTheBankFingerprintAsBankAccount(t *testing.T) {
 	}
 }
 
-// fingerprint 的列與其他防詐保存的列一樣，來源 stint 關店滿 5 年才刪。
-// mutation：過期刪除只刪申請的欄位（WHERE field <> 'BANK_FINGERPRINT'）→ 滿 5 年仍有列；關店之前就刪 → 營業中的檢查失敗。
 func TestBankFingerprintRowsExpireWithTheStint(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -150,9 +137,6 @@ func TestBankFingerprintRowsExpireWithTheStint(t *testing.T) {
 	}
 }
 
-// 銀行帳號 fingerprint 的關聯帳號反查不掃整張表：LinkedAccountHits 的 fingerprint 那一支以 account_identity_hashes 的 (hash, key_id) 索引與措施快照等值連接，
-// 在上萬家店的 fingerprint 列（保存 5 年的表）之上仍走索引。
-// mutation：拿掉 account_identity_hashes_hash 索引，或把連接條件改成 encode(f.hash, 'hex') = encode(mi.hash, 'hex') → 計畫出現 Seq Scan on account_identity_hashes，斷言失敗。
 func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -195,9 +179,6 @@ func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 	}
 }
 
-// MeasureIdentityMatches（入駐檢查）以 hash = ANY(...) 進 measure_identity_sources：兩段（快照、被處分帳號目前的 hash）都由 hash 索引進入，
-// 不掃整張 account_identity_hashes 或 measure_identities，成本不隨累積的處分數成長。
-// mutation：把 measure_identity_sources 改回對每筆生效措施的 CROSS JOIN LATERAL → 計畫出現 Seq Scan，斷言失敗。
 func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

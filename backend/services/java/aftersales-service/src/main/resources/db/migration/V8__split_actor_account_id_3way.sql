@@ -1,4 +1,3 @@
--- V8__split_actor_account_id_3way.sql
 ALTER TABLE aftersale_audit_logs
   ADD COLUMN actor_admin_account_id BIGINT,
   ADD COLUMN actor_buyer_id BIGINT,
@@ -7,8 +6,6 @@ ALTER TABLE aftersale_audit_logs
 UPDATE aftersale_audit_logs SET actor_admin_account_id = actor_account_id WHERE actor_type = '8404';
 UPDATE aftersale_audit_logs SET actor_buyer_id = actor_account_id WHERE actor_type = '8401';
 UPDATE aftersale_audit_logs SET actor_store_id = actor_account_id WHERE actor_type = '8402';
--- actor_type = '8403' (SYSTEM) rows: all 3 new columns stay NULL, matching the existing
--- actor_account_id NULL convention for SYSTEM rows (confirmed 5999/5999 rows already NULL).
 
 ALTER TABLE aftersale_audit_logs DROP COLUMN actor_account_id;
 

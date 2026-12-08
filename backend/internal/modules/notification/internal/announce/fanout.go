@@ -19,32 +19,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ChunkSize 是一個派送 job 處理的收件人數預設值；MaxChunk 是 Deps.Chunk 的上限，不得超過名單來源（buyer、seller）一頁的上限。每個收件人自己一個 transaction（鎖順序要求先鎖帳號再鎖買家或店家，一頁合成一個 transaction 會交錯），
-// 所以一個 job 的工作量由它界定。
 const (
 	ChunkSize = 200
 	MaxChunk  = 1000
 )
 
-// InboxArgs 是收件匣派送的一頁：公告、受眾、與上一頁最後一個收件人的排序鍵（0 是從頭）。受眾逐個處理，一頁不足 Chunk 個收件人就是受眾的最後一頁，換下一個受眾，都處理完就標記完成。
 type InboxArgs struct {
 	AnnouncementID uuid.UUID      `json:"announcement_id"`
 	Audience       model.Audience `json:"audience"`
 	After          int64          `json:"after"`
 }
 
-// Kind 是 River 的 job 種類。
 func (InboxArgs) Kind() string { return "notification.announcement_inbox" }
 
-// PushArgs 是推播派送的一頁，結構同 InboxArgs；它為每個沒有關掉公告推播的收件人寫一筆投遞紀錄並排渠道 job（不看有沒有 device token，之後的渠道 job 處理），
-// 與收件匣分開所以任一邊失敗都不影響另一邊。
 type PushArgs struct {
 	AnnouncementID uuid.UUID      `json:"announcement_id"`
 	Audience       model.Audience `json:"audience"`
 	After          int64          `json:"after"`
 }
 
-// Kind 是 River 的 job 種類。
 func (PushArgs) Kind() string { return "notification.announcement_push" }
 
 type inboxWorker struct {
@@ -52,12 +45,10 @@ type inboxWorker struct {
 	s *Service
 }
 
-// Work 處理收件匣的一頁；失敗由 River 重試（每個收件人的寫入以 (公告, 收件人) 唯一，重試安全）。
 func (w *inboxWorker) Work(ctx context.Context, job *river.Job[InboxArgs]) error {
 	return w.s.ProcessInbox(ctx, job.Args)
 }
 
-// ProcessInbox 處理收件匣的一頁（worker 與測試共用）。
 func (s *Service) ProcessInbox(ctx context.Context, a InboxArgs) error {
 	return s.page(ctx, pageSpec{
 		id: a.AnnouncementID, audience: a.Audience, after: a.After,
@@ -79,12 +70,10 @@ type pushWorker struct {
 	s *Service
 }
 
-// Work 處理推播的一頁；重試安全（投遞紀錄以 (意圖, 收件人, 渠道) 唯一）。
 func (w *pushWorker) Work(ctx context.Context, job *river.Job[PushArgs]) error {
 	return w.s.ProcessPush(ctx, job.Args)
 }
 
-// ProcessPush 處理推播的一頁（worker 與測試共用）。
 func (s *Service) ProcessPush(ctx context.Context, a PushArgs) error {
 	return s.page(ctx, pageSpec{
 		id: a.AnnouncementID, audience: a.Audience, after: a.After,
@@ -101,7 +90,6 @@ func (s *Service) ProcessPush(ctx context.Context, a PushArgs) error {
 	})
 }
 
-// AddWorkers 登記兩條派送 job 鏈的 worker。
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &inboxWorker{s: s})
 	river.AddWorker(workers, &pushWorker{s: s})

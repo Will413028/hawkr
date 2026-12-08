@@ -342,8 +342,6 @@ func riskOf(m Measure) riskMember {
 
 func day2026(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 
-// 每一種函式一張表：成員集合、開始、期限與店家，反例（差一點不是）不在結果裡。時長的字面值寫在 newReviewWorld，不從 SQL 或 Go 常數讀：
-// mutation——任一分支的時長（食安 4 小時、其他 72 小時、四個嚴重度、詢問逾期 24 小時、7 天）改掉，這裡就失敗。
 func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -360,8 +358,6 @@ func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T)
 	}
 }
 
-// 邊界 ±1µs：詢問逾期（due_at 當下進入）、告知被指名者（確認日期的台北 00:00 進入）、複審（review_by 前 24 小時進入）、解除請求（措施的 ends_at 當下離開）。
-// mutation：把 <= 改成 <、台北日改成 UTC 日、24 小時改成 23 小時 59 分，各自讓一個斷言失敗。
 func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -585,9 +581,6 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 	return sets, decisionStarts
 }
 
-// 成員 ⇔ Go 判定式：同一份資料集，逐種比較函式與判定式的成員集合；世界建完的那一刻（at）與一週後（詢問逾期、告知、複審都進入）各比一次。
-// 待決定的開始時間再與由開案與詢問的事實算出的值比（含管理員撤回、不含系統撤回）。
-// mutation：任一支函式的條件（例如詢問逾期的 <=、商家認證的店家狀態、解除請求的生效中）改掉，那一種的集合就不等於判定式的集合。
 func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -625,10 +618,6 @@ func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
 	}
 }
 
-// 依 ID 批次讀的計畫：`WHERE <對象鍵> = ANY(ids)` 推進到底層表（函式是單一 SELECT、被內聯），在底層表的掃描節點上就是條件（Index Cond，或資料集小、
-// planner 選了部分索引時的 Filter），而不是先算出全部再由外層過濾。函式沒有被內聯（Function Scan）或條件留在外層（Subquery Scan 的 Filter、
-// Join Filter）時，底層表的節點上看不到 `= ANY`。EXPLAIN 不跑函式；計畫形狀與 TestExposableStoresJoinProbesMeasuresByAccount 同一個理由。
-// mutation：把 review_report_triage 改成在函式內 UNION ALL 兩段、或改成 plpgsql，這裡失敗。
 func TestReviewDeadlinePushdown(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -716,7 +705,6 @@ func wantNoDeadline(t *testing.T, label string, got *Deadline) {
 	}
 }
 
-// 資源的 *_deadline 在義務還在時有值（開始與期限等於設計 §1.2 的值），義務結束後沒有；清單與單筆讀同一份。
 func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

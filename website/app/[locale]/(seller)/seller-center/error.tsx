@@ -2,12 +2,6 @@
 
 import ErrorState from "@/components/shared/ErrorState";
 
-/**
- * Seller-center error boundary. Without one, a thrown render / data error in the
- * workspace bubbles to the root boundary and drops the seller out of their
- * management context. Keep the recovery inside the workspace: retry the segment,
- * or step back to the dashboard.
- */
 export default function SellerCenterError({
 	error,
 	reset,

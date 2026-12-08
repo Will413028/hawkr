@@ -10,34 +10,26 @@ import (
 	"go.uber.org/zap"
 )
 
-// BatchItem is one requested element of a batch mutation.
 type BatchItem struct {
 	ResourceID      string
 	ExpectedVersion string
 }
 
-// BatchWriteItem is what the domain write hop receives per element: the audit row id
-// is filled in by the Gateway after RecordAuditIntentBatch, because the domain service
-// cannot know it (the audit rows live in the delegation module) and yet has to echo it back
-// so the front end can reconcile each element with its own audit entry.
 type BatchWriteItem struct {
 	ResourceID      string
 	ExpectedVersion string
 	AuditLogID      string
 }
 
-// BatchWriteResult is the domain service's per-element outcome.
 type BatchWriteResult struct {
 	ResourceID string
 	OK         bool
 	Code       int32
 	Version    string
-	// Fields is the post-write projection input for this element (empty when the
-	// element failed).
+
 	Fields map[string]any
 }
 
-// BatchResultItem is what the handler renders per element.
 type BatchResultItem struct {
 	ResourceID string
 	OK         bool
@@ -46,13 +38,6 @@ type BatchResultItem struct {
 	AuditLogID string
 }
 
-// BatchSpec describes an N-element delegated mutation.
-//
-// The shape is N independent delegated writes carried by O(1) batch RPCs — six hops
-// regardless of N. The per-element shape (1+4N, i.e. 201 hops at N=50) is functionally
-// identical and only shows up as RPC count, which is exactly why the stress test has
-// to assert the count rather than the outcome. prod, the delegation module runs a connection
-// pool of 2; 100 short transactions against it spill latency onto unrelated requests.
 type BatchSpec struct {
 	Session      *accountpb.OperationSessionSummary
 	Action       string
@@ -61,19 +46,11 @@ type BatchSpec struct {
 	WriteCap     authz.AdminCapability
 
 	OperationReason string
-	// NotifySeller is one flag for the whole batch, mirroring operationReason. It is
-	// then written into EVERY one of the N intent items: notify_seller hangs off each
-	// item, and proto3 makes "unset" indistinguishable from false, so the items that
-	// miss it build no outbox row at all while their audit rows look complete.
+
 	NotifySeller   bool
 	IdempotencyKey string
 	PayloadHash    string
 
-	// SnapshotFields is the per-element comparison scope. Semantics, rationale and the
-	// "must be filled explicitly" rule are identical to Spec.SnapshotFields.
-	//
-	// 批次的形狀讓它比單筆更需要這一欄：AfterFields 是**手寫的**衍生投影（批次狀態變更
-	// 只回新版本，沒有資源），手寫的那份必然只有一兩個鍵，而 before 來自真實讀取。
 	SnapshotFields []string
 
 	RequestID     string
@@ -82,22 +59,13 @@ type BatchSpec struct {
 
 	Items []BatchItem
 
-	// ReadBatch fetches the pre-images, keyed by resource id. Runs before the intents
-	// exist, therefore with ReadCap and an empty audit_log_id.
 	ReadBatch func(ctx context.Context, dctx *commonpb.DelegationContext) (map[string]*Resource, *Denial)
-	// WriteBatch performs the domain mutation for the elements whose intent succeeded.
+
 	WriteBatch func(ctx context.Context, dctx *commonpb.DelegationContext, items []BatchWriteItem) ([]BatchWriteResult, *Denial)
-	// AfterFields derives the post-write projection for a successful element when the
-	// domain service does not return one (batch status changes only report the new
-	// version). before is that element's pre-image projection input.
+
 	AfterFields func(before map[string]any) map[string]any
 }
 
-// OrchestrateBatch runs the six-hop batch sequence. A Denial return means the WHOLE
-// batch was refused before any element ran — that is what 9276 is for. Partial
-// failure is never a Denial: it comes back as code 0 with per-element results, because
-// the front end discards data whenever the envelope code is non-zero and the operator
-// would lose every auditLogId along with it.
 func (o *Orchestrator) OrchestrateBatch(ctx context.Context, spec BatchSpec) ([]BatchResultItem, *Denial) {
 	if o == nil || o.Audit == nil {
 		zap.L().Error("Delegation.dependency.unwired", zap.String("dep", "Audit"), zap.String("op", "OrchestrateBatch"))

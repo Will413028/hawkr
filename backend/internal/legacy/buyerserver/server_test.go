@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 )
 
-// Java shipping 只接得住業務碼（轉成「Uber 不可用」），gRPC 錯誤會讓整個報價失敗。
 func TestValidateAddressAnswersTheDisabledBusinessCode(t *testing.T) {
 	res, err := New(nil).ValidateAddress(t.Context(), connect.NewRequest(&pb.ValidateAddressRequest{Address: "臺北市信義區"}))
 	if err != nil {
@@ -56,7 +55,6 @@ func TestAddressConversionAndUnknownCode(t *testing.T) {
 	}
 }
 
-// 回應以呼叫者送來的原字串為 key：大寫的 UUID 解析後同一個 ID，key 仍是原樣；非 UUID（舊服務的整數 ID）略過，同一個 ID 的不同寫法只問一次。
 func TestParseUUIDsKeepsTheCallersRawString(t *testing.T) {
 	id := uuid.NewV7()
 	lower, upper := id.String(), strings.ToUpper(id.String())

@@ -10,18 +10,6 @@ import {
 	resolveDelegatedLookup,
 } from "../src/features/delegated-operations/governance";
 
-/**
- * 代行紀錄入口頁的「工作階段列表」（56 §11.3 P1，gateway
- * `GET /api/v1/admin/delegated-operations`）。
- *
- * 這一頁在後端交付列表端點之前只是一個查詢框，檔頭寫著「因為本期沒有工作階段列表
- * 端點」。本檔守的是那句話不會以另一種形式回來 —— 三種形式各要能單獨被打紅：
- *
- *   ① 列表**真的由資料渲染**（不是渲染得出來但永遠是空的）
- *   ② 查詢框收 `OPS-` 代號，不是只收數字 ID
- *   ③ BFF 的身分是 ADM session，不吃 operation credential
- */
-
 const SESSION_RECORD = {
 	sessionId: "7494008076136087552",
 	displayCode: "OPS-1KXP05J5SRQPS",
@@ -174,11 +162,6 @@ test("列表列與摘要是兩種形狀，不得互相冒充", () => {
 	);
 });
 
-/**
- * 這一支是「查詢框的接受條件」的唯一判定處。把 `OPS-` 那一支拿掉就會紅 —— 而這正是
- * 修前的狀態：`isDelegatedSessionId` 只收 `^\d{1,19}$`，錯誤訊息還寫著「是一組數字」，
- * 於是治理台摘要卡上那個 `OPS-…`（唯一掛著複製鍵、最常被貼出去的值）貼回查詢框必被拒。
- */
 test("② 查詢框兩種識別碼都收：數字跳詳情頁、OPS 代號套成列表篩選", () => {
 	assert.deepEqual(resolveDelegatedLookup("7494008076136087552"), {
 		kind: "session",
@@ -320,7 +303,6 @@ const { listDelegatedOperationSessions } = requireFromTest(
 	listDelegatedOperationSessions: (query: unknown) => Promise<unknown>;
 };
 
-/** `useRouter()` 沒有 provider 時會直接丟例外，元件第一行就炸。 */
 const ROUTER_STUB = {
 	push: () => {},
 	replace: () => {},
@@ -330,7 +312,6 @@ const ROUTER_STUB = {
 	prefetch: () => {},
 };
 
-/** 元件首次渲染時送出的那一組條件。與 `SessionListConsole` 的初始 state 一致。 */
 const FIRST_QUERY = {
 	page: 1,
 	pageSize: 20,
@@ -341,12 +322,6 @@ const FIRST_QUERY = {
 	dateTo: "",
 };
 
-/**
- * 把列表結果放進 cache，元件 render 時直接讀到它。
- *
- * 走的是**元件自己那條鏈**（`listDelegatedOperationSessions` → parser），只把
- * `fetch` 換掉：這樣一來 service 或 parser 壞掉時這支也會紅，而不是只守住 JSX。
- */
 async function seedSessions(
 	payload: unknown,
 	status = 200,

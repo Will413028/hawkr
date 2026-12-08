@@ -1,8 +1,3 @@
-// Package rfq 是買家詢價發布鏈的 use case（A9-3b-3c、A9-D35）：價格試算（純計算）、發布預覽（建立核准）、執行發布。
-// 發布核准是唯一一個同意物件：不可變、會到期（ApprovalTTL）、只能執行一次；它存單價範圍、補充說明、回價期限、受眾與候選集，
-// 賣家看得到的內容由核准與它對應的需求版本組出（compile.go）。寫入的 use case 在單一 transaction 內、鎖著需求列做完所有檢查與寫入；
-// hash 由不可變的列在 Go 重算（rfqhash，S5），表裡沒有 hash 欄。
-// 版本衝突的 conflictTarget：request_revision（讀到的需求版本不是現行版本）、candidate_set（候選集已不是有效的）、publication_approval（核准已不是可執行的那一份）。
 package rfq
 
 import (
@@ -25,21 +20,17 @@ import (
 )
 
 const (
-	// ApprovalTTL 是發布核准的有效時間：到 CreatedAt+ApprovalTTL 的那一刻起就過期（expires_at 之前有效，等於 expires_at 已過期）。
 	ApprovalTTL = 24 * time.Hour
-	// MaxBuyerNoteRunes 是買家補充說明的上限（字元數，proto 與 DB CHECK 同值）。
+
 	MaxBuyerNoteRunes = 500
 )
 
-// 衝突目標（ErrorInfo.metadata 的 conflictTarget）。
 const (
 	TargetRequestRevision     = "request_revision"
 	TargetCandidateSet        = "candidate_set"
 	TargetPublicationApproval = "publication_approval"
 )
 
-// Service 是詢價發布鏈的 use case；Events 是 ExecutePublication 在同 transaction 發布 RfqPublished 的事件匯流排（procurement.New 要求必給）。
-// Blocks 與 Open 是預覽與執行發布時的店家檢查（A9-D45(4)）：封鎖這位買家的店、不是營業中的店都不能發布；兩者都必給，缺一個發布一律回組裝錯誤（不當成沒有封鎖）。
 type Service struct {
 	DB     *db.DB
 	Now    func() time.Time

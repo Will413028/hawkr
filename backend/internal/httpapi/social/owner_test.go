@@ -339,7 +339,6 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 	}
 }
 
-// 沒有店的帳號呼叫店主方法回 not_found（seller.CurrentStore 的結果），模組不被呼叫。
 func TestOwnerMethodsRequireAStore(t *testing.T) {
 	f := &fakeOwner{}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{})
@@ -395,7 +394,6 @@ func TestOwnerRejectsMalformedInput(t *testing.T) {
 	}
 }
 
-// 模組的拒絕（版本衝突、缺能力）原樣傳到 client。
 func TestOwnerPropagatesModuleRefusals(t *testing.T) {
 	f := &fakeOwner{err: apperr.VersionConflict("stale")}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
@@ -409,7 +407,6 @@ func TestOwnerPropagatesModuleRefusals(t *testing.T) {
 	}
 }
 
-// 能力宣告表與 SocialAppService 的方法一一對應：缺一個或多一個都不能啟動（NewApp 檢查的就是這個）。
 func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	svc := serviceDescriptor()
 	if err := checkDeclarations(declarations, svc); err != nil {
@@ -506,7 +503,6 @@ func (r *reaching) SchedulePost(ctx context.Context, st seller.Store, in social.
 	return
 }
 
-// MyPost 通過授權時回一篇固定的貼文：UpdatePost 的 handler 先讀目前的貼文再合併，讓它走到模組的 UpdatePost 才檢查 CapMarketing。
 func (r *reaching) MyPost(ctx context.Context, st seller.Store, id uuid.UUID) (p social.Post, err error) {
 	err = r.run("MyPost", func() (e error) { p, e = r.m.MyPost(ctx, st, id); return })
 	if errors.Is(err, errPastAuthorization) {
@@ -557,9 +553,6 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 	return st
 }
 
-// 宣告表的每個店主方法所宣告的能力，與模組實際檢查的能力一致：停權的店家被 CapMarketing 的方法擋下（permission_denied＋SELLER_SUSPENDED）、
-// 通過 CapContentContract 的方法（收縮與讀取）；關閉的店家被所有店主方法擋下。判斷「預期擋或放」一律取自宣告的能力在 seller.Authorize 的結果，
-// 所以宣告與模組哪一邊改了、另一邊沒跟，這裡就會失敗。
 func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 	allow := social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return nil })
 	module := social.New(social.Deps{
@@ -659,7 +652,6 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 	}
 }
 
-// 缺 CapMarketing（停權）時建立貼文被拒，原因是 SELLER_SUSPENDED。
 func TestCreatePostWithoutMarketingCapabilityIsDenied(t *testing.T) {
 	allow := social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return nil })
 	module := social.New(social.Deps{

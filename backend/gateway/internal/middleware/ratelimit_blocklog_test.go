@@ -80,7 +80,6 @@ func blockedLines(logs *observer.ObservedLogs) []observer.LoggedEntry {
 	return logs.FilterMessage("[RateLimit] request blocked").All()
 }
 
-// The whole point of the line: a 429 must leave behind the source that caused it.
 func TestBlockLog_NamesTheBlockedSource(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	r, logs := blockLogEngine(blockLogSamplerAt(clk))
@@ -108,7 +107,6 @@ func TestBlockLog_NamesTheBlockedSource(t *testing.T) {
 	}
 }
 
-// A sustained flood from one source is one incident, not one incident per request.
 func TestBlockLog_SuppressesRepeatsWithinWindow(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	r, logs := blockLogEngine(blockLogSamplerAt(clk))
@@ -121,10 +119,6 @@ func TestBlockLog_SuppressesRepeatsWithinWindow(t *testing.T) {
 	}
 }
 
-// The regression this issue is about: with LRU eviction, 50k sources blocked
-// twice each produced ~100k lines (every repeat looked like a fresh key), so the
-// throttle failed in precisely the distributed-abuse case it exists for. Line
-// count must be bounded by the cap, not by source cardinality.
 func TestBlockLog_HighCardinalityStaysUnderHardCap(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	r, logs := blockLogEngine(blockLogSamplerAt(clk))
@@ -147,8 +141,6 @@ func TestBlockLog_HighCardinalityStaysUnderHardCap(t *testing.T) {
 	}
 }
 
-// Capping must not silently hide the scale of what was dropped, and must not
-// silence an ongoing flood forever: the next window resurfaces both.
 func TestBlockLog_ReportsDropsAndResurfacesNextWindow(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	r, logs := blockLogEngine(blockLogSamplerAt(clk))
@@ -177,9 +169,6 @@ func TestBlockLog_ReportsDropsAndResurfacesNextWindow(t *testing.T) {
 	}
 }
 
-// X-Forwarded-For is caller-controlled and, on the origin-direct path, bounded
-// only by net/http's 1MB header limit. One request must not be able to write an
-// arbitrarily long line.
 func TestBlockLog_TruncatesLongXFF(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1700000000, 0)}
 	r, logs := blockLogEngine(blockLogSamplerAt(clk))

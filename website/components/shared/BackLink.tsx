@@ -17,21 +17,6 @@ interface BackLinkProps extends AnchorProps {
 	prefetch?: LinkProps["prefetch"];
 }
 
-/**
- * Anchor that pops the browser history on plain click and only navigates to
- * `fallbackHref` when there is no in-app history to return to (direct deep-link
- * entry, opened in a new tab, etc.) or the user explicitly opens it in a new
- * tab/window via modifier keys.
- *
- * "In-app history" is decided by `lib/navigation/history-marker.ts`, not by
- * `history.length > 1` — that counted redirects and deep-link `replace()`s as
- * app pages and walked the user off the site. The marker also refuses to pop
- * back onto /login, /register and the checkout result pages, which redirect
- * arrivals straight back out.
- *
- * Stays an `<a>` so existing `body a.foo` CSS selectors keep matching and
- * right-click / ⌘-click / middle-click still get a real URL to open.
- */
 export function BackLink({
 	fallbackHref,
 	children,

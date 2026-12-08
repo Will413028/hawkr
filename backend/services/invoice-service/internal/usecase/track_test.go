@@ -225,8 +225,6 @@ func TestTrack_RunOnce_PromotesOnlyRecoveredSellers(t *testing.T) {
 	}
 }
 
-// TestTrack_RunOnce_NilPromoterIsTolerated 守的是「依賴沒接上時不要 panic」——
-// 既有測試與 DI 之外的呼叫端會傳 nil（同 advanceAdjustmentForAdmin 的慣例）。
 func TestTrack_RunOnce_NilPromoterIsTolerated(t *testing.T) {
 	now := time.Date(2026, 8, 20, 0, 0, 0, 0, time.UTC)
 	accounts := &fakeAccounts{list: []domain.ProviderAccount{{ID: 1, IssuerID: 101}}}

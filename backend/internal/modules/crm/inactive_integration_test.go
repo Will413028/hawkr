@@ -41,7 +41,6 @@ func (f *fixture) retireLocked(ctx context.Context, storeID int64) error {
 	return err
 }
 
-// 可見性在清除 job 跑之前就已經改好：已停用（買家關閉、店家退場）的買家或店家，讀取看不到、賣家寫入被拒（客戶不存在、標籤不存在），資料還在表裡（job 還沒跑）。
 func TestInactiveBuyerIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -153,8 +152,6 @@ func TestInactiveStoreIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 	})
 }
 
-// CR3：退場批次（一個 transaction 對多家店 FOR UPDATE SKIP LOCKED，被守門鎖住的店這一輪跳過、下一輪再退）同時跑這些店與多位買家的投影；
-// 不得死結，最終全部退場、狀態正確。
 func TestRetiringManyStoresWhileProjectingDoesNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -239,7 +236,6 @@ func TestRetiringManyStoresWhileProjectingDoesNotDeadlock(t *testing.T) {
 	}
 }
 
-// CR4：保底掃描分頁走完全部，超過一頁時最後面的身分也會被補排（前面的身分一直失敗不會讓它餓死）。
 func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -276,7 +272,6 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	}
 }
 
-// 守門回 NotFound 時事件一律略過（不寫、不重試）；log 層級分辨原因：已關閉、已退場是 info，從未存在是 error。
 func TestProjectionSkipLogLevel(t *testing.T) {
 	t.Parallel()
 	const missingBuyer, missingStore = int64(900), int64(901)
@@ -321,8 +316,6 @@ func TestProjectionSkipLogLevel(t *testing.T) {
 	})
 }
 
-// 分辨原因的查詢失敗時事件照樣略過（回成功、不寫、不重試），只記一筆 error。
-// 失敗的做法：把這個測試資料庫的 buyer.pub_closed_buyers() 換成會丟錯的版本（每個測試有自己的資料庫），不動產品程式。
 func TestProjectionSkipClassificationFailure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

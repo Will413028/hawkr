@@ -455,8 +455,6 @@ func (f *webFixture) getSession(t *testing.T, opts ...connect.ClientOption) (*co
 	return c.GetSession(t.Context(), connect.NewRequest(&pb.GetSessionRequest{}))
 }
 
-// 兩家各一條：start 設登入前 cookie 並轉去 provider，callback 換 session 並轉回返回網址；回應都不可快取；
-// 新的 session cookie 與 Bearer 都能 GetSession。
 func TestWebLoginSignsInWithEachProvider(t *testing.T) {
 	t.Parallel()
 	for _, p := range []identity.Provider{identity.ProviderGoogle, identity.ProviderLine} {
@@ -505,7 +503,6 @@ func headersOf(kv ...string) connect.ClientOption {
 	}))
 }
 
-// state、nonce、PKCE、iss、登入前 cookie、mix-up 的每一種不符都被拒絕，而且不留帳號、身分或 session。
 func TestWebLoginRefusesBrokenFlows(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
@@ -606,7 +603,6 @@ func TestWebLoginReturnPathsStaySameSite(t *testing.T) {
 	}
 }
 
-// 登入換發新 session，請求帶的舊 session cookie 在同一個登入刪除；舊 token 之後不能再用。
 func TestWebLoginReplacesThePreviousSession(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -649,7 +645,6 @@ func TestWebLoginRoutesAreRateLimited(t *testing.T) {
 	}
 }
 
-// 憑證只收 Authorization: Bearer 與 session cookie：query、舊的 __session cookie、其他 header 都不收。
 func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -692,7 +687,6 @@ func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 	}
 }
 
-// 轉給舊 gateway 的請求沒有 Bearer 與 session cookie，其他 cookie 還在；身分只有單體解析出的 X-Account-Id。
 func TestGatewayReceivesNoSessionCredential(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -726,12 +720,6 @@ func TestGatewayReceivesNoSessionCredential(t *testing.T) {
 	}
 }
 
-// D6：以 session cookie 認證的寫入要 same-origin（或沒有 Sec-Fetch-Site 時 Origin 是 web 的 origin），Bearer 不檢查。
-// 拒絕發生在 handler 之前（403，body 帶 cross-origin 說明）；放行的請求會進到 handler，回應不是這個 403。
-// 瀏覽器的跨站寫入不論憑證都先被既有的 http.CrossOriginProtection 擋下（App 不送 Sec-Fetch-Site），所以 Bearer＋cross-site 也是 403，
-// 由那一層而不是 D6 層擋；D6 層不檢查 Bearer 由「Bearer 不送 Sec-Fetch-Site／Origin」與「Bearer 與 cookie 同時、兩者都沒有」放行證明。
-// mutation：拿掉 server.go 的 withCookieCSRF 一行，「cookie 兩者都沒有」的案例變成放行；讓 withCookieCSRF 也檢查 Bearer，
-// 兩個 Bearer 放行的案例變成 403；把「兩者都沒有」改成放行，「cookie 兩者都沒有」的案例變成放行。
 func TestCookieAuthenticatedWritesRequireSameOrigin(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)

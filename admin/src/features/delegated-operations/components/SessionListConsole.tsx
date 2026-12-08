@@ -25,25 +25,6 @@ import {
 	resolveDelegatedLookup,
 } from "../governance";
 
-/**
- * 代行紀錄的入口：**跨工作階段的工作階段列表**（gateway 的
- * `GET /api/v1/admin/delegated-operations`，56 §11.3 P1）。
- *
- * 這裡曾經只是一個查詢框，理由寫著「本期沒有工作階段列表端點」——那句話在該端點
- * 交付之後就不再成立，而它造成的實際後果是：營運要回看代行紀錄，得先從別的地方
- * （建立當下的回應，或請後端工程師代跑 SQL）拿到工作階段 ID。§11.3 P1 的觸發條件
- * 之一正是「營運開始自己手寫 SQL 查 session_id 並且填錯」。
- *
- * ⚠️ 這一支列得出**全平台**的代行活動（回應含其他管理員的 actor 與其他店家的
- * target），而 `requireAdmin()` 之下任一 admin 都看得到。那與既有的單一工作階段查詢
- * （`/{sessionId}/summary`、`/{sessionId}/audit-logs`）是**同一個暴露面**——那兩支從
- * 來就沒有「只能看自己開的」這道限制，猜得到 ID 就讀得到。列表把它從「猜得到」變成
- * 「列得出來」，是可用性的差別，不是權限邊界的差別。要分級是另一件事，屬於後端的
- * capability 層（56 §7），不由前端隱藏入口來假裝。
- *
- * 直查與列表兩者並存、互不取代：已經知道數字 ID 時直接跳詳情頁比在列表裡翻快得多。
- */
-
 const PAGE_SIZE = 20;
 
 interface FilterDraft {
@@ -60,12 +41,6 @@ const EMPTY_FILTERS: FilterDraft = {
 	dateTo: "",
 };
 
-/**
- * 同 `SessionAuditConsole`：一律以業務碼分派，`error.message` 只當 fallback。
- *
- * BFF 的 `safeUpstreamError` 對每一個上游錯誤都送同一句「代行營運服務暫時無法使用」，
- * 只讀 message 的話「查詢條件被拒」與「上游掛了」在畫面上一字不差。
- */
 function errorMessageOf(error: unknown, fallback: string): string {
 	if (error instanceof DelegatedOperationClientError) {
 		const byCode =
@@ -116,10 +91,6 @@ export default function SessionListConsole() {
 	const hasFilters = displayCode !== "" || !isBlank(applied);
 	const canReset = hasFilters || !isBlank(draft);
 
-	/**
-	 * 查詢框收兩種識別碼（判定在 `resolveDelegatedLookup`，是純函式所以測得到）：
-	 * 數字 ID 直接跳詳情頁，`OPS-` 代號套成列表的篩選。
-	 */
 	const handleLookup = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const intent = resolveDelegatedLookup(lookup);
@@ -138,13 +109,6 @@ export default function SessionListConsole() {
 		);
 	};
 
-	/**
-	 * 篩選要按下「套用」才生效，不隨打字即時查。
-	 *
-	 * 兩個識別碼欄是自由輸入，而半截的值（打到一半的 store_id）既不合法也不是空的：
-	 * 即時查的話，那個值會被丟掉而畫面回全平台的列表，操作者卻看著一個有內容的篩選框
-	 * 以為自己已經縮到一家店了。這裡改成當場擋下並說出原因。
-	 */
 	const applyFilters = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		for (const [value, name] of [

@@ -7,12 +7,6 @@ import (
 	gobreaker "github.com/sony/gobreaker/v2"
 )
 
-// TestBreakerFor_PerIssuerIsolation 釘住 §7.3.4「per-store 斷路器」。
-//
-// 🔴 修正前只有一顆全域斷路器、而且用的是 per-store 的跳脫條件（連 5 敗）⇒
-// **一家賣家的憑證壞掉會把全服務推向 open**，其餘賣家的開票一起停在
-// RETRY_SCHEDULED。而 invoice_provider_accounts.status='DEGRADED' 的語意是
-// 「per-store 斷路器的持久化投影」，投影的來源卻不是 per-store 的。
 func TestBreakerFor_PerIssuerIsolation(t *testing.T) {
 	c := &HTTPClient{
 		perIssuer:  make(map[int64]*gobreaker.CircuitBreaker[[]byte]),
@@ -44,10 +38,6 @@ func TestBreakerFor_PerIssuerIsolation(t *testing.T) {
 	}
 }
 
-// TestGlobalBreakerExcludesPerStoreOpen 釘住「per-store 開路不計入全域」。
-//
-// 少了這道排除，一家賣家持續開路會把全域的失敗率一路推上去 ⇒ 回到修正前的行為
-// （一家壞拖垮全部），只是繞了一圈。
 func TestGlobalBreakerExcludesPerStoreOpen(t *testing.T) {
 	excluded := func(err error) bool {
 		if errors.Is(err, gobreaker.ErrOpenState) || errors.Is(err, gobreaker.ErrTooManyRequests) {

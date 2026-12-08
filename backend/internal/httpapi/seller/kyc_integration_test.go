@@ -106,8 +106,6 @@ func hasRetryInfo(t *testing.T, err error) bool {
 	return false
 }
 
-// 草稿、送出與取消：沒有申請時 GetMyKYC 是 not_found；建立（不帶 etag）與修改（帶 etag，mask 選到的欄位）；
-// 過期的 etag 是 VERSION_CONFLICT；取消之後又回到沒有申請。
 func TestKYCDraftSubmitAndCancel(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -176,7 +174,6 @@ func TestKYCDraftSubmitAndCancel(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound, "")
 }
 
-// 沒有店家的帳號、停權的店家：KYC 的方法依宣告的能力被擋下。
 func TestKYCFollowsTheDeclaredCapabilities(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -204,7 +201,6 @@ func TestKYCFollowsTheDeclaredCapabilities(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 }
 
-// 身分比對沒有通過（別的帳號有生效中處分的身分）時回固定的文案：沒有欄位、原因或帳號的細節，details 只有給使用者看的文字。
 func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -244,10 +240,6 @@ func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	}
 }
 
-// SubmitKYC 每個帳號每小時最多 5 次（在入口，不論結果）：第 6 次是 resource_exhausted 帶 RetryInfo，handler 與模組不被呼叫；
-// 別的帳號有自己的額度。
-// 同意的文件不對時，錯誤到 client 手上的樣子：版本落後是 failed_precondition 加 reason AGREEMENT_OUTDATED；種類不對是
-// invalid_argument，欄位指向 accepted_agreements。兩者都不送出，之後帶對的同意照樣能送出同一份草稿。
 func TestSubmitKYCAgreementErrorsReachTheClient(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -299,7 +291,6 @@ func TestSubmitKYCIsRateLimitedPerAccount(t *testing.T) {
 	}
 }
 
-// 統編查詢：查無是沒有 registration 的回應，不可用是 unavailable；每個帳號每分鐘最多 10 次。
 func TestLookupBusinessRegistration(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -350,8 +341,6 @@ func TestLookupBusinessRegistration(t *testing.T) {
 	}
 }
 
-// 已核准的申請不能再儲存或重送（failed_precondition）；店家的聯絡資料以 UpdateMyStore 修改（過期的 etag 是 VERSION_CONFLICT），
-// 停權時仍可以讀、不能改。
 func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -476,8 +465,6 @@ func (f *fixture) createMeasure(t *testing.T, kind seller.MeasureKind) string {
 	return res.Measure.ID.String()
 }
 
-// 所有店家都已關閉、沒有賣家角色的帳號仍然查得到自己的措施並提出申覆（申覆方法豁免賣家角色）；別的帳號讀不到它的措施，
-// 讀、申覆都是 not_found，與不存在的措施完全相同。
 func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -543,8 +530,6 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 	}
 }
 
-// 停權中的賣家（認定的停權）：經營類的寫入被擋下，措施與申覆照樣可以；GetMyStore 的 suspended 為真，停權的內容讀
-// ListMyMeasures(state=ACTIVE)。
 func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -572,9 +557,6 @@ func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	}
 }
 
-// 申覆與後台的撤銷、裁定都要帶讀到的 etag（ADR 2026-09-25-optimistic-concurrency-etag 2026-10-04 修訂）：沒帶是 invalid_argument，
-// 管理員在這之間修改了措施（UpdateMeasure）是 aborted 加 VERSION_CONFLICT；後台的指令生效後帶舊 etag 再送一次也是 aborted（不推斷
-// 重送）；賣家的 etag 只隨賣家看得到的版本改變，申覆生效後重送同一個 etag 是 failed_precondition（已申覆過）。
 func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -708,7 +690,6 @@ func badRequestFields(t *testing.T, err error) []string {
 	return out
 }
 
-// 送出時缺少的每一項都對應到 KYCApplication 的欄位（BadRequest 的違規），client 才知道缺什麼；個人與企業賣家缺的項目不同。
 func TestSubmitKYCReportsEveryMissingItemAsAFieldViolation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -788,7 +769,6 @@ func missingPaths(a *pb.KYCApplication) []string {
 	return out
 }
 
-// 公司文件是狀態：換掉清單、以 asset_id 保留現有的；回應帶每張的 asset_id 與擁有者的下載網址，不帶 staged token。
 func TestKYCDocumentsAreStateOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -827,7 +807,6 @@ func TestKYCDocumentsAreStateOverConnect(t *testing.T) {
 	}
 }
 
-// update_mask 是 "*"：個人與企業賣家都能用（不適用的欄位沒有值時不算有提供）。
 func TestSaveKYCDraftWildcardMaskOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -852,8 +831,6 @@ func TestSaveKYCDraftWildcardMaskOverConnect(t *testing.T) {
 	}
 }
 
-// 宣告的能力與模組實際檢查的能力一致：宣告允許的狀態，模組不能再以別的能力拒絕（宣告表是唯一的決定處，模組的檢查是深度
-// 防禦，不能比宣告更嚴也不能是另一個）。
 func TestDeclaredCapabilitiesMatchWhatTheModuleEnforces(t *testing.T) {
 	t.Parallel()
 	procedures := []string{
@@ -914,7 +891,6 @@ func TestDeclaredCapabilitiesMatchWhatTheModuleEnforces(t *testing.T) {
 	}
 }
 
-// 切換賣家型態：設定另一支並且 update_mask 列到它的欄位，原本那一支專屬的欄位一併清掉；統編的檢查碼與登記資料查詢同一個規則。
 func TestSaveKYCDraftSwitchesTheSellerTypeAndValidatesTheTaxID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -961,8 +937,6 @@ func pbAcceptances(in []seller.AgreementAcceptance) []*pb.AgreementAcceptance {
 	return out
 }
 
-// 賣家看到的停權（GetMyStore.suspended、能力 NOT_SUSPENDED）與後台看到的（ListStores 的 suspended 篩選與列上的 suspended）
-// 來自同一份措施：RISK 措施生效時四者同為停權，結束或撤銷後四者同時解除。
 func TestSuspendedFlagCapabilityAndAdminListChangeTogetherOnEndAndRevoke(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -11,7 +11,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// PutSellerProviderCredentials 是端點 24（憑證寫入，write-only）。
 func (s *InvoiceServer) PutSellerProviderCredentials(
 	ctx context.Context, req *pb.PutSellerProviderCredentialsRequest,
 ) (*pb.SellerProviderAccountResponse, error) {
@@ -36,11 +35,6 @@ func (s *InvoiceServer) PutSellerProviderCredentials(
 	})
 }
 
-// VerifySellerProviderAccount 是端點 25（測試連線）。
-//
-// 它是全書三支「在請求路徑上同步等 AMEGO」之一 ⇒ gateway deadline 走
-// INVOICE_GRPC_DEADLINE_CREDENTIAL_TEST_MS（15 s）。本層不自己設 deadline：
-// 設了會與 gateway 那一份漂移，而漂移的方向是「前端顯示失敗、憑證其實驗過了」。
 func (s *InvoiceServer) VerifySellerProviderAccount(
 	ctx context.Context, req *pb.VerifySellerProviderAccountRequest,
 ) (*pb.SellerProviderAccountResponse, error) {
@@ -61,7 +55,6 @@ func (s *InvoiceServer) VerifySellerProviderAccount(
 	})
 }
 
-// ActivateSellerProviderAccount 是端點 26（確認啟用切點）。
 func (s *InvoiceServer) ActivateSellerProviderAccount(
 	ctx context.Context, req *pb.ActivateSellerProviderAccountRequest,
 ) (*pb.SellerProviderAccountResponse, error) {
@@ -87,7 +80,6 @@ func (s *InvoiceServer) ActivateSellerProviderAccount(
 	})
 }
 
-// RotateSellerProviderCredentials 是端點 27（憑證輪替）。
 func (s *InvoiceServer) RotateSellerProviderCredentials(
 	ctx context.Context, req *pb.RotateSellerProviderCredentialsRequest,
 ) (*pb.SellerProviderAccountResponse, error) {
@@ -109,10 +101,6 @@ func (s *InvoiceServer) RotateSellerProviderCredentials(
 	})
 }
 
-// HealthCheckProviderAccountForAdmin 是端點 44（ADM 主動連線檢查）。
-//
-// ⚠️ 本支**沒有 expectedVersion**（proto 逐字）：ADM 按的是「再測一次」，它不覆蓋任何
-// 賣家填的東西。回應型別是 GetProviderAccountForAdminResponse（與端點 43 同一個 data）。
 func (s *InvoiceServer) HealthCheckProviderAccountForAdmin(
 	ctx context.Context, req *pb.HealthCheckProviderAccountForAdminRequest,
 ) (*pb.GetProviderAccountForAdminResponse, error) {
@@ -145,10 +133,6 @@ func (s *InvoiceServer) HealthCheckProviderAccountForAdmin(
 	}, nil
 }
 
-// ReactivateProviderAccountForAdmin 是端點 66（恢復連線 ＝ P15）。
-//
-// 🔴 恢復前**強制重驗**，不得直接回 ACTIVE：所以它與端點 44 一樣同步等 AMEGO，
-// deadline 走同一個 15 s。
 func (s *InvoiceServer) ReactivateProviderAccountForAdmin(
 	ctx context.Context, req *pb.ReactivateProviderAccountForAdminRequest,
 ) (*pb.GetProviderAccountForAdminResponse, error) {
@@ -174,7 +158,6 @@ func (s *InvoiceServer) ReactivateProviderAccountForAdmin(
 	}, nil
 }
 
-// DeactivateProviderAccountForAdmin 是端點 45（停用連線 ＝ P14）。可逆。
 func (s *InvoiceServer) DeactivateProviderAccountForAdmin(
 	ctx context.Context, req *pb.DeactivateProviderAccountForAdminRequest,
 ) (*pb.DeactivateProviderAccountForAdminResponse, error) {
@@ -206,12 +189,6 @@ func (s *InvoiceServer) DeactivateProviderAccountForAdmin(
 	}, nil
 }
 
-// RevokeProviderAccountForAdmin 是端點 67（撤銷 ＝ P16）。**不可逆**。
-//
-// 🔴 破壞性防護的逐條清單寫在 usecase.ProviderAccount.RevokeForAdmin 的註解上，
-// 而**每一條的執行點都不在本層**：本層只負責把 confirmed／reason／expectedVersion
-// 從 wire 型別轉進去。特別是「查不到就當可以撤銷」這個分支在本層與 usecase 都不存在——
-// loadAccount 查無一律回 9330 並中止。
 func (s *InvoiceServer) RevokeProviderAccountForAdmin(
 	ctx context.Context, req *pb.RevokeProviderAccountForAdminRequest,
 ) (*pb.RevokeProviderAccountForAdminResponse, error) {

@@ -41,7 +41,6 @@ const VARIANT_BORDER_WIDTH: Record<InputVariant, string> = {
 	underlined: "border-b-2",
 };
 
-// data-slot=textarea). There is NO global control font reset,
 const RESET_BASE =
 	"flex-1 bg-transparent border-none outline-none text-inherit w-full min-w-0 p-0 placeholder:text-[var(--hkui-field-copy)]";
 export const CONTROL_RESET = `${RESET_BASE} [font:inherit]`;
@@ -55,21 +54,12 @@ export interface InputWrapperOptions {
 	focused: boolean;
 	invalid: boolean;
 	disabled: boolean;
-	/** Floating-label mode. `inputWrapperData` emits `data-floating` from it and
-	 *  the class builder switches to the floating vertical layout (room at the
-	 *  top for the floated label). Optional: callers with no floating label may
-	 *  omit it. */
+
 	floating?: boolean;
 	textarea?: boolean;
 	wrapperClassName?: string;
 }
 
-/**
- * Builds the input-wrapper className: Tailwind utilities for the look.
- * Context-scoped CSS (seller-shell dark ink-glass, shipping-row layout)
- * attaches via data attributes emitted by `inputWrapperData`.
- * Every conflicting CSS property is emitted at most once (see CRITICAL note).
- */
 export function inputWrapperClasses({
 	variant,
 	size,
@@ -141,7 +131,6 @@ export function inputWrapperClasses({
 		else if (underlined) hover = "hover:border-b-default-400";
 	}
 
-	// (--hkui-input-focus-ring, mirrored by the global bare-control baseline);
 	let halo = "";
 	if (focused && invalid) halo = "shadow-[var(--page-input-focus-ring-danger)]";
 	else if (focused && variant === "flat")
@@ -183,17 +172,6 @@ export function inputWrapperClasses({
 		.join(" ");
 }
 
-/**
- * Data attributes for the input wrapper, spread onto the wrapper <div>.
- * These are the attachment point for context-scoped CSS (seller-shell
- * dark ink-glass, shipping-row layout, dropdown chevron/floating):
- *   data-slot="input-wrapper"  — always present
- *   data-variant               — "flat" | "bordered" | "faded" | "underlined"
- *   data-focus                 — present (value "") when focused, omitted otherwise
- *   data-floating              — present (value "") when floating-label is active
- * Boolean attrs use the React idiom: "" when true (selector `[data-focus]` matches),
- * undefined when false (attribute omitted).
- */
 export function inputWrapperData({
 	variant,
 	focused,
@@ -229,7 +207,7 @@ export function floatingLabelClasses({
 	variant = "flat",
 }: {
 	active: boolean;
-	/** Focus state, used only for the active tone (brand green vs muted). */
+
 	focused?: boolean;
 	textarea?: boolean;
 	size?: InputSize;

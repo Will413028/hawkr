@@ -4,12 +4,6 @@ import { isCrossOriginWrite } from "../src/lib/cross-origin";
 
 const OWN = "https://admin.example.test";
 
-/**
- * 後台的 `/api/*` 只接受同源的寫入。後端看不到瀏覽器的來源（BFF 以伺服器身分呼叫它），而同一個網站的其他子網域
- * 可能帶上同源 cookie，所以這一道由後台擋下。middleware 的整合在
- * admin-middleware.test.ts。
- */
-
 test("安全方法一律放行", () => {
 	for (const method of ["GET", "HEAD", "OPTIONS"]) {
 		const h = new Headers({ "sec-fetch-site": "cross-site" });

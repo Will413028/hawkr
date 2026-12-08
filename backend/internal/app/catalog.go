@@ -97,8 +97,6 @@ var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
 
 type catalogRestock struct{ buyer restockBuyers }
 
-// NotifyRestocked 依 SKU 通知並刪除訂閱：一批批呼叫 buyer 的 FanOut 直到該 SKU 沒有待通知的訂閱（一次性訂閱，重送是 no-op）。
-// 同商品其他 SKU 的訂閱不受影響。
 func (r catalogRestock) NotifyRestocked(ctx context.Context, sku catalog.RestockedSKU) error {
 	for {
 		notified, more, err := r.buyer.FanOut(ctx, buyer.FanOutInput{
@@ -114,7 +112,6 @@ func (r catalogRestock) NotifyRestocked(ctx context.Context, sku catalog.Restock
 	}
 }
 
-// PurgeSKUSubscriptions 刪除這些 SKU 的訂閱（商品或 SKU 刪除後）。
 func (r catalogRestock) PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error {
 	return r.buyer.PurgeRestockSKUs(ctx, skuIDs)
 }

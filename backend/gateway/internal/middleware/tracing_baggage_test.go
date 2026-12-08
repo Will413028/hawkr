@@ -45,9 +45,6 @@ func setupTracingTest(t *testing.T) *tracetest.InMemoryExporter {
 
 const testTraceParent = "00-0102030405060708090a0b0c0d0e0f10-0102030405060708-01"
 
-// #2451 trust boundary：browser 自帶的 W3C `baggage` header 不得進入 request
-// context（否則 outbound otelgrpc Inject 會原樣轉發進內部 gRPC metadata）；
-// 同時 remote parent 的 SpanContext 必須保留，trace 續鏈不能被誤傷。
 func TestTracingMiddleware_DropsBrowserBaggage_KeepsRemoteParent(t *testing.T) {
 	setupTracingTest(t)
 	gin.SetMode(gin.TestMode)
@@ -74,10 +71,6 @@ func TestTracingMiddleware_DropsBrowserBaggage_KeepsRemoteParent(t *testing.T) {
 	}
 }
 
-// ctx 層 scrub 只擋 otelgrpc Inject 這條 gRPC 面；CreateProxy 系列 HTTP
-// reverse proxy（media/seller/invoice）是把 c.Request 的 header 原樣
-// 轉發到內部 upstream 的，所以 header 本身也要在同一個 trust boundary 清掉
-// ——兩層互補，缺一面就有一條透傳路徑。
 func TestTracingMiddleware_StripsBaggageHeaderForDownstreamProxies(t *testing.T) {
 	setupTracingTest(t)
 	gin.SetMode(gin.TestMode)
@@ -99,10 +92,6 @@ func TestTracingMiddleware_StripsBaggageHeaderForDownstreamProxies(t *testing.T)
 	}
 }
 
-// 清除 context 裡的 baggage 才算修好——刪 incoming header 擋不住已 extract 的
-// 值。這裡驗實際 wire：完整 DefaultDialOpts（含 OTel client stats handler）
-// 打進 bufconn server，斷言 incoming metadata 零 baggage、traceparent 續同一
-// 條 trace。
 func TestTracingMiddleware_OutboundGRPCWire_NoBaggage(t *testing.T) {
 	setupTracingTest(t)
 

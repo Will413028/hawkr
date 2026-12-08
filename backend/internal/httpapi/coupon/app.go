@@ -1,5 +1,3 @@
-// Package coupon 是 coupon 模組的 Connect handler：買家的券與可領的活動、店家發的活動（hawkr.coupon.v1alpha1.CouponAppService）。
-// 這裡只做欄位的轉換、身分的推導與顯示資料的組裝（店家卡片來自 seller、買家暱稱來自 buyer）；規則在 internal/modules/coupon。
 package coupon
 
 import (
@@ -23,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Module 是 coupon 模組（*coupon.Module）。
 type Module interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 	ListClaimable(ctx context.Context, in coupon.ClaimableInput) (coupon.CampaignPage, error)
@@ -35,24 +32,20 @@ type Module interface {
 	EndCampaign(ctx context.Context, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 }
 
-// Buyers 是買家身分與顯示資料的來源（*buyer.Module）。
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
-// Customers 是店家的客戶（*crm.Module）：指定發放的名單只收這家店的客戶。
 type Customers interface {
 	CustomersAmong(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error)
 }
 
-// Stores 是店家的來源（*seller.Module）：賣家方法的店家與能力、券上顯示的店家卡片。
 type Stores interface {
 	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
-// App 實作 CouponAppService。
 type App struct {
 	module    Module
 	buyers    Buyers
@@ -66,7 +59,6 @@ type App struct {
 
 var _ couponv1alpha1connect.CouponAppServiceHandler = (*App)(nil)
 
-// NewApp 建立券的 handler。能力宣告表（declarations）與 CouponAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(m Module, buyers Buyers, customers Customers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, m, buyers, customers, stores, images, log)
 }

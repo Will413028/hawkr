@@ -122,11 +122,6 @@ function element(
 	);
 }
 
-/**
- * 走到「重新確認」畫面並取得一份可執行的核准。回傳 rerender，讓測試能在**同一棵
- * React tree 上**換掉候選名單——那正是使用者返回候選頁改選時發生的事。用新的
- * render() 重來會把 state 一起清掉，就測不到「舊核准還活著」這個缺陷。
- */
 async function renderApproved(
 	candidates: ProcurementCandidate[],
 	handlers: {
@@ -141,7 +136,6 @@ async function renderApproved(
 	return (next: ProcurementCandidate[]) => rerender(element(next, handlers));
 }
 
-/** 從第一步點到「已取得一份可執行的核准」。兩種 harness 共用同一段操作。 */
 async function driveToApproval() {
 	fireEvent.click(screen.getByRole("button", { name: "查看預計名單" }));
 	fireEvent.click(screen.getByRole("button", { name: "取得價格範圍" }));
@@ -173,12 +167,6 @@ async function driveToApproval() {
 	});
 }
 
-/**
- * 同 renderApproved，但 React root 由測試自己持有。理由只有一個：要用 flushSync
- * 把新 props **只 commit 到畫面**、把作廢核准的 passive effect 留在 scheduler 裡。
- * RTL 的 render／rerender／fireEvent 全都包在 act 中，act 離場就把 effect 沖掉，
- * 用它們永遠複製不出「使用者改完名單立刻按下送出」的那個視窗。
- */
 async function renderApprovedWithOwnRoot(
 	candidates: ProcurementCandidate[],
 	handlers: {
@@ -196,7 +184,6 @@ async function renderApprovedWithOwnRoot(
 	await driveToApproval();
 
 	return {
-		/** 只 commit，不 flush passive effect——這就是那個視窗。 */
 		commitWithoutEffects(next: ProcurementCandidate[]) {
 			flushSync(() => root.render(element(next, handlers)));
 		},

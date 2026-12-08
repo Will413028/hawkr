@@ -1,6 +1,4 @@
--- Create index "reports_reporter_time" to table: "reports"
 CREATE INDEX "reports_reporter_time" ON "moderation"."reports" ("reporter_buyer_id", "created_at" DESC, "id" DESC);
--- Create "report_requests" table
 CREATE TABLE "moderation"."report_requests" (
   "reporter_buyer_id" bigint NOT NULL,
   "request_id" uuid NOT NULL,
@@ -11,5 +9,4 @@ CREATE TABLE "moderation"."report_requests" (
   CONSTRAINT "report_requests_hash_check" CHECK (octet_length(request_hash) = 32),
   CONSTRAINT "report_requests_reporter_check" CHECK (reporter_buyer_id > 0)
 );
--- Create index "report_requests_report" to table: "report_requests"
 CREATE INDEX "report_requests_report" ON "moderation"."report_requests" ("report_id");

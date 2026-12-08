@@ -7,7 +7,6 @@ import {
 } from "../src/features/delegated-operations/model";
 import { adminSession } from "../src/lib/session";
 
-/** Access JWT（測試以 mock 取代來源）；null 是沒有憑證。 */
 let adminToken: string | null = "qa-admin-session-token";
 beforeEach(() => {
 	adminToken = "qa-admin-session-token";
@@ -16,15 +15,6 @@ beforeEach(() => {
 afterEach(() => {
 	mock.restoreAll();
 });
-
-/**
- * preflight 被拒時，「為什麼」必須一路走到畫面上。
- *
- * 修前：BFF 把 `deniedCode`／`deniedLabel` 整個丟掉，一律回同一句「此店家目前不可
- * 建立代行工作階段」。而 9269（別的管理員正在代行）、9264/9265（尚未開通）、
- * 9272（店家已停權）三者管理員的下一步完全不同 —— 等後者結束、去開通、或根本不該
- * 代行。後端已經逐碼下發中文，前端沒接。
- */
 
 const storeId = "2685914682";
 const target = { storeId, sellerAccountId: storeId, storeName: "陳記" };

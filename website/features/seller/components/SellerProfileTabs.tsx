@@ -21,20 +21,12 @@ function tabFromPathname(pathname: string | null): TabKey {
 	return "products";
 }
 
-/**
- * Storefront tab bar. Client-side so the active highlight (a) derives from
- * the URL while the header itself lives in the persistent (storefront)
- * layout, and (b) moves the instant a tab is clicked — optimistic, not
- * waiting for the route commit — so slow content never makes the tab bar
- * feel stuck.
- */
 export default function SellerProfileTabs({
 	sellerId,
 	basePath,
 }: {
 	sellerId: string;
-	/** Override only for the seller-center buyer-view preview. Public storefronts
-	 * keep their canonical `/sellers/:id` routes. */
+
 	basePath?: string;
 }) {
 	const pathname = usePathname() ?? "";

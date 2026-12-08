@@ -1,20 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Dark-mode token-ladder guard for visitor-facing surfaces (home / about /
- * seller landing). Enforces the rules in
- * docs/three-page-split-plan.md §"禁止清單":
- *
- *   1. No arbitrary `var(--hkui-…)` / `var(--theme-…)` in className —
- *      those bypass `@theme inline` and won't dark-cascade.
- *   2. No `dark:(bg|text)-(white|black|zinc|slate|gray|neutral)-…` —
- *      that re-states a value the token cascade already provides, and
- *      drifts when the cascade is tuned.
- *
- * Exit code 1 on any violation so this can be wired into pre-commit
- * (Husky etc.) without rewriting it later.
- */
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 

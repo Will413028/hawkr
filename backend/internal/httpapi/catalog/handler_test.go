@@ -273,7 +273,6 @@ func sampleInput() *pb.ProductInput {
 	return &pb.ProductInput{Title: "山藥", CategoryId: uuid.UUID{2}.String(), Skus: []*pb.SkuInput{{Price: 100}}}
 }
 
-// 每個賣家方法都以 seller.ActingStore 推導的店家呼叫模組：模組收到的店家是 callerStore（不是帳號 ID，也不是請求裡的任何值）；上傳者是帳號。
 func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -348,7 +347,6 @@ func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 	}
 }
 
-// 店家推導失敗（停權、沒有店）就不碰模組；管理員身分不能呼叫賣家方法。
 func TestSellerMethodsStopBeforeTheModuleWhenTheStoreCannotBeResolved(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -364,7 +362,6 @@ func TestSellerMethodsStopBeforeTheModuleWhenTheStoreCannotBeResolved(t *testing
 	}
 }
 
-// 宣告表與 service 的方法一一對應：缺一列、多一列都不能啟動；宣告的能力就是向 seller 要的能力。
 func TestDeclarationsMatchTheService(t *testing.T) {
 	t.Parallel()
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
@@ -402,7 +399,6 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 	}
 }
 
-// 公開讀取以請求的 clock 呼叫模組（不是 client 的值，也不是 handler 自己讀的系統時間）。
 func TestPublicReadsPassTheRequestClock(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -436,7 +432,6 @@ func TestPublicReadsPassTheRequestClock(t *testing.T) {
 	}
 }
 
-// 公開的列表與搜尋：不接受的輸入在入口就擋下，不碰模組；搜尋預設相關度，列表不接受相關度。
 func TestPublicListAndSearchInputRules(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -508,7 +503,6 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 	}
 }
 
-// page token 綁定篩選：用某組篩選取得的 token 換了篩選就不能用。
 func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -543,7 +537,6 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	}
 }
 
-// 分類樹依請求語系取名稱，沒有英文名稱時用 zh-TW；頂層在前、底下掛葉節點。
 func TestCategoryTreeNamesFollowTheLocale(t *testing.T) {
 	t.Parallel()
 	top, leaf, bare := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}
@@ -562,7 +555,6 @@ func TestCategoryTreeNamesFollowTheLocale(t *testing.T) {
 	}
 }
 
-// 模組的錯誤對到契約的分類與原因；欄位對到請求路徑；不是這家店的商品與不存在一樣是 not_found。
 func TestModuleErrorsMapToTheContract(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -604,7 +596,6 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 	}
 }
 
-// 欄位對應表裡的每個路徑都存在於請求訊息：proto 改名時對應表要跟著改。
 func TestFieldPathsExistInTheRequests(t *testing.T) {
 	t.Parallel()
 	checks := []struct {
@@ -644,7 +635,6 @@ func TestFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 管理員才能呼叫後台方法；顧客帳號身分被擋。
 func TestAdminMethodsRequireAnAdmin(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -752,7 +742,6 @@ func TestAdminGetEvidenceSnapshotRejectsMalformedDescriptionBlock(t *testing.T) 
 	}
 }
 
-// 寫入請求的必填欄位與格式在入口檢查，不碰模組：request_id 要 UUIDv4、etag 必填、狀態不得是 UNSPECIFIED。
 func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -815,7 +804,6 @@ func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 	}
 }
 
-// etag、request_id 與預期庫存原樣傳給模組（版本是 etag 還原的數字，冪等鍵是 request_id 的字串）。
 func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -846,7 +834,6 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 	}
 }
 
-// 庫存調整已生效之後的讀回只依模組回報的 SKU 狀態：SKU 或商品已被並行刪除（不可購買）也回成功與已生效的庫存，不回 not_found。
 func TestStockWritesRespondWithTheAppliedStateEvenWhenTheSkuIsGone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -863,7 +850,6 @@ func TestStockWritesRespondWithTheAppliedStateEvenWhenTheSkuIsGone(t *testing.T)
 	}
 }
 
-// 名稱建議與搜尋一樣先去頭尾空白再比長度、再交給模組：頭尾空白不佔長度上限，模組收到的是去空白後的關鍵字。
 func TestSuggestProductNamesNormalizesTheQueryBeforeCheckingAndPassingIt(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -883,7 +869,6 @@ func TestSuggestProductNamesNormalizesTheQueryBeforeCheckingAndPassingIt(t *test
 	}
 }
 
-// 後台列表的關鍵字上限取自後台請求自己的欄位宣告，同樣先去頭尾空白。
 func TestAdminListProductsChecksTheQueryAgainstItsOwnLimit(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

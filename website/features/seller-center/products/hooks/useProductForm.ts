@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * State machine for the product form. Owns the draft, all field-level
- * mutations, and the submit pipeline; the page component supplies only
- * JSX. Imperative "click this button" handlers (sku CRUD / AI patch /
- * submit) are returned as stable callbacks so sections can be
- * memoised cheaply later.
- *
- * @example
- *   const form = useProductForm({ mode, productId });
- *   <input value={form.draft.name} onChange={(e) => form.update({ name: e.target.value })} />
- */
-
 import * as React from "react";
 import { useInvalidateSellerProducts } from "@/lib/hooks/useSellerProducts";
 import {
@@ -41,47 +29,28 @@ import {
 export interface UseProductFormArgs {
 	mode: "create" | "edit";
 	productId?: number | string;
-	/**
-	 * 抽屜模式的統一資料變更通知（{@link DrawerMutation.notify}）：每個成功的
-	 * mutation（submit / publish / unshelf）後呼叫，讓父頁即時重新同步清單列 +
-	 * 統計卡。**只表「資料變了」，不含關閉抽屜語意** —— 開關由抽屜自己負責，所以
-	 * unshelf 這種「就地下架、抽屜不關」的路徑也會正確通知父頁（修 #1247）。
-	 *
-	 * 不提供 = 全頁模式：submit 成功導向商品列表、unshelf 走整頁 reload。
-	 */
+
 	onMutated?: () => void;
 }
 
 export interface UseProductFormResult {
-	/**
-	 * 建立模式先收集認證草稿，取得商品 id 後再送出；編輯模式沿用逐筆申請。
-	 */
 	mode: "create" | "edit";
 	draft: SellerProductDetail;
 	loading: boolean;
-	/**
-	 * Whether the draft is backed by real data. Edit mode is `ready` only after
-	 * the product loaded; a failed read or a missing product leaves it
-	 * `failed` / `notFound` and `submit` refuses, so an empty draft can never be
-	 * sent as an update.
-	 */
+
 	loadStatus: ProductLoadStatus;
 	submitting: boolean;
-	/**
-	 * Everything currently blocking a save — empty when there is nothing wrong.
-	 * A list, not a string, because `validateDraft` reports every missing field
-	 * at once (#435); a request failure lands here as a single entry.
-	 */
+
 	errors: string[];
 	update(patch: Partial<SellerProductDetail>): void;
 	updateSku(index: number, patch: Partial<ProductSku>): void;
 	addSku(): void;
 	removeSku(index: number): void;
 	handleImagesChange(next: ImageGalleryUpdate): void;
-	/** @returns 成功為 `true`；抽屜可據此決定是否關閉。 */
+
 	submit(action: ShelfSubmitAction): Promise<boolean>;
 	unshelf(): Promise<void>;
-	/** Re-fetch the edit draft from the API (no-op in create mode). */
+
 	reload(): Promise<void>;
 	clearError(): void;
 }

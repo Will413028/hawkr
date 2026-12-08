@@ -6,13 +6,6 @@ import DelegatedAreaUnauthorized from "../components/DelegatedAreaUnauthorized";
 import DelegatedOrderDetailPanel from "./DelegatedOrderDetailPanel";
 import { useDelegatedOrdersReadable } from "./useDelegatedOrders";
 
-/**
- * 訂單詳情獨立頁的外殼。內容與抽屜共用 `DelegatedOrderDetailPanel`。
- *
- * capability 不足時**一個請求都不發**，直接顯示與 `[...area]` 空狀態同一句文案 ——
- * 打一支必然 403 的端點來探測，會在稽核表製造一批 FAILED 的讀取列，把「有人試圖跨店
- * 讀取」這個安全訊號淹掉。
- */
 export default function DelegatedOrderDetailRoute({
 	storeId,
 	orderNo,

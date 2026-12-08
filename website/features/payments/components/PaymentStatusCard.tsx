@@ -14,11 +14,10 @@ export type PaymentStatusKind =
 interface PaymentStatusCardProps {
 	kind: PaymentStatusKind;
 	orderNo: string;
-	/** `error` 的文字（伺服器或 `errorText` 給的）；其他狀態用目錄文字。 */
+
 	message?: string;
 }
 
-/** 付款步驟與回跳頁共用的狀態卡：確認中、成功導向中、人工處理、逾時、錯誤。 */
 export default function PaymentStatusCard({
 	kind,
 	orderNo,

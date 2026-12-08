@@ -4,17 +4,6 @@ import type * as React from "react";
 import { usePathname } from "@/lib/intl/navigation";
 import AccountSidebar from "./AccountSidebar";
 
-/**
- * Layout switcher for `/account/*`.
- *
- * Default: 2-col shell with the persistent left sidebar mirroring the
- * navbar's BuyerMenu (see `AccountSidebar.tsx`).
- *
- * Exception: `/account/messages*` — the chat page owns its own
- * conversation-list rail on the left, so the outer account sidebar is
- * suppressed to avoid stacking two sidebars side-by-side. Same
- * treatment as Telegram/LINE: a chat thread fills the page.
- */
 const SIDEBAR_HIDDEN_PREFIXES = ["/account/messages"];
 
 function shouldHideSidebar(pathname: string): boolean {

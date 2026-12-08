@@ -36,7 +36,6 @@ func missing(schema string, covered map[string]string) []string {
 	return out
 }
 
-// 含 buyer_id 的表都要有清除步驟或明列豁免；新增一張含 buyer_id 的表而沒登記，BuyerDeleted 就會漏掉它。
 func TestRetentionCoversEveryBuyerIdTable(t *testing.T) {
 	b, err := os.ReadFile("../../db/schema.sql")
 	if err != nil {
@@ -50,7 +49,6 @@ func TestRetentionCoversEveryBuyerIdTable(t *testing.T) {
 	}
 }
 
-// 守門本身要抓得到新增的、沒登記的表。
 func TestRetentionGuardCatchesAnUnregisteredBuyerIdTable(t *testing.T) {
 	schema := "CREATE TABLE procurement.conversations (\n    id UUID,\n    buyer_id BIGINT NOT NULL\n);\n" +
 		"CREATE TABLE procurement.brand_new (\n    id UUID,\n    buyer_id BIGINT -- 註解\n);\n" +
@@ -69,7 +67,6 @@ func TestExemptionsStateAReason(t *testing.T) {
 	}
 }
 
-// run 要在其他刪除與匿名步驟之前（A9-D20 R4）：agent_runs.buyer_id 是 NOT NULL，不能被匿名成 NULL，只能整列刪。
 func TestRunsAreDeletedBeforeEveryOtherStep(t *testing.T) {
 	if len(steps) == 0 || len(steps[0].tables) != 1 || steps[0].tables[0] != "agent_runs" {
 		t.Fatalf("第一個步驟要是 agent_runs，實際是 %q", steps[0].name)

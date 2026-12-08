@@ -121,7 +121,6 @@ func TestNonPublicReviewReadsAreListed(t *testing.T) {
 	}
 }
 
-// review.hides 的類別 CHECK 與 platform/policy.CommunityAssessable 同一個集合（評價是買家寫的內容，與 social.hides 同一個子集）。
 func TestHideCategoriesMatchPolicy(t *testing.T) {
 	raw, err := os.ReadFile("db/schema.sql")
 	if err != nil {

@@ -1,4 +1,3 @@
-// Package rows 把 store 的列轉成對外型別，隱藏與抹除的訊息在這裡換成墓碑（不帶內容）。
 package rows
 
 import (
@@ -9,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
 )
 
-// MessageRow 與 store.ListMessagesBeforeRow、store.ListMessagesAfterRow、store.MessageByRequestRow 同欄位同順序，可以直接轉型。
 type MessageRow struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID
@@ -24,7 +22,6 @@ type MessageRow struct {
 	Hidden         bool
 }
 
-// Message 轉成對外的訊息：隱藏或抹除的不帶內容。
 func Message(r MessageRow) model.Message {
 	m := model.Message{
 		ID: r.ID, ConversationID: r.ConversationID, Seq: r.Seq,
@@ -41,7 +38,6 @@ func Message(r MessageRow) model.Message {
 	return m
 }
 
-// Before 轉 ListMessagesBefore 的一批，保留順序。
 func Before(in []store.ListMessagesBeforeRow) []model.Message {
 	out := make([]model.Message, len(in))
 	for i, r := range in {
@@ -50,7 +46,6 @@ func Before(in []store.ListMessagesBeforeRow) []model.Message {
 	return out
 }
 
-// After 轉 ListMessagesAfter 的一批，保留順序。
 func After(in []store.ListMessagesAfterRow) []model.Message {
 	out := make([]model.Message, len(in))
 	for i, r := range in {
@@ -59,7 +54,6 @@ func After(in []store.ListMessagesAfterRow) []model.Message {
 	return out
 }
 
-// PreviewOf 由最後一則訊息推導預覽：文字只給前 MaxPreviewRunes 個字，圖片沒有文字，隱藏或抹除的不給任何內容。
 func PreviewOf(senderKind, messageType string, content *string, erasedAt *time.Time, hidden bool) model.Preview {
 	p := model.Preview{Type: model.MessageType(messageType), SenderKind: model.PartyKind(senderKind), Hidden: hidden, Erased: erasedAt != nil}
 	if hidden || p.Erased || content == nil || p.Type != model.TypeText {
@@ -81,7 +75,6 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// Hide 轉成對外的隱藏紀錄。
 func Hide(r store.ImHide, created bool) model.Hide {
 	h := model.Hide{ID: r.ID, MessageID: r.MessageID, Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, HiddenAt: r.HiddenAt, RestoredAt: r.RestoredAt, Created: created}
 	if r.SourceRef != nil {

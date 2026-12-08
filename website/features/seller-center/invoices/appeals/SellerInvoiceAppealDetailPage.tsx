@@ -1,38 +1,5 @@
 "use client";
 
-/**
- * S10｜買家申訴詳情（58A §S10）。端點 35 是本頁唯一的資料源。
- *
- * 權限：`CapOrderFulfill`，在停權白名單內（S09 的前綴 `/seller-center/invoices/appeals`
- * 已涵蓋本頁）。理由同 S09 的死結——對應的 hook 在 `useSellerInvoiceRemedy.ts`，
- * **不含 `!isSuspended`**。
- *
- * ── ⑥「回覆申訴」已於 2026-09-01 接上 ───────────────────────────────
- * 端點 36 `RespondSellerInvoiceComplaint` 的 RPC 在 `internal/grpc/seller_write.go`，
- * 解除條件（本註解原本寫的那條 grep）已滿足。
- *
- * ⚠️ 原註解說它「尚未實作」是**用錯名字查出來的結論**：查的是
- * `RespondSellerInvoiceComplaint`，這次是對的；但同一輪我用自己編的
- * `AuthorizeSellerReceipt` 查 S05，把一個做好的端點誤判成缺。
- * ⇒ 判準改成從 gateway handler 的呼叫點反推 RPC 名，不憑記憶猜。
- *
- * 已帶的東西（58A §S10 定版）：三選一 radio（`RESENT`／`REISSUED`／
- * `NEED_PLATFORM_HELP`，選最後一項時說明欄由前端加嚴為必填）、`expectedVersion`
- * **取自 `complaint.version`**（不得用 `responses.length` 頂替——平台側也會追加
- * 事件，兩個數字會分岔）。
- *
- * ⚠️ 回覆是**追加**語意：同一件案可回覆多次，所以送出成功後只收 dialog，
- * 整個區塊不收起來；按鈕文案在已有回覆時改成「補充說明」。
- *
- * ── ④「目前發票狀態卡」做不出來 ────────────────────────────────────────
- * 58A §S10 ④ 假定端點 35 內嵌了該訂單的發票文件摘要（§B-2.4 A4 把它列為「開工時
- * 要實打確認」的四項之一）。實查 gateway `InvoiceComplaintInfo` 的 17 欄與
- * invoice-service 的 `toComplaintInfo`：**沒有任何文件欄位**。依 A4 的指示「以回應
- * 的實際形狀為準」⇒ ④ 不渲染，改在 ③ 給一條「查看這張訂單的發票狀態」的連結
- * （導向 S07，那裡才有文件資料）。已回報衝突，未自行改規格。
- * 「重新寄送通知」（端點 32）連帶不做——它本來就掛在 ④ 內，而且該 RPC 同樣未實作。
- */
-
 import * as React from "react";
 import { BackLink } from "@/components/shared/BackLink";
 import Link from "@/components/shared/Link";
@@ -63,7 +30,6 @@ function dash(value: string): string {
 	return value || "—";
 }
 
-/** `actor` 是英文碼（`SELLER`／`ADMIN`／`BUYER`），CodeMeta 沒有這一組的碼表。 */
 const ACTOR_LABEL: Record<string, string> = {
 	SELLER: "你",
 	ADMIN: "平台",

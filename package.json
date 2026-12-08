@@ -4,6 +4,10 @@
 	"type": "module",
 	"packageManager": "pnpm@12.15.0",
 	"scripts": {
-		"check:deps": "node scripts/check-audit-ignores.ts && pnpm audit --prod && node scripts/check-dependency-overrides.ts && node --test scripts/check-dependency-overrides.test.ts"
+		"check:deps": "node scripts/check-audit-ignores.ts && pnpm audit --prod && node scripts/check-dependency-overrides.ts && node --test scripts/check-dependency-overrides.test.ts",
+		"check:comments": "node scripts/check-no-comments.ts && node --test scripts/check-no-comments.test.ts"
+	},
+	"devDependencies": {
+		"oxc-parser": "0.156.0"
 	}
 }

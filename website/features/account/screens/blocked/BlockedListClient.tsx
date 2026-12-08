@@ -197,7 +197,6 @@ function Section<T>({
 	);
 }
 
-/** 封鎖名單頁（`/account/blocked`）：買家封鎖的店家與買家兩段，各自分頁，可解除封鎖。與 buyer-app 的封鎖名單對等。 */
 export default function BlockedListClient() {
 	const t = useTranslations("account.blocked");
 	const defaults = useDefaultErrorText();

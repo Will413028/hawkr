@@ -72,7 +72,6 @@ func mustPublic(t testing.TB, m PublicModule, stats *StatsSource, images rpc.Ima
 	return h
 }
 
-// StatsSource 只能由 NewStatsSource 取得（指標，nil 不可用）：建構子收到 nil 回錯誤，不是等到 RateCards 對 nil 介面 panic。
 func TestConstructorsRejectANilStatsSource(t *testing.T) {
 	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), nil); err == nil {
 		t.Error("NewApp 收下了 nil 的 StatsSource")

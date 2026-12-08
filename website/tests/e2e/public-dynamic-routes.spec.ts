@@ -54,20 +54,6 @@ function asNumericId(value: unknown): string {
 	return "";
 }
 
-/**
- * Resolve real product/seller ids from the live public catalog, or `null` when
- * that catalog is legitimately empty (a pre-launch prod backend serves 0
- * products — see the order-callback note below). Three outcomes:
- *   (a) 200 + empty records → return null → the fixture-backed tests skip.
- *   (b) 200 + a record that omits numeric ids → contract breakage → throw.
- *   (c) 5xx / network fault → transient → retry, then throw.
- *
- * The seller id is then canonicalized to its `store_code`
- * (`canonicalSellerSegment`): the feed only exposes `store_id`, and
- * `/sellers/{store_id}` is a `308` to the storefront rather than the storefront
- * itself, so entering by it would land these document-health assertions on a
- * different URL than the one they asked for.
- */
 async function discoverFixtureIds(
 	request: APIRequestContext,
 ): Promise<PublicDynamicFixtureIds | null> {

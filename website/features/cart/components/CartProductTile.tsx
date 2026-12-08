@@ -61,15 +61,6 @@ function ntFormat(n: number) {
 	return `NT$ ${Math.max(0, Math.round(n)).toLocaleString()}`;
 }
 
-/**
- * Cart item row matching the app's CartProductTile layout: checkbox |
- * 4:3 thumbnail | name/spec / temp tags / unit price + listPrice strike +
- * stock / quantity stepper. iOS-style swipe-to-delete is left to the
- * outer list — web uses explicit 移除 / 稍後買 buttons.
- *
- * Stock count goes red when ≤ 5; max-quantity input is capped to
- * `item.stockQty` when present so the buyer can't push past stock.
- */
 export function CartProductTile({
 	item,
 	isChecked,

@@ -20,8 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// PreviewPublicationInput 是 PreviewRfqPublication 的輸入：買家預期的單價區間與補充說明、受眾與回價期限。SelectedCandidateIDs 的順序有意義；
-// ResponseDeadline 是回價期限（當日），nil 表示不設期限。
 type PreviewPublicationInput struct {
 	BuyerID                                        int64
 	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
@@ -32,13 +30,6 @@ type PreviewPublicationInput struct {
 	ResponseDeadline                               *time.Time
 }
 
-// PreviewPublication 依需求現行版本與買家給的單價區間、補充說明編出賣家看得到的內容，建立不可變的發布核准（ApprovalTTL 有效），不發布、不通知。
-// 輸入檢查先於任何讀取：單價區間不合法（欄位 LowerBoundAmount、UpperBoundAmount）、補充說明去頭尾空白後超過 MaxBuyerNoteRunes（欄位 BuyerNote）、
-// 欄位不合（沒帶候選集或沒選候選、候選重複）、回價期限不是合法日期，都回 INVALID_ARGUMENT 並指出欄位。
-// 重送同一個 ClientRequestID 回第一次的核准（先於其餘需要讀取的檢查），內容（需求、讀到的版本、區間、補充說明、期限、候選集、受眾）不同回 INVALID_ARGUMENT（欄位 client_request_id）。
-// 其後：回價期限早於今天（台北時區）回 INVALID_ARGUMENT（欄位 ResponseDeadline）；需求、候選集不屬於買家回 NOT_FOUND；讀到的版本不是現行版本回 ABORTED／VERSION_CONFLICT（request_revision）；
-// 需求狀態不是 REQUIREMENT_READY 或 MATCHING、或沒有單位回 FAILED_PRECONDITION／REQUIREMENT_NOT_READY；候選集不是有效的候選集（A9-D29(4)），或選到封鎖這位買家、不是營業中的店（A9-D45(4)，訊息相同、不透露是哪一家）回 ABORTED／VERSION_CONFLICT（candidate_set）；
-// 查封鎖與營業中失敗回一般錯誤（fail-closed）；候選不在候選集裡回 INVALID_ARGUMENT。
 func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationInput) (model.PublicationPreview, error) {
 	note, err := checkInput(in)
 	if err != nil {
@@ -128,7 +119,6 @@ func checkInput(in PreviewPublicationInput) (string, error) {
 	return note, checkAudienceShape(in)
 }
 
-// DeadlinePassed 回傳回價期限（當日）是否早於 now 在營業時區（台北）的今天；期限就是今天不算過。
 func DeadlinePassed(deadline, now time.Time) bool { return dateOnly(deadline).Before(twtime.Day(now)) }
 
 func checkAudienceShape(in PreviewPublicationInput) error {

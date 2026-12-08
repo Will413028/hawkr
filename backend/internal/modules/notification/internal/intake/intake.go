@@ -1,5 +1,3 @@
-// Package intake 是通知意圖管線：來源 transaction 內的同步訂閱者只排意圖（Accept），worker（Process）在 transaction 外解析收件人、
-// 套偏好、略過自己，再於一個 transaction 內寫收件匣與投遞紀錄（D10）。
 package intake
 
 import (
@@ -23,77 +21,60 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// Accounts 是 worker 對 identity 的需求：以共享鎖鎖住存活的帳號列（commit 前不會被刪），並回報帳號是否已刪除。identity.Module 實作它。
 type Accounts interface {
 	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
 }
 
-// Buyers 是 worker 對 buyer 的需求：以共享鎖鎖住帳號唯一的買家列（commit 前不會被關閉），並回報買家是否已關閉。buyer.Module 實作它。
 type Buyers interface {
 	ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error)
 }
 
-// Stores 是 worker 對 seller 的需求：以 FOR KEY SHARE 鎖住店家列（commit 前不會被退場）；已退場與不存在回 NotFound。seller.Module 實作它。
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
 }
 
-// Signals 是 worker 通知串流訂閱者的出口（根套件以 stream.NotifyInbox 實作）。
-// 在寫入收件匣的同一個 transaction 內呼叫（pg_notify 在 commit 後才送達，rollback 不送）；nil 表示不通知（沒有串流的組裝）。
 type Signals interface {
 	InboxChanged(ctx context.Context, accountID int64, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error
 }
 
-// Registry 是型別註冊表；正式組裝用 registry 套件的 Lookup，測試可以換成帶測試型別的版本。
 type Registry interface {
 	Lookup(name string) (registry.Entry, bool)
 }
 
-// Deps 是 Service 的依賴。
 type Deps struct {
 	DB       *db.DB
 	Accounts Accounts
 	Buyers   Buyers
 	Stores   Stores
 	Registry Registry
-	// Resolver 是 worker 端解析收件人、封鎖檢查與追蹤者展開要問的地方（*buyer.Module 與 *seller.Module 經 notification.NewResolver 組成）；
-	// 只有宣告 Expand 或 Broadcast 的型別用到，沒有這類型別的測試可以不給。
+
 	Resolver registry.Resolver
 	Signals  Signals
 	Jobs     jobs.Enqueuer
-	// FanoutChunk 是 fan-out 一頁的收件人數；0 用 DefaultFanoutChunk。
+
 	FanoutChunk int
 	Now         func() time.Time
 	NewID       func() uuid.UUID
 	Logger      *slog.Logger
 }
 
-// Service 是意圖管線。
 type Service struct{ d Deps }
 
-// New 建立 Service。
 func New(d Deps) *Service { return &Service{d: d} }
 
-// ProcessArgs 是展開一個意圖的 job。
 type ProcessArgs struct {
 	IntentID uuid.UUID `json:"intent_id"`
 }
 
-// Kind 是 River 的 job 種類。
 func (ProcessArgs) Kind() string { return "notification.process_intent" }
 
-// DeliverArgs 是一筆投遞紀錄（推播或 email）的渠道 job；以投遞紀錄 ID 唯一，由 deliver 套件的 worker 執行。
-// RequeuedAt 只有重送排的 job 帶（重排的時間，微秒）：River 的唯一鍵預設連已完成的 job 也算，沒有它，24 小時內完成過的 job 會讓重送的 job 被略過。
 type DeliverArgs struct {
 	DeliveryID uuid.UUID `json:"delivery_id"`
 	RequeuedAt int64     `json:"requeued_at,omitempty"`
 }
 
-// Kind 是 River 的 job 種類。
 func (DeliverArgs) Kind() string { return "notification.deliver" }
 
-// Accept 在 ctx 的 transaction 內登記一個意圖並排入 job：意圖冪等鍵是事件來源身分（型別名稱加來源身分），已存在時什麼都不排。
-// 這是同步訂閱者唯一做的事。
 func (s *Service) Accept(ctx context.Context, typeName string, params any) error {
 	e, ok := s.d.Registry.Lookup(typeName)
 	if !ok {
@@ -124,10 +105,6 @@ func (s *Service) Accept(ctx context.Context, typeName string, params any) error
 	return s.d.Jobs.Enqueue(ctx, ProcessArgs{IntentID: id}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}})
 }
 
-// Process 展開一個意圖。意圖已被清除、收件帳號不存在或已刪除、沒有存活的收件人、收件人就是 actor、收件人與 actor 之間有封鎖時什麼都不寫（回 nil）；
-// 意圖型別或快照壞掉是永久錯誤（取消，不重試）；fan-out 的母意圖只排展開的 job（startFanout）。
-// 重試安全：意圖與收件匣列的連結（inbox_item_intents）判斷已寫過，聚合合併取 actor 聯集且只讓較新的事件換參數，
-// 投遞紀錄有 (意圖, 收件人, 渠道) 唯一鍵、已存在時不重複排渠道 job。
 func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	intent, err := store.New(s.d.DB.Conn(ctx)).IntentByID(ctx, intentID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -311,7 +288,6 @@ func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store
 	return itemID, nil
 }
 
-// QuietHoursEnd 回傳行銷類推播的靜音時段結束時間（D26）：台北時間 22:00（含）到隔天 09:00（不含）之間的送出延到下一個 09:00，其餘時間回零值（立即送出）。
 func QuietHoursEnd(now time.Time) time.Time {
 	local := now.In(twtime.Taipei)
 	y, m, d := local.Date()

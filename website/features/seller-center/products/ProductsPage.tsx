@@ -51,30 +51,18 @@ const PAGE_SIZE = 20;
 export default function ProductsPage() {
 	const scope = useSellerDataScope();
 	const delegated = scope.mode === "delegated";
-	/** 代行的商品路由根（`/adm/{storeId}/products`）。賣家路徑用不到。 */
+
 	const delegatedProductRoot = `/adm/${encodeURIComponent(
 		scope.ownerStoreId ?? "",
 	)}/products`;
-	/**
-	 * 確認抽屜的提示卡要指名店家（§6.5），單筆與批次共用同一個稱呼。
-	 *
-	 * 賣家路徑不會開抽屜（`confirmMutation` 立刻放行），這個值在那條路徑上算完就
-	 * 沒人讀。
-	 */
+
 	const targetStore = targetStoreLabel(
 		scope.ownerStoreName,
 		scope.ownerStoreId,
 	);
-	/**
-	 * 上／下架（單筆膠囊與批次列）的渲染條件。
-	 *
-	 * 賣家路徑恆為 true（那裡沒有 capability 這個概念，`hasCapability` 也恆回 true，
-	 * 但仍以 `!delegated` 短路，避免哪天賣家路徑的實作改了就憑空少掉功能）。代行
-	 * 缺 `products.publish` 時**整個不渲染**而不是 disabled（L3857）—— disabled 的
-	 * 按鈕仍在宣稱「這件事本來做得到」，而這個工作階段從頭到尾都做不到。
-	 */
+
 	const canPublish = !delegated || scope.hasCapability("products.publish");
-	/** 建立商品的 capability（頂部導覽的 `＋ 上架新商品` 用同一個條件）。 */
+
 	const canWrite = !delegated || scope.hasCapability("products.write");
 	const productRepo = scope.repos.products;
 	const invalidateSellerProducts = useInvalidateSellerProducts();
@@ -108,19 +96,6 @@ export default function ProductsPage() {
 		new Map(),
 	);
 
-	/**
-	 * 代行的四個 KPI 數字（總數／已上架／未上架／草稿）。
-	 *
-	 * B15 明列的唯一合法作法：**一張卡＝一次帶 `status` 的列表，只讀它的 `total`**。
-	 * 賣家路徑那份「抓 100 筆回來自己數」在代行下是兩層錯誤：代行列表的
-	 * `page_size` 上限是 50（Gateway `delegatedPaging`），送 100 直接 9260／400；
-	 * 而 catch 之後畫面退回用第一頁的 20 筆去數，於是數字看起來仍然「有值」，
-	 * 只是靜默少報。
-	 *
-	 * ⚠️ `off`（4003 未上架）是後補的：少了它，一件已下架的商品在列表看得到、在卡片
-	 * 無處可歸、也沒有任何控制項篩得到它（這一頁沒有狀態下拉，卡片就是唯一的篩選器）。
-	 * 於是「總商品數 ≠ 其餘卡片之和」這個落差在畫面上無從解釋。
-	 */
 	const [delegatedTotals, setDelegatedTotals] = React.useState<{
 		all: number;
 		active: number;
@@ -173,12 +148,6 @@ export default function ProductsPage() {
 		}
 	}, [delegated, productRepo]);
 
-	/**
-	 * 重抓第一頁並回傳那一頁的內容。
-	 *
-	 * 回傳值是版本衝突（9266）自救路徑要用的：`setItems` 之後 state 還沒更新，
-	 * 而合流需要的是**這一次**抓到的新 `version`，不是下一次 render 才看得到的值。
-	 */
 	const reloadProducts = React.useCallback(async (): Promise<
 		SellerProductListItem[]
 	> => {
@@ -235,22 +204,6 @@ export default function ProductsPage() {
 	const [busyId, setBusyId] = React.useState<string | null>(null);
 	const [deletingId, setDeletingId] = React.useState<string | null>(null);
 
-	/**
-	 * 把一次成功的上下架就地反映到清單上。
-	 *
-	 * ⚠️ `version` 必須跟著 `status` 一起 patch，理由與 `ProductWriteResult` 同一條：
-	 * 這一頁在同一次載入內可以對**同一個商品**連按上架、下架，而每一次成功都把版本
-	 * 推進一格。只 patch `status` 的話，第二次送出帶的仍是第一次之前的版本 ⇒ 必 9266
-	 * 「資料已被更新」，接著彈出版本衝突面板叫人重新載入 —— 而現場只有代行者一個人
-	 * 在改，什麼都沒被別人動過。
-	 *
-	 * ⚠️ 版本只從**本次寫入的回應**來（參數 `version`），不從背景 refetch 抄：後者會
-	 * 把賣家這段期間的修改當成自己的版本，樂觀鎖從此永遠不會擋。`void
-	 * invalidateSellerProducts()` 只是讓別處的 query 重抓，不回填這裡的 `items`。
-	 *
-	 * 賣家自助路徑恆為 `undefined`（`/app/products` 沒有版本概念），那時整段退化成
-	 * 原本的「只換 status」，行為一格都不變。
-	 */
 	const patchStatusLocal = React.useCallback(
 		(id: string, status: string, version?: string) => {
 			const patch = (p: SellerProductListItem) =>
@@ -263,16 +216,6 @@ export default function ProductsPage() {
 		[],
 	);
 
-	/**
-	 * 單筆上下架撞到版本衝突（9266）時的待處理狀態。
-	 *
-	 * 它與一般錯誤**必須分開呈現**（§3.4 版本衝突契約 L5346）：一般錯誤「再按一次」
-	 * 可能會過，9266 再按一次仍然是 9266 —— 賣家或另一位管理員已經改過這一筆，我們
-	 * 手上的 `expectedVersion` 永遠不會再相符。
-	 *
-	 * 存的是**操作者剛剛填過的東西**（修改原因、通知設定），那是「複製我的內容」在
-	 * 這條路徑上的全部內容：上下架沒有表單欄位，操作者投入的就是那一段理由。
-	 */
 	const [statusConflict, setStatusConflict] = React.useState<{
 		product: SellerProductListItem;
 		target: "4003" | "4004";
@@ -280,7 +223,6 @@ export default function ProductsPage() {
 		notifySeller: boolean;
 	} | null>(null);
 
-	/** 送出一次上下架。`meta` 由呼叫端決定（首次來自抽屜、合流後帶新版本）。 */
 	const runSetStatus = React.useCallback(
 		async (
 			product: SellerProductListItem,
@@ -350,26 +292,12 @@ export default function ProductsPage() {
 		[confirmSetStatus],
 	);
 
-	/**
-	 * 版本衝突的出口①：**重新載入最新版本**。丟掉這一次的意圖，只把列表對齊賣家
-	 * 現在的內容 —— 對「看到別人已經改過就不打算再動它」的情境，這就是正解。
-	 */
 	const handleConflictReload = React.useCallback(async () => {
 		setStatusConflict(null);
 		setError(null);
 		await handleRefresh();
 	}, [handleRefresh]);
 
-	/**
-	 * 版本衝突的出口②：**複製我的內容**。
-	 *
-	 * 它不是「強制覆蓋」：先重抓最新版本，拿**新的** `expectedVersion` 再開一次確認
-	 * 抽屜，並把操作者剛才打的理由與通知設定帶進去（不必重打一次）。真正要不要執行
-	 * 仍由操作者在抽屜裡決定，而且那個抽屜上顯示的是賣家最新的版本號。
-	 *
-	 * ⚠️ 沿用舊 `Idempotency-Key` 是 9267（重用同一把打不同 payload）—— 資料層每次
-	 * 呼叫都產生新的一把，這裡不重試舊請求、而是走一次新的送出。
-	 */
 	const handleConflictKeepMine = React.useCallback(async () => {
 		const pending = statusConflict;
 		if (!pending) return;
@@ -470,10 +398,6 @@ export default function ProductsPage() {
 		});
 	}, [items, search, statusFilter]);
 
-	/**
-	 * 批次下架（mockup §4.7.6／L3126）——**代行專屬**：賣家自助端沒有這支端點，
-	 * 所以賣家路徑的選取框維持既有的非受控裝飾狀態，一個 prop 都不多給。
-	 */
 	const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
 	const [batchBusy, setBatchBusy] = React.useState(false);
 	const [batchResult, setBatchResult] = React.useState<{
@@ -541,13 +465,6 @@ export default function ProductsPage() {
 		}
 	}, [handleRefresh, items, scope, selectedIds, targetStore]);
 
-	/**
-	 * 摘要列的卡片數。四張兩邊共用（總數／已上架／未上架／草稿），「庫存預警」只有
-	 * 賣家側算得出來（代行的列表 DTO 沒有安全庫存門檻，見 B15）⇒ 賣家 5、代行 4。
-	 *
-	 * 共用的 `.seller-inventory__stats` 是寫死的四欄格線（庫存／訂單／客戶頁同用），
-	 * 五張卡會讓第五張自己佔滿一整列；`--5` 變體只換那一列的欄數，其餘頁面不動。
-	 */
 	const statCardCount = delegated ? 4 : 5;
 
 	const hasMore = items.length < total;
@@ -1438,12 +1355,6 @@ function productDisclosureSummary(
 	};
 }
 
-/**
- * 商品名稱格。賣家路徑保持既有的「連結 ＋ 平常點擊開抽屜」；代行路徑是純文字。
- *
- * ⚠️ 不能只是把 `href` 換掉：`/seller-center/*` 在代行工作區之下吃的是**操作者
- * 自己**的賣家身分，點進去就離開了工作區。
- */
 function ProductNameCell({
 	delegated,
 	href,
@@ -1469,7 +1380,6 @@ function ProductNameCell({
 	);
 }
 
-/** 評分格。代行路徑不可點（沒有評論端點），賣家路徑維持既有的評論入口。 */
 function RatingCell({
 	delegated,
 	productName,
@@ -1507,12 +1417,6 @@ function priceSummaryText(p: SellerProductListItem): string {
 	return priceRange(p.price_min, p.price_max, p.price) ?? "NT$ -";
 }
 
-/**
- * `priceMin/Max` are already the SKU-aggregated *effective* prices
- * (salePrice ?? price). When any SKU has an active discount the wire also
- * carries `salePriceMin/Max`, so we strike through the original
- * `listPriceMin/Max` to show the markdown.
- */
 function priceDisplay(p: SellerProductListItem) {
 	const main = priceSummaryText(p);
 	const onSale = Boolean(p.sale_price_min || p.sale_price_max);
@@ -1545,15 +1449,11 @@ function normaliseHashtags(
 	return out;
 }
 
-/** Aggregate rating from the list endpoint (`rating`, a string). Returns the
- *  numeric score, or null when the product has no ratings yet (0/empty). */
 function ratingValue(p: SellerProductListItem): number | null {
 	const n = Number(p.rating);
 	return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** Format the wire `createdAt` (unix seconds, unix ms, or ISO string) as
- *  YYYY/MM/DD. Returns "—" when absent or unparseable. */
 function formatListedDate(value?: number | string) {
 	if (value == null || value === "") return "—";
 	let ms: number;
@@ -1569,15 +1469,6 @@ function formatListedDate(value?: number | string) {
 	return formatTaipeiDate(ms) || "—";
 }
 
-/**
- * Product lifecycle (handler.SellerProductItem.status is a CodeMeta string):
- *   "4001" 草稿   "4002" 審核中   "4003" 未上架   "4004" 已上架
- * 顯示名一律取 CodeMeta（pill 由後端下發、KPI 卡讀 `PRODUCT_STATUS_LABEL`）；這裡
- * 的中文只是給讀者對照碼值用，不得被當成可以抄進 JSX 的字面值。
- * Numeric fallbacks (1=active, 2=off, 3=review, 0=draft) cover legacy server
- * responses still in the wild during the schema migration. Label / colour /
- * 上下架切換的呈現已收斂到 `ShelfStatusControl`；這裡只留摘要卡計數要用的判定。
- */
 function isActiveStatus(status?: string | number) {
 	const k = status == null ? "" : String(status);
 	return k === "4004" || k === "1";
@@ -1617,11 +1508,6 @@ function IconDraft() {
 	return <AppIcon name="document" />;
 }
 
-/**
- * Row 編輯 control. 上架中(4004) 的商品禁止編輯（避免改到正在販售的內容）—
- * 此時不渲染可點的連結，改成被鎖頭蓋住、變淡的靜態 icon，並用 title/aria-label
- * 說明「請先下架再編輯」。其餘狀態（草稿／審核中／下架）照常導到編輯頁。
- */
 function RowEditButton({
 	id,
 	status,
@@ -1664,14 +1550,6 @@ function LockGlyph() {
 	return <AppIcon name="lock" className="seller-products-table__lock" />;
 }
 
-/**
- * Row 刪除 button. 上架/下架 now lives inline as the `ShelfStatusControl`
- * toggle, so the old kebab menu only ever surfaced 刪除 — drop the dropdown and
- * fire delete straight from a single trash-icon button. 刪除 is permitted for
- * 草稿/下架 (4001/4003) only; when unavailable (上架中 or 審核中) the button is
- * hidden entirely rather than offering a dead control. The destructive
- * confirmation lives in `handleDelete` (window.confirm).
- */
 function RowDeleteButton({
 	status,
 	busy,

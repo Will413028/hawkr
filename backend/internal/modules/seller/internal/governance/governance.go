@@ -1,11 +1,3 @@
-// Package governance 是商家治理（ADR 2026-10-18-seller-governance-consolidated、step10e-reports-brief R2、R3、R7）的通報與案件：通報（檢舉與食安通報同一張表，一位檢舉人
-// 的一次送出，含之後的補充）與它的佐證、分案、設定結果、移動，案件（同一家店、同一個平台判定類別，同時最多一個進行中的案件）的決定、改嚴重度與內部註記，
-// 以及通報與措施上請求的佐證讀取。措施（警告、停權與終止合作）、認定與申覆在 measure 套件；治理的狀態改變在寫入的 transaction 內發模組事件，
-// 送達由 A8 的 notification 負責。
-//
-// 鎖順序（單體規則 4 與 D3／D4 修訂 (c) 第 3 層的細化）：seller 內的全序是 identity 帳號列（需要時）→ 店家列（帳號全部的 stint，依 store_id，stint.LockAccountOf）→
-// 通報列（依 id）→ 案件列（依 id）→ 措施列。改變案件成員或通報結果的指令都先鎖店家，所以同一家店的分案、移動、結案彼此串行（cases_one_open 只是保底）；
-// 補充只鎖原通報、不鎖店家與案件（補充不改案件的版本）。
 package governance
 
 import (
@@ -29,22 +21,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Jobs   jobs.Enqueuer
 	Media  model.Media
-	// Identity 只在登記主管機關來函時驗證被指名的帳號存在。
+
 	Identity Accounts
 	Now      func() time.Time
 	Logger   *slog.Logger
 }
 
-// Service 是治理的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service {
 	if d.Logger == nil {
 		d.Logger = slog.New(slog.DiscardHandler)
@@ -64,16 +53,13 @@ func errReportNotFound() error { return apperr.NotFound("%s", text.ReportNotFoun
 
 func errCaseNotFound() error { return apperr.NotFound("%s", text.CaseNotFound().Text) }
 
-// 版本衝突的 ErrorInfo.metadata：哪一個物件過時（report 是請求帶的通報 etag，case 是案件指令帶的案件 etag，target_case 是分案或移動要加入的案件
-// 版本前進或已關閉，category_case_opened 是要開新案件的類別剛有了進行中的案件）。client 依它顯示是通報、案件、要移入的案件剛被更新，還是類別剛有了案件
-// （error_reason.proto 的 VERSION_CONFLICT、governance.proto 檔頭）。
 const (
 	ConflictTargetKey    = "conflictTarget"
 	ConflictTargetReport = "report"
 	ConflictTargetCase   = "case"
-	// ConflictTargetTargetCase 是分案或移動要加入的案件不成立（它不是請求要操作的案件，而是通報要移入的案件）：版本前進或已關閉。
+
 	ConflictTargetTargetCase = "target_case"
-	// ConflictTargetCategoryCaseOpened 是分案或移動要開新案件，而這家店這個類別剛有了進行中的案件（管理員沒看過那個案件）。
+
 	ConflictTargetCategoryCaseOpened = "category_case_opened"
 )
 

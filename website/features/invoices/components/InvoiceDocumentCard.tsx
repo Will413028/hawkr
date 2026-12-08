@@ -24,10 +24,6 @@ const DT_CLASS =
 	"m-0 text-[0.8125rem] text-hk-muted max-[540px]:mt-2 max-[540px]:first-of-type:mt-0";
 const DD_CLASS = "m-0 break-words text-sm text-hk-body";
 
-/**
- * 文件類型的中文一律取自 CodeMeta（§0.4 ⑤）。認不得的值退回原字串而不是空白：
- * 卡片標題空掉會讓整張卡看起來壞了。
- */
 function kindLabel(kind: string): string {
 	return INVOICE_DOCUMENT_KIND_LABEL[kind] ?? kind;
 }
@@ -35,29 +31,14 @@ function kindLabel(kind: string): string {
 interface InvoiceDocumentCardProps {
 	orderNo: string;
 	document: InvoiceDocumentSummary;
-	/**
-	 * 同一張訂單裡的其他文件，只用來把 `relatedDocumentId` 換成看得懂的發票號碼。
-	 * 查不到就只給連結，不猜。
-	 */
+
 	siblings: InvoiceDocumentSummary[];
-	/**
-	 * 是否渲染「下載 PDF」與通知信箱列。
-	 *
-	 * 只有**當前有效的那一份**（最後一筆 `ISSUED`）給——作廢鏈上會同時有三份文件，
-	 * 每份都掛一顆下載鍵等於請買家自己分辨哪一張才算數；而通知信箱是訂單層級的
-	 * 單一事實，逐卡重複只是噪音。
-	 */
+
 	isCurrent: boolean;
-	/** 端點 8 的 `notifiedEmailMasked`。為空代表通知還沒寄成功 ⇒ 整列不渲染。 */
+
 	notifiedEmailMasked: string;
 }
 
-/**
- * 一份發票／收據文件的卡片（58A §B04）。
- *
- * `status` 的折疊表在 `lib/invoices/documentStatus.ts` 一處，與 B05 共用。
- * 「已作廢」用實心 danger Chip，**不加刪除線**（影響可讀性且 repo 無先例）。
- */
 export function InvoiceDocumentCard({
 	orderNo,
 	document,

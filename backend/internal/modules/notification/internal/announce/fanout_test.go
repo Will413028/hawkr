@@ -10,8 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 永久性錯誤（重試不會好）只有 apperr 的輸入、找不到、狀態、權限類，與資料庫的資料例外、完整性違反；連線、取消、死結與未分類的都是暫時性。
-// mutation：permanent 對任何錯誤都回 true → 暫時性錯誤也被略過、公告悄悄少發，這個測試紅。
 func TestPermanentOnlyCoversErrorsThatRetryingCannotFix(t *testing.T) {
 	cases := map[string]struct {
 		err  error
@@ -36,8 +34,6 @@ func TestPermanentOnlyCoversErrorsThatRetryingCannotFix(t *testing.T) {
 	}
 }
 
-// Chunk 沒給用預設，超過名單來源一頁的上限就夾回 MaxChunk，否則 Directory 會回 InvalidInput 而派送永遠失敗。
-// mutation：New 拿掉 MaxChunk 的夾制 → 5000 原樣留下，失敗。
 func TestNewClampsChunk(t *testing.T) {
 	for chunk, want := range map[int]int{-1: ChunkSize, 0: ChunkSize, 7: 7, MaxChunk: MaxChunk, MaxChunk + 1: MaxChunk, 5000: MaxChunk} {
 		if got := New(Deps{Chunk: chunk}).d.Chunk; got != want {

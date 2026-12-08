@@ -195,7 +195,6 @@ func TestSubmit_ErrorClassRouting(t *testing.T) {
 	}
 }
 
-// 非 amego.APIError（ctx 取消、transport 未分類）一律走對帳：副作用可能已經發生，重送會開第二張。
 func TestSubmit_NonProviderErrorGoesToReconcile(t *testing.T) {
 	h := submitHarness(t, nil)
 	h.provider.err = errors.New("context deadline exceeded")
@@ -211,7 +210,6 @@ func TestSubmit_NonProviderErrorGoesToReconcile(t *testing.T) {
 	}
 }
 
-// J14：attempt_count 達 MaxAttempts ⇒ 先走完 J12 再走 J14（後者的 allowed-from 是 RETRY_SCHEDULED）。
 func TestSubmit_RetryExhaustedTakesBothEdges(t *testing.T) {
 	h := submitHarness(t, nil)
 	h.ops.stored.AttemptCount = 12
@@ -237,7 +235,6 @@ func TestSubmit_RetryExhaustedTakesBothEdges(t *testing.T) {
 	}
 }
 
-// resume checkpoint（§5.3.2）：已經拿到號碼就不再打 AMEGO。
 func TestSubmit_ResumeCheckpointSkipsProviderCall(t *testing.T) {
 	no := "AB99999999"
 	h := submitHarness(t, func(d *domain.Document) { d.ProviderInvoiceNo = &no })
@@ -253,7 +250,6 @@ func TestSubmit_ResumeCheckpointSkipsProviderCall(t *testing.T) {
 	}
 }
 
-// 沒有租約就送 ＝ 可能有第二個持有者同時在打 AMEGO。
 func TestSubmit_RefusesWithoutClaim(t *testing.T) {
 	h := submitHarness(t, nil)
 	h.ops.stored.Status = codemeta.InvoiceOperationStatusReady.Value
@@ -266,7 +262,6 @@ func TestSubmit_RefusesWithoutClaim(t *testing.T) {
 	}
 }
 
-// ClaimForSubmit 必須把 operation 與 document 兩邊一起推進。
 func TestClaimForSubmit_MovesBothAggregates(t *testing.T) {
 	h := submitHarness(t, func(d *domain.Document) { d.Status = codemeta.InvoiceDocumentStatusPending.Value })
 	h.ops.stored.Status = codemeta.InvoiceOperationStatusReady.Value
@@ -299,13 +294,6 @@ func indexOf(s, sub string) int {
 	return -1
 }
 
-// R08 必須真的**接在** failDocument 上，不是只有函式存在。
-//
-// 🔴 這一支存在的理由：2026-09-01 我先寫了一支直接呼叫 markReissueFailedIfAny 的
-// 測試，變異驗證（把 failDocument 尾端那一行拿掉）**沒有轉紅** —— 因為那支測試
-// 繞過了接線。而「函式寫對了但沒有人呼叫它」正是本服務反覆出現的那個 class
-// （VoidInvoice 零呼叫端、REISSUE operation 停在 CREATED、FetchDueInboxEvents
-// 零呼叫端）。⇒ 驗接線的測試必須從**外緣**進去。
 func TestSubmit_ReissueFailureMarksCorrectionReissueFailed(t *testing.T) {
 	orig := int64(4242)
 	h := submitHarness(t, func(d *domain.Document) { d.OriginalDocumentID = &orig })
@@ -326,11 +314,6 @@ func TestSubmit_ReissueFailureMarksCorrectionReissueFailed(t *testing.T) {
 	}
 }
 
-// 一般開票失敗（非重開票）不得動任何 correction。
-//
-// 判準是 document 的 original_document_id 而不是「有沒有 open correction」：
-// 買家可能對一張**還沒開出來**的發票提更正（R03 路徑），那時 correction 開著，
-// 但這次開票失敗與它無關。
 func TestSubmit_PlainIssueFailureDoesNotTouchCorrection(t *testing.T) {
 	h := submitHarness(t, nil)
 	h.corrs.openByDoc = map[int64]domain.CorrectionRequest{
@@ -346,14 +329,6 @@ func TestSubmit_PlainIssueFailureDoesNotTouchCorrection(t *testing.T) {
 	}
 }
 
-// #3055：作廢重開成功必須發 P5（`invoice.reissued`），而不是只發一則 INVOICE_ISSUED。
-//
-// 🔴 這一支從**外緣**（Submit）進去，不直接呼叫 completeReissueIfAny：
-// 「函式寫對了但沒有人呼叫它」是本服務反覆出現的那個 class（R08 的教訓就在上面）。
-//
-// 陽性對照在 TestSubmit_SuccessIssuesAndEnqueuesOutbox：那一支斷言初次開立**恰有一列**
-// outbox ⇒ 「每次開票都發 reissued」的寫法會讓它轉紅。兩支合起來才分得出
-// 「正確發出」與「每次都發」。
 func TestSubmit_ReissueEmitsBothIssuedAndReissued(t *testing.T) {
 	origID := int64(4242)
 	origNo := "AA10000437"
@@ -402,10 +377,6 @@ func TestSubmit_ReissueEmitsBothIssuedAndReissued(t *testing.T) {
 	}
 }
 
-// 沒有 open correction 的重開（非更正來源）**一樣**要發 P5。
-//
-// 58 §7 把它掛在兩條轉移上（M1 `→ SUPERSEDED` 與 M6 R10，§8014 兩列都指向 P5），
-// 而這一類只走得到前者 ⇒ 掛在 correction 那一段的話，這些買家收不到通知。
 func TestSubmit_ReissueWithoutCorrectionStillEmitsReissued(t *testing.T) {
 	origID := int64(4243)
 	origNo := "AA10000999"
@@ -440,7 +411,6 @@ func amegoErr(code string) error {
 	return &amego.APIError{Endpoint: "/json/barcode", Code: code, Msg: "x", Class: amego.ClassPermanent}
 }
 
-// 載具驗證通過 ⇒ 照常送 f0401，而且驗的是 CarrierID1 本身。
 func TestSubmit_ValidBarcodeStillIssues(t *testing.T) {
 	h := barcodeHarness(t, "/ABC123+")
 
@@ -455,10 +425,6 @@ func TestSubmit_ValidBarcodeStillIssues(t *testing.T) {
 	}
 }
 
-// 🔴 AMEGO 明確說載具不能用 ⇒ **不送 f0401**，轉人工。
-//
-// 不走 settleFailure 是重點：那會落 ISSUE_FAILED ＋ FAILED_PERMANENT，而那一格
-// 沒有自動出口，法定期限一路倒數到逾期（dev 上三張票就是這樣來的）。
 func TestSubmit_RejectedBarcodeGoesToAwaitingManualWithoutIssuing(t *testing.T) {
 	for _, code := range []string{"9000112", "9000113"} {
 		t.Run(code, func(t *testing.T) {
@@ -482,10 +448,6 @@ func TestSubmit_RejectedBarcodeGoesToAwaitingManualWithoutIssuing(t *testing.T) 
 	}
 }
 
-// 🔴 fail-open：驗證服務本身出問題時**不得**擋住開票。
-//
-// 這一支是上面那支的鑑別力來源：少了它，一個「只要 VerifyMobileBarcode 回錯就轉人工」
-// 的實作也會通過——而那會讓一次 AMEGO 逾時或限流把所有帶載具的發票都推去人工排隊。
 func TestSubmit_BarcodeVerifyFailureIsFailOpen(t *testing.T) {
 	for _, name := range []string{"unknown_code", "not_api_error"} {
 		t.Run(name, func(t *testing.T) {
@@ -507,7 +469,6 @@ func TestSubmit_BarcodeVerifyFailureIsFailOpen(t *testing.T) {
 	}
 }
 
-// 非手機條碼一律不驗：/json/barcode 只驗手機條碼，拿別的載具去問是白費一次配額。
 func TestSubmit_NonMobileBarcodeSkipsVerification(t *testing.T) {
 	h := submitHarness(t, nil)
 	if err := h.uc.Submit(context.Background(), 900002); err != nil {
@@ -521,9 +482,6 @@ func TestSubmit_NonMobileBarcodeSkipsVerification(t *testing.T) {
 	}
 }
 
-// 🔴 這支掃描之前不存在，而 §5.2.1 逐字要求它。business-alerts.yml 的
-// InvoiceStatutoryDeadlineOverdue 註解 2026-09-05 已記載「那支掃描不存在」，
-// 並警告「照那句話等掃描把它清掉的人會一直等下去」。
 func TestSweepOverdueStatutoryDeadlines_MarksOnlyEligibleStatuses(t *testing.T) {
 	h := submitHarness(t, nil)
 	h.docs.deadlineRows = []domain.Document{
@@ -555,7 +513,6 @@ func TestSweepOverdueStatutoryDeadlines_MarksOnlyEligibleStatuses(t *testing.T) 
 	}
 }
 
-// 空集合不是錯誤，也不得留下任何痕跡。
 func TestSweepOverdueStatutoryDeadlines_EmptyIsNotAnError(t *testing.T) {
 	h := submitHarness(t, nil)
 	n, err := h.uc.SweepOverdueStatutoryDeadlines(context.Background(), time.Now().UTC())
@@ -575,19 +532,6 @@ func routingKeysOf(evs []domain.NewOutboxEvent) []string {
 	return out
 }
 
-// TestSubmit_CompletesCorrectionStuckAtReissueFailed 守 #3089 A 組第 1 項的**第二層**。
-//
-// 🔴 第二層比第一層隱蔽：Complete 的 allowed-from 明明含 REISSUE_FAILED（SQL 是對的），
-// 但唯一的查表入口 GetOpenByDocument 的述詞只有 REQUESTED／VOID_REISSUE_IN_PROGRESS
-// ⇒ 停在 REISSUE_FAILED 的查不到，查無時靜默 `return nil`。
-// 後果是「ADM 重試成功、新票開出來了、買家也收到通知，而 correction 永遠停在
-// REISSUE_FAILED、reissued_document_id 永遠 NULL」——那段 allowed-from 是一條
-// 永遠走不到的死路徑。
-//
-// 這一道與端點 52 的 R09 連動是**兩件事**：R09 走的是「ADM 按重試 ⇒ correction 先回
-// VOID_REISSUE_IN_PROGRESS」，那之後上面那一支就找得到；這一道接的是**繞過端點 52
-// 的重開**（worker 自己重試成功、或任何未來新增的重開路徑）。
-// 拿掉任一道，對應的情境就重新卡住 ⇒ 兩者各自要能單獨轉紅。
 func TestSubmit_CompletesCorrectionStuckAtReissueFailed(t *testing.T) {
 	origID := int64(4244)
 	origNo := "AA10000501"
@@ -614,16 +558,6 @@ func TestSubmit_CompletesCorrectionStuckAtReissueFailed(t *testing.T) {
 	}
 }
 
-// #3082 第二階段：開票軸的失敗落點，reason_code 一律在 CodeMeta 值域內。
-//
-// 在此之前**九處**把 `apiErr.Code`／`providerCode`（AMEGO 的原始碼）直接寫進
-// invoice_status_history.reason_code，而那一欄的值域是 InvoiceManualReason。
-// 折讓軸裝 CodeMeta 值、開票與作廢軸裝 AMEGO 碼 ⇒ ADM 要對它做分類統計，
-// 只能先判斷「這是哪一種碼」，而沒有欄位能依據。
-//
-// 🔴 這一支守的是**整個類**不是單一實例：它枚舉四種失敗分類各跑一次，
-// 斷言每一筆狀態歷程的 reason_code 都解析得回 InvoiceManualReason。
-// 未來任何新的失敗落點若又塞 AMEGO 碼，這裡會轉紅。
 func TestSubmit_FailureReasonCodesAreAlwaysCodeMeta(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -658,14 +592,6 @@ func TestSubmit_FailureReasonCodesAreAlwaysCodeMeta(t *testing.T) {
 	}
 }
 
-// #3082：開票軸的永久失敗也要把 provider 的原話落進專用欄。
-//
-// 🔴 這一支是 **dev 實機驗證抓到的遺漏**補的測試：第二階段只改了
-// invoice_status_history 的 reason_code，而 repository 呼叫還是舊的 MarkFailed
-// ⇒ 實測 op 7500463275386077184 落 FAILED_PERMANENT 之後 reason_code 對了
-// （PROVIDER_REJECTED_PERMANENT）、provider_code 與 provider_message 仍是空的。
-//
-// **白盒推理與當時的 unit test 都看不到這一層**——因為替身只計數。
 func TestSubmit_PermanentFailureRecordsProviderResult(t *testing.T) {
 	h := submitHarness(t, nil)
 	h.provider.err = &amego.APIError{
@@ -681,15 +607,6 @@ func TestSubmit_PermanentFailureRecordsProviderResult(t *testing.T) {
 	}
 }
 
-// TestSubmit_SupersedeHistoryUsesRealFromStatus 守 R10 那一列 history 的 from。
-//
-// 🔴 `MarkInvoiceDocumentSuperseded` 的 allowed-from 是 **兩個值**：
-// `('VOIDED', 'ISSUED')`。後者是「作廢確認遲到」的補正路徑——f0501 已受理但
-// `invoice_query` 還沒翻面時，重開票會先 ISSUED 而原票仍停在 ISSUED。
-// 原本 from 硬寫 VOIDED ⇒ 那條路徑上留下一條**沒有發生過**的邊，而
-// invoice_status_history 正是 A10 稽核與 AuditTrailDrawer 呈現給人看的東西。
-//
-// 期望值硬寫字面值，不引用被測物用到的常數。
 func TestSubmit_SupersedeHistoryUsesRealFromStatus(t *testing.T) {
 	for _, c := range []struct{ name, origStatus string }{
 		{"原票已作廢（一般路徑）", "VOIDED"},

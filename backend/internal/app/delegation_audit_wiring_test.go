@@ -19,8 +19,6 @@ func (noSeller) Store(context.Context, int64) (seller.Store, error) { return sel
 
 type noSocial struct{ delegation.Social }
 
-// events.PublishRequired（指名的 handler 不在就失敗關閉），不在這裡；serve、worker 與 CLI 的組裝（newDelegation、newDelegationOffline）都經過它，
-// 所以這個測試確認正式組裝真的接了這些事件，兩條路徑各一次。
 func TestNewDelegationSubscribesEveryPostAndProductWriteEvent(t *testing.T) {
 	bus := events.NewBus()
 	m := newDelegation(bus, delegation.Deps{Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})

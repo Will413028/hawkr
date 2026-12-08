@@ -1,8 +1,3 @@
-// Package measure 是措施（警告、停權與終止合作，ADR 2026-10-18-seller-governance-consolidated「決策」的「認定、措施與效果」「申訴、補正與凍結」「終止合作」）：
-// admin 對帳號做的決定與它的依據（認定、風險類型與契約條款）、修改、結束與撤銷，賣家的申覆與 admin 的裁定，以及內部註記。措施是停權狀態的唯一
-// 來源：停權效果（生效與否）在讀取時由措施的狀態、開始時間（starts_at，不可變）與 ends_at（目前值，在 measures）推導（stint.Derive，查詢是
-// EffectiveMeasures），停權期間與事件一律由 suspension.Recompute 維護。終止合作撤銷時，它關閉的店家在申覆期間內於同一個 transaction 恢復營業
-// （closing.Reopen），以它為來源的關聯終止一併撤銷。狀態改變在寫入的 transaction 內發模組事件，送達由 A8 的 notification 負責。
 package measure
 
 import (
@@ -30,12 +25,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
-// Identity 是撤銷終止合作需要的 identity API：恢復營業會授予 SELLER，所以要先依 account_id 升序鎖帳號列（鎖順序：帳號列先於店家列）。
 type Identity interface {
 	LockAccount(context.Context, int64) error
 }
 
-// LinkedIdentities 是關聯帳號的身分反查（kyc 持有金鑰環，所以比對在 kyc）：與措施在 at 的身分（快照加上帳號目前的 hash）相同、屬於 exceptAccountID 以外的帳號；accountID 不為 nil 時只看那個帳號。
 type LinkedIdentities interface {
 	LinkedAccountHits(ctx context.Context, q *store.Queries, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error)
 }
@@ -50,7 +43,6 @@ type ContentMatch interface {
 	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
 }
 
-// Deps 外部依賴；clock 由組裝點注入。Closing 是關店與恢復營業（撤銷終止合作時恢復它關閉的店家）。
 type Deps struct {
 	DB           *db.DB
 	Events       *events.Bus
@@ -66,14 +58,12 @@ type Deps struct {
 	Audit        *adminaudit.Log
 }
 
-// Service 是措施的 use case。
 type Service struct {
 	d     Deps
 	pres  *preservation.Registry
 	hooks requestHooks
 }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
@@ -354,7 +344,6 @@ func measureActor(adminID *int64, systemCause *string) model.MeasureActor {
 	return model.MeasureActor{}
 }
 
-// Measure 讀取一筆措施（admin）：含依據的認定、請求與佐證、全部版本，以及相同身分的其他帳號（LinkedAccounts）。
 func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (model.Measure, error) {
 	var result model.Measure
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -375,7 +364,6 @@ func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (model.Measu
 	return result, err
 }
 
-// Current 讀取一筆措施的目前內容（依據與請求，不載入佐證與全部版本），給只需要目前值的呼叫方（例如 update_mask 的合併基準）。
 func (s *Service) Current(ctx context.Context, measureID uuid.UUID) (model.Measure, error) {
 	var result model.Measure
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -386,7 +374,6 @@ func (s *Service) Current(ctx context.Context, measureID uuid.UUID) (model.Measu
 	return result, err
 }
 
-// AccountMeasure 讀取帳號自己的一筆措施（任何一個 stint 上的）；不屬於這個帳號時回 NotFound（不透露別人的措施存在）。
 func (s *Service) AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (model.Measure, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.Measure{}, err

@@ -18,9 +18,6 @@ func assertMessageNoMsg(t *testing.T, body map[string]interface{}) {
 	}
 }
 
-// TestCategoryEmitter_MessageShape exercises a converted category emitter via an
-// early-return validation path (no Category gRPC client needed). It must emit
-// "message" (not "msg") at the original HTTP status.
 func TestCategoryEmitter_MessageShape(t *testing.T) {
 	r := gin.New()
 	v1 := r.Group("/api/v1")

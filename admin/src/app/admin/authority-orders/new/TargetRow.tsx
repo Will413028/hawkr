@@ -14,7 +14,6 @@ import { REMOVE_TARGET_TEXT, type TargetRowForm } from "../authority-actions";
 
 const STORE_PAGE_SIZE = 100;
 
-/** 帳號在某個狀態（沒給＝預設的營運中與等待刪除）的店家，把所有頁讀完（有下一頁就繼續讀），不會因為超過一頁而悄悄少掉選項。 */
 function useAllStores(accountId: string, status?: StoreStatus) {
 	const query = useInfiniteQuery(
 		SellerAdminService.method.listStores,
@@ -38,7 +37,6 @@ function useAllStores(accountId: string, status?: StoreStatus) {
 	return query;
 }
 
-/** 帳號的店家（營運中與等待刪除的，加上已關閉的）：已關閉的店家照樣可以被來函指名。 */
 function useAccountStores(accountId: string) {
 	const current = useAllStores(accountId);
 	const closed = useAllStores(accountId, StoreStatus.CLOSED);
@@ -74,13 +72,12 @@ interface TargetRowProps {
 	index: number;
 	row: TargetRowForm;
 	disabled: boolean;
-	/** 列數大於 1 才能移除。 */
+
 	removable: boolean;
 	onChange: (patch: Partial<TargetRowForm>) => void;
 	onRemove: () => void;
 }
 
-/** 登記頁的一個指名對象（L11）：帳號 ID、店家（選填，讀這個帳號的店家）、商品 ID（選填，逗號分隔）。 */
 export default function TargetRow({
 	index,
 	row,

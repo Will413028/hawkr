@@ -11,20 +11,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ErrImageDisabled 是圖片模型尚未開通時呼叫端得到的錯誤。
 var ErrImageDisabled = apperr.Unavailable("AI 修圖尚未開通，請稍後再試")
 
 const imageCallTimeout = 60 * time.Second
 
-// ImageRequest 是一次修圖：一張原圖加一段提示詞。
 type ImageRequest struct {
 	Image    []byte
 	MimeType string
 	Prompt   string
 }
 
-// ImageResult 是模型的回覆。沒有產出圖片時 Image 為空，原因在 BlockReason（prompt 被擋）或 FinishReason（候選被擋或提早結束）；
-// 兩者都是 provider 的原字串，由呼叫端分類。
 type ImageResult struct {
 	Image        []byte
 	MimeType     string
@@ -36,7 +32,6 @@ type ImageGenerator interface {
 	GenerateImage(ctx context.Context, req ImageRequest) (ImageResult, error)
 }
 
-// ImageModel 是一個已決定開通與否的圖片模型。零值不可用，由 NewImage 建構。
 type ImageModel struct {
 	gen     ImageGenerator
 	name    string
@@ -44,8 +39,6 @@ type ImageModel struct {
 	timeout time.Duration
 }
 
-// Generator 永遠非 nil：停用時是回 ErrImageDisabled 的實作。回傳的 generator 一律帶 deadline（imageCallTimeout），
-// 包含 NewImageModel 的替身：deadline 在這裡施加，不依賴各實作自己設。
 func (m ImageModel) Generator() ImageGenerator {
 	t := m.timeout
 	if t <= 0 {
@@ -70,23 +63,19 @@ func (b boundedImage) GenerateImage(ctx context.Context, req ImageRequest) (Imag
 	return b.inner.GenerateImage(ctx, req)
 }
 
-// Name 是開通的模型名，停用時為空字串。
 func (m ImageModel) Name() string { return m.name }
 
 func (m ImageModel) Status() Status { return m.status }
 func (m ImageModel) Enabled() bool  { return m.status == StatusEnabled }
 
-// NewImage 決定 ImageAI 角色的開通狀態並建構 client。永遠不回 error。
 func NewImage(cfg Config, log *slog.Logger) ImageModel {
 	return buildImage(cfg, log, "")
 }
 
-// NewImageModel 以給定的 generator 組出已開通的 ImageModel，讓測試用替身走正式路徑；正式程式只經 NewImage。
 func NewImageModel(g ImageGenerator, name string) ImageModel {
 	return ImageModel{gen: g, name: name, status: StatusEnabled}
 }
 
-// DisabledImage 是刻意不開通的圖片模型（不讀金鑰、不建 client），給不需要呼叫模型的程序。
 func DisabledImage() ImageModel { return disabledImage(StatusDisabled) }
 
 func disabledImage(status Status) ImageModel {

@@ -34,14 +34,6 @@ type qCorrections struct {
 	docOrder map[int64]string
 }
 
-// GetLatestByOrder 鏡射 SQL：join 到 document 取整張**訂單**上最新那一筆（不分狀態）。
-//
-// 🔴 **範圍必須是訂單不是單一 document**：更正請求掛在被作廢的那張 document 上，
-// 作廢重開完成後訂單的最新 document 是重開的新那張、身上沒有 correction 列
-// ——替身若只比對單一 documentID，就複製不出那個缺陷、也證明不了修好了。
-//
-// 🔴 **不得寫成「回第一筆」**：那會讓「一筆 REJECTED ＋ 一筆新的 REQUESTED」
-// 這個合法組合在測試裡拿到舊的那筆，而端點 8 要給的是最新一筆。
 func (q qCorrections) GetLatestByOrder(_ context.Context, orderNo string, buyerID int64) (domain.CorrectionRequest, error) {
 	var out domain.CorrectionRequest
 	for _, r := range q.rows {
@@ -326,8 +318,6 @@ type rAudit struct {
 	appended      []domain.NewAdminAuditLogEntry
 }
 
-// LatestProviderCorrelationID：替身回固定值（#3031）。
-// 嵌入 domain.AuditRepository 只讓型別成立，實際呼叫會 nil-deref ⇒ 必須明寫。
 func (r *rAudit) LatestProviderCorrelationID(_ context.Context, _ int64) (string, error) {
 	return r.correlationID, nil
 }
@@ -449,11 +439,6 @@ func newReadServerWithCorrections(t *testing.T, corrs qCorrections, mut func(*rF
 	return fx
 }
 
-// TestGetOrderInvoice_ReturnsEveryDocumentInTheReissueChain 釘住
-// ListOrderDocumentsForBuyer 被寫成 :many 的那個理由。
-//
-// 判準不是「有回東西」，是**兩份都在**：只取第一筆的實作會讓買家看到現行發票而
-// 完全看不到那張被作廢的舊發票（或反過來，取到舊的），而畫面完全正常。
 func TestGetOrderInvoice_ReturnsEveryDocumentInTheReissueChain(t *testing.T) {
 	fx := newReadServer(t, nil)
 	resp, err := fx.server.GetOrderInvoice(context.Background(),
@@ -481,18 +466,6 @@ func TestGetOrderInvoice_ReturnsEveryDocumentInTheReissueChain(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoice_LatestCorrectionSurvivesReissue 釘住 latest_correction_id 的**範圍**。
-//
-// 🔴 更正請求掛在**被作廢的那張** document（rDocOldID）上，而作廢重開完成之後
-// 訂單的最新 document 是**重開的新那張**（rDocNewID）、身上沒有任何 correction 列。
-// 以「最新 document」為範圍去查 ⇒ 每一次**成功**的作廢重開都會讓這一欄立刻變回
-// 空字串，買家一重新載入就看不到「你的更正已完成」——而端點 12 是**只能**靠這一欄
-// 才到得了的（網頁的 fetchInvoiceCorrection 沒有第二個 id 來源）。
-//
-// dev 實測 O323007025（2026-09-05）：correction 7501682805546418176 是 COMPLETED、
-// reissued_document_id 指向現行文件，端點 8 仍回空字串。
-//
-// 變異驗證：把 GetLatestByOrder 的呼叫換回以 latest.ID 查 document ⇒ 本測轉紅。
 func TestGetOrderInvoice_LatestCorrectionSurvivesReissue(t *testing.T) {
 	corr := domain.CorrectionRequest{
 		ID: 8801, DocumentID: rDocOldID, RequestedByBuyerID: buyerA,
@@ -521,11 +494,6 @@ func TestGetOrderInvoice_LatestCorrectionSurvivesReissue(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoice_MasksNotifiedEmail 釘住 MaskEmail 的生產路徑。
-//
-// 欄名 notified_email_masked 就是它的型別契約（§8.1.3(d) 裁決 3 禁止「型別上說謊」
-// 的欄名）⇒ 值必須是遮罩態。明碼出現在這裡等於出現在 devtools、Gateway access log
-// 的 resp_body 與前端 Sentry breadcrumb。
 func TestGetOrderInvoice_MasksNotifiedEmail(t *testing.T) {
 	fx := newReadServer(t, nil)
 	resp, err := fx.server.GetOrderInvoice(context.Background(),
@@ -539,10 +507,6 @@ func TestGetOrderInvoice_MasksNotifiedEmail(t *testing.T) {
 	assertNoSubstring(t, resp, "buyer email 明碼不得出現在回應裡", "acmestore@example.com")
 }
 
-// TestGetOrderInvoice_TierA_ForeignBuyerSeesAwaitingPayment 是端點 8 的 Tier A 陰性。
-//
-// 別人的訂單得到的**不是**錯誤，而是與「這張訂單還沒付款」完全相同的回應——
-// 若 buyer_id 沒有進 SQL 的 WHERE，這裡會拿到兩份文件而當場紅。
 func TestGetOrderInvoice_TierA_ForeignBuyerSeesAwaitingPayment(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -561,11 +525,6 @@ func TestGetOrderInvoice_TierA_ForeignBuyerSeesAwaitingPayment(t *testing.T) {
 	}
 }
 
-// TestListBuyerInvoiceDocuments_TotalComesFromCountNotPageLength 釘住 total 的來源。
-//
-// fake 的 Count 刻意比 List 的母體多 3（模擬「第 2 頁只有 3 列但總數是 23」）：
-// 用 len(records) 充數的實作在這裡當場紅。用 len 的症狀是分頁在第二頁之後說謊
-// ——前端據 total 算出的頁數每翻一頁就變。
 func TestListBuyerInvoiceDocuments_TotalComesFromCountNotPageLength(t *testing.T) {
 	fx := newReadServer(t, func(f *rFixture) { f.docs.countBias = 3 })
 	resp, err := fx.server.ListBuyerInvoiceDocuments(context.Background(),
@@ -585,10 +544,6 @@ func TestListBuyerInvoiceDocuments_TotalComesFromCountNotPageLength(t *testing.T
 	}
 }
 
-// TestListBuyerInvoiceDocuments_PagesCoverTheWholeSetExactlyOnce 是跨頁的鑑別力測試。
-//
-// 逐頁抓完之後，各頁的列數相加必須等於 total，且沒有任何一列出現兩次。
-// OFFSET 分頁在排序鍵不穩定時會漏列或重複，而那兩種失敗都不會報錯。
 func TestListBuyerInvoiceDocuments_PagesCoverTheWholeSetExactlyOnce(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -627,12 +582,6 @@ func TestListBuyerInvoiceDocuments_PagesCoverTheWholeSetExactlyOnce(t *testing.T
 	}
 }
 
-// TestGetSellerInvoiceDocument_MasksBuyerCarrier 是 §8.1.3(b)「載具識別碼：
-// 賣家視角遮罩」的 handler 層斷言。
-//
-// 判準有兩層：① 回應裡是遮罩值 ② **整個序列化後的回應找不到明碼**。
-// 只驗①擋不住「有人多加一個欄位把明碼帶出去」。
-// DB 內是密文、三面對照的完整版在 query_read_integration_test.go。
 func TestGetSellerInvoiceDocument_MasksBuyerCarrier(t *testing.T) {
 	fx := newReadServer(t, nil)
 	resp, err := fx.server.GetSellerInvoiceDocument(context.Background(),
@@ -654,7 +603,6 @@ func TestGetSellerInvoiceDocument_MasksBuyerCarrier(t *testing.T) {
 	}
 }
 
-// TestGetSellerInvoiceDocument_TierA_ForeignStoreIsIndistinguishable 是賣家側的 Tier A 陰性。
 func TestGetSellerInvoiceDocument_TierA_ForeignStoreIsIndistinguishable(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -678,7 +626,6 @@ func TestGetSellerInvoiceDocument_TierA_ForeignStoreIsIndistinguishable(t *testi
 	}
 }
 
-// TestGetSellerInvoiceJob_TierA_ForeignStoreIsIndistinguishable 是 job 面的 Tier A 陰性。
 func TestGetSellerInvoiceJob_TierA_ForeignStoreIsIndistinguishable(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -709,11 +656,6 @@ func TestGetSellerInvoiceJob_TierA_ForeignStoreIsIndistinguishable(t *testing.T)
 	}
 }
 
-// TestListOrderExternalIssuances_DoesNotLeakOtherJobs 釘住 §6.1.10 對 62R 的測試要求
-// （逐字：「要斷言同一張訂單有一筆 FAILED_PERMANENT 的 operation 時，它不出現在回應裡」）。
-//
-// 只驗 happy path 抓不到述詞被放寬，而放寬之後 62R 就退化成 S08 的等價物 ——
-// 那是停權賣家 BLOCK 的畫面。
 func TestListOrderExternalIssuances_DoesNotLeakOtherJobs(t *testing.T) {
 	fx := newReadServer(t, nil)
 	resp, err := fx.server.ListOrderExternalIssuances(context.Background(),
@@ -735,8 +677,6 @@ func TestListOrderExternalIssuances_DoesNotLeakOtherJobs(t *testing.T) {
 	}
 }
 
-// TestListOrderExternalIssuances_ForeignStoreGetsEmptyNot404 釘住「清單端點上的
-// Tier A 正確形狀是空 records，不是 9340」。
 func TestListOrderExternalIssuances_ForeignStoreGetsEmptyNot404(t *testing.T) {
 	fx := newReadServer(t, nil)
 	resp, err := fx.server.ListOrderExternalIssuances(context.Background(),
@@ -752,12 +692,6 @@ func TestListOrderExternalIssuances_ForeignStoreGetsEmptyNot404(t *testing.T) {
 	}
 }
 
-// TestGetInvoiceOverviewForAdmin_SuspendedSellersIsUnavailableNotZero 釘住
-// §6.1.11a 對 suspended_sellers 的逐字要求。
-//
-// 停權狀態的權威是 sellers.status（seller-service），發票模組只提建議、不執行、
-// 也不持有那個狀態 ⇒ 回 "0" 看起來就像「今天沒有人被停權」，而那是一句假話。
-// 同時：那一格**仍然要出現在清單裡**，缺一格會讓前端的 8 格版面塌掉。
 func TestGetInvoiceOverviewForAdmin_SuspendedSellersIsUnavailableNotZero(t *testing.T) {
 	fx := newReadServer(t, nil)
 	resp, err := fx.server.GetInvoiceOverviewForAdmin(context.Background(),
@@ -789,13 +723,6 @@ func TestGetInvoiceOverviewForAdmin_SuspendedSellersIsUnavailableNotZero(t *test
 	}
 }
 
-// TestListRPCs_RejectContractViolations 把四類契約違規一次釘住。
-//
-// 四者都必須是 InvalidArgument 而不是空結果或業務碼：
-//   - 身分欄缺席 ＝ Gateway 沒注入（不是「這個人沒有資料」）
-//   - page_size 超上限 ＝ 前端會以為自己拿到全部（58A T25：不夾住）
-//   - 日期格式鬆散 ＝ AMEGO 實測會回全部歷史，驗證要在最上游一次做對
-//   - 視圖名不認得 ＝ 靜默當成「不篩」會把全部案件交出去
 func TestListRPCs_RejectContractViolations(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -864,7 +791,6 @@ func TestListRPCs_RejectContractViolations(t *testing.T) {
 	}
 }
 
-// TestGetSellerInvoiceComplaint_TierA 是賣家申訴詳情的 Tier A 陰性。
 func TestGetSellerInvoiceComplaint_TierA(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -885,11 +811,6 @@ func TestGetSellerInvoiceComplaint_TierA(t *testing.T) {
 	}
 }
 
-// TestGetInvoiceCorrection_TierA_ThreePredicates 釘住 §8.1.4(b) 對端點 12 的
-// 「三段擁有者述詞缺一不可」。
-//
-// 第三段（該 document 屬於 request 帶進來的那張訂單）最容易被省略，
-// 而省略之後「訂單是我的但發票的買受人不是我」（ADM 事後改過買受人）就變成可讀。
 func TestGetInvoiceCorrection_TierA_ThreePredicates(t *testing.T) {
 	fx := newReadServer(t, nil)
 	ctx := context.Background()
@@ -918,18 +839,6 @@ func TestGetInvoiceCorrection_TierA_ThreePredicates(t *testing.T) {
 	}
 }
 
-// TestGetSellerInvoiceCapabilitySimple_RequiresInternalCallAndSharesTheOverviewProjection
-// 釘住這支內部 RPC 的兩件事。
-//
-// ① 它必須過內部呼叫閘：回的是賣家的稅務審核狀態與接單上限，不是可以讓任何
-//
-//	同 namespace 的 pod 拿走的東西（§5.2 的 x-internal-service 只是入口，
-//	真正的驗證在 interceptor 的簽章）。
-//
-// ② can_issue_automatically 的唯一定義是 invoice_mode == AMEGO_AUTO ——
-//
-//	在這裡另湊一組 if 會漏掉「連線被 SUSPENDED／REVOKED」那一格，而那一格
-//	每一筆都開不出來（決策樹是雙條件，不能只看賣家資格）。
 func TestGetSellerInvoiceCapabilitySimple_RequiresInternalCallAndSharesTheOverviewProjection(t *testing.T) {
 	fx := newReadServer(t, nil)
 
@@ -1018,19 +927,6 @@ func TestResolveStoreNames(t *testing.T) {
 	})
 }
 
-// TestAdminListsPopulateStoreName 是「生產者有沒有填」的機械保證（#3017）。
-//
-// 🔴 **為什麼需要一支掃原始碼的測試**：本票的成因不是邏輯錯，是
-// 「proto 有欄位、gateway 照實透傳、只有生產者那一端從來沒填」，而
-// gateway 的契約測試 fixture 自己手寫了 `StoreName: "測試商店"`
-// ⇒ 生產者永遠回空、測試永遠有值，**兩邊都綠**。
-// 行為層的測試需要一整組 ADM 讀取 repository 的替身（本檔的 rFixture 沒有 wire
-// 稅籍與 provider 帳戶那兩組），成本遠高於它的鑑別力。
-//
-// ⚠️ **這道 gate 擋得住什麼、擋不住什麼**（§3.10 的誠實標註）：
-//   - 擋得住：有人把賦值刪掉、或新增第三個 ADM 列表卻忘了填
-//   - 擋不住：賦值存在但取錯 map、或 resolveStoreNames 根本沒被呼叫到
-//     （後者由上面的 TestResolveStoreNames 與實際 dev 驗證涵蓋）
 func TestAdminListsPopulateStoreName(t *testing.T) {
 	src, err := os.ReadFile("query_read.go")
 	if err != nil {

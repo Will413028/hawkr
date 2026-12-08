@@ -6,23 +6,6 @@ import { fileURLToPath } from "node:url";
 import { canBuyerCancelOrder } from "@/lib/orders/repo";
 import { STATUS_LABEL } from "@/lib/orders/types";
 
-/**
- * #3018｜「或選擇取消」這句話必須對應到一顆真的存在、按下去真的會取消的鍵。
- *
- * ── 這個 bug 為什麼能活著 ────────────────────────────────────────────────
- * 取消鍵的閘門寫的是 `order.canCancel`，而 **gateway 的訂單 DTO 根本沒有那一欄**
- * （實查 `gateway/internal/handler/order.go` 的 `OrderDetailResponse` /
- * `OrderSummaryResponse`）。讀一個不存在的欄位在 TypeScript 是合法的（型別上是
- * `boolean | undefined`）、在執行期是 `undefined` ⇒ 恆 falsy ⇒ 那顆鍵**從來沒有
- * 出現過**，而畫面上的文案照樣寫著「可使用『再次付款』完成這筆訂單，或選擇取消」。
- * 全程 HTTP 200、零錯誤、lint／tsc／既有測試全綠。
- *
- * ⇒ 本檔守三件事，缺一都會讓同一個形狀復活：
- *   ① 判準與 order-service 一致（只有待付款可取消）
- *   ② 買家訂單詳情裡**沒有任何**按鈕的閘門是 `order.canCancel`
- *   ③ 文案與入口共存：說了「或選擇取消」，就要有一顆走 `cancelOrder` 的鍵
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (relativePath: string) =>
 	readFileSync(path.join(root, relativePath), "utf8");

@@ -12,7 +12,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Module is Layer 0（58 號設計書 §4.2.2）：Config / Logger / pool / TxManager / OTel / cipher。
 var Module = fx.Module("config",
 	fx.Provide(Load),
 	fx.Provide(func(cfg *Config) *zap.Logger { return logger.NewLogger(cfg.Env) }),

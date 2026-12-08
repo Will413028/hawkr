@@ -16,9 +16,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// 🔴 requirePrincipal 的 0 一律拒絕：actor_account_id=0 的真正意義是 **Gateway 沒注入**，
-// 那是契約破了，不是「有一位 id 為 0 的管理員」。放行的話，一支需要 ADM 身分的寫入端點
-// 會在沒有身分的情況下真的執行下去，而稽核列會記成 actor 0。
 func TestAdminWrite_RejectsMissingActor(t *testing.T) {
 	s := NewInvoiceServer(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, zap.NewNop())
 	ctx := context.Background()
@@ -55,8 +52,6 @@ func TestAdminWrite_RejectsMissingActor(t *testing.T) {
 	}
 }
 
-// expected_version 是 §6.1.0(10) 的必填欄。缺席不是「用 0 試試看」——0 會是一件從未被
-// 更新過的作業的合法版本，那時 CAS 會通過而 ADM 看到的是三分鐘前那一版。
 func TestAdminWrite_RequiresExpectedVersion(t *testing.T) {
 	s := NewInvoiceServer(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, zap.NewNop())
 	if _, err := s.RetryInvoiceJobForAdmin(context.Background(), &pb.RetryInvoiceJobForAdminRequest{
@@ -77,11 +72,6 @@ type nopTx struct{}
 
 func (nopTx) WithTx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
 
-// 三支 job 端點對「作業不存在」必須回**完全一樣**的 envelope。
-//
-// 為什麼要逐位元比：ADM 面雖然沒有 Tier A 的越權維度，但三支端點只要有一支多帶了一個
-// 欄位（例如把 job_id 回填進 data），就等於對外洩漏「這個 id 存在與否」以外的資訊，
-// 而且會讓前端對同一件事寫出三種處理。proto.Equal 只比語意，Marshal 比的是實際 wire。
 func TestAdminWrite_JobNotFoundIsByteIdentical(t *testing.T) {
 	uc := usecase.NewAdminJob(nopTx{}, notFoundOps{}, nil, nil, nil, nil, nil, nil, nil, nil, usecase.IssuanceConfig{}, func() int64 { return 1 }, zap.NewNop()).
 		WithClock(func() time.Time { return time.Unix(0, 0).UTC() })

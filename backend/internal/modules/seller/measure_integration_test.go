@@ -95,8 +95,6 @@ func (f *fixture) wantSuspended(t *testing.T, label string, accountID, storeID i
 	}
 }
 
-// EffectiveMeasures（SQL）與 model.StateOf（讀取時推導）在邊界時間一致：開始的那一刻已經生效、結束的那一刻已經不生效，前後各
-// 1µs 也一致；沒有固定期間的 RISK 一直生效到被結束。
 func TestEffectiveMeasuresAndStateAgreeAtTheBoundaries(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -135,7 +133,6 @@ func TestEffectiveMeasuresAndStateAgreeAtTheBoundaries(t *testing.T) {
 	}
 }
 
-// 結束、撤銷、縮短之後，讀店家、能力的 NOT_SUSPENDED、ActingStore 與後台清單的停權篩選一起改變：它們是同一個推導。
 func TestSuspensionStateChangesTogetherEverywhere(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -167,7 +164,6 @@ func TestSuspensionStateChangesTogetherEverywhere(t *testing.T) {
 	_ = m
 }
 
-// 措施是唯一來源：資料庫裡沒有另外存一份效果的 suspensions 表。
 func TestThereIsNoSeparateSuspensionsTable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -179,7 +175,6 @@ func TestThereIsNoSeparateSuspensionsTable(t *testing.T) {
 	}
 }
 
-// 同一個帳號可以有多個 RISK 停權（舊的管理員停權一個帳號只能一筆）；停權期間是同一段，最後一個結束才發 StoreUnsuspended。
 func TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -203,8 +198,6 @@ func TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod(t *testing.T) {
 	}
 }
 
-// 資料庫層的保證：裁定一定附理由、依據認定的措施一定有依據（commit 時檢查）、RISK 一定有複審期限、警告不能是 RISK、每個措施同時
-// 只有一筆待處理的請求。
 func TestMeasureSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -365,7 +358,6 @@ func TestSystemActorCanRevokeMeasureWithPendingRequest(t *testing.T) {
 	}
 }
 
-// 措施只能建在還沒關閉的 stint（盤點：舊的不檢查）。
 func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -457,7 +449,6 @@ func TestCreateMeasureValidates(t *testing.T) {
 	}
 }
 
-// 90 天內第 3 次 MEDIUM 升為 HIGH；撤銷的、90 天以前的不算。
 func TestEscalationThirdMediumWithinNinetyDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -487,7 +478,6 @@ func TestEscalationThirdMediumWithinNinetyDays(t *testing.T) {
 	}
 }
 
-// 升級以帳號計（新 stint 繼承舊 stint 的累計）：帳號在店 A 有兩筆 MEDIUM，關店、開店 B，第三筆 MEDIUM 升為 HIGH。
 func TestEscalationCountsTheAccountAcrossStints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -509,8 +499,6 @@ func TestEscalationCountsTheAccountAcrossStints(t *testing.T) {
 	}
 }
 
-// 兩個 MEDIUM 同時建立（帳號已有一個）：以帳號的鎖串行，剛好一個升級。測試先鎖住店家列，等兩個請求都在等鎖再放開，
-// 所以沒有鎖時兩個請求都在放開前算完數量，結果是沒有升級。
 func TestEscalationIsSerialisedByTheAccountLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -546,7 +534,6 @@ func TestEscalationIsSerialisedByTheAccountLock(t *testing.T) {
 	}
 }
 
-// 冪等的建立（request_id，AIP-155）：先查再驗證。
 func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -612,7 +599,6 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	}
 }
 
-// request_id 的範圍是 (管理員, request_id)：另一位管理員用同一個 id 各自建立；驗證失敗不留紀錄，重送照常驗證。
 func TestCreateMeasureRequestIDIsScopedToTheAdminAndFailuresLeaveNoRecord(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -640,7 +626,6 @@ func TestCreateMeasureRequestIDIsScopedToTheAdminAndFailuresLeaveNoRecord(t *tes
 	}
 }
 
-// 兩個並行的相同請求（帶同一個 request_id）只寫一列：兩個都在鎖上等著，後到的撞到唯一索引後回到查詢，回傳原措施。
 func TestConcurrentCreateMeasureWithTheSameRequestIDWritesOneRow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -745,7 +730,6 @@ func (f *fixture) assertMeasureInvariants(t *testing.T) {
 	}
 }
 
-// 連帶撤銷：F 由 M1 建立、被 M2 引用，M2 建立的 G 又被 M3 引用；接受 M1 的申覆且 revoke_findings=true 時，Measures、Findings 都連帶撤銷。
 func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -808,7 +792,6 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	f.assertMeasureInvariants(t)
 }
 
-// 被連帶撤銷的措施上待處理的申覆以 CLOSED 結案（不帶理由），發 MeasureRequestClosed。
 func TestCascadeClosesThePendingAppealOfTheRevokedMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -850,8 +833,6 @@ func TestRevokeWithoutRevokeFindingsLeavesTheCitingMeasuresAlone(t *testing.T) {
 	_ = accountID
 }
 
-// 撤銷的輸入規則：原因不能空，也不能是系統寫入的三個值（模組自己擋，不依賴傳輸層的 AdminRevokeReason）；RISK 措施沒有自己建立的認定，revoke_findings 不能設；被撤銷的認定
-// 不計入升級。
 func TestRevokeInputRules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -883,7 +864,6 @@ func TestRevokeInputRules(t *testing.T) {
 	}
 }
 
-// 已撤銷的措施：連「沒有任何改動」的修改也回已撤銷（直接看狀態，不靠原因清單的順序），不寫入；訊息說已撤銷。
 func TestUpdateRevokedMeasureIsRejectedEvenWhenNothingChanges(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -908,7 +888,6 @@ func TestUpdateRevokedMeasureIsRejectedEvenWhenNothingChanges(t *testing.T) {
 	}
 }
 
-// 撤銷自己建立的認定時，只撤銷自己建立的，引用來的不動；接受申覆 ⇔ APPEAL_ACCEPTED。
 func TestRevokeFindingsOnlyRevokesTheFindingsTheMeasureCreated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -928,8 +907,6 @@ func TestRevokeFindingsOnlyRevokesTheFindingsTheMeasureCreated(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// can_revoke_findings 是 false（只引用別的措施建立的認定）時，revoke_findings=true 在撤銷與接受申覆都被拒絕，什麼都不寫；不帶 revoke_findings 照常撤銷。
-// 自己建立了認定的措施（m2）是 true。
 func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -965,8 +942,6 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	f.assertMeasureInvariants(t)
 }
 
-// 每個動作的前置條件由 model.Measure 的 Can* 一份定義，API 的 can_* 與方法共用：對每個狀態（警告、停權；依據認定、風險類型；
-// 生效中、已結束、已撤銷；有無申覆）逐一嘗試每個動作，「方法成功」要等於「can_X」。
 func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1308,8 +1283,6 @@ func errField(err error) []string {
 	return out
 }
 
-// 結束時間的規則（G7）：新的結束時間必須晚於現在；沒有固定期間的 RISK 改成有期限算縮短、清除 RISK 的結束時間算延長；依據認定的
-// 停權不能清除；警告不能設。
 func TestEndTimeRules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1375,7 +1348,6 @@ func TestEndTimeRules(t *testing.T) {
 	}
 }
 
-// 提出申覆起措施凍結：改理由與延長回 failed_precondition（不帶欄位）；縮短、End、重排複審仍可以；沒申覆過的照舊可改。
 func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1448,7 +1420,6 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	}
 }
 
-// 兩種 etag（G10、G11）：寫註記兩種都不變；ScheduleMeasureReview 只改後台的；admin 改理由之後，賣家帶舊 etag 申覆回 VersionConflict。
 func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1489,8 +1460,6 @@ func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 	}
 }
 
-// 複審期限：RISK 必填，建立與重排時落在 (now, now+30 天]；複審中的 RISK 進收件匣（review_due），只列 RISK、生效中、已進入複審的（review_by 前 24 小時進入，
-// 3cd D′11，成員是 seller.review_measure_review），依 review_by 舊到新；重排之後離開收件匣。
 func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1554,7 +1523,6 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	_ = notDue
 }
 
-// review_due 與其他篩選一起套用（契約：每個篩選都生效）：店家、帳號、依據、申覆狀態、狀態都縮小到期收件匣的結果。
 func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1612,7 +1580,6 @@ func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 	}
 }
 
-// 結束沒有固定期間的 RISK 措施：StoreUnsuspended 一次、停權期間結束、身分快照清掉。
 func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1637,7 +1604,6 @@ func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *te
 	}
 }
 
-// 兩種依據的措施重疊時是同一段停權期間；一個結束另一個還在就不恢復。
 func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1682,7 +1648,6 @@ func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 	}
 }
 
-// 到期由排在 ends_at 的 job 重算：到期後恢復、發 StoreUnsuspended；是否生效看傳入的時間；重跑是冪等的。
 func TestMeasureExpiryJobEnds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1719,7 +1684,6 @@ func TestMeasureExpiryJobEnds(t *testing.T) {
 	must(t, f.module.ExpireMeasure(ctx, uuid.NewV7(), ends))
 }
 
-// 縮短結束時間會再排一個結束 job 並重算；已結束的措施不能延長（再限制要另立措施）；沒有改變不產生版本。
 func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1767,8 +1731,6 @@ func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 	}
 }
 
-// 對帳掃描有進行中停權期間或此刻有生效中停權措施的帳號（已到期、期間已結束的措施雖然仍是 ENFORCED 也不掃；警告與已撤銷的
-// 不掃），並修補兩種不一致：有期間卻沒有生效中的措施（結束 job 沒跑）、有生效中的措施卻沒有期間。
 func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1822,8 +1784,6 @@ func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *te
 	}
 }
 
-// 措施的效果以帳號為單位，到期之後可以開店（讀取時推導，不必等結束 job）；舊 stint 上留著的停權期間由之後第一次重算結束，不會
-// 跟到新的 stint：新的 stint 再被停權時，舊的期間以 StoreUnsuspended 結束、新的 stint 開始自己的一段。
 func TestMeasureFollowsTheAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1858,7 +1818,6 @@ func TestMeasureFollowsTheAccount(t *testing.T) {
 	}
 }
 
-// 帳號所有 stint 都關閉時，停權期間留在那個 stint，到期之後結束；已結束的措施不能延長，所以帳號不會因此再次停權。
 func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1891,8 +1850,6 @@ func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.
 	}
 }
 
-// 停權狀態不存：措施一到期，不必任何 job，讀店家、能力檢查、寫入與開店都已經看到恢復（ADR 2026-10-18-seller-governance-consolidated「考慮過的方案」的「停權狀態」）。
-// 到期的那一刻（now = ends_at）已經不生效。
 func TestSuspensionIsDerivedAtReadTimeWithoutAnyJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1930,8 +1887,6 @@ func TestSuspensionIsDerivedAtReadTimeWithoutAnyJob(t *testing.T) {
 	}
 }
 
-// worker 的時鐘比寫入措施的時鐘慢：job 在 ends_at 被取出，但 worker 的 now 還在 ends_at 之前。以 max(ends_at, now) 判斷，
-// 這一輪仍然結束停權期間（CR-3）；用 now 判斷會把剛到期的措施當成還生效，什麼都不做。
 func TestExpiryJobWithASlowWorkerClockStillEnds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1949,7 +1904,6 @@ func TestExpiryJobWithASlowWorkerClockStillEnds(t *testing.T) {
 	}
 }
 
-// 措施後來延後：舊的結束 job 照樣在舊的 ends_at 執行，判斷時間是舊的 ends_at，新的結束時間更晚，措施繼續生效，期間不會被提早結束。
 func TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1969,7 +1923,6 @@ func TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective(t *testing.T) {
 	}
 }
 
-// 接受申覆在同一個 transaction 撤銷措施並解除效果：事件失敗時全部回滾。
 func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2079,8 +2032,6 @@ func TestAppealRules(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 賣家看到帳號所有 stint 上的措施，新到舊，可依狀態篩選；admin 的措施列表以 keyset 翻頁並可依店家、帳號、狀態、依據、申覆篩選，
-// 待裁定的申覆依提出時間舊到新。
 func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2172,7 +2123,6 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	}
 }
 
-// admin 的單筆與列表都帶店名（批次讀取，不依筆數多查），並帶各動作不能操作的原因。
 func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2242,7 +2192,6 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	}
 }
 
-// 賣家的措施列表帶期間與依據：停權有開始與結束，警告沒有結束時間；時間到了不改變列表看到的值也不改版本，調整結束時間與撤銷才改。
 func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2292,11 +2241,6 @@ func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 	}
 }
 
-// 通報與案件的資料庫保證：檢舉人是正數的買家（沒有匿名）、已採取措施一定在案件裡、結果與時間成對、通報的店家與平台判定類別一定等於案件的（複合外鍵）、
-// 移動紀錄的通報與兩個案件是同一家店、措施的來源案件是同一家店的、註記剛好掛在案件或措施的其中一個、改嚴重度的改前改後只在案件的註記、
-// 同一家店同一個類別同時最多一個進行中的案件、佐證的位置在一筆通報全部佐證的張數之內。
-// 每個案例只違反一條約束，而且指名是哪一條（wantViolates）：只看「有錯誤」會把參數數量不符之類不是資料庫擋下的錯誤也當成通過，
-// 也會讓同時違反兩條約束的案例遮住其中一條（拿掉它測試仍然通過）。SQL 裡的 $1 是 s 的 store_id，直接代入文字（不用參數）。
 func TestReportSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2381,9 +2325,6 @@ func TestReportSchemaConstraints(t *testing.T) {
 	}
 }
 
-// Recompute 先鎖住帳號的 stint 再讀措施（CR-1）。測試先拿住店家列的鎖，Recompute 卡在鎖上；這時候另一個交易撤銷了措施並
-// commit，放開鎖之後 Recompute 看到的必須是撤銷之後的措施：先讀再鎖的話，它拿著撤銷之前的措施判斷，開始一段沒有任何措施支撐
-// 的停權期間。
 func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2421,7 +2362,6 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	}
 }
 
-// 申覆的資格是帳號擁有這筆措施，不是帳號現在有沒有店家（DR B-5）：所有 stint 都關閉的帳號照樣受處分（關店不解除），必須還能申覆。
 func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2447,9 +2387,6 @@ func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 	}
 }
 
-// 撤銷、提出申覆、裁定申覆都依據管理員可以在狀態不變時改掉的內容（UpdateMeasure）：後台的版本必填，過時的版本回 VersionConflict、
-// 不寫入；賣家的申覆看賣家看得到的版本。不推斷重送：指令生效後帶舊版本再送一次，後台的指令一樣是 VersionConflict（不寫入、不重發
-// 事件），賣家重送同一個 etag 的申覆是「已申覆過」（failed_precondition，賣家的版本沒有因為申覆改變）。
 func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2546,7 +2483,6 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	}
 }
 
-// 申覆遇到後台改過的措施：賣家帶改動前的 etag 是衝突，不確認新的佐證、不寫入。
 func TestStaleSellerEtagDoesNotConfirmOrWrite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2571,7 +2507,6 @@ func TestStaleSellerEtagDoesNotConfirmOrWrite(t *testing.T) {
 	f.wantAsset(t, newAsset, "STAGED")
 }
 
-// can_appeal 與 SubmitAppeal 的前置檢查是同一個規則：未撤銷且沒申覆過才為真；申覆提出後與撤銷後為假。
 func TestMeasureCanAppealFollowsTheSubmitAppealRule(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2600,7 +2535,6 @@ func TestMeasureCanAppealFollowsTheSubmitAppealRule(t *testing.T) {
 	}
 }
 
-// Postgres 只存到微秒：重送「目前的結束時間加 500ns」是同一個值，不能被當成延長（凍結時）或一次修改（沒凍結時）。
 func TestUpdateMeasureComparesEndTimeAtMicrosecondPrecision(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2622,8 +2556,6 @@ func TestUpdateMeasureComparesEndTimeAtMicrosecondPrecision(t *testing.T) {
 	resend("appealed", f.measureOf(t, m.ID))
 }
 
-// 單張佐證的問題（空白、media 拒絕 token、不是機敏上傳）指到那一張（EvidenceTokens[i]），整個欄位的問題（張數上限）指 EvidenceTokens；
-// media 的內部錯誤照舊（不是 invalid_argument）。通報與申覆共用同一組檢查與確認。
 func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2692,8 +2624,6 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 	}
 }
 
-// measures、violations 的 account_id 是 stores.account_id 的複本：複合外鍵 (store_id, account_id) 讓資料庫保證兩者相等；
-// measure_requests 沒有讀者，不存帳號。
 func TestAccountCopiesAreHeldEqualToTheStoreByCompositeForeignKeys(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

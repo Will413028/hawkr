@@ -10,8 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
 )
 
-// 跨進程共享的時間只來自資料庫：presence 的 expires_at 與配發 seq 時寫的 last_message_at 都只由 SQL 的 now() 產生，
-// 所以這些查詢的參數型別裡不能有時間。
 func TestSharedTimestampsAreNeverParameters(t *testing.T) {
 	t.Parallel()
 	params := []any{

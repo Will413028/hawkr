@@ -10,18 +10,6 @@ import {
 } from "./helpers/mock-procurement-rfq";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
-/**
- * A8：已發布的採購成果，在重整之後仍然打得開。
- *
- * 為什麼一定要 browser 層：這個缺陷不在掛載條件（那個早就吃了
- * `publishedPublication`，還有一條 source 斷言釘著），而在可見性——`hasResults`
- * 只看 candidateSet，於是面板掛得起來卻永遠 `hidden`、開啟鈕也不 render。
- * 只驗 DOM 有沒有掛載會漏掉整個缺陷。
- *
- * ⛔ GetSnapshot 的 `publishedRfq` 形狀以 procurement.proto 的 `PublishedRfq` 為準。
- * `GetSnapshotResponse` 沒有候選集欄位——所以「重整後只有 publication、沒有候選」
- * 不是假想的邊界，是唯一可能的形狀。
- */
 const PROCUREMENT_PATH = "/account/messages/assistant/procurement";
 const REQUEST_ID = "1234567890123456788";
 

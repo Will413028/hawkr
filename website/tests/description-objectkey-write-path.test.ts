@@ -1,29 +1,3 @@
-/**
- * hawkr-website#430 D4-M1 — a display URL must never reach the field the
- * backend persists as an imageKey (10 檔 §25 / 49 §6.1).
- *
- * This is not a dead-fallback cleanup. It is a live write-path bug, proven on
- * dev on 2026-08-05:
- *
- *   PUT /app/products/866542657374814537 with
- *     description.blocks[] = [{ type:"image",
- *       imageKey:"https://test-media.example.com/i/original/public/product/…png" }]
- *   → GET the same product returns the block verbatim:
- *       { imageKey: "https://test-media.example.com/i/original/public/…png",
- *         url:       "https://test-media.example.com/i/original/public/…png" }
- *
- * Gateway does NOT normalize this input — `convertDescriptionInputToProto`
- * (gateway/internal/handler/seller_product.go) copies `ObjectKey` straight
- * through, unlike banner which runs `resolveInputObjectKey`
- * (content.go + media_input.go). So the frontend is the only thing standing
- * between the editor and a polluted row.
- *
- * And the editor DOES produce that shape: the Editor.js uploader stores
- * `{ file: { url: <full CDN URL>, stagedToken } }` (DescriptionEditor.tsx) —
- * there is no `file.imageKey` on a fresh upload — and the old
- * `imageKey: d.file?.imageKey ?? displayUrl` therefore sent the URL.
- */
-
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toObjectKey } from "../lib/media/cdn";

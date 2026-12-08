@@ -78,9 +78,6 @@ func TestSellerComplaint_Respond_Resent(t *testing.T) {
 	}
 }
 
-// TestSellerComplaint_Respond_NeedPlatformHelp 驗 K03：它是合法選項，而且走另一條邊。
-//
-// 把它做成「不算回覆」的後果是賣家請求平台協助之後仍被 SLA 計為逾期。
 func TestSellerComplaint_Respond_NeedPlatformHelp(t *testing.T) {
 	fx := newSellerComplaintFixture("OPEN", 2)
 
@@ -104,7 +101,6 @@ func TestSellerComplaint_Respond_NeedPlatformHelp(t *testing.T) {
 	}
 }
 
-// TestSellerComplaint_Respond_NeedPlatformHelpRequiresNote 驗 K03 的必填說明。
 func TestSellerComplaint_Respond_NeedPlatformHelpRequiresNote(t *testing.T) {
 	fx := newSellerComplaintFixture("OPEN", 2)
 
@@ -120,7 +116,6 @@ func TestSellerComplaint_Respond_NeedPlatformHelpRequiresNote(t *testing.T) {
 	}
 }
 
-// TestSellerComplaint_Respond_StateNotAllowed 驗 rows=0 ⇒ 9336，且不得留下半套。
 func TestSellerComplaint_Respond_StateNotAllowed(t *testing.T) {
 	fx := newSellerComplaintFixture("RESOLVED", 2)
 	fx.complaints.casFails = true
@@ -136,9 +131,6 @@ func TestSellerComplaint_Respond_StateNotAllowed(t *testing.T) {
 	}
 }
 
-// TestSellerComplaint_Respond_UnknownAction 驗值域外的 action ⇒ 400 而不是 9336。
-//
-// 9336 的語意是「這個動作在目前狀態下不允許」，而值域外的字串連「是哪個動作」都答不出來。
 func TestSellerComplaint_Respond_UnknownAction(t *testing.T) {
 	fx := newSellerComplaintFixture("OPEN", 2)
 
@@ -159,7 +151,6 @@ func TestSellerComplaint_Respond_UnknownAction(t *testing.T) {
 	}
 }
 
-// TestSellerComplaint_Respond_TierA 驗越權與查無共用 9309。
 func TestSellerComplaint_Respond_TierA(t *testing.T) {
 	fx := newSellerComplaintFixture("OPEN", 2)
 	fx.complaints.sellerErr = notFoundErr(bizcode.InvoiceComplaintNotFound)
@@ -184,9 +175,6 @@ func TestSellerComplaint_Respond_VersionConflict(t *testing.T) {
 	assertBiz(t, err, bizcode.SellerTaxProfileVersionConflict)
 }
 
-// TestSellerComplaint_Respond_EventPayloadHasNoFreeText 驗 payload 邊界。
-//
-// §6.3.3.3 逐字：P8／P9／P10 不放買家或賣家填寫的自由文字（可能含個資與情緒性內容）。
 func TestSellerComplaint_Respond_EventPayloadHasNoFreeText(t *testing.T) {
 	fx := newSellerComplaintFixture("OPEN", 2)
 	const secret = "客訴內容：買家住在台北市信義區XX路"
@@ -240,16 +228,6 @@ func newSellerJobFixture(status string, version int64) *sellerJobFixture {
 		audit: audit, outbox: outbox}
 }
 
-// TestSellerJob_ReportExternalIssuance_ActorIsSellerOnBothAxes 守「兩條軸記同一個 actor」。
-//
-// 🔴 這支測試的存在理由是一次 dev 實機驗證（2026-09-07，op `7501682158306590721`，
-// 以賣家身分打端點 62）：`invoice_status_history` 的 DOCUMENT 軸記 `SELLER`、
-// 而 OPERATION 軸記 **`ADMIN`**。成因是 `resolveExternally` 相鄰兩行分別呼叫
-// `appendHistory`（寫死 `jobActorAdmin`）與 `appendHistoryAs`（吃 `in.ActorType`）——
-// 而 `appendHistoryAs` 的註解自己就寫著「端點 62 走 SELLER」，**知道要改的人只改了一半**。
-//
-// 既有的 TestSellerJob_ReportExternalIssuance 驗了狀態轉換卻沒驗 actor，所以全綠。
-// 發票留痕保存 5 年供稅務稽核，把賣家自行開立回報記成 ADM 做的是實質稽核缺陷。
 func TestSellerJob_ReportExternalIssuance_ActorIsSellerOnBothAxes(t *testing.T) {
 	fx := newSellerJobFixture("MANUAL_PROCESS_ALLOWED", 4)
 
@@ -330,10 +308,6 @@ func TestSellerJob_ReportExternalIssuance(t *testing.T) {
 	}
 }
 
-// TestSellerJob_ReportExternalIssuance_NotAllowed 驗 9349：唯一來源狀態是 MANUAL_PROCESS_ALLOWED。
-//
-// 不在那一格就回碼，**不是**靜默成功：賣家按了沒反應而 operation 永遠停在非終態，
-// 買家端永遠顯示「處理中」，法定期限照樣倒數。
 func TestSellerJob_ReportExternalIssuance_NotAllowed(t *testing.T) {
 	fx := newSellerJobFixture("FAILED_PERMANENT", 4)
 
@@ -347,7 +321,6 @@ func TestSellerJob_ReportExternalIssuance_NotAllowed(t *testing.T) {
 	}
 }
 
-// TestSellerJob_ReportExternalIssuance_TierA 驗越權與查無共用 9340。
 func TestSellerJob_ReportExternalIssuance_TierA(t *testing.T) {
 	fx := newSellerJobFixture("MANUAL_PROCESS_ALLOWED", 4)
 	fx.ops.sellerViewErr = notFoundErr(bizcode.InvoiceJobNotFound)
@@ -375,7 +348,6 @@ func TestSellerJob_ReportExternalIssuance_VersionConflict(t *testing.T) {
 	}
 }
 
-// TestSellerJob_ReportExternalIssuance_BadInput 驗四種契約違規全部回 400（不是 9349）。
 func TestSellerJob_ReportExternalIssuance_BadInput(t *testing.T) {
 	cases := []struct {
 		name string
@@ -406,7 +378,6 @@ func TestSellerJob_ReportExternalIssuance_BadInput(t *testing.T) {
 	}
 }
 
-// TestSellerJob_ReportExternalIssuance_DateBeforePayment 驗發票日不得早於付款日。
 func TestSellerJob_ReportExternalIssuance_DateBeforePayment(t *testing.T) {
 	fx := newSellerJobFixture("MANUAL_PROCESS_ALLOWED", 4)
 
@@ -422,7 +393,6 @@ func TestSellerJob_ReportExternalIssuance_DateBeforePayment(t *testing.T) {
 	}
 }
 
-// I7：賣家回覆也要留痕（#3109）。complaint_events 是時間軸不是稽核表。
 func TestSellerComplaint_Respond_WritesStatusHistory(t *testing.T) {
 	fx := newSellerComplaintFixture("OPEN", 2)
 

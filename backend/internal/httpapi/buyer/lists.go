@@ -16,15 +16,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Ports 是買家清單顯示資料的來源。
 type Ports struct {
 	Products Products
-	// Skus 是補貨訂閱確認規格現況的來源。
+
 	Skus   Skus
 	Stores Stores
 	Orders Orders
 	CRM    CRM
-	// Followed 是「追蹤中」動態的來源；httpapi.NewHandler 組裝，呼叫端不填。
+
 	Followed FollowedProducts
 }
 
@@ -475,8 +474,6 @@ func (h *App) ListRestockSubscriptions(ctx context.Context, req *connect.Request
 	return connect.NewResponse(out), nil
 }
 
-// SubscribeRestock 訂閱規格的補貨通知。規格不存在、已刪除或不屬於 product_id 回 not_found（不區分原因）；規格目前有貨（D26）回
-// failed_precondition 與 RESTOCK_SKU_IN_STOCK。確認與寫入之間規格才變成有貨的競態不處理：訂閱留到下一次由缺貨變有貨時通知。
 func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.SubscribeRestockRequest]) (*connect.Response[pb.SubscribeRestockResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {

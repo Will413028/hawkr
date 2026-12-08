@@ -261,12 +261,6 @@ func (w *responseBodyWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// Unwrap lets http.ResponseController reach the underlying connection.
-// gin.ResponseWriter (the embedded interface field's type) does not declare
-// Unwrap() even though gin's concrete implementation has it — embedding an
-// interface only promotes methods the interface itself declares. Without
-// this, SetReadDeadline/SetWriteDeadline calls against a Logger-wrapped
-// c.Writer silently no-op instead of reaching the real connection.
 func (w *responseBodyWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
@@ -295,12 +289,6 @@ func appendTraceFields(fields []zap.Field, ctx context.Context) []zap.Field {
 	return fields
 }
 
-// Logger logs request and response details for every API call. Prod takes a
-// metadata-only path that never reads request/response bodies (architectural
-// elimination, not a config toggle that can be left on by mistake — see
-// #2506's design spec §2 for why). Dev/staging keep body capture but redact
-// by allowlist (Task 2). diagnosticOverrideActive lets a specific prod route
-// borrow the dev path for a config-scoped, expiring window (Task 4).
 func Logger() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if pkgconfig.IsProduction() && !diagnosticOverrideActive(c) {

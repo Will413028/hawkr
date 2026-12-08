@@ -239,8 +239,6 @@ func (d *restDriver) SellerList(ctx context.Context, c ch.Caller, keyword string
 	return d.list(ctx, c, appProducts, q)
 }
 
-// SellerUpdate 以呼叫者讀到的唯一 SKU 的 ID 編輯（gateway 要既有 SKU 帶 id；讀不到時以不存在的 ID 送出，讓
-// product-service 自己判斷擁有者）。
 func (d *restDriver) SellerUpdate(ctx context.Context, c ch.Caller, id string, in ProductInput) (Product, error) {
 	skuID := d.Unknown()
 	var cur wireProduct
@@ -258,8 +256,6 @@ func (d *restDriver) SellerUpdate(ctx context.Context, c ch.Caller, id string, i
 	return w.product()
 }
 
-// SellerSetStock 以舊的整份編輯改庫存（舊的 product-service 沒有 SetStock，也沒有預期值的比對，expected 不檢查）：
-// 讀回名稱、分類與價格，只換 SKU 的庫存，不動 hashtag。
 func (d *restDriver) SellerSetStock(ctx context.Context, c ch.Caller, id string, quantity, _ int64) error {
 	var cur wireProduct
 	if err := d.rest.Do(ctx, c, http.MethodGet, appProducts+"/"+url.PathEscape(id), nil, &cur); err != nil {

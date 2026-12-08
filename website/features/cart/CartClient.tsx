@@ -1193,10 +1193,6 @@ function SavedForLater({
 	);
 }
 
-/**
- * Cart icon shown above the empty-cart copy. Same icon as the navbar's
- * `購物車` action so it feels familiar.
- */
 function CartEmptyIcon() {
 	return (
 		<div

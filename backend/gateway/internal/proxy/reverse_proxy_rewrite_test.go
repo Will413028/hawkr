@@ -52,9 +52,6 @@ func startGateway(t *testing.T, method, pattern string, h gin.HandlerFunc) *http
 	return gw
 }
 
-// CreateProxy：/api/v1 前綴必須被 strip，Host 必須改成上游的 host:port。
-// 這是發票 PDF 串流路由與
-// 賣家 PATCH /app/sellers/:id 實際依賴的行為。
 func TestCreateProxy_StripsAPIPrefixAndSetsHost(t *testing.T) {
 	lastRequest := startFakeUpstream(t, "invoice")
 	upstreamHost := services["invoice"].Host + ":" + services["invoice"].Port

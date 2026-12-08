@@ -121,12 +121,6 @@ func TestBuildOrderTimeline_LastNodeIsAlwaysCurrentStatus(t *testing.T) {
 	}
 }
 
-// 結案節點（送達／完成／取消）有專屬時間欄，時間軸最後一格必須帶上它。
-//
-// 這一格正是時間軸最重要的資訊——「這筆訂單什麼時候完成／取消的」。曾經三者一律送空
-// 字串，前端因此完全不渲染那一行。
-//
-// 鑑別力：把 buildOrderTimeline 規則 2 改回 `entry(current, "")`，三個子測全部轉紅。
 func TestBuildOrderTimeline_TerminalNodeCarriesItsOwnTimestamp(t *testing.T) {
 	const (
 		created   = "2026-08-05T07:59:56Z"
@@ -185,10 +179,6 @@ func TestBuildOrderTimeline_TerminalNodeCarriesItsOwnTimestamp(t *testing.T) {
 	}
 }
 
-// 沒有專屬時間欄的狀態仍送空字串，前端據此不渲染時間那一行。
-//
-// 這是與上一支對稱的另一半：規則 2 不得為了「每個節點都有時間」而拿 updated_at 之類的
-// 欄位充數——那一欄會被任何後續寫入推走（dev 實測最大漂 22.7 天）。
 func TestBuildOrderTimeline_StatusWithoutOwnColumnHasNoFabricatedTime(t *testing.T) {
 	const (
 		created = "2026-08-05T07:59:56Z"

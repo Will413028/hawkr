@@ -31,11 +31,6 @@ function focusWithoutScrolling(target: HTMLElement | null): void {
 	if (target?.isConnected) target.focus({ preventScroll: true });
 }
 
-/**
- * Owns one open session from the lightweight status shell through the real
- * viewer. Keeping focus restoration and scroll locking outside the imported
- * module prevents a cold-load handoff from forgetting the original card.
- */
 export function HomePostDetailViewerBoundary({
 	resource,
 	returnFocusRef,

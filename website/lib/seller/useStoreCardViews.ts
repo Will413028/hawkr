@@ -30,10 +30,6 @@ export function useStoreCardText(): StoreCardText {
 	}, [ut]);
 }
 
-/**
- * 一個畫面一次的 BatchGetStores，依 B11 轉成呈現。`views` 以店家 id 為鍵；沒有卡片的店不在裡面。
- * 讀取失敗或還在讀時 `views` 是空的，`settled` 為 false：呼叫端不顯示連結，不退回快照裡的店網址。
- */
 export function useStoreCardViews(ids: readonly string[]): {
 	views: ReadonlyMap<string, StoreCardView>;
 	settled: boolean;

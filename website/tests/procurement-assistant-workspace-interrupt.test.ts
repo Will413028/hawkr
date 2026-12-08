@@ -4,12 +4,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * AssistantWorkspace.tsx 對 session.pendingInterrupt 的 wiring。跟
- * `procurement-assistant-workspace-handoff.test.ts` 同一個慣例：這個檔案在本
- * repo沒有 render-based 測試（沒有 JSX harness），改用 source-text 斷言鎖住
- * 關鍵行為，取代逐一手動點擊驗證。
- */
 const root = fileURLToPath(new URL("..", import.meta.url));
 const source = readFileSync(
 	path.join(root, "features/procurement-assistant/AssistantWorkspace.tsx"),

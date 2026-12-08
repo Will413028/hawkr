@@ -49,7 +49,6 @@ func (f *fixture) queueRow(t *testing.T, productID uuid.UUID) (queueRow, bool) {
 	return r, true
 }
 
-// 提交同 transaction 登記待重算（每商品一列、序號遞增），不碰 catalog；worker 跑過才寫入絕對值並清掉列。
 func TestSubmitRequestsRatingRecomputeAndWorkerProjectsIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -76,7 +75,6 @@ func TestSubmitRequestsRatingRecomputeAndWorkerProjectsIt(t *testing.T) {
 	}
 }
 
-// 商品在 catalog 不存在：評價照常成功；worker 記錄後刪列，不進重試。
 func TestReviewSucceedsWhenProductIsMissingAndWorkerDropsTheRow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -95,9 +93,6 @@ func TestReviewSucceedsWhenProductIsMissingAndWorkerDropsTheRow(t *testing.T) {
 	}
 }
 
-// 處理中到的新請求不遺失：SetRating 執行當下另一個 transaction 提交了新評價（序號加一），worker 完成時序號已變，不刪列而重排（立即到期）；
-// 一輪 Run 會反覆認領到沒有到期列為止，所以同一輪內重排的列被再處理一次，寫入含新評價的值。
-// 若完成時不比對序號（刪列），第一次寫入後列就消失，第二次寫入 (3,2) 不會發生。
 func TestRequestArrivingWhileProcessingIsNotLost(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -116,8 +111,6 @@ func TestRequestArrivingWhileProcessingIsNotLost(t *testing.T) {
 	}
 }
 
-// 清快取在 SetRating 之後（同一個 transaction，commit 後才可見）：先 lock、再 set、最後 revalidate；
-// 商品頁與店家頁（商品卡顯示評分與則數）的 tag 都要清。
 func TestProductCacheIsBustedAfterSetRating(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -138,7 +131,6 @@ func TestProductCacheIsBustedAfterSetRating(t *testing.T) {
 	}
 }
 
-// 統計與 catalog 現值相同就不寫入、不清快取（全量對帳不會製造寫入與失效）。
 func TestUnchangedRatingIsNotWrittenNorBusted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -154,7 +146,6 @@ func TestUnchangedRatingIsNotWrittenNorBusted(t *testing.T) {
 	}
 }
 
-// 買家停用不經評價寫入：統計變了卻沒有待重算列；全量對帳登記有評價的商品，worker 才補正。
 func TestReconcileFixesDriftFromDeactivatedBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -183,7 +174,6 @@ func TestReconcileFixesDriftFromDeactivatedBuyer(t *testing.T) {
 	}
 }
 
-// 失敗在同列累計次數、指數退避、放掉租約；退避期內不重跑，到期後才重跑；成功後刪列。
 func TestFailureBacksOffOnTheSameRow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -215,7 +205,6 @@ func TestFailureBacksOffOnTheSameRow(t *testing.T) {
 	}
 }
 
-// 即時請求排在對帳登記的大量待辦之前（即使對帳的列到期得更早），而且一輪 Run 反覆認領到沒有到期列為止，不只一批。
 func TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -240,7 +229,6 @@ func TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches(t *tes
 	}
 }
 
-// 對帳不重置已停手的列（只有即時請求能重置）：永遠失敗的商品不會每小時被對帳救活重試。
 func TestReconcileDoesNotResetStoppedRowButLiveRequestDoes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -265,7 +253,6 @@ func TestReconcileDoesNotResetStoppedRowButLiveRequestDoes(t *testing.T) {
 	}
 }
 
-// ctx 在處理中取消（job 逾時）：失敗仍記在列上（脫離取消的 ctx），並放掉租約。
 func TestFailureIsRecordedEvenWhenContextIsCanceled(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -283,7 +270,6 @@ func TestFailureIsRecordedEvenWhenContextIsCanceled(t *testing.T) {
 	}
 }
 
-// 租約在處理中被別人接手（claim_token 換了）：完成不刪列、失敗不計次數，那一列留給新的擁有者。
 func TestStaleLeaseOwnerCannotFinishOrFailTheRow(t *testing.T) {
 	t.Parallel()
 	takeover := func(f *fixture, t *testing.T) uuid.UUID {

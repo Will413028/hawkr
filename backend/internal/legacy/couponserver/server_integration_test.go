@@ -162,7 +162,6 @@ func (f *fixture) consume(order, instance string) *pb.ConsumeCouponResponse {
 	return r.Msg
 }
 
-// 活動 id 對到買家持有的那一張券：領過的通過並回折抵；沒領過回 7011 且不發券；別的買家的券不會被借用。
 func TestValidateMapsTemplateToTheBuyersVoucher(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -196,7 +195,6 @@ func TestValidateMapsTemplateToTheBuyersVoucher(t *testing.T) {
 	}
 }
 
-// 鎖券：活動 id 對到買家的券後以 order_no 鎖定，instance_id 是券 id；同一筆訂單重送冪等；別的訂單鎖不到已鎖住的券。
 func TestReserveLocksTheBuyersVoucherForTheOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -223,7 +221,6 @@ func TestReserveLocksTheBuyersVoucherForTheOrder(t *testing.T) {
 	}
 }
 
-// BD1、BD2：Lock 用請求的店家與金額重驗；範圍外的店家、低於門檻都鎖不到，券維持可用。
 func TestReserveRechecksStoreScopeAndThreshold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -270,7 +267,6 @@ func TestReserveNotClaimedIsTheSameAsValidate(t *testing.T) {
 	}
 }
 
-// 缺 store_id、order_amount、order_no、template_id 或格式錯誤都是 InvalidArgument：不略過店家與門檻檢查，也不鎖券。
 func TestReserveRejectsMissingFieldsAsInvalidArgument(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -297,7 +293,6 @@ func TestReserveRejectsMissingFieldsAsInvalidArgument(t *testing.T) {
 	}
 }
 
-// 門檻不足、被別單鎖住都是 valid=false 加原因（code 0），不是 gRPC 錯誤。
 func TestValidateReportsUnusableVouchersAsInvalid(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -320,7 +315,6 @@ func TestValidateReportsUnusableVouchersAsInvalid(t *testing.T) {
 	}
 }
 
-// 核銷以 order_no 為鍵：不帶 instance_id 也成功，重送冪等；沒有持有任何券回 success=false、7009。
 func TestConsumeByOrderNoIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -341,8 +335,6 @@ func TestConsumeByOrderNoIsIdempotent(t *testing.T) {
 	}
 }
 
-// 釋放以 order_no 為鍵：instance_id 省略或帶錯的值都釋放持有這筆訂單的那張券；回應遺失後不帶 instance_id 重送仍成功；
-// 釋放後別的訂單可以鎖；沒有持有券的訂單（鎖券回應遺失、訂單沒記 instance id）也回成功。
 func TestReleaseByOrderNoIsIdempotentWithoutInstanceID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -393,8 +385,6 @@ func (f *fixture) grant(source, buyer string) *pb.GrantSellerCompensationCouponR
 	return r.Msg
 }
 
-// 補償券以 source_id 去重：同一個售後單重送只建一張並回同一個 template_id；不同售後單各一張；缺 source_id 是 400；
-// 同一個 source_id 給不同買家是 400，不會多發。
 func TestCompensationDedupesBySourceID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

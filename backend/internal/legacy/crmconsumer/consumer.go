@@ -1,6 +1,3 @@
-// Package crmconsumer 把舊 Java 服務的 order.completed 與 aftersales.refund.completed 事件接到 crm 模組的消費統計投影（過渡：ordering 搬進單體後退場）。
-// RabbitMQ handler 只解碼與驗證，然後排一個 River job 並 ack；worker 呼叫 crm 模組（退款先在 tx 外向舊訂單服務解析店家與買家）。
-// internal/app 的 worker 登記 job 並跑 Run。
 package crmconsumer
 
 import (
@@ -18,18 +15,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// Recorder 是 crm 模組的投影入口；正式組裝傳 *crm.Module。
 type Recorder interface {
 	RecordOrderCompleted(context.Context, crm.OrderCompleted) (bool, error)
 	RecordRefund(context.Context, crm.Refund) (bool, error)
 }
 
-// Parties 解析訂單的買家與店家（退款事件沒有帶）；正式組裝傳 *orderservice.Client。訂單不存在回 orderservice.ErrOrderNotFound。
 type Parties interface {
 	OrderParties(ctx context.Context, orderNo string) (orderservice.OrderParties, error)
 }
 
-// Consumer 是 crm 的 legacy consumer。
 type Consumer struct {
 	CRM    Recorder
 	Orders Parties
@@ -53,8 +47,6 @@ type orderCompletedEvent struct {
 	TotalActualAmount string `json:"total_actual_amount"`
 }
 
-// OrderCompletedArgs 是 order.completed 的投影 job；冪等鍵 event_id（Java outbox 重試間不變）是 River 的唯一鍵，只減少重複排程，
-// 正確性來自 crm.ledger 的 UNIQUE(dedup_key)。
 type OrderCompletedArgs struct {
 	EventID string `json:"event_id" river:"unique"`
 	OrderNo string `json:"order_no"`
@@ -63,10 +55,8 @@ type OrderCompletedArgs struct {
 	Amount  int64  `json:"amount"`
 }
 
-// Kind 是 River 的 job 種類。
 func (OrderCompletedArgs) Kind() string { return "legacy.crm_order_completed" }
 
-// InsertOpts 以 event_id 合併重複排程。
 func (OrderCompletedArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}}
 }
@@ -79,7 +69,6 @@ func positiveID(field, v string) (int64, error) {
 	return id, nil
 }
 
-// OrderCompleted 驗證 order.completed 並排入投影 job。
 func (c Consumer) OrderCompleted(ctx context.Context, body []byte) error {
 	var e orderCompletedEvent
 	if err := json.Unmarshal(body, &e); err != nil {
@@ -149,7 +138,6 @@ func refundDedupKey(externalRefID, caseNo string) (string, error) {
 	return key, nil
 }
 
-// RefundCompletedArgs 是 aftersales.refund.completed 的投影 job；唯一鍵是退款的冪等鍵（不是 event_id）。
 type RefundCompletedArgs struct {
 	Key     string `json:"key" river:"unique"`
 	OrderNo string `json:"order_no"`
@@ -157,15 +145,12 @@ type RefundCompletedArgs struct {
 	Amount  int64  `json:"amount"`
 }
 
-// Kind 是 River 的 job 種類。
 func (RefundCompletedArgs) Kind() string { return "legacy.crm_refund_completed" }
 
-// InsertOpts 以冪等鍵合併重複排程。
 func (RefundCompletedArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}}
 }
 
-// RefundCompleted 驗證 aftersales.refund.completed 並排入投影 job。
 func (c Consumer) RefundCompleted(ctx context.Context, body []byte) error {
 	var e refundCompletedEvent
 	if err := json.Unmarshal(body, &e); err != nil {
@@ -203,7 +188,6 @@ type refundCompletedWorker struct {
 	orders Parties
 }
 
-// Work 在 transaction 外向舊訂單服務解析訂單的店家與買家（CD10），再投影。訂單不存在是 permanent（取消）；其他錯誤重試。
 func (w *refundCompletedWorker) Work(ctx context.Context, job *river.Job[RefundCompletedArgs]) error {
 	a := job.Args
 	p, err := w.orders.OrderParties(ctx, a.OrderNo)
@@ -217,7 +201,6 @@ func (w *refundCompletedWorker) Work(ctx context.Context, job *river.Job[RefundC
 	return cancelIfHopeless(err)
 }
 
-// AddWorkers 登記兩個投影 worker。
 func (c Consumer) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &orderCompletedWorker{crm: c.CRM})
 	river.AddWorker(workers, &refundCompletedWorker{crm: c.CRM, orders: c.Orders})

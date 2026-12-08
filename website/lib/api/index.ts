@@ -1,42 +1,20 @@
 import { apiClient } from "./client";
 
 export interface MarketplaceProduct {
-	/**
-	 * Backend issue #2110: `/public/products` carries the seller's **store
-	 * surrogate** (product.store_id) under `storeId`. It is NOT the login
-	 * account_id — do not look it up against accounts.
-	 */
 	storeId?: string;
 	id: string | number;
 	imageUrl?: string;
 	name?: string;
 	priceMax?: string | number;
 	priceMin?: string | number;
-	/**
-	 * Issue #758: backend now returns three parallel price ranges.
-	 * `priceMin/Max` is the effective (sale-aware) headline price;
-	 * `listPriceMin/Max` is the original retail value (strikethrough);
-	 * `salePriceMin/Max` is the sale value, "0" when no sale active.
-	 * Use `lib/products/pricing.ts` helpers rather than reading these
-	 * directly so the sale-vs-no-sale logic stays consistent.
-	 */
+
 	listPriceMin?: string | number;
 	listPriceMax?: string | number;
 	salePriceMin?: string | number;
 	salePriceMax?: string | number;
-	/**
-	 * Issue #759: hashtag chips on cards / PDP. Response shape may be
-	 * `string[]` on list endpoints and `Hashtag[]` (object with id+name)
-	 * on detail; consumers should normalise via a small helper before
-	 * rendering. Type kept permissive on read.
-	 */
+
 	hashtags?: string[] | Array<{ id?: number | string; name?: string }>;
-	/**
-	 * `handler.ProductItem.categoryId/categoryName`: the leaf the seller filed
-	 * the product under (today's list wire answers lv2 in both `categoryId` and
-	 * `categoryLv2Id`). No lv1 ancestor is on the list wire — see
-	 * `lib/market/categoryGroups` for the roll-up.
-	 */
+
 	categoryId?: string | number;
 	categoryName?: string;
 	categoryLv2Id?: string | number;
@@ -49,7 +27,7 @@ export interface MarketplaceProduct {
 		storeId?: string | number;
 		city?: string;
 		district?: string;
-		/** B-238 canonical seller-logo display URL. */
+
 		logoUrl?: string;
 	};
 	skuNames?: string[];
@@ -59,17 +37,6 @@ function emptyRecords() {
 	return { records: [], total: 0, totalPages: 0 };
 }
 
-/**
- * First candidate that is a non-empty array of non-blank strings, filtered down
- * to those strings. Used to fold a gateway response's parallel objectKey / URL
- * arrays (49 §6.1) into the single array a consumer reads. Returns `undefined`
- * when no candidate qualifies so the caller's own fallback still applies.
- */
-/**
- * Non-empty strings out of one wire array. Deliberately single-argument: it used to
- * be variadic over a candidate list of field names, which is the shape that
- * hides which field actually carries the data (website#430 D4).
- */
 function stringArray(value: unknown): string[] | undefined {
 	if (!Array.isArray(value)) return undefined;
 	const values = value.filter(
@@ -78,60 +45,25 @@ function stringArray(value: unknown): string[] | undefined {
 	return values.length > 0 ? values : undefined;
 }
 
-/**
- * Untyped gateway entity / list payload. The seller / product / post domain is
- * still hand-read across ~10 consumers that index arbitrary fields. Phase c
- * (openapi codegen) replaces these with generated types; until then this
- * preserves the previous `any` contract. Centralised so the one unavoidable
- * `any` lives here rather than scattered across every fetcher.
- */
 // biome-ignore lint/suspicious/noExplicitAny: Transitional untyped gateway entities require arbitrary property access until OpenAPI codegen lands.
 type LooseJson = Record<string, any>;
 
-/**
- * Optional filters for `/public/products`.
- *
- * Backend B-182 / B-183 (May 2026) promoted what used to be client-side
- * post-filters into real server query params:
- *   - `price_min` / `price_max`  numeric bounds (interval-overlap semantics)
- *   - `store_ids`                CSV of account ids
- *   - `followed_product_only`    bool — buyer's favourited products
- *   - `followed_seller_only`     bool — products from buyer's followed sellers
- *     (both followed_* require login; 400 if not authed)
- *
- * Plus the existing:
- *   - `hashtags` + `match` (any / all)
- *   - `sort` (LATEST / PRICE_ASC / PRICE_DESC / RATING / SALES)
- *   - `category_id` / `keyword` / `page` / `page_size`
- *
- * Each field is omitted from the request when empty so the URL stays
- * byte-identical for callers who don't supply an option.
- */
 export interface FetchProductsOptions {
 	hashtags?: string[];
 	match?: "any" | "all";
 	priceMin?: string | number;
 	priceMax?: string | number;
-	/** Multi-seller filter — replaces the legacy client-side
-	 * post-filter that walked the products list. */
+
 	sellerStoreIds?: Array<string | number>;
-	/** When true, asks backend to keep only products the buyer has
-	 * favourited (heart icon). Backend returns 400 if user isn't logged
-	 * in; fetcher sends the session cookie for the viewer-aware filter. */
+
 	followedProductOnly?: boolean;
-	/** When true, asks backend to keep only products belonging to the
-	 * buyer's followed sellers (subscriptions). Same cookie auth
-	 * as `followedProductOnly`. */
+
 	followedSellerOnly?: boolean;
-	/** Forwarded from the TanStack queryFn so a rapid market-filter change
-	 *  aborts the in-flight request instead of leaking it. */
+
 	signal?: AbortSignal;
-	/** See `RequestOptions.visitorIp` (backend#2264). Set only by the
-	 *  `/api/public/*` route handlers, which can see the visitor; the cached
-	 *  server readers leave it unset and are metered as SSR. */
+
 	visitorIp?: string | null;
-	/** Cache refreshes use strict transport so an outage cannot be mistaken for
-	 *  a legitimate empty catalog and committed as fresh. */
+
 	strict?: boolean;
 }
 
@@ -199,10 +131,6 @@ export async function fetchProducts(
 	return envelope.data != null ? envelope : { code: 0, data: { records: [] } };
 }
 
-/**
- * 熱門商品：`/public/products?sort=SALES` 的第一頁，伺服器依銷量排序。回傳商品列，不含分頁資訊；
- * `strict` 時讀不到就丟錯，讓呼叫端的快取保留前一份而不是把空清單當成新資料。
- */
 export async function fetchHotProducts(
 	limit: number,
 	options?: { signal?: AbortSignal; strict?: boolean },
@@ -256,7 +184,6 @@ export async function fetchPublicProduct(id: string) {
 	return data ?? null;
 }
 
-/** 店家統計的形狀（來源是 `GetStore` 的 `StoreStats`）。 */
 export interface SellerStats {
 	storeId?: number | string;
 	followers?: number;

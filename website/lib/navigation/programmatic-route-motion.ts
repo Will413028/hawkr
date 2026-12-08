@@ -31,7 +31,6 @@ function sameOriginTarget(target: string): URL | null {
 	return url;
 }
 
-/** Arm one destination commit. A newer navigation always supersedes it. */
 export function armProgrammaticRouteMotion(target: string): number | null {
 	clearPendingIntent();
 	const targetUrl = sameOriginTarget(target);
@@ -55,15 +54,10 @@ export function armProgrammaticRouteMotion(target: string): number | null {
 	return token;
 }
 
-/** Cancel only the navigation that armed this token. */
 export function cancelProgrammaticRouteMotion(token: number | null) {
 	if (token !== null && pendingIntent?.token === token) clearPendingIntent();
 }
 
-/**
- * Consume after the pathname has committed. Redirects, stale intents and
- * mismatched commits fail closed so an unrelated screen never animates.
- */
 export function consumeProgrammaticRouteMotion(committedPath: string): boolean {
 	const intent = pendingIntent;
 	clearPendingIntent();

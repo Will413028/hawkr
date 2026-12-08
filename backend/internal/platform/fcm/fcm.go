@@ -1,5 +1,3 @@
-// Package fcm 是 Firebase Cloud Messaging（HTTP v1）的推播 adapter：只用 net/http 與 oauth2 取得 access token，不重試——
-// 每個 token 的結果分成已送出、token 失效、暫時性失敗、永久失敗與憑證錯誤，由呼叫端（River job）決定重試與停用 token。
 package fcm
 
 import (
@@ -19,7 +17,6 @@ import (
 	"golang.org/x/oauth2/google"
 )
 
-// MaxBatch 是一批最多的 token 數；Send 收到更多時自己分批。
 const MaxBatch = 500
 
 const (
@@ -29,55 +26,48 @@ const (
 	maxResponse = 1 << 20
 )
 
-// Message 是要推給裝置的內容。Data 的值都必須是字串（FCM 的限制）。
 type Message struct {
 	Title string
 	Body  string
-	// ImageURL 非空時帶在 apns.fcm_options.image（iOS 的 notification service extension 下載後附在通知上）。
+
 	ImageURL string
 	Data     map[string]string
 }
 
-// Outcome 是一個 token 的送出結果。
 type Outcome int
 
 const (
-	// OutcomeSent 已交給 FCM。
 	OutcomeSent Outcome = iota
-	// OutcomeUnregistered 是 FCM 回 UNREGISTERED 或 SENDER_ID_MISMATCH：token 已失效，呼叫端應停用（刪除）它。只有這兩個碼會讓 token 被停用。
+
 	OutcomeUnregistered
-	// OutcomeTransient 是暫時性失敗（配額、服務暫時不可用、網路）：重試可能成功，token 不動。
+
 	OutcomeTransient
-	// OutcomePermanent 是永久失敗（例如 INVALID_ARGUMENT）：重試不會成功，但不能據此停用 token。
+
 	OutcomePermanent
-	// OutcomeAuth 是 THIRD_PARTY_AUTH_ERROR 或本服務的憑證被拒（401、403）：是設定問題，呼叫端要告警；token 不動，重試在修好設定後可能成功。
+
 	OutcomeAuth
 )
 
-// Result 是一個 token 的結果；Detail 是 FCM 的錯誤碼或 HTTP 狀態（不含 token 與訊息內容）。
 type Result struct {
 	Token   string
 	Outcome Outcome
 	Detail  string
 }
 
-// Sender 把一則訊息推給一批 token，回傳與 tokens 等長、同序的結果。error 只用在整個呼叫無法進行（例如 ctx 取消、而且還沒有任何 token 被收下）；送到一半被取消、已有 token 被收下時回傳部分結果（其餘 token 記暫時性失敗）而不是錯誤。
 type Sender interface {
 	Send(ctx context.Context, tokens []string, m Message) ([]Result, error)
 }
 
-// Config 是 Client 的設定。
 type Config struct {
 	ProjectID string
-	// ServiceAccountJSON 是 Firebase 服務帳戶的金鑰內容（不是路徑）。
+
 	ServiceAccountJSON []byte
-	// BaseURL 與 HTTPClient 只給測試換掉；空值是正式的 FCM 與預設逾時的 client。
+
 	BaseURL     string
 	HTTPClient  *http.Client
 	TokenSource oauth2.TokenSource
 }
 
-// Client 是 FCM HTTP v1 的 Sender。
 type Client struct {
 	project string
 	base    string
@@ -85,7 +75,6 @@ type Client struct {
 	tokens  oauth2.TokenSource
 }
 
-// New 建立 Client；ProjectID 必填，TokenSource 與 ServiceAccountJSON 至少一個。
 func New(ctx context.Context, c Config) (*Client, error) {
 	if c.ProjectID == "" {
 		return nil, errors.New("fcm：缺少 ProjectID")
@@ -111,12 +100,10 @@ func New(ctx context.Context, c Config) (*Client, error) {
 	return cl, nil
 }
 
-// Chunks 把 tokens 依 MaxBatch 切成批。
 func Chunks(tokens []string) [][]string {
 	return slices.Collect(slices.Chunk(tokens, MaxBatch))
 }
 
-// Send 逐批（每批至多 MaxBatch 個 token）推送；HTTP v1 沒有多播端點，批內以有限的並行逐 token 呼叫。
 func (c *Client) Send(ctx context.Context, tokens []string, m Message) ([]Result, error) {
 	out := make([]Result, 0, len(tokens))
 	access, err := c.tokens.Token()
@@ -215,7 +202,6 @@ func classify(token string, status int, raw []byte) Result {
 	return Result{Token: token, Outcome: o, Detail: detail}
 }
 
-// Payload 是送給 FCM HTTP v1 的請求本文：可見的 notification、data，加上 iOS 的 mutable-content（讓 App 的 notification service extension 能改寫通知）與可選的圖片。
 func Payload(token string, m Message) map[string]any {
 	apns := map[string]any{"payload": map[string]any{"aps": map[string]any{"mutable-content": 1}}}
 	if m.ImageURL != "" {

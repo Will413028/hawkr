@@ -8,11 +8,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (relativePath: string) =>
 	readFileSync(path.join(root, relativePath), "utf8");
 
-/**
- * 掃「有沒有寫某個東西」時必須先把註解拿掉：本檔要禁的東西，正好也是那些檔案的
- * 註解裡會逐字解釋「為什麼不這樣做」的東西 ⇒ 不去註解就會抓到自己的說明文字，
- * 而那是假紅，修法會變成「把註解刪掉」。
- */
 const stripComments = (source: string) =>
 	source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 
@@ -39,19 +34,6 @@ function walk(dir: string): string[] {
 	return out;
 }
 
-/**
- * 端點 36 `RespondSellerInvoiceComplaint` 的 RPC 已於 `internal/grpc/seller_write.go`
- * 實作（2026-09-01 從 gateway handler 的呼叫點反推查證）⇒ 本條**由「禁止渲染」
- * 反轉成「必須渲染且三個 action 齊全」**。
- *
- * 為什麼反轉而不是刪掉：這一格守的東西沒有消失，只是換了方向。賣家逾期未回覆會
- * 累積違規（90 天 3 次即停權）⇒ 「回覆入口不見了」與先前「按下去是 503」的後果
- * 一樣嚴重，而兩者都不會編譯錯、不會有其他測試轉紅。
- *
- * ⚠️ **三個 action 逐一斷言**：少一個不會壞畫面，但賣家就少了一條路
- * ——尤其 `NEED_PLATFORM_HELP` 是「我自己處理不了」的唯一出口，漏掉它，
- * 處理不了的案子只能放到逾期。
- */
 test("S10 渲染回覆申訴 CTA，且賣家可選的三個 action 齊全", () => {
 	const source = stripComments(read(APPEAL_DETAIL));
 	assert.ok(
@@ -111,20 +93,13 @@ test("S08 不渲染重試 CTA（沒有 retries 端點），但**必須**有回�
 	);
 });
 
-/**
- * S07 是**停權賣家唯一**還走得通的回報路徑（S08 對停權 BLOCK）⇒ 缺了它，
- * 因違規停權的賣家連「我已經自己開好了」都說不出口，而那是解除停權的路徑之一。
- *
- * 🔴 同時斷言它**不掛** `isSuspended`：掛上去的症狀是「未停權時一切正常」，
- * 沒有任何測試會叫（§B-2.0 T05）。
- */
 test("S07 渲染回報 CTA，且閘門是 canReportExternal 而不是停權旗標", () => {
 	const source = stripComments(read(ORDER_CARD));
 	assert.ok(
 		source.includes("ReportExternalIssuanceDialog"),
 		"S07 沒有掛上回報 dialog ⇒ 停權賣家沒有任何回報路徑",
 	);
-	// TypeScript 與 biome 都不會叫的失效方式（未使用的 local 元件不算錯誤）。
+
 	assert.ok(
 		/<ReportExternalIssuance\s/.test(source),
 		"S07 定義了回報區塊但沒有把它渲染出來 ⇒ 停權賣家看不到入口",

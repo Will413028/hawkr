@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// SecureResult 是機敏上傳完成後的結果（PutSecure 與最後一段）；資產 ID 不回給上傳者，確認前只能憑 Token 讀（ReadStagedSecure）。
 type SecureResult struct {
 	Token       string
 	ContentType string
@@ -30,7 +29,6 @@ type SecureResult struct {
 	ExpiresAt   time.Time
 }
 
-// SecureBeginResult 是 BeginSecureUpload 的結果：client 依 ChunkSize 把檔案切成 ChunkCount 段，依序（從 0 起）送。
 type SecureBeginResult struct {
 	Token      string
 	ChunkSize  int
@@ -38,8 +36,6 @@ type SecureBeginResult struct {
 	ExpiresAt  time.Time
 }
 
-// SecureChunkResult 是一段推進成功的結果。NextIndex 是下一個要送的段序號，最後一段送完時等於段總數且 Complete 為 true；
-// ContentType 是第 0 段依 magic bytes 辨認出的型別（成功推進的請求之後一定有）。
 type SecureChunkResult struct {
 	NextIndex   int
 	Complete    bool
@@ -101,9 +97,6 @@ func secureChunkLength(size int64, count, index int) int64 {
 	return size - int64(count-1)*model.SecureChunkSize
 }
 
-// BeginSecureUpload 建立分段上傳會話：size（明文總位元組數）在 1 到 model.MaxSecureUploadSize 之間，否則 InvalidInput。
-// 建暫存列（UPLOADING，預配資產 ID、包好的 DEK 與 kek_id、段總數、next_index 0）並回 token、段大小與段總數；不寫任何物件。
-// 沒有 keyring 回 model.ErrNoKeyring。不得在 transaction 內呼叫。
 func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader, size int64) (SecureBeginResult, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return SecureBeginResult{}, err
@@ -143,15 +136,6 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 	return SecureBeginResult{Token: token, ChunkSize: model.SecureChunkSize, ChunkCount: count, ExpiresAt: expiresAt}, nil
 }
 
-// PutSecureChunk 收一段並推進會話；client 上傳用，同時處理中的段滿了（model.SecureUploadConcurrency）立即回 ResourceExhausted。
-//
-// 只收上傳者本人（非本人與不存在同一個 NotFound）、未過期、UPLOADING 的會話。index 不等於 next_index 回 FailedPrecondition 並在 metadata
-// （next_index）帶下一個要送的序號。length 必須等於該段應有的長度，實際讀到的位元組數再核一次，不符回 InvalidInput。
-// 第 0 段在寫任何物件之前依 magic bytes 辨認 PDF 或圖片，辨認不出就以條件式把會話轉 REJECTED 並回 InvalidInput，不寫物件。
-//
-// 順序（R2 呼叫不在 transaction 內）：驗證並加密到記憶體 → 寫新 key 的物件 → 一個 transaction 條件式推進（next_index 與 UPLOADING 與未過期）並記下
-// 這段的 key；最後一段的同一個 transaction 建資產列（STAGED）並把會話轉 READY。推進失敗（輸給並行的同一段、會話已過期或已被拒）時，
-// 在 transaction 外刪掉自己這次的物件。不得在 transaction 內呼叫。
 func (s *Service) PutSecureChunk(ctx context.Context, uploader model.Uploader, token string, index int, body io.Reader, length int64) (SecureChunkResult, error) {
 	return s.putChunk(ctx, uploader, token, index, body, length, false)
 }
@@ -350,10 +334,6 @@ func (e *exactReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// PutSecure 是伺服器內部的機敏直接寫入（B1-D14）：出貨單等由伺服器產生的 PDF 或圖片走這裡。同一個分段格式：呼叫方宣告總大小 size
-// （1 到 MaxSecureUploadSize，用來算段總數），BeginSecureUpload 後邊讀邊依 SecureChunkSize 切段依序推進，同一時間只緩衝一段，不整檔緩衝。
-// 實際讀到的位元組數與 size 不符（不足或多出）回 InvalidInput，已寫的段與會話由 GC 在過期後回收。
-// 呼叫方是沒有人能重試的伺服器內部，所以每段滿了等名額（受 ctx 約束）而不是回 ResourceExhausted。不得在 transaction 內呼叫。
 func (s *Service) PutSecure(ctx context.Context, uploader model.Uploader, body io.Reader, size int64) (SecureResult, error) {
 	if err := model.RequireNoTx(ctx); err != nil {
 		return SecureResult{}, err

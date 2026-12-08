@@ -22,9 +22,6 @@ func (f *fixture) restoreRows(ctx context.Context, comment uuid.UUID) error {
 	return err
 }
 
-// 兩個並行的 reevaluate 對同一則旗標漂移的留言（旗標假、事實為計入）：先到的把旗標改真、計數加一並持有尚未提交的改動，後到的有鎖時
-// 卡在最前面的鎖，等先到的提交之後才求值，看到旗標已經是真而什麼都不做；沒有鎖時後到的先求值（旗標還是假）得出要加一，等先到的提交後照加，
-// 計數變成 2。這是「先鎖再求值」的判別測試（拿掉函式開頭的三個鎖，這支測試就失敗）。
 func TestConcurrentReevaluatesDoNotCountTwice(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -56,7 +53,6 @@ func TestConcurrentReevaluatesDoNotCountTwice(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "並行的 reevaluate")
 }
 
-// 繞過服務層（服務層的 Hide 會先鎖內容列）直接寫一筆隱藏，撞上尚未提交的刪除：不論卡在哪一道鎖，結果都是「已刪除又被隱藏」只扣一次。
 func TestDirectHideRowRacingADeleteCountsOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -82,8 +78,6 @@ func TestDirectHideRowRacingADeleteCountsOnce(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "直接寫隱藏撞上刪除")
 }
 
-// 多個 reevaluate 與隱藏、還原並行：不論傳入 ID 的順序，鎖都依固定順序取（內容列、貼文的 stats、父項的 stats，各自依 ID），所以不死結；
-// 結束後旗標與計數等於資料集。
 func TestReevaluateHasNoDeadlocksAndEndsConsistent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -139,7 +133,6 @@ func TestReevaluateHasNoDeadlocksAndEndsConsistent(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "並行的 reevaluate")
 }
 
-// reevaluate 冪等：求值沒有變就什麼都不做，回傳旗標改變的筆數是 0；旗標被改壞時修回來並把計數一起修正。
 func TestReevaluateIsIdempotentAndRepairsAFlag(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -165,7 +158,6 @@ func TestReevaluateIsIdempotentAndRepairsAFlag(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "旗標修復")
 }
 
-// 每日對帳先修旗標再覆寫計數：旗標與計數都被改壞時，一次對帳全部修好，並回報旗標修正的筆數與漂移。
 func TestReconcileRepairsFlagsBeforeCounts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

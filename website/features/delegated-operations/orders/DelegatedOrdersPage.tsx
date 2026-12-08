@@ -55,10 +55,8 @@ const dateParser = parseAsString
 	.withOptions(PAGE_QUERY_OPTIONS)
 	.withDefault("");
 
-/** KPI 卡固定五個 status，抽成模組常數讓陣列 identity 跨 render 穩定。 */
 const STAT_STATUSES = DELEGATED_ORDER_STAT_CARDS.map((card) => card.status);
 
-/** 打字停下來多久才送出。與 `CouponBuyerPicker` 的既有搜尋同一個值。 */
 const KEYWORD_DEBOUNCE_MS = 240;
 
 export default function DelegatedOrdersPage() {

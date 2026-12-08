@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// plan 8f-1：通用的 admin 機敏下載與預覽已刪除。任何管理員以連號 asset ID 讀任何機敏檔、
-// 不驗歸屬、不記是誰；現在每個擁有者各自授權自己的讀取。這支測試守「舊路由不存在」，
-// 以及它唯一的使用者（稅籍審核頁）改走 invoice 的端點。
 func TestGenericAdminSecureMediaRoutesAreGone(t *testing.T) {
 	r := buildFullRouter(t)
 
@@ -31,7 +28,6 @@ func TestGenericAdminSecureMediaRoutesAreGone(t *testing.T) {
 	}
 }
 
-// 機敏檔案的上傳、下載與預覽已搬到單體的 Connect 與 /api/files；gateway 不得再有 app 端 media 路由。
 func TestAppMediaRoutesAreGone(t *testing.T) {
 	r := buildFullRouter(t)
 	for _, ri := range r.Routes() {
@@ -41,8 +37,6 @@ func TestAppMediaRoutesAreGone(t *testing.T) {
 	}
 }
 
-// 稅籍佐證檔經 invoice 的端點提供，且掛在 admin 群組的身分檢查之後：
-// 沒有 admin 身分得到的是 401／403，不是 404（404 代表根本沒有這條路由）。
 func TestAdminInvoiceTaxDocumentContentRouteMounted(t *testing.T) {
 	r := buildFullRouter(t)
 
@@ -64,7 +58,6 @@ func TestAdminInvoiceTaxDocumentContentRouteMounted(t *testing.T) {
 	}
 }
 
-// handler 組給 ADM 的 fileDownloadPath 必須指向實際註冊的路由。
 func TestAdminTaxDocumentPathMatchesHandlerLiteral(t *testing.T) {
 	got := adminPrefix + "/invoices" + strings.NewReplacer(":store_id", "123", ":document_id", "1").Replace(AdminInvoiceTaxDocumentContent)
 	if want := "/api/v1/admin/invoices/tax_reviews/123/documents/1/content"; got != want {

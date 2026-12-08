@@ -29,8 +29,6 @@ func goldenPath(e reads.Entry, suffix string) string {
 	return filepath.Join("testdata", "golden", e.Name+suffix+".sql")
 }
 
-// 每支登記的 query 渲染出來的 SQL 有 golden 檔：改 query 或述詞，review 看得到 SQL 的差異；`go test ./... -update` 重寫。
-// 有觀看者的語句文字不同於匿名讀取時另存一份（目前觀看者不影響任何述詞，兩份相同就只存匿名的）。
 func TestRenderedQueriesMatchGolden(t *testing.T) {
 	seen := map[string]bool{}
 	for _, e := range reads.Registry() {

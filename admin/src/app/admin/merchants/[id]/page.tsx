@@ -140,8 +140,7 @@ interface OrderItem {
 	orderNo: string;
 	createTime: string;
 	buyerNickname: string;
-	/** 買家頭像 objectKey — SSOT，顯示走 buildImageUrl（49 §6.1；扁平成對不帶主體前綴）。
-	 *  gateway 另送 `avatarUrl`（固定 `/i/original/` 原圖），本頁要的是 avatar preset，不讀它。 */
+
 	avatarKey: string;
 	itemCount: string;
 	totalActualAmount: string;
@@ -181,10 +180,6 @@ const orderStatusVariant = (
 	}
 };
 
-/**
- * 商家詳情。外層以店家 ID 當 key：換一家店時整頁的狀態（審核草稿、顯示全文、對話框、提示）一起重來，
- * 不會把上一家店的明文或輸入帶到下一家。
- */
 export default function MerchantCertificationDetail() {
 	const params = useParams<{ id: string }>();
 	return <MerchantDetail key={params.id} storeId={params.id} />;

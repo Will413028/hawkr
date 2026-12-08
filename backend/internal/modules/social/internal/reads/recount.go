@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
 )
 
-// PostDriftRow 是一篇貼文的計數被覆寫前後的值。
 type PostDriftRow struct {
 	ID         uuid.UUID `db:"id"`
 	OldLike    int64     `db:"old_like"`
@@ -20,7 +19,6 @@ type PostDriftRow struct {
 	NewShare   int64     `db:"new_share"`
 }
 
-// CommentDriftRow 是一則留言的計數被覆寫前後的值。
 type CommentDriftRow struct {
 	ID       uuid.UUID `db:"id"`
 	OldLike  int64     `db:"old_like"`
@@ -29,7 +27,6 @@ type CommentDriftRow struct {
 	NewReply int64     `db:"new_reply"`
 }
 
-// EntryDriftRow 是一則討論區留言的回覆數被覆寫前後的值。
 type EntryDriftRow struct {
 	ID       uuid.UUID `db:"id"`
 	OldReply int64     `db:"old_reply"`
@@ -45,7 +42,6 @@ func grouped(key ColumnString, from ReadableTable, where BoolExpression, alias s
 	return t, StringColumn("key").From(t), IntegerColumn("n").From(t)
 }
 
-// RecountPostStatsBatch 重算 (after, upper] 範圍內貼文的讚、分享與留言數（含回覆），只覆寫不同的列並回傳前後值。
 func RecountPostStatsBatch(after, upper uuid.UUID) UpdateStatement {
 	st, ps := table.PostStats, table.PostStats.AS("ps")
 	l, sh := table.PostLikes.AS("l"), table.PostShares.AS("sh")
@@ -75,7 +71,6 @@ func RecountPostStatsBatch(after, upper uuid.UUID) UpdateStatement {
 		)
 }
 
-// RecountCommentStatsBatch 重算 (after, upper] 範圍內留言的讚與回覆數。
 func RecountCommentStatsBatch(after, upper uuid.UUID) UpdateStatement {
 	st, cs := table.CommentStats, table.CommentStats.AS("cs")
 	l := table.CommentLikes.AS("l")
@@ -103,7 +98,6 @@ func RecountCommentStatsBatch(after, upper uuid.UUID) UpdateStatement {
 		)
 }
 
-// RecountForumEntryStatsBatch 重算 (after, upper] 範圍內討論區留言的回覆數。
 func RecountForumEntryStatsBatch(after, upper uuid.UUID) UpdateStatement {
 	st, es := table.ForumEntryStats, table.ForumEntryStats.AS("es")
 	e := visibility.ForumEntriesOf("e", visibility.Anonymous)

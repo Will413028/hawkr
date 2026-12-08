@@ -1,5 +1,3 @@
-/** BuyerAppService follow methods. */
-
 import type { Follow } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { buyerAppClient } from "../connect/buyer";
 
@@ -37,12 +35,6 @@ export async function batchCheckFollowedStoreIds(
 	return new Set(result.followedStoreIds);
 }
 
-/**
- * Subscribe (POST) or unsubscribe (DELETE) a seller directly. Unlike
- * `toggleFollow`, the caller states the target explicitly, so this skips the
- * extra `checkFollowed` GET — the right shape for an optimistic mutation that
- * already knows where it's heading. Returns the resulting followed boolean.
- */
 export async function setSellerFollow(
 	id: number | string,
 	follow: boolean,

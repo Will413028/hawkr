@@ -95,8 +95,6 @@ func connectGET(t *testing.T, procedure, message string) *http.Request {
 	return httptest.NewRequestWithContext(t.Context(), http.MethodGet, procedure+"?"+q.Encode(), nil)
 }
 
-// 店面與店家卡片、推薦排行是沒有副作用的讀取：以 GET 服務，回應是 public, no-cache 加 ETag，沒變時回 304，CDN 與 website 才能
-// 快取它們；拿掉 NO_SIDE_EFFECTS 時 connect-go 對 GET 回 405，這個測試就失敗。
 func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 	h := publicEntry(t)
 	for name, c := range map[string]struct{ procedure, message string }{
@@ -127,7 +125,6 @@ func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 	}
 }
 
-// 寫入不是 GET：RecordProductView 只收 POST，而且不快取。
 func TestRecordProductViewIsAnUncachedPOST(t *testing.T) {
 	h := publicEntry(t)
 	procedure := sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure
@@ -142,8 +139,6 @@ func TestRecordProductViewIsAnUncachedPOST(t *testing.T) {
 	}
 }
 
-// 商品瀏覽的打點是匿名的公開寫入：每個來源 IP 有自己較低的額度（tierProductView），超過回 resource_exhausted；其他公開讀取
-// 不受影響。
 func TestRecordProductViewIsLimitedPerSourceIP(t *testing.T) {
 	h := publicEntry(t)
 	procedure := sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure
@@ -174,7 +169,6 @@ func TestRecordProductViewIsLimitedPerSourceIP(t *testing.T) {
 	}
 }
 
-// 貼文瀏覽的打點同樣是匿名的公開寫入：有自己的級別（獨立計數，不與商品瀏覽共用），額度低於一般的公開讀取。
 func TestRecordPostViewHasItsOwnLowerQuota(t *testing.T) {
 	tier := tierOf(socialconnect.SocialPublicServiceRecordPostViewProcedure)
 	if tier != tierPostView {
@@ -188,7 +182,6 @@ func TestRecordPostViewHasItsOwnLowerQuota(t *testing.T) {
 	}
 }
 
-// 統計組裝（評價）與排行是店面頁與推薦排行的必要依賴：沒有它們，組裝時就失敗，不是在請求時才回錯誤。
 func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
 	deps := Deps{Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}}
 	withRatings := deps
@@ -203,7 +196,6 @@ func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
 	}
 }
 
-// 後台待辦的 handler 需要 ReviewQueue：組裝漏接時啟動就失敗，不是第一個請求才 nil pointer panic。
 func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 	deps := Deps{
 		Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &accountdeletion.Module{}, Seller: &seller.Module{},
@@ -214,7 +206,6 @@ func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 	}
 }
 
-// GetSession 的顯示資料與買家區都讀 Buyer：漏接時啟動就失敗，不是 GetSession 第一次被呼叫時 nil pointer panic。
 func TestNewHandlerRequiresBuyer(t *testing.T) {
 	deps := Deps{
 		Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &accountdeletion.Module{}, Seller: &seller.Module{},

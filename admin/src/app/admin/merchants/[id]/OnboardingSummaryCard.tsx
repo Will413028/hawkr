@@ -18,12 +18,10 @@ const SHELL = {
 	className: "onboarding-summary-card",
 } as const;
 
-/** 沒有伺服器文字時顯示目錄的「未知」，不另造句子。 */
 function serverText(message: string | undefined): string {
 	return message ? message : unknownText();
 }
 
-/** 開通摘要卡（純呈現）：資料由頁面的 useStoreOnboarding 接上。 */
 export function OnboardingSummaryCard({
 	state,
 	onReload,

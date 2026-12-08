@@ -1,15 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * `pnpm audit --prod` 的忽略清單與 OSV-Scanner 基準的一致性檢查。
- *
- * pnpm-workspace.yaml 的 auditConfig.ignoreGhsas 讓 `pnpm audit --prod` 略過已審查的基準，
- * 但期限只有 osv-scanner.toml 的 IgnoredVulns（ignoreUntil）會執行。所以規定：
- *   1. ignoreGhsas 的每一筆都必須也在 osv-scanner.toml 的 IgnoredVulns 裡，而且是 npm 的基準
- *      （reason 以「基準：npm」開頭）——這裡不能有 OSV 看不到的私下放行。
- *   2. 沒有重複。
- * 期限到了：OSV-Scanner 失敗，修好或延期都在 osv-scanner.toml；這裡的項目隨之刪除。
- */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

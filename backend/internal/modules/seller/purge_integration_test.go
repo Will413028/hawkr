@@ -91,8 +91,6 @@ func (f *fixture) retired(t *testing.T, storeID int64) bool {
 	return f.count(t, "SELECT count(*) FROM seller.stores WHERE store_id=$1 AND retired_at IS NOT NULL", storeID) == 1
 }
 
-// 清理涵蓋每一個個資欄位：店家、KYC（個人與企業各一）、證件列。清理之前先確認這些欄位真的有值，免得
-// 測試空轉。拿掉任何一個欄位的清理，對應的 NULL 斷言與資料庫的 *_purged_check 都會失敗。
 func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -222,7 +220,6 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 	}
 }
 
-// 措施的身分快照屬於措施：來源的 KYC 被清理之後它還在，同一個身分仍然不能在別的帳號通過認證；處分結束才刪。
 func TestSanctionSnapshotSurvivesThePurgeOfItsSourceKYC(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -257,7 +254,6 @@ func TestSanctionSnapshotSurvivesThePurgeOfItsSourceKYC(t *testing.T) {
 	}
 }
 
-// 重跑是 no-op：已清理的列不再是候選，清理時間不變。
 func TestPurgeIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -279,7 +275,6 @@ func TestPurgeIsIdempotent(t *testing.T) {
 	}
 }
 
-// 沒有每日上限（舊實作每天只清 100 筆、不迴圈）：250 個符合條件的 stint 一次清完，也不會碰沒資格的。
 func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -305,9 +300,6 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 	}
 }
 
-// 關店滿保留期的最終清理請 payment 刪掉店家的收款帳戶列：清理的 transaction 只排入 payment 的刪除 job（不鎖下層 payment 的列，platform/lockorder），
-// job 只刪被清理的店家；別的店家的帳戶不動。
-// mutation：purge.go 拿掉 ForgetOwners 的呼叫 → 沒有刪除 job，失敗。
 func TestPurgeAsksPaymentToForgetThePurgedStoreOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

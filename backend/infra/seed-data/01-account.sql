@@ -1,4 +1,3 @@
-
 BEGIN;
 
 CREATE TEMP TABLE seed_reserved (max_buyer_id BIGINT NOT NULL) ON COMMIT DROP;
@@ -81,7 +80,6 @@ BEGIN
     RAISE EXCEPTION '01-account.sql 中止，沒有寫入任何資料：種子買家 % 有不在 fixture 內的預設地址（例如舊版種子以自動編號寫入的地址，或使用者建立的地址）；種子不改它們，也不搬移。請重建本機資料庫', bad;
   END IF;
 
-  -- 上限是買家模組的 MaxAddresses（backend/internal/modules/buyer/internal/model/model.go）；dev_seed_test.go 檢查這個常數與它一致。
   SELECT string_agg(c.buyer_id || '（補回後 ' || c.total || ' 筆）', ', ' ORDER BY c.buyer_id) INTO bad FROM (
     SELECT b.buyer_id,
            (SELECT count(*) FROM buyer.shipping_addresses d WHERE d.buyer_id = b.buyer_id)

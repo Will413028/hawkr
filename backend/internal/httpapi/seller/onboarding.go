@@ -68,8 +68,6 @@ func toOnboardingTasks(o model.Onboarding) []*pb.OnboardingTask {
 	return out
 }
 
-// GetMyOnboarding 回傳呼叫者店家的開通任務。唯讀：不呼叫金流商，收款帳戶讀的是 payment 的快取，完成與否看讀店家時帶上的條件（seller 自存的副本）；
-// 要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount（D33）。停權的店家也可以讀（能力 CAP_ACCOUNT_SELF_READ）。
 func (h *App) GetMyOnboarding(ctx context.Context, _ *connect.Request[pb.GetMyOnboardingRequest]) (*connect.Response[pb.GetMyOnboardingResponse], error) {
 	current, err := storeFrom(ctx)
 	if err != nil {
@@ -88,7 +86,6 @@ func (h *App) GetMyOnboarding(ctx context.Context, _ *connect.Request[pb.GetMyOn
 	return connect.NewResponse(&pb.GetMyOnboardingResponse{Tasks: toOnboardingTasks(onboarding), Complete: onboarding.Complete}), nil
 }
 
-// GetStoreOnboarding 回傳一家店的開通任務（後台只讀，不重讀金流商）；與賣家端是同一個函式，後台讀不到草稿。
 func (h *Admin) GetStoreOnboarding(ctx context.Context, req *connect.Request[adminpb.GetStoreOnboardingRequest]) (*connect.Response[adminpb.GetStoreOnboardingResponse], error) {
 	id, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
 	if err != nil {

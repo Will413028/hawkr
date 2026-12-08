@@ -65,8 +65,6 @@ func TestProcurementRegistryInvariants(t *testing.T) {
 	}
 }
 
-// FromCode 與 FromValue 是兩支獨立生成的查表函式。呼叫端普遍假設「用哪一支都一樣」，
-// 但那個假設只有在 Value == Code 成立時才對。這裡對每一組各抽一個代表值鎖住。
 func TestProcurementRegistryLookupsAgree(t *testing.T) {
 	t.Run("RunStatus", func(t *testing.T) {
 		byCode, okC := ProcurementRunStatusFromCode("SUCCEEDED")
@@ -89,8 +87,6 @@ func TestProcurementRegistryLookupsAgree(t *testing.T) {
 	})
 }
 
-// approval 的狀態機值域。順序照 doc 64 §4.1 的生命週期敘述，不是字母序——
-// 這份切片會被拿去產 DB CHECK 與前端顯示順序。
 func TestProcurementRfqPublicationApprovalStates(t *testing.T) {
 	got := make([]string, 0, len(AllProcurementRfqPublicationApprovalStates))
 	for _, s := range AllProcurementRfqPublicationApprovalStates {
@@ -107,8 +103,6 @@ func TestProcurementRfqPublicationApprovalStates(t *testing.T) {
 	}
 }
 
-// 兩支 pipeline 的受眾種類。⛔ 不得新增第三種而不改 doc 64 §4.2——
-// 兩者不共用完成定義，加值等於加一條沒有完成定義的路徑。
 func TestProcurementPublicationAudienceModes(t *testing.T) {
 	if got := ProcurementPublicationAudienceModeWishPool.Value; got != "WISH_POOL" {
 		t.Errorf("WishPool.Value = %q, want %q", got, "WISH_POOL")
@@ -121,9 +115,6 @@ func TestProcurementPublicationAudienceModes(t *testing.T) {
 	}
 }
 
-// v1 的 policy 是常數不是資料表：值釘死，改動要走 v2 而不是改這裡。
-// PolicyVersion 不在 CodeMeta（生成器的 struct 只有 Code/Value/Label/Description），
-// 它釘在 ai-service 的 domain 層，見 domain.WishPoolPolicyVersionV1。
 func TestProcurementWishPoolPolicyV1IsFrozen(t *testing.T) {
 	if got := ProcurementWishPoolPolicyAllActiveSellersV1.Value; got != "WISH_POOL_ALL_ACTIVE_SELLERS_V1" {
 		t.Errorf("policy Value = %q, want %q", got, "WISH_POOL_ALL_ACTIVE_SELLERS_V1")
@@ -133,8 +124,6 @@ func TestProcurementWishPoolPolicyV1IsFrozen(t *testing.T) {
 	}
 }
 
-// publication 的狀態值域。PUBLISHED 只代表 server transaction 完成，
-// 不代表 Wish Pool 已 indexed 或賣家已收到（issue #2450 Scope 9）。
 func TestProcurementPublicationStates(t *testing.T) {
 	got := make([]string, 0, len(AllProcurementPublicationStates))
 	for _, s := range AllProcurementPublicationStates {

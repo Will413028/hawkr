@@ -8,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 治理與交易側型別在每個語系的固定輸出（含深連結）：改文案、參數格式或路徑都會在這裡紅，要改就連預期一起改。
 func TestGoldenGovernanceRendering(t *testing.T) {
 	cases := []struct {
 		typ, params       string
@@ -81,7 +80,6 @@ func TestGoldenGovernanceRendering(t *testing.T) {
 	}
 }
 
-// 冪等鍵的固定輸出：事件來源身分變了，同一個事件會被當成新事件；補件期限的鍵含檔位，期限或檔位不同就是新的提醒。
 func TestGoldenGovernanceIdempotencyKeys(t *testing.T) {
 	const id = "0190a000-0000-7000-8000-000000000002"
 	const sup = "0190a000-0000-7000-8000-000000000009"
@@ -126,7 +124,6 @@ func TestGoldenGovernanceIdempotencyKeys(t *testing.T) {
 	}
 }
 
-// fan-out 子型別沒有自己的冪等鍵，鍵由母意圖與名次（或買家號碼）決定。
 func TestGovernanceSpawnedKeysFollowTheParentAndTheTarget(t *testing.T) {
 	parent := uuid.MustParse("0190a000-0000-7000-8000-000000000002").String()
 	if got, want := SpawnedKey("report_resolved", "moderation_case_closed_buyers:"+parent, 3), "report_resolved:moderation_case_closed_buyers:"+parent+"/3"; got != want {

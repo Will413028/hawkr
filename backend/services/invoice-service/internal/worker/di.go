@@ -1,7 +1,3 @@
-// Package worker 是 Layer 4.5：排程與搶佔。
-//
-// claim → 呼叫 usecase → 標記結果；把 ErrorClass 翻成 outbox 的重試／終結行為。
-// 不含業務規則。
 package worker
 
 import (
@@ -46,11 +42,6 @@ const (
 	dlParkInterval = 6 * time.Hour
 )
 
-// Module 是 Layer 4.5 的組裝。
-//
-// 兩條硬規則（§4.2.1）：
-//   - 每個 outbox_name 的 NewMetrics 只能 provide 一次，重名即 boot 期 panic
-//   - 排程一律走 lease claim，不用永久旗標（《多副本搶佔規範》規則⑧）
 var Module = fx.Module("worker",
 	fx.Provide(NewMetrics),
 	fx.Provide(fx.Annotate(newIssueOutboxMetrics, fx.ResultTags(`name:"obs_issue"`))),

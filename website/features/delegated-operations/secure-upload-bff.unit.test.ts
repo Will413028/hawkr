@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDelegatedCookieName } from "./server/session";
 
-/**
- * 代行工作區的機敏檔上傳 BFF（B1-D16／D17）：段上傳 PUT 與暫存預覽 GET 轉到單體的
- * `/api/files/delegated/secure_uploads/…`。憑證只有 operation credential cookie → `X-HK-Operation-Session`，
- * 檢查順序與 `_forward.ts` 一致：path 值域 → 保留標頭／CSRF → 憑證 → body。
- */
-
 const CREDENTIAL = "dops_test_credential_0123456789abcdef";
 const ORIGIN = "http://localhost:3000";
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde";

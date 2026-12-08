@@ -18,30 +18,18 @@ import type { ProcurementSlots, PublishedRfqPublication } from "./types";
 import type { RfqDealTruthCounts } from "./useRfqRuntimeSnapshot";
 
 interface QuoteBatchSummaryProps {
-	/**
-	 * 稿 R-02 ①的需求來源：品項、數量與配送。
-	 *
-	 * 這是**唯一**的需求來源。legacy `QuoteBatch` 已從這個面板下架（doc 64 §7：
-	 * `quote-batches/preview|create|withdraw` 退場），缺席的欄位一律整列不顯示，
-	 * 不從別處反推。
-	 */
 	slots?: ProcurementSlots;
-	/**
-	 * 伺服器算出的希望詢價區間。
-	 *
-	 * ⛔ 讀不到就整列不顯示。買家私有預算不得頂替：v6.0 §V.7 明文「不得自動等同
-	 * buyerRequestedRange」，它也不進 seller-facing 投影。
-	 */
+
 	buyerRequestedRange?: RfqBuyerRequestedRange | null;
-	/** runtime snapshot 裡的發布結果；null＝伺服器沒有發布事實。 */
+
 	publication?: PublishedRfqPublication | null;
-	/** 「目前交易真相」的筆數；`null` 欄位代表沒讀到，不是 0。 */
+
 	counts?: RfqDealTruthCounts;
-	/** 接受回執。這是 acceptedDealPrice 唯一的來源，null＝本畫面沒有成立證據。 */
+
 	acceptance?: BuyerQuoteAcceptanceResponse | null;
-	/** 前往 R-01 的不可變快照檢視。缺席時 CTA 停用而不是消失。 */
+
 	onViewSnapshot?: () => void;
-	/** 前往賣家回價比較表（`BuyerQuoteComparison`）。 */
+
 	onCompareQuotes?: () => void;
 }
 
@@ -51,7 +39,6 @@ const EMPTY_COUNTS: RfqDealTruthCounts = {
 	error: null,
 };
 
-/** 一列快照事實；`value` 為空字串代表伺服器沒給，整列不渲染。 */
 function Fact({ label, value }: { label: string; value: string }) {
 	if (!value) return null;
 	return (
@@ -62,13 +49,6 @@ function Fact({ label, value }: { label: string; value: string }) {
 	);
 }
 
-/**
- * 每一步右側的狀態字。
- *
- * `done` 但沒有時間戳時說「已完成」而不是留白：留白會跟「待進行」長得一樣。
- * 反過來也不拿別的步驟的時間頂替——後端目前不產 `CONFIRMED_RFQ` artifact，
- * 第一步就是沒有時間可寫。
- */
 function stepMeta(step: RfqProgressStep): string {
 	if (step.state === "failed") return "未建立成功";
 	if (step.state === "current") return "進行中";
@@ -76,7 +56,6 @@ function stepMeta(step: RfqProgressStep): string {
 	return step.at ? formatTaipeiDateTime(step.at) : "已完成";
 }
 
-/** 訂單列：⛔ `CREATING_ORDER` 一律是「建立中」，不得寫成已成交或已下單（D3）。 */
 function orderCellText(acceptance: BuyerQuoteAcceptanceResponse): string {
 	if (acceptance.orderProvisioningState === "ORDER_CREATED")
 		return acceptance.orderNo;
@@ -84,29 +63,6 @@ function orderCellText(acceptance: BuyerQuoteAcceptanceResponse): string {
 	return "建立中";
 }
 
-/**
- * 詢價已建立／已發布視圖（稿 R-02 三區版面，issue #2538 A8 後半）。
- *
- * 三區的分工就是這個畫面存在的理由（v6.0 §V.11.4 Transaction truth）：
- *   ① 詢價快照——已經固定下來、賣家會看到的那份需求。
- *   ② 流程進度——六步驟各自的伺服器事實與時間戳。
- *   ③ 目前交易真相——**還沒成立的東西也要講出來**。
- *
- * ⛔ 三條不得違反的規則：
- *   1. 沒有回價就顯示 0 筆、成交價格「尚未成立」、訂單「尚未建立」。不得為了
- *      畫面好看隱藏空狀態，也不得換成樂觀文案——這張卡是 §V.11.4「Delivery
- *      truth」的視覺落地，藏掉空狀態等於把它拆掉。
- *   2. `orderProvisioningState = CREATING_ORDER` **不得**渲染成「已成交」或
- *      「已下單」。接受回執刻意不帶 `orderNo`，付款成功前不得宣稱正式成立。
- *   3. 讀不到的事實顯示「尚未取得」，**不是** 0。0 是一個結論，null 不是。
- *
- * 資料由呼叫端注入（同 `BuyerQuoteComparison` 的 props-only 慣例），資料層在
- * `useRfqRuntimeSnapshot`；這裡保持可單獨掛載、可用固定 fixture 測試。
- *
- * ⛔ 這個面板**不含撤回入口**。gateway 唯一的買家端撤回是 legacy 的
- * `quote-batches/{id}/withdraw`（doc 64 §7 明列退場），publication 側沒有對應的
- * 撤回端點。少一顆 CTA 是刻意的：畫一顆停用的按鈕等於宣稱這個功能還在。
- */
 export default function QuoteBatchSummary({
 	slots,
 	buyerRequestedRange = null,

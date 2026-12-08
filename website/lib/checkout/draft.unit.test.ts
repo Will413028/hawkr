@@ -5,12 +5,6 @@ import {
 	writeCheckoutDraft,
 } from "./draft";
 
-/**
- * 草稿是購物車與結帳頁之間**唯一**的載體，而 `writeCheckoutDraft` 是把物件拆開
- * 重組後才落地的（PII 拆到 sessionStorage）。逐欄重組正是欄位靜默消失的那個形狀
- * ——`lib/checkout/repo.ts` 的 `invoice` 2026-09-01 就是這樣掉的：畫面正常、
- * 型別正常、測試全綠，只有 wire body 少一欄。
- */
 function memoryStorage() {
 	const store = new Map<string, string>();
 	return {

@@ -18,7 +18,6 @@ import (
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 )
 
-// 實際掛載的 admin service 與宣告表一一對應：connectServices 啟動時比對，Procedures 的數量就是掛載的方法數。
 func TestMountedAdminServicesMatchTheDeclarations(t *testing.T) {
 	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
@@ -37,7 +36,6 @@ func TestMountedAdminServicesMatchTheDeclarations(t *testing.T) {
 	}
 }
 
-// 掛上一個宣告表沒有它的方法的 admin service，connectServices 的比對必須失敗（新增第 7 個 AdminService 沒補宣告的情境）。
 func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
 	const pkg = "hawkr.admin.fakeundeclared.v1alpha1"
 	fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{

@@ -15,16 +15,11 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/repository/postgres/gen"
 )
 
-// KeyRing 統一持有 master key 的現行版與前一版，依列上的 credential_key_version
-// （smallint，不是字串標籤）選 cipher。
-//
-// 為什麼住在 repository 而不是 config：它唯一的消費者是本檔的 decryptCredential，
-// 而 cipherFor 的語意（版本對不上就硬錯、不 try-and-fallback）是加解密收斂點的一部分。
 type KeyRing struct {
-	Current        *crypto.Cipher // 一定非 nil（Config.Validate ① 保證 master key 非空）
-	Prev           *crypto.Cipher // 可能為 nil：非輪替期間就是 nil，解密端必須自己判
+	Current        *crypto.Cipher
+	Prev           *crypto.Cipher
 	CurrentVersion int16
-	PrevVersion    int16 // 0 ＝ 沒有前一版（版本號從 1 起算）
+	PrevVersion    int16
 	LookupHMACKey  string
 }
 

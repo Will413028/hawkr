@@ -28,16 +28,6 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ storeId: string }> };
 
-/**
- * 撤回一家店的代行授權。
- *
- * 撤回三欄（`revokedAt`／`revokedByAdminId`／`revokeReason`）同生同滅，理由必填——
- * 少一個就是一筆解釋不了的撤回。上游在**同一個交易內**連帶中止該店所有進行中的
- * 代行工作階段，被中止的 id 回在 `revokedSessionIds`。
- *
- * 已撤回是冪等成功（`alreadyRevoked=true`），不是錯誤：重試不該把一次已經生效的
- * 治理動作顯示成失敗。該店從未開通才是 9286。
- */
 export async function POST(request: NextRequest, context: Context) {
 	const { storeId } = await context.params;
 	if (!isAuthorizationStoreId(storeId)) {

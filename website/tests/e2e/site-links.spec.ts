@@ -153,19 +153,6 @@ async function getJsonWithRetry(
 	throw new Error(`test gateway unavailable after 3 attempts: ${lastFailure}`);
 }
 
-/**
- * Resolve fixture ids from the SAME backend the server under test renders
- * against: the local origin's /api/v1 proxy follows API_BASE_URL, so a
- * prod-flavored build is probed against the formal gateway instead of being
- * handed dev-only ids it can only 404 on. Returns `null` when that catalog is
- * legitimately empty (pre-launch prod) so data-backed checks can skip; a
- * record that omits its numeric ids, or a persistent 5xx, still fails.
- *
- * The seller id is canonicalized to its `store_code` (`canonicalSellerSegment`)
- * because the feed only exposes `store_id`, and `/sellers/{store_id}` answers
- * the `308` that consolidates the subtree — not the document these checks are
- * about. The redirect itself is asserted separately, below.
- */
 async function discoverPublicDynamicFixtures(
 	request: APIRequestContext,
 ): Promise<PublicDynamicFixtureIds | null> {

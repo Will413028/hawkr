@@ -15,8 +15,6 @@ import { useOrder } from "@/lib/hooks/useOrders";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-/** codemeta RefundReason — the after-sale create endpoint takes a reason code,
- * not free text. Subtitles clarify what each code covers. */
 const REASON_OPTIONS: Array<{
 	value: RefundReasonValue;
 	subtitle: string;

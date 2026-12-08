@@ -10,10 +10,6 @@ import {
 } from "@/lib/auth/suspension";
 import { useUiText } from "@/lib/i18n/ui-text";
 
-/**
- * 帳號被停權時的全站橫幅（受限登入，A7-D17）：停權的帳號仍能瀏覽，橫幅說明有部分功能受限並連到
- * 帳號設定頁。只在伺服器確認 `signedIn` 且帶停權狀態時顯示；`unknown`、`guest`、`unavailable` 一律不顯示。
- */
 export default function AccountSuspensionBanner() {
 	const ut = useUiText();
 	const t = useTranslations("account.suspension");

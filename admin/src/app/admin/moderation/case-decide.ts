@@ -19,7 +19,6 @@ export const DECIDE_FAILED_TEXT =
 export const CASE_CONFLICT_TEXT =
 	"案件剛被更新（有新的檢舉或已被處理），頁面已重新載入，請確認後再決定。";
 
-/** 只有進行中的案件可以決定；結案是終態，沒有重開。 */
 export function canDecide(kase: Case): boolean {
 	return kase.state === CaseState.OPEN;
 }
@@ -27,7 +26,6 @@ export function canDecide(kase: Case): boolean {
 export const REVERSE_FAILED_TEXT =
 	"撤銷失敗，案件沒有變動；請確認網路狀態後再試一次。";
 
-/** 只有已結案、處置是隱藏、還沒撤銷過的案件能撤銷隱藏。 */
 export function canReverse(kase: Case): boolean {
 	return (
 		kase.state === CaseState.CLOSED &&
@@ -37,7 +35,6 @@ export function canReverse(kase: Case): boolean {
 	);
 }
 
-/** 撤銷原因的檢查，與伺服器一致：去除首尾空白後 1 到 500 個字元。 */
 export function validateReverseReason(reason: string): string | undefined {
 	const trimmed = trimGoSpace(reason);
 	if (trimmed.length === 0) return "請填寫撤銷原因。";
@@ -66,7 +63,6 @@ export const EMPTY_DECIDE_FORM: DecideForm = {
 	severity: ViolationSeverity.UNSPECIFIED,
 };
 
-/** 送出前的檢查，與伺服器的規則一致（DecideCaseRequest）；回傳第一個錯誤，沒有錯誤回 undefined。 */
 export function validateDecide(
 	kase: Case,
 	form: DecideForm,
@@ -91,7 +87,6 @@ export function validateDecide(
 	return undefined;
 }
 
-/** DecideCase 的請求：帶讀到的案件的 etag；不違規不帶其他欄位，下架才帶嚴重度（店家由伺服器取自案件快照）。呼叫前須先通過 validateDecide。 */
 export function buildDecide(
 	kase: Case,
 	form: DecideForm,

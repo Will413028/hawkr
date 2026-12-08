@@ -15,13 +15,6 @@ import {
 	PRODUCT_REVIEW_TITLE_CLASS,
 } from "./productReviewsLayout";
 
-/**
- * PDP「商品評價」區塊（presentational）。從 ProductDetailLayout 抽出，讓正式
- * PDP 的串流 path（ReviewsAsync）與預覽 path（ProductDetailLayout 直接內嵌）
- * 共用同一份 markup，不會雙份維護而漂移。無 client-only hook，server / client
- * 兩側都可渲染。
- */
-
 function textOrEmpty(value: unknown): string {
 	return typeof value === "string" ? value.trim() : "";
 }
@@ -39,7 +32,7 @@ export default function ProductReviewsSection({
 }: {
 	reviews: ProductReview[];
 	reviewTotal: number;
-	/** 公開商品頁才給檢舉入口；賣家預覽與其他內嵌用法不給。 */
+
 	reportable?: boolean;
 }) {
 	const ut = useUiText();

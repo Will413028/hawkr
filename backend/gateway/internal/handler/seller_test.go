@@ -30,11 +30,6 @@ func fakeSellerAuth() gin.HandlerFunc {
 	}
 }
 
-// TestGetSellerProducts_LogoCanonicalFields proves /public/sellers/:id/products
-// exposes the canonical logo_key/logo_url fields (issue #1782/B-238) on
-// records[].seller — this construction site was missed by the original Task 7
-// sweep (final whole-branch review finding) and only set the deprecated
-// camelCase logoKey/logoUrl pair.
 func TestGetSellerProducts_LogoCanonicalFields(t *testing.T) {
 	sellerMock := &mockSellerServiceClient{
 		GetSellerFn: func(ctx context.Context, in *sellerpb.GetSellerRequest, opts ...grpc.CallOption) (*sellerpb.SellerResponse, error) {
@@ -100,13 +95,6 @@ func TestGetSellerProducts_LogoCanonicalFields(t *testing.T) {
 	}
 }
 
-// TestGetSellerProducts_CarriesStoreCode pins the seller display code onto
-// /public/sellers/:id/products records[].seller (web#365 storefront
-// canonicalization). This handler calls product-service GetProductList without
-// owner_store_id, i.e. the public branch that already enriches store_code — the
-// same RPC/message that feeds /public/products — so an absent field here is a
-// silent drop inside this handler, and the frontend link helper then falls back
-// to the numeric store id, costing one 308 redirect per storefront link.
 func TestGetSellerProducts_CarriesStoreCode(t *testing.T) {
 	sellerMock := &mockSellerServiceClient{
 		GetSellerFn: func(ctx context.Context, in *sellerpb.GetSellerRequest, opts ...grpc.CallOption) (*sellerpb.SellerResponse, error) {

@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 窗口驗證在碰資料庫之前：超過上限的窗口與空窗口都是 InvalidInput（零值 Service 沒有 DB，驗證沒擋住就會 panic）。
 func TestTrendingHashtagsRejectsWindowsAboveTheMaximum(t *testing.T) {
 	t.Parallel()
 	to := time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC)

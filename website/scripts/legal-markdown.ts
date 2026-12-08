@@ -1,8 +1,3 @@
-/**
- * docs/legal 正本的 Markdown 解析：只涵蓋正本用到的語法（標題、段落、編號與項目符號清單、
- * 核取清單、表格、`---` 與 HTML 註解）。
- */
-
 import type {
 	LegalBlock,
 	LegalListItem,

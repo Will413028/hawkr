@@ -1,21 +1,6 @@
-/**
- * Shared chrome for the two site footers (buyer `Footer`, seller
- * `SellerFooter`). Both used to carry byte-identical copies of the link /
- * policy / heading classes and of the whole footer-bottom block, so every
- * change had to be made twice — and the 32px mobile social icon, the 6px link
- * gap and the 11px copyright all shipped in duplicate.
- *
- * Target size: links keep 44px rows for touch and phones; desktop pointer
- * users get compact 32px rows. Circular actions stay 44px at every width.
- *
- * Colour: `hk-cream` utilities resolve to `--color-neutral-cream`; the inline
- * `style={{ background: … }}` attributes these replaced held the same token.
- */
-
 export const FOOTER_ROOT =
 	"hk-footer w-full flex flex-col gap-4 pt-6 pb-0 bg-[var(--brand-text-black)] max-[768px]:pb-4 max-[560px]:gap-3 max-[560px]:pt-[18px] max-[560px]:pb-3";
 
-/** Centred max-width shell shared by the column grid and the footer bottom. */
 export const FOOTER_SHELL =
 	"w-full max-w-[1440px] box-border mx-auto px-[60px] max-[960px]:px-6 max-[560px]:px-[18px]";
 
@@ -28,29 +13,12 @@ export const FOOTER_HEADING_DOT =
 export const FOOTER_LINK_LIST =
 	"flex flex-col gap-0 pl-3.5 pr-0 m-0 list-none max-[560px]:p-0";
 
-/**
- * Link column wrapper. Every column is a native `<details open>`: ≤560px it is
- * a real accordion (five stacked columns do not fit a phone otherwise), and
- * above that the disclosure is neutralised so the column keeps rendering as a
- * plain block — `open` in the markup covers engines without
- * `::details-content`, and the override covers a column the visitor collapsed
- * on a phone before widening the window.
- *
- * `group` is what `FOOTER_SUMMARY_CHEVRON` reads for its open-state rotation.
- */
 export const FOOTER_COLUMN =
 	"group min-w-0 max-[560px]:border-t max-[560px]:border-hk-cream/10 max-[560px]:pt-0 max-[560px]:pb-1 min-[561px]:[&::details-content]:[content-visibility:visible]";
 
-/**
- * Disclosure row. The heading stays an `<h2>` inside the `<summary>` (allowed:
- * summary takes heading content) so the footer keeps its heading outline in
- * both layouts. 44px tall on phones; untouched above 560px, where the marker
- * is removed and the row is not presented as clickable.
- */
 export const FOOTER_SUMMARY =
 	"list-none [&::-webkit-details-marker]:hidden min-[561px]:cursor-default max-[560px]:flex max-[560px]:min-h-11 max-[560px]:cursor-pointer max-[560px]:select-none max-[560px]:items-center max-[560px]:justify-between max-[560px]:gap-2 max-[560px]:[&>h2]:mb-0";
 
-/** Phone-only disclosure chevron; flips when its `FOOTER_COLUMN` is open. */
 export const FOOTER_SUMMARY_CHEVRON =
 	"hidden shrink-0 text-hk-cream/60 transition-transform duration-200 motion-reduce:transition-none group-open:rotate-180 max-[560px]:block";
 
@@ -66,7 +34,6 @@ export const FOOTER_CONTACT_LINK =
 export const FOOTER_CONTACT_ICON =
 	"flex items-center justify-center w-8 h-8 min-w-[32px] rounded-full bg-hk-cream/10 max-[560px]:hidden";
 
-/** Shared footer action chrome: equal 44px circles for links and controls. */
 export const FOOTER_ICON_LINK =
 	"inline-flex shrink-0 items-center justify-center size-11 p-0 border-0 rounded-full bg-hk-cream/10 !text-hk-cream/80 cursor-pointer touch-manipulation transition-colors duration-200 motion-reduce:transition-none enabled:hover:bg-hk-cream/20 hover:!text-hk-cream [&:any-link:hover]:bg-hk-cream/20 focus-visible:outline-2 focus-visible:outline-hk-cream focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-50";
 

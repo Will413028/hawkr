@@ -1,68 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-/**
- * 防漂移閘門：`--mobile-bottom-nav-height` / `--mobile-bottom-nav-bottom`
- * （`styles/components/navigation-final.css`）必須等於 `MobileBottomNav` 的**實際渲染幾何**。
- *
- * 為什麼需要這支：該元件已遷 Tailwind，高度由內容決定、`bottom` 是 `bottom-2.5`，
- * CSS 那兩個變數只是「鏡像」而非成因，沒有任何機制保證同步。2026-07-30 實測發現
- * 宣告 74px、實際 67.5px —— 靜靜漂了 6.5px（且 `bottom` 宣告 `max(10px, env(safe-area-inset-bottom))`
- * 而元件其實固定 10px）。兩個消費者（`.page-content` 的 padding-bottom、sonner 手機版
- * 底部 offset）都吃這兩個變數，方向剛好偏大所以沒炸 —— 但那是運氣，不是正確。
- *
- * **這支是整條鏈唯一能發現「宣告值 ≠ 實際渲染」的環節。** 姊妹檔
- * `tests/mobile-bottom-nav-tokens.test.ts`（純文字、無瀏覽器）只比對 CSS 與 AppToaster
- * 兩份字面值，兩邊一起改就會過，抓不到與真實元件的落差。
- *
- * 下面 ①③④⑤ 量的其實是**同一個漂移量**，只是分別從四個角度看：① 直接比對，
- * ③ 透過 `.page-content` 的淨空、④ 透過 sonner 的底部 offset、⑤ 透過聊天附件選單
- * （`.attachment-picker` ≤540px，web#386 的第四份常數）。四條都用同一個
- * `TOLERANCE_PX`，所以任何一次「常數 ≠ 實際渲染」都會同時觸發，不會只差
- * 一點點就從上界溜過去（原本 ③④ 寫死上界 24px，6.5px 的漂移只差 1.5px 就漏掉）。
- *
- * 這支不是截圖比對，而是斷言不變式，所以不會因為配色/文案改動而假紅。
- *
- * 底部導覽列的顯示條件是元件上的 `max-[840px]:grid`＝`not (min-width: 840px)`，
- * **不含** 840，故本檔只在 <840 的 viewport 有意義（`--project=mobile`；chromium
- * 桌機 project 會 skip）。
- */
-
-/** 元件 `max-[840px]:grid` 的斷點；viewport ≥ 此值時導覽列 display:none。 */
 const BOTTOM_NAV_BREAKPOINT = 840;
 
-/** sonner 手機版底部 offset 的表達式；與 AppToaster 的 MOBILE_DOCK_BOTTOM_OFFSET 同一份
- * （那份的 `+ 12px` 由 tokens.test.ts 的逐字比對釘住，這裡不會單獨漂）。 */
 const TOAST_DOCK_OFFSET =
 	"calc(var(--mobile-bottom-nav-height) + var(--mobile-bottom-nav-bottom) + 12px)";
 
-/** `.page-content` 淨空的設計意圖：導覽列佔用高度之外再留這麼多呼吸空間
- * （來源＝navigation-final.css 那段 calc 的 `+ 16px`）。 */
 const PAGE_CONTENT_BREATHING_PX = 16;
 
-/** sonner 底緣與導覽列頂緣的設計意圖間距（來源＝上方 TOAST_DOCK_OFFSET 的 `+ 12px`）。 */
 const TOAST_BREATHING_PX = 12;
 
-/** 聊天附件選單（`.attachment-picker` 的 ≤540px 規則）讓開導覽列的位移表達式；
- * 與 messages.css 同一份，由 tokens.test.ts 的逐字比對釘住不會單獨漂。
- * 設計意圖是「切齊導覽列頂緣」（原本的 84px = 74px 高 + 10px 離底，零額外間距）。 */
 const ATTACHMENT_PICKER_OFFSET =
 	"calc(var(--mobile-bottom-nav-height) + var(--mobile-bottom-nav-bottom))";
 
-/** `.attachment-picker` 底緣與導覽列頂緣的設計意圖間距。 */
 const ATTACHMENT_PICKER_BREATHING_PX = 0;
 
-/**
- * 全檔唯一的容差來源。
- *
- * 依據：導覽列高度的組成中，只有 11px 標籤那一行的 `line-height: normal` 由字型度量
- * 決定（1px 上下框、8px padding、30px icon、3px gap、`min-h-12` 都是固定 px），
- * 而本機 Chrome 與 CI 的 headless shell 可能落在不同 fallback 字型，該行高會有
- * 不到 1px 的差。2px＝給那一行兩倍餘裕。
- *
- * 為什麼不更小：0.1px 會讓字型差異變成假紅（flake）。
- * 為什麼不更大：這支存在的理由就是抓 6.5px 那種級別的漂移；上界一旦鬆到 24px，
- * 6.5px 只差 1.5px 就能溜過去 —— 那不是防線，是裝飾。
- */
 const TOLERANCE_PX = 2;
 
 function px(value: string): number {

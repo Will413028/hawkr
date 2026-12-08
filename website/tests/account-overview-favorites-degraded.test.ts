@@ -8,8 +8,6 @@ import {
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-/** The overview rail shows active products and reserves its empty state for an empty collection. */
-
 function favorite(id: string, deleted = false): Favorite {
 	return create(FavoriteSchema, {
 		product: {

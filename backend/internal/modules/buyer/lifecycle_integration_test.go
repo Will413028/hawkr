@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// 已關閉的買家再收到關閉或進入等待（重送、遲到的訂單結論）時不動作，也不影響其他買家。
 func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -141,7 +140,6 @@ func TestRestockBatchesAndRollback(t *testing.T) {
 	}
 }
 
-// 總數與每個時間窗的新增數來自同一句查詢：窗左閉右開、以追蹤時間計，窗可以重疊，只算指定的店，取消追蹤的不再計入。
 func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)

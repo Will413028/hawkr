@@ -11,20 +11,12 @@ import { useQueryIdentity } from "./useQueryIdentity";
 interface UseSellerDashboardResult {
 	data: SellerDashboard | null;
 	loading: boolean;
-	/** 第一次讀取失敗（還沒有資料）。背景重讀失敗會保留舊資料，不算。 */
+
 	loadFailed: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
 }
 
-/** 賣家總覽 KPI（`GetMyDashboard`）的單一 server-state 來源。
- *  SellerOrdersPage / DashboardPage / SellerCenterShell /
- *  WalletClient 全部走這個 hook，共用同一條 identity-scoped query——TanStack
- *  自動去重、共用快取，任一處 refresh() 都會即時更新所有消費者的畫面。
- *  queryFn 是無快取的純 fetcher（repo 層 dedupe 已移除）：新鮮度由 staleTime
- *  控、身分隔離由 queryKey 的 identity 控，不需要也沒有 force 旁路。
- *  options.enabled：在預設「已登入且 activeRole===seller」之外再加自訂 gate
- *  （例：WalletClient 認證通過才抓）。 */
 export function useSellerDashboard(options?: {
 	enabled?: boolean;
 }): UseSellerDashboardResult {

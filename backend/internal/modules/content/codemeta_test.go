@@ -10,8 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
 
-// AppType 的擁有者仍是 CodeMeta（payment、aftersales 還在用），content 的 AppType 是同一個概念，
-// 值必須相同。
 func TestCodeMetaProjectionMatchesTheModule(t *testing.T) {
 	md, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "codemeta", "business-type-codes.md"))
 	if err != nil {

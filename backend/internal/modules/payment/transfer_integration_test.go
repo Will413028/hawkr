@@ -136,9 +136,6 @@ func (f *chargeFixture) transferText(t *testing.T, col string, id uuid.UUID) str
 	return f.text(t, "SELECT "+col+"::text FROM payment.transfers WHERE id = $1", id)
 }
 
-// 轉帳請求：transaction 內只寫 PENDING 轉帳（金額是付款扣掉非失敗退款、賣家帳戶的外部 ID 寫成快照）與一個 job，不呼叫 provider。
-// mutation：把 CreateTransfer 呼叫搬進寫列的 transaction → Violations 記錄 transaction 內的呼叫，失敗。
-// mutation：轉帳金額不扣退款 → 金額 100，失敗。
 func TestRequestTransferWritesThePendingRowAndTheJobWithoutCallingTheProvider(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -171,8 +168,6 @@ func TestRequestTransferWritesThePendingRowAndTheJobWithoutCallingTheProvider(t 
 	f.noViolations(t)
 }
 
-// 重複請求：已有有效（PENDING、SUCCEEDED）轉帳時回傳同一筆、不寫第二筆也不再排 job；FAILED 不佔位，之後的請求建新的一筆（新鍵）。
-// mutation：移除 transfers_active_payment 唯一索引 → INSERT 的 ON CONFLICT 沒有對應的索引而失敗。
 func TestADuplicateTransferRequestReturnsTheExistingActiveTransfer(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -197,8 +192,6 @@ func TestADuplicateTransferRequestReturnsTheExistingActiveTransfer(t *testing.T)
 	}
 }
 
-// 請求被拒：付款不存在、未入帳、賣家帳戶沒有或未開通、已全額退款；被拒絕的請求不寫列、不排 job；transaction 內呼叫被擋下。
-// mutation：拿掉 transferTerms 的「付款已入帳」、「帳戶 transfers_active」、「全額退款」任一判斷 → 對應的案例沒有被拒，失敗。
 func TestRequestTransferRefusesWhatCannotBeTransferred(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -248,7 +241,6 @@ func (f *chargeFixture) idOf(t *testing.T, orderNo string) uuid.UUID {
 	return id
 }
 
-// 轉帳 job：provider 在 transaction 外、帶列上的冪等鍵與付款的 charge 建立轉帳；成功記外部 ID 與 SUCCEEDED；已 SUCCEEDED 的列再跑什麼都不做。
 func TestTheTransferJobCallsTheProviderOutsideTheTransactionWithTheStoredKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -269,10 +261,6 @@ func TestTheTransferJobCallsTheProviderOutsideTheTransactionWithTheStoredKey(t *
 	f.noViolations(t)
 }
 
-// 平台餘額不足是可重試拒絕（沒有執行），不是終局也不是結果不明：每次換新冪等鍵重試、不計任何期限（超過舊的 12 小時仍是 PENDING 並繼續呼叫 provider、不進查回），之後成功；
-// 用完重試的最後一次只記警示、留給掃描。
-// mutation：Transfer 把 callRetryable 當 callUnknown（同鍵重送）→ 下面「每次換新鍵」失敗。
-// mutation：Transfer 把可重試拒絕留著 called_at 不清（計入期限）→ 超過視窗後改走查回、不再呼叫 provider，「繼續呼叫」失敗。
 func TestPlatformInsufficientFundsRotatesTheKeyKeepsThePendingRowPastTheOldDeadlineAndALaterRetrySucceeds(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -313,7 +301,6 @@ func TestPlatformInsufficientFundsRotatesTheKeyKeepsThePendingRowPastTheOldDeadl
 	f.noViolations(t)
 }
 
-// provider 永久拒絕：轉帳進 FAILED（不回錯誤、不重試），不佔有效轉帳的位置，之後的請求建新的一筆、換新鍵。
 func TestAPermanentRefusalOfTheTransferIsTerminalAndFreesTheActiveSlot(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -335,8 +322,6 @@ func TestAPermanentRefusalOfTheTransferIsTerminalAndFreesTheActiveSlot(t *testin
 	}
 }
 
-// 結果不明（呼叫過、回應遺失）：ResendWindow 內以同一把鍵重送取回同一筆轉帳（provider 只有一筆）。
-// mutation：拿掉呼叫之前的 markTransferCalled → called_at 一直是空，視窗不起算，converge 測試的查回路徑失敗。
 func TestAnUnknownTransferIsReplayedWithTheSameKeyWithinTheResendWindow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -356,8 +341,6 @@ func TestAnUnknownTransferIsReplayedWithTheSameKeyWithinTheResendWindow(t *testi
 	f.noViolations(t)
 }
 
-// 掃描：閒置超過門檻的 PENDING 轉帳與撤回 REVERSING 的退款補排各自的 job；剛寫入的與已結案的不排。
-// mutation：掃描不查 PENDING 轉帳（或 REVERSING 退款）→ 對應的 job 沒有補排，失敗。
 func TestTheSweepRequeuesIdlePendingTransfersAndReversingRefunds(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -409,9 +392,6 @@ func (f *chargeFixture) reversedOf(t *testing.T, id uuid.UUID) int64 {
 	return f.count(t, "SELECT reversed_amount FROM payment.transfers WHERE id = $1", id)
 }
 
-// 撤回：provider 在 transaction 外、帶退款列的 reversal 冪等鍵；成功後同一個 transaction 累加轉帳的 reversed_amount、退款列記撤回 ID 並讓撤回進 REVERSED；
-// 已 REVERSED 再跑不重複累加；部分撤回與多筆退款各自累加。
-// mutation：拿掉 reversed_amount 的累加 → 轉帳的 reversed_amount 仍是 0，失敗。
 func TestAReversalUpdatesTheReversedAmountAndTheRefundStatusTogether(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -439,7 +419,6 @@ func TestAReversalUpdatesTheReversedAmountAndTheRefundStatusTogether(t *testing.
 	f.noViolations(t)
 }
 
-// 暫時性失敗與賣家餘額：暫時性失敗留在 REVERSING、以同一把鍵重送，之後成功；撤回完成後賣家負餘額不是這裡的錯誤（provider 回成功就是成功，沒有對應的分支）。
 func TestAReversalRetriesWithTheSameKeyAfterATransientFailure(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -457,7 +436,6 @@ func TestAReversalRetriesWithTheSameKeyAfterATransientFailure(t *testing.T) {
 	}
 }
 
-// 永久拒絕與結果不明：永久拒絕釋出預留（RELEASED，退款維持原狀、錢由平台吸收）並發 MoneyAnomaly，reversed_amount 不動；視窗內以同一把鍵取回同一次撤回。
 func TestAReversalPermanentRefusalLeavesTheTransferUntouchedAndAnUnknownOneIsReplayedWithinTheWindow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -484,9 +462,6 @@ func TestAReversalPermanentRefusalLeavesTheTransferUntouchedAndAnUnknownOneIsRep
 	}
 }
 
-// 對不到已成立的轉帳、或撤回額度超過剩餘可撤額度的退款是前置條件異常：不呼叫 provider、退款進 ANOMALY（原因記在 failure_reason、發 MoneyAnomaly）、
-// 補掃不再重排（以前只取消 job，掃描會永遠重排）。
-// mutation：reverse() 的前置條件異常改回只回 ErrAnomaly、不寫 ANOMALY → 狀態仍是 REVERSING，失敗。
 func TestAReversalThatCannotMatchTheTransferParksTheRefundInAnomalyAndTheSweepStops(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -515,8 +490,6 @@ func TestAReversalThatCannotMatchTheTransferParksTheRefundInAnomalyAndTheSweepSt
 	}
 }
 
-// 寫結果的 transaction 失敗時整筆回滾：撤回不會單獨進 REVERSED、轉帳也不會單獨累加（同一個 transaction）。
-// 造法：provider 回成功之後、寫結果之前，另一個寫入把轉帳的 reversed_amount 推到上限，累加違反 CHECK。
 func TestAFailedReversalWriteRollsBackTheRefundStatusToo(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture

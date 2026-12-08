@@ -1,9 +1,3 @@
-/**
- * Line icons for the content pages (FAQ, seller guide).
- *
- * Extracted from `FaqPage` so both pages draw from one set — same 24px grid,
- * same 2px stroke, `currentColor` by default so the caller controls colour.
- */
 export default function ContentIcon({
 	icon,
 	stroke = "currentColor",
@@ -11,7 +5,6 @@ export default function ContentIcon({
 	icon: string;
 	stroke?: string;
 }) {
-	// Biome's noSvgWithoutTitle only sees statically-present attributes.
 	const common = {
 		width: 20,
 		height: 20,

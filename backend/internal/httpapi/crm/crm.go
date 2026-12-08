@@ -1,5 +1,3 @@
-// Package crm 是 crm 模組的 Connect handler：店家的客戶與標籤（hawkr.crm.v1alpha1.CrmAppService）。這裡只做欄位的轉換、店家身分的推導
-// 與顯示資料的組裝（暱稱與頭像來自 buyer、圖片網址由 rpc.Images 組成），規則在 internal/modules/crm。
 package crm
 
 import (
@@ -25,14 +23,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Reads 是客戶與標籤的讀取來源（*crm.Module）。
 type Reads interface {
 	ListCustomers(ctx context.Context, in crm.CustomerListInput) (crm.CustomerPage, error)
 	GetCustomer(ctx context.Context, storeID, buyerID int64) (crm.Customer, error)
 	ListTags(ctx context.Context, storeID int64) ([]crm.Tag, error)
 }
 
-// Writes 是客戶與標籤的寫入來源（*crm.Module）。
 type Writes interface {
 	SetCustomerType(ctx context.Context, storeID, buyerID int64, t crm.CustomerType) (crm.Customer, error)
 	CreateTag(ctx context.Context, storeID int64, name string) (crm.Tag, error)
@@ -42,17 +38,14 @@ type Writes interface {
 	RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, tagID uuid.UUID) (crm.Customer, error)
 }
 
-// Buyers 是客戶顯示資料的來源（*buyer.Module）。
 type Buyers interface {
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
-// Stores 是呼叫者目前的店的來源（*seller.Module）；賣家能力由 crm 模組檢查，不在這裡。
 type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 }
 
-// App 實作 CrmAppService。
 type App struct {
 	reads    Reads
 	writes   Writes
@@ -65,7 +58,6 @@ type App struct {
 
 var _ crmv1alpha1connect.CrmAppServiceHandler = (*App)(nil)
 
-// NewApp 建立店家的客戶 handler。能力宣告表（declarations）與 CrmAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(reads Reads, writes Writes, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, reads, writes, buyers, stores, images, log)
 }

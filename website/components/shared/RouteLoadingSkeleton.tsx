@@ -12,15 +12,8 @@ import {
 } from "./RouteLoadingVariants";
 import RouteStorySkeleton from "./RouteStorySkeleton";
 
-/**
- * How many placeholder cards a grid reserves. These are HEIGHT reservations,
- * not a promise about the result count — a wide screen renders more real cards
- * than this, so the page still grows a little when the data lands. Raising the
- * default is not free (each card is DOM the browser lays out during a
- * navigation), so callers that know their column count pass `columns`.
- */
 const DEFAULT_SKELETON_CARDS = 6;
-/** Horizontal shelves (home rail, feed grid) show four across at most. */
+
 const SHELF_CARDS = Array.from({ length: 4 }, (_, index) => index);
 const PRODUCT_SECTION_CARDS = Array.from({ length: 3 }, (_, index) => index);
 const PRODUCT_THUMBS = Array.from({ length: 5 }, (_, index) => index);
@@ -55,12 +48,7 @@ export default function RouteLoadingSkeleton({
 	page?: boolean;
 	scope?: RouteLoadingScope | null;
 	variant?: RouteLoadingVariant;
-	/**
-	 * Columns the destination grid renders at the CURRENT viewport, when the
-	 * caller knows it. The card count is derived as two rows of that, so a wide
-	 * screen reserves a realistic height instead of the fixed six cards that
-	 * under-reserved every desktop navigation. Omit it and the defaults apply.
-	 */
+
 	columns?: number;
 }) {
 	let className = page
@@ -140,20 +128,15 @@ function SkeletonByVariant({
 	}
 }
 
-/**
- * The card grid every list-shaped variant reserves. It was written out three
- * times (default / market+search / storefront) with the same four spans, so a
- * change to the card shape had to be made three times or the surfaces drifted.
- */
 function SkeletonCardGrid({
 	className = "route-loading-skeleton__grid",
 	count = DEFAULT_SKELETON_CARDS,
 	lines = 3,
 }: {
 	className?: string;
-	/** Cards to reserve. Pass the column count × visible rows when known. */
+
 	count?: number;
-	/** Text lines under each card's media block. */
+
 	lines?: 2 | 3;
 }) {
 	return (
@@ -210,13 +193,12 @@ function ProductSkeletonCards({
 	);
 }
 
-/** Data-only fallback: keep the real search form, filters and navigation usable. */
 export function ProductGridSkeleton({
 	variant = "market",
 	announce = true,
 }: {
 	variant?: "market" | "search";
-	/** Search already announces its pending state in the result header. */
+
 	announce?: boolean;
 }) {
 	if (!announce) {
@@ -356,7 +338,6 @@ function FeedSkeletonCards() {
 	);
 }
 
-/** Inline feed recovery inherits the existing rail and content container. */
 export function FeedGridSkeleton() {
 	return (
 		<div

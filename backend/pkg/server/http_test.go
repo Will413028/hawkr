@@ -16,14 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestNewRouter_ExposesOnlyOperationalRoutes pins this router's HTTP surface to
-// operational endpoints only.
-//
-// Gateway is the single external HTTP entrypoint; inter-service traffic is gRPC.
-// Every service built on this shared router exposes only operational routes: a
-// business route on the internal HTTP port would sit behind nothing but gin.Recovery()
-// — no authentication, no authorization — and duplicate RPCs the gateway already
-// fronts. This test fails if any business route is wired back in.
 func TestNewRouter_ExposesOnlyOperationalRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -57,13 +49,6 @@ func TestNewRouter_ExposesOnlyOperationalRoutes(t *testing.T) {
 	}
 }
 
-// TestNewRouter_DropsPprofInProduction covers every spelling a production
-// deployment can carry. The gate used to read os.Getenv("APP_ENV") while the
-// deployed ConfigMaps only ever set ENV=prod, so on prod the variable was empty,
-// `"" != "production"` held, and pprof — heap, goroutine, profile, trace — was
-// live and unauthenticated on every service. The old test set APP_ENV=production
-// itself, which is exactly what hid the mismatch. Drive the gate from the
-// deployed value alone (issue #1418).
 func TestNewRouter_DropsPprofInProduction(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

@@ -123,10 +123,6 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 			? `${requirement.quantity} ${requirement.unit}`
 			: null;
 
-	/**
-	 * 定稿：用買家填的區間跑一次試算（伺服器會原樣保留買家金額、只補基準與總額區間）。
-	 * 試算是純計算，需求版本有變時伺服器會拒絕，不是前端說了算。
-	 */
 	async function submitOffer() {
 		if (priceError || submitting) return;
 		setSubmitting(true);

@@ -1,25 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Every seller route must self-canonicalize on the seller's store_code (#365).
- *
- * Middleware 308s a store_id URL to the store_code, but the redirect and the
- * canonical tag are two independent signals and the three tabs used to emit
- * neither: none of them set `alternates`, so a crawler that reached a tab URL
- * without following a redirect had nothing to consolidate on.
- *
- * ⚠️ THIS FILE WAS ITSELF THE REASON THE DEFECT SURVIVED (2026-08-06). The
- * cases below have always used a store_id ≠ store_code pair, which is the right
- * fixture — but they FED the seller as `store_code`, the pre-backend#2235 name.
- * The routes read `store_code` too, so mock and route agreed with each other
- * and disagreed with the wire: green suite, and every real request quietly
- * falling through to the id. A mock is a claim about the wire, and this one had
- * stopped being true. The payload below is now the camelCase shape
- * `/public/sellers/{id}` actually returns (verified against dev, 2026-08-06),
- * and a companion case asserts the retired spelling is NOT honoured — without
- * that second case, re-adding a `store_code` fallback would go unnoticed again.
- */
-
 const cachedMocks = vi.hoisted(() => ({ getCachedStore: vi.fn() }));
 
 vi.mock("@/lib/api/cached", () => ({
@@ -77,14 +57,6 @@ beforeEach(() => {
 	cachedMocks.getCachedStore.mockReset();
 });
 
-/**
- * `load()` dynamically imports a Next page module, so the FIRST assertion in
- * each block pays that module graph's transform cost inside the test's own
- * timeout. Under the full parallel suite that regularly exceeds vitest's 5s
- * default and the test times out with nothing actually wrong — reproduced on a
- * clean HEAD worktree, 2026-08-05. Budget for the compile; the assertions
- * themselves are synchronous.
- */
 const IMPORT_BUDGET_MS = 30_000;
 
 describe.each(tabs)("$name metadata", ({ tail, load }) => {

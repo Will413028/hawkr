@@ -53,8 +53,6 @@ func (f *fixture) reject(t *testing.T, a KYCApplication, issues ...KYCIssue) KYC
 	return rej
 }
 
-// 退回的驗證：至少一項、欄位與原因碼在值集合內、說明 1 到 500 字、非文件類的欄位不帶 asset、指到的文件是這份申請在這個欄位
-// 目前的文件、欄位適用於申請的賣家型態；違反時整筆不寫入，欄位違規指到 Issues[i] 的欄位。
 func TestRejectKYCValidatesIssuesAgainstTheApplication(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -126,7 +124,6 @@ func TestRejectKYCValidatesIssuesAgainstTheApplication(t *testing.T) {
 	}
 }
 
-// 賣家只讀得到自己該看的：總理由與逐項問題；內部備註只在後台的審核紀錄，賣家的任何檢視型別都沒有它。
 func TestInternalNoteIsOnlyOnTheAdminReviewRecord(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -167,8 +164,6 @@ func TestInternalNoteIsOnlyOnTheAdminReviewRecord(t *testing.T) {
 	}
 }
 
-// outstanding 由伺服器在寫入申請時判定：值被改過才算處理（重填同一個值不算）；重新送出之後是空的，再次退回時只算新的那一批。
-// 文件被換掉才算處理那一張的規則由公司文件的測試涵蓋。
 func TestOutstandingIssuesAreResolvedByTheSellersEdits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -232,7 +227,6 @@ func TestOutstandingIssuesAreResolvedByTheSellersEdits(t *testing.T) {
 	}
 }
 
-// 被退回、編輯回到草稿後直接取消，以及退回、重送、核准之後：待處理的問題與 last_rejection 都是空的。
 func TestRejectionIsClearedByCancelAndApprove(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -261,8 +255,6 @@ func TestRejectionIsClearedByCancelAndApprove(t *testing.T) {
 	}
 }
 
-// 賣家把每一項問題都處理完、還沒重新送出時，退回的總理由仍在（last_rejection 由伺服器依「最近一次審核紀錄是退回」決定，
-// client 不推導）；重新送出之後消失。
 func TestLastRejectionStaysUntilResubmit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -289,8 +281,6 @@ func TestLastRejectionStaysUntilResubmit(t *testing.T) {
 	}
 }
 
-// 公司文件以 asset 定址：調整順序不算處理，被指出的那一張換掉才算，旁邊保留的那一張仍待處理；沒有指定特定一張的問題在
-// 公司文件的組成改變時算處理。
 func TestOutstandingCompanyDocumentIssuesFollowTheAssetNotThePosition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -329,7 +319,6 @@ func TestOutstandingCompanyDocumentIssuesFollowTheAssetNotThePosition(t *testing
 	}
 }
 
-// 新表的 CHECK 綁 Go 的值集合，並擋下 Go 層之外的壞資料。
 func TestKYCReviewIssueChecksMatchGoAndRejectBadRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

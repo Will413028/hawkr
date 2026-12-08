@@ -14,13 +14,6 @@ func gateOp(opType, status string) domain.Operation {
 	return domain.Operation{ID: 9001, DocumentID: 5101, OperationType: opType, Status: status}
 }
 
-// TestAdjustmentInFlightMatchesPartialIndexTypes 守「應用層閘門 ⊇ 索引述詞」。
-//
-// 🔴 `uq_invop_open_adjustment_per_document` 的 operation_type 述詞是四種
-// （VOID／REISSUE／ALLOWANCE／VOID_ALLOWANCE），狀態述詞排除五個
-// （SUCCEEDED／NOT_APPLICABLE／CANCELLED_BEFORE_ISSUE／RESOLVED_EXTERNALLY／
-// CANCELLED_BY_ADMIN）。**FAILED_PERMANENT 不在排除清單裡** —— 那不是邊界情況，
-// 而是本閘門最常見的觸發原因（AMEGO 拒絕、等 ADM，可以是好幾天）。
 func TestAdjustmentInFlightMatchesPartialIndexTypes(t *testing.T) {
 	cases := []struct {
 		opType, status string
@@ -57,7 +50,6 @@ func TestAdjustmentInFlightMatchesPartialIndexTypes(t *testing.T) {
 	}
 }
 
-// TestPlanRefundAdjustment_AdjustmentInFlightRetriesLater 守決策樹的新閘門。
 func TestPlanRefundAdjustment_AdjustmentInFlightRetriesLater(t *testing.T) {
 	f := voidableFacts()
 	f.Doc.AllowanceTotalAmount = 300
@@ -74,13 +66,6 @@ func TestPlanRefundAdjustment_AdjustmentInFlightRetriesLater(t *testing.T) {
 	}
 }
 
-// TestPlanRefundAdjustment_InFlightGateDoesNotShadowSkip 是上一支的**反面**，
-// 也是這次改動最容易造成的退化。
-//
-// 🔴 新閘門刻意放在 status switch **之後**：SUPERSEDED／VOIDED 的 document 上常常
-// 也掛著佔閘門的 operation（dev 實查：8 張裡有 7 張是這兩種），而那些退款本來就
-// 「不需要任何發票調整」⇒ 必須維持 SKIP。放在 CorrectionInFlight 旁邊的話，
-// 它們會變成無限退避重試。
 func TestPlanRefundAdjustment_InFlightGateDoesNotShadowSkip(t *testing.T) {
 	for _, status := range []string{"SUPERSEDED", "VOIDED", "NOT_APPLICABLE", "RESOLVED_EXTERNALLY"} {
 		f := voidableFacts()
@@ -96,9 +81,6 @@ func TestPlanRefundAdjustment_InFlightGateDoesNotShadowSkip(t *testing.T) {
 	}
 }
 
-// TestCreateOperation_SequenceGateHeldIsNotIdempotent 是 ② 的核心。
-//
-// Create 回 rows=0 的兩種意義處置完全相反，而分辨方式只有一個：回讀 operation_key。
 func TestCreateOperation_SequenceGateHeldIsNotIdempotent(t *testing.T) {
 	h := newRefundHarness(t)
 	ctx := context.Background()
@@ -116,8 +98,6 @@ func TestCreateOperation_SequenceGateHeldIsNotIdempotent(t *testing.T) {
 	}
 }
 
-// TestCreateOperation_SameKeyReplayStaysIdempotent 是上一支的反面：
-// 同一把 key 重送（重投／併發第二個副本）**必須**維持冪等，不得因為這次修復而回 error。
 func TestCreateOperation_SameKeyReplayStaysIdempotent(t *testing.T) {
 	h := newRefundHarness(t)
 	ctx := context.Background()
@@ -139,8 +119,6 @@ func TestCreateOperation_SameKeyReplayStaysIdempotent(t *testing.T) {
 	}
 }
 
-// TestApply_SequenceGateHeldSurfacesAsError 驗那個 error 真的傳到 Apply 的呼叫端
-// （consumer 據此把 inbox 標 FAILED ＋ 退避重試，而不是 PROCESSED）。
 func TestApply_SequenceGateHeldSurfacesAsError(t *testing.T) {
 	h := newRefundHarness(t)
 	h.ops.gateHeld = true

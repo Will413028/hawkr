@@ -170,7 +170,6 @@ func updateSeedProfile(t *testing.T, d *db.DB, storeID int64, name, townCode, pr
 	}
 }
 
-// 種子的店家全部在 seller 模組的可曝光集合裡（模組自己的規則判斷，不是 SQL 重寫一份），資料庫參照的金鑰都在執行中的金鑰環裡。種子以 payment 的 fake 同步收款帳戶時，seller 的訂閱者在轉帳能力啟用時公告一次（version 1），全量重新公告之後是 version 2、可曝光。
 func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -238,9 +237,6 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 	}
 }
 
-// 種子店家都有入駐同意的紀錄（開店的 SELLER_TERMS 與已核准的 KYC 要求的文件），版本是現行版本；重跑之後筆數相同，不重複。
-// 種子建立的收款帳戶帶店家所屬帳號的聯絡信箱（建立當下向 identity 讀，種子不再傳假信箱）。
-// mutation：種子回到傳固定的假信箱，或建立不讀擁有者的信箱 → provider 收到的不是帳號的信箱，失敗。
 func TestDevSeedPaymentAccountsAreCreatedWithTheOwnersContactEmail(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -269,8 +265,6 @@ func TestDevSeedPaymentAccountsAreCreatedWithTheOwnersContactEmail(t *testing.T)
 	}
 }
 
-// 種子店家所屬帳號沒有可用的聯絡信箱時，建立收款帳戶不會成功：種子要回錯誤並指名店家，不能印成功。
-// mutation：種子不檢查建立出的外部帳戶 ID → 回 nil，失敗。
 func TestDevSeedPaymentAccountsFailsWhenAnOwnerHasNoContactEmail(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -297,8 +291,6 @@ func TestDevSeedPaymentAccountsFailsWhenAnOwnerHasNoContactEmail(t *testing.T) {
 	}
 }
 
-// 種子店家的收款帳戶列屬於別的 provider 且還沒有外部 ID 時，fake 不碰它：種子印出提醒並繼續，不回「建立沒有完成」的錯誤。
-// mutation：沒有外部 ID 的檢查放在 provider 的檢查之前 → 回錯誤，失敗（尚未本機執行，需要資料庫）。
 func TestDevSeedPaymentAccountsKeepsAnotherProvidersRowWithoutExternalID(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -347,7 +339,6 @@ func TestDevSeedWritesTheAgreementAcceptancesTheInvariantRequires(t *testing.T) 
 	}
 }
 
-// 重跑 dev-seed 重建同一組店家，連同它們的瀏覽彙總一起清掉：留著會讓 product_views_daily 的 FK 擋住刪除，或在 FK 之前留下孤兒。
 func TestDevSeedRerunLeavesNoOrphanedViewRows(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -415,9 +406,6 @@ func rowJSON(t *testing.T, d *db.DB, query string, args ...any) string {
 	return s
 }
 
-// 重跑 dev-seed 是 idempotent 的 upsert：種子店家留下已解除的停權、改過資料之後回到 fixture 而且可曝光，公告版本只增不減（全量重新公告之後嚴格變大，在途的
-// 舊事件版本較低，Java 才會正確丟棄）；種子以外的店家（帳號在種子區間之外，經開店路徑取得 SELLER）、它的公告列、SELLER 角色
-// 原封不動；IDENTITY 序號不倒退。
 func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -508,8 +496,6 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	}
 }
 
-// 種子帳號（這裡是 9）名下有種子以外的未關閉店家時，前提檢查失敗並說明處理方式，dev-seed 本身也拒絕；兩者都不寫、不刪任何資料
-// （不自動刪店：種子店家寫入會撞上一帳號一家店）。
 func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -556,7 +542,6 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	}
 }
 
-// 種子只寫固定 ID 的帳號：保留區間內種子以外的帳號（這裡是 3002）擁有的未關閉店家不擋前提檢查，種子照常執行、那家店原封不動。
 func TestDevSeedLeavesStoresOfNonSeedAccountsUntouched(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -677,8 +662,6 @@ func insertViolationMeasure(t *testing.T, d *db.DB, storeID int64, kind string, 
 	return created.Measure.ID
 }
 
-// 種子不悄悄還原有下游消費者的生命週期狀態：停權與處分、到期後還沒結束的停權期間、等待刪除、關閉、進行中的刪帳申請，前提檢查與寫入都拒絕、不寫任何資料
-// （店家列原封不動），錯誤訊息說明怎麼處理。mutation：拿掉 lifecycleStatesSQL 的停權那一段，「生效中的停權」這一列測試失敗。
 func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 	ctx := context.Background()
 	ids := []int64{devSeedStores()[0].StoreID, devSeedStores()[1].StoreID}
@@ -739,8 +722,6 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 	}
 }
 
-// 處分是帳號層級的：種子帳號在別的（已關閉）任期上有生效中的停權與期間，種子也拒絕（否則會替被停權的帳號新開任期）。
-// mutation：把 lifecycleStatesSQL 兩段的 `OR ... account_id = ANY($3)` 拿掉，兩個子測試失敗。
 func TestDevSeedRefusesSanctionOnAnotherStintOfASeedAccount(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -794,7 +775,6 @@ func closeSeedStore(t *testing.T, d *db.DB, storeID int64) {
 	}
 }
 
-// 種子帳號名下的「已關閉」非種子店家不擋前提檢查（角色已移除，種子動不到它）；種子照常執行、已關閉的店家原封不動。
 func TestDevSeedCheckAllowsAClosedStoreOfASeedAccount(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
@@ -815,8 +795,6 @@ func profileChangedEvents(t *testing.T, d *db.DB, storeID int64) int {
 	return count(t, d, `SELECT count(*) FROM river.river_job WHERE kind = 'legacy.seller_store_profile_changed' AND args->>'store_id' = $1`, strconv.FormatInt(storeID, 10))
 }
 
-// 種子還原 profile 時發 StoreProfileChanged（與模組自己寫 profile 同一個事件，經 relay 變成給舊服務的 seller.profile.changed）；profile 沒變的重跑不發。
-// mutation：不發事件，第二段的 +1 測試失敗。
 func TestDevSeedPublishesTheProfileChangedEventWhenItRestoresTheProfile(t *testing.T) {
 	d := devSeedEnv(t)
 	seedOK(t)
@@ -839,8 +817,6 @@ func TestDevSeedPublishesTheProfileChangedEventWhenItRestoresTheProfile(t *testi
 	}
 }
 
-// 種子刪掉的 KYC 證件，它的 media 資產在同一個 transaction 內 MarkDeleted（media 對不存在的資產不動作）；通報與申訴的佐證沒有刪除路徑，
-// 資產不 MarkDeleted。業務列照樣被刪。
 func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	d := devSeedEnv(t)
 	seedOK(t)
@@ -880,7 +856,6 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	}
 }
 
-// dev-seed 只在本機開發的環境執行：沒有 DEV_AUTH_KEY_FILE，或同時設了 Cloudflare Access，都不寫任何資料。
 func TestDevSeedRefusesAnEnvironmentThatIsNotLocalDevelopment(t *testing.T) {
 	ctx := context.Background()
 	for name, setup := range map[string]func(t *testing.T){
@@ -918,7 +893,6 @@ func runAccountSeed(t *testing.T, d *db.DB) error {
 	return err
 }
 
-// 01-account.sql 是冪等 upsert：重跑結果相同、版本不變；被改動的種子買家個資收斂回 fixture 且版本加一；種子以外的帳號、買家與地址原封不動；序號不倒退。
 func TestAccountSeedIsAnIdempotentUpsert(t *testing.T) {
 	d := devSeedEnv(t)
 	if err := runAccountSeed(t, d); err != nil {
@@ -975,7 +949,6 @@ func TestAccountSeedIsAnIdempotentUpsert(t *testing.T) {
 	}
 }
 
-// 01 遇到有下游消費者的生命週期狀態或與 fixture 對不上的資料就整個中止，不寫任何列。
 func TestAccountSeedRefusesStateItWouldHaveToRevert(t *testing.T) {
 	for _, tc := range []struct {
 		name, setup, want string

@@ -24,7 +24,6 @@ func (f *fixture) deleteComment(t *testing.T, buyerID int64, id uuid.UUID) {
 	must(t, f.social.DeleteComment(context.Background(), social.Caller{BuyerID: buyerID}, id, 0))
 }
 
-// 作者刪掉被檢舉的內容不能躲過警告與停權：處置用案件快照裡凍結的作者。
 func TestWarnAndBanUseTheFrozenAuthorWhenTheContentIsGone(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -49,7 +48,6 @@ func TestWarnAndBanUseTheFrozenAuthorWhenTheContentIsGone(t *testing.T) {
 	}
 }
 
-// 重送回傳既有的檢舉，不管內容現在還看不看得到；別的檢舉人看不到被隱藏的內容，仍是 NotFound。
 func TestResendAfterTheContentIsHiddenReturnsTheExistingReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -69,7 +67,6 @@ func TestResendAfterTheContentIsHiddenReturnsTheExistingReport(t *testing.T) {
 	}
 }
 
-// 新檢舉掛進案件讓版本加一：管理員讀到版本之後又有人檢舉，用舊版本結案回 VersionConflict，處置整個回滾；用新版本才成功，而且認定引用的來源檢舉含新的那筆。
 func TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -104,7 +101,6 @@ func TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict(t *testing.T) {
 	}
 }
 
-// 來源檢舉最多引用最早的 20 筆，備註寫真正的檢舉數。
 func TestTakedownNoteCountsEveryReportButCitesTheEarliestTwenty(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -163,7 +159,6 @@ func TestReportRollbackLeavesNoEvidenceCopy(t *testing.T) {
 	}
 }
 
-// 檢舉說明跟快照同一天清（結案滿 184 天）；進行中案件的說明不清。
 func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -189,7 +184,6 @@ func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	}
 }
 
-// A7-D21 檢舉人刪帳：同 transaction 清掉他全部檢舉的說明與每日計數列；檢舉列與 reporter_buyer_id 留著，別人的說明不動。
 func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -224,7 +218,6 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 	}
 }
 
-// A6-D22 店家退場：同 transaction 清掉該店作為檢舉人的說明、冪等紀錄與每日計數列；檢舉列與 reporter_store_id 留著，買家檢舉人與別的店家的資料不動；重送事件是 no-op。
 func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -285,7 +278,6 @@ func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) 
 	check("重送事件")
 }
 
-// A7-D21：冪等紀錄（request_hash 是說明的雜湊）跟說明同一天清（結案滿 184 天）；進行中案件的不清。
 func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -312,7 +304,6 @@ func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	}
 }
 
-// A7-D7 第 10 項：買家寫的內容已被刪除時，隱藏視為已達成：成功結案、不呼叫 social 的隱藏（沒有隱藏紀錄），案件結為違規。
 func TestHideOfDeletedBuyerContentSucceedsWithoutCallingSocial(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -333,7 +324,6 @@ func TestHideOfDeletedBuyerContentSucceedsWithoutCallingSocial(t *testing.T) {
 	}
 }
 
-// A7-D7 第 10 項：店家的貼文已被刪除時，內容下架仍用快照凍結的作者與店家驗證歸屬，建立認定與措施（對象是已刪除的內容 id）；店家取自快照。
 func TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesTheMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -366,9 +356,6 @@ func TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesT
 	}
 }
 
-// A6-D22 退場的店不能再以檢舉人身分送出：店在營運中先送出一筆進行中的檢舉，關店退場後換新的 request_id 送同一個對象，走的是凍結之前的「併入進行中案件」
-// （recordRequest）路徑，這條路不經過 CapChatRead，只有 report.attempt 開頭的 LockNotRetired 擋得住，回 NotFound，不新增冪等紀錄也不加每日計數；同一個 request_id 重送也一樣被擋。
-// mutation：拿掉 report.lockReporter 的店家分支 → 退場後的送出成功，斷言失敗。
 func TestRetiredStoreCannotSubmitAsReporter(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -410,8 +397,6 @@ func TestRetiredStoreCannotSubmitAsReporter(t *testing.T) {
 	}
 }
 
-// 買家檢舉人沒有凍結前的擋：關閉（帳號刪除完成）的買家換新的 request_id 送同一個對象，走併入進行中案件的 recordRequest 路徑，只有 LockNotClosed 擋得住。
-// mutation：拿掉 report.lockReporter 的買家分支 → 關閉後的送出成功，斷言失敗。
 func TestClosedBuyerCannotSubmitAsReporter(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -441,7 +426,6 @@ func TestClosedBuyerCannotSubmitAsReporter(t *testing.T) {
 	}
 }
 
-// MyStoreReports 只回這家店送出的檢舉（只有聊天訊息），新到舊、keyset 分頁；買家送出的與別家店的都不出現。
 func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

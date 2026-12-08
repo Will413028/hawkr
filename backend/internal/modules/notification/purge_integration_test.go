@@ -104,8 +104,6 @@ func seedRecipients(t *testing.T, f *fixture) (a, b int64, rs map[string]recipie
 	return a, b, rs
 }
 
-// 三個刪除事件各自只清除自己範圍內的收件人：收件匣列與偏好刪除、投遞紀錄的送出文字清掉（列留著）、意圖參數換成 '{}'；
-// 其他帳號、同帳號的另一個受眾、同帳號的另一間店都不動。
 func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 	type scenario struct {
 		name      string
@@ -236,7 +234,6 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 	}
 }
 
-// 買家已關閉或店家已退場之後才處理的意圖，不替已清除的收件人建收件匣列或投遞紀錄；沒受影響的收件人照常寫入。
 func TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing(t *testing.T) {
 	ctx := context.Background()
 	t.Run("BuyerDeleted", func(t *testing.T) {
@@ -331,8 +328,6 @@ func (r *retentionFixture) exists(t *testing.T, table string, id uuid.UUID) bool
 	return r.f.count(t, fmt.Sprintf(`SELECT count(*) FROM notification.%s WHERE id = $1`, table), id) == 1
 }
 
-// 超過 180 天的收件匣、投遞紀錄與意圖硬刪，179 天的留著；過期意圖只有在已沒有投遞紀錄時才刪，投遞紀錄還年輕的意圖連同它的投遞紀錄留著
-// （作業不能因為 RESTRICT 失敗）。收件匣以 updated_at 起算，不看 created_at。
 func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 	r := newRetentionFixture(t)
 	oldIntentOldDelivery := r.intent(t, "k-old-old", 181)

@@ -13,9 +13,6 @@ import (
 	"time"
 )
 
-// 串流的回應經過單體的中介層（tracing、快取規則、interceptor 之前的錯誤 log）時逐筆送出：假的 service
-// 每送出一筆，就等測試確認收到了才送下一筆。任何一層把回應緩衝起來，測試就收不到 header 或第一筆。
-// 驗的是中介層的性質，與哪個 service 無關；gateway 那一側是 TestConnectStreamIsNotBuffered。
 func TestConnectStreamIsNotBuffered(t *testing.T) {
 	const frames = 3
 	received := make(chan struct{}, frames)

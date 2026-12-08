@@ -1,7 +1,3 @@
--- 44 號 §5.10a / 32 號 §13.5：賣家停權觸發下架的可逆快照表。
--- SellerSuspendedConsumer 消費 seller.suspended 時，把本次因停權下架（ACTIVE→INACTIVE）
--- 的精確 product ids 寫入本表（scope=suspension_id）；解除停權時 SellerUnsuspendedConsumer
--- 依快照精準還原，不誤還原賣家本來就自行下架的商品。
 CREATE TABLE product_suspension_snapshot (
   suspension_id  BIGINT      NOT NULL,
   product_id     BIGINT      NOT NULL,

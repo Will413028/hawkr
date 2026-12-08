@@ -147,8 +147,6 @@ func TestAdminPurgeHandlersPassTheStoreAndTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 三個寫入方法把管理員 ID 與「這個 RPC 的 procedure 名稱」交給模組當後台紀錄的動作（D62）；procedure 名稱來自 Connect 的 req.Spec()，所以走真的 Connect handler。
-// mutation：handler 把 Action 寫死或留空 → 動作不是 procedure 名稱，失敗；少傳管理員 ID → AdminID 不是 77，失敗。
 func TestWriteHandlersPassTheAdminAndTheProcedureNameAsTheAuditAction(t *testing.T) {
 	m := &paymentAdminModule{account: payment.Account{StoreID: 11, Provider: "stripe", CreatedAt: time.Now(), UpdatedAt: time.Now()}}
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
@@ -345,8 +343,6 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	}
 }
 
-// 缺原因代碼、備註空白或超過上限都在進模組之前回 InvalidArgument，而且指到出錯的欄位。
-// mutation：handler 不檢查 reason（或 note）→ 對應的案例失敗；handler 不 trim note → 空白備註的案例失敗；拿掉長度上限 → 過長的案例失敗。
 func TestResolvePaymentAnomalyRequiresAReasonAndANonBlankBoundedNote(t *testing.T) {
 	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1").String()
 	ok := paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED

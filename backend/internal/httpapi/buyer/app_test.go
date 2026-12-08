@@ -68,7 +68,6 @@ func (m profileModule) CurrentBuyerID(context.Context, int64) (int64, error) {
 	return 0, errors.New("GetProfile 不該另外查 buyer_id")
 }
 
-// GetProfile 一次查詢取得 profile；存活的帳號沒有現任買家與 caller 一樣是不變量被破壞（internal），不是 NotFound。
 func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	calls := 0
@@ -85,8 +84,6 @@ func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 	}
 }
 
-// 每個帳號都是買家（W5）：帳號的 buyer_id 每個請求查一次，管理員與未登入不查；存活的帳號沒有現任買家是不變量被
-// 破壞（沒有分類的錯誤 → internal），查詢本身失敗照原本的分類回傳。
 func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 	account := func(roles ...identity.Role) context.Context {
 		return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1, Roles: roles})
@@ -393,7 +390,6 @@ func (f forbiddenProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.U
 	return nil, errors.New("product service down")
 }
 
-// RecordVisit 不在請求的關鍵路徑上解析商品：商品服務不通也要記下瀏覽（店家由 seller 的背景 job 解析）。
 func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	var calls []visitCall

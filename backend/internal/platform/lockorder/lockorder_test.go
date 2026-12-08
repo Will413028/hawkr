@@ -262,7 +262,6 @@ func TestCheckerBatchReportsUnparsableSQL(t *testing.T) {
 	}
 }
 
-// COPY FROM 只新增列、沒有 ON CONFLICT，不鎖既有的列，所以 Checker 不追蹤它（沒有實作 pgx.CopyFromTracer）。
 func TestCheckerDoesNotTraceCopyFrom(t *testing.T) {
 	t.Parallel()
 	var tracer any = NewChecker()
@@ -351,8 +350,6 @@ func TestClassifyLocksOnlyTheRelationsOfFromItems(t *testing.T) {
 	}
 }
 
-// 消費者先鎖了自己模組的列、才呼叫 buyer 或 seller 的守門鎖，是倒退：檢查器要回報。整合測試的 transaction 由測試檔開，檢查器整個跳過，
-// 所以「反序要失敗」只能在這裡以序列證明。
 func TestCheckerFlagsOwnerGuardAfterConsumerRowLock(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

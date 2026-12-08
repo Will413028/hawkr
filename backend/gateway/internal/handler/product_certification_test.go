@@ -138,8 +138,6 @@ func TestCreateSellerProduct_IllegalCertificationIsDroppedNotRejected(t *testing
 	}
 }
 
-// 控制組：證明上面那支的「只剩一筆」不是因為 filter 把什麼都剔掉了。
-// 同時釘住「無警告時是空陣列不是省略」（19 §9.5）。
 func TestCreateSellerProduct_LegalCertificationsPassThroughWithEmptyWarnings(t *testing.T) {
 	stub := &certCapturingProductStub{}
 	r := newSellerCertRouter(stub)
@@ -168,8 +166,6 @@ func TestCreateSellerProduct_LegalCertificationsPassThroughWithEmptyWarnings(t *
 	}
 }
 
-// 上游（收斂點）判定出來的 CONCURRENT_CONFLICT 必須一起帶回前端，不能只回 Gateway 自己
-// 剔掉的那些——漏了它，賣家會看到「儲存成功」但某一張標章沒出現，且沒有任何解釋。
 func TestCreateSellerProduct_MergesUpstreamCertificationWarnings(t *testing.T) {
 	stub := &certCapturingProductStub{upstreamWarnings: []*productpb.CertificationWarning{{
 		CertificationType: "3703",
@@ -221,8 +217,6 @@ func TestUpdateSellerProduct_IllegalCertificationIsDroppedNotRejected(t *testing
 	}
 }
 
-// 筆數上限是**另一件事**：它擋的是 DoS，超量回 400 是正確行為（19 §6.2.1 的 ✅ 那條）。
-// 這支測試防的是「為了讓非法值不回 400，順手把筆數上限也拿掉」。
 func TestCreateSellerProduct_CertificationCountLimitStillRejects(t *testing.T) {
 	stub := &certCapturingProductStub{}
 	r := newSellerCertRouter(stub)
@@ -282,8 +276,6 @@ func TestDelegatedProductCreate_IllegalCertificationIsDroppedNotRejected(t *test
 	}
 }
 
-// certificationInputRejection 是賣家與代行兩條路徑共用的唯一規則來源。
-// 它必須引用既有的 certNoPattern / certNoMaxLength，不得再抄一份字面值。
 func TestCertificationInputRejection_Rules(t *testing.T) {
 	long := strings.Repeat("A", certNoMaxLength+1)
 	longCJK := strings.Repeat("號", certNoMaxLength)
@@ -332,12 +324,6 @@ func TestCertificationInputRejection_Rules(t *testing.T) {
 	}
 }
 
-// 🔴 同一個 certNo、兩個 type、相反的結果——這是分流規則最鋒利的形狀（19 §6.2.9）。
-//
-// `ISO 22000:2018` 是 ISO 認證的真實編號寫法。它對 3705 是合法輸入，對 3701 則不是
-// 合法的政府 API 查詢鍵（冒號會原字未編碼被組進查詢字串，後面緊接著 &api_key=）。
-// 一套規則走天下的兩個方向都會壞：全嚴格 ⇒ 賣家填對的 ISO 編號被靜默吃掉；
-// 全放寬 ⇒ 冒號被送進農業部 API 的 URL。這支測試同時釘住兩邊。
 func TestCertificationFilter_CertNoRuleSplitsByType(t *testing.T) {
 	stub := &certCapturingProductStub{}
 	r := newSellerCertRouter(stub)
@@ -378,8 +364,6 @@ func TestCertificationFilter_CertNoRuleSplitsByType(t *testing.T) {
 	}
 }
 
-// 放寬三型的常見真實編號必須整批通過並照常建立申請——這是「賣家填對的東西不會被
-// 靜默吃掉」的正面證據，缺了它，上面那支只證明了「至少有一筆活著」。
 func TestCertificationFilter_UnverifiableTypesAcceptRealWorldFormats(t *testing.T) {
 	stub := &certCapturingProductStub{}
 	r := newSellerCertRouter(stub)
@@ -433,9 +417,6 @@ func postSellerProductWithCert(t *testing.T, r *gin.Engine, key, certType, certN
 	return doSellerJSON(t, r, http.MethodPost, "/api/v1/app/products", string(payload))
 }
 
-// 驗過的值與送出的值必須是同一個：放寬類驗的是 trim 後的結果，送出的就得是 trim 後的
-// 結果。若送原值，一個從試算表貼進來的尾端換行會通過驗證然後原樣落進 ADM 佇列——
-// 驗證看起來有做，被擋的東西卻進去了。
 func TestCertificationFilter_UnverifiableCertNoIsTrimmedBeforeSend(t *testing.T) {
 	stub := &certCapturingProductStub{}
 	r := newSellerCertRouter(stub)
@@ -454,7 +435,6 @@ func TestCertificationFilter_UnverifiableCertNoIsTrimmedBeforeSend(t *testing.T)
 	}
 }
 
-// 放寬不等於不驗：控制字元與角括號仍然要擋，且擋在 Gateway（不讓它進申請表與 ADM 佇列）。
 func TestCertificationFilter_UnverifiableTypesStillBlockControlCharsAndAngleBrackets(t *testing.T) {
 	cases := map[string]string{
 		"角括號":    "<img src=x onerror=alert(1)>",

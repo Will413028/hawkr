@@ -68,13 +68,6 @@ func TestIntegration_ManualUnlock_SameActorCannotApprove(t *testing.T) {
 	}
 }
 
-// 🔴 CAS 述詞與 chk_invmu_two_person 是**兩道獨立的守衛**，不是同一道寫兩次。
-//
-// 本支把 CHECK 卸掉之後再跑一次 Decide：CAS 仍然必須 rows=0。它存在的理由是
-// 2026-08-30 的變異實測——把 CAS 的 `requested_by_account_id <> $approver` 刪掉之後，
-// 上一支測試確實轉紅了，但**紅的原因換成了 23514**（CHECK 兜底）。兩者對 ADM 的結果
-// 完全不同：rows=0 回得出 9345「不得同一人」，23514 是一句 500。只斷言「沒有成功」的
-// 測試分不出這兩者，於是 CAS 那道守衛可以被刪掉而沒有任何東西轉紅到位。
 func TestIntegration_ManualUnlock_CASGuardHoldsWithoutTheCheckConstraint(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -102,8 +95,6 @@ func TestIntegration_ManualUnlock_CASGuardHoldsWithoutTheCheckConstraint(t *test
 	}
 }
 
-// chk_invmu_two_person 是 DB 兜底：即使有人繞過 repository 直接下 SQL，
-// 「核准人 ＝ 發起人」也寫不進去（23514）。
 func TestIntegration_ManualUnlock_TwoPersonCheckRejectsDirectSQL(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -150,7 +141,6 @@ func TestIntegration_ManualUnlock_DecidedPairIsBidirectional(t *testing.T) {
 	}
 }
 
-// REJECTED 一定要有理由：沒有理由的駁回在事後無法還原「為什麼不放行」。
 func TestIntegration_ManualUnlock_RejectRequiresReason(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -178,7 +168,6 @@ func TestIntegration_ManualUnlock_RejectRequiresReason(t *testing.T) {
 	}
 }
 
-// chk_invmu_evidence_len：1–1000 字。0 字與 1001 字都要被擋，1000 字要放行。
 func TestIntegration_ManualUnlock_EvidenceLengthBounds(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -219,8 +208,6 @@ func TestIntegration_ManualUnlock_OnlyOneOpenRequestPerJob(t *testing.T) {
 	}
 }
 
-// 🔴 這一支是「EXPIRED 不由排程器收斂」那條規則的機械保證：
-// 少了 ExpireStale，一個 job 逾期一次之後就永遠再也發起不了第二次解鎖。
 func TestIntegration_ManualUnlock_ExpireStaleReleasesTheSlot(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -249,7 +236,6 @@ func TestIntegration_ManualUnlock_ExpireStaleReleasesTheSlot(t *testing.T) {
 	}
 }
 
-// ExpireStale 不得碰未逾期的那一列（否則等待覆核中的請求會被下一次請求抹掉）。
 func TestIntegration_ManualUnlock_ExpireStaleSkipsLiveRow(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -269,8 +255,6 @@ func TestIntegration_ManualUnlock_ExpireStaleSkipsLiveRow(t *testing.T) {
 	}
 }
 
-// 逾期之後 CAS 也必須擋（`expires_at > now`）：光靠讀取面的投影是不夠的，
-// 兩個分頁同時開著時 ADM 仍然按得下去。
 func TestIntegration_ManualUnlock_ExpiredCannotBeApproved(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)
@@ -409,7 +393,6 @@ func TestIntegration_ProviderCutover_CloseOpenThenCreate(t *testing.T) {
 	}
 }
 
-// chk_invpc_mode 只有一個值是刻意的：第二個值一旦出現就代表本表的語意變了。
 func TestIntegration_ProviderCutover_ModeIsConstrained(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

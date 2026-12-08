@@ -1,6 +1,3 @@
-// Package turn 是 TURN 類型 run 的 executor（A9-D24(2)）：一次模型呼叫抽出欄位，其餘是純函式（slots、resolver、planner、reply），
-// 結果在單一 transaction 內寫成需求版本、輪次、需求狀態、對話標題與預覽，並與 turn_result 事件和 run 的終態轉換一起提交。
-// 模型呼叫與分類樹讀取都在 transaction 外（單體規則 5）。
 package turn
 
 import (
@@ -28,12 +25,10 @@ const (
 	sourceAnswer     = "ANSWER"
 )
 
-// SlotExtractor 把買家的訊息抽成 patch（*extract.Extractor 滿足它）。
 type SlotExtractor interface {
 	Extract(ctx context.Context, message string, known slots.Set) (slots.Patch, error)
 }
 
-// Executor 實作 run.Executor。
 type Executor struct {
 	DB        *db.DB
 	Ledger    run.Ledger
@@ -62,7 +57,6 @@ type loaded struct {
 	request        store.ProcurementRequest
 }
 
-// Execute 執行一個 TURN run。回傳 nil 之前 run 已 SUCCEEDED 或 WAITING_FOR_INPUT；任何錯誤由 Dispatcher 轉 FAILED 並退額度。
 func (e Executor) Execute(ctx context.Context, r store.ProcurementAgentRun) error {
 	ld, err := e.load(ctx, r)
 	if err != nil {

@@ -20,15 +20,6 @@ function readRequest(
 	return { tab, page, pageToken };
 }
 
-/**
- * Same-origin freshness transport for canonical public list pages.
- *
- * The browser response is never shared or persisted. Market retains its strict
- * Cache-Components page. Feed intentionally uses a bounded direct gateway read:
- * an intermittent gateway read stall must never hold a tab-refresh response
- * (or its parent Flight) open. Each browser query keeps its visible snapshot
- * when this endpoint returns 503 and applies a retry cooldown.
- */
 export async function GET(request: Request) {
 	await connection();
 	const input = readRequest(request.url);

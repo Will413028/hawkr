@@ -11,7 +11,6 @@ import (
 
 var textLocales = []uitext.Locale{uitext.ZhTW, uitext.EN}
 
-// 每個不能申覆、不能請求解除、不能開店的原因，在每個語系都有非空的句子（en 缺字時退回 zh-TW）。
 func TestEveryUnavailableReasonHasTextInEveryLocale(t *testing.T) {
 	read := time.Date(2026, 10, 17, 12, 0, 0, 0, twtime.Taipei)
 	cooldown := cooldownMeasure(read.Add(time.Hour))
@@ -59,7 +58,6 @@ func TestEveryUnavailableReasonHasTextInEveryLocale(t *testing.T) {
 	}
 }
 
-// 錯誤的訊息就是可用性清單第一筆的句子（同一個函式），開店也一樣；不同的原因是不同的句子。
 func TestOpeningErrorMessageEqualsTheAvailabilityMessage(t *testing.T) {
 	seen := map[string]OpeningBlocker{}
 	for _, b := range OpeningBlockerValues() {
@@ -85,7 +83,6 @@ func cooldownMeasure(end time.Time) Measure {
 	return Measure{Status: MeasureStatusEnforced, State: StateActive, Basis: BasisRisk, ReadAt: end.Add(-time.Hour), Requests: requests}
 }
 
-// COOLDOWN 的句子帶台北時間，秒數進位到分鐘：15:05:01 顯示 15:06，15:05:00 顯示 15:05，奈秒的餘數也進位；時區換成 UTC 輸入也一樣。
 func TestCooldownMessageShowsTaipeiMinuteCeil(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -109,7 +106,6 @@ func TestCooldownMessageShowsTaipeiMinuteCeil(t *testing.T) {
 	}
 }
 
-// NOT_ACTIVE 依措施是否撤銷選句；其他原因的句子與 §7(a) 核可的最終句逐字相同。
 func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 	for r, want := range map[AppealUnavailableReason]string{
 		AppealReasonRevoked:         "這筆措施已撤銷，不需要申覆",
@@ -148,7 +144,6 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 	}
 }
 
-// 可用性清單與判斷是同一份規則：清單為空 ⇔ CanAppeal／CanRequestRemediation，順序與原因清單相同，每一筆都有句子。
 func TestUnavailabilitiesAgreeWithTheReasonLists(t *testing.T) {
 	read := time.Date(2026, 10, 17, 12, 0, 0, 0, twtime.Taipei)
 	cooling := cooldownMeasure(read.Add(time.Hour))

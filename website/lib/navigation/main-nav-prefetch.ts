@@ -1,15 +1,3 @@
-/**
- * Main-tab App Router prefetch coordinator.
- *
- * Navbar links deliberately opt out of the shared Link's per-instance intent
- * prefetch and come through here instead. The desktop and mobile navbars are
- * mounted together, so a module-level coordinator is the smallest place that
- * can deduplicate their work.
- *
- * This only warms the four anonymous main tabs. Auth/account destinations keep
- * their existing hard-navigation and role-boundary behaviour.
- */
-
 import { preloadHomeTabBootstrap } from "@/lib/api/tab-bootstrap";
 import { whenDocumentSettled } from "@/lib/hydration/document-settled";
 import { stripLocale } from "@/lib/intl/paths";
@@ -88,11 +76,6 @@ function connectionInfo(): NetworkInformationLike | undefined {
 	return nav.connection ?? nav.mozConnection ?? nav.webkitConnection;
 }
 
-/**
- * Save-Data, offline and 2G are hard stops. Hover is a weaker signal than
- * focus, so on 3G only explicit keyboard focus can warm the destination.
- * Touch never starts a speculative request.
- */
 export function canPrefetchMainNav(intent: MainNavPrefetchIntent): boolean {
 	if (typeof navigator === "undefined") return false;
 	if (navigator.onLine === false) return false;
@@ -194,11 +177,6 @@ export function prefetchMainNavOnIntent({
 	warmRoute(router, route, currentPathname, intent);
 }
 
-/**
- * Warm the other anonymous tabs once the current canonical tab is fully
- * loaded and the browser has spare time. Routes outside this exact four-tab
- * shell (auth/account/seller/checkout/etc.) never start background work.
- */
 export function scheduleMainNavIdleWarm({
 	router,
 	currentPathname,
@@ -385,10 +363,6 @@ export function cancelMainNavPointerIntent(href: string) {
 	if (route) cancelScheduledIntent(route);
 }
 
-/**
- * Test-only reset kept exported so focused unit tests can isolate the
- * module-level desktop/mobile coordinator without relying on module reloads.
- */
 export function resetMainNavPrefetchCoordinatorForTests() {
 	scheduledIdleWarmCleanup?.();
 	cancelScheduledIntent();

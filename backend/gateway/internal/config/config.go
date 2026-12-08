@@ -8,7 +8,6 @@ import (
 	pkgconfig "github.com/Will413028/hawkr/go-pkg/config"
 )
 
-// Config holds all configuration for the gateway.
 type Config struct {
 	Env         string
 	Port        string
@@ -17,71 +16,33 @@ type Config struct {
 	TLSCert     string
 	TLSKey      string
 	GinMode     string
-	// MediaBaseURL 是媒體資產顯示 URL 的域名唯一來源（49 號設計書 §8.5）。
-	// Gateway 用它把微服務回傳的 objectKey 組成對外顯示 URL（pkg/mediaurl.BuildURL）。
-	//
-	// **無預設值，缺值即 fail-fast**（backend#2283）：媒體域名不做新舊相容——dev 一律
-	// `https://test-media.example.com`、prod 一律 `https://media.example.com`。
-	// 舊實作預設回退 `https://cdn.example.com`（退役中的舊 OSS 網域），DNS 一撤就會
-	// 讓漏設本變數的 pod 靜默吐出死連結；「猜一個域名」無論猜哪個都是錯的，所以直接
-	// 讓它啟動失敗。注入來源：本機 = docker-compose-local.yml，部署環境由其環境變數提供。
+
 	MediaBaseURL string
-	// WebBaseURL 是賣家公開頁（買家與賣家網頁）的域名，由 gateway 自己設定。
-	// 目前唯一用途：admin 審核頁算平台
-	// 生成頁 fallback URL 顯示用，見 handler.Holder.WebBaseURL 的說明。
+
 	WebBaseURL string
 
-	// ---- Rate limiting（issue #1416）----
-	// 分層限流：同一時間窗內、依 client IP 計數，不同敏感度端點套不同上限。經 Redis
-	// 跨 pod 共享（避免 per-pod N×放大），Redis 不可用時降級為 bounded 記憶體限流。
-	// 各層上限為「每 RateLimitWindowSeconds 秒的請求數」，皆可 env 覆寫。
 	RateLimitWindowSeconds     int
-	RateLimitModeratePerWindow int // 匿名公開讀取：一個真人（含網頁／admin 代打）
-	// 匿名公開讀取的另外兩軸。只有這一層分 kind：網頁 SSR 一個訪客就會扇出上百次
-	// 上游讀取，CI 的 E2E 亦然，而它們共用一個出口位址——與真人共用同一個配額值，
-	// 不是「誰超量誰被擋」，是「誰先到誰用完」。
-	RateLimitModerateSSRPerWindow int // 網頁 server 端渲染（含 ISR / build 預抓）
-	RateLimitModerateCIPerWindow  int // CI runner / E2E
-	RateLimitDefaultPerWindow     int // 已認證 app + admin
-	RateLimitFallbackCapacity     int // 記憶體 fallback 保留的 key 數上限（LRU 淘汰）
-	// 同一 IP 每個時間窗容許的 401 次數，超過後該 IP 的所有請求一律 429。與上面
-	// 各層是不同軸：壞掉的 client 卡在失敗迴圈時，流量完全在自己那層的配額內，
-	// 上面任何一層都不會擋（2026-07-29 dev 實例：4.8 req/s vs 門檻 5.0 req/s）。
+	RateLimitModeratePerWindow int
+
+	RateLimitModerateSSRPerWindow int
+	RateLimitModerateCIPerWindow  int
+	RateLimitDefaultPerWindow     int
+	RateLimitFallbackCapacity     int
+
 	RateLimitAuthFailurePerWindow int
 
-	// ---- 來源簽章 X-HK-Origin-Auth（#2264，01 設計書 §3.2.5）----
-	// 自家 server 端呼叫者（網頁 Worker / CI）用它宣告「我代表哪個限流
-	// 身分」。刻意不進 Validate()：空值 = 停用該類簽章驗證（請求落回 v:<ClientIP>，
-	// 即本設計之前的行為），不是啟動失敗——secret 是人工建立的，把它變成啟動必要
-	// 條件等於保證每個環境第一次部署就 CrashLoop。停用狀態由
-	// gateway_origin_auth_enabled gauge 的 critical 告警現形。
-	OriginAuthSecret     string // 網頁 Worker：只接受 p=visitor / p=ssr
-	OriginAuthSecretPrev string // 輪替重疊窗口（同 §5.2 慣例）
-	OriginAuthCISecret   string // GitHub Actions：只接受 p=ci。暴露面不同的持有者不共用密鑰
+	OriginAuthSecret     string
+	OriginAuthSecretPrev string
+	OriginAuthCISecret   string
 
-	// TrustedProxyCIDRs 是 Gateway 信任、可代設 X-Forwarded-For 的叢集內反向代理
-	// （Traefik）網段。其他來源送的 XFF 一律忽略、ClientIP 退回 socket peer，杜絕
-	// origin 直連路徑上的 IP 偽造（Cloudflare 的 CF-Connecting-IP 另由 gin
-	// TrustedPlatform 處理，兩者並存）。#1416。
 	TrustedProxyCIDRs []string
 
-	// Delegation 是 ADM 代行營運的 per-hop gRPC deadline（56 號設計書 §8.5.1 (A)）。
 	Delegation DelegationConfig
 
-	// Docs 的環境變數：DOCS_USERNAME、DOCS_PASSWORD、DOCS_SIGN_KEY。
 	Docs DocsConfig
 }
 
-// DelegationConfig holds the Gateway's per-hop gRPC deadlines for delegated
-// operations (56 號設計書 §8.5.1 (A)). Deadlines belong to the caller, so this
-// group lives in the Gateway: the monolith that serves these RPCs has neither the
-// standing nor the information to decide how long the Gateway waits before
-// giving up.
-//
-// 預設值取自 §7.3.1 的逾時預算表；值域上界另有各自的線（本 struct 不斷言逐支值域，
-// 因為值域逐項成立不保證加總成立——真正的守門人是 Validate() 的兩條總預算斷言）。
 type DelegationConfig struct {
-	// 單筆路徑（8 支）。EndSession／RevokeSession 沿用 CreateMs，不另立參數。
 	GrpcDeadlinePreflightMs    int
 	GrpcDeadlineCreateMs       int
 	GrpcDeadlineCurrentMs      int
@@ -91,34 +52,26 @@ type DelegationConfig struct {
 	GrpcDeadlineAuditConfirmMs int
 	GrpcDeadlineDomainWriteMs  int
 
-	// 批次路徑（4 支）。刻意不沿用單筆那組：批次每一跳在服務端的工作量是 N 筆，
-	// 沿用單筆 deadline 會讓 N 稍大就必然逾時，而逾時＝結果未知＝稽核記 FAILED。
 	GrpcDeadlineBatchDomainReadMs   int
 	GrpcDeadlineBatchAuditIntentMs  int
 	GrpcDeadlineBatchDomainWriteMs  int
 	GrpcDeadlineBatchAuditConfirmMs int
 
-	// AuditConfirmTotalBudgetMs 是單筆 confirm 重試迴圈的總預算（含重試之間的
-	// 退避）。confirm 的重試迴圈跑在 Gateway 的 orchestrator，總預算的執行者是這裡。
 	AuditConfirmTotalBudgetMs int
-	// AuditConfirmBatchTotalBudgetMs 是批次版，只落在 Gateway。
+
 	AuditConfirmBatchTotalBudgetMs int
 }
 
-// DocsConfig 是本機文件檢視器（/docs）的登入憑證與 session 簽章金鑰。
-// 三個值都沒有預設；任一為空，檢視器停用、路由不註冊，gateway 照常啟動。
 type DocsConfig struct {
 	Username string
 	Password string
 	SignKey  string
 }
 
-// TLSEnabled returns true if both TLS cert and key paths are set.
 func (c *Config) TLSEnabled() bool {
 	return c.TLSCert != "" && c.TLSKey != ""
 }
 
-// Load loads configuration from environment variables.
 func Load() (*Config, error) {
 	cfg := &Config{
 		Env:          pkgconfig.GetEnvOrDefault("APP_ENV", "development"),
@@ -189,7 +142,6 @@ func splitCSV(v string) []string {
 	return out
 }
 
-// Validate checks required configuration fields.
 func (c *Config) Validate() error {
 	if c.MediaBaseURL == "" {
 		return fmt.Errorf("missing required config: MEDIA_BASE_URL")

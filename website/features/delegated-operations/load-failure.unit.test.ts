@@ -6,18 +6,6 @@ import {
 	delegatedProductLoadFailureCopy,
 } from "./load-failure";
 
-/**
- * 讀取失敗的分類（P1-4）。
- *
- * 這裡守的不是「有沒有分支」，是**兩個語意不同的失敗不得共用同一個畫面**：
- * - 9275（找不到／不屬於本店）重試一萬次都不會有結果 ⇒ 不得畫「重新載入」
- * - 上游暫時掛掉只要再按一次 ⇒ 必須畫「重新載入」，而且不得說「找不到這個商品」
- *
- * 以及一條與後端同批變更綁在一起的不變式：**判別只能看業務碼**。9280 正在從 502
- * 改成 424，任何以 HTTP status 為錨的判斷都會在那天靜默改變意義。
- */
-
-/** `delegatedFetch` 丟出的形狀（`ApiClientError`：message ＋ status ＋ code）。 */
 function apiError(code: number | string | undefined, status: number): Error {
 	const error = new Error(
 		code == null
@@ -53,10 +41,6 @@ describe("classifyDelegatedLoadFailure", () => {
 		expect(classifyDelegatedLoadFailure(null)).toBe("temporary");
 	});
 
-	/**
-	 * 後端同批正在把 9280 從 502 改成 424。分類必須完全不受影響 —— 這一條就是那個
-	 * 變更的迴歸守衛：同一個碼配不同的 status，結論必須一致。
-	 */
 	it("同一個業務碼配不同 HTTP status，分類不變（status 不得參與判別）", () => {
 		for (const status of [400, 403, 404, 424, 500, 502, 504]) {
 			expect(classifyDelegatedLoadFailure(apiError(9280, status))).toBe(
@@ -104,14 +88,6 @@ describe("delegatedProductLoadFailureCopy", () => {
 	});
 });
 
-/**
- * 批次逐項失敗的碼 → 人話。
- *
- * dev 實測畫面上是「2 筆中 0 成功、2 失敗（876659813789762327：代碼 9260、
- * 872854281232616611：代碼 9260）」——`9260` 對操作者不是資訊。而三個最常見的碼
- * 各自對應完全不同的下一步（補欄位／重新載入／回 ADM），共用一個裸碼等於三種情況
- * 都答不出來。
- */
 describe("delegatedBatchFailureText", () => {
 	it("已登錄的碼一律換成人話，不留碼值", () => {
 		for (const code of [9260, 9262, 9266, 9273, 9275, 9276, 9279, 9280]) {
@@ -130,10 +106,6 @@ describe("delegatedBatchFailureText", () => {
 		expect(delegatedBatchFailureText(9266)).toContain("版本");
 	});
 
-	/**
-	 * 批次是唯一拿得到逐項碼的路徑。把陌生碼吞成「未知錯誤」會讓後端新增的碼在畫面上
-	 * 完全無跡可循 —— 這裡刻意保留碼值當最後線索。
-	 */
 	it("未登錄的碼原樣帶出碼值，不吞成「未知錯誤」", () => {
 		expect(delegatedBatchFailureText(9281)).toBe("代碼 9281");
 		expect(delegatedBatchFailureText(1234)).toBe("代碼 1234");

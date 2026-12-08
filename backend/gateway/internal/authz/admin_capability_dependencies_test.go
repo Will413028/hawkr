@@ -27,8 +27,6 @@ func parseDependencyGolden(t *testing.T) [][2]string {
 	return out
 }
 
-// golden 與 Go 表逐行等值且順序一致。順序也比對的理由與十值那份相同：golden 是給人讀
-// 的副本，順序漂掉之後逐行比對就退化成集合比對，少一層保護。
 func TestAdminCapabilityDependenciesMatchGolden(t *testing.T) {
 	golden := parseDependencyGolden(t)
 	if len(golden) != len(AllAdminCapabilities) {
@@ -49,9 +47,6 @@ func TestAdminCapabilityDependenciesMatchGolden(t *testing.T) {
 	}
 }
 
-// 每一個 capability 都必須在兩張表內各有一筆。少了依賴那筆＝新增能力時沒有人被迫回答
-// 「它依賴什麼」；少了風險那筆＝勾選介面對它不顯示任何危險提示，而 orders.read 這種
-// 「唯讀但高風險」的項正是靠這個等級被看見的。
 func TestAdminCapabilityTablesCoverEveryCapability(t *testing.T) {
 	validRisks := map[string]struct{}{
 		AdminCapRiskLow: {}, AdminCapRiskMedium: {}, AdminCapRiskHigh: {},
@@ -83,8 +78,6 @@ func TestAdminCapabilityTablesCoverEveryCapability(t *testing.T) {
 	}
 }
 
-// AdminCapabilityDependsOn 回傳副本：呼叫端拿去 append／排序都不得動到表本身。
-// 共用底層陣列的症狀是「某次請求之後，某個能力的依賴清單永久多了一項」。
 func TestAdminCapabilityDependsOnReturnsCopy(t *testing.T) {
 	got := AdminCapabilityDependsOn(AdminCapProductsPublish)
 	if len(got) != 2 {
@@ -99,7 +92,6 @@ func TestAdminCapabilityDependsOnReturnsCopy(t *testing.T) {
 	}
 }
 
-// R4／R5：閉包不齊時必須指名缺了什麼，而且是**全部**缺的，不是第一個。
 func TestMissingAdminCapabilityDependencies(t *testing.T) {
 	cases := []struct {
 		name string
@@ -149,8 +141,6 @@ func TestMissingAdminCapabilityDependencies(t *testing.T) {
 	}
 }
 
-// 閉包展開必須是遞移的：日後若有人把 publish 的依賴改成只寫 write（讓 read 由 write
-// 遞移而來），這支仍必須回報缺 read 與 write 兩項。直接讀表的實作會只回報 write。
 func TestMissingAdminCapabilityDependenciesIsTransitive(t *testing.T) {
 	original := adminCapabilityDependencies[AdminCapProductsPublish]
 	adminCapabilityDependencies[AdminCapProductsPublish] = []AdminCapability{AdminCapProductsWrite}

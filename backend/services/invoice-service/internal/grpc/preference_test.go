@@ -72,11 +72,6 @@ func prefRow(id, buyerID int64, isDefault bool) domain.BuyerPreference {
 	}
 }
 
-// TestPreference_TierA_ByteIdentical 是 §8.1.4(b) 的機械保證。
-//
-// 三支帶 profile_id 的 RPC 各跑兩次：一次打「別人的存在的列」、一次打「不存在的列」，
-// 兩次的 response 必須 proto.Marshal 之後逐位元相同。任何一個欄位（message／data／
-// 未來新增的欄位）洩漏了差異，這支就會紅。
 func TestPreference_TierA_ByteIdentical(t *testing.T) {
 	const foreignID, missingID = 111, 999
 
@@ -145,8 +140,6 @@ func bizCodeOf(t *testing.T, m proto.Message) int32 {
 	}
 }
 
-// TestPreference_ProfileIDZeroIsRejected 釘住 §6.1.1「端點 2／3／4 的 profile_id = "0"
-// 一律 400」：它是「清除預設」的哨兵，不是一筆資料。
 func TestPreference_ProfileIDZeroIsRejected(t *testing.T) {
 	s := newPrefServer()
 
@@ -162,8 +155,6 @@ func TestPreference_ProfileIDZeroIsRejected(t *testing.T) {
 	}
 }
 
-// TestPreference_SetDefaultZeroClears 釘住端點 5 的哨兵語意：
-// 回 {"profileId":"0","isDefault":false}，且不得夾帶任何時間戳（那不是一筆資料）。
 func TestPreference_SetDefaultZeroClears(t *testing.T) {
 	s := newPrefServer(prefRow(222, pBuyerA, true))
 
@@ -181,8 +172,6 @@ func TestPreference_SetDefaultZeroClears(t *testing.T) {
 	}
 }
 
-// TestPreference_MissingBuyerIDIsRejected 釘住 requirePrincipal：buyer_id=0 是
-// 「Gateway 沒注入」，不是「沒有這個人」。放行會讓述詞建在 0 上。
 func TestPreference_MissingBuyerIDIsRejected(t *testing.T) {
 	s := newPrefServer()
 
@@ -193,8 +182,6 @@ func TestPreference_MissingBuyerIDIsRejected(t *testing.T) {
 	}
 }
 
-// TestPreference_CreateReturnsMaskedValue 釘住「明碼不出服務邊界」：
-// Create 的回應只回遮罩，request 帶進來的明碼一個字都不得出現在 wire 上。
 func TestPreference_CreateReturnsMaskedValue(t *testing.T) {
 	repo := &pfxCreateRepo{}
 	uc := usecase.NewPreference(pfxTx{}, repo, nil, func() int64 { return 8000000001 }, nil)

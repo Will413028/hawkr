@@ -1,20 +1,5 @@
 "use client";
 
-/**
- * The product form's section body — 基本資訊 / 圖片 / 規格 / 認證 / 進階設定.
- *
- * Extracted from {@link ProductFormPage} so the same fields power two surfaces
- * without duplication:
- *   - `variant="page"`   → Shopify-style two-column grid (left content + right
- *                          rail) wrapped by the page's `<form>` + mobile wizard.
- *   - `variant="drawer"` → single-column stack for the right-side quick-edit
- *                          drawer's expanded mode.
- *
- * The hosting surface owns the form element, header, gates and submit toolbar;
- * this component renders only the section cards and reads/writes through the
- * shared {@link useProductForm} instance passed in.
- */
-
 import AppIcon from "@/components/shared/AppIcon";
 import { DatePicker } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
@@ -26,23 +11,12 @@ import type { useProductForm } from "../hooks/useProductForm";
 import ProductFormSkuEditor from "./ProductFormSkuEditor";
 import { SectionHeader } from "./SectionHeader";
 
-/** Shared card shell so every section reads with the same rhythm. */
 export const CARD =
 	"bg-hk-surface-card border border-hk-border-soft rounded-[24px] p-6 flex flex-col gap-4 scroll-mt-5 dark:bg-white/4 dark:border-[#f5dea5]/14";
 
 const ERROR_SURFACE =
 	"m-0 py-3 px-4 bg-hk-danger/10 text-hk-danger rounded-md text-sm dark:bg-[rgba(218,110,110,0.16)] dark:text-[#e6a3a3]";
 
-/**
- * The form's one error surface — the same danger-tinted `role="alert"` block the
- * page and the drawer have always shown, now able to carry more than one line.
- *
- * A single problem stays a single sentence (a request failure, or the one field
- * the seller missed). Several become a counted list, because that is the whole
- * point of #435: the backend rejects on the first bad field and returns, so a
- * seller who left the 包裝尺寸 section empty learned about 重量, 長, 寬 and 高 on
- * four separate submits. The form knows all of them before the first request.
- */
 export function ProductFormErrors({ errors }: { errors: string[] }) {
 	if (errors.length === 0) return null;
 	if (errors.length === 1) {
@@ -71,11 +45,6 @@ interface Props {
 	variant?: ProductFormVariant;
 }
 
-/**
- * On the page the sections carry `id` + `data-step` so the mobile wizard CSS
- * (`.product-form-wizard[data-wizard-step]`) can step them; the drawer shows
- * everything in one scroll, so those attributes are dropped.
- */
 function stepAttrs(
 	variant: ProductFormVariant,
 	step: number,
@@ -294,20 +263,9 @@ export default function ProductFormSections({ form, variant = "page" }: Props) {
 	);
 }
 
-/**
- * Applied to the editable surface (form / fields) while a product is 上架中:
- * blurs it and turns off interaction. Pair with {@link LockedOverlay} inside a
- * `relative` wrapper. Same treatment as the「進階設定 尚未開放」mask so on-shelf
- * lock and not-yet-available read as one pattern.
- */
 export const LOCKED_SURFACE_CLASS =
 	"pointer-events-none select-none opacity-60 blur-[1.5px]";
 
-/**
- * Frosted overlay carrying the「先下架」reminder. Sits over a
- * {@link LOCKED_SURFACE_CLASS} surface; the seller flips the product off-shelf
- * via the status toggle above it to unlock editing.
- */
 export function LockedOverlay() {
 	return (
 		<div

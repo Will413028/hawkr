@@ -73,11 +73,6 @@ function sessionWith(state: Partial<ReturnType<typeof initialState>>): Session {
 	} as unknown as Session;
 }
 
-/**
- * desktop／mobile 的唯一分岔就是 `(min-width: 1200px)` 這個 media query：
- * 命中時 Workspace 會自己把面板展開，沒命中就等使用者按「查看成果」。
- * jsdom 沒有 matchMedia，所以兩條路都必須在這裡明確餵值，不能靠預設。
- */
 function setViewport(desktop: boolean) {
 	window.matchMedia = ((query: string) => ({
 		matches: desktop,
@@ -104,11 +99,6 @@ function renderWorkspace() {
 	);
 }
 
-/**
- * ⛔ 用 role 查，不用 `getElementById`。`hidden` 的 <aside> 仍然掛在 DOM 上，
- * 只是不在 accessibility tree 裡——A8 的壞法正是「掛得起來但永遠 hidden」，
- * 驗 DOM mount 會把那個 bug 判成綠的。
- */
 const resultsPanel = () =>
 	screen.queryByRole("complementary", { name: "採購成果" });
 const resultsOpener = () => screen.queryByRole("button", { name: "查看成果" });
@@ -116,15 +106,6 @@ const mountedPanel = () => document.getElementById("hawkr-agent-side-panel");
 
 afterEach(cleanup);
 
-/**
- * A8 的缺陷不是「面板沒掛載」——掛載條件早就吃了 publishedPublication，而且有一條
- * source 斷言釘著它。壞的是可見性那一半：`hasResults` 只看 candidateSet，於是
- * resultsVisible、強制關閉 effect 與「查看成果」按鈕三處一起把面板鎖死。
- *
- * 重整必然踩中：restoredStateFrom 固定把 candidateSet 設成 null，而 stage 來自
- * deriveStageFromStatus，它刻意只回 "clarifying"／"ready"（見該函式註解），永遠不會
- * 是 "candidates"。所以「有 publication、沒有 candidateSet」就是重整後的常態。
- */
 function publicationOnlySnapshot(): ProcurementSnapshot {
 	return {
 		requestId: "1234567890123456788",

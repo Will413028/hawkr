@@ -131,9 +131,6 @@ func (m *mockProductServiceClient) GetPublicSellerCitiesSummary(ctx context.Cont
 	return nil, nil
 }
 
-// ListStoreIDsWithPublicProductsInternal is the seller module's caller-side RPC
-// (02 §5.13c) — the gateway never issues it; the method exists here only to keep
-// this mock satisfying productpb.ProductServiceClient.
 func (m *mockProductServiceClient) ListStoreIDsWithPublicProductsInternal(ctx context.Context, in *productpb.ListStoreIDsWithPublicProductsInternalRequest, opts ...grpc.CallOption) (*productpb.ListStoreIDsWithPublicProductsInternalResponse, error) {
 	return nil, nil
 }

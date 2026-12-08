@@ -7,11 +7,6 @@ import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmpt
 import { useOrderList } from "@/lib/hooks/useOrders";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 
-/**
- * "待評價" tab — completed orders still awaiting a review. An order drops off
- * once the backend flags `isReviewed` (any item reviewed); `canReview` stays
- * true through the review window so it cannot gate this on its own.
- */
 export default function PendingReviewsList() {
 	const list = useOrderList("completed");
 	const todo = list.orders.filter(

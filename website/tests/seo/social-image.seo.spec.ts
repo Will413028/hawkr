@@ -1,32 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { metaFromHtml } from "./_helpers";
 
-/**
- * Every page ships a share picture, including the ones that declare no
- * `openGraph` of their own.
- *
- * `app/opengraph-image.tsx` is a file convention: Next folds it into the metadata
- * of the segment whose directory holds it (`app/`) and nowhere else. The root
- * layouts are one segment below (`app/[locale]/`, `app/(delegated)/`) and their
- * `openGraph` replaces the parent's resolved one, so a page that inherits it —
- * the account, checkout, search, login and seller-center pages and the
- * route-level 404s — has og:image, `og:image:width/height/type/alt` and
- * twitter:image only because `buildRootMetadata` names the card.
- * tests/seo-social-image.test.ts guards the cause in
- * milliseconds; this guards the EFFECT in the served HTML, which is the only
- * place Next's merge and its twitter fallback actually run.
- *
- * Read with request.get() like the other head assertions (social-title.seo.spec.ts),
- * without its synthetic session cookie: every route here is open to a guest.
- */
-
 const SHARE_IMAGE_PATH = "/opengraph-image";
 
-/**
- * Pages whose metadata declares no `openGraph`: they inherit the root layout's.
- * Guest-reachable ones only — the account and seller-center pages sit behind the
- * login guard, and the same layouts serve them.
- */
 const INHERITING = [
 	"/search?q=test",
 	"/login",
@@ -37,7 +13,6 @@ const INHERITING = [
 	"/this-route-does-not-exist",
 ] as const;
 
-/** Pages that declare an `openGraph` and name the card through socialImages(). */
 const DECLARING = ["/", "/about", "/faq", "/market/products"] as const;
 
 for (const route of [...INHERITING, ...DECLARING]) {

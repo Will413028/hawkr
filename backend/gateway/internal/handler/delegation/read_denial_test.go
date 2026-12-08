@@ -98,9 +98,6 @@ func TestRecordReadDenialShape(t *testing.T) {
 	}
 }
 
-// 寫不出合法 action 的輸入一律不送。送出去的下場是 delegation 模組回 9260（action 不在
-// 已登錄的稽核動作內），而呼叫端只會 log 一行 Warn —— 白白付一次 gRPC 往返換一個沒人看
-// 的錯誤。
 func TestRecordReadDenialSkipsUnwritableRows(t *testing.T) {
 	cases := []struct {
 		name string

@@ -15,9 +15,6 @@ import (
 
 const streamLifetime = 15 * time.Minute
 
-// WatchNotifications 訂閱呼叫者在指定受眾的訊號：連線建立先送一則 inbox 訊號，之後每有變化再送；STORE 受眾另外承載賣家工作區事件。
-// 受眾與店家的檢查同 unary 方法（recipient）：只有顧客帳號能呼叫，STORE 受眾沒有現任店家回 not_found、沒有 CapNotification 被拒；超過每帳號上限回 resource_exhausted。
-// 協定沒有心跳訊號，也沒有續傳：壽命到了正常結束，client 重連後先重讀列表。
 func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.WatchNotificationsRequest], st *connect.ServerStream[pb.WatchNotificationsResponse]) error {
 	r, err := h.recipient(ctx, req.Msg.GetAudience())
 	if err != nil {

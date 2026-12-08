@@ -12,7 +12,6 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-// Publisher handles publishing messages to RabbitMQ
 type Publisher struct {
 	url            string
 	conn           *amqp.Connection
@@ -27,7 +26,6 @@ var (
 	publisherOnce    sync.Once
 )
 
-// GetPublisher returns the singleton publisher instance
 func GetPublisher() (*Publisher, error) {
 	var initErr error
 	publisherOnce.Do(func() {
@@ -44,13 +42,8 @@ type publisherOpts struct {
 	confirmTimeout time.Duration
 }
 
-// Option mutates publisherOpts at NewPublisher time.
 type Option func(*publisherOpts)
 
-// WithConfirmTimeout overrides the default 30s ceiling that
-// publisher.PublishRaw / PublishDelayed use to bound
-// confirm.WaitContext. Fan-out / latency-sensitive callers should
-// shorten this (e.g. 5s) so a stuck broker cannot hang their tx.
 func WithConfirmTimeout(d time.Duration) Option {
 	return func(o *publisherOpts) {
 		o.confirmTimeout = d
@@ -59,13 +52,6 @@ func WithConfirmTimeout(d time.Duration) Option {
 
 const defaultConfirmTimeout = 30 * time.Second
 
-// NewPublisher creates a new publisher. Options default to a 30s
-// confirm-wait timeout; pass WithConfirmTimeout(d) to override per caller.
-//
-// The returned Publisher auto-reconnects on connection or channel loss (e.g. its
-// current RabbitMQ node restarting in a clustered deployment): a
-// background goroutine watches both the connection's and channel's NotifyClose
-// and redials url with backoff until it reconnects or Close is called.
 func NewPublisher(url string, opts ...Option) (*Publisher, error) {
 	cfg := publisherOpts{confirmTimeout: defaultConfirmTimeout}
 	for _, opt := range opts {
@@ -166,7 +152,6 @@ func (p *Publisher) watchReconnect() {
 	}
 }
 
-// Publish publishes a message to an exchange
 func (p *Publisher) Publish(ctx context.Context, exchange, routingKey string, event interface{}) error {
 	body, err := json.Marshal(event)
 	if err != nil {
@@ -176,7 +161,6 @@ func (p *Publisher) Publish(ctx context.Context, exchange, routingKey string, ev
 	return p.PublishRaw(ctx, exchange, routingKey, body)
 }
 
-// PublishRaw publishes raw bytes to an exchange
 func (p *Publisher) PublishRaw(ctx context.Context, exchange, routingKey string, body []byte) error {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
@@ -211,7 +195,6 @@ func (p *Publisher) PublishRaw(ctx context.Context, exchange, routingKey string,
 	return nil
 }
 
-// PublishDelayed publishes a delayed message
 func (p *Publisher) PublishDelayed(ctx context.Context, exchange, routingKey string, event interface{}, delay time.Duration) error {
 	body, err := json.Marshal(event)
 	if err != nil {
@@ -254,7 +237,6 @@ func (p *Publisher) PublishDelayed(ctx context.Context, exchange, routingKey str
 	return nil
 }
 
-// Close closes the publisher and stops its reconnect watcher.
 func (p *Publisher) Close() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

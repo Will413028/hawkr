@@ -1,17 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * e2e streamed-navigation gate: specs under tests/e2e must navigate through
- * gotoStreamed / reloadStreamed (tests/e2e/helpers/streamed-navigation.ts),
- * never with a raw `waitUntil: "domcontentloaded"`. Pages contain streamed Suspense boundaries, and
- * before React reveals the streamed content a hidden `body > div[hidden]
- * [id^="S:"]` copy coexists with the hydrated page, so locators can hit
- * strict-mode duplicates. A spec that must assert during streaming opts out
- * with a `// streamed-goto-allow: <reason>` line comment placed on the line
- * directly above the line that starts the call (the `.goto(` / `.reload(` line
- * owning the `waitUntil`), so one comment covers exactly one navigation.
- */
-
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

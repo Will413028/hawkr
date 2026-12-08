@@ -8,11 +8,6 @@ import {
 	resolveWebOrigin,
 } from "../src/features/delegated-operations/server/handoff";
 
-/**
- * 兌換去向只能來自部署設定。設計書 L8346 明令「不得由請求的 `Host` 推導」——
- * 那讓任何能控制 `Host` 的人指定 credential 的兌換去向；這裡守的是「只吃
- * 一個乾淨的 origin，其餘一律 fail-closed」。
- */
 test("WEB_ORIGIN 只接受乾淨的 origin", () => {
 	assert.equal(
 		resolveWebOrigin({ WEB_ORIGIN: "https://web-dev.example.com" }),

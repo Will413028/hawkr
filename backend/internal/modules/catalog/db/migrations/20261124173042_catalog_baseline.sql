@@ -1,6 +1,4 @@
--- Add new schema named "catalog"
 CREATE SCHEMA "catalog";
--- Create "categories" table
 CREATE TABLE "catalog"."categories" (
   "id" uuid NOT NULL,
   "parent_id" uuid NULL,
@@ -14,13 +12,9 @@ CREATE TABLE "catalog"."categories" (
   CONSTRAINT "categories_position_check" CHECK ("position" >= 0),
   CONSTRAINT "categories_taxonomy_shape_check" CHECK ((parent_id IS NOT NULL) OR (shopify_taxonomy_id IS NULL))
 );
--- Create index "categories_parent_idx" to table: "categories"
 CREATE INDEX "categories_parent_idx" ON "catalog"."categories" ("parent_id", "position");
--- Create index "categories_shopify_taxonomy_key" to table: "categories"
 CREATE UNIQUE INDEX "categories_shopify_taxonomy_key" ON "catalog"."categories" ("shopify_taxonomy_id") WHERE (shopify_taxonomy_id IS NOT NULL);
--- Create index "categories_sibling_name_key" to table: "categories"
 CREATE UNIQUE INDEX "categories_sibling_name_key" ON "catalog"."categories" ((COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid)), ((name ->> 'zh-TW'::text)));
--- Create "products" table
 CREATE TABLE "catalog"."products" (
   "id" uuid NOT NULL,
   "store_id" bigint NOT NULL,
@@ -50,15 +44,10 @@ CREATE TABLE "catalog"."products" (
   CONSTRAINT "products_store_check" CHECK (store_id > 0),
   CONSTRAINT "products_title_check" CHECK ((char_length(title) >= 1) AND (char_length(title) <= 100) AND (title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))
 );
--- Create index "products_category_idx" to table: "products"
 CREATE INDEX "products_category_idx" ON "catalog"."products" ("category_id", "id") WHERE ((deleted_at IS NULL) AND (status = 'ACTIVE'::text));
--- Create index "products_public_new_idx" to table: "products"
 CREATE INDEX "products_public_new_idx" ON "catalog"."products" ("first_published_at" DESC, "id" DESC) WHERE ((deleted_at IS NULL) AND (status = 'ACTIVE'::text));
--- Create index "products_public_sales_idx" to table: "products"
 CREATE INDEX "products_public_sales_idx" ON "catalog"."products" ("sales_count" DESC, "id" DESC) WHERE ((deleted_at IS NULL) AND (status = 'ACTIVE'::text));
--- Create index "products_store_idx" to table: "products"
 CREATE INDEX "products_store_idx" ON "catalog"."products" ("store_id", "created_at" DESC, "id" DESC) WHERE (deleted_at IS NULL);
--- Create "product_hashtags" table
 CREATE TABLE "catalog"."product_hashtags" (
   "product_id" uuid NOT NULL,
   "name" text NOT NULL,
@@ -69,7 +58,6 @@ CREATE TABLE "catalog"."product_hashtags" (
   CONSTRAINT "product_hashtags_name_check" CHECK ((char_length(name) >= 1) AND (char_length(name) <= 40)),
   CONSTRAINT "product_hashtags_position_check" CHECK ("position" >= 0)
 );
--- Create "product_images" table
 CREATE TABLE "catalog"."product_images" (
   "product_id" uuid NOT NULL,
   "kind" text NOT NULL,
@@ -84,7 +72,6 @@ CREATE TABLE "catalog"."product_images" (
   CONSTRAINT "product_images_kind_check" CHECK (kind = ANY (ARRAY['GALLERY'::text, 'DESCRIPTION'::text])),
   CONSTRAINT "product_images_position_check" CHECK ("position" >= 0)
 );
--- Create "product_option_axes" table
 CREATE TABLE "catalog"."product_option_axes" (
   "product_id" uuid NOT NULL,
   "position" integer NOT NULL,
@@ -95,7 +82,6 @@ CREATE TABLE "catalog"."product_option_axes" (
   CONSTRAINT "option_axes_name_check" CHECK ((char_length(name) >= 1) AND (char_length(name) <= 20) AND (name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text)),
   CONSTRAINT "option_axes_position_check" CHECK ("position" = ANY (ARRAY[1, 2]))
 );
--- Create "product_option_values" table
 CREATE TABLE "catalog"."product_option_values" (
   "product_id" uuid NOT NULL,
   "axis_position" integer NOT NULL,
@@ -107,7 +93,6 @@ CREATE TABLE "catalog"."product_option_values" (
   CONSTRAINT "option_values_position_check" CHECK ("position" >= 0),
   CONSTRAINT "option_values_value_check" CHECK ((char_length(value) >= 1) AND (char_length(value) <= 40) AND (value !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))
 );
--- Create "product_skus" table
 CREATE TABLE "catalog"."product_skus" (
   "id" uuid NOT NULL,
   "product_id" uuid NOT NULL,
@@ -126,11 +111,8 @@ CREATE TABLE "catalog"."product_skus" (
   CONSTRAINT "skus_price_check" CHECK (price > 0),
   CONSTRAINT "skus_stock_check" CHECK (stock_qty >= 0)
 );
--- Create index "skus_combination_key" to table: "product_skus"
 CREATE UNIQUE INDEX "skus_combination_key" ON "catalog"."product_skus" ("product_id", (COALESCE(option1_value, ''::text)), (COALESCE(option2_value, ''::text))) WHERE (deleted_at IS NULL);
--- Create index "skus_product_idx" to table: "product_skus"
 CREATE INDEX "skus_product_idx" ON "catalog"."product_skus" ("product_id") WHERE (deleted_at IS NULL);
--- Create "stock_operations" table
 CREATE TABLE "catalog"."stock_operations" (
   "id" uuid NOT NULL,
   "idempotency_key" text NOT NULL,
@@ -144,9 +126,7 @@ CREATE TABLE "catalog"."stock_operations" (
   CONSTRAINT "stock_operations_kind_check" CHECK (kind = ANY (ARRAY['DEDUCT'::text, 'RESTORE'::text, 'ADJUST'::text])),
   CONSTRAINT "stock_operations_restore_ref_check" CHECK ((kind = 'RESTORE'::text) = (deduct_operation_id IS NOT NULL))
 );
--- Create index "stock_operations_deduct_idx" to table: "stock_operations"
 CREATE INDEX "stock_operations_deduct_idx" ON "catalog"."stock_operations" ("deduct_operation_id") WHERE (deduct_operation_id IS NOT NULL);
--- Create "stock_movements" table
 CREATE TABLE "catalog"."stock_movements" (
   "operation_id" uuid NOT NULL,
   "sku_id" uuid NOT NULL,
@@ -156,5 +136,4 @@ CREATE TABLE "catalog"."stock_movements" (
   CONSTRAINT "stock_movements_sku_id_fkey" FOREIGN KEY ("sku_id") REFERENCES "catalog"."product_skus" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "stock_movements_delta_check" CHECK (delta <> 0)
 );
--- Create index "stock_movements_sku_idx" to table: "stock_movements"
 CREATE INDEX "stock_movements_sku_idx" ON "catalog"."stock_movements" ("sku_id");

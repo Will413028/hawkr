@@ -1,17 +1,6 @@
 import { Suspense } from "react";
 import { getEnv } from "@/lib/config/env";
 
-/**
- * 代行連結失效／無法開始代行（§4.5 失敗行為表）。
- *
- * `/adm/enter` 兌換失敗時導到這裡。⚠️ **不得自動重試**：交接碼是單次的，重試
- * 必然再失敗。⚠️ **不得**把 gateway 的 message 顯示出來（message 不透傳）。
- *
- * 未知／已兌換／逾時／工作階段已不可用四種成因在後端共用同一個碼（9282），
- * 那是刻意的 —— 分開等於給攻擊者一支「這把 code 存在嗎」的探測器。因此這個
- * 畫面也只分「連結失效」與「服務暫時無法使用」兩種。
- */
-
 const COPY: Record<string, { title: string; body: string }> = {
 	handoff_invalid: {
 		title: "此代行連結已失效",

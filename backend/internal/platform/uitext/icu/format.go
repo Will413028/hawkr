@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// Categories 是語系的 plural 類別（CLDR 的整數規則）：zh 只有 other，en 是 one、other。
 func Categories(locale string) ([]string, error) {
 	switch locale {
 	case "zh-TW":
@@ -17,7 +16,6 @@ func Categories(locale string) ([]string, error) {
 	return nil, fmt.Errorf("不認得的語系 %q", locale)
 }
 
-// Category 是整數 n 在語系的 plural 類別。這是參考實作，與 uitext 執行期（plural.go）各寫一份，由 golden 對照。
 func Category(locale string, n int) (string, error) {
 	switch locale {
 	case "zh-TW":
@@ -31,8 +29,6 @@ func Category(locale string, n int) (string, error) {
 	return "", fmt.Errorf("不認得的語系 %q", locale)
 }
 
-// Format 是參考格式器。args 的值是 string 或 int：select 用 string，plural 用 int，{arg} 兩者皆可
-// （整數一律輸出十進位 ASCII、不分組）。缺參數、型別不對都回錯誤。
 func Format(m *Message, locale string, args map[string]any) (string, error) {
 	var b strings.Builder
 	if err := formatNodes(&b, m.Nodes, locale, args); err != nil {

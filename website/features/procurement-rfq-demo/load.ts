@@ -72,7 +72,7 @@ async function fetchSelectedCandidates(
 
 export interface PricePreviewOutcome {
 	quoteTotalRange: DemoQuoteTotalRange | null;
-	/** 試算沒有成功的原因；成功時是 null。 */
+
 	reason: string | null;
 }
 

@@ -1,13 +1,5 @@
 //go:build integration
 
-// invoice_cancelled_orders 的兩件事：Tier A 的雙欄授權述詞，與 ON CONFLICT DO NOTHING
-// 的去重。
-//
-// 為什麼一定要在真 DB 上驗：
-//   - 授權述詞少一欄不是編譯錯、不是 Go 端測得到的（fake 的鍵是我自己定的），
-//     它只是「WHERE 少一個條件」——查詢照樣成功、回 true，而那個 true 就是洩漏。
-//   - ON CONFLICT DO NOTHING 的 rows=0 只有真 DB 回得出來；fake 的 map 判斷是另一回事。
-//   - PK 與 CHECK 約束（buyer_id > 0）只在真 DB 上存在。
 package postgres
 
 import (
@@ -30,10 +22,6 @@ func cancelledFixture(orderNo string, buyerID int64) domain.CancelledOrder {
 	}
 }
 
-// TestIntegration_CancelledOrderIsScopedToItsBuyer 是 #2904 的 Tier A 陰性測試。
-//
-// 🔴 述詞若只有 order_no，本測試的第二段會回 true —— 那代表任何登入買家拿別人的
-// order_no 來問都能確認「這張訂單存在且已取消」，而訂單號是可枚舉的。
 func TestIntegration_CancelledOrderIsScopedToItsBuyer(t *testing.T) {
 	ctx := context.Background()
 	repo := NewCancelledOrderRepository(testPool(t))
@@ -75,7 +63,6 @@ func TestIntegration_CancelledOrderIsScopedToItsBuyer(t *testing.T) {
 	}
 }
 
-// TestIntegration_CancelledOrderInsertIsIdempotent 釘住 at-least-once 的正常路徑。
 func TestIntegration_CancelledOrderInsertIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 	repo := NewCancelledOrderRepository(testPool(t))
@@ -105,11 +92,6 @@ func TestIntegration_CancelledOrderInsertIsIdempotent(t *testing.T) {
 	}
 }
 
-// TestIntegration_CancelledOrderRejectsNonPositiveBuyer 驗 DB 端的兜底。
-//
-// consumer 已經在應用層擋過（fail-loud），這裡驗的是「即使有人繞過 consumer 直接
-// 寫入，DB 也不收」——buyer_id 是授權述詞，一列 buyer_id=0 的資料永遠對不到人，
-// 它比沒有那一列更糟（看起來像已經修好了）。
 func TestIntegration_CancelledOrderRejectsNonPositiveBuyer(t *testing.T) {
 	ctx := context.Background()
 	repo := NewCancelledOrderRepository(testPool(t))
@@ -120,7 +102,6 @@ func TestIntegration_CancelledOrderRejectsNonPositiveBuyer(t *testing.T) {
 	}
 }
 
-// TestIntegration_CancelledOrderNullReason 驗「買家自願取消」那條路徑（reason 為空）。
 func TestIntegration_CancelledOrderNullReason(t *testing.T) {
 	ctx := context.Background()
 	pool := testPool(t)

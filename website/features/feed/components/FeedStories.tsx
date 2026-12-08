@@ -21,20 +21,10 @@ interface FeedStoriesProps {
 	items: StoryItem[];
 	activeTab: StoryTabKey;
 	onTabChange: (key: StoryTabKey) => void;
-	/**
-	 * Preview mode for seller-side import preview shell. Tabs render
-	 * with the same layout but click → no-op (no navigation, no buyer
-	 * session gating). Rail stays interactive-looking but `onTabChange`
-	 * is never invoked.
-	 */
+
 	previewMode?: boolean;
 	hideTabsOnMobile?: boolean;
-	/**
-	 * Keep the rail's region sub-line height reserved from first paint. Set by
-	 * the feed shell when it will enrich the rail with region-bearing sellers
-	 * client-side, so the server→client story swap does not grow the rail and
-	 * shift the post grid. See StoryRail's `reserveRegion`.
-	 */
+
 	reserveRegion?: boolean;
 }
 
@@ -52,16 +42,6 @@ function requestBrowserLocation(): Promise<GeolocationPosition> {
 	});
 }
 
-/**
- * Top story rail + tab strip on the feed surface. The rail items stay
- * the SAME for 推薦 and 追蹤中 — the 追蹤中 tab no longer swaps the
- * rail to "your follows" because the visible behaviour of that tab is
- * filtering the post grid below (see `FeedClientShell` /
- * `InfiniteFeed`). 附近商家 still sorts the rail by browser location.
- *
- * Tab state is owned by the parent shell so the post grid can react;
- * this component is purely the rail + tabs UI plus location handling.
- */
 export default function FeedStories({
 	items,
 	activeTab,

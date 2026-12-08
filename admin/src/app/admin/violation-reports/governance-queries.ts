@@ -10,10 +10,6 @@ function keyOf<I extends DescMessage, O extends DescMessage>(
 	return createConnectQueryKey({ schema, cardinality: undefined });
 }
 
-/**
- * 通報與案件的寫入成功之後，讓讀到的資料整組失效重讀：通報與案件（詳情、清單）、案件的詢問、主管機關來函（從來函建立措施會改變來函的導出措施）、導出的措施、案件註記（改嚴重度會寫一則）、
- * 店家（建立措施會改變店家的措施與可用的終止事由）。一個寫入會讓很多地方的 can_* 與選項改變，所以不挑著失效。
- */
 export function useInvalidateGovernance(): () => void {
 	const queryClient = useQueryClient();
 	return () => {

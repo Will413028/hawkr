@@ -107,8 +107,6 @@ func TestAdminJob_ResumeDocument_BuildsMissingOperation(t *testing.T) {
 	}
 }
 
-// 作廢重開的文件走 REISSUE 而不是 ISSUE：兩者 operation_key 前綴不同，推錯不會編譯錯，
-// 只是同一張 document 上冒出兩列互不衝突的 operation（issue_operation.go 檔頭第 ① 條）。
 func TestAdminJob_ResumeDocument_ReissueWhenOriginalPresent(t *testing.T) {
 	doc := resumeDoc(codemeta.InvoiceManualReasonReceiptAuthMissing.Value)
 	original := int64(7999)
@@ -131,8 +129,6 @@ func TestAdminJob_ResumeDocument_ReissueWhenOriginalPresent(t *testing.T) {
 	}
 }
 
-// 已經有 operation ⇒ 正確入口是端點 52。從這裡再建一列只會撞 uq_invop_operation_key
-// 或多出一件孤兒作業，而且會繞過端點 52 的 G16／R09 連動。
 func TestAdminJob_ResumeDocument_RejectsWhenJobExists(t *testing.T) {
 	fx := newResumeFixture(resumeDoc(codemeta.InvoiceManualReasonReceiptAuthMissing.Value))
 	fx.ops.byDocument[8001] = []domain.Operation{opAt(codemeta.InvoiceOperationStatusFailedPermanent.Value, 5)}
@@ -144,8 +140,6 @@ func TestAdminJob_ResumeDocument_RejectsWhenJobExists(t *testing.T) {
 	assertResumeBlocked(t, fx, err, bizcode.InvoiceJobNotRetryable)
 }
 
-// 不在人工出口 ⇒ 沒有可套用的動作。ResumeInvoiceDocumentFromManual 的 allowed-from
-// 只認 AWAITING_MANUAL，放行到 CAS 只會 rows=0，而 rows=0 是靜默的。
 func TestAdminJob_ResumeDocument_RejectsWhenNotAwaitingManual(t *testing.T) {
 	for _, status := range []string{
 		codemeta.InvoiceDocumentStatusPending.Value,
@@ -173,7 +167,6 @@ func TestAdminJob_ResumeDocument_VersionConflict(t *testing.T) {
 	assertResumeBlocked(t, fx, err, bizcode.InvoiceJobVersionConflict)
 }
 
-// CAS 在讀與寫之間落空（別人先動了那一列）⇒ 回 9343，而且**不得留下半件 operation**。
 func TestAdminJob_ResumeDocument_CasLostRace(t *testing.T) {
 	fx := newResumeFixture(resumeDoc(codemeta.InvoiceManualReasonReceiptAuthMissing.Value))
 	fx.docs.resumeFails = true
@@ -193,8 +186,6 @@ func TestAdminJob_ResumeDocument_CasLostRace(t *testing.T) {
 	}
 }
 
-// 平台出資折扣：判準與端點 52 共用 needsFundingDecision——同一份 document 從兩個入口
-// 進來不該得到不同的答案。
 func TestAdminJob_ResumeDocument_FundingDecision(t *testing.T) {
 	reason := codemeta.InvoiceManualReasonPlatformFundedDiscount.Value
 
@@ -238,8 +229,6 @@ func TestAdminJob_ResumeDocument_FundingDecision(t *testing.T) {
 	})
 }
 
-// 讀端（端點 48 的 can_resume_from_manual）與寫端共用這一支。分家的後果是按鈕亮在
-// 一個 CAS 必定 rows=0 的狀態上，而 rows=0 沒有訊號（#3031／#3089 第 8 項）。
 func TestCanResumeDocumentFromManual(t *testing.T) {
 	cases := []struct {
 		status string

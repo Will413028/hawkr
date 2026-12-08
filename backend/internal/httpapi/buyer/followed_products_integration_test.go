@@ -56,8 +56,6 @@ type nothing struct {
 	blocks.StoreReader
 }
 
-// 追蹤中的動態只含呼叫者追蹤的店家的公開商品：另一家沒追蹤的店、追蹤後變成不可曝光的店、草稿與下架的商品都不在；
-// 真的 buyer 模組讀追蹤關係、真的 catalog 模組依店家清單查商品，店家（7000 起）、買家（5000 起）與帳號（1001 起）的號碼互不相同。
 func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

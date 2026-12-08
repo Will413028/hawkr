@@ -3,45 +3,10 @@ import type {
 	DelegatedProductShippingMethod,
 } from "./repo";
 
-/**
- * 代行商品預覽的資料轉接（56 號 §2.2 out-of-scope 第 13 列）。
- *
- * ⚠️ **預覽不得改打 `/api/v1/public/*`**（設計書定版）。那是最省事也最錯的做法：
- * 公開端點只看得到 `publish_status = 4402` 的商品，而代行者最需要預覽的正是**草稿**
- * 與**已下架**的那幾筆 —— 打過去不會 404、不會報錯，會回一個「查無此商品」的空殼，
- * 預覽於是**靜默空白**。所以預覽的唯一資料來源是代行自己的
- * `GET .../products/{productId}`（本頁已經為了編輯而載入的那一份）。
- *
- * 代價是兩份 DTO 的欄名不同。**三處改名**，每一處接漏的失敗形狀都是靜默的：
- *
- * | 代行 DTO | 買家 PDP 讀的名字 | 漏掉會怎樣 |
- * |---|---|---|
- * | `images[].imageKey` | `imageKeys[]` | 圖庫**整片空白**（`deriveDetailLayoutProps` 的 `thumbnails` 只讀 `imageKeys`／`imageKey`／`gallery`） |
- * | `skus[].skuId` | `skus[].id` | 規格 id 退回索引字串，選規格與加購物車的鍵對不上 |
- * | `skus[].spec` | `skus[].skuName` | 規格名變成「規格 1」「規格 2」（derive 的 `fallbackName`） |
- *
- * 剩下的欄名兩邊**逐字相同**（`price`／`salePrice`／`stockQty`／`unit`／
- * `shippingMethods[].{type,freeThreshold,feePayer}`），所以不改名 ——
- * 多寫一層映射只會多一個會漂移的地方。
- *
- * **一處由 SKU 聚合**（公開端點是 product-service 算好才下發的，代行 DTO 沒有）：
- * 商品層 `shippingMethods`。算法就是「取所有 SKU 的聯集」，與
- * gateway 公開端點的 `data.ShippingMethods` 同義，**零後端改動**。
- *
- * **三處刻意留空**：`rating`／`reviewCount`／`reviews`。代行 DTO 沒有它們，而 derive
- * 對缺席的處理正好是「尚無評價」—— 對一個還沒上架的商品來說，那比借用別的數字誠實。
- */
-
 function dedupeKey(method: DelegatedProductShippingMethod): string {
 	return [method.type, method.freeThreshold, method.feePayer].join("|");
 }
 
-/**
- * 代行商品 DTO → `deriveDetailLayoutProps` 吃的 `product`。
- *
- * `storeId` 另外注入：`getProductSellerStoreId` 讀的是 `product.seller.storeId`／
- * `sellerAccountId`／`storeId`／`createdBy`，代行 DTO 一個都沒有，缺它整張賣家卡不畫。
- */
 export function delegatedPreviewProduct(
 	detail: DelegatedProductDetail,
 	storeId: string,

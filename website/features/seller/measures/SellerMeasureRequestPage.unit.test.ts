@@ -181,7 +181,6 @@ const DETAIL_PATH = "/seller/measures/m1";
 const pendingRequest = (kind: MeasureRequestKind) =>
 	create(MeasureRequestSchema, { kind, state: MeasureRequestState.PENDING });
 
-/** U+1F600，UTF-16 兩個 code unit、一個 rune。 */
 const EMOJI = String.fromCodePoint(0x1f600);
 
 const versionConflict = () =>
@@ -271,7 +270,6 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-/** 兩種請求共同的行為；`submitLabel`、`reasonLabel` 與提示字不同，其餘規則相同。 */
 const KINDS = [
 	{
 		kind: "appeal",

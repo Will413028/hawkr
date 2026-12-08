@@ -6,22 +6,6 @@ import { fileURLToPath } from "node:url";
 import { InvoiceDocumentStatus } from "@/lib/codemeta/enums";
 import { canResendInvoiceNotification } from "@/lib/invoices/documentStatus";
 
-/**
- * B05｜「重寄通知」（端點 71）的接線契約。
- *
- * 為什麼需要這一支：這顆鍵有兩種失效方式，**兩種都不會編譯錯、不會有其他測試轉紅**：
- *
- *   ① 元件定義著、卻沒有人渲染它（未使用的 local 元件不是錯誤）
- *      ⇒ 買家看不到入口，而檔案裡到處都是「重寄」兩個字，逐字 grep 照樣通過。
- *   ② 閘門從 `canResendInvoiceNotification` 退化成自己推導（例如「有沒有發票號碼」）
- *      ⇒ 對還沒開好的文件也渲染，按下去拿到 `9301`，而 `9301` 同時也是
- *      「文件不存在／不是你的」（Tier A）——買家看到的是一句無法對應到任何動作的話。
- *
- * 🔴 底下的可重寄集合**逐字對應 invoice-service 的 `resendableStatus`**
- * （`services/invoice-service/internal/usecase/notification_resend.go`）。改動這裡
- * 之前先去看那支函式，不要反過來讓程式碼遷就測試。
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (relativePath: string) =>
 	readFileSync(path.join(root, relativePath), "utf8");

@@ -9,14 +9,12 @@ import {
 } from "@/lib/seller/contact-email";
 
 interface UseContactEmailResult {
-	/** 帳號還沒有聯絡信箱是 null。 */
 	contact: AccountContactEmail | null;
 	loading: boolean;
 	error: Error | null;
 	refetch: () => Promise<unknown>;
 }
 
-/** 帳號的聯絡信箱（`GetContactEmail`）。 */
 export function useContactEmail(): UseContactEmailResult {
 	const identity = useQueryIdentity();
 	const query = useQuery({

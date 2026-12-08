@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 )
 
-// 投遞失敗原因的契約列舉與模組的值域一一對應（模組存小寫、契約是大寫），且可重送的原因都是已知的原因。
 func TestDeliveryFailureReasonEnumMatchesTheModule(t *testing.T) {
 	all := notification.DeliveryFailureReasons()
 	upper := make([]string, len(all))

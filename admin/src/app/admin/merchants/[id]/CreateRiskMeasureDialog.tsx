@@ -29,23 +29,17 @@ import { SUSPEND_WARNING_TEXT } from "./store-detail";
 
 interface CreateRiskMeasureDialogProps {
 	storeId: string;
-	/** 從案件建立時的案件 id（CreateMeasureRequest.source_case_id）：措施記為這個案件導出的措施，頂端說明。 */
+
 	sourceCaseId?: string;
-	/** 從主管機關來函建立時的來函（CreateMeasureRequest.source_authority_order_id）：措施記為這份來函導出的措施，頂端說明（M2）。 */
+
 	sourceAuthorityOrder?: { id: string; documentNo: string };
 	onClose: () => void;
-	/** 送出建立；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 建立風險措施的確認框（風險依據的停權，條款第 17.1、17.5 條）。版面沿用商家詳情既有的 modal 寫法。
- *
- * request_id（AIP-155）：對話框開啟時才產生，同一份內容重送沿用同一個（網路失敗後再按一次不會建立第二個措施）；
- * 內容改過換新的；關閉再開啟是新的對話框，從頭產生。
- */
 export default function CreateRiskMeasureDialog({
 	storeId,
 	sourceCaseId,

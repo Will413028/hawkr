@@ -5,22 +5,13 @@ import OrderDetailClient from "./OrderDetailClient";
 
 interface Props {
 	open: boolean;
-	/** Order number to show; `null` renders nothing. */
+
 	orderNo: string | null;
 	onClose: () => void;
-	/** Fired the moment an in-drawer order action (ship / label / cancel …)
-	 * succeeds so the orders workspace re-syncs — orthogonal to onClose (#1247).
-	 * Delivered to {@link OrderDetailClient} via {@link useDrawerMutated}. */
+
 	onMutated?: () => void;
 }
 
-/**
- * Right-side drawer for a seller order — same {@link Drawer} primitive as
- * the customer + after-sales drawers. Reuses {@link OrderDetailClient} in `bare`
- * mode so the seller can open an order, ship / act on it, and flick to the next
- * without leaving the list. The full `/orders/[orderNo]` route stays as the
- * deep-link / refresh fallback.
- */
 export default function SellerOrderDetailDrawer({
 	open,
 	orderNo,

@@ -110,7 +110,6 @@ type mediaProbe struct {
 	failConfirm map[string]error
 }
 
-// Confirm 對 failConfirm 裡的 token 回注入的錯誤（media 的內部錯誤），其餘交給真的模組。
 func (p *mediaProbe) Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
 	p.mu.Lock()
 	fail := p.failConfirm[token]

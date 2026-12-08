@@ -12,13 +12,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// OrderPaidConsumer 是 C1：`order.paid` → 建立開票 document ＋ operation（§7.1.2 步驟 4–9）。
-//
-// 🔴 consumer **絕不呼叫 AMEGO**（§6.3.1）。它只做兩件事：寫 inbox（去重＋保存 payload）、
-// 在同一交易內建立 document ＋ operation。真正打 AMEGO 的是 INV.op 的 lease worker。
-// 理由：pkg/mq 的重試是「失敗 → republish 到 {queue}.retry fanout → 立刻回到原 queue」，
-// 沒有退避；把外部 HTTP 放進 handler 等於在 broker 上做無退避的重打，而每一次重打都可能
-// 真的開出一張發票。
 type OrderPaidConsumer struct {
 	inbox     domain.InboxRepository
 	issuance  IssuancePreparer
@@ -30,7 +23,6 @@ type OrderPaidConsumer struct {
 	log       *zap.Logger
 }
 
-// NewOrderPaidConsumer 組出 handler 的依賴。now 為 nil 時用 time.Now().UTC()。
 func NewOrderPaidConsumer(
 	inbox domain.InboxRepository,
 	issuance IssuancePreparer,
@@ -48,7 +40,6 @@ func NewOrderPaidConsumer(
 	}
 }
 
-// WithClock 注入時間來源（測試用；不以 sleep 建立不穩定測試）。
 func (c *OrderPaidConsumer) WithClock(now func() time.Time) *OrderPaidConsumer {
 	if now != nil {
 		c.now = now
@@ -56,12 +47,6 @@ func (c *OrderPaidConsumer) WithClock(now func() time.Time) *OrderPaidConsumer {
 	return c
 }
 
-// Handle 是 pkgmq.HandlerFunc。三條慣例（§6.3.5.4，① 於 2026-08-30 修正）：
-//
-//	① 反序列化失敗 → return error（retry → DLQ）：重投救不了壞掉的 payload，但
-//	   DLQ 讓原文留在 broker 上可查可重放；ACK 丟棄則是永久消失（本服務踩過，見 payload.go）
-//	② 業務欄位解析失敗／冪等鍵缺失 → return error（retry → DLQ），**禁止吞成零值**
-//	③ 只有真的寫入了才記 Info
 func (c *OrderPaidConsumer) Handle(ctx context.Context, routingKey string, body []byte) error {
 	var p orderPaidPayload
 	if err := json.Unmarshal(body, &p); err != nil {
@@ -160,16 +145,6 @@ func (c *OrderPaidConsumer) prepareFromPayload(ctx context.Context, p orderPaidP
 	return res, nil
 }
 
-// ReprocessFromInbox 是 §7.2.5 第二列（到期重試）的入口：拿一列**已經落庫**的 ORDER_PAID
-// 事件重跑 §7.1.2 步驟 5–9。呼叫端是 INV.dl 的兜底掃描（internal/worker/deadline_worker.go）。
-//
-// 🔴 它**不碰 invoice_inbox_events 的狀態**（不 MarkProcessed、不 MarkFailed）：標記完全
-// 交給 pkg/outbox.Worker，那是它的硬契約（Process 回 nil 之後才 MarkDone）。在這裡順手標
-// 一次 ⇒ Worker 的 MarkDone 會打在一列已經離開候選集合的資料上，rows=0 靜默、attempt
-// 計數與退避全部失準。
-//
-// 為什麼不需要上游重發：payload 就是原始 MQ body（Handle 內 `json.RawMessage(body)`），
-// 而 PurgeProcessedInboxPayloads 只清 PROCESSED／SKIPPED ⇒ 卡住的列 payload 永遠還在。
 func (c *OrderPaidConsumer) ReprocessFromInbox(ctx context.Context, ev domain.InboxEvent) error {
 	var p orderPaidPayload
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {

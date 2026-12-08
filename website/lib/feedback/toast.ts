@@ -43,7 +43,6 @@ const toastQueue = createDeferredQueue<PendingToast>((items) => {
 	});
 });
 
-/** Called only after the shared app-level Sonner viewport has committed. */
 export function markToastViewportReady(): void {
 	toastQueue.markReady();
 }

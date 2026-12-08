@@ -45,9 +45,6 @@ var issuePathOperationTypes = map[string]struct{}{
 	codemeta.InvoiceOperationTypeReissue.Value: {},
 }
 
-// ErrUnroutableOperation 是「這個 operation_type 沒有任何執行者」。
-//
-// fail-closed：寧可讓這一筆重試到 ADM 工作台，也不要讓它靜靜走錯路徑。
 var ErrUnroutableOperation = errors.New("invoice: operation_type has no executor on the INV.op lane")
 
 type issueRepo struct {
@@ -60,14 +57,6 @@ type issueRepo struct {
 
 var _ outbox.Repository[operationRow] = (*issueRepo)(nil)
 
-// FetchPendingDue 先跑兩支前置步驟（⑪⑫），再撈候選。
-//
-// 兩支都是集合式、無外部副作用的單句 UPDATE ⇒ 不需要 claim（§5.2.1／§7.5.4 註 3、註 4）。
-// 🔴 少了 PromoteDueTriggers，J05（AWAITING_TRIGGER → READY）**沒有任何元件會執行**
-// ——不是編譯錯、不是測試紅，是那批列永遠不動。
-//
-// 前置步驟失敗不阻斷本輪：它們是把更多列推進候選集合，失敗只代表這一輪少撈幾列，
-// 下一輪（10 秒後）會再試一次。真正不能失敗的是 FetchDue 本身。
 func (r *issueRepo) FetchPendingDue(ctx context.Context, now time.Time, limit int) ([]operationRow, error) {
 	if n, err := r.ops.ReleaseExpiredHolds(ctx, now); err != nil {
 		r.log.Error("invoice.op.release_holds_failed", zap.Error(err))
@@ -91,14 +80,6 @@ func (r *issueRepo) FetchPendingDue(ctx context.Context, now time.Time, limit in
 	return rows, nil
 }
 
-// Claim 是搶佔閘門。
-//
-// 它同時做兩件必須一起成立的事（operation CAS ＋ document → ISSUING），所以委派給
-// usecase 的 ClaimForSubmitAt，而不是直接呼叫 ops.Claim：拆開之後只要 document 那半
-// 失敗，賣家會看到「待開立」而系統正在送，兩邊都不會報錯。
-//
-// 🔴 leaseUntil 由 worker **逐筆**現算後傳進來（不是在批次迴圈外算一次）：算一次會讓
-// 不變式從「單筆最壞耗時 < 租約」退化成「批次總耗時 < 租約」，隨 batch-size 一起破。
 func (r *issueRepo) Claim(ctx context.Context, id int64, leaseUntil, claimableBefore time.Time) (int64, error) {
 	op, err := r.ops.GetByID(ctx, id)
 	if err != nil {
@@ -128,19 +109,16 @@ func (r *issueRepo) Claim(ctx context.Context, id int64, leaseUntil, claimableBe
 	return 1, nil
 }
 
-// MarkDone 走 ③（帶 `AND status='SENDING'` 守衛）。rows=0 是**合法**的，見本檔頭。
 func (r *issueRepo) MarkDone(ctx context.Context, id int64, now time.Time) error {
 	_, err := r.ops.MarkDone(ctx, id, now)
 	return err
 }
 
-// MarkFailed 走 ④。同樣守狀態，不覆蓋 ProcessFunc 已經寫定的終態。
 func (r *issueRepo) MarkFailed(ctx context.Context, id int64, lastErr string, now time.Time) error {
 	_, err := r.ops.MarkFailed(ctx, id, lastErr, now)
 	return err
 }
 
-// UpdateAttempt 走 ⑤。
 func (r *issueRepo) UpdateAttempt(ctx context.Context, id int64, attemptCount int, nextAttemptAt time.Time, lastError string) error {
 	var le *string
 	if lastError != "" {
@@ -149,7 +127,6 @@ func (r *issueRepo) UpdateAttempt(ctx context.Context, id int64, attemptCount in
 	return r.ops.UpdateAttempt(ctx, id, int32(attemptCount), nextAttemptAt, le, time.Now().UTC()) //nolint:gosec // attemptCount 上界是 max_attempts
 }
 
-// IssueWorker 是 INV.op 的整支：Worker（claim ＋ process ＋ 記帳）＋ 結果指標。
 type IssueWorker struct {
 	w         *outbox.Worker[operationRow]
 	ops       domain.OperationRepository
@@ -161,7 +138,6 @@ type IssueWorker struct {
 	log       *zap.Logger
 }
 
-// NewIssueWorker 組出 INV.op。
 func NewIssueWorker(
 	ops domain.OperationRepository,
 	docs domain.DocumentRepository,
@@ -194,7 +170,6 @@ func NewIssueWorker(
 	return iw
 }
 
-// RunOnce 跑一輪。由 Scheduler 每 INVOICE_ISSUE_POLL_INTERVAL_SECONDS 秒呼叫一次。
 func (w *IssueWorker) RunOnce(ctx context.Context) error { return w.w.RunOnce(ctx) }
 
 func (w *IssueWorker) process(ctx context.Context, row operationRow) (any, error) {

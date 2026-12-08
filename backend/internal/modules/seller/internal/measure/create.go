@@ -344,14 +344,6 @@ func requestHash(in model.CreateMeasureInput) []byte {
 	return h.Sum()
 }
 
-// Create 建立措施（admin 的 handler 路徑）。帶 request_id 時冪等（AIP-155）：同一位管理員、同一個 request_id、同樣的內容回傳原本的措施的目前狀態
-// （stale success 例外：措施本身就是回應的內容，不另存回應本文），內容不同回 InvalidInput；沒命中才驗證並寫入，驗證失敗不留紀錄。
-// 整個流程在同一個 transaction：先鎖住目標帳號全部的 stint，再查 (管理員, request_id)，插入用 ON CONFLICT DO NOTHING，不 catch 23505 後繼續
-// （單體規則 3）。同一個帳號的並行重送因為 stint 鎖串行，後到的一定查得到先到的；只有目標在不同帳號的並行請求才會插入落空，那時內容一定不同（hash 含店家），回 InvalidInput。
-// 已關閉的店家回 NotFound；非預告的終止合作可以建在帳號最近的已關閉 stint，關聯帳號的終止先依 account_id 升序鎖來源帳號與目標帳號。升級規則的計數與新增
-// 因此串行：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定帶原本與套用的嚴重度）。新的認定、措施、依據、第 1 版與第一則內部註記同一個 transaction 寫入。
-// 來源通報在店家列之後鎖住（鎖順序：店家列先於通報列）再檢查：必須是同一個店家、不能是不成立的。限制效果的措施（停權、終止合作）的副作用見 takeEffect
-// （身分快照、結束或生效的 job、重算停權期間）；發出 MeasureCreated。
 func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
 	if err := validateCreate(&in, true); err != nil {
 		return model.CreateMeasureResult{}, err
@@ -370,9 +362,6 @@ func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (mode
 	return result, err
 }
 
-// CreateInTx 在呼叫方已開的 transaction 內建立措施（跨模組的上層 use case，例如 moderation 處理檢舉，A7-D7 第 10 項）：不開自己的 transaction，呼叫方回滾時
-// 措施、認定、對象、內部註記與事件的效果一起消失。不收 request_id：冪等由呼叫方的狀態轉移擁有。建立者仍是 admin，由 in.AdminID 傳入處理的管理員。
-// ctx 沒有 transaction 是呼叫端的程式錯誤，回錯誤而不是自己另開。鎖順序與 Create 相同（目標帳號全部的 stint 先於其他列）。
 func (s *Service) CreateInTx(ctx context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
 	if in.RequestID != nil {
 		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"RequestID"}, "在呼叫方的 transaction 內建立不收 request_id")
@@ -695,7 +684,6 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in model.Creat
 	return nil
 }
 
-// ActiveTakedownOfContent 回傳內容目前生效中的內容下架措施 ID，沒有回 nil（moderation 決定下架時據此綁定既有措施）。
 func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref model.ContentRef) (*uuid.UUID, error) {
 	id, err := store.New(s.d.DB.Conn(ctx)).ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{ContentKind: string(ref.Kind), ContentID: ref.ID})
 	if errors.Is(err, pgx.ErrNoRows) {

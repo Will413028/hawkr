@@ -1,5 +1,3 @@
-// Package expiry 是券的到期提醒：週期 job 找出 24 小時內到期的 AVAILABLE 券，每張券在同一個 transaction 內
-// 寫一筆提醒紀錄並發布 VoucherExpiring，至多提醒一次。時間一律 UTC，時鐘由呼叫方注入。
 package expiry
 
 import (
@@ -20,31 +18,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// LeadTime 是提醒的提前量：活動 end_at 在 (now, now+LeadTime] 內的券進窗，而且領券時距到期不少於 LeadTime。
 const LeadTime = 24 * time.Hour
 
-// DefaultBatchSize 是每個 transaction 處理的券數。
 const DefaultBatchSize int32 = 200
 
-// Interval 是 job 的排程間隔。
 const Interval = time.Hour
 
-// Deps 是到期提醒的依賴。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	NewID  func() uuid.UUID
 	Now    func() time.Time
-	// BatchSize 是每批券數；0 用 DefaultBatchSize。
+
 	BatchSize int32
-	// Logger 記錄單張券的失敗；nil 用 slog.Default。
+
 	Logger *slog.Logger
 }
 
-// Service 執行到期提醒。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service {
 	if d.BatchSize <= 0 {
 		d.BatchSize = DefaultBatchSize
@@ -55,10 +47,6 @@ func New(d Deps) *Service {
 	return &Service{d: d}
 }
 
-// Run 處理一次到期提醒，回傳這次發布的事件數。券以 id 分批，每批一個 transaction：
-// 鎖住符合條件的券（FOR UPDATE SKIP LOCKED，別處正在處理的略過、下一輪再算）、寫提醒紀錄並發布事件。
-// 整批失敗時回滾，改為每張券各一個 transaction 重試，失敗的券記錄後跳過、不擋其他券，Run 最後回傳這些失敗（下一輪重試）。
-// 事件指名要 model.ExpiringHandler 處理：沒有這個 handler 時每張券都失敗，不會默默寫下提醒紀錄。
 func (s *Service) Run(ctx context.Context) (int, error) {
 	if s.d.Events == nil {
 		return 0, errors.New("coupon：到期提醒需要 Events")
@@ -130,13 +118,10 @@ func (s *Service) process(ctx context.Context, now time.Time, after uuid.UUID, o
 	return ids, emitted, err
 }
 
-// Args 是週期 job 的參數。
 type Args struct{}
 
-// Kind 是 River 的 job 種類。
 func (Args) Kind() string { return "coupon.expiry_reminder" }
 
-// InsertOpts 讓同一個 interval 內的排程與重啟合併。
 func (Args) InsertOpts() river.InsertOpts { return jobs.SweepOpts(Interval) }
 
 type worker struct {
@@ -151,10 +136,8 @@ func (w *worker) Work(ctx context.Context, _ *river.Job[Args]) error {
 	return nil
 }
 
-// AddWorkers 登記 worker。
 func AddWorkers(workers *river.Workers, s *Service) { river.AddWorker(workers, &worker{service: s}) }
 
-// PeriodicJobs 回傳排程：啟動即跑，之後每 Interval 一次。
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(
 		river.PeriodicInterval(Interval),

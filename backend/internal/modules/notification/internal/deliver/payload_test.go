@@ -22,7 +22,6 @@ func TestPushMessageGolden(t *testing.T) {
 	}
 }
 
-// 提示名稱必須等於 proto enum StateRefreshHint 的名稱。
 func TestEveryStateHintMapsToAProtoEnumName(t *testing.T) {
 	want := map[model.StateHint]string{
 		model.StateHintOrder: "STATE_REFRESH_HINT_ORDER", model.StateHintAfterSale: "STATE_REFRESH_HINT_AFTER_SALE", model.StateHintSellerStatus: "STATE_REFRESH_HINT_SELLER_STATUS",

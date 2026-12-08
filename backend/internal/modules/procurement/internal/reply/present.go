@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// SlotLabel 是欄位名稱；不認得的欄位（不該發生）退回欄位代碼，不讓買家看到空字串。
 func SlotLabel(l uitext.Locale, key model.SlotKey) string {
 	switch key {
 	case slots.Item:
@@ -36,7 +35,6 @@ func SlotLabel(l uitext.Locale, key model.SlotKey) string {
 	return string(key)
 }
 
-// RecordedValue 是本輪記下的欄位值的顯示字串；是否欄位依語系轉成「是／否」，單位代碼換成該語系的單位名稱。
 func RecordedValue(l uitext.Locale, r slots.Recorded) string {
 	switch r.Key {
 	case slots.ExactMatchRequired:
@@ -70,7 +68,6 @@ func allowedUnits(l uitext.Locale) string {
 	return join(l, labels)
 }
 
-// RejectionReason 是欄位被拒或被修正的原因文字。
 func RejectionReason(l uitext.Locale, r slots.Rejection) string {
 	switch r.Reason {
 	case slots.ReasonEmpty:
@@ -103,13 +100,11 @@ func RejectionReason(l uitext.Locale, r slots.Rejection) string {
 	return string(r.Reason)
 }
 
-// RenderedOption 是問題卡上的一個選項，只有 ID 與顯示文字（Value 不出伺服器）。
 type RenderedOption struct {
 	ID    string
 	Label string
 }
 
-// RenderedQuestion 是依語系組好的問題卡。
 type RenderedQuestion struct {
 	Slot          model.SlotKey
 	Prompt        string
@@ -119,7 +114,6 @@ type RenderedQuestion struct {
 	CanSkip       bool
 }
 
-// Question 把問題卡的代碼換成語系的文字。
 func Question(l uitext.Locale, q *planner.Question) *RenderedQuestion {
 	if q == nil {
 		return nil
@@ -131,7 +125,6 @@ func Question(l uitext.Locale, q *planner.Question) *RenderedQuestion {
 	}
 }
 
-// Prompt 是問句文字。
 func Prompt(l uitext.Locale, p planner.Prompt) string {
 	switch p {
 	case planner.PromptItem:
@@ -180,8 +173,6 @@ func optionLabel(l uitext.Locale, o planner.Option) string {
 	return o.Value
 }
 
-// CandidateFacts 由需求的現行版本組出候選的事實（讀取時組，不入庫，A9-D29(3)）：有品項就是符合「品項」；
-// 預算、數量、縣市、交期有值的各是一項需向賣家確認的事。兩個回傳值都是非 nil 的 slice。
 func CandidateFacts(l uitext.Locale, s slots.Set) ([]model.MatchedFact, []model.UnverifiableFact) {
 	matched := []model.MatchedFact{}
 	if s.Item != nil && trimtext.Trim(*s.Item) != "" {

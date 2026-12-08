@@ -10,8 +10,6 @@ import (
 
 func ptr(s string) *string { return &s }
 
-// 聯絡信箱的規則：通過 emailaddr.Normalize 的已驗證 email（回正規化值）優先；格式不合視為沒有，改用自填的；已刪除的帳號沒有。
-// mutation：validEmail 改成只檢查非空 → 「已驗證格式不合」「已驗證要正規化」失敗；自填優先 → 「兩者都有效」失敗；contactEmail 不檢查 DeletedAt → 「已刪除」失敗。
 func TestContactEmailRule(t *testing.T) {
 	now := time.Now()
 	for name, tc := range map[string]struct {

@@ -91,14 +91,6 @@ interface FinalPos {
 	s: number;
 }
 
-/**
- * Process story · scroll-driven fan-out.
- *
- * Mirrors the design's `home.js` IIFE: cards translate up from off-screen
- * and arrange themselves in a 4-card horizontal fan as the section
- * scrolls past. The stage-head shrinks + lifts so cards don't collide
- * with the heading. Layout points are mirrored 1:1 from the design.
- */
 export default function HomeProcessCards() {
 	const sectionRef = useRef<HTMLElement | null>(null);
 	const cardsRef = useRef<Array<HTMLElement | null>>([]);

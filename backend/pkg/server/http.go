@@ -17,8 +17,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// HTTPServerParams contains the fx dependencies for creating the internal
-// HTTP server (health/metrics/pprof — never exposed via the API gateway).
 type HTTPServerParams struct {
 	fx.In
 	Lifecycle     fx.Lifecycle
@@ -28,10 +26,6 @@ type HTTPServerParams struct {
 	MeterProvider *sdkmetric.MeterProvider `optional:"true"`
 }
 
-// NewInternalHTTPServer creates the internal HTTP server for health checks,
-// Prometheus metrics, and (outside production) pprof debug endpoints, and
-// registers an fx.Hook that starts it on OnStart and shuts it down
-// gracefully on OnStop.
 func NewInternalHTTPServer(p HTTPServerParams) *http.Server {
 	router := newRouter(p.Config, p.ServiceName, p.Logger)
 	lifecycleMetrics := newLifecycleMetrics(p.MeterProvider, p.Logger)
@@ -111,12 +105,6 @@ func newRouter(cfg ServerConfig, serviceName string, logger *zap.Logger) *gin.En
 	return router
 }
 
-// IsProductionEnv reports whether env names a production deployment. Deployed
-// ConfigMaps set ENV=prod while older code compared against the literal
-// "production", so both spellings must count. That mismatch is not hypothetical:
-// it left the pprof gate in newRouter OPEN on production (issue #1418, hotfixed
-// straight onto main). Exported so callers outside this package (gateway's
-// startPprof) share one definition instead of re-deriving it and drifting again.
 func IsProductionEnv(env string) bool {
 	switch strings.ToLower(strings.TrimSpace(env)) {
 	case "prod", "production":

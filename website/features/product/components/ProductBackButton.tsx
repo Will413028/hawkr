@@ -6,12 +6,6 @@ import {
 } from "@/components/shared/CompactBackControl";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-/**
- * Returns to the previous page (usually the market list the user zoomed in
- * from). PageTransition detects "leaving a product detail" and shrinks the page
- * back into the originating card; this button just triggers the navigation.
- * Falls back to the market list for direct visits / deep links with no history.
- */
 export default function ProductBackButton() {
 	const router = useObservedRouter("product_back_button");
 

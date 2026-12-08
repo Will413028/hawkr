@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// AIP-155（A7-D23 O7）：同一個互動者以同一個 request_id 重送，回第一次建立的留言，不重複建立、不重發事件。
 func TestCommentRequestIDReplayReturnsTheFirstResultWithoutDuplicating(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

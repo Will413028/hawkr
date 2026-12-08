@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-// Writes 是互動寫入的來源（*social.Module）：分享、讚、留言與討論區。
 type Writes interface {
 	RecordShare(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error)
 	LikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error)
@@ -32,7 +31,6 @@ type Writes interface {
 	DeleteForumEntry(ctx context.Context, c social.Caller, id uuid.UUID, version int64) error
 }
 
-// App 實作 SocialAppService。
 type App struct {
 	*presenter
 	writes   Writes
@@ -42,8 +40,6 @@ type App struct {
 
 var _ socialv1alpha1connect.SocialAppServiceHandler = (*App)(nil)
 
-// NewApp 建立登入者互動寫入與店主貼文管理的 handler；webOrigin 與 Public 共用，組回應裡貼文的單篇網址，不可是零值。
-// 能力宣告表（declarations）與 SocialAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(writes Writes, authored Authored, owner Owner, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
 	return newApp(declarations, writes, authored, owner, buyers, stores, products, images, webOrigin, log)
 }

@@ -3,7 +3,7 @@ import type { OutputBlockData, OutputData } from "@editorjs/editorjs";
 export interface DescriptionEditorCleanupResult {
 	data: OutputData;
 	changed: boolean;
-	/** Number of original blocks changed, including an emptied list removed. */
+
 	changedBlocks: number;
 }
 
@@ -68,7 +68,6 @@ function visibleText(html: string): string {
 	return (html.match(TOKENS) ?? []).map(visibleToken).join("");
 }
 
-/** Remove text characters only; never rewrite surrounding links/style tags. */
 function removeVisiblePrefix(html: string, length: number): string {
 	let remaining = length;
 	return (html.match(TOKENS) ?? [])
@@ -148,7 +147,6 @@ function cleanListItems(items: unknown[]): unknown[] {
 	return result;
 }
 
-/** Split soft breaks while balancing inline tags spanning multiple lines. */
 function splitInlineLines(html: string): string[] | null {
 	const lines: string[] = [];
 	const stack: { name: string; open: string }[] = [];
@@ -253,11 +251,6 @@ function structureLines(lines: string[]): OutputBlockData[] | null {
 	return recognized ? result : null;
 }
 
-/**
- * Explicit, reversible cleanup for the editor toolbar. Never call on load or
- * save: imported text is the seller's source of truth until they choose this.
- * Unknown block types/data, links, styles, list nesting, IDs and tunes survive.
- */
 export function cleanupDescriptionEditorData(
 	output: OutputData,
 ): DescriptionEditorCleanupResult {
@@ -315,12 +308,6 @@ export function cleanupDescriptionEditorData(
 	};
 }
 
-/**
- * Conservative plain-text clipboard helper; returns null for normal prose,
- * nested/code Markdown, a lone bullet, or ambiguous numeric measurements.
- * Only use when the clipboard has no rich HTML and the paste replaces an
- * entire empty block. Inline syntax stays literal; never treat HTML as markup.
- */
 export function parseDescriptionMarkdownPaste(
 	text: string,
 ): OutputBlockData[] | null {

@@ -14,16 +14,6 @@ import Link from "@/components/shared/Link";
 import SiteBackgroundToggle from "@/components/shared/SiteBackgroundToggle";
 import TextScaleToggle from "@/components/shared/TextScaleToggle";
 
-/**
- * Footer for the seller workspace (/seller-center/*). Deliberately distinct
- * from the buyer Footer: SellerWorkspaceLock confines sellers to the
- * workspace, so this only links to seller-center destinations plus the
- * universal legal/help pages (allowlisted in SellerWorkspaceLock). No buyer
- * storefront links — those would just bounce back to the dashboard.
- *
- * Shared chrome (classes + footer bottom) lives in footerChrome.ts /
- * FooterBottom.tsx so the two footers cannot drift apart again.
- */
 const workspaceLinks = [
 	{ label: "賣家總覽", href: "/seller-center/dashboard" },
 	{ label: "商品管理", href: "/seller-center/products" },

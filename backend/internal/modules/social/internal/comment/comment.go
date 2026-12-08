@@ -1,5 +1,3 @@
-// Package comment 是貼文的留言：兩層（回覆的父一律壓成頂層）、作者本人編輯（被隱藏的內容不能編輯）、作者或貼文所屬店刪除（冪等），
-// 與列表（頂層留言不可見而底下有可見的回覆時回佔位項目）。互動者 (kind, id) 由伺服器依貼文歸屬推導，不存作者名稱與頭像快照。
 package comment
 
 import (
@@ -27,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Deps 是留言服務的依賴。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -36,10 +33,8 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是留言的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -97,8 +92,6 @@ func (s *Service) currentOf(ctx context.Context, q *store.Queries, c model.Calle
 	return s.withStats(ctx, q, c, out)
 }
 
-// Create 新增留言或回覆。貼文要公開可讀（草稿與下架的貼文不能留言）。回覆只限貼文所屬的店家（舊 social 的規則）；回覆的父一律壓成
-// 頂層，reply_to 只接受同篇同一串（父本身或父底下的回覆）、沒有刪除、沒有隱藏、作者沒有停用的留言（SD4），沒給時是父留言。
 func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentInput) (model.Comment, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, in.Body, model.MaxCommentBodyRunes, true)
 	if err != nil {
@@ -242,7 +235,6 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, r
 	return row, true, nil
 }
 
-// Update 修改留言：只限作者本人；被隱藏的留言作者不能編輯（SD7）；已刪除的留言是 NotFound。version 與目前的不符回 VersionConflict、不寫入。回傳修改後的完整留言（含讚數與回覆數）。
 func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, version int64, newText string) (model.Comment, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, newText, model.MaxCommentBodyRunes, true)
 	if err != nil {
@@ -305,8 +297,6 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 	return updated, nil
 }
 
-// Delete 刪除留言（軟刪）：作者本人，或貼文所屬的店。已經刪除的冪等（不做副作用，SD5）；version 非 0 時與目前的不符回 VersionConflict。店家身分的刪除（刪自己的，或刪別人的）要
-// CapContentContract。
 func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, version int64) error {
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -419,8 +409,6 @@ func (s *Service) finish(ctx context.Context, c model.Caller, storeID int64, row
 	return out, nil
 }
 
-// ListTopLevel 列出貼文的頂層留言（依建立時間由舊到新的 keyset，不回總數）。公開讀取要貼文公開可讀（草稿與下架的貼文的留言讀不到，
-// SD2）；貼文所屬的店主讀自己的貼文不必公開。頂層留言刪除或被隱藏而底下有可見的回覆時回佔位項目。
 func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, postID uuid.UUID, after *model.CommentCursor, size int32) (model.CommentPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -445,8 +433,6 @@ func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, postID uuid.
 	return s.finish(ctx, c, sc.post.SocialPost.StoreID, rows, size, func(uuid.UUID) bool { return sc.readable })
 }
 
-// ListForStore 列出店家所有貼文（任何狀態，不必公開）的頂層留言，依建立時間由舊到新的 keyset；postID 非 nil 時只列那一篇（要是本店未刪除的貼文，否則 NotFound）。
-// unreplied 為真只列「未回覆」的留言（定義見 reads.ListStoreUnrepliedComments）。店家要有 model.StoreReadCapability。
 func (s *Service) ListForStore(ctx context.Context, st seller.Store, postID *uuid.UUID, unreplied bool, after *model.CommentCursor, size int32) (model.CommentPage, error) {
 	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
 		return model.CommentPage{}, err
@@ -505,8 +491,6 @@ func (s *Service) readablePosts(ctx context.Context, rows []reads.CommentRow) (m
 	return out, nil
 }
 
-// ListReplies 列出貼文 postID 的頂層留言 parentID 的回覆（父留言可以已刪除或被隱藏：回覆照常顯示）。
-// 父留言不存在、不是頂層或不屬於 postID 都是 NotFound，不論這一頁有沒有內容。規則同 ListTopLevel。
 func (s *Service) ListReplies(ctx context.Context, c model.Caller, postID, parentID uuid.UUID, after *model.CommentCursor, size int32) (model.CommentPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -539,8 +523,6 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, postID, paren
 	return s.finish(ctx, c, sc.post.SocialPost.StoreID, rows, size, func(uuid.UUID) bool { return sc.readable })
 }
 
-// ForRelay 以 ID 讀一則留言此刻的內容與計數，不帶觀看者、不套可見性規則（已刪除或被隱藏的也讀得到，由呼叫方決定）；
-// 給 legacy relay 補通知 payload 的留言快照。不存在回 NotFound。
 func (s *Service) ForRelay(ctx context.Context, id uuid.UUID) (model.Comment, error) {
 	q := s.q(ctx)
 	row, err := q.GetComment(ctx, id)

@@ -25,7 +25,6 @@ func (p protector) hashes(input []byte) [][]byte {
 
 func taxInput(id string) []byte { return model.IdentityInput(model.IdentityTaxID, id) }
 
-// CheckKeys 檢查資料庫參照的每一把金鑰 ID 都在設定的金鑰環裡；缺的 ID 一併列在錯誤裡（金鑰 ID 不是機密，值不會出現）。
 func (s *Service) CheckKeys(ctx context.Context) error {
 	rows, err := store.New(s.d.DB.Conn(ctx)).ReferencedKeyIDs(ctx)
 	if err != nil {

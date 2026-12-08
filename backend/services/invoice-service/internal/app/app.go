@@ -12,9 +12,6 @@ import (
 	"go.uber.org/fx"
 )
 
-// New creates the Fx application with all modules wired.
-//
-// 分層順序是 58 號設計書 §4.2.2 的定版，不要重排：後面的層只能依賴前面的層。
 func New() *fx.App { return fx.New(modules()...) }
 
 func modules() []fx.Option {

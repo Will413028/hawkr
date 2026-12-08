@@ -68,8 +68,6 @@ func asAccount(next http.Handler) http.Handler {
 	})
 }
 
-// 串流經真正的 ChatAppService handler 與入口的整條中介鏈（tracing、CSRF、session、限流、快取規則、錯誤 log）時逐筆送出：
-// 假的來源在測試確認收到上一個 frame 之前不產生下一個事件。任何一層把回應緩衝起來，client 收不到 header 或 frame（ADR 2026-11-22 的義務）。
 func TestChatStreamIsNotBufferedThroughTheFullMiddlewareChain(t *testing.T) {
 	gate := make(chan im.Event)
 	app, err := httpchat.NewApp(&im.Module{}, &im.Module{}, gatedStreams{gatedSub{gate}}, chatAuth{}, chatBuyers{}, chatStores{}, mustImages(t), slog.New(slog.DiscardHandler))
@@ -124,8 +122,6 @@ func mustImages(t *testing.T) rpc.Images {
 	return im
 }
 
-// SetWriteDeadline 經整條中介鏈真的作用在底層連線：handler 設一個已過去的期限，隨後的寫入在連線上以 deadline 錯誤失敗
-// （不是 http.ErrNotSupported，也不是靜默成功）。期限在過去，所以結果與機器速度、時鐘無關。
 func TestStreamWriteDeadlineReachesTheConnectionThroughTheMiddlewareChain(t *testing.T) {
 	type result struct{ set, flush error }
 	got := make(chan result, 1)

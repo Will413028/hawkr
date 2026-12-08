@@ -13,11 +13,6 @@ import {
 } from "../src/app/admin/merchants/[id]/measure";
 import { QUEUE_KIND_OPTIONS } from "../src/app/admin/queue/queue-item";
 
-/**
- * 措施種類的顯示文字取自共用文案目錄：內容下架（社群檢舉案件與貼文管理建立的措施）與其他種類一樣，
- * 措施頁與詳情不另寫一份對照表。
- */
-
 test("內容下架的種類文字就是目錄的文字", () => {
 	const message = sellerMeasureKind(MeasureKind.CONTENT_TAKEDOWN);
 	assert.ok(message);

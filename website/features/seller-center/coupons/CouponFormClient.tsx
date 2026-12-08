@@ -25,9 +25,7 @@ import CouponRulesButton from "./CouponRulesButton";
 interface Props {
 	mode: "create" | "edit";
 	couponId?: string;
-	/** When set (create mode), the form opens pre-targeted at this one buyer —
-	 * used by the customer-detail「發優惠券」CTA so a seller can issue a
-	 * compensation / VIP coupon to a specific customer in one tap. */
+
 	presetBuyer?: { id: string; name?: string };
 }
 
@@ -61,8 +59,6 @@ const KIND_OPTIONS: KindOption[] = [
 	},
 ];
 
-/** Icon paired to each coupon `type`; sized 32px to slot into the 44×44 icon
- * box. */
 const KIND_ICON: Record<SellerCouponKind, AppIconName> = {
 	amount: "coin",
 	percent: "discount",
@@ -91,8 +87,6 @@ const TARGET_OPTIONS: TargetOption[] = [
 	},
 ];
 
-/** Icon paired to each `targetType`; sized 32px to slot into the existing
- * `.coupon-form__type-amount` 40×40 box. */
 const TARGET_ICON: Record<SellerCouponTarget, AppIconName> = {
 	all: "notification",
 	members: "people",

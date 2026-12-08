@@ -75,7 +75,6 @@ func TestLegacyBatchesRejectOversizedAndNonPositiveIDs(t *testing.T) {
 	}
 }
 
-// 批次的可曝光與 ExposableStores 是同一個規則：兩邊對每種狀態的店家答案必須一致。
 func TestStoresWithExposureAgreesWithExposableStores(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -101,7 +100,6 @@ func TestStoresWithExposureAgreesWithExposableStores(t *testing.T) {
 	}
 }
 
-// 已關閉的 stint 不解析（舊契約的 unresolved：沒有存活的店家列）；存活的照解析，不存在的不在結果裡。
 func TestResolvePrincipalsExcludesClosedStints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -168,7 +166,6 @@ func (f *fixture) approvedCompanyStore(t *testing.T, taxID string) Store {
 	return s
 }
 
-// 比對基準是核准的公司名稱（收款開通 ADR D37：平台不收本名）；個人賣家沒有基準，回「沒有 reference」交人工判斷。
 func TestMatchCertificateHolder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -201,7 +198,6 @@ func TestMatchCertificateHolder(t *testing.T) {
 	}
 }
 
-// 比對基準是人工核准的 KYC（`backend/docs/modules/seller.md` §1.3「已通過實名認證」）：收款帳戶還沒啟用、甚至被停用，基準都還在；申請還沒核准則沒有基準。
 func TestMatchCertificateHolderDoesNotNeedAnEnabledPaymentAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -222,8 +218,6 @@ func TestMatchCertificateHolderDoesNotNeedAnEnabledPaymentAccount(t *testing.T) 
 	}
 }
 
-// 店家與停權狀態同一次讀取：停權帶生效中的措施（依據與風險類型），沒有停權什麼都沒有；Current 與 by-id 兩種讀法一致；
-// 找不到店家或帳號回 NotFound。
 func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

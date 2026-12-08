@@ -7,43 +7,38 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Capability 是賣家能做的一類事，名稱沿用能力檢查 ADR（2026-09-18-seller-capability-authorization）D2 的粗粒度能力。
-// 步驟 8 的每個 Connect 方法宣告它需要哪一個。
 type Capability string
 
 const (
-	// CapAccountSelfRead 看自己的店家資料與停權狀態。
 	CapAccountSelfRead Capability = "CAP_ACCOUNT_SELF_READ"
-	// CapStorefrontWrite 店面設定：profile、logo、封面、新手引導。
+
 	CapStorefrontWrite Capability = "CAP_STOREFRONT_WRITE"
-	// CapProductManage 商品的建立、編輯、上下架、價格。
+
 	CapProductManage Capability = "CAP_PRODUCT_MANAGE"
-	// CapOrderFulfill 出貨、物流、售後、訂單查詢。
+
 	CapOrderFulfill Capability = "CAP_ORDER_FULFILL"
-	// CapOrderContract 收縮型的訂單動作（取消出貨與退款受理）。
+
 	CapOrderContract Capability = "CAP_ORDER_CONTRACT"
-	// CapMarketing 行銷經營：優惠券、CRM、貼文發佈、AI 助理、dashboard 與報表。
+
 	CapMarketing Capability = "CAP_MARKETING"
-	// CapContentContract 收縮型的內容動作（刪除、下架自己的貼文，撤回自己的券）。
+
 	CapContentContract Capability = "CAP_CONTENT_CONTRACT"
-	// CapChatSend 送出訊息。
+
 	CapChatSend Capability = "CAP_CHAT_SEND"
-	// CapChatRead 讀取訊息。
+
 	CapChatRead Capability = "CAP_CHAT_READ"
-	// CapNotification 通知收件箱、偏好與裝置。
+
 	CapNotification Capability = "CAP_NOTIFICATION"
-	// CapAccountClose 關店。
+
 	CapAccountClose Capability = "CAP_ACCOUNT_CLOSE"
-	// CapInvoiceManage 發票與稅務憑證的查詢與設定。
+
 	CapInvoiceManage Capability = "CAP_INVOICE_MANAGE"
-	// CapInvoiceTaxRemedy 稅務身分的申請、補件與延長（救濟管道）。
+
 	CapInvoiceTaxRemedy Capability = "CAP_INVOICE_TAX_REMEDY"
-	// CapPublicListing 店家的狀態：買家看得到店面、可以結帳。缺的條件就是 MissingExposure。它是狀態不是動作：只出現在
-	// CapabilitiesOf 的結果，不在 Capabilities()，方法不能宣告它，也不進 gateway 的能力 header。
+
 	CapPublicListing Capability = "CAP_PUBLIC_LISTING"
 )
 
-// Capabilities 回傳賣家能做的動作類能力（方法可以宣告、gateway 的 header 可以帶），不含狀態 CapPublicListing。
 func Capabilities() []Capability {
 	return []Capability{
 		CapAccountSelfRead, CapStorefrontWrite, CapProductManage, CapOrderFulfill, CapOrderContract, CapMarketing,
@@ -52,8 +47,6 @@ func Capabilities() []Capability {
 	}
 }
 
-// AllCapabilities 回傳 CapabilitiesOf 回報的全部能力：Capabilities() 加上狀態 CapPublicListing，順序與 proto 的
-// SellerCapability 數字一致。
 func AllCapabilities() []Capability { return append(Capabilities(), CapPublicListing) }
 
 var needs = map[Capability][]Requirement{
@@ -76,7 +69,6 @@ var needs = map[Capability][]Requirement{
 	},
 }
 
-// Needs 回傳能力需要的條件，依 Requirements() 的順序；不認得的能力回 nil。
 func Needs(c Capability) []Requirement {
 	var out []Requirement
 	for _, r := range Requirements() {
@@ -87,7 +79,6 @@ func Needs(c Capability) []Requirement {
 	return out
 }
 
-// GrantedWhenSuspended 回傳停權時仍授予的能力（能力檢查 ADR 的白名單）：不需要 NOT_SUSPENDED 的動作類能力。
 func GrantedWhenSuspended() []Capability {
 	var out []Capability
 	for _, c := range Capabilities() {
@@ -98,7 +89,6 @@ func GrantedWhenSuspended() []Capability {
 	return out
 }
 
-// CapabilityStatus 是一個能力此刻的狀態：Active，或沒有啟用與還缺的條件（Missing，依 Requirements() 的順序）。
 type CapabilityStatus struct {
 	Capability Capability
 	Active     bool
@@ -125,8 +115,6 @@ func CapabilitiesOf(s Store) []CapabilityStatus {
 	return out
 }
 
-// ActiveCapabilities 回傳 CapabilitiesOf 結果中啟用的動作類能力（不含狀態 CapPublicListing），給不需要缺項的消費者
-// （gateway 的 header）。
 func ActiveCapabilities(statuses []CapabilityStatus) []Capability {
 	var out []Capability
 	for _, st := range statuses {
@@ -137,8 +125,6 @@ func ActiveCapabilities(statuses []CapabilityStatus) []Capability {
 	return out
 }
 
-// Can 回報店家目前能不能做動作類能力 c（CapabilitiesOf 的同一個推導）。c 不是動作類能力（CapPublicListing 或未知）panic：
-// 呼叫方寫錯是程式錯誤（比照 seller.New 缺依賴時 panic），在第一次執行就會發現。
 func (s Store) Can(c Capability) bool {
 	if !slices.Contains(Capabilities(), c) {
 		panic(fmt.Sprintf("seller: Store.Can 不接受 %q：它不是動作類能力", c))

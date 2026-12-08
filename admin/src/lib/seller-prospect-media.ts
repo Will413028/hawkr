@@ -23,10 +23,6 @@ export function validateProspectImage(
 
 export const SOURCE_URL_MAX_LENGTH = 2048;
 
-/**
- * 素材來源網址的檢查，規則同伺服器（`normalizeSourceURL`）：去前後空白後是 https、有主機、最長 2048 bytes。來源網址只作稽核、
- * 伺服器不會去取，所以不另擋內網位址。通過回去空白後的網址，沒通過回 null。
- */
 export function normalizeSourceUrl(value: string): string | null {
 	const trimmed = value.trim();
 	if (new TextEncoder().encode(trimmed).length > SOURCE_URL_MAX_LENGTH) {
@@ -40,7 +36,6 @@ export function normalizeSourceUrl(value: string): string | null {
 	}
 }
 
-/** 換 logo 或封面的請求：mask 只列這一張圖，帶共用的 etag；來源網址選填。 */
 export function prospectImageUpdate(input: {
 	id: string;
 	etag: string;

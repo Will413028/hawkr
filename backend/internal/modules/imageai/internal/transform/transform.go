@@ -1,4 +1,3 @@
-// Package transform 是賣家的一次 AI 修圖：驗證輸入、先佔同時修圖的名額、確認店家未退場並扣額度、呼叫圖片模型，失敗時退回額度。
 package transform
 
 import (
@@ -26,26 +25,21 @@ const (
 
 var allowedMimeTypes = []string{"image/jpeg", "image/png", "image/webp"}
 
-// Slots 是同時修圖的名額。
 type Slots interface {
 	TryAcquire() (release func(), ok bool)
 }
 
-// Quota 是修圖額度。
 type Quota interface {
 	Consume(ctx context.Context, storeID int64) (model.Usage, error)
 	Refund(ctx context.Context, storeID int64, periodStart time.Time) error
 }
 
-// Guard 確認店家尚未退場：在呼叫方的 transaction 內鎖住店家列，持有到 transaction 結束；已退場與不存在回 NotFound。
 type Guard interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
 }
 
-// Tx 開一個 transaction 執行 fn。
 type Tx func(ctx context.Context, fn func(ctx context.Context) error) error
 
-// Deps 是 Service 的依賴。
 type Deps struct {
 	Slots     Slots
 	Quota     Quota
@@ -55,10 +49,8 @@ type Deps struct {
 	Log       *slog.Logger
 }
 
-// Service 執行修圖。
 type Service struct{ d Deps }
 
-// New 建立 Service。
 func New(d Deps) *Service {
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
@@ -66,9 +58,6 @@ func New(d Deps) *Service {
 	return &Service{d: d}
 }
 
-// Transform 以提示詞修一張圖。順序固定：驗證輸入；先佔同時修圖的名額（滿了回 resource_exhausted 帶 RetryInfo，不扣額度）；
-// 在同一個 transaction 內確認店家未退場並扣額度；呼叫模型（transaction 之外）；模型呼叫失敗退回額度。名額最後才釋放。
-// 扣額度之後程序終止的那一次不退回（A9-D38）。
 func (s *Service) Transform(ctx context.Context, in model.TransformInput) (model.TransformOutput, error) {
 	l := uitext.LocaleFrom(ctx)
 	mime, prompt, err := validate(l, in)

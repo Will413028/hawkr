@@ -1,11 +1,5 @@
 //go:build integration
 
-// invoice_inbox_events 的兜底掃描三件套：FetchDueByType 的候選述詞、ClaimInboxEvent 的
-// 租約 CAS、UpdateInboxEventAttempt／MarkInboxEventFailed 對候選集合的影響。
-//
-// 為什麼一定要在真 DB 上驗：這三支的每一種失效都**不是編譯錯也不是 Go 端測得到的**——
-// CAS 少一個述詞照樣回 rows=1（於是兩個副本各跑一次 §7.1.2 步驟 5–9）、
-// 述詞漏一個狀態值只是候選集合變小（於是一批列永遠不再被重試），兩者都完全靜默。
 package postgres
 
 import (
@@ -53,15 +47,6 @@ func inboxStatusOf(ctx context.Context, t *testing.T, repo *InboxRepository, id 
 	return status
 }
 
-// TestIntegration_Inbox_ClaimIsALeaseNotAPermanentFlag 一次守三件事：
-//
-//	① CAS 有效——第二次 claim 必須失敗（拿掉 `next_attempt_at <= claimable_before`
-//	   這一項，兩個副本會各拿到 rows=1，然後同時跑 §7.1.2 步驟 5–9）
-//	② claim 把該列推出候選集合（否則根本不是搶佔）
-//	③ 租約到期後該列**自己回到候選集合**——這一條把它與永久旗標分開：持有者中途
-//	   崩潰（進程消失、沒有任何 catch 會跑）時，那張訂單的發票不會永遠開不出來
-//
-// 另外驗 claim **不得動 status**：狀態欄是可觀測資訊，不是閘門。
 func TestIntegration_Inbox_ClaimIsALeaseNotAPermanentFlag(t *testing.T) {
 	ctx := context.Background()
 	repo := NewInboxRepository(testPool(t))
@@ -112,15 +97,6 @@ func TestIntegration_Inbox_ClaimIsALeaseNotAPermanentFlag(t *testing.T) {
 	}
 }
 
-// TestIntegration_Inbox_ClaimRejectsRowsThatLeftTheCandidateSet 守 CAS 的**另一項**述詞。
-//
-// 上一支只驗得到租約欄那一項：claim 之後 next_attempt_at 已被推到未來，所以就算
-// `status IN (...)` 整個被拿掉，第二次 claim 一樣會失敗 —— 兩項的鑑別力必須分開驗。
-//
-// 這裡把 status 推成 PROCESSED 而**不動** next_attempt_at（MarkInboxEventProcessed 本來
-// 就不碰它，它仍停在過去）⇒ 只剩狀態那一項擋得住。擋不住的後果是：一列在被撈出來之後、
-// claim 之前被 consumer 的反向認領標成 PROCESSED，worker 仍然 claim 成功並重跑一次
-// §7.1.2 步驟 5–9。
 func TestIntegration_Inbox_ClaimRejectsRowsThatLeftTheCandidateSet(t *testing.T) {
 	ctx := context.Background()
 	repo := NewInboxRepository(testPool(t))
@@ -149,10 +125,6 @@ func TestIntegration_Inbox_ClaimRejectsRowsThatLeftTheCandidateSet(t *testing.T)
 	}
 }
 
-// TestIntegration_Inbox_FetchDueByTypeFiltersInSQL 守「型別過濾在 SQL 不在 Go」。
-//
-// 在 Go 端撈全部再 skip 的話，被跳過的列每一輪都會重新佔掉 batch 名額而永遠不推進
-// ⇒ 一種事件的積壓會靜默吃光另一種的處理量。
 func TestIntegration_Inbox_FetchDueByTypeFiltersInSQL(t *testing.T) {
 	ctx := context.Background()
 	repo := NewInboxRepository(testPool(t))
@@ -180,8 +152,6 @@ func TestIntegration_Inbox_FetchDueByTypeFiltersInSQL(t *testing.T) {
 	}
 }
 
-// TestIntegration_Inbox_UpdateAttemptBacksOffWithoutTouchingStatus 守 UpdateAttempt 與
-// MarkFailed 的分工：前者是「這一輪失敗、待會再試」，不得動 status。
 func TestIntegration_Inbox_UpdateAttemptBacksOffWithoutTouchingStatus(t *testing.T) {
 	ctx := context.Background()
 	repo := NewInboxRepository(testPool(t))
@@ -224,13 +194,6 @@ func TestIntegration_Inbox_UpdateAttemptBacksOffWithoutTouchingStatus(t *testing
 	}
 }
 
-// TestIntegration_Inbox_FailedStaysInCandidateSet 守 dlParkInterval 存在的前提。
-//
-// 🔴 候選述詞含 'FAILED' ⇒ **本表沒有真正的終態**。MarkFailed 若把 next_attempt_at 寫成
-// now，下一個 tick 就會重撈、重打兩支 peer gRPC，變成沒有退避的熱迴圈；正因如此
-// deadlineInboxRepo.MarkFailed 才寫 `now + parkInterval` 而不是透傳 now。
-// 這一支釘住的是那個前提本身（FAILED 仍是候選）——它一旦不成立，parkInterval 就變成
-// 一段沒有理由的程式碼，而且沒人會發現。
 func TestIntegration_Inbox_FailedStaysInCandidateSet(t *testing.T) {
 	ctx := context.Background()
 	repo := NewInboxRepository(testPool(t))

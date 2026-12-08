@@ -134,8 +134,6 @@ func TestParseEventSnapshotEventsAreNotHandled(t *testing.T) {
 	}
 }
 
-// 簽章正確但 SDK 的型別化結構解不了的事件，照舊分類：不是帳戶事件的 → ErrNotHandled；帳戶事件多了未知形狀的欄位 → 照常處理。只有簽章走 SDK。
-// mutation：改回以 SDK 的 ParseEventNotification 解析 → 兩個案例回 ErrMalformed，失敗。
 func TestParseEventLenientParseAfterSignatureForShapesTheSDKStructCannotDecode(t *testing.T) {
 	other := `{"id":"evt_1","object":"v2.core.event","type":"v2.billing.meter.error_report_triggered","created":123,"related_object":{"id":"mtr_1","type":"v2.billing.meter","url":7},"data":{"x":[1,2]}}`
 	_, err := webhookClient(t).ParseEvent(header(clock, sign(testSecret, clock, other)), []byte(other))

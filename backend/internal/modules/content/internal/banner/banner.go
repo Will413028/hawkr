@@ -31,14 +31,12 @@ type Service struct {
 	images *images.Service
 }
 
-// Social 是 banner 對 social 的需求：一次問多篇貼文對匿名觀看者是不是公開可讀（social 的公開可讀規則，不在這裡重寫）。
 type Social interface {
 	PubliclyReadablePosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 var _ Social = (*social.Module)(nil)
 
-// Products 是 banner 對 catalog 的需求：商品目標要是公開可見的商品（存在、沒刪除、不是草稿、店家此刻可曝光；規則在 catalog）。
 type Products interface {
 	PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (catalog.Product, error)
 }
@@ -164,7 +162,6 @@ func validateInput(in model.BannerInput) error {
 	return validateAction(in.Action)
 }
 
-// ListBanners 回傳一頁 banner（後台，含停用的），依顯示順序。after 為 nil 表示第一頁。
 func (m *Service) ListBanners(ctx context.Context, after *model.BannerCursor, size int32) (model.BannerPage, error) {
 	size, err := pagination.PageSize(size, defaultBannerPage, maxBannerPage)
 	if err != nil {
@@ -181,7 +178,6 @@ func (m *Service) ListBanners(ctx context.Context, after *model.BannerCursor, si
 	return toBannerPage(rows, size), nil
 }
 
-// ListLiveBanners 回傳前台此刻要顯示的一頁 banner：啟用中，而且在顯示期間內。after 為 nil 表示第一頁。
 func (m *Service) ListLiveBanners(ctx context.Context, after *model.BannerCursor, size int32) (model.BannerPage, error) {
 	size, err := pagination.PageSize(size, defaultBannerPage, maxBannerPage)
 	if err != nil {
@@ -247,7 +243,6 @@ func toBannerPage(rows []store.ContentBanner, size int32) model.BannerPage {
 	return model.BannerPage{Banners: banners, Next: next}
 }
 
-// Banner 回傳一則 banner。
 func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error) {
 	row, err := m.q(ctx).GetBanner(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -259,7 +254,6 @@ func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error
 	return toBanner(row), nil
 }
 
-// CreateBanner 新增 banner。預覽圖與彈窗圖都必須是新上傳的圖。
 func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.BannerInput) (model.Banner, error) {
 	if in.PreviewImageToken == "" || in.PopupImageToken == "" {
 		var fields []string
@@ -326,10 +320,6 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 	return toBanner(row), nil
 }
 
-// UpdateBanner 整筆覆寫 banner。每張圖可以換新（staged token）或沿用現在的圖（空字串）。
-//
-// version 是讀取時拿到的版本，與目前的不符就回 VersionConflict、不寫入。轉正新圖之前先比對一次，
-// 少一些注定被拒的轉正；最後以條件式 UPDATE 為準。
 func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInput) (model.Banner, error) {
 	if err := validation.RequireVersion(" banner ", input.Version); err != nil {
 		return model.Banner{}, err
@@ -419,8 +409,6 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 	return toBanner(row), nil
 }
 
-// DeleteBanner 刪除 banner，並在同一個 transaction 內把它的圖標記刪除（終態：沒有列就沒有目前的資產）。version 為 0 表示
-// 不檢查版本；不為 0 時必須與目前的相符。
 func (m *Service) DeleteBanner(ctx context.Context, id uuid.UUID, version int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)

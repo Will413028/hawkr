@@ -11,10 +11,6 @@ import (
 
 func ptr(v int64) *int64 { return &v }
 
-// TestStoreIDOfReadsIssuerRefIDNotPK 是 P0-3 的單元層證據。
-//
-// 鑑別力來自 fixture：ID 與 IssuerRefID 是**不同的兩個值**，所以「填錯哪一個」
-// 在這裡可觀測。兩者同值的 fixture 會讓這支測試證明一件現實中不存在的事。
 func TestStoreIDOfReadsIssuerRefIDNotPK(t *testing.T) {
 	issuer := domain.Issuer{ID: 7304857280000000001, IssuerType: "SELLER", IssuerRefID: 2685914682}
 	got := mustMarshal(t, StoreIDOf(issuer))
@@ -24,8 +20,6 @@ func TestStoreIDOfReadsIssuerRefIDNotPK(t *testing.T) {
 	}
 }
 
-// TestStoreIDIsAlwaysAString：TSID 以 JSON number 進 generic-map consumer 會被解成
-// float64 而截斷（memory reference_tsid_json_event_precision）。
 func TestStoreIDIsAlwaysAString(t *testing.T) {
 	got := mustMarshal(t, StoreIDOf(domain.Issuer{ID: 1, IssuerRefID: 9007199254740993}))
 	if got != `"9007199254740993"` {
@@ -33,17 +27,12 @@ func TestStoreIDIsAlwaysAString(t *testing.T) {
 	}
 }
 
-// TestPlatformIssuerStoreIDIsZero：PLATFORM 開票人沒有賣家，"0" 是正確結果不是缺漏。
 func TestPlatformIssuerStoreIDIsZero(t *testing.T) {
 	if got := mustMarshal(t, StoreIDOf(domain.Issuer{ID: 5, IssuerType: "PLATFORM", IssuerRefID: 0})); got != `"0"` {
 		t.Fatalf("PLATFORM store_id = %s，want \"0\"", got)
 	}
 }
 
-// TestUnsetWireValuesRefuseToMarshal 是「漏填」的第二道線（第一道是 AST 的 R4）。
-//
-// 🔴 這裡驗的是**陰性**保證：漏填不得靜默變成空字串。空字串會讓 dispatcher 解不出
-// 賣家 ⇒ notify_seller_account_id 恆 "0" ⇒ 通知被 skip，而那正是要防的靜默失效。
 func TestUnsetWireValuesRefuseToMarshal(t *testing.T) {
 	if _, err := json.Marshal(struct {
 		S StoreID `json:"store_id"`
@@ -66,10 +55,6 @@ func TestUnsetWireValuesRefuseToMarshal(t *testing.T) {
 	}
 }
 
-// TestBuyerIDOfDocumentJudgesRecipientTypeFirst 是 P0-3 在 buyer_id 軸上的孿生缺陷。
-//
-// 🔴 四個方向逐一驗，**含三個陰性**：只驗「BUYER 會填」不會抓到原缺陷，因為原缺陷在
-// BUYER 方向上的行為完全正確。保證的實質是「非 BUYER 不會填」。
 func TestBuyerIDOfDocumentJudgesRecipientTypeFirst(t *testing.T) {
 	const buyerKey = int64(2623900520)
 	const storeKey = int64(2685914682)
@@ -117,7 +102,6 @@ func TestBuyerIDOfDocumentJudgesRecipientTypeFirst(t *testing.T) {
 	}
 }
 
-// TestBuyerIDOfComplaintNeedsNoRecipientTypeCheck 說明為什麼申訴軸不需要判別。
 func TestBuyerIDOfComplaintNeedsNoRecipientTypeCheck(t *testing.T) {
 	got := mustMarshal(t, BuyerIDOfComplaint(domain.Complaint{ID: 9, ComplainantBuyerID: 2688637900}))
 	if got != `"2688637900"` {

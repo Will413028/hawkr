@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// identity 的停權、解除入口只有 accountsuspension 呼叫：非測試、非生成的程式裡，其他地方（moderation、legacy、httpapi、cmd）選取
-// SuspendAccount、UnsuspendAccount 都失敗。
 func TestSuspensionEntriesAreOnlyCalledByAccountsuspension(t *testing.T) {
 	root := moduleRoot(t)
 	scanned, allowed := 0, 0
@@ -88,7 +86,6 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 	}
 }
 
-// 允許的目錄清單只有 accountsuspension 與 identity 自己：放寬它（例如加入 moderation）就是繞過「有店不能停權」。
 func TestSuspensionEntriesAllowListIsExact(t *testing.T) {
 	got := strings.Join(SuspensionEntries.AllowedDirs, ",")
 	if got != "internal/modules/accountsuspension,internal/modules/identity" {
@@ -96,7 +93,6 @@ func TestSuspensionEntriesAllowListIsExact(t *testing.T) {
 	}
 }
 
-// genai 的型別各處可用；建構 client 的 genai.NewClient 只有 internal/platform/llm，測試檔也不例外。
 func TestLLMClientCallsOnlyInPlatformLLM(t *testing.T) {
 	root := moduleRoot(t)
 	scanned := 0

@@ -20,7 +20,6 @@ func hasState(by []rivertype.JobState, want rivertype.JobState) bool {
 	return false
 }
 
-// River 要求 ByState 含 available、pending、running、scheduled；少了任何一個排入就失敗，連同排入的 transaction 一起回滾。
 func TestPurgeUniquenessHasRiverRequiredStates(t *testing.T) {
 	t.Parallel()
 	by := (PurgeAuthorArgs{}).InsertOpts().UniqueOpts.ByState
@@ -33,7 +32,6 @@ func TestPurgeUniquenessHasRiverRequiredStates(t *testing.T) {
 	}
 }
 
-// 用真的 River client 排入：選項驗證在碰資料庫之前，連不上資料庫的錯誤代表驗證已通過。
 func TestRiverAcceptsInsertOpts(t *testing.T) {
 	t.Parallel()
 	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/none?connect_timeout=1")
@@ -56,7 +54,6 @@ func TestRiverAcceptsInsertOpts(t *testing.T) {
 	}
 }
 
-// 保底掃描的唯一性以週期為時間窗，不看已完成的 job，否則完成後約一天內掃描排不進去。
 func TestSweepUniquenessIsPeriodWindow(t *testing.T) {
 	t.Parallel()
 	u := (SweepArgs{}).InsertOpts().UniqueOpts

@@ -88,7 +88,7 @@ const BannerCarousel = dynamic(
 	() => import("@/components/shared/banner/BannerCarousel"),
 	{
 		ssr: false,
-		// truck JSON stays out of the global navbar bundle) — once mounted the
+
 		loading: () => <BannerLoadingSkeleton />,
 	},
 );
@@ -275,22 +275,8 @@ export default function MegaMenuPanel({
 	);
 }
 
-/**
- * Right-slot carousel for the Hawkr 動態 panel — cycles through the
- * week's top-viewed posts. Uses `.mega-panel__feature` chrome so the
- * card visually matches the legacy static feature card. Dot indicators
- * stay local because the shared banner carousel CSS moved to Tailwind.
- *
- * Autoplay: a relaxed 6s tick, held while the pointer or focus is on the
- * carousel itself (not merely inside the panel — the panel is hover-opened,
- * so panel-level hover pausing really would mean "never autoplay"), while the
- * tab is hidden, and off entirely under `prefers-reduced-motion`. WCAG 2.2.2
- * needs a way to stop content that updates itself for longer than 5s; the
- * previous version offered none.
- */
 const WEEKLY_AUTOPLAY_MS = 6000;
-/** Horizontal travel (px) past which a pointer/touch swipe commits to the
- *  next / previous post instead of snapping back. */
+
 const WEEKLY_SWIPE_THRESHOLD = 48;
 
 function WeeklyTopPostCarousel({
@@ -374,10 +360,8 @@ function WeeklyTopPostCarousel({
 			<span className="sr-only" aria-live={autoplay.running ? "off" : "polite"}>
 				第 {active + 1} 張，共 {posts.length} 張
 			</span>
-			{/* All posts live in one flex track that slides left/right, so a swipe
-			 *  reads as a real card switch and every post image is already in the
-			 *  DOM (no "loads after you drag" gap).
-			 *  biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the dot tablist and each 看貼文 link remain the accessible, keyboard-operable controls. */}
+
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the dot tablist and each 看貼文 link remain the accessible, keyboard-operable controls. */}
 			<div
 				id={slideRegionId}
 				className="flex w-full gap-[16px] select-none touch-pan-y [&_img]:pointer-events-none"
@@ -506,12 +490,6 @@ function WeeklyTopPostCarousel({
 	);
 }
 
-/**
- * Empty-state for the Hawkr 動態 panel's right slot when /public/posts
- * returns nothing. Mirrors the carousel's aside chrome (same width /
- * cream card) so the panel keeps its two-pane balance, then offers a
- * quiet illustration + a CTA into the feed instead of fabricated posts.
- */
 function WeeklyTopPostEmpty({ onNavigate }: { onNavigate: () => void }) {
 	return (
 		<aside
@@ -567,12 +545,6 @@ function WeeklyTopPostEmpty({ onNavigate }: { onNavigate: () => void }) {
 	);
 }
 
-/**
- * Empty-state shown inside a dynamic megamenu column when the backend
- * returns nothing. Quiet outlined-leaf icon + soft sage label — sits
- * comfortably inside the cream panel without competing with the live
- * columns next to it.
- */
 function MegaMenuColumnEmpty({ source }: { source: string }) {
 	const message =
 		source === "hashtags"

@@ -16,29 +16,13 @@ import { primaryContactValue } from "@/lib/seller-prospects";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 歸因綁定的治理確認框（詳情頁的 `ConvertPanel.tsx` 與統編對帳頁共用）。
- *
- * 對話框骨架與 a11y 行為由共用的 `Dialog` 提供；`ConvertPanel.tsx` 本身沒有對話框。
- *
- * 🔴 歸因是全案不可逆性最高的動作之一：它決定一家店的前身歸屬，沒有反向操作
- * （封存／還原互為逆動作，這個沒有）。所以這裡的保護比一般「確定嗎」重：並列
- * 顯示雙邊資料讓 admin 實際核對，而不是只給一句確認文字＋按鈕。
- *
- * ## 店家側的 props 只取兩個呼叫端各自有的欄位
- *
- * 詳情頁的賣家搜尋（`ConvertPanel.tsx`）有商店代號與聯絡電話、沒有認證公司名稱與認證狀態；統編對帳列
- * （`reconciliation/page.tsx`）反過來。`ConvertStoreSummary` 的這些欄位都是可選的，這支對話框對缺席的欄位
- * 一律顯示明確的「查無」說明，不留空白讓人誤以為兩邊都沒有、也不假裝有。業者側直接收 `Prospect`；
- * 對帳頁的清單不帶聯絡方式，所以那邊先 `GetProspect`，讀到之前 `prospect` 是 null，不能確認。
- */
 export interface ConvertStoreSummary {
 	storeId: string;
 	storeName: string;
-	/** Task 7 的賣家搜尋提供；Task 9 的對帳列沒有這些欄位時可省略。 */
+
 	storeCode?: string;
 	contactPhone?: string;
-	/** Task 9 的對帳列提供（認證申請中的公司名稱）；Task 7 沒有這個欄位時可省略。 */
+
 	certificationCompanyName?: string;
 	certificationStatus?: KYCStatus;
 }
@@ -56,14 +40,14 @@ export function ConvertConfirmDialog({
 }: {
 	prospect: Prospect | null;
 	store: ConvertStoreSummary;
-	/** 業者還在讀（含重讀）時停用確認。 */
+
 	prospectLoading?: boolean;
-	/** 業者讀取失敗；有 `onRetryProspect` 時顯示重試鍵。 */
+
 	prospectLoadFailed?: boolean;
 	onRetryProspect?: () => void;
 	submitting: boolean;
 	notice: GovernanceNotice | null;
-	/** 送出（呼叫端已經知道要打哪個 prospect／storeId，這裡不需要參數）。 */
+
 	onConfirm: () => void;
 	onClose: () => void;
 }) {

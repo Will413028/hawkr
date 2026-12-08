@@ -4,42 +4,14 @@ import { join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * 確認抽屜的提示卡必須**指名店家**（56 號 §6.5）。
- *
- * `confirm-content.ts` 的 `targetStoreLabel` 早就寫下這條規則（「拿不到店名時不得
- * 退回『本店』」），也有兩支測試守著它 —— 但那兩支只掃**商品編輯頁**一支檔案，而
- * 其餘六處 `confirmMutation` 各自組樣板字串、根本沒呼叫它：三處寫死「本店」、三處
- * `|| "本店"`。規則存在、機制存在、守它的測試也存在，違反的地方卻一個都沒被抓到。
- *
- * 所以這一支把述詞錨在**每一則 `intent:`** 上，而不是某幾支檔案：
- * ① 任何 intent 字面值不得出現「本店」——「替別人操作」的畫面上，它既沒指出是哪
- *    一家，讀起來還像是管理員自己的店，而這是按錯店的最後一道關卡
- * ② 每一則 intent 都必須用 `targetStoreLabel` 產生的稱呼指名店家（直接呼叫，或
- *    元件頂部由它算出來的 `targetStore`）
- *
- * ⚠️ 述詞刻意錨在 `intent:` 之後的樣板字串，而不是「檔案裡出現『本店』」：
- * `PostComposeClient.tsx` 的**預覽卡署名**退不到店名時寫「本店」是刻意的（那裡畫
- * 一串 19 位數字沒有意義，`tests/delegated-authorization-honesty.test.ts` 守著它），
- * 而優惠券規則、載入失敗文案等處的「本店」也都合法。兩條規則作用域不同。
- */
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** 抽屜請求的組裝點。有它就代表這支檔案在寫確認文案。 */
 const CONFIRM_CALL = /confirmMutation\(/;
 
-/**
- * 行首的 `intent:` ＋ 緊接著的字串字面值。
- *
- * 排除 `intent: string;`（`SellerMutationRequest` 的型別宣告）與函式參數
- * （`(intent: "draft" | "publish") =>`，那個不在行首）。
- */
 const INTENT_LITERAL = /^[ \t]*intent:\s*(["'`])/gm;
-/** 同樣是行首的 `intent:`，但不管後面是什麼 —— 用來確認沒有漏讀的形態。 */
+
 const INTENT_DECLARED = /^[ \t]*intent:(?!\s*string\b)/gm;
 
-/** 指名店家的唯一合法來源：`targetStoreLabel(...)` 或它算出來的 `targetStore`。 */
 const NAMES_TARGET_STORE = /\$\{[^}]*targetStore/;
 
 interface IntentHit {
@@ -67,7 +39,6 @@ function walk(dir: string): string[] {
 	return out;
 }
 
-/** 組確認文案的檔案（測試檔本身不算 —— 它們會把違規字串當斷言值寫進來）。 */
 function confirmFiles(): string[] {
 	return ["app", "components", "features", "lib"]
 		.flatMap(walk)
@@ -77,7 +48,6 @@ function confirmFiles(): string[] {
 		);
 }
 
-/** 一支檔案裡的每一則 intent 字面值（跨行的樣板字串整段取出）。 */
 function intentLiterals(file: string, src: string): IntentHit[] {
 	const hits: IntentHit[] = [];
 	INTENT_LITERAL.lastIndex = 0;
@@ -148,11 +118,6 @@ test("intent 一律寫成行內字面值，掃描器才讀得到", () => {
 	}
 });
 
-/**
- * 掃描器本身要掃得到東西 —— 否則「零違規」是因為根本沒有檔案被讀。
- *
- * ⚠️ 這一條在 #2419 的教訓上：`grep` 命中零筆與 pattern 打錯，在輸出上長得一模一樣。
- */
 test("intent 的掃描集合涵蓋六支組確認文案的檔案（鑑別力自檢）", () => {
 	const files = confirmFiles();
 	const intents = allIntents();

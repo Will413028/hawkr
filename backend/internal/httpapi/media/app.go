@@ -1,8 +1,3 @@
-// Package media 是 MediaAppService 的 handler：登入的買家與賣家以預簽網址直傳公開圖片到暫存區，並讀處理狀態。
-//
-// 上傳者一律是呼叫者的帳號（由伺服器推導，請求不帶）；管理員等非顧客帳號回 permission_denied。
-// 模組的錯誤由 rpc 的 interceptor 轉換：暫存不存在與不是呼叫者的是同一個 not_found，過期是 failed_precondition；
-// 處理被拒絕不是錯誤，以 state 與 reject_reason 回報。
 package media
 
 import (
@@ -20,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Uploads 是暫存上傳的來源（*media.Module）。
 type Uploads interface {
 	BeginUpload(ctx context.Context, uploader media.Uploader, in media.BeginInput) (media.BeginResult, error)
 	CompleteUpload(ctx context.Context, uploader media.Uploader, token string) error
@@ -28,7 +22,6 @@ type Uploads interface {
 	BeginSecureUpload(ctx context.Context, uploader media.Uploader, size int64) (media.SecureBeginResult, error)
 }
 
-// App 實作 MediaAppService。
 type App struct {
 	uploads Uploads
 	log     *slog.Logger
@@ -36,7 +29,6 @@ type App struct {
 
 var _ mediav1alpha1connect.MediaAppServiceHandler = (*App)(nil)
 
-// NewApp 建立 handler；m 為 nil 時每個方法回 unavailable。
 func NewApp(m *media.Module, log *slog.Logger) *App {
 	if m == nil {
 		return newApp(nil, log)

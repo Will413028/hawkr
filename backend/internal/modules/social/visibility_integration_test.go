@@ -67,8 +67,6 @@ func (f *fixture) readable(t *testing.T, postID uuidT, storeID int64) readable {
 	return r
 }
 
-// SD1、SD2：一則內容公開可讀，若且唯若店家可曝光、貼文已發布、沒有刪除、沒有未還原的隱藏、作者沒有停用。草稿、下架、刪除、隱藏、店家不可
-// 曝光、買家刪除中與已關閉，各自讓貼文、留言、討論區不可見；還原後可見。
 func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -154,7 +152,6 @@ func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 	}
 }
 
-// SD1：草稿貼文公開讀不到，而且它的留言也讀不到（SD2）；店主讀得到草稿與草稿底下的留言（C8，這一步沒有留言入口，讀取走店主的查詢）。
 func TestSD1DraftIsNotPublic(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -182,7 +179,6 @@ func TestSD1DraftIsNotPublic(t *testing.T) {
 	}
 }
 
-// 作者讀得到自己被隱藏的內容與理由，別人讀不到（A7-D9）；作者不能編輯被隱藏的內容（SD7）；還原之後可以編輯。SD13：還原後公開列表含該留言。
 func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -246,7 +242,6 @@ func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
 	}
 }
 
-// 隱藏只收買家寫的內容：店家身分的留言與貼文走內容下架措施；理由的類別要是社群內容可用的類別。
 func TestHideRejectsStoreContentAndBadCategories(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -272,7 +267,6 @@ func TestHideRejectsStoreContentAndBadCategories(t *testing.T) {
 	}
 }
 
-// 頂層留言刪除或被隱藏而底下有可見的回覆時留佔位項目（只有 ID、時間、狀態），回覆照常顯示並計入；沒有可見回覆時整則不出現。
 func TestPlaceholderForTopLevelCommentWithVisibleReplies(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -328,7 +322,6 @@ func TestPlaceholderForTopLevelCommentWithVisibleReplies(t *testing.T) {
 	}
 }
 
-// 空的討論區頁也要帶這家店的討論區此刻可不可以讀寫（viewer_can_comment 的來源）：可曝光是 true，不可曝光是 false。
 func TestForumPageReadableOnAnEmptyPage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -347,8 +340,6 @@ func TestForumPageReadableOnAnEmptyPage(t *testing.T) {
 	}
 }
 
-// Restore 帶來源參照（留言、討論區留言）：沒有未還原的隱藏與隱藏是別案造成的是兩種不同的 FailedPrecondition，後者不動隱藏。
-// 殺死的變異：Restore 忽略 SourceRef；兩種情況回同一句。
 func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

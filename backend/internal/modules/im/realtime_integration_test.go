@@ -19,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// NOTIFY 只在 commit 後送達；payload 欄位正確。
 func TestNotifyIsDeliveredOnlyAfterCommit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -52,7 +51,6 @@ func TestNotifyIsDeliveredOnlyAfterCommit(t *testing.T) {
 	}
 }
 
-// 兩個進程（各自的 hub 與專用連線）共用一個資料庫：A 送出、B 的訂閱者收到。
 func TestSubscriberOnAnotherModuleReceivesTheMessage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -68,7 +66,6 @@ func TestSubscriberOnAnotherModuleReceivesTheMessage(t *testing.T) {
 	}
 }
 
-// 監聽連線被殺：期間在 delivered 內的對話送出 3 則，重連後以 epoch 補齊，順序正確、不重複。
 func TestListenerReconnectBackfillsDeliveredConversations(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -111,7 +108,6 @@ func TestListenerReconnectBackfillsDeliveredConversations(t *testing.T) {
 	}
 }
 
-// 重連的 Resync 範圍：中斷期間有新訊息、且不在 delivered 的對話收到 Resync{conversation}；十個訂閱者同時重連沒有 Resync{all}。
 func TestListenerReconnectResyncsOnlyActiveUnknownConversations(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -150,7 +146,6 @@ func TestListenerReconnectResyncsOnlyActiveUnknownConversations(t *testing.T) {
 	}
 }
 
-// 登記先於補洞：補洞讀取前後各插入一則，兩則都恰好收到一次。
 func TestRegisterPrecedesBackfill(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -178,7 +173,6 @@ func (f *fixture) hideInput(id uuid.UUID) im.HideInput {
 	return im.HideInput{MessageID: id, AdminID: 1, Category: string(policy.CommunityAssessable()[0])}
 }
 
-// Hide、Restore 在外層 transaction：回滾不發；commit 後雙方收到 Message{Updated}（墓碑 → 還原），seq 相同。
 func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -263,7 +257,6 @@ func TestPartyIdentityIsolation(t *testing.T) {
 	}
 }
 
-// 慢消費者：訂閱者不 Next，1000 則橫跨 600 個對話的送出全部完成（mark 不阻塞）；恢復後收到 Resync{all}。
 func TestStalledSubscriberDoesNotBlockSendAndResyncsOnResume(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -296,7 +289,6 @@ func TestStalledSubscriberDoesNotBlockSendAndResyncsOnResume(t *testing.T) {
 	}
 }
 
-// Revalidate：關店 → LostEligibility；停權 → 不結束且仍收訊息。
 func TestRevalidateEndsOnClosedStoreButNotOnSuspension(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -334,7 +326,6 @@ func asEnded(err error, target **im.Ended) bool {
 	return errors.As(err, target)
 }
 
-// Run 的 ctx 結束 → 全部 Shutdown、presence 列已刪。
 func TestRunShutdownEndsEverySubscriptionAndDeletesRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -357,7 +348,6 @@ func TestRunShutdownEndsEverySubscriptionAndDeletesRows(t *testing.T) {
 	}
 }
 
-// 未讀。
 func TestUnreadEvents(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -420,7 +410,6 @@ func TestUnreadEvents(t *testing.T) {
 	}
 }
 
-// PeerRead：前進才通知；沒前進（重送）不發 NOTIFY；MarkAllRead 不產生 PeerRead。
 func TestPeerReadOnlyWhenTheCursorAdvances(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -467,7 +456,6 @@ func TestPeerReadOnlyWhenTheCursorAdvances(t *testing.T) {
 	}
 }
 
-// presence。
 func TestPresence(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -567,7 +555,6 @@ func TestPresence(t *testing.T) {
 	}
 }
 
-// 店家呼叫：對方是買家；店家封鎖買家（BuyersBlockedByStore）、買家封鎖店家、封鎖查詢失敗；一次多個對話、順序對應輸入、含別人的對話整個 NotFound。
 func TestPresenceStoreCallerAndBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -627,7 +614,6 @@ func TestPresenceStoreCallerAndBatch(t *testing.T) {
 	}
 }
 
-// Subscribe 的授權與全域並行上限。
 func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -710,7 +696,6 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 	}
 }
 
-// listener 不佔連線池。
 func TestListenerDoesNotHoldAPoolConnection(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -721,7 +706,6 @@ func TestListenerDoesNotHoldAPoolConnection(t *testing.T) {
 	}
 }
 
-// 連貫性：同一對話 50 則並行送出，串流收到的 seq 嚴格遞增且連續。
 func TestConcurrentSendsAreDeliveredInSeqOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -753,7 +737,6 @@ func TestConcurrentSendsAreDeliveredInSeqOrder(t *testing.T) {
 	}
 }
 
-// 中斷期間只有隱藏與已讀（沒有新訊息、沒有游標變化）：重連後 delivered 內的對話仍收到 Resync{conversation}。
 func TestListenerReconnectResyncsDeliveredConversationsWithHiddenAndReadChanges(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -791,7 +774,6 @@ func TestListenerReconnectResyncsDeliveredConversationsWithHiddenAndReadChanges(
 	}
 }
 
-// 在第一次 LISTEN 成功之前就開的串流：之後 commit 的訊息在第一條連線連上時補上。
 func TestStreamOpenedBeforeTheFirstListenReceivesLaterCommits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -820,7 +802,6 @@ func TestStreamOpenedBeforeTheFirstListenReceivesLaterCommits(t *testing.T) {
 	collectUntil(t, sub, messageSeq(conv, 2))
 }
 
-// 延長批次把已被清掉的存活標記補回，串流仍被計數。
 func TestPresenceExtendReinsertsSweptRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -849,7 +830,6 @@ func TestPresenceExtendReinsertsSweptRows(t *testing.T) {
 	}
 }
 
-// 兩個並行的 MarkRead 推進同一個游標：後到的在列鎖上等，拿到前者提交後的值，所以只有一個 NOTIFY r。
 func TestConcurrentMarkReadNotifiesOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -896,7 +876,6 @@ func TestConcurrentMarkReadNotifiesOnce(t *testing.T) {
 	}
 }
 
-// 訊息的 created_at 就是配發 seq 時寫進對話的 last_message_at（同一個資料庫時鐘值）。
 func TestMessageTimeIsTheConversationLastMessageTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

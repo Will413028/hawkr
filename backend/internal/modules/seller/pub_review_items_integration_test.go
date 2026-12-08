@@ -47,8 +47,6 @@ func rowKey(r reviewRow) string {
 		ptrStr(r.StoreID), ptrStr(r.StoreName), ts(r.Start), ts(r.Due))
 }
 
-// 集合 ⇔ Go 判定式，每一列 ⇔ 對應函式的那一列：世界建完的那一刻與一週後（詢問逾期、告知、複審都進入）各比一次。
-// mutation：UNION ALL 少一支函式、多一支重複的函式、或把某一支的欄位位置接錯，各自讓一個斷言失敗。
 func TestPubReviewItemsIsTheUnionOfTheReviewFunctions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

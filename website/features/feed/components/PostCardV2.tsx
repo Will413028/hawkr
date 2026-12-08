@@ -29,18 +29,14 @@ function firstHashtag(content: string | null | undefined): string | null {
 
 interface PostCardProps {
 	post: PostListItem;
-	/**
-	 * Page-level lists reserve eager loading for a small visible row;
-	 * lower and appended cards keep native lazy loading.
-	 */
+
 	imageLoading?: "eager" | "lazy";
-	/** Reserve preload/high priority for the single card expected to be LCP. */
+
 	imagePriority?: boolean;
-	/** `mediaRect` is the on-screen box of the card's thumbnail at click time,
-	 *  used to seed the open zoom animation (FeedHeroZoom). */
+
 	onOpen?: (post: PostListItem, mediaRect?: DOMRect) => void;
 	onLike?: (post: PostListItem, next: boolean) => void;
-	/** 唯讀呈現：按讚數只顯示、不渲染按讚控制（賣家的店面預覽）。 */
+
 	readOnly?: boolean;
 }
 

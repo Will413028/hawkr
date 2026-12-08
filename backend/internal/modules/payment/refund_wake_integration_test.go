@@ -10,8 +10,6 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 )
 
-// 退款涵蓋整筆付款、轉帳在等它終局：退款進終局（SUCCEEDED、FAILED，含各條寫入路徑與人工結案）的同一個 transaction 排入喚醒轉帳的 job，
-// 賣家不必等 snooze 或週期掃描；等待時 Transfer 回 errRefundsInFlight（final 也不吞），log 指出轉帳與擋住它的退款；人工結案不發 RefundChanged（spec §5）。
 func TestARefundReachingATerminalStateWakesTheTransferWaitingOnIt(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -112,8 +110,6 @@ func TestARefundReachingATerminalStateWakesTheTransferWaitingOnIt(t *testing.T) 
 	}
 }
 
-// 轉帳已承諾金額（SUCCEEDED）時，退款進終局不為它排喚醒 job：沒有東西在等。
-// mutation：wakeTransfer 拿掉「轉帳還是 PENDING 且 called_at 為空」的判斷 → 為已成立的轉帳排了 job，失敗。
 func TestARefundReachingATerminalStateDoesNotWakeATransferThatAlreadyCommittedItsAmount(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

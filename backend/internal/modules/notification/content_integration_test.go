@@ -116,7 +116,6 @@ var (
 	buyerSide = func(id int64) social.Actor { return social.Actor{Kind: social.ActorBuyer, ID: id} }
 )
 
-// 每個內容型別：一個來源事件 → 收件匣一列（im 只有推播投遞、沒有收件匣列）；追蹤的店發文由 fan-out 送到追蹤者。
 func TestEachContentEventReachesItsRecipient(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -194,7 +193,6 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 	}
 }
 
-// 封鎖雙方都不送（真實內容型別）：買家封鎖店、店封鎖買家、買家封鎖買家，各方向。
 func TestContentTypesSkipBlockedPairsInBothDirections(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -235,7 +233,6 @@ func TestContentTypesSkipBlockedPairsInBothDirections(t *testing.T) {
 	}
 }
 
-// 追蹤的店發文只送給發文當下已追蹤、沒有封鎖店的買家。
 func TestFollowedStorePostFansOutToFollowersOnly(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -268,7 +265,6 @@ func TestFollowedStorePostFansOutToFollowersOnly(t *testing.T) {
 	}
 }
 
-// 深連結讀取時用 store_code（不是 store_id）組成，en 收件人加 /en 前綴；解析不到 store_code 的店連結是空的，通知本身仍在。
 func TestContentDeepLinkUsesTheStoreCodeAndLocalePrefix(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -303,7 +299,6 @@ func TestContentDeepLinkIsEmptyWhenTheStoreCodeDoesNotResolve(t *testing.T) {
 	}
 }
 
-// 同一則貼文的第二次發布事件（事件 ID 不同）不再通知追蹤者：母意圖的冪等鍵是貼文。
 func TestRepublishingAPostDoesNotNotifyFollowersAgain(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -325,7 +320,6 @@ func TestRepublishingAPostDoesNotNotifyFollowersAgain(t *testing.T) {
 	}
 }
 
-// 評價通知也套封鎖略過：店家封鎖評價的買家就收不到；沒有封鎖時收得到。
 func TestReviewCreatedSkipsABuyerTheStoreBlocked(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -345,7 +339,6 @@ func TestReviewCreatedSkipsABuyerTheStoreBlocked(t *testing.T) {
 	}
 }
 
-// 補貨通知存商品名稱快照與圖片 key，深連結是商品頁；收件人是有意願的買家本人。
 func TestProductRestockedStoresTheNameSnapshotAndLinksToTheProduct(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -361,7 +354,6 @@ func TestProductRestockedStoresTheNameSnapshotAndLinksToTheProduct(t *testing.T)
 	}
 }
 
-// 一列的參數裡店家號碼壞掉（<= 0）不讓整頁收件匣失敗：那列沒有連結，其他列照常。
 func TestAnInboxRowWithAnInvalidStoreIDDoesNotFailThePage(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
@@ -389,7 +381,6 @@ func TestAnInboxRowWithAnInvalidStoreIDDoesNotFailThePage(t *testing.T) {
 	}
 }
 
-// 正式的 NewStoreCodes 接真的 seller：曾經公開過的店回 store_code，從沒公開過的店不在結果裡。
 func TestNewStoreCodesReadsStoreCodesFromTheRealSeller(t *testing.T) {
 	f := setupContent(t, nil)
 	ctx := context.Background()

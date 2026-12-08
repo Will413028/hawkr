@@ -56,11 +56,6 @@ func (f *fakeInbox) FetchDue(context.Context, time.Time, int32) ([]domain.InboxE
 	return nil, nil
 }
 
-// FetchDueByType 鏡射 FetchDueInboxEventsByType 的述詞：狀態三值 ＋ 型別相等 ＋ 已到期。
-//
-// 它不是佔位：INV.dl 的候選集合就是這個述詞，而 consumer 寫進 next_attempt_at 的值
-// （now＋handlerLease）決定了一列剛落庫的事件會不會馬上被兜底掃描搶走。回 nil 的 fake
-// 會讓那條不變式沒有任何測試守著。
 func (f *fakeInbox) FetchDueByType(_ context.Context, eventType string, now time.Time, limit int32) ([]domain.InboxEvent, error) {
 	var out []domain.InboxEvent
 	for _, r := range f.rows {
@@ -80,12 +75,6 @@ func (f *fakeInbox) FetchDueByType(_ context.Context, eventType string, now time
 	return out, nil
 }
 
-// FetchDueActionableByType 是 FetchDueByType 的變體，**排除 DEFERRED**（#3073）。
-//
-// 兩者的差別只有那一格狀態，而那正是本方法存在的理由：DEFERRED 的歸宿是反向認領，
-// 兜底掃描碰它會在失敗時翻成 FAILED，反向認領的述詞從此永久不成立。fake 逐字鏡射
-// SQL 的狀態集合，不要用「呼叫 FetchDueByType 再過濾」實作——那會讓兩者的差異
-// 消失在 fake 裡，而測試就驗不到它了。
 func (f *fakeInbox) FetchDueActionableByType(_ context.Context, eventType string, now time.Time, limit int32) ([]domain.InboxEvent, error) {
 	var out []domain.InboxEvent
 	for _, r := range f.rows {
@@ -261,9 +250,6 @@ func newPaidConsumer(inbox *fakeInbox, prep *fakePreparer, of *fakeOrderFacts, d
 	return NewOrderPaidConsumer(inbox, prep, of, &fakePayFacts{facts: PaymentFacts{PayTime: time.Now().UTC()}}, ap, docs, nil)
 }
 
-// TestOrderPaid_Idempotent 是本檔最重要的一支：同一則 order.paid 重送，**只能**建一份
-// document。用「Prepare 被呼叫幾次」與「取快照被呼叫幾次」兩個計數器斷言，而不是看
-// 回傳值——回傳值在去重時和第一次成功時長得一樣。
 func TestOrderPaid_Idempotent(t *testing.T) {
 	inbox := newFakeInbox()
 	prep := &fakePreparer{res: usecase.PrepareResult{DocumentID: 7, OperationID: 8}}
@@ -284,10 +270,6 @@ func TestOrderPaid_Idempotent(t *testing.T) {
 	}
 }
 
-// TestOrderPaid_IdempotentAcrossEventIDs 守業務鍵那一半。
-//
-// 上游若換了一個 event_id 重送（RefundSyncWorker 就是這樣做的），只靠 UNIQUE(event_id)
-// 的去重會整個失效。這一支把 event_id 換掉、order_no 不變。
 func TestOrderPaid_IdempotentAcrossEventIDs(t *testing.T) {
 	inbox := newFakeInbox()
 	prep := &fakePreparer{}
@@ -303,11 +285,6 @@ func TestOrderPaid_IdempotentAcrossEventIDs(t *testing.T) {
 	}
 }
 
-// TestOrderPaid_MalformedBodyGoesToDLQ 守修正後的慣例①：反序列化失敗 → return error
-// （retry → DLQ），**不是** ACK 丟棄。
-//
-// 一則被丟棄的 order.paid ＝ 一張已收款訂單永遠不開發票（法定義務），而且連 inbox 列
-// 都沒有 ⇒ M8 也看不到。回 error 之後訊息原文留在 invoice.order.paid.dlq，可查可重放。
 func TestOrderPaid_MalformedBodyGoesToDLQ(t *testing.T) {
 	inbox := newFakeInbox()
 	c := newPaidConsumer(inbox, &fakePreparer{}, &fakeOrderFacts{}, &fakeDocs{}, &fakeApplier{})
@@ -322,9 +299,6 @@ func TestOrderPaid_MalformedBodyGoesToDLQ(t *testing.T) {
 	}
 }
 
-// TestOrderPaid_FailLoudOnUnparseableFields 守慣例②：業務欄位壞掉必須 return error
-// 走 retry → DLQ，**禁止吞成零值**。occurred_at 吞成零值 ⇒ 法定期限落在 1970 ⇒
-// due-date worker 立刻判定逾期，而且沒有任何訊號。
 func TestOrderPaid_FailLoudOnUnparseableFields(t *testing.T) {
 	cases := map[string][]byte{
 		"occurred_at 無法解析": orderPaidBody(t, "e1", "O1", "yesterday"),
@@ -341,8 +315,6 @@ func TestOrderPaid_FailLoudOnUnparseableFields(t *testing.T) {
 	}
 }
 
-// TestOrderPaid_PeerClientFailureGoesToDLQ 守「peer client 未接線時的行為是看得見的失敗」，
-// 不是「靜默開出一張空發票」。
 func TestOrderPaid_PeerClientFailureGoesToDLQ(t *testing.T) {
 	c := NewOrderPaidConsumer(newFakeInbox(), &fakePreparer{},
 		UnavailableOrderFactsClient{}, UnavailablePaymentFactsClient{},
@@ -353,8 +325,6 @@ func TestOrderPaid_PeerClientFailureGoesToDLQ(t *testing.T) {
 	}
 }
 
-// TestOrderPaid_ReclaimsDeferredRefund 守 §6.3.6 的反向認領：退款先到、付款後到時，
-// 開票成功之後必須把那幾列 DEFERRED 撈回來套用並推進 PROCESSED。
 func TestOrderPaid_ReclaimsDeferredRefund(t *testing.T) {
 	ctx := context.Background()
 	orderNo := "O000000003"
@@ -420,15 +390,6 @@ func producerShapedRefundBody(t *testing.T, overrides map[string]any) []byte {
 	return b
 }
 
-// TestRefund_RealProducerPayloadIsConsumed 是 P0-2 的端到端證明。
-//
-// 🔴 這一支斷言的**不是**「不 panic」，而是三件事同時成立：
-//  1. producer 形狀的 body 解得開（原本每一則都解不開）
-//  2. inbox 真的落了一列（原本 DB 零痕跡）
-//  3. applier 收到的每一個業務值都對，**含原本根本沒宣告的 7 欄**
-//
-// 第 3 點是關鍵：只驗「不再回錯」會讓「解得開但欄位全是零值」照樣通過，
-// 而 cumulative_refund_amount 讀成 0 的後果就是該作廢的發票不作廢。
 func TestRefund_RealProducerPayloadIsConsumed(t *testing.T) {
 	ctx := context.Background()
 	orderNo := "O000000001"
@@ -471,14 +432,6 @@ func TestRefund_RealProducerPayloadIsConsumed(t *testing.T) {
 	}
 }
 
-// TestRefund_UnmarshalFailureGoesToDLQNotSilentDiscard 釘住失敗的**歸宿**。
-//
-// 原行為是 `return nil`（ACK 丟棄）＝ payload 永久消失、無法重放，只留 M30 一個計數。
-// 現在回 error ⇒ pkg/mq 走 retry（MaxRetries=3，與 topology 對拍）⇒ 三次後直投
-// `invoice.order.refund.finalized.dlq`，原文留在 broker 上可查可重放。
-//
-// ⚠️ 「毒訊息無限重投」只在 MaxRetries == 0 才成立（pkg/mq 的 legacy 路徑），
-// 本 subscription 是 3 ⇒ 有上界。
 func TestRefund_UnmarshalFailureGoesToDLQNotSilentDiscard(t *testing.T) {
 	inbox := newFakeInbox()
 	c := NewRefundFinalizedConsumer(inbox, &fakeDocs{}, &fakeApplier{}, nil)
@@ -495,11 +448,6 @@ func TestRefund_UnmarshalFailureGoesToDLQNotSilentDiscard(t *testing.T) {
 	}
 }
 
-// TestRefund_MissingAmountFieldsFailLoud 守慣例②：業務欄位解析失敗禁止吞成零值。
-//
-// 🔴 三個金額欄各測一次而不是只測一個：它們在 producer 端都必然非空，
-// 而讀成 0 的後果各不相同 —— cumulative 讀 0 ⇒「判成沒退過」，
-// order_total 讀 0 ⇒「累計必定超額」，refund_amount 讀 0 ⇒「開一張 0 元折讓單」。
 func TestRefund_MissingAmountFieldsFailLoud(t *testing.T) {
 	for _, field := range []string{"refund_amount", "order_total_actual_amount", "cumulative_refund_amount"} {
 		t.Run(field+"=null", func(t *testing.T) {
@@ -518,10 +466,6 @@ func TestRefund_MissingAmountFieldsFailLoud(t *testing.T) {
 	}
 }
 
-// TestRefund_ReclaimUsesTheSameConversion 守「反向認領」那條路徑也拿得到新欄位。
-//
-// 兩條路徑各自組裝 RefundFinalized 時，新增欄位只會被接上其中一條 —— 而漏掉的
-// 通常是這一條（退款先到、付款後到），因為它最難在測試裡想起來。
 func TestRefund_ReclaimUsesTheSameConversion(t *testing.T) {
 	ctx := context.Background()
 	orderNo := "O000000001"
@@ -562,8 +506,6 @@ func TestRefund_FailLoudOnMissingRefundRef(t *testing.T) {
 	}
 }
 
-// TestRefund_IdempotentAcrossEventIDs 是上一條的正面版本：refund_ref 相同、event_id 每次
-// 都換（RefundSyncWorker 的真實行為），只能套用一次。
 func TestRefund_IdempotentAcrossEventIDs(t *testing.T) {
 	inbox := newFakeInbox()
 	docs := &fakeDocs{bySourceRef: map[string]domain.Document{"O5": {ID: 1}}}
@@ -584,12 +526,6 @@ func TestRefund_IdempotentAcrossEventIDs(t *testing.T) {
 	}
 }
 
-// TestRefund_ApplierFailureIsNotAcked 守「inbox 寫進去了但退款沒被套用」不得 ACK 成完成。
-//
-// 同時釘住失敗的**歸宿**：它不進 DLQ（pkg/mq 的重投會被 Insert 的去重擋掉並 return nil，
-// retry counter 永遠停在 1），事實只留在 invoice_inbox_events 的 status=FAILED ＋ last_error。
-// 少了 MarkFailed 那一次，這筆退款會停在 RECEIVED、既沒有錯誤訊號也沒有處置留證，
-// 而 ADM 異常工作台答不出「這筆退款為什麼沒開折讓」。
 func TestRefund_ApplierFailureIsNotAcked(t *testing.T) {
 	inbox := newFakeInbox()
 	docs := &fakeDocs{bySourceRef: map[string]domain.Document{"O6": {ID: 2}}}
@@ -606,19 +542,6 @@ func TestRefund_ApplierFailureIsNotAcked(t *testing.T) {
 	}
 }
 
-// TestOrderPaid_InsertReservesLeaseWhileHandlerRuns 守 handlerLease。
-//
-// 🔴 invoice_inbox_events.next_attempt_at **兼租約欄**。Insert 若寫 `now`，這一列在
-// handler 還在跑（兩支 peer gRPC）的時候就已經到期 ⇒ INV.dl 的下一輪可以合法搶走一列
-// **正在被處理**的事件，兩邊同時跑 §7.1.2 步驟 5–9。
-//
-// 在兜底掃描接上之前這件事無害（沒有人在掃），所以它是「新增執行者時要回頭看既有寫入端
-// 假設」的實例——而那個假設沒有任何測試守著，直到這一支。
-//
-// 數值面的下界（租約 > 兩支 peer client 的 deadline 總和）在
-// internal/worker/deadline_worker_test.go 的 TestDeadlineScanCannotPreemptARunningHandler：
-// 本 package 不能 import internal/client（client/order 與 client/payment 都 import 本
-// package，反向即 cycle）。
 func TestOrderPaid_InsertReservesLeaseWhileHandlerRuns(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
@@ -642,13 +565,6 @@ func TestOrderPaid_InsertReservesLeaseWhileHandlerRuns(t *testing.T) {
 	}
 }
 
-// TestRefund_SkipMarksInboxSkippedNotProcessed 守 §6.3.5.4 步驟 3 的最後一句：
-// 「判定為不需要任何發票調整 ⇒ MarkInboxEventSkipped(id, disposition, reason, now)，
-// **disposition 不得為空**」。
-//
-// 🔴 標成 PROCESSED 的後果不是「狀態不精確」：PROCESSED 說「業務動作做完了」，
-// 而這裡什麼都沒做。事後查「為什麼這筆退款沒有折讓單」時，那一列與真的開過折讓的
-// 列長得一模一樣——而 invoice_inbox_events 存在的理由正是回答這個問題。
 func TestRefund_SkipMarksInboxSkippedNotProcessed(t *testing.T) {
 	ctx := context.Background()
 	orderNo := "O000000001"
@@ -671,10 +587,6 @@ func TestRefund_SkipMarksInboxSkippedNotProcessed(t *testing.T) {
 	}
 }
 
-// TestRefund_SuccessStillMarksProcessed 是上一支的反面。
-//
-// 少了它，一個「一律標 SKIPPED」的實作會讓上一支全綠 —— 而那會讓每一筆真的建了
-// 折讓的退款都被記成「刻意不處理」。
 func TestRefund_SuccessStillMarksProcessed(t *testing.T) {
 	ctx := context.Background()
 	orderNo := "O000000001"

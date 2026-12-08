@@ -13,8 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// pub_inactive_buyers 是「買家此刻不是營運中」唯一的定義：ACTIVE 不在其中，進入刪除中與關閉之後都在。BuyerDeletionRequested
-// 只在 ACTIVE 轉成 PENDING_DELETION 的那一次發布，重送與之後的關閉不再發布。
 func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -52,8 +50,6 @@ func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	}
 }
 
-// LockActive 是其他模組的買家寫入與刪帳序列化的鎖：營運中通過、刪除中與已關閉被拒、不在 transaction 內是呼叫端的錯誤，
-// 而且持有共享鎖的 transaction 提交之前，BeginDeletion 的排他鎖拿不到。
 func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -102,8 +98,6 @@ func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	}
 }
 
-// 守門（LockActive，FOR KEY SHARE）與同一個買家的業務寫入（FOR NO KEY UPDATE）不互相等待：守門的 transaction 還沒結束，
-// 業務寫入就能完成。業務寫入若改回 FOR UPDATE，會等到 context 的期限而失敗。
 func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -122,8 +116,6 @@ func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer(t *testing.T) {
 	must(t, err)
 }
 
-// pub_closed_buyers 只含已關閉（CLOSED）的買家：營運中、刪除中、不存在都不在其中。LockNotClosed 在沒有 transaction 時拒絕，
-// 營運中與刪除中放行，已關閉與不存在回 NotFound。
 func TestClosedBuyersAndLockNotClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -158,8 +150,6 @@ func TestClosedBuyersAndLockNotClosed(t *testing.T) {
 	}
 }
 
-// LockNotClosed 持有期間，BeginDeletion 與 CloseForDeletion 的 FOR UPDATE 要等它所在的 transaction 提交；提交後轉移完成，
-// 下一次 LockNotClosed 對已關閉的買家回 NotFound。
 func TestLockNotClosedBlocksBeginDeletionUntilCommit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -198,7 +188,6 @@ func TestLockNotClosedBlocksBeginDeletionUntilCommit(t *testing.T) {
 	}
 }
 
-// 消費端的 EXISTS 要能把 pub_closed_buyers() 內聯（單一 SELECT，計畫測試鎖住）：計畫裡沒有 Function Scan。
 func TestPubClosedBuyersIsInlined(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -221,8 +210,6 @@ func TestPubClosedBuyersIsInlined(t *testing.T) {
 	}
 }
 
-// ShareLockByAccount 回報帳號唯一的買家是否已關閉：營運中與刪除中不算關閉，已關閉回 deleted=true，帳號沒有買家回 NotFound，
-// 沒有 transaction 時拒絕；持有共享鎖的 transaction 提交之前，BeginDeletion 的排他鎖拿不到。
 func TestShareLockByAccountReportsClosedAndBlocksTransitions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

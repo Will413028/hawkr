@@ -6,19 +6,10 @@ import { environmentService } from "./environment";
 
 interface RequestOptions extends RequestInit {
 	headers?: HeadersInit;
-	/**
-	 * 這一支請求的逾時（毫秒）。**預設仍是 10 秒**——只有明確傳值的呼叫點才會拿到
-	 * 別的值，既有呼叫點的行為完全不變。
-	 *
-	 * 為什麼要有它（58A 陷阱 T10）：發票的端點 44（ADM 重新測試連線）與端點 66
-	 * （恢復連線）在請求路徑上**同步等 AMEGO**，gateway 那一側的 deadline 以分鐘計。
-	 * 寫死 10 秒的話它們每次都會在 10 秒被前端 abort，**而後端仍在跑、結果照樣落庫** ⇒
-	 * 症狀是「按了說逾時，重新整理卻看到結果已經變了」，比單純失敗更難查。
-	 */
+
 	timeoutMs?: number;
 }
 
-/** 沒有指定 `timeoutMs` 時的逾時。除了同步等第三方的那幾支，一律用這個值。 */
 const DEFAULT_TIMEOUT_MS = 10000;
 
 export async function request<T>(

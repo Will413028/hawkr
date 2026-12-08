@@ -18,7 +18,6 @@ import { kycCancellable, kycStatusTone } from "@/lib/seller/kyc";
 
 type Stamp = { kind: "decide" | "submit"; at: Timestamp };
 
-/** 已通過看核准時間、審核中看送出時間；其他狀態沒有時間。 */
 function timeOf(
 	application: KYCApplication | null,
 	status: KYCStatus | undefined,
@@ -32,10 +31,6 @@ function timeOf(
 	return undefined;
 }
 
-/**
- * 「平台審核」區（D15）：讀 `KYCApplication.status`，徽章文字取自共用文案目錄。審核中可以取消申請；
- * 已通過顯示核准時間。被退回與草稿在表單頁顯示，不會走到這裡。
- */
 export function PlatformReviewSection({
 	application,
 	status,
@@ -44,9 +39,9 @@ export function PlatformReviewSection({
 	onCancel,
 }: {
 	application: KYCApplication | null;
-	/** 畫面上顯示的狀態：店家已認證時一律是已通過。 */
+
 	status: KYCStatus | undefined;
-	/** 剛送出（這個畫面送出的）：多一句通知說明。 */
+
 	submitted: boolean;
 	cancelling: boolean;
 	onCancel: () => void;

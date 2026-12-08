@@ -19,12 +19,7 @@ import { resolveCdnUrl } from "@/lib/media/cdn";
 import { buildSellerShareCardData } from "@/lib/seller/share-card";
 import { isExternalWebsiteUrl } from "@/lib/seller/website-url";
 
-/**
- * 店面頂部讀的店家：`PublicStoreView`（`lib/seller/public-store.ts`）。`coverImage` / `logo_url` 是已組好的
- * 顯示欄位；統計欄位讀不到時不設。
- */
 interface SellerProfileLike {
-	/** `StoreStats`；讀不到的欄位不設，顯示「—」。 */
 	followerCount?: number;
 	reviewCount?: number;
 	ratingAverage?: number;
@@ -42,15 +37,14 @@ interface SellerProfileLike {
 
 interface SellerProfileV2Props {
 	seller: SellerProfileLike | null;
-	/** 網址上的店家段（公開店面是 store_code）；追蹤與統計用 `seller.storeId`。 */
+
 	sellerId: string;
-	/** 賣家預覽：聊天與訂閱按鈕只呈現、不送出。 */
+
 	previewMode?: boolean;
-	/** 賣家預覽的分頁留在預覽路由，不跳到公開店面。 */
+
 	tabBasePath?: string;
 }
 
-/** 統計讀不到時顯示的字。 */
 const UNSET_STAT = "—";
 
 const StarIcon = ({ size = 14 }: { size?: number }) => (
@@ -78,12 +72,11 @@ export function SellerProfileMeta({
 	subscribers,
 	websiteUrl,
 }: {
-	/** null：評分讀不到，顯示「—」；空字串或 0：沒有評分，整段不顯示。 */
 	rating: string | null;
-	/** null：評價數讀不到，顯示「—」。 */
+
 	totalReviews: number | null;
 	location: string;
-	/** null：粉絲數讀不到，顯示「—」。 */
+
 	subscribers: number | null;
 	websiteUrl: string;
 }) {
@@ -137,10 +130,6 @@ interface ProfileStats {
 	subscribers: number | null;
 }
 
-/**
- * 店面頁頂部的三項統計。取 `StoreStats`（公開店面是 `GetStore`，賣家預覽是 `GetMyStore`）：欄位沒有設定是
- * 讀不到（評分另有「沒有評價」的情形，由評價數 0 區分），一律顯示「—」，不當成 0。
- */
 function profileStats(s: SellerProfileLike): ProfileStats {
 	const reviewCount = s.reviewCount;
 	const rating =

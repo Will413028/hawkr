@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 建立付款的訂單編號：至少一張、去頭尾空白、長度 1 到 64、不得重複。
-// mutation：normalizeOrderNos 不檢查重複 → 重複案例失敗；不 trim → 空白案例的輸出失敗。
 func TestNormalizeOrderNosTrimsAndRefusesEmptyDuplicatedAndOverlongNumbers(t *testing.T) {
 	t.Parallel()
 	got, err := normalizeOrderNos([]string{" A ", "B"})
@@ -35,8 +33,6 @@ func TestNormalizeOrderNosTrimsAndRefusesEmptyDuplicatedAndOverlongNumbers(t *te
 	}
 }
 
-// 查回的 created 下限是第一次呼叫的記錄時刻減時鐘誤差（UTC）；沒有記錄時用列的建立時刻。
-// mutation：下限不減時鐘誤差 → 這個測試失敗。
 func TestTheCreatedLowerBoundIsTheFirstCallMinusTheClockSkew(t *testing.T) {
 	t.Parallel()
 	called := time.Date(2026, 11, 23, 4, 0, 0, 0, time.FixedZone("TST", 8*3600))
@@ -52,7 +48,6 @@ func TestTheCreatedLowerBoundIsTheFirstCallMinusTheClockSkew(t *testing.T) {
 	}
 }
 
-// transfer_group 是付款群組的 ID：同一筆付款的所有轉帳共用，不同付款不同。
 func TestTransferGroupIsThePaymentID(t *testing.T) {
 	t.Parallel()
 	id := uuid.NewV7()
@@ -61,8 +56,6 @@ func TestTransferGroupIsThePaymentID(t *testing.T) {
 	}
 }
 
-// 人工結案：原因必須是已知值而且與結果相容；備註去頭尾空白後 1 到上限個字元。
-// mutation：validateResolution 不檢查相容性 → 對應案例失敗；不檢查長度 → 過長案例失敗；不 trim → 回傳的備註帶空白，失敗。
 func TestValidateResolutionChecksTheReasonAgainstTheOutcomeAndBoundsTheNote(t *testing.T) {
 	t.Parallel()
 	ok := func(outcome model.AnomalyOutcome, reason model.AnomalyResolutionReason, note string) string {
@@ -101,8 +94,6 @@ func TestValidateResolutionChecksTheReasonAgainstTheOutcomeAndBoundsTheNote(t *t
 	}
 }
 
-// 401／403 仍是「不明」，但每次都記一筆錯誤等級的告警 log：帶操作、provider、HTTP 狀態與 provider 的錯誤代碼，不帶回應內容或金鑰（D-F）。
-// mutation：classify 不記 log → 這個測試失敗；classify 把 AuthRejectedError 歸成 callRefused 或 callRetryable → 分類斷言失敗。
 func TestAnAuthRejectionIsAlertedAtErrorLevelAndStaysUnknown(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer

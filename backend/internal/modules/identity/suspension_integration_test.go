@@ -146,7 +146,6 @@ func TestSuspendInputIsValidated(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 }
 
-// 紀錄寫入失敗時 suspended_at 不變：兩者在同一個 transaction。
 func TestFailedRecordWriteLeavesTheAccountNotSuspended(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -164,7 +163,6 @@ func TestFailedRecordWriteLeavesTheAccountNotSuspended(t *testing.T) {
 	}
 }
 
-// 紀錄之後的步驟（寫 accounts.suspended_at）失敗時，紀錄也不留下：紀錄與狀態在同一個 transaction。
 func TestFailureAfterTheRecordRollsTheRecordBack(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

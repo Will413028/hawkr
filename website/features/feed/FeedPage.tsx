@@ -23,17 +23,6 @@ function buildStories(posts: PostListItem[]): StoryItem[] {
 	return stories;
 }
 
-/**
- * `/feed` (ISR). The server renders the canonical, unscoped page-1 feed — the
- * SEO body — from the anonymous cached reader (`getCachedPublicPosts`, tagged
- * `posts:list` so social's invalidation reaches it), reading no request-time
- * input so the route stays statically renderable. A signed-in viewer's list
- * depends on the viewer (blocked stores, `viewer_*`), so `useFeedPosts` drops
- * this seed and reads page one itself with the viewer's cookie. All URL params (`?seller` / `?hashtag`
- * / `?topic` / `?post`) are read on the client by `FeedParamController`, which
- * re-scopes the feed, shows the topic banner, and opens deep-linked posts — no
- * per-request dynamic server render.
- */
 export default async function FeedPage() {
 	let initialPosts: PostListItem[];
 	let initialNextPageToken = "";

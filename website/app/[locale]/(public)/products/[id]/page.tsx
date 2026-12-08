@@ -61,18 +61,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 interface ProductData {
 	name: string;
-	/** §231: `imageKey` is the objectKey SSOT; buildImageUrl turns it into the
-	 *  requested preset URL without a peel-and-rebuild round trip. */
+
 	imageKey?: string;
 	seller?: { name?: string };
-	/** Seller's 詳細說明 (`{ version, blocks }`); summarised for SEO surfaces. */
+
 	description?: unknown;
 	origin?: string;
 	categoryLv1Name?: string;
 	categoryLv2Name?: string;
 	categoryLv3Name?: string;
 	categoryName?: string;
-	/** Product-level stock total, when the wire reports one. */
+
 	stock?: number | string;
 	salePriceMin?: number | string;
 	salePriceMax?: number | string;

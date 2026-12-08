@@ -11,11 +11,6 @@ import {
 	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
 
-/**
- * 政策分類（common.PolicyCategory）在 admin 的子集與顯示文字。子集由伺服器驗證（backend/internal/platform/policy），
- * 這裡的常數只是下拉的選項：少一個值或多一個值，都要讓這個測試失敗，不是等到伺服器回 invalid_argument。
- */
-
 const ALL_VALUES = Object.values(PolicyCategory).filter(
 	(v): v is PolicyCategory =>
 		typeof v === "number" && v !== PolicyCategory.UNSPECIFIED,

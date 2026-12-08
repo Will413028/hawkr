@@ -4,7 +4,6 @@ import {
 } from "@hawkr/icons/material-symbol";
 import { type BadgeVariant, StatusBadge } from "@/components/UI";
 
-/** 商家詳情各卡共用的外框：標題列（圖示、標題、可選徽章）加內容區。 */
 export function DetailCardShell({
 	id,
 	titleId,

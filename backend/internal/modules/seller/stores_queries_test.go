@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// PublicStore.UpdateTime（sitemap 的 lastmod）靠 stores.updated_at：每條 UPDATE seller.stores 都要自己寫 updated_at。
-// StampFirstExposed 是唯一的例外：它寫的 first_exposed_at 本身就是 UpdateTime 的一個來源（model.PublicStoreUpdateTime）。
 func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("db", "queries", "*.sql"))
 	if err != nil || len(files) == 0 {

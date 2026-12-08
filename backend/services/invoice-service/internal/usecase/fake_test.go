@@ -120,13 +120,6 @@ func (f *fakeDocRepo) NextReceiptNo(context.Context) (string, error) {
 	return no, nil
 }
 
-// MarkAwaitingManual 鏡射 MarkInvoiceDocumentAwaitingManual 的 allowed-from
-// （`status IN ('PENDING','ISSUE_FAILED')`）並真的落 status ＋ manual_reason_code
-// （2026-09-08 補）。
-//
-// 🔴 原本無條件回 true 且不動 stored：於是「document 有沒有真的轉到 AWAITING_MANUAL」
-// 在 unit 層驗不到，測試只能斷言「這支被呼叫過」——而 ISSUING 直接跳 AWAITING_MANUAL
-// 在真實 SQL 上是 rows=0（要先經 PENDING），那正是呼叫端最容易漏掉的一步。
 func (f *fakeDocRepo) MarkAwaitingManual(_ context.Context, _ int64, code string, _ time.Time) (bool, error) {
 	f.awaitingManual = append(f.awaitingManual, code)
 	if f.stored.Status != "PENDING" && f.stored.Status != "ISSUE_FAILED" {
@@ -137,23 +130,6 @@ func (f *fakeDocRepo) MarkAwaitingManual(_ context.Context, _ int64, code string
 	return true, nil
 }
 
-// MarkSuperseded 是 R10 的第一步（原票 VOIDED → SUPERSEDED）。
-//
-// 🔴 本 fake 原本**沒有這個方法**，於是 R10 的成功路徑一走到就 panic（嵌入的
-// domain.DocumentRepository 是 nil 介面）——換句話說那條路在 unit 層從未被覆蓋，
-// 既有的 R10 測試走的是**失敗**分支（#3055 補測試時才發現）。
-//
-// 回傳 false 的形態刻意保留：呼叫端把 rows=0 當成「我對狀態的理解與 DB 不符」
-// 並整筆 rollback，那條分支也需要測得到。
-// MarkSuperseded 鏡射 MarkInvoiceDocumentSuperseded 的 allowed-from
-// （`status IN ('VOIDED','ISSUED')`，2026-09-08 補）。
-//
-// 🔴 少了這一格，「原票該不該離開 VOIDED」這條不變式在測試裡完全失明：無條件回 true 的
-// 替身讓「呼叫了 MarkSuperseded」與「原票真的轉了 SUPERSEDED」變成同一件事，而 dev 上
-// 實際發生的是**根本沒呼叫**（resolveExternally 漏了整段鏈路收尾），兩筆原票停在 VOIDED
-// 長達一週並持續點亮 I8。同 MarkResolvedExternally 那一格的紅字。
-//
-// 目標是**原票**不是 stored（stored 是替代票）⇒ 先查 byID，這也是它與其他 fake 的差別。
 func (f *fakeDocRepo) MarkSuperseded(_ context.Context, id, supersededBy int64, _ time.Time) (bool, error) {
 	f.superseded = append(f.superseded, [2]int64{id, supersededBy})
 	if f.supersedeFails {
@@ -177,12 +153,6 @@ func (f *fakeDocRepo) MarkSuperseded(_ context.Context, id, supersededBy int64, 
 	return true, nil
 }
 
-// GetByID 先查 byID 再退回 stored。
-//
-// 🔴 byID 是給「同一輪要讀到**不只一份** document」的案子用的（R10 的原票 vs 新票）：
-// 無條件回 stored 的 fake 會讓「原票號取自原 document」與「取自新 document」兩種寫法
-// **都通過**，而那正是 P5 最容易寫錯的一欄（症狀是通知寫成「原發票 X 已作廢並重新
-// 開立，新發票號碼 X」，同一個號碼且不報錯）。
 func (f *fakeDocRepo) GetByID(_ context.Context, id int64) (domain.Document, error) {
 	if d, ok := f.byID[id]; ok {
 		return d, nil
@@ -194,10 +164,6 @@ func (f *fakeDocRepo) ListLines(context.Context, int64) ([]domain.DocumentLine, 
 	return f.docLine, nil
 }
 
-// FetchApproachingStatutoryDeadlines 回預先擺好的列，並記下 threshold。
-//
-// **記 threshold 不只記次數**：呼叫端傳錯時間（例如傳 now+6h 而不是 now）會讓
-// 還沒逾期的文件被提前標成 DEADLINE_MISSED，而那只有 threshold 抓得到。
 func (f *fakeDocRepo) FetchApproachingStatutoryDeadlines(_ context.Context, threshold time.Time, _ int32) ([]domain.Document, error) {
 	f.deadlineCalls++
 	f.deadlineThreshold = threshold
@@ -223,16 +189,12 @@ func (f *fakeDocRepo) MarkReceiptIssued(_ context.Context, in domain.MarkReceipt
 	return true, nil
 }
 
-// MarkIssueFailed 記下**理由碼**而不只是次數：它是賣家在賣家中心看得到的唯一
-// 「為什麼」，只數次數的替身對「理由被丟掉」這個缺陷零鑑別力（2026-09-05）。
 func (f *fakeDocRepo) MarkIssueFailed(_ context.Context, _ int64, reasonCode string, _ time.Time) (bool, error) {
 	f.issueFailed++
 	f.issueFailedReasons = append(f.issueFailedReasons, reasonCode)
 	return true, nil
 }
 
-// MarkPendingRetry 鏡射 MarkInvoiceDocumentPendingRetry 的 allowed-from
-// （`status = 'ISSUING'` 單值）並真的落 PENDING。理由同 MarkAwaitingManual。
 func (f *fakeDocRepo) MarkPendingRetry(context.Context, int64, time.Time) (bool, error) {
 	f.pendingRetry++
 	if f.stored.Status != "ISSUING" {
@@ -242,8 +204,6 @@ func (f *fakeDocRepo) MarkPendingRetry(context.Context, int64, time.Time) (bool,
 	return true, nil
 }
 
-// GetForSeller／GetForBuyerByID 重現 SQL 的**歸屬述詞**：不是自己的就是查無（9301）。
-// 無條件回 stored 會讓兩支端點的 Tier A 陰性全綠而什麼都沒驗到。
 func (f *fakeDocRepo) GetForSeller(_ context.Context, id, storeID int64) (domain.SellerDocumentItem, error) {
 	if f.stored.ID != id || f.ownerStoreID != storeID {
 		return domain.SellerDocumentItem{}, notFoundErr(bizcode.InvoiceDocumentNotFound)
@@ -258,10 +218,6 @@ func (f *fakeDocRepo) GetForBuyerByID(_ context.Context, id, buyerID int64) (dom
 	return f.stored, nil
 }
 
-// ClaimNotificationResend 重現 10 分鐘窗口那一句的 WHERE。
-//
-// 🔴 無條件回 claimed=true 會讓 9352 那一支測試全綠而什麼都沒驗到——而 9352 正是
-// 「ADM 幫忙點一次、賣家再點一次，買家十分鐘內收到兩封」唯一的防線。
 func (f *fakeDocRepo) ClaimNotificationResend(
 	_ context.Context, id int64, windowStart, now time.Time,
 ) (int32, bool, error) {
@@ -326,11 +282,6 @@ func (f *fakeOpRepo) Promote(_ context.Context, _ int64, next string, _, _ time.
 
 func (f *fakeOpRepo) GetByID(context.Context, int64) (domain.Operation, error) { return f.stored, nil }
 
-// ListByDocument 回這份文件底下已存在的 operation。
-//
-// 端點 73 用它判「零 operation」——而那是 CanResumeDocumentFromManual 的兩個條件之一。
-// 預設空切片（fixture 的常態是「還沒有任何 operation」）；要測「已經有 job」的分支就
-// 塞 byDocument。
 func (f *fakeOpRepo) ListByDocument(_ context.Context, documentID int64) ([]domain.Operation, error) {
 	return f.byDocument[documentID], nil
 }
@@ -351,11 +302,6 @@ func (f *fakeOpRepo) MarkFailed(context.Context, int64, string, time.Time) (bool
 	return true, nil
 }
 
-// MarkFailedWithProviderResult **記下 provider 兩欄**（#3082）。
-//
-// 🔴 只計數的替身對「provider_code 有沒有真的被寫入」完全沒有反應 ——
-// 而 2026-09-04 的 dev 實機驗證正是這樣抓到開票軸的遺漏：
-// reason_code 對了、兩個 provider 欄仍是空的，unit test 全綠。
 func (f *fakeOpRepo) MarkFailedWithProviderResult(_ context.Context, in domain.MarkOperationProviderResult) (bool, error) {
 	f.failed++
 	f.gotProviderCode = in.ProviderCode
@@ -403,15 +349,6 @@ type fakeAudit struct {
 	admin   []domain.NewAdminAuditLogEntry
 }
 
-// AppendStatusHistory **鏡射 invoice_status_history 的 varchar 長度約束**。
-//
-// 🔴 原本無條件回 nil，於是「把人看的錯誤訊息塞進 correlation_id」這個真實缺陷在
-// 測試裡完全看不見。dev 實測（第 3 輪 INV58R3-ALW06）：AMEGO 回「查無此發票」，
-// 折讓的失敗處置以 `SQLSTATE 22001 value too long for type character varying(64)`
-// 整個 rollback ⇒ **失敗處置本身失敗**，而真正的 provider 錯誤被那句 22001 取代。
-//
-// 長度取自 dev schema 實查：correlation_id varchar(64)、reason_code varchar(48)、
-// reason_detail 是 text（無上限）。替身不鏡射約束 ⇒ 驗的是替身不是資料庫。
 func (f *fakeAudit) AppendStatusHistory(_ context.Context, in domain.NewStatusHistoryEntry) error {
 	if in.CorrelationID != nil && len(*in.CorrelationID) > 64 {
 		return fmt.Errorf("fakeAudit: correlation_id 長度 %d 超過 varchar(64) —— "+
@@ -441,8 +378,6 @@ type fakeProvider struct {
 	barcodeCalls []string
 }
 
-// VerifyMobileBarcode 記下被驗的載具值。**記值不只記次數**：只記次數的替身對
-// 「驗錯了東西」（例如把 CarrierID2 或空字串送去驗）零鑑別力。
 func (f *fakeProvider) VerifyMobileBarcode(_ context.Context, _ amego.Credential, barcode string) error {
 	f.barcodeCalls = append(f.barcodeCalls, barcode)
 	return f.barcodeErr
@@ -510,13 +445,6 @@ func (f *fakeIssuerRepo) GetByID(context.Context, int64) (domain.Issuer, error) 
 	return f.issuer, f.err
 }
 
-// fakeDocRepo 的 ADM 補充。
-// ResumeFromManual 鏡射 ResumeInvoiceDocumentFromManual 的兩道述詞
-// （`status = 'AWAITING_MANUAL' AND version = @expected_version`，2026-09-05 補）。
-//
-// 🔴 在此之前它**無條件回 true**，於是「usecase 傳錯 expectedVersion」或
-// 「document 根本不在 AWAITING_MANUAL」兩種真實缺陷在測試裡都是綠的——
-// fake 的鑑別力來自它拒絕什麼（同 MarkResolvedExternally 那一格的紅字）。
 func (f *fakeDocRepo) ResumeFromManual(_ context.Context, id, expectedVersion int64, _ time.Time) (bool, error) {
 	f.resumed = append(f.resumed, [2]int64{id, expectedVersion})
 	if f.resumeFails {
@@ -530,12 +458,6 @@ func (f *fakeDocRepo) ResumeFromManual(_ context.Context, id, expectedVersion in
 	return true, nil
 }
 
-// MarkResolvedExternally 鏡射 MarkInvoiceDocumentResolvedExternally 的 allowed-from
-// （`status IN ('ISSUE_FAILED','AWAITING_MANUAL')`，2026-09-04 補）。
-//
-// 🔴 少了這一格，端點 56 的測試對 **#3112** 完全失明：VOID 類型的 job 走完 A4 之後
-// document 停在 `VOIDED`，真實 SQL 會 rows=0 而呼叫端回 500，而無條件回 true 的替身
-// 讓那條分支永遠是綠的。那個缺陷是 dev 端到端才發現的——**單元測試本來就該抓到**。
 func (f *fakeDocRepo) MarkResolvedExternally(_ context.Context, in domain.MarkDocumentResolvedExternally) (bool, error) {
 	f.resolvedExternally = append(f.resolvedExternally, in)
 	if f.resolveDocFails {
@@ -559,7 +481,6 @@ func (f *fakeDocRepo) GetByProviderRequestNo(_ context.Context, no string) (doma
 	return d, nil
 }
 
-// fakeOpRepo 的 ADM 補充。
 func (f *fakeOpRepo) AdminRetryAfterFix(_ context.Context, id, expectedVersion int64, hash string, _ time.Time) (bool, error) {
 	f.retryAfterFix = append(f.retryAfterFix, adminRetryCall{ID: id, Version: expectedVersion, Hash: hash})
 	if f.casFails {
@@ -590,11 +511,6 @@ func (f *fakeOpRepo) RequestCancel(_ context.Context, in domain.RequestOperation
 	return true, nil
 }
 
-// MarkResolvedExternally 鏡射 MarkInvoiceOperationResolvedExternally 的兩個述詞
-// （`status = 'MANUAL_PROCESS_ALLOWED'` ＋ version CAS，2026-09-04 補）。
-//
-// version 那一格不是裝飾：SQL 的註解逐字說「『必填』只有寫進述詞才是保證，
-// 少了它應用層那句 if 是純 TOCTOU」——替身不驗它，那句保證在測試裡就不存在。
 func (f *fakeOpRepo) MarkResolvedExternally(_ context.Context, id, expectedVersion int64, _ time.Time) (bool, error) {
 	f.resolvedExternally = append(f.resolvedExternally, adminRetryCall{ID: id, Version: expectedVersion})
 	if f.casFails {
@@ -608,9 +524,6 @@ func (f *fakeOpRepo) MarkResolvedExternally(_ context.Context, id, expectedVersi
 	return true, nil
 }
 
-// AllowManualProcess 重現 J29 的兩個 WHERE 述詞：來源狀態必須是 CANCELLED_BY_ADMIN，
-// 且 actor 不得是當初提出取消的那一位。無條件回 true 會讓「覆核人 ≠ 取消發起人」
-// 那支測試全綠而什麼都沒驗到。
 func (f *fakeOpRepo) AllowManualProcess(_ context.Context, id, expectedVersion, actorAccountID int64, _ time.Time) (bool, error) {
 	f.allowManual = append(f.allowManual, adminRetryCall{ID: id, Version: expectedVersion})
 	if f.casFails {
@@ -630,13 +543,6 @@ func (f *fakeOpRepo) AllowManualProcess(_ context.Context, id, expectedVersion, 
 	return true, nil
 }
 
-// ConfirmCancel 重現 J28 的四個 WHERE 述詞（來源狀態／cancel_requested_at 非空／
-// cancel_confirmed_at 為空／version），外加 chk_invop_two_person 這條 **CHECK**——
-// CHECK 不在 WHERE 裡，違反時 DB 回 23514 而不是 rows=0，兩者在應用層是不同的路徑
-// （前者是 500、後者是 9341）。fake 少了它，「同一人送兩次」那支測試會綠得毫無意義。
-//
-// 🔴 `f.stored.Version++` 不是裝飾：J28 的 SQL 有 version = version + 1，而端點 55
-// 緊接著要用 **+1 後**的版本去做 J29。fake 不遞增的話，傳錯版本的實作照樣全綠。
 func (f *fakeOpRepo) ConfirmCancel(_ context.Context, in domain.ConfirmOperationCancel) (bool, error) {
 	f.confirmCancel = append(f.confirmCancel, confirmCancelCall{
 		ID: in.ID, Version: in.ExpectedVersion, ConfirmedBy: in.ConfirmedBy,
@@ -688,7 +594,6 @@ type adminRetryCall struct {
 	Hash    string
 }
 
-// fakeAudit 的 ADM 補充。稽核列是 5 年保存義務，測試要看得到 before/after 的內容。
 func (f *fakeAudit) AppendAdminAuditLog(_ context.Context, in domain.NewAdminAuditLogEntry) (int64, error) {
 	f.admin = append(f.admin, in)
 	return int64(len(f.admin)), nil
@@ -754,7 +659,6 @@ type fakeBizDays struct {
 
 func (f *fakeBizDays) SetCoverage(context.Context, time.Time, time.Time, time.Time) error { return nil }
 
-// Snapshot 回「推送時間 −30 天 ～ +400 天」的涵蓋區間：這些測試只需要區間罩得住測試日期。
 func (f *fakeBizDays) Snapshot(context.Context, time.Time, time.Time) ([]time.Time, *domain.BusinessDayCoverage, error) {
 	if f.synced == nil {
 		return nil, nil, nil
@@ -971,7 +875,6 @@ func (f *fakeProviderAccountRepo) Revoke(_ context.Context, id, expectedVersion 
 	return true, nil
 }
 
-// fakeOpRepo 的 M4 補充。failOpen 記下每一次集合式轉終態，openCount 是 pendingOrderCount。
 func (f *fakeOpRepo) FailOpenForIssuer(_ context.Context, in domain.FailOpenOperationsForIssuer) (int64, error) {
 	f.failOpen = append(f.failOpen, in)
 	return f.openCount, nil
@@ -989,7 +892,6 @@ func (f *fakeOpRepo) GetViewForSeller(_ context.Context, id, storeID int64) (dom
 	return domain.OperationView{Operation: f.stored, IssuerRefID: storeID}, nil
 }
 
-// fakeComplaintRepo 的 S10 補充。
 func (f *fakeComplaintRepo) GetForSeller(_ context.Context, id, storeID int64) (domain.Complaint, error) {
 	if f.sellerErr != nil {
 		return domain.Complaint{}, f.sellerErr
@@ -1103,7 +1005,6 @@ func (f *fakeUnlockRepo) GetLatest(_ context.Context, operationID int64) (domain
 	return domain.ManualUnlock{}, false, nil
 }
 
-// Decide 重現 DecideManualUnlock 的四個 WHERE 述詞。
 func (f *fakeUnlockRepo) Decide(_ context.Context, in domain.DecideManualUnlock) (bool, error) {
 	f.decided = append(f.decided, in)
 	for i := range f.rows {
@@ -1189,16 +1090,6 @@ func (f *fakeCutoverRepo) CountForAdmin(_ context.Context, providerAccountID int
 	return n, nil
 }
 
-// VoidInvoice 讓 fakeProvider 滿足加寬後的 ProviderClient。
-//
-// 🔴 預設**拒絕**而不是回成功：這個 fake 服務的是開票軸的測試，那些測試沒有一個
-// 應該打到 f0501。回 nil 會讓「作廢單被拿去走開票路徑」這類分派錯誤在測試裡看不出來
-// ——fake 的鑑別力來自它拒絕什麼。作廢軸的測試用自己的 fake（fakeVoidProvider）。
-// IssueAllowance／QueryAllowance 讓 fakeProvider 滿足加寬後的 ProviderClient（#3073）。
-//
-// 預設 fail-loud：開票軸與作廢軸的測試都不該打折讓端點，真的打到代表分派錯了
-// —— 那正是 isVoidOperation／isAllowanceOperation 要防的事。折讓軸自己的測試
-// 用 allowanceFn 注入。
 func (f *fakeProvider) IssueAllowance(_ context.Context, _ amego.Credential, req amego.AllowanceRequest) (*amego.AllowanceResult, error) {
 	f.allowanceCalls++
 	if f.allowanceFn != nil {
@@ -1221,7 +1112,6 @@ func (f *fakeProvider) VoidInvoice(_ context.Context, _ amego.Credential, req am
 	return nil, fmt.Errorf("fakeProvider: unexpected VoidInvoice(%s) — 開票軸的測試不該打 f0501", req.CancelInvoiceNumber)
 }
 
-// QueryInvoiceByNumber 讓 fakeProvider 滿足加寬後的 ProviderClient。
 func (f *fakeProvider) QueryInvoiceByNumber(_ context.Context, _ amego.Credential, number string) (*amego.InvoiceDetail, error) {
 	if f.queryByNumberFn != nil {
 		return f.queryByNumberFn(number)
@@ -1251,10 +1141,6 @@ func (f *fakeCorrections) GetOpenByDocument(_ context.Context, documentID int64)
 	return domain.CorrectionRequest{}, pkgerrors.NewBusiness(bizcode.InvoiceCorrectionNotAllowed, "no open correction")
 }
 
-// GetReissueFailedByDocument 與 GetOpenByDocument **分開兩份 map**，這不是重複：
-// 真實 SQL 就是兩支述詞不相交的查詢（REQUESTED／VOID_REISSUE_IN_PROGRESS
-// vs REISSUE_FAILED）。用同一份 map 服務兩者的替身，會讓「呼叫端查錯那一支」
-// 這個真實缺陷（#3089 A 組第 1 項的第二層）永遠測不出來。
 func (f *fakeCorrections) GetReissueFailedByDocument(_ context.Context, documentID int64) (domain.CorrectionRequest, error) {
 	if c, ok := f.failedByDoc[documentID]; ok {
 		return c, nil

@@ -14,11 +14,11 @@ import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 export interface HomeMerchantItem {
 	id: string;
 	name: string;
-	/** 縣市區；讀不到鄉鎮市區代碼時為空字串（標籤由呈現層補）。 */
+
 	location: string;
 	image: string;
 	logo_url: string;
-	/** 評分、評價數、粉絲數沒有設定表示伺服器讀不到，不顯示該段。 */
+
 	rating?: number;
 	reviewCount?: number;
 	followers?: number;
@@ -31,13 +31,6 @@ type HomeCompactMerchantsProps = {
 	href?: string;
 };
 
-/**
- * 推薦商家 row, restyled to match the compact product shelves
- * (`HomeCompactNewArrivals`): same cream card container, single-line
- * header, and a wider horizontal rail so the section keeps the same
- * height as its neighbours while giving seller cards enough width for
- * real covers, avatars, and compact stats to read cleanly.
- */
 export default function HomeCompactMerchants({
 	sellers,
 	title = "推薦商家",

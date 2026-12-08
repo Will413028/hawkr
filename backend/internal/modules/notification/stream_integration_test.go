@@ -146,7 +146,6 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 	noEvent(t, buyerSide)
 }
 
-// worker 與 serve 是不同行程：寫入收件匣的 module（worker）自己沒有 LISTEN，訂閱者在另一個 module（另一個 serve 行程，自己的 hub）上，訊號只能經資料庫到達。
 func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	f := setupIntake(t)
 	serve := newModule(Deps{DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
@@ -228,8 +227,6 @@ func TestListenReconnectEmitsAFullRereadSignal(t *testing.T) {
 	}
 }
 
-// 串流的未讀數與最新一則和 UnreadCount 同一條規則：沒有註冊的型別（已退場）不計數、不當最新一則。
-// mutation：inboxReader 改回不帶型別過濾 → 未讀數多算退場型別的列，失敗。
 func TestStreamSignalCountsOnlyRegisteredTypesLikeUnreadCount(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
@@ -253,8 +250,6 @@ func TestStreamSignalCountsOnlyRegisteredTypesLikeUnreadCount(t *testing.T) {
 	}
 }
 
-// 已讀、全部已讀、刪除改變未讀數，同一個 transaction 內 pg_notify：同收件人的其他訂閱者收到帶新未讀數的訊號，別的受眾與別的帳號不受影響。
-// mutation：app.MarkRead、MarkAllRead、BatchDelete 各自拿掉 inboxChanged 呼叫 → 對應的 subtest 收不到訊號，失敗。
 func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)
@@ -344,8 +339,6 @@ func (s failAfterNotify) InboxChanged(ctx context.Context, accountID int64, audi
 	return errAfterNotify
 }
 
-// 聚合更新（合併進同一則未讀通知）也送出那一列的 ID，且 ID 不變：client 以 ID 去重並更新 toast。
-// mutation：intake 的 deliver 不回傳 itemID（或 hub 合併時丟掉 ID）→ 沒有 ID，失敗。
 func TestAggregatedBumpRepeatsTheSameItemID(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)
@@ -368,8 +361,6 @@ func TestAggregatedBumpRepeatsTheSameItemID(t *testing.T) {
 	}
 }
 
-// 已讀、全部已讀、刪除的訊號不帶新通知 ID。
-// mutation：app.inboxChanged 傳入非 Nil 的 ID → 已讀訊號帶了 ID，失敗。
 func TestReadAndDeleteSignalsCarryNoItemIDs(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)
@@ -424,7 +415,6 @@ func TestReadAndDeleteSignalsCarryNoItemIDs(t *testing.T) {
 	}
 }
 
-// 訂閱者來不及讀時訊號會合併：不論合併與否，每則新通知的 ID 都送達（超過上限的 truncated 由 hub 單元測試鎖，合併時序在整合測試裡不確定）。
 func TestEveryNewItemIDIsDeliveredWhetherOrNotSignalsCoalesce(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)

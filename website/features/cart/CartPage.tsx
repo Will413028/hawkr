@@ -31,13 +31,6 @@ function normaliseHashtags(raw: MarketplaceProduct["hashtags"]): string[] {
 	return out;
 }
 
-/**
- * Map a hot-products entry into the market grid's card
- * shape so the "KEEP SHOPPING" rail renders the same `MarketProductCard`
- * the Hawkr 市集 list uses (favourite heart, qty stepper, add-to-cart).
- * `priceValue`/`createdAt`/`salesCount` only feed the market page's
- * client-side sort fallback, which this static rail never invokes.
- */
 function toRecommendedProduct(
 	product: MarketplaceProduct,
 	index: number,

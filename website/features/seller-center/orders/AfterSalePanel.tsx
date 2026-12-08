@@ -22,16 +22,6 @@ import {
 import { SellerEmptyState } from "../components/SellerEmptyState";
 import { SellerTableSkeletonRows } from "../components/SellerSkeletons";
 
-/**
- * 售後處理面板 — the 異常處理 tab's after-sale sub-view (sibling of
- * `AnomalyPanel`). Lists the seller's after-sale (退換貨) cases and lets the
- * seller process them via the case drawer (resolve / confirm-receipt).
- *
- * Data (`useSellerAfterSales`) lives in `SellerOrdersPage` and is passed in;
- * the page owns toolbar search while this panel owns the case drawer.
- * `onRefresh` re-pulls the list after a decision so statuses update in place.
- */
-
 const GROUP_OPTIONS: ReadonlyArray<{ value: AfterSaleGroup; label: string }> = [
 	{ value: "all", label: "全部" },
 	{ value: "pending", label: "待處理" },
@@ -39,9 +29,6 @@ const GROUP_OPTIONS: ReadonlyArray<{ value: AfterSaleGroup; label: string }> = [
 	{ value: "refunding", label: "退款中" },
 ];
 
-/** Map a case status to the shared order-status badge tone. Folds appeal
- * state: a case in platform arbitration shows the warning tone regardless of
- * its raw status (已拒絕 / 待處理). */
 function statusBadgeClass(status: string, appealState?: string): string {
 	if (afterSaleIsUnderAppeal(appealState)) {
 		return "seller-orders__status seller-orders__status--warning";
@@ -77,8 +64,6 @@ function formatReason(raw: string): string {
 	return REFUND_REASON_LABEL[raw as RefundReasonValue] ?? raw;
 }
 
-/** Short "下一步" hint per status — answers "現在輪到誰做什麼". Under platform
- * arbitration the seller can't act, so it reads「等待平台裁決」. */
 function nextStepText(status: string, appealState?: string): string {
 	if (afterSaleIsUnderAppeal(appealState)) return AFTER_SALE_APPEAL_NEXT_STEP;
 	switch (status) {
@@ -104,8 +89,6 @@ function nextStepText(status: string, appealState?: string): string {
 	}
 }
 
-/** Primary action label per status (plan §操作欄). Under platform arbitration
- * the seller can only review, so it reads「查看詳情」. */
 function actionLabel(status: string, appealState?: string): string {
 	if (afterSaleIsUnderAppeal(appealState)) return "查看詳情";
 	switch (status) {
@@ -139,11 +122,11 @@ interface AfterSalePanelProps {
 	group: AfterSaleGroup;
 	search: string;
 	onGroupChange: (value: AfterSaleGroup) => void;
-	/** Re-pull the seller after-sale list after a decision. */
+
 	onRefresh: () => void | Promise<void>;
-	/** Deep-link: auto-open the drawer for this case (from order detail). */
+
 	initialCaseNo?: string;
-	/** Clear the one-shot `caseNo` query after the drawer opens. */
+
 	onInitialCaseConsumed?: () => void;
 }
 

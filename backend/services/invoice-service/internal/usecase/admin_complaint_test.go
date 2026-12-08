@@ -112,7 +112,6 @@ func TestAdminComplaint_DecideViolation(t *testing.T) {
 	}
 }
 
-// 🔴 發票模組只提建議、不執行處分（I-57）：不蓋 suspended_at、不發停權事件、不排恢復 job。
 func TestAdminComplaint_RecommendSuspension_OnlyAdvises(t *testing.T) {
 	fx := newComplaintAdminFixture("ESCALATED_TO_ADM", 4, 1)
 	in := adminComplaintInput(complaintActionRecommendSuspension)

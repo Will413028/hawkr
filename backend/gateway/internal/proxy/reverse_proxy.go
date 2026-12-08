@@ -17,24 +17,10 @@ import (
 	"go.uber.org/zap"
 )
 
-// UpstreamFailureStatus 宣告「這條代理路由的上游不可達時，要回什麼 HTTP status」。
-//
-// ⚠️ 判準是**這條路由的消費者是誰**，不是錯誤的技術性質——同一個「上游連不上」的
-// 事實，對兩類消費者的正確答覆剛好相反，所以每個代理路由都必須自己講清楚。
-// 這是必填參數而不是預設值：漏答會編譯不過，不會靜默選到錯的那一邊。
 type UpstreamFailureStatus int
 
 const (
-	// FailClientFacing：消費者是**我們自己的前端**（web / admin / App）。
-	//
-	// 回 424 Failed Dependency 而不是 502：Cloudflare 站在 Gateway 前面，origin 回
-	// 5xx 時它會把整個 body 換成自己的錯誤頁（實測：叢集內直打回 application/json
-	// 的 envelope，同一支端點經 CF 變成 `error code: 502` ＋ text/plain）⇒ 前端的
-	// response.json() 直接拋錯，**這個 envelope 永遠送不到**。9280 就是這個形狀，
-	// 已於 b723abc4c 改 424；語意也對得上——「依賴的上游失敗」正是這裡的意思，
-	// 而且 4xx 說的是「這一次請求出了事」，不是「這個服務不存在」（後者才是
-	// 56 §0.3 禁 404／503 的顧慮，對 424 不成立）。同理見 response/bizhttp.go。
-	FailClientFacing UpstreamFailureStatus = http.StatusFailedDependency // 424
+	FailClientFacing UpstreamFailureStatus = http.StatusFailedDependency
 )
 
 const upstreamFailureMessage = "服務暫時無法使用，請稍後再試"
@@ -82,7 +68,6 @@ func proxyTraceID(w http.ResponseWriter, r *http.Request) string {
 	return r.Header.Get("x-request-id")
 }
 
-// ServiceConfig holds backend service configuration
 type ServiceConfig struct {
 	Name   string
 	Host   string
@@ -137,10 +122,6 @@ func mustParseTarget(serviceName string, config ServiceConfig) *url.URL {
 	return targetURL
 }
 
-// CreateProxy creates a reverse proxy handler for a service.
-//
-// onUpstreamFailure 是必填的：呼叫端必須宣告這條路由上游不可達時的失敗模式。
-// 判準與理由見 UpstreamFailureStatus。
 func CreateProxy(serviceName string, onUpstreamFailure UpstreamFailureStatus) gin.HandlerFunc {
 	config, ok := services[serviceName]
 	if !ok {
@@ -185,13 +166,11 @@ func CreateProxy(serviceName string, onUpstreamFailure UpstreamFailureStatus) gi
 	}
 }
 
-// GetServiceConfig returns configuration for a service
 func GetServiceConfig(name string) (ServiceConfig, bool) {
 	config, ok := services[name]
 	return config, ok
 }
 
-// PathOverride defines a path pattern and its override handler
 type PathOverride struct {
 	Handler    gin.HandlerFunc
 	PathPrefix string

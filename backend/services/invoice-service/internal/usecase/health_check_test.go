@@ -9,9 +9,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// TestDecideHealthOutcome 釘住 §7.3.4 的 provider 狀態機（INV.hc 那一半）。
-//
-// 五格：ACTIVE×{成功,失敗} ／ DEGRADED×{冷卻中, half-open 成功, half-open 失敗}。
 func TestDecideHealthOutcome(t *testing.T) {
 	at := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	boom := errors.New("amego: 401")
@@ -114,11 +111,6 @@ func TestDecideHealthOutcome(t *testing.T) {
 	}
 }
 
-// TestDecideHealthOutcome_NilBreakerOpenedAtCountsAsHalfOpen 釘住一個邊界：
-// DEGRADED 但 breaker_opened_at 是 NULL（例如由 ADM 手動設成 DEGRADED）。
-//
-// 判定成 half-open 而不是「永遠冷卻中」——後者會讓那筆帳戶再也回不到 ACTIVE，
-// 正是本 worker 要消滅的那種靜默終點。
 func TestDecideHealthOutcome_NilBreakerOpenedAtCountsAsHalfOpen(t *testing.T) {
 	at := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	acct := domain.ProviderAccount{
@@ -133,17 +125,6 @@ func TestDecideHealthOutcome_NilBreakerOpenedAtCountsAsHalfOpen(t *testing.T) {
 	}
 }
 
-// TestDecideHealthOutcome_ProviderUnavailableReverify 釘住 §7.3.4 P08 的自動重驗分支。
-//
-// 這一格在 2026-08-31 之前**不存在執行者**：FetchDueHealthChecks／ClaimHealthCheck 的述詞
-// 只列 ACTIVE／DEGRADED，而 P06 寫好的 health_check_next_at 沒有任何東西會撈 ⇒ 規格寫的
-// 「自動重驗，最多 24 小時」是一句沒有實作的話（backend#2977 ②）。
-//
-// 🔴 兩件事各自獨立，缺一即靜默失效，所以兩件都要有斷言：
-//
-//	① 探測成功 → ACTIVE（而不是停在 CREDENTIAL_VERIFYING —— 那個狀態沒有排程撿它）
-//	② 探測失敗 → status 完全不動，且 **breaker_opened_at 不被重設**
-//	   （重設＝24 小時上界每輪往後推 ⇒ 上界永遠不到 ⇒ 無限重驗）
 func TestDecideHealthOutcome_ProviderUnavailableReverify(t *testing.T) {
 	at := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	unavailable := codemeta.InvoiceProviderAccountStatusProviderUnavailable.Value

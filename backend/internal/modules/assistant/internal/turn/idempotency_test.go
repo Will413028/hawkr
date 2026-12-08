@@ -18,8 +18,6 @@ func submitKeyed(e *Executor, buyerID int64, requestID, sessionID, msg string) (
 	return e.Submit(context.Background(), SubmitInput{BuyerID: buyerID, Topic: model.TopicChat, SessionID: sessionID, Message: msg, RequestID: requestID})
 }
 
-// 同一位買家以同一個鍵重送：原樣回第一次的 Ref，LLM 只被呼叫一次、只有一個輪次；即使第一輪還在進行
-// （對話被佔用）也是回放，不是 ErrTurnInProgress。
 func TestIdempotentResendReturnsTheFirstResponseWithoutANewTurn(t *testing.T) {
 	g := newGatedLLM()
 	e := newExecutor(t, g, &fakeOrders{}, nil)
@@ -63,7 +61,6 @@ func TestIdempotencyKeyWithDifferentContentIsRejected(t *testing.T) {
 	}
 }
 
-// 鍵的範圍是買家：別人用同一個值是另一個請求，不會讀到我的 Ref。
 func TestIdempotencyKeyIsScopedToTheBuyer(t *testing.T) {
 	e := newExecutor(t, textLLM("嗨"), &fakeOrders{}, nil)
 	mine, err := submitKeyed(e, buyer, requestA, "", "你好")
@@ -81,7 +78,6 @@ func TestIdempotencyKeyIsScopedToTheBuyer(t *testing.T) {
 	collect(t, e, buyer+1, theirs.TurnID, "")
 }
 
-// 第一次受理失敗不留紀錄：同一個鍵之後可以用任何內容重送。
 func TestAFailedFirstSubmitLeavesNoIdempotencyRecord(t *testing.T) {
 	e := newExecutor(t, textLLM("嗨"), &fakeOrders{}, nil)
 	if _, err := submitKeyed(e, buyer, requestA, "不存在的對話", "你好"); !errors.Is(err, model.ErrSessionNotFound) {
@@ -94,7 +90,6 @@ func TestAFailedFirstSubmitLeavesNoIdempotencyRecord(t *testing.T) {
 	collect(t, e, buyer, ref.TurnID, "")
 }
 
-// 同時送出同一個鍵：只有一個受理，另一個等它並拿到同樣的 Ref。
 func TestConcurrentSendsWithTheSameKeyShareOneTurn(t *testing.T) {
 	g := newGatedLLM()
 	e := newExecutor(t, g, &fakeOrders{}, nil)
@@ -123,7 +118,6 @@ func TestConcurrentSendsWithTheSameKeyShareOneTurn(t *testing.T) {
 	}
 }
 
-// 紀錄與輪次的保留期一起清除：輪次被清掉之後，同一個鍵是新的請求。
 func TestIdempotencyRecordExpiresWithTheTurn(t *testing.T) {
 	var mu sync.Mutex
 	now := time.Now()
@@ -166,7 +160,6 @@ func TestEmptyMessageIsRejectedByTheRunnerToo(t *testing.T) {
 	}
 }
 
-// 輪次結束超過保留期就被清掉：訂閱回 ErrTurnNotFound（不是 cursor 過期，也不是成功）。
 func TestWatchOfATurnPastRetentionIsNotFound(t *testing.T) {
 	var mu sync.Mutex
 	now := time.Now()

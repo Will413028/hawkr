@@ -88,9 +88,6 @@ func TestOrderDetail_CarriesSellerStoreCode(t *testing.T) {
 	assertJSONString(t, data, "storeCode", testStoreCode)
 }
 
-// 結帳預覽的 orderGroups 是買家「下單前最後一眼」看到的賣家區塊，和其他四條一樣
-// 需要能連回賣家頁。CheckoutService 為了 sellerName 與 payuni_mer_id 本來就呼叫了
-// getSellerMeta，store_code 同一份回應裡就有。
 func TestCheckoutPreview_OrderGroupsCarrySellerStoreCode(t *testing.T) {
 	mock := &mockOrderServiceClient{
 		CheckoutPreviewFn: func(ctx context.Context, in *orderpb.CheckoutPreviewRequest, opts ...grpc.CallOption) (*orderpb.CheckoutPreviewResponse, error) {

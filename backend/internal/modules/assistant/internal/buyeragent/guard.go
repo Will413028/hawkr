@@ -40,14 +40,13 @@ func (e *toolError) Unwrap() error { return e.cause }
 
 func toolFail(code string, cause error) error { return &toolError{code: code, cause: cause} }
 
-// ToolCall 是一次 tool 呼叫的結果，經 Deps.OnTool 回報。
 type ToolCall struct {
 	Tool assistantmodel.Tool
-	// Name 是模型呼叫的 tool 名稱（寫進 proto 之前的內部名稱，測試比對用）。
+
 	Name string
-	// Args 是模型送出的參數的深拷貝（沒有參數時是 nil），呼叫者改它不影響 ADK。不進對外事件。
+
 	Args map[string]any
-	// Failed 是 tool 沒有成功；模型只會看到錯誤代碼，助理仍會接著回覆。
+
 	Failed bool
 }
 
@@ -68,12 +67,10 @@ func (g *guardedTool) Description() string                     { return g.inner.
 func (g *guardedTool) IsLongRunning() bool                     { return g.inner.IsLongRunning() }
 func (g *guardedTool) Declaration() *genai.FunctionDeclaration { return g.inner.Declaration() }
 
-// ProcessRequest 把自己（不是 inner）登記進 LLM 請求：ADK 依 req.Tools 的值執行 tool，登記 inner 就繞過了這一層。
 func (g *guardedTool) ProcessRequest(_ agent.Context, req *model.LLMRequest) error {
 	return toolutils.PackTool(req, g)
 }
 
-// Run 執行 inner；呼叫者拿到的錯誤只有代碼。
 func (g *guardedTool) Run(ctx agent.Context, args any) (result map[string]any, err error) {
 	call := ToolCall{Tool: g.id, Name: g.inner.Name()}
 	if m, ok := args.(map[string]any); ok && len(m) > 0 {

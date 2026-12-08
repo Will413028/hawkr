@@ -29,7 +29,6 @@ var (
 	executePaths = rpc.FieldPaths{"client_request_id": "client_request_id"}
 )
 
-// PreviewRfqPrice 依買家預期的單價區間算出詢價總額區間（純計算，不寫入）。
 func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.PreviewRfqPriceRequest]) (*connect.Response[pb.PreviewRfqPriceResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -65,7 +64,6 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 	return connect.NewResponse(out), nil
 }
 
-// PreviewRfqPublication 編出要發給賣家的內容並建立不可變、只能執行一次的發布核准。
 func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb.PreviewRfqPublicationRequest]) (*connect.Response[pb.PreviewRfqPublicationResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -120,7 +118,6 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	}), nil
 }
 
-// ExecuteRfqPublication 以發布核准的版本執行發布。
 func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb.ExecuteRfqPublicationRequest]) (*connect.Response[pb.ExecuteRfqPublicationResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {

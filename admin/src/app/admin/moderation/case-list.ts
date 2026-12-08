@@ -14,7 +14,6 @@ import {
 
 export const CASES_PAGE_SIZE = 20;
 
-/** 狀態篩選：預設進行中；UNSPECIFIED 是全部。 */
 export const CASE_STATE_FILTERS: readonly {
 	state: CaseState;
 	label: string;
@@ -34,7 +33,6 @@ export const DEFAULT_CASE_FILTERS: CaseFilters = {
 	targetKind: ReportTargetKind.UNSPECIFIED,
 };
 
-/** ListCases 的請求：page token 綁定篩選條件，換條件時呼叫端回到第一頁。 */
 export function listCasesRequest(filters: CaseFilters, pageToken: string) {
 	return {
 		pageSize: CASES_PAGE_SIZE,
@@ -55,7 +53,6 @@ export interface CaseRow {
 	dwell: string;
 }
 
-/** 一個案件一列；停留時間是開案到結案（進行中到現在）。時間由呼叫端傳入（now）。 */
 export function caseRow(kase: Case, now: Date): CaseRow {
 	const created = kase.createTime ? timestampDate(kase.createTime) : undefined;
 	const end = kase.resolveTime ? timestampDate(kase.resolveTime) : now;

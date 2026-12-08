@@ -67,11 +67,6 @@ func TestUpdateMerchantRequest_URLEncoding(t *testing.T) {
 	}
 }
 
-// TestGetSellerStatus_DecodesKnownMerchantMemberChannelCodes covers issue
-// #2806 AC "search_merchant_status contract tests 覆蓋 merchant/member/channel
-// code" — a normal SUCCESS response with known MerStatus/MemberStatus and all
-// four channel statuses populated decodes into every SellerStatusResponse
-// field PAYUni's spec (docs #9/138) defines.
 func TestGetSellerStatus_DecodesKnownMerchantMemberChannelCodes(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":       {"SUCCESS"},
@@ -104,11 +99,6 @@ func TestGetSellerStatus_DecodesKnownMerchantMemberChannelCodes(t *testing.T) {
 	}
 }
 
-// TestGetSellerStatus_ReasonEmptyForMemberStatusPendingInfo covers the
-// documented real scenario (issue #2806 已確認現況：MemberStatus=5 &&
-// Reason="") — Reason absent from PAYUni's response must decode as "", not
-// error or panic, so the caller can distinguish "no reason given" from
-// "provider explained the block".
 func TestGetSellerStatus_ReasonEmptyForMemberStatusPendingInfo(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":       {"SUCCESS"},
@@ -132,11 +122,6 @@ func TestGetSellerStatus_ReasonEmptyForMemberStatusPendingInfo(t *testing.T) {
 	}
 }
 
-// TestGetSellerStatus_UnknownMerStatusCodePassesThroughWithoutError covers
-// the issue's own callout that PAYUni may send MerStatus values outside the
-// documented enum (observed: "8"). The client must not validate against a
-// known-code allowlist — that decision belongs to the caller/mapper — so an
-// unrecognized code must decode successfully and pass through verbatim.
 func TestGetSellerStatus_UnknownMerStatusCodePassesThroughWithoutError(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":       {"SUCCESS"},
@@ -160,11 +145,6 @@ func TestGetSellerStatus_UnknownMerStatusCodePassesThroughWithoutError(t *testin
 	}
 }
 
-// TestGetSellerStatus_RawPreservesFieldsNotDecodedIntoStruct covers Raw's
-// documented purpose (client.go SellerStatusResponse doc comment): fields
-// PAYUni sends that the struct doesn't decode into named fields (e.g.
-// UnionPay, installment plans) must still survive in Raw for jsonb
-// persistence, not be silently dropped.
 func TestGetSellerStatus_RawPreservesFieldsNotDecodedIntoStruct(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":    {"SUCCESS"},

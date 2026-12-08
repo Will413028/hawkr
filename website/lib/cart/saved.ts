@@ -1,11 +1,3 @@
-/**
- * Save-for-later (稍後購買) — browser-local list of items the buyer
- * temporarily parked from the cart. No backend endpoint exists today, so
- * this lives in localStorage and is mirrored across tabs via the native
- * storage event. Same-tab updates are applied by the caller re-reading
- * getSavedItems() after each mutation.
- */
-
 import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
 import { type CartItem, parsePriceValue } from "./types";
 

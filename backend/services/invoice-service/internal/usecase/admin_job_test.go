@@ -84,11 +84,6 @@ func (f *jobCorrs) RetryReissue(_ context.Context, id, expectedVersion int64, _ 
 	return false, nil
 }
 
-// GetOpenByDocument 鏡射 GetOpenInvoiceCorrectionRequestByDocument 的述詞
-// （`status IN ('REQUESTED','VOID_REISSUE_IN_PROGRESS')`）。
-//
-// 🔴 少了它，settleReissueChainForExternal 會走到 embedded 介面的 nil 方法直接 panic，
-// 而 panic 看起來像「fixture 寫壞了」而不是「這條路徑從來沒有人走過」。
 func (f *jobCorrs) GetOpenByDocument(_ context.Context, documentID int64) (domain.CorrectionRequest, error) {
 	f.lookups = append(f.lookups, documentID)
 	c, ok := f.byDocument[documentID]
@@ -100,10 +95,6 @@ func (f *jobCorrs) GetOpenByDocument(_ context.Context, documentID int64) (domai
 	return c, nil
 }
 
-// Complete 鏡射 CompleteInvoiceCorrectionRequest 的 allowed-from
-// （`status IN ('VOID_REISSUE_IN_PROGRESS','REISSUE_FAILED')`）並真的寫入
-// reissued_document_id —— 那一欄是「替代票是哪一張」的唯一答案，
-// 只記 calls 的替身對「填錯替代票 id」零鑑別力。
 func (f *jobCorrs) Complete(_ context.Context, id, reissuedDocumentID int64, now time.Time) (bool, error) {
 	f.completed++
 	for docID, c := range f.byDocument {
@@ -210,18 +201,6 @@ func TestAdminJob_Retry_FailedPermanent(t *testing.T) {
 	assertNoPIIInAudit(t, fx.audit.admin[0])
 }
 
-// TestAdminJob_AdjustmentLinkageRecordsTheRightActionAndActor 守 G16／G19 的**稽核軌跡**。
-//
-// 🔴 為什麼之前沒被抓到：opAt() 不設 AdjustmentID，而 advanceAdjustmentForAdmin 的
-// 第一行就是 `if op.AdjustmentID == nil { return nil }` —— 所有既有的 AdminJob 測試
-// 都沒有走進這條路徑，於是裡面寫死的 reason_code 與 actor=0 一路活到 dev。
-//
-// dev 實測（第 3 輪 ALW-06）按下 ADM「重試」之後的兩列軌跡：
-//
-//	OPERATION  FAILED_PERMANENT → READY   / ADMIN_JOB_RETRY  / actor=2600000022  ← 對
-//	ADJUSTMENT FAILED_PERMANENT → PENDING / ADMIN_JOB_CANCEL / actor=0           ← 錯
-//
-// 同一個動作在稽核上被記成兩件不同的事，而且操作者不見了。
 func TestAdminJob_AdjustmentLinkageRecordsTheRightActionAndActor(t *testing.T) {
 	for _, c := range []struct {
 		name       string
@@ -327,9 +306,6 @@ func TestAdminJob_Retry_ResetAttemptsEdges(t *testing.T) {
 	}
 }
 
-// 🔴 這支守的是「document 停在 AWAITING_MANUAL 而 operation 被推成 READY」那個洞：
-// worker 撈到 READY 的 job、MarkIssuing 的 allowed-from 不成立 ⇒ rows=0 靜默失敗，
-// 那一筆從此卡在「READY 但永遠送不出去」而沒有任何告警。
 func TestAdminJob_Retry_ResumesAwaitingManualDocument(t *testing.T) {
 	fx := newJobFixture(opAt("FAILED_PERMANENT", 5), docAt("AWAITING_MANUAL", "PROVIDER_RESULT_UNKNOWN"))
 
@@ -391,7 +367,6 @@ func TestAdminJob_Retry_PlatformFundedDiscount(t *testing.T) {
 	}
 }
 
-// 「結果不明」一律不可重試——那正是它的定義；重送可能開出第二張發票。
 func TestAdminJob_Retry_UnknownStatesRejected(t *testing.T) {
 	for _, from := range []string{"WAITING_CONFIRMATION", "FAILED_UNKNOWN", "SENDING", "SUCCEEDED"} {
 		t.Run(from, func(t *testing.T) {
@@ -422,7 +397,6 @@ func TestAdminJob_Retry_VersionConflict(t *testing.T) {
 	}
 }
 
-// CAS rows=0（別人搶先改走）必須回明確業務碼，不得靜默成功。
 func TestAdminJob_Retry_CASRowsZero(t *testing.T) {
 	fx := newJobFixture(opAt("FAILED_PERMANENT", 5), docAt("ISSUE_FAILED", ""))
 	fx.ops.casFails = true
@@ -517,19 +491,6 @@ func TestAdminJob_Cancel_DetailRequired(t *testing.T) {
 	}
 }
 
-// TestAdminJob_ReportManualResult_ReissueSettlesChain 守 2026-09-08 dev 實測抓到的缺口。
-//
-// 現象：ADM 把一張**重開票**標成 RESOLVED_EXTERNALLY（賣家自行開立）之後，
-//
-//	① 原票停在 VOIDED（沒有轉 SUPERSEDED）⇒ I8 InvoiceVoidWithoutReissue 永久紅
-//	   （它的述詞是 status='VOIDED' 且無 ISSUED 後繼，而外部開立的後繼永遠不是 ISSUED）
-//	② correction 停在 REISSUE_FAILED、reissued_document_id 永遠 NULL
-//	   ⇒ InvoiceCorrectionReissueFailed 永久紅（§7.3.6「最嚴重的單一狀態」）
-//
-// dev 上兩筆各卡了 4～7 天，同一個缺口同時點亮兩條 critical。
-//
-// 成因是 #3089 A 組只修了一半：端點 52 的重試路徑補了 advanceCorrectionForAdmin，
-// 而端點 56／62 這條**同樣讓 document 走到終態**的路徑沒有對應的收尾。
 func TestAdminJob_ReportManualResult_ReissueSettlesChain(t *testing.T) {
 	const originalID int64 = 4243
 	op := opAt("MANUAL_PROCESS_ALLOWED", 5)
@@ -571,10 +532,6 @@ func TestAdminJob_ReportManualResult_ReissueSettlesChain(t *testing.T) {
 	}
 }
 
-// 反例：不是重開票時一格都不准碰。
-//
-// 🔴 這一支才是上面那支的鑑別力來源：少了它，「無條件對所有外部開立都跑一次鏈路收尾」
-// 也會讓上面那支通過，而那會在一般的開票失敗轉外部開立上動到不該動的表。
 func TestAdminJob_ReportManualResult_NonReissueLeavesChainAlone(t *testing.T) {
 	fx := newJobFixture(opAt("MANUAL_PROCESS_ALLOWED", 5), docAt("AWAITING_MANUAL", "PROVIDER_RESULT_UNKNOWN"))
 
@@ -703,7 +660,6 @@ func TestAdminJob_ReportManualResult_FormatGuards(t *testing.T) {
 	}
 }
 
-// document 拒絕轉移（兩列不自洽）必須 rollback 整筆，不得放行。
 func TestAdminJob_ReportManualResult_DocumentDriftFailsLoud(t *testing.T) {
 	fx := newJobFixture(opAt("MANUAL_PROCESS_ALLOWED", 5), docAt("ISSUED", ""))
 	fx.docs.resolveDocFails = true
@@ -739,11 +695,6 @@ func assertNoPIIInAudit(t *testing.T, e domain.NewAdminAuditLogEntry) {
 	}
 }
 
-// TestNeedsFundingDecision 釘住寫入端（端點 52 的閘門）與讀取端（A05 的旗標）
-// 共用同一個述詞（#3031）。
-//
-// 兩份定義的後果沒有錯誤訊息：清單說「不需要裁決」而重試時被擋，或反過來——
-// 使用者看到的只是「按鈕點了沒反應」。
 func TestNeedsFundingDecision(t *testing.T) {
 	awaiting := codemeta.InvoiceDocumentStatusAwaitingManual.Value
 	other := codemeta.InvoiceDocumentStatusPending.Value
@@ -778,12 +729,6 @@ func adjustmentOpAt(status string, version int64, adjID int64) domain.Operation 
 	return op
 }
 
-// TestAdminJob_RetryAlsoRevivesAdjustment 是 G16。
-//
-// 🔴 沒有這一格，ADM 對一個失敗的折讓 job 按端點 52 重試會**必然再失敗**：
-// operation 回到 READY，而 adjustment 還停在 FAILED_PERMANENT ⇒ 下一輪 claim 的
-// MarkSending（allowed-from = PENDING）rows=0 ⇒ 整條軸再死一次，
-// 而 ADM 只會看到「它又失敗了」，看不出真正的原因。
 func TestAdminJob_RetryAlsoRevivesAdjustment(t *testing.T) {
 	fx := newJobFixture(adjustmentOpAt("FAILED_PERMANENT", 5, 7101), docAt("ISSUED", ""))
 	fx.adjs.adj = domain.Adjustment{
@@ -805,10 +750,6 @@ func TestAdminJob_RetryAlsoRevivesAdjustment(t *testing.T) {
 	}
 }
 
-// TestAdminJob_CancelAlsoCancelsUnsentAdjustment 是 G19。
-//
-// uq_invadj_* 都排除 CANCELLED ⇒ 唯一鍵同時釋放，同一筆退款之後可以重新建列。
-// 不收的話那個鍵被一筆永遠不會執行的列佔著。
 func TestAdminJob_CancelAlsoCancelsUnsentAdjustment(t *testing.T) {
 	fx := newJobFixture(adjustmentOpAt("FAILED_PERMANENT", 5, 7101), docAt("ISSUED", ""))
 	fx.adjs.adj = domain.Adjustment{
@@ -831,13 +772,6 @@ func TestAdminJob_CancelAlsoCancelsUnsentAdjustment(t *testing.T) {
 	}
 }
 
-// TestAdminJob_CancelLeavesSendingAdjustmentAlone 是上一支的**反面**，也是 G19
-// allowed-from 不含 SENDING 的理由。
-//
-// 🔴 租約持有中代表**可能正在打 AMEGO**。那時把我方帳上的 adjustment 標成 CANCELLED，
-// 會造出「我方已取消、對方端已生效」——而折讓單是法定憑證。
-// SQL 的述詞負責擋，這支測試守「擋住之後不得回錯誤」：ADM 的意圖是對 operation 操作，
-// adjustment 不在那一格時，正確結果是「不動它」而不是讓整個操作失敗。
 func TestAdminJob_CancelLeavesSendingAdjustmentAlone(t *testing.T) {
 	fx := newJobFixture(adjustmentOpAt("FAILED_PERMANENT", 5, 7101), docAt("ISSUED", ""))
 	fx.adjs.adj = domain.Adjustment{
@@ -899,11 +833,6 @@ func TestAdminJob_Retry_AdvancesReissueFailedCorrection(t *testing.T) {
 	}
 }
 
-// TestAdminJob_Retry_CorrectionCASUsesCorrectionOwnVersion 守「兩個獨立樂觀鎖不得混用」。
-//
-// operation 的 version 是 5、correction 的是 3。若 usecase 拿 ADM 帶進來的
-// operation version 去做 correction 的 CAS，替身會回 rows=0（它鏡射了 SQL 的述詞），
-// correction 就不會前進——而那是**靜默**的。
 func TestAdminJob_Retry_CorrectionCASUsesCorrectionOwnVersion(t *testing.T) {
 	const originalDocID = 8001
 	fx := newJobFixture(opAt("FAILED_PERMANENT", 5), reissueDocAt("ISSUE_FAILED", originalDocID))
@@ -923,10 +852,6 @@ func TestAdminJob_Retry_CorrectionCASUsesCorrectionOwnVersion(t *testing.T) {
 	}
 }
 
-// TestAdminJob_Retry_NoCorrectionIsNotAnError 守「rows=0 是常態」。
-//
-// 絕大多數重試的 document 根本不是重開票（OriginalDocumentID 為 nil）。
-// 這條路徑回 error 會讓一個合法的 ADM 操作因為別的表沒有對應列而失敗。
 func TestAdminJob_Retry_NoCorrectionIsNotAnError(t *testing.T) {
 	fx := newJobFixture(opAt("FAILED_PERMANENT", 5), docAt("ISSUE_FAILED", ""))
 	if _, err := fx.uc.Retry(context.Background(), RetryJobInput{
@@ -942,19 +867,6 @@ func TestAdminJob_Retry_NoCorrectionIsNotAnError(t *testing.T) {
 	}
 }
 
-// TestAdminJob_ReportManualResult_DocumentRejects 重現 #3112。
-//
-// VOID 類型的 job 走完 A4（受控取消 → 雙人解鎖）之後，operation 進
-// MANUAL_PROCESS_ALLOWED 而 document 停在 VOIDED；而
-// MarkInvoiceDocumentResolvedExternally 的 allowed-from 只有
-// `ISSUE_FAILED` 與 `AWAITING_MANUAL` ⇒ document 那句 rows=0 ⇒ 呼叫端回 error。
-//
-// 🔴 **這支測試在 2026-09-04 之前寫不出來**：`fakeDocRepo.MarkResolvedExternally`
-// 無條件回 true，所以這條分支在測試裡根本不存在，而它是 dev 上真的炸出 500 的那一條。
-// 這是「替身沒鏡射真實守衛」的教科書實例——修 fake 才讓缺陷變得可測。
-//
-// ⚠️ 本測試斷言的是**現狀**（回 error）。#3112 決定 VOID／ALLOWANCE 類型該落哪一格
-// 之後，這裡要改成斷言那個可分辨的業務碼，而不是繼續容忍 500。
 func TestAdminJob_ReportManualResult_DocumentRejects(t *testing.T) {
 	fx := newJobFixture(opAt("MANUAL_PROCESS_ALLOWED", 5), docAt("VOIDED", ""))
 
@@ -967,10 +879,6 @@ func TestAdminJob_ReportManualResult_DocumentRejects(t *testing.T) {
 	}
 }
 
-// #3112 的實際成因：VOID 類型走完 A4 之後用端點 56 收尾。
-//
-// 修復前這一格回 500（errExternalDocumentStateDrift 把它當成故障），
-// 而它其實是「這個類型沒有『自行開立的發票號碼』可回報」——說得清楚的業務結果。
 func TestAdminJob_ReportManualResult_NonIssuanceTypeReturns9349(t *testing.T) {
 	op := opAt("MANUAL_PROCESS_ALLOWED", 5)
 	op.OperationType = codemeta.InvoiceOperationTypeVoid.Value
@@ -984,7 +892,6 @@ func TestAdminJob_ReportManualResult_NonIssuanceTypeReturns9349(t *testing.T) {
 	}
 }
 
-// 開立類仍然走得通（守衛沒有放寬過頭）。
 func TestAdminJob_ReportManualResult_ReissueStillAllowed(t *testing.T) {
 	op := opAt("MANUAL_PROCESS_ALLOWED", 5)
 	op.OperationType = codemeta.InvoiceOperationTypeReissue.Value

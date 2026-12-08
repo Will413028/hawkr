@@ -16,10 +16,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// TargetDraft 是回價草稿過時的 conflictTarget。
 const TargetDraft = "draft"
 
-// ParseVersion 解析版本字串（伺服器發的版本是十進位正整數）；空字串回 0（沒有版本）。格式不對回 INVALID_ARGUMENT，指向 field。
 func ParseVersion(field, raw string) (int32, error) {
 	if raw == "" {
 		return 0, nil
@@ -38,9 +36,6 @@ func isDraftTooLarge(err error) bool {
 	return errors.As(err, &pg) && pg.Code == "23514" && pg.ConstraintName == draftSizeConstraint
 }
 
-// UpsertDraft 建立或更新這家店對這筆詢價的回價草稿（整份覆寫）。草稿只驗形狀與長度（NormalizeDraft；整份太大由 DB 的 CHECK 擋，回 INVALID_ARGUMENT／Draft），不驗必填欄位與金額恆等式，買家讀不到。
-// expectedDraftVersion 是空字串表示建立第一版，草稿已存在卻帶空、或帶的版本不是目前的回 ABORTED／VERSION_CONFLICT（conflictTarget 是 draft）；版本格式不對回 INVALID_ARGUMENT（expected_draft_version）。
-// 詢價不是發給這家店的回 NOT_FOUND；停止寫入（見套件說明）回 FAILED_PRECONDITION／RFQ_RECIPIENT_CLOSED。
 func (s Service) UpsertDraft(ctx context.Context, storeID int64, publicationID uuid.UUID, expectedDraftVersion string, in model.QuoteInput) (model.SellerDraft, error) {
 	if err := s.check(); err != nil {
 		return model.SellerDraft{}, err

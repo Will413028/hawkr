@@ -30,3 +30,6 @@ CREATE EVENT TRIGGER atlas_dev_install_extensions ON ddl_command_end WHEN TAG IN
 SQL
 cd "$dir"
 atlas migrate diff "$name" --env dev --dev-url "postgres://postgres:atlas@127.0.0.1:$port/postgres?sslmode=disable"
+latest="$(ls migrations/*.sql | sort | tail -1)"
+perl -i -ne 'print unless /^\s*--/' "$latest"
+atlas migrate hash --dir file://migrations

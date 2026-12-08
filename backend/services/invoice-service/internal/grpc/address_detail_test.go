@@ -8,11 +8,6 @@ import (
 
 func sp(s string) *string { return &s }
 
-// #3031：三段地址分開回。
-//
-// 🔴 這裡的風險是**舊資料**：address_city 落地之前，business_address 是串接後的整段，
-// 那是它當初唯一存得下來的形態。一律拆的話，2026-09-02 之前送過稅籍的賣家會在 S02
-// 看到一個少了縣市與行政區的地址——而那是他當初填對的資料，畫面上沒有任何錯誤。
 func TestAddressDetailOf(t *testing.T) {
 	cases := []struct {
 		name string
@@ -58,7 +53,6 @@ func TestAddressDetailOf(t *testing.T) {
 	}
 }
 
-// toSellerTaxIdentity 三格各歸各位，且新舊資料都不掉東西。
 func TestToSellerTaxIdentity_SplitsAddress(t *testing.T) {
 	got := toSellerTaxIdentity(domain.SellerTaxProfile{
 		BusinessAddress: sp("台北市大安區忠孝東路一段1號"),

@@ -95,7 +95,6 @@ func adminApplication() model.KYCAdminApplication {
 	}
 }
 
-// GetKYCApplication 直接回公司補充文件的檢視網址與 asset_id（收款開通 ADR D36），不回 object key；讀取不寫稽核（稽核在檔案端點，每次讀圖才寫）。
 func TestGetKYCApplicationReturnsDocumentViewURIsAndAssetIDs(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
@@ -234,14 +233,12 @@ func TestRejectKYCMapsIssuesAndNeverPassesAnUnspecifiedOne(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 退回的問題的欄位違規對應到請求的路徑（含索引），模組的內部備註與總理由也各有路徑。
 func TestRejectKYCPathsExistInTheRequest(t *testing.T) {
 	if missing := rpc.CheckFieldPaths((&adminpb.RejectKYCRequest{}).ProtoReflect().Descriptor(), rejectKYCPaths); len(missing) > 0 {
 		t.Fatalf("rejectKYCPaths 在請求裡不存在：%v", missing)
 	}
 }
 
-// 後台的申請帶逐項問題與內部備註；賣家端的 KYCRejection 沒有內部備註（型別上就沒有這個欄位）。
 func TestAdminKYCCarriesIssuesAndInternalNote(t *testing.T) {
 	a := adminApplication()
 	note := "疑似翻拍"
@@ -262,7 +259,6 @@ func TestAdminKYCCarriesIssuesAndInternalNote(t *testing.T) {
 	}
 }
 
-// 契約的 KYCField 與模組的欄位路徑一對一：每個模組的欄位都對得到，每個非 UNSPECIFIED 的契約值也都是模組的欄位。
 func TestKYCFieldEnumMatchesTheModuleNames(t *testing.T) {
 	for _, name := range model.KYCFieldNames() {
 		if got, ok := kycFieldNames[kycFieldPB(name)]; !ok || got != name {
@@ -341,7 +337,6 @@ func TestListKYCApplicationsMapsFiltersAndBindsThePageTokenToThem(t *testing.T) 
 	wantInvalidArgument(t, err)
 }
 
-// 後台的 KYC 訊息全部是 JSON 可序列化的（沿用 protojson 的輸出沒有 INPUT_ONLY）。
 func TestAdminKYCMessagesCarryNoInputOnlyFields(t *testing.T) {
 	for _, m := range []proto.Message{&adminpb.KYCApplication{}, &adminpb.KYCApplicationSummary{}} {
 		var out map[string]any
@@ -422,7 +417,6 @@ func TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking(t *testing.
 	}
 }
 
-// 媒體給的型別不是圖片或 PDF（例如 text/html、svg）時，端點以不透明的二進位送出，瀏覽器不會把上傳的內容當網頁執行。
 func TestDocumentEndpointNeverServesActiveContentTypes(t *testing.T) {
 	path := "/api/files/admin/seller/kyc_applications/" + uuid.NewV7().String() + "/documents/0"
 	for ct, want := range map[string]string{
@@ -436,7 +430,6 @@ func TestDocumentEndpointNeverServesActiveContentTypes(t *testing.T) {
 	}
 }
 
-// 讀取紀錄分頁：token 綁申請與方法，換了申請就不能沿用；位置不完整被拒絕。
 func TestDocumentAccessListPagesWithAToken(t *testing.T) {
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	cursor := &model.KYCAuditCursor{At: now, ID: uuid.NewV7()}
@@ -466,8 +459,6 @@ func TestDocumentAccessListPagesWithAToken(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 文件讀取的錯誤各有自己的 HTTP 結果：media 不是機敏資產、或我們有這份檔而 media 說沒有，是資料不一致，
-// 404 加 error log；403 與一般找不到 404 不記 error。
 func TestDocumentEndpointClassifiesMediaFailures(t *testing.T) {
 	path := "/api/files/admin/seller/kyc_applications/" + uuid.NewV7().String() + "/documents/0"
 	for name, c := range map[string]struct {
@@ -495,7 +486,6 @@ func TestDocumentEndpointClassifiesMediaFailures(t *testing.T) {
 	}
 }
 
-// 後台 etag 是申請的版本加顯示的登記資料查詢的序號：核准與退回把兩個部分都交給模組比對，回應的 etag 用目前顯示的序號。
 func TestAdminEtagCarriesTheVersionAndTheDisplayedCheckSeq(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	h := newTestAdmin(m)
@@ -526,8 +516,6 @@ func TestAdminEtagCarriesTheVersionAndTheDisplayedCheckSeq(t *testing.T) {
 	}
 }
 
-// 登記資料查詢的呈現：FOUND 帶登記資料（拆得開的地址有 PostalAddress、拆不開只有原文）與比對欄位；其他結果沒有 registration；
-// 審核紀錄帶出依據的序號與時間，沒有引用時不設。
 func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	queried := time.Date(2026, 10, 7, 3, 0, 0, 0, time.UTC)
@@ -622,7 +610,6 @@ func TestRequeryKYCRegistrationUsesTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 登記資料的列舉與契約一一對應；現況與結果的值域各一份。
 func TestRegistrationEnumsMatchTheContract(t *testing.T) {
 	displayed := slices.DeleteFunc(model.RegistrationOutcomeValues(), func(o model.RegistrationOutcome) bool {
 		return o == model.RegistrationCancelled || o == model.RegistrationPending
@@ -637,7 +624,6 @@ func TestRegistrationEnumsMatchTheContract(t *testing.T) {
 	}
 }
 
-// 可以指出問題的欄位與「查詢當天是否在停業期間」都由伺服器算好：後台顯示端只讀，不自己寫型態對欄位的表或比對日期。
 func TestGetKYCApplicationCarriesServerComputedRules(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	queried := time.Date(2026, 10, 7, 3, 0, 0, 0, time.UTC)
@@ -677,8 +663,6 @@ func TestGetKYCApplicationCarriesServerComputedRules(t *testing.T) {
 	}
 }
 
-// 三組可用性由模組推導，handler 原樣轉出 can_* 與原因（句子是 StoreActionUnavailableText，與方法被拒絕時的錯誤同一個函式）；
-// 空清單就是可以做；idempotent 的原因沒有句子。
 func TestGetKYCApplicationCarriesTheActionAvailabilities(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	h := newTestAdmin(m)

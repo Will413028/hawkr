@@ -11,11 +11,6 @@ interface SellerCoverMediaProps {
 	mode?: "cover" | "ambient-contain";
 }
 
-/**
- * Canonical seller surfaces use width-filling cover placement so the 4:1
- * banner never leaves side bands. Ambient-contain remains available for
- * legacy previews that must preserve a non-canonical image in full.
- */
 export default function SellerCoverMedia({
 	src,
 	sizes,

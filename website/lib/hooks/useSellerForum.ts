@@ -41,7 +41,6 @@ import { queryKeys } from "@/lib/query/keys";
 import { useSubmittedItems } from "@/lib/query/submissions";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/** 自己剛送出、伺服器那份還不在已載入頁的項目；`key` 從送出中到成功都不變。 */
 export interface SubmittedEntry {
 	key: string;
 	entry: SellerForumComment;
@@ -59,7 +58,7 @@ interface UseSellerForumResult {
 	refresh: () => Promise<void>;
 	loadMore: () => Promise<void>;
 	post: (content: string) => Promise<void>;
-	/** `target` 是被回覆的那一則（頂層留言或某則回覆）。 */
+
 	reply: (target: SellerForumComment, content: string) => Promise<void>;
 	update: (entry: SellerForumComment, content: string) => Promise<void>;
 	remove: (entry: SellerForumComment) => Promise<void>;
@@ -73,7 +72,7 @@ const EMPTY_ENTRIES: SellerForumComment[] = [];
 
 interface Submission {
 	content: string;
-	/** UUIDv4：同一次送出沿用同一個，伺服器回同一則發言而不重複建立。 */
+
 	requestId: string;
 	authorName: string;
 	authorAvatar?: string;
@@ -129,10 +128,6 @@ function replyExtra(v: ReplySubmission): Partial<SellerForumComment> {
 	};
 }
 
-/**
- * 刪除的頂層留言底下還有回覆時，伺服器留下佔位項目（state 為 DELETED，沒有作者與內文）；
- * 沒有回覆的才消失（ListForumEntries 的契約）。
- */
 function placeholderOf(target: SellerForumComment): SellerForumComment {
 	return {
 		id: target.id,
@@ -149,10 +144,6 @@ function placeholderOf(target: SellerForumComment): SellerForumComment {
 	};
 }
 
-/**
- * `threadId` 設了是單一討論串：主列表只有該串的頂層項目（`GetForumThread`），其餘的回覆、修改、刪除照同一套邏輯對這份資料做；
- * 不設是店家討論區的頂層列表。
- */
 export function useSellerForum(
 	sellerId: string | undefined,
 	initialData?: SellerForumListResult,
@@ -582,7 +573,6 @@ export function useSellerForum(
 	};
 }
 
-/** 一則頂層留言的回覆串：展開時才讀，分頁與送出的做法與頂層相同。 */
 export function useForumReplies(
 	sellerId: string | undefined,
 	threadId: string,

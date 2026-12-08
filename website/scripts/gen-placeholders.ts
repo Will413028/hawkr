@@ -1,27 +1,3 @@
-/**
- * Placeholder images for the spots that used to hold photos, illustrations and
- * screenshots: a flat Hawkr brand colour with one Material Symbols glyph.
- *
- * Usage (from `website/`):
- *
- *   pnpm gen:placeholders
- *
- * Writes `public/placeholders/<name>.svg` from the `PLACEHOLDERS` table below
- * and removes files in that directory the table no longer lists. The table is
- * the only input besides two sources of truth:
- *
- *   - colours: `brand.*` in `design-system/cross-platform-tokens.json`
- *   - glyph paths: `@hawkr/icons` (Material Symbols, outlined)
- *
- * Output is deterministic (no timestamps, fixed attribute order, numbers
- * rounded to two decimals, one trailing newline), so a rerun leaves
- * `git status` clean; `tests/placeholders.test.ts` regenerates in memory and
- * compares byte for byte.
- *
- * To add a placeholder, add a row. Rows share a file when the spot has the same
- * purpose and aspect ratio; the width and height are the frame the image fills.
- * A new glyph name must first be added to `packages/hawkr-icons-ts/src/names.ts`.
- */
 import {
 	mkdirSync,
 	readdirSync,
@@ -47,24 +23,23 @@ type BrandToken =
 
 interface Cell {
 	icon: MaterialSymbolName;
-	/** Glyph colour token. */
+
 	color: BrandToken;
 }
 
 interface PlaceholderSpec {
-	/** File name without extension. */
 	name: string;
 	width: number;
 	height: number;
-	/** Background colour token; `null` leaves the image transparent. */
+
 	background: BrandToken | null;
-	/** Cells in row-major order; a plain placeholder is one cell. */
+
 	cells: readonly Cell[];
 	cols?: number;
 	rows?: number;
-	/** Glyph edge as a fraction of the shorter edge of its cell. */
+
 	iconRatio?: number;
-	/** Accessible name; omitted for purely decorative images. */
+
 	label?: string;
 }
 
@@ -267,7 +242,6 @@ function renderSpec(
 	return `${lines.join("\n")}\n`;
 }
 
-/** Every placeholder as `{ file, svg }`, in table order. */
 export function renderPlaceholders(): { file: string; svg: string }[] {
 	const colors = loadBrandColors();
 	const names = new Set<string>();

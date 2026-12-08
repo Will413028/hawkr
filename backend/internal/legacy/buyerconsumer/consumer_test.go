@@ -80,7 +80,6 @@ func TestPoisonEventIsAcknowledgedAndFollowingEventIsEnqueued(t *testing.T) {
 	}
 }
 
-// 店家是商家的訂單與買家的訂單一樣阻擋刪帳：訂單結案時兩側的帳號都要試著完成等待中的刪除，一側失敗不擋另一側。
 func TestOrderCompletedAlsoCompletesTheStoresAccount(t *testing.T) {
 	f := &fakeBuyer{accountID: 8}
 	jobs := &recordedJobs{}

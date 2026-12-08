@@ -29,13 +29,6 @@ type target struct {
 	store   seller.Store
 }
 
-// Send 送出一則訊息。順序：輸入驗證 → 解析對話與對方（含同一人擋）→ 重送判定的快速路徑（transaction 外，同一個 RequestID 回第一則）→ 守門 G1..G5（transaction 外的讀取）→
-// transaction 內先取 (買家, 店家, 寄件方, RequestID) 的 advisory lock，再在 transaction 內重做重送判定，之後才取買家與店家的守門鎖（FOR KEY SHARE，取到即是這次寫入看到的狀態）、
-// Confirm 圖片、配發 seq 並推進寄件人的已讀游標、寫訊息、發 MessageSent；任何一步失敗整筆回滾，圖片仍是暫存。
-//
-// 並行的同一個 RequestID 以入口的 advisory lock 序列化（B1-D26）：輸家等到贏家提交後，在 transaction 內的重送判定看到第一則並回傳，不會走到 Confirm。
-// messages 的唯一鍵留作最後防線，撞到就是程式錯誤（Internal）。快速路徑只為「已送出的訊息不因之後才發生的封鎖或停權而重送失敗」：守門在 transaction 之外，
-// 重送判定不能排在它後面。
 func (s *Service) Send(ctx context.Context, in model.SendInput) (model.Message, error) {
 	l := uitext.LocaleFrom(ctx)
 	body, err := s.checkInput(l, &in)

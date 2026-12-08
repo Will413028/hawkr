@@ -75,7 +75,6 @@ func currentStore() model.Store {
 	}
 }
 
-// UpdateMyStore 只套用 update_mask 列出的欄位，其餘沿用目前的值。
 func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -117,7 +116,6 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 	}
 }
 
-// onboarding_completed 是 OUTPUT_ONLY：UpdateMyStore 不會改它，只有 CompleteMyStoreOnboarding 會。
 func TestOnboardingIsOnlyCompletedByItsOwnMethod(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -137,7 +135,6 @@ func TestOnboardingIsOnlyCompletedByItsOwnMethod(t *testing.T) {
 	}
 }
 
-// logo 與封面以 update_mask 列出的 staged token 換：列在 mask 裡才送給模組，沒列的不換（沿用）。
 func TestUpdateMyStoreSendsTheStagedTokensListedInTheMask(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -160,7 +157,6 @@ func TestUpdateMyStoreSendsTheStagedTokensListedInTheMask(t *testing.T) {
 	}
 }
 
-// 模組輸入的欄位都對應到請求訊息裡真的存在的路徑，包含 staged token。
 func TestFieldPathsPointAtRequestFields(t *testing.T) {
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
@@ -179,8 +175,6 @@ func TestFieldPathsPointAtRequestFields(t *testing.T) {
 	}
 }
 
-// ApplyStore 的請求只有模組的 ApplyInput 接受的欄位，每一個都送給模組；來源 IP 取自入口放進 ctx 的值、User-Agent 取自請求的
-// header，不在請求訊息裡。
 func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -214,7 +208,6 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 	}
 }
 
-// 請求的同意原樣轉給模組：UNSPECIFIED 與不認得的列舉值不會變成有效的種類（模組以空字串與數字字串拒絕）。
 func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -239,7 +232,6 @@ func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 	}
 }
 
-// ApplyStore 的模組錯誤原樣交回；沒有呼叫者是 internal，不是給使用者的訊息。
 func TestApplyStoreErrorsAndMissingPrincipal(t *testing.T) {
 	m := &fakeModule{applyErr: apperr.InvalidInputOn([]string{"StoreName"}, "店名必填")}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -252,8 +244,6 @@ func TestApplyStoreErrorsAndMissingPrincipal(t *testing.T) {
 	}
 }
 
-// GetMyStore 每個能力回報一項（含 PUBLIC_LISTING），依 SellerCapability 的數字順序；缺的條件依 SellerRequirement 的數字順序，
-// 啟用的能力沒有缺項。
 func TestGetMyStoreListsEveryCapabilityStatusInProtoNumberOrder(t *testing.T) {
 	m := &fakeModule{}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -298,7 +288,6 @@ func (f *fakeFollowers) BatchDisplay(context.Context, []int64) ([]buyer.Display,
 	return f.displays, nil
 }
 
-// ListMyFollowers 讀呼叫者現任店家的粉絲；page token 只對同一家店有效，已刪除的買家只有 id。
 func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name := "小明"
@@ -336,7 +325,6 @@ func TestUpdateMyStoreRequiresTheStoreAndTheEtag(t *testing.T) {
 	}
 }
 
-// 需要店家的 handler 拿不到 ctx 裡的店家是宣告與 handler 對不上：沒有分類的錯誤（internal），不放行。
 func TestHandlersWithoutAnActingStoreFailClosed(t *testing.T) {
 	h := mustApp(t, &fakeModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	_, err := h.GetMyStore(context.Background(), connect.NewRequest(&pb.GetMyStoreRequest{}))
@@ -348,7 +336,6 @@ func TestHandlersWithoutAnActingStoreFailClosed(t *testing.T) {
 	}
 }
 
-// logo_staged_token 或 cover_staged_token 列在 update_mask 卻是空的：契約沒有清除圖片的操作，回 invalid_argument 指向該欄位。
 func TestUpdateMyStoreRejectsAnEmptyStagedTokenInTheMask(t *testing.T) {
 	for _, path := range []string{"logo_staged_token", "cover_staged_token"} {
 		m := &fakeModule{updated: currentStore()}
@@ -362,7 +349,6 @@ func TestUpdateMyStoreRejectsAnEmptyStagedTokenInTheMask(t *testing.T) {
 	}
 }
 
-// 買家的頭像是完整網址（舊資料）時不組成 URI template：與其他買家清單同一個 guard，回 Unavailable。
 func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name, avatar := "小明", "https://cdn.example.com/a.png"
@@ -377,7 +363,6 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	}
 }
 
-// 解得開但內容不合法的 page token（沒有 ID）回 invalid_argument，與買家清單同一個檢查（rpc.ValidCursor）。
 func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 	f := &fakeFollowers{}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -389,7 +374,6 @@ func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 	}
 }
 
-// UpdateMyStore 不接受已移除的 food_business 路徑：未知的路徑是 invalid_argument。
 func TestUpdateMyStoreRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -402,7 +386,6 @@ func TestUpdateMyStoreRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 	}
 }
 
-// GetMyStore 的 suspended 與 capabilities 的 NOT_SUSPENDED 缺項由同一個 stint.Derive 結果（Store.Suspended）產生：兩者永遠一起改變。
 func TestGetMyStoreSuspendedAgreesWithTheNotSuspendedRequirement(t *testing.T) {
 	for _, suspended := range []bool{false, true} {
 		st := currentStore()
@@ -432,8 +415,6 @@ func sanctionsOf(suspended bool) *model.Sanctions {
 	return model.SanctionedBy(model.EffectiveMeasure{Kind: model.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: model.BasisViolation})
 }
 
-// GetMyStoreOpening 把模組的可用性與原因（依優先序）原樣對到契約：帳號是呼叫者、原因順序不變、可以開店時沒有原因；沒有呼叫者是沒有分類的錯誤；
-// 列舉與模組的原因一對一。
 func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 	var unavailable []model.OpeningUnavailability
 	for _, b := range []model.OpeningBlocker{model.OpeningTerminated, model.OpeningSuspended, model.OpeningAccountDeleting, model.OpeningStoreExists} {

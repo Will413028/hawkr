@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getDelegatedCookieName } from "../features/delegated-operations/server/session";
 
-/**
- * 代行公開圖片上傳的三支 BFF（MediaDelegatedService 的 BeginUpload、CompleteUpload、GetUpload）：
- * 憑證只走 X-HK-Operation-Session，送出前的檢查失敗一律不打上游，且不做綁定店比對（路徑沒有 storeId）。
- */
-
 const CREDENTIAL = "dops_test_credential_0123456789abcdef";
 const LOCAL_ORIGIN = "http://localhost:3000";
 const SERVICE = "hawkr.media.v1alpha1.MediaDelegatedService";

@@ -190,8 +190,6 @@ func TestRequestClosedDeletesAccountAndCompletes(t *testing.T) {
 	}
 }
 
-// 買家刪帳時兩個方向的封鎖都刪：buyer 擁有的（他發起的兩種，以及以他為對象的買家封鎖買家）與 seller 擁有的（各店對他的封鎖）；
-// 無關的封鎖不受影響。拿掉 closeParticipants 對 Seller.ClearBlocksAgainstBuyer 的呼叫，各店對他的封鎖會留下，這個測試失敗。
 func TestRequestClosedDeletesBlocksInBothDirections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -254,7 +252,6 @@ func TestAlreadyDeletedRepeatsCompleted(t *testing.T) {
 	}
 }
 
-// 若移除 partial UNIQUE，此測試的 DB 插入斷言會失敗。
 func TestPendingRequestUniqueAndRepeatedRequest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -309,7 +306,6 @@ func TestCompletePendingChecksOrdersAgain(t *testing.T) {
 	}
 }
 
-// 沒有待辦的帳號不必對訂單發 RPC：先確認待辦存在，才查未結訂單。
 func TestCompletePendingWithoutARequestDoesNotQueryOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -336,8 +332,6 @@ func TestOrdersErrorWritesNothing(t *testing.T) {
 	}
 }
 
-// 查完買家訂單之後、進交易之前帳號才開店：交易前沒有把店家納入查詢，交易內讀到店家就不寫入、要求重試。拿掉交易內的
-// 店家比對，這次交錯會在沒查過店家訂單的情況下刪帳並關店。
 func TestStoreOpenedBetweenOrdersReadAndTransactionWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -377,7 +371,6 @@ func (g *grantSellerBeforeLock) DeleteAccount(ctx context.Context, id int64) err
 	return g.inner.DeleteAccount(ctx, id)
 }
 
-// 交易外讀帳號時還沒有 SELLER，取得帳號鎖之前才授予（沒有店家）：交易內的成對檢查回 internal，不刪帳、不寫入。
 func TestSellerGrantedBeforeTransactionLockIsNotDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -435,7 +428,6 @@ func TestConcurrentRequestsReuseOneProcessRow(t *testing.T) {
 	}
 }
 
-// 帳號活著 ⇔ 買家活著；若把沒有買家的帳號當成「無 buyer participant」刪帳，這裡會觀察到刪帳或寫入。
 func TestAccountWithoutBuyerIsInternalError(t *testing.T) {
 	t.Parallel()
 	cases := map[string]func(*fixture, int64){
@@ -473,7 +465,6 @@ func TestAccountWithoutBuyerIsInternalError(t *testing.T) {
 	}
 }
 
-// 若週期工作遇錯就停止，後面可完成的帳號仍會維持 pending。
 func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -504,7 +495,6 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 	}
 }
 
-// 若重送時跳過 attempt insert，此測試的第二筆計數會失敗。
 func TestAdminAttemptAfterOwnerPendingIsRecorded(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -613,8 +603,6 @@ func adminRequest(accountID int64) RequestInput {
 	return RequestInput{AccountID: accountID, Requester: Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }
 
-// 管理員刪除整個帳號時，店家是參與者：關店、關閉買家、刪帳號在同一個 transaction（拿掉 seller 的關閉，
-// 店家會留在 ACTIVE）。
 func TestAdminRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -633,7 +621,6 @@ func TestAdminRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	}
 }
 
-// 停權的賣家仍可以被管理員刪除（舊流程要求 IsActive，回誤導的 9204）。
 func TestAdminRequestDeletesSuspendedSeller(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -653,7 +640,6 @@ func TestAdminRequestDeletesSuspendedSeller(t *testing.T) {
 	}
 }
 
-// 有未結訂單時買家與店家一起進入等待；訂單結束後完成申請，兩者在同一個 transaction 關閉並刪帳號。
 func TestAdminPendingIncludesStoreAndCompletesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -685,7 +671,6 @@ func TestAdminPendingIncludesStoreAndCompletesIt(t *testing.T) {
 	}
 }
 
-// 帳號等待刪除時不能開店（identity 的 GrantRole 拒絕，開店整筆回滾），所以「等待期間才開的店」不會出現。
 func TestStoreCannotOpenWhileAccountPendingDeletion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -714,8 +699,6 @@ func TestStoreCannotOpenWhileAccountPendingDeletion(t *testing.T) {
 	}
 }
 
-// 回歸（審查 CR-F1）：店家隨管理員的申請進入等待後，賣家不能自己關店（等待刪除的店家沒有 CapAccountClose），帳號也
-// 不能再開店，所以「關店再開一間、完成申請卡住」的狀態做不出來；完成申請照樣關閉那間店。
 func TestPendingStoreCannotBeClosedOrReplacedByOwner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -738,7 +721,6 @@ func TestPendingStoreCannotBeClosedOrReplacedByOwner(t *testing.T) {
 	}
 }
 
-// 有 SELLER 卻沒有店家是不變量被破壞（關店與移除 SELLER 同一個 transaction）：回 internal，不寫入、不刪帳。
 func TestSellerRoleWithoutStoreIsInternalError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -762,8 +744,6 @@ func TestSellerRoleWithoutStoreIsInternalError(t *testing.T) {
 	}
 }
 
-// 有店家卻沒有 SELLER 是不變量被破壞（開店與授予同一個 transaction），不論角色都讀店家才查得出來（審查 CR-F2）：
-// 回 internal，不寫入、不刪帳。
 func TestStoreWithoutSellerRoleIsInternalError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -781,8 +761,6 @@ func TestStoreWithoutSellerRoleIsInternalError(t *testing.T) {
 	}
 }
 
-// 店家是商家的訂單與買家的訂單一樣阻擋管理員刪帳號：買家沒有未結訂單、店家有，買家與店家一起進入等待，不刪帳號；店家
-// 的訂單結清之後完成。拿掉管理員路徑的店家檢查，第一段會直接刪帳號。
 func TestAdminRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -818,7 +796,6 @@ func TestAdminRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-// 買家那一側已經有未結訂單時不必再問店家（結果相同）；買家側結清之後，店家側仍會擋住 CompletePending。
 func TestCompletePendingChecksTheStoreAfterTheBuyerSideClears(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -842,7 +819,6 @@ func TestCompletePendingChecksTheStoreAfterTheBuyerSideClears(t *testing.T) {
 	}
 }
 
-// 店家側查詢失敗時 fail-closed：管理員的申請不寫入，等待中的完成也不刪。
 func TestStoreOrdersErrorFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -875,8 +851,6 @@ func TestStoreOrdersErrorFailsClosed(t *testing.T) {
 	}
 }
 
-// 帳號本人的申請與管理員的申請一樣把店家當參與者：沒有未結訂單時，關閉買家、關閉店家、刪帳號在同一個 transaction，並且
-// 用 store_id 問店家的訂單。拿掉本人路徑的店家參與，店家會留在 ACTIVE 或申請被拒絕。
 func TestOwnerRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -898,7 +872,6 @@ func TestOwnerRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	}
 }
 
-// 店家側有未結訂單時，本人的申請讓帳號、買家與店家一起進入等待（買家側沒有訂單）；店家結清之後 CompletePending 完成。
 func TestOwnerRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -934,8 +907,6 @@ func TestOwnerRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-// 查完店家的訂單之後、進交易之前，店家關閉又重新入駐：查到的訂單不屬於現在的店家，申請不寫入、要求重試。拿掉交易內的
-// 同一個 stint 比對，這個交錯會直接刪帳號。
 func TestStoreReplacedAfterTheOrdersCheckWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

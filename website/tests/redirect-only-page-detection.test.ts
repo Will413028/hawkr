@@ -5,15 +5,6 @@ import {
 	isRedirectOnlyPageSource,
 } from "./e2e/helpers/app-route-inventory";
 
-/**
- * `discoverRedirectOnlyPages` 決定一個靜態頁屬於哪個 HTTP 回應類別
- * （site-links.spec.ts）。認錯的代價不是這支測試紅，而是**別支**測試紅：頁面
- * 會掉回「公開靜態頁」類、被斷言成 200，而它其實回 307。
- *
- * 2026-08-27 就是這樣擋掉一次 main 部署（run 33093420954）：偵測器原本要求
- * 函式主體「只有一行」，某個頁面在 redirect 前面加了一行
- * `if (!HAWKR_AGENT_ENABLED) notFound();` —— 行為一個字都沒變，類別卻換了。
- */
 test("守衛行不會讓一個 redirect-only 頁換類別", () => {
 	const guarded = `
 import { notFound } from "next/navigation";

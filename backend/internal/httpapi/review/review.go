@@ -1,5 +1,3 @@
-// Package review 是 review 模組的 Connect handler：前台的 hawkr.review.v1alpha1。這裡只做欄位的轉換與顯示資料的組裝
-// （作者名稱與頭像來自 buyer、圖片網址由 rpc.Images 組成），規則在 internal/modules/review。
 package review
 
 import (
@@ -24,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Reads 是評價的讀取來源（*review.Module）。viewerBuyerID 大於 0 時模組套用觀看者的封鎖。
 type Reads interface {
 	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
@@ -36,19 +33,16 @@ type Reads interface {
 	ProductStats(ctx context.Context, productID uuid.UUID) (review.ProductStats, error)
 }
 
-// Writes 是評價的寫入來源（*review.Module）。
 type Writes interface {
 	Submit(ctx context.Context, in review.SubmitInput) (review.Review, error)
 	Reply(ctx context.Context, in review.ReplyInput) (review.Review, error)
 }
 
-// Buyers 是呼叫者的買家身分與作者顯示資料的來源（*buyer.Module）。
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
-// Stores 是店家的來源（*seller.Module）：呼叫者此刻的店，以及依 ID 讀店（含已關閉的）。
 type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 	Store(ctx context.Context, storeID int64) (seller.Store, error)

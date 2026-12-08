@@ -5,17 +5,6 @@ import test from "node:test";
 import { readTrackGeometry } from "../components/shared/MasonryGrid";
 import { MARKET_PRODUCT_GRID_BREAKPOINTS } from "../features/market/components/marketProductGridBreakpoints";
 
-/**
- * #423 guards, at the level a DOM-less unit test can reach.
- *
- * The end-to-end invariant ("the grid does not re-deal itself on hydration")
- * lives in tests/e2e/masonry-column-parity.spec.ts, because only a browser
- * resolves `auto-fill`. What is checkable here is the property that makes that
- * invariant hold by construction: there is exactly ONE declaration of the
- * column count, and both consumers read that same declaration. A regression
- * here is a regression there, and this runs in a second.
- */
-
 const root = path.join(import.meta.dirname, "..");
 const read = (relative: string) =>
 	readFileSync(path.join(root, relative), "utf8");

@@ -62,7 +62,6 @@ func appendContent(t *testing.T, svc session.Service, s session.Session, author 
 	time.Sleep(2 * time.Millisecond)
 }
 
-// latest_session_empty：沒有任何對話時 session_id 空字串、沒有訊息。
 func TestLatestWithNoSessionIsEmpty(t *testing.T) {
 	want := loadFixture(t, "latest_session_empty.json").RPCResult.LatestSession
 	got, err := Latest(t.Context(), session.InMemoryService(), 4242)
@@ -74,7 +73,6 @@ func TestLatestWithNoSessionIsEmpty(t *testing.T) {
 	}
 }
 
-// latest_session_after_chat：只列有文字的事件（tool 呼叫與回應略過）、thought 不外流、時間由舊到新，角色 model 對外是助理。
 func TestLatestAfterChatMatchesTheRecordedHistory(t *testing.T) {
 	want := loadFixture(t, "latest_session_after_chat.json").RPCResult.LatestSession
 	svc := session.InMemoryService()
@@ -102,7 +100,6 @@ func TestLatestAfterChatMatchesTheRecordedHistory(t *testing.T) {
 	}
 }
 
-// 以最後更新時間挑最新的對話；別的買家的對話一律不會出現。
 func TestLatestPicksTheMostRecentlyUpdatedSessionOfThisBuyerOnly(t *testing.T) {
 	svc := session.InMemoryService()
 	older := newSession(t, svc, 1, "older")
@@ -125,7 +122,6 @@ func TestLatestPicksTheMostRecentlyUpdatedSessionOfThisBuyerOnly(t *testing.T) {
 	}
 }
 
-// 只回最近的 100 則：101 則時最舊的一則被捨去，順序仍是由舊到新。
 func TestLatestReturnsOnlyTheMostRecent100Messages(t *testing.T) {
 	svc := session.InMemoryService()
 	s := newSession(t, svc, 1, "long")
@@ -151,7 +147,6 @@ func (r *recordingGet) Get(ctx context.Context, req *session.GetRequest) (*sessi
 	return r.Service.Get(ctx, req)
 }
 
-// 讀取有界：對 session service 的請求帶 NumRecentEvents，不是整個對話讀回來再截。
 func TestLatestBoundsTheDatabaseRead(t *testing.T) {
 	svc := session.InMemoryService()
 	newSession(t, svc, 1, "any")

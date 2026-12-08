@@ -15,13 +15,7 @@ import {
 interface ProductGalleryProps {
 	thumbnails: string[];
 	productName: string;
-	/**
-	 * Product tags rendered as `#tag` pills in the top-right of the main
-	 * image — mirrors the cream chip on the small product card preview.
-	 * Pass already-formatted tag strings (with or without leading `#`); the
-	 * component prepends `#` if missing. Pass an empty array (or omit) to
-	 * hide the overlay entirely.
-	 */
+
 	tags?: string[];
 }
 

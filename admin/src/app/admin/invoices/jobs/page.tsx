@@ -28,12 +28,6 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 const JOBS_ENDPOINT = "/api/v1/admin/invoices/jobs";
 const PAGE_SIZE = 20;
 
-/**
- * 一個分頁一個子元件、一個獨立 `useQuery`。
- *
- * 做成單一元件切 `tab` state 會讓六組篩選／分頁互相污染（切到「需人工」時還帶著
- * 上一頁的訂單編號與第 3 頁）。ADM 既有的 `anomalies` 就是這個結構。
- */
 function JobsTable({ tab }: { tab: string }) {
 	const router = useRouter();
 	const [storeIdInput, setStoreIdInput] = useState("");

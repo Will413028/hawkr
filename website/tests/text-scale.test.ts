@@ -2,22 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-/**
- * 字體大小（小 / 中 / 大）的來源契約閘門。
- *
- * 這個設定的正確性靠**五個檔案同時成立**，而它們之間沒有任何型別或建置關係：
- *
- *   lib/theme/text-scale.ts              ← 唯一真實來源：key / attribute / boot script
- *   components/shared/RootDocument.tsx                       ← boot script 必須在 hydration 前跑
- *   styles/foundation/02-reset-layout.css← attribute → 根 font-size + --hk-text-scale
- *   styles/globals.css                   ← @theme --spacing 反向補償（沒有它＝整頁縮放）
- *   components/shared/*                  ← 入口（導覽列 / 頁尾 / 設定）
- *
- * 少了任何一條，功能不會報錯，只會**安靜地壞掉**：boot script 沒掛就是每次重整
- * 閃一次中字級；`--spacing` 沒補償就是連 44px 觸控目標一起縮到 38.5px。
- * 這支測試只讀原始碼字串，不需要瀏覽器，跑在 `node --test`。
- */
-
 const read = (relative: string) =>
 	readFile(new URL(`../${relative}`, import.meta.url), "utf8");
 

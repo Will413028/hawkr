@@ -31,9 +31,6 @@ func earningsByType(entries []EarningsEntry) map[EarningsType]EarningsEntry {
 	return out
 }
 
-// 帳本算術：轉入為正、收回為負、補差額為正，淨額只加總已完成的列。
-// mutation：收回列的金額不取負（SellerListEarnings 的 (-v.amount) 改成 v.amount）→ 收回是 +30、淨額 130，失敗。
-// mutation：補差額列從聯集拿掉 → 沒有 TOP_UP 列、淨額少 30，失敗。
 func TestTheEarningsLedgerSignsTransfersReversalsAndTopUps(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -61,7 +58,6 @@ func TestTheEarningsLedgerSignsTransfersReversalsAndTopUps(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 進行中與失敗的列不計入淨額；沒有收回的 RELEASED 與沒有補差額的退款不出現。
 func TestTheEarningsNetCountsOnlyCompletedEntries(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -76,9 +72,6 @@ func TestTheEarningsNetCountsOnlyCompletedEntries(t *testing.T) {
 	}
 }
 
-// 授權：只回呼叫的店家的列。別家店讀這張訂單回 NotFound（與不存在的訂單不分），列表也看不到；有付款但還沒有轉帳的訂單是空列、淨額 0。
-// mutation：SellerListEarnings 拿掉轉帳那一支的 store_id 條件 → 店家 8 看得到店家 7 的轉入，失敗。
-// mutation：SellerHasOrderPayment 拿掉 store_id 條件 → 店家 8 讀 E-4 不是 NotFound，失敗。
 func TestTheEarningsLedgerIsScopedToTheCallingStore(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -113,7 +106,6 @@ func TestTheEarningsLedgerIsScopedToTheCallingStore(t *testing.T) {
 	}
 }
 
-// 分頁與篩選：新的在前、每頁不重複不漏，時間篩選含起點不含終點，起點不早於終點回 InvalidInput。
 func TestTheEarningsLedgerPagesNewestFirstAndFiltersByTime(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

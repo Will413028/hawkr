@@ -3,26 +3,6 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-/**
- * 賣家列的代行入口有兩條互不相干的關閉路徑，設計書 6.1 對兩者的要求剛好相反：
- *
- *   ① 操作者自己沒有 session-create capability → 入口**不顯示**
- *      （驗收原文：「不能只用 disabled button 掩飾權限」）
- *   ② 目標店家不合格（停權／未啟用／缺 storeId）→ **停用按鈕，label 就是原因**
- *      （圖 3 的「綠野有機農場（停權中）」列：灰色藥丸寫著原因；字由伺服器給：「帳號停權中，無法代行。」）
- *
- * 修前兩者共用同一個布林，兩種情形都走隱藏 ⇒ 管理員看到的是「有些列有按鈕、有些
- * 沒有」，而原因整個消失。所以本檔的每一條都成對：①、② 各要能單獨被打紅。
- *
- * 這幾支真的把元件渲染出來（`renderToStaticMarkup`），不是拿 regex 掃源碼 ——
- * 「按鈕在不在」「有沒有 disabled」「上面寫什麼」正是 regex 最容易假綠的地方。
- * 為此要處理三件事，都與契約無關、純粹是把元件搬進 node 跑起來：
- *   - `.css` 匯入（`@/components/UI` 那條鏈）在 node 下是語法錯 → 換成空模組
- *   - React／react-query 必須是**單一實例**，走 `import()` 會拿到與元件不同的那份
- *     （package exports 的 ESM／CJS 兩個入口），context 就對不上 → 統一用 require
- *   - `useSearchParams()` 沒有 provider 時回 null，元件第一行就炸 → 自己給一個
- */
-
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 
@@ -55,11 +35,6 @@ const OperationPreflightDialog = requireFromTest(
 	"../src/features/delegated-operations/components/OperationPreflightDialog",
 ).default as unknown;
 
-/**
- * 元件用到的兩個 provider。不傳 `client` 時 query 一律是 disabled，不會發請求；
- * ③ 那一組會先用 `prefetchQuery` 把同一把 queryKey 的結果（成功或錯誤）放進 cache，
- * 元件 render 時直接讀到那個狀態 —— 不碰 react-query 內部，也不真的打網路。
- */
 function renderEntry(
 	props: Record<string, unknown>,
 	search = "",
@@ -94,15 +69,6 @@ const { DelegatedOperationClientError } = requireFromTest(
 	) => Error;
 };
 
-/**
- * 把 preflight 的結果（成功或錯誤）先放進 cache，元件 render 時直接讀到它。
- *
- * ⚠️ `retryOnMount: false` 不是為了省一次請求，是**沒有它就量不到錯誤態**：
- * react-query 的 `shouldLoadOnMount` 看的是「有沒有 data」而不是「有沒有 error」，
- * 掛載時它會樂觀地把無 data 的錯誤態重設成 pending／fetching（`fetchState` 那一段），
- * 於是單次 `renderToStaticMarkup` 永遠只看得到 loading，錯誤分支測不到。瀏覽器上不會
- * 有這個問題——那裡 fetch 會真的跑完再 render 第二次。
- */
 async function seedPreflight(result: {
 	resolve?: unknown;
 	reject?: unknown;
@@ -188,14 +154,6 @@ test("② 合格的列不受影響：仍是可按的入口，會開對話框", (
 	assert.match(html, /代行營運/u);
 });
 
-/**
- * ③ 單店畫面（商家詳情頁）走 `resolveEligibility`：資格由伺服器的 preflight 決定。
- *
- * 修前詳情頁自己算 `isApproved && suspensionConfirmed && !activeSuspension`，那份判準
- * 問不到 preflight 的任何一道前置 —— 治理停權只寫 `sellers.status`、不寫
- * `seller_suspensions` 列 ⇒ 按鈕照樣可按，點下去才被 9272 擋；feature flag 與 allowlist
- * 那一側（9265）更是完全看不到。
- */
 test("③ preflight 拒絕：按鈕停用，label 就是伺服器下發的原因", async () => {
 	const client = await seedPreflight({
 		reject: new DelegatedOperationClientError(
@@ -246,11 +204,6 @@ test("③ preflight 通過：仍是可按的入口", async () => {
 	assert.doesNotMatch(html, /\sdisabled\b/u);
 });
 
-/**
- * 「問不到」不是「不行」。preflight 回 404／502／504 時把入口畫成停用，管理員連
- * 重試的入口都沒有（重試鈕在對話框裡）——而伺服器端本來就 fail-closed，前端不必
- * 替它再擋一次。
- */
 test("③ preflight 問不到（非 403）：入口保持可按，讓對話框顯示錯誤與重試", async () => {
 	const client = await seedPreflight({
 		reject: new DelegatedOperationClientError(
@@ -303,11 +256,6 @@ test("賣家列把入口永遠掛上去，原因只來自伺服器給的 delegat
 	);
 });
 
-/**
- * JSX 的 `disabled` 只擋得住點擊，擋不住它**看起來**可以點：`.adm-operation-trigger`
- * 的金色底與 hover 浮起原本對停用態照樣生效（`:hover` 在 disabled 按鈕上仍然命中）。
- * 兩半各守一邊 —— 上面那支拿掉 `disabled` 會紅，這一支拿掉樣式才會紅。
- */
 test("停用態有自己的中性樣式，且 hover／active 不再套到它身上", async () => {
 	const css = await readFile(
 		"src/styles/pages/DelegatedOperations.css",
@@ -339,11 +287,6 @@ test("停用態有自己的中性樣式，且 hover／active 不再套到它身�
 	}
 });
 
-/**
- * A11：代行原因是必選，但同一張表單只有下方案件欄標了必填。修前這一組的必填性
- * 要等到送出被擋（handleSubmit 的「請選擇代行原因。」）才第一次現身，而設計稿是
- * 一進場就寫在標題上（`* 代行操作理由（必選）`）。
- */
 test("代行原因群組一進場就標示必選，與案件欄同一種寫法", () => {
 	const html = renderToStaticMarkup(
 		createElement(OperationPreflightDialog, {

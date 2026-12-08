@@ -8,8 +8,6 @@ import (
 	sdk "github.com/stripe/stripe-go/v87"
 )
 
-// MetaAttemptID 是搬錢物件的 metadata 鍵：值是建立呼叫的冪等鍵（嘗試 ID）。建立時由這個 client 寫入，Find* 依它比對，
-// 兩邊只在這裡對得上（Stripe 的 Search 是最終一致的，不用；列表是強一致的）。
 const MetaAttemptID = "attempt_id"
 
 const listPageLimit = 100
@@ -23,18 +21,16 @@ func createdFilter(after time.Time) (*sdk.RangeQueryParams, error) {
 	return &sdk.RangeQueryParams{GreaterThanOrEqual: after.Unix()}, nil
 }
 
-// PaymentIntentInput 是建立 PaymentIntent 的輸入；Currency 由呼叫方決定（D67：USD，金額是 cent）。
 type PaymentIntentInput struct {
 	Amount         int64
 	Currency       string
 	Description    string
 	TransferGroup  string
 	IdempotencyKey string
-	// Metadata 是額外的對帳欄位；MetaAttemptID 由 client 寫入，這裡帶同名的鍵會被覆寫。
+
 	Metadata map[string]string
 }
 
-// PaymentIntent 是 PaymentIntent 的快照。PaidAt 是最近一筆 charge 的建立時間（讀取時展開 latest_charge；沒有展開或沒有 charge 時為零值）。
 type PaymentIntent struct {
 	ID             string
 	Status         string
@@ -43,7 +39,7 @@ type PaymentIntent struct {
 	ClientSecret   string
 	LatestChargeID string
 	PaidAt         time.Time
-	// LastErrorCode 是最近一次付款嘗試失敗的原因碼：error code，沒有時用 decline code。
+
 	LastErrorCode string
 	Metadata      map[string]string
 }
@@ -73,7 +69,6 @@ func paymentIntentOf(pi *sdk.PaymentIntent) (PaymentIntent, error) {
 	return out, nil
 }
 
-// CreatePaymentIntent 以冪等鍵建立 PaymentIntent（Payment Element 用的自動付款方式、帶 transfer_group、不帶 on_behalf_of；spikes.md）。
 func (c *Client) CreatePaymentIntent(ctx context.Context, in PaymentIntentInput) (PaymentIntent, error) {
 	params := &sdk.PaymentIntentCreateParams{
 		Amount:                  sdk.Int64(in.Amount),
@@ -96,7 +91,6 @@ func (c *Client) CreatePaymentIntent(ctx context.Context, in PaymentIntentInput)
 	return paymentIntentOf(out)
 }
 
-// GetPaymentIntent 讀 PaymentIntent（展開 latest_charge 以取入帳時間）。
 func (c *Client) GetPaymentIntent(ctx context.Context, id string) (PaymentIntent, error) {
 	params := &sdk.PaymentIntentRetrieveParams{}
 	params.AddExpand(expandLatestCharge)
@@ -110,7 +104,6 @@ func (c *Client) GetPaymentIntent(ctx context.Context, id string) (PaymentIntent
 	return paymentIntentOf(out)
 }
 
-// CancelPaymentIntent 取消 PaymentIntent；已取消或已入帳時 Stripe 回 400，由呼叫方決定怎麼處理。
 func (c *Client) CancelPaymentIntent(ctx context.Context, id string) (PaymentIntent, error) {
 	params := &sdk.PaymentIntentCancelParams{}
 	params.AddExpand(expandLatestCharge)
@@ -124,8 +117,6 @@ func (c *Client) CancelPaymentIntent(ctx context.Context, id string) (PaymentInt
 	return paymentIntentOf(out)
 }
 
-// FindPaymentIntentByAttempt 列出 created 不早於 createdAfter 的 PaymentIntent（強一致的列表，不用 Search），回傳 metadata.attempt_id 相符的那筆。PaymentIntent 的列表沒有 metadata 或 transfer_group 篩選，
-// 所以在下限之後的範圍內比對；一直翻到列表結束，沒看完（任何一頁失敗、deadline 到了）回錯誤，不是 found=false。
 func (c *Client) FindPaymentIntentByAttempt(ctx context.Context, attemptID string, createdAfter time.Time) (PaymentIntent, bool, error) {
 	created, err := createdFilter(createdAfter)
 	if err != nil {
@@ -155,7 +146,6 @@ func (c *Client) FindPaymentIntentByAttempt(ctx context.Context, attemptID strin
 	return pi, err == nil, err
 }
 
-// Refund 是退款的快照。
 type Refund struct {
 	ID            string
 	Status        string
@@ -171,7 +161,6 @@ func refundOf(r *sdk.Refund) (Refund, error) {
 	return Refund{ID: r.ID, Status: string(r.Status), Amount: r.Amount, FailureReason: string(r.FailureReason), Metadata: r.Metadata}, nil
 }
 
-// CreateRefund 以冪等鍵對 PaymentIntent 建立退款（金額是 cent）；不帶 reverse_transfer（那是 destination charge 的參數，SCT 的撤回另行呼叫，spikes.md #7）。
 func (c *Client) CreateRefund(ctx context.Context, paymentIntentID string, amount int64, idempotencyKey string) (Refund, error) {
 	params := &sdk.RefundCreateParams{
 		PaymentIntent: sdk.String(paymentIntentID),
@@ -189,7 +178,6 @@ func (c *Client) CreateRefund(ctx context.Context, paymentIntentID string, amoun
 	return refundOf(out)
 }
 
-// GetRefund 讀退款。
 func (c *Client) GetRefund(ctx context.Context, id string) (Refund, error) {
 	var out *sdk.Refund
 	if err := c.call(ctx, func(ctx context.Context) (err error) {
@@ -201,7 +189,6 @@ func (c *Client) GetRefund(ctx context.Context, id string) (Refund, error) {
 	return refundOf(out)
 }
 
-// FindRefundByAttempt 列出 PaymentIntent 底下 created 不早於 createdAfter 的退款（payment_intent 加 created 篩選，強一致），回傳 metadata.attempt_id 相符的那筆。
 func (c *Client) FindRefundByAttempt(ctx context.Context, paymentIntentID, attemptID string, createdAfter time.Time) (Refund, bool, error) {
 	created, err := createdFilter(createdAfter)
 	if err != nil {
@@ -230,7 +217,6 @@ func (c *Client) FindRefundByAttempt(ctx context.Context, paymentIntentID, attem
 	return r, err == nil, err
 }
 
-// TransferInput 是建立轉帳的輸入：帶 source_transaction（付款的 charge）、金額是 cent、幣別必須等於入帳幣別（spikes.md #10）。
 type TransferInput struct {
 	Amount            int64
 	Currency          string
@@ -240,7 +226,6 @@ type TransferInput struct {
 	IdempotencyKey    string
 }
 
-// Transfer 是轉帳的快照；AmountReversed 是累計已撤回的金額。
 type Transfer struct {
 	ID             string
 	Amount         int64
@@ -255,7 +240,6 @@ func transferOf(t *sdk.Transfer) (Transfer, error) {
 	return Transfer{ID: t.ID, Amount: t.Amount, AmountReversed: t.AmountReversed, Metadata: t.Metadata}, nil
 }
 
-// CreateTransfer 以冪等鍵建立帶 source_transaction 的轉帳。
 func (c *Client) CreateTransfer(ctx context.Context, in TransferInput) (Transfer, error) {
 	params := &sdk.TransferCreateParams{
 		Amount:            sdk.Int64(in.Amount),
@@ -276,8 +260,6 @@ func (c *Client) CreateTransfer(ctx context.Context, in TransferInput) (Transfer
 	return transferOf(out)
 }
 
-// FindTransferByAttempt 以 transfer_group 與 created 下限篩選列出轉帳（強一致；Stripe 文件，List Transfers），回傳 metadata.attempt_id 相符的那筆。transferGroup 必填：
-// 沒有篩選就會列出整個平台的轉帳。
 func (c *Client) FindTransferByAttempt(ctx context.Context, transferGroup, attemptID string, createdAfter time.Time) (Transfer, bool, error) {
 	if transferGroup == "" {
 		return Transfer{}, false, errors.New("stripe：查回轉帳需要 transfer_group")
@@ -309,7 +291,6 @@ func (c *Client) FindTransferByAttempt(ctx context.Context, transferGroup, attem
 	return t, err == nil, err
 }
 
-// Reversal 是一次轉帳撤回的快照。
 type Reversal struct {
 	ID       string
 	Amount   int64
@@ -323,7 +304,6 @@ func reversalOf(r *sdk.TransferReversal) (Reversal, error) {
 	return Reversal{ID: r.ID, Amount: r.Amount, Metadata: r.Metadata}, nil
 }
 
-// CreateTransferReversal 以冪等鍵撤回轉帳的一部分或全部（金額是 cent）。
 func (c *Client) CreateTransferReversal(ctx context.Context, transferID string, amount int64, idempotencyKey string) (Reversal, error) {
 	params := &sdk.TransferReversalCreateParams{
 		ID:       sdk.String(transferID),
@@ -341,7 +321,6 @@ func (c *Client) CreateTransferReversal(ctx context.Context, transferID string, 
 	return reversalOf(out)
 }
 
-// FindReversalByAttempt 列出轉帳的撤回（強一致），回傳 metadata.attempt_id 相符的那筆。
 func (c *Client) FindReversalByAttempt(ctx context.Context, transferID, attemptID string) (Reversal, bool, error) {
 	var found *sdk.TransferReversal
 	err := listPages(ctx, c, func(ctx context.Context, after string) *sdk.V1List[*sdk.TransferReversal] {

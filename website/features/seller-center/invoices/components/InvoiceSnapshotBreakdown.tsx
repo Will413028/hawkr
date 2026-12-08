@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * S07 的金額與稅額快照（58A §B-2.3 (8)）。
- *
- * 既有的商品區 `<dl>`（`orders/OrderDetailClient.tsx` 的金額明細）沒有稅別、也沒有
- * 折扣的 `createdBy`＋`fundedBy` 兩個標籤，所以另立一支；版型仍是那組 `<dl>`。
- *
- * 🔴 金額一律走 `formatInvoiceAmount`（字串進、字串出）：**不得 `Number()` 之後再
- * 算數**。發票金額是法定憑證上的數字，前端做任何加總都是在製造第二份真相——小計、
- * 稅額、總計三個值後端都給了，這裡只負責印。
- *
- * 🔴 `lines[]` 只有 `PRODUCT`／`SHIPPING`／`DISCOUNT` 三值（不含 `BUNDLE_COMPONENT`）；
- * `DISCOUNT` 行的 `netAmount` 是**負數**，用 danger 色。
- */
-
 import {
 	INVOICE_LINE_TYPE_LABEL,
 	INVOICE_TAX_CATEGORY_LABEL,
@@ -22,13 +8,6 @@ import {
 import { formatInvoiceAmount } from "@/lib/invoices/display";
 import type { SellerInvoiceDocumentDetail } from "@/lib/invoices/seller-types";
 
-/**
- * 折扣的建立者與負擔者。
- *
- * 🔴 `fundedBy` **有三個值不是一個常數**：`UNDETERMINED` 是系統偵測到 ADMIN 券之後
- * fail-closed 轉人工的狀態，顯示「待平台確認」——空白或直接寫「賣家」都是在替平台
- * 對賣家宣告一個還沒決定的事實。
- */
 const PARTY_LABEL: Record<string, string> = {
 	SELLER: "賣家",
 	PLATFORM: "平台",
@@ -43,11 +22,6 @@ interface Props {
 	detail: SellerInvoiceDocumentDetail;
 }
 
-/**
- * 品項行沒有任何穩定唯一鍵（同一張發票可以有兩行同名同型別，例如兩筆不同來源的
- * 折扣），而清單是唯讀且不重排 ⇒ 用「型別＋名稱＋同組出現序」當 key。不直接用陣列
- * index 是因為 lint 會擋，且真正的理由相同：index 在重排時會錯配 component state。
- */
 function lineKeys(lines: SellerInvoiceDocumentDetail["lines"]): string[] {
 	const seen = new Map<string, number>();
 	return lines.map((line) => {

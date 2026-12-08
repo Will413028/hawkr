@@ -22,8 +22,6 @@ func setupSellerProductRouter(h *Holder) *gin.Engine {
 	return r
 }
 
-// ② owner column 灌注點：CreateProduct 的 AccountId 必須是 resolver 解析出的
-// surrogate — 這個值就是 product-service 落 owner 欄位的來源。
 func TestCreateSellerProduct_StampsResolvedSurrogate(t *testing.T) {
 	var captured *productpb.CreateProductRequest
 	mock := &mockProductServiceClient{
@@ -71,7 +69,6 @@ func TestCreateSellerProduct_NoCurrentSeller403(t *testing.T) {
 	assertCode(t, parseJSON(t, w.Body), 403)
 }
 
-// ② owner filter：賣家自己的商品列表必須以 surrogate 過濾。
 func TestListSellerProducts_FiltersByResolvedSurrogate(t *testing.T) {
 	var captured *productpb.GetProductListRequest
 	mock := &mockProductServiceClient{

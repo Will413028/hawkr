@@ -15,11 +15,6 @@ function PreviewIcon() {
 	return <AppIcon name="preview" size={18} />;
 }
 
-/**
- * Seller-only preview notice. The cards rendered below it are the buyer storefront's own
- * presentational components, so 「買家視角預覽」 keeps matching the public storefront.
- * `canBePublic` switches the notice when the store is not publicly visible yet.
- */
 export default function SellerStorefrontPreviewBanner({
 	canBePublic,
 }: {

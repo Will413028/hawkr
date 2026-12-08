@@ -4,7 +4,6 @@ import {
 	FEATURE_CARD_WELL,
 } from "./featureCard";
 
-/** Lightweight chunk fallback; keeps the carousel title and indicator slots. */
 export default function BannerLoadingSkeleton() {
 	return (
 		<section

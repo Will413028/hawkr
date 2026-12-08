@@ -29,20 +29,6 @@ import {
 } from "@/lib/seller/payment-account";
 import { walletShowsTransactions } from "@/lib/seller/wallet-transactions";
 
-/**
- * Wallet & certification gateway — mirrors the seller App's
- * `wallet_screen.dart`. Reads cert + payment-account state and surfaces the
- * matching status panel.
- *
- * Seller-type choice lives on `/seller-center/me/certifications`
- * (the original `<TypePicker>`), not here. When the seller hasn't
- * started yet, this page just shows a CTA button that hands off to
- * that picker.
- *
- * UX rule: 收款帳戶的狀態在這裡以唯讀面板顯示；開通本身（金流商的託管頁面或內嵌元件）
- * 在 `/seller-center/me/certifications` 的「收款帳戶」區，面板只引導過去。
- */
-
 export default function WalletClient() {
 	const cert = useCertGate();
 	const identity = useQueryIdentity();
@@ -102,10 +88,6 @@ export default function WalletClient() {
 	);
 }
 
-/**
- * Format a numeric sales amount as `NT$ X,XXX`. Returns "NT$ --" for
- * missing / NaN so the card never flashes the JS literal "undefined".
- */
 function formatTwd(amount: number | undefined): string {
 	if (amount == null || !Number.isFinite(amount)) return "NT$ --";
 	const hasFraction = Math.floor(amount) !== amount;
@@ -115,10 +97,6 @@ function formatTwd(amount: number | undefined): string {
 	})}`;
 }
 
-/**
- * 平台審核已核准、收款帳戶還不能收款的賣家看到的狀態面板（唯讀）。標題是共用文案目錄的狀態徽章，說明句是開通摘要
- * 收款帳戶任務的句子；不顯示金流商的待補條件細項（金流商自己的頁面會列出要補什麼）。只導向認證頁，下一步在那裡。
- */
 function StatusPanel({
 	account,
 	onboarding,
@@ -151,13 +129,6 @@ function StatusPanel({
 	);
 }
 
-/**
- * 交易明細 — lists the seller's completed orders (每筆交易成功的訂單).
- * Mounted only when the payment account is enabled, so the fetch never fires
- * for sellers who can't yet collect. Uses the seller order view
- * (`view: "seller"`, backend already scopes to this store — no client
- * re-filter) and links each row to the seller order detail page.
- */
 function TransactionList({
 	orders,
 	error,
@@ -286,10 +257,6 @@ function StatusClockIcon() {
 	return <AppIcon name="clock" />;
 }
 
-/**
- * 帳戶與認證：平台審核與收款帳戶都已完成後才顯示，一行 row，點開看認證摘要。
- * 讓錢包頁的「錢」(餘額/交易) 與「認證設定」視覺上分開。
- */
 function AccountCertSection() {
 	const [certOpen, setCertOpen] = React.useState(false);
 

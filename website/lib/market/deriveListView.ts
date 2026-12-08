@@ -1,16 +1,3 @@
-/**
- * Pure derivation of the `/market/products` list view from URL params.
- *
- * Extracted from the former server page so the exact same logic runs (a) on the
- * server with empty params — producing the canonical no-filter first page that
- * ships in the ISR HTML (SEO body + ItemList JSON-LD) — and (b) on the client,
- * reactively, as the buyer changes filters via the URL. One source of truth for
- * chips / active states / hrefs / fetchParams guarantees the server default and
- * the client-filtered views stay visually identical.
- *
- * No server-only imports: safe to call in a client component.
- */
-
 import type { AppliedChip } from "@/features/market/components/AppliedFilters";
 import type { SidebarHashtagLink } from "@/features/market/products/MarketProductsListLayout";
 import {
@@ -31,10 +18,9 @@ const SORT_OPTIONS: Array<{ value: string; label: string }> = [
 	{ value: "評分最高", label: "評分最高" },
 ];
 
-/** Raw `/market/products` query params (all strings, as they arrive from the URL). */
 export interface MarketListParams {
 	q?: string;
-	/** Legacy single-value category param, merged with `categories` (csv). */
+
 	category?: string;
 	categories?: string;
 	priceMin?: string;

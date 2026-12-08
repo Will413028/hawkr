@@ -8,9 +8,6 @@ import (
 	accountpb "github.com/Will413028/hawkr/go-pkg/proto/account"
 )
 
-// 稽核列只存 biz_code、不存當時的訊息，所以「這個碼是什麼意思」只有後端查得到。
-// 少了 bizCodeLabel，面板上就只剩「業務碼 9266」——對操作者與客服等於沒有資訊，而
-// 前端自建對照表會變成第二份 CodeMeta 鏡像（Markdown 改文案它不轉紅，只是顯示舊字串）。
 func TestDelegatedAuditEntryDTO_FillsBizCodeLabel(t *testing.T) {
 	got := delegatedAuditEntryDTO(&accountpb.AuditLogEntry{
 		Result:  "FAILED",
@@ -27,10 +24,6 @@ func TestDelegatedAuditEntryDTO_FillsBizCodeLabel(t *testing.T) {
 	}
 }
 
-// 反向鑑別力：成功列與未登錄的碼都必須是空字串。
-//
-// 少了這兩筆，「無條件填一句『操作失敗』」也會讓上面那支綠 —— 而那正是本欄要避免的
-// 東西：一句蓋掉原碼的假說明，比只顯示原碼更難追。
 func TestDelegatedAuditEntryDTO_BizCodeLabelEmptyWhenUnmapped(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -53,8 +46,6 @@ func TestDelegatedAuditEntryDTO_BizCodeLabelEmptyWhenUnmapped(t *testing.T) {
 	}
 }
 
-// 欄位必須永遠出現在 JSON 裡。加上 omitempty 之後前端拿到的是 undefined，而 ADM 的
-// 契約解析對缺欄與空字串的處置不同 —— 前者整頁報錯，後者才是「這個碼沒登記」。
 func TestDelegatedAuditEntryDTO_BizCodeLabelKeyAlwaysPresent(t *testing.T) {
 	raw, err := json.Marshal(delegatedAuditEntryDTO(&accountpb.AuditLogEntry{
 		Result:  "SUCCEEDED",

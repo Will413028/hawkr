@@ -11,8 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ListLiveStoreAccounts 依 store_id 由小到大做 keyset 分頁，收營運中、關店未退場與等待刪除的店，排除已退場（retired_at 有值）的，每筆帶所屬帳號；分頁參數不合法回 InvalidInput。
-// mutation：查詢的 retired_at IS NULL 改成 true → 已退場的店也被列出，失敗。
 func TestListLiveStoreAccountsPagesByStoreIDAndExcludesRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

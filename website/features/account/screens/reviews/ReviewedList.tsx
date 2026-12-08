@@ -10,7 +10,6 @@ import { formatTaipeiDate as formatDate } from "@/lib/date/taipei";
 import { useMyReviews } from "@/lib/hooks/useMyReviews";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 
-/** "已評價" tab — reviews the buyer has already written (view-only). */
 export default function ReviewedList() {
 	const t = useTranslations("account.reviews");
 	const { reviews, loading, loadingMore, error, hasMore, loadMore } =

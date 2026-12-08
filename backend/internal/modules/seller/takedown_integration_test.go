@@ -308,7 +308,6 @@ func TestPubContentTakedownsListsOnlyActiveTakedownTargets(t *testing.T) {
 	}
 }
 
-// 一則內容同時只有一個生效中的內容下架措施：第二個被拒（含 CreateInTx），撤銷第一個之後可以再建；被拒的建立什麼都不寫。
 func TestSecondActiveTakedownOfTheSameContentIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -427,7 +426,6 @@ func TestCascadeRevokeOfATakedownCitingARevokedFindingEmitsTheTargets(t *testing
 	}
 }
 
-// 內容對象在建立後不可修訂：UpdateMeasure 改理由時對象原封不動，沒有別的入口能改它；要改就撤銷再建立。
 func TestUpdatingATakedownNeverChangesItsTargets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -446,7 +444,6 @@ func TestUpdatingATakedownNeverChangesItsTargets(t *testing.T) {
 	}
 }
 
-// 認定的升級規則只有一條累計：社群類別的 MEDIUM 認定照樣計入，同帳號 90 天內第 3 次 MEDIUM 升為 HIGH。
 func TestEscalationCountsCommunityCategoryFindings(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -519,7 +516,6 @@ func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-// CreateMeasureInTx 加入呼叫方的 transaction：呼叫方回滾時措施、認定、對象與事件的效果都不存在。
 func TestCreateMeasureInTxJoinsTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -592,7 +588,6 @@ func TestCreateMeasureInTxRejectsRequestIDAndMissingTransaction(t *testing.T) {
 	}
 }
 
-// CreateMeasureInTx 走同一個鎖順序：先鎖目標帳號的 stint，之後的檢查（升級計數）因此串行。
 func TestConcurrentCreateMeasureInTxSerialisesEscalation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -629,7 +624,6 @@ func TestConcurrentCreateMeasureInTxSerialisesEscalation(t *testing.T) {
 	}
 }
 
-// 同一個 (管理員, request_id) 用在不同帳號的店家上並行送出：剛好一筆成功，另一筆回 InvalidInput，而且失敗的那筆沒有留下認定或註記（回滾）。
 func TestConcurrentCreateMeasureWithTheSameRequestIDOnDifferentAccountsLeavesNothingOfTheLoser(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -670,7 +664,6 @@ func TestConcurrentCreateMeasureWithTheSameRequestIDOnDifferentAccountsLeavesNot
 	}
 }
 
-// 列表的 state 篩選與 StateOf 一致：未撤銷的內容下架是 ISSUED，撤銷後是 REVOKED，不會出現在 ACTIVE。
 func TestMeasureListStateFilterAgreesWithStateOfForTakedowns(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

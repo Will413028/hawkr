@@ -261,7 +261,6 @@ func TestAPIErrorPermanence(t *testing.T) {
 	}
 }
 
-// 409 只有冪等鍵搭配不同參數（idempotency_error）是永久的；同一把鍵的另一個請求還在執行（https://docs.stripe.com/error-low-level）要重試。
 func TestOnlyAnIdempotencyMismatchConflictIsPermanent(t *testing.T) {
 	for code, want := range map[string]bool{"idempotency_error": true, "idempotency_key_in_use": false, "": false} {
 		if got := (&APIError{Status: 409, Code: code}).Permanent(); got != want {
@@ -351,7 +350,6 @@ func TestAccountSessionIsFormEncodedAndReturnsTheClientSecret(t *testing.T) {
 	}
 }
 
-// 回應是 sandbox 錄下的 account_link_platform；請求形狀是這個測試要守的。
 func TestAccountLinkRequestHasNoConfigurationsField(t *testing.T) {
 	fx := loadFixture(t, "account_link_platform")
 	s := &stub{resp: replay(fx)}
@@ -442,7 +440,6 @@ func TestServerErrorsAreNotRetriedInsideTheClientAndAreNotPermanent(t *testing.T
 	}
 }
 
-// 帶 Stripe-Should-Retry: true 的 409 與 5xx 是 SDK 預設會自動重試的情況；這裡一律只送一次，重試交給呼叫方。
 func TestSDKAutomaticRetriesAreDisabled(t *testing.T) {
 	for name, resp := range map[string]func(int) (int, string, http.Header){
 		"409 in use": func(int) (int, string, http.Header) { return 409, `{"error":{"code":"idempotency_key_in_use"}}`, nil },
@@ -556,8 +553,6 @@ func TestValidateNamespace(t *testing.T) {
 	}
 }
 
-// ListBankAccountFingerprints 帶 bank_account 篩選，回傳回應裡每個項目的 fingerprint（期望值從 fixture 讀，不寫死）。
-// mutation：不帶 object=bank_account、或回傳 last4 → 本測試失敗。
 func TestListBankAccountFingerprintsReadsTheFingerprintFieldOnTheV1Version(t *testing.T) {
 	fx := loadFixture(t, "external_accounts_bank")
 	var list struct {
@@ -580,8 +575,6 @@ func TestListBankAccountFingerprintsReadsTheFingerprintFieldOnTheV1Version(t *te
 	}
 }
 
-// 翻頁：has_more 為真時以最後一項的 id 當 starting_after 讀下一頁，沒有 fingerprint 的項目略過、不當成空字串值回傳。
-// mutation：不翻頁 → 少一個值；不略過空 fingerprint → 回傳含空字串。
 func TestListBankAccountFingerprintsFollowsPagesAndSkipsEntriesWithoutAFingerprint(t *testing.T) {
 	s := &stub{resp: func(n int) (int, string, http.Header) {
 		if n == 1 {
@@ -607,7 +600,6 @@ func TestListBankAccountFingerprintsEmptyListIsEmptyNotAnError(t *testing.T) {
 	}
 }
 
-// 錯誤不被吞掉：5xx 回 APIError（非永久）、has_more 但沒有可接續的項目是錯誤而不是無限翻頁。
 func TestListBankAccountFingerprintsPropagatesErrorsAndRejectsAnUnfollowablePage(t *testing.T) {
 	s := &stub{resp: func(int) (int, string, http.Header) { return 503, `{"error":{"message":"down"}}`, nil }}
 	_, err := newTestClient(t, s).ListBankAccountFingerprints(context.Background(), "acct_1")
@@ -627,7 +619,6 @@ func accountBody(closed bool, applied string) string {
 
 const forbiddenBody = `{"error":{"code":"forbidden","message":"closed"}}`
 
-// 關閉先讀回帳戶，applied_configurations 取自讀回的值：有 recipient 設定的帳戶傳 ["recipient"]。
 func TestCloseAccountPostsTheAppliedConfigurationsReadBack(t *testing.T) {
 	s := &stub{resp: func(n int) (int, string, http.Header) {
 		if n == 1 {
@@ -645,7 +636,6 @@ func TestCloseAccountPostsTheAppliedConfigurationsReadBack(t *testing.T) {
 	}
 }
 
-// 只做完第一步的空帳戶：applied_configurations 是 []，關閉本文必須帶空陣列（省略或 ["recipient"] 都是 400 configs_must_match_to_close，sandbox 實測）。
 func TestCloseAccountOnABareAccountPostsAnEmptyConfigurationList(t *testing.T) {
 	bare, closed := loadFixture(t, "create_shell_provider"), loadFixture(t, "close_bare_account")
 	s := &stub{resp: func(n int) (int, string, http.Header) {
@@ -668,7 +658,6 @@ func TestCloseAccountOnABareAccountPostsAnEmptyConfigurationList(t *testing.T) {
 	}
 }
 
-// 帳戶設定與關閉請求不符的 400 是永久錯誤（照 fixture 的形狀）：重讀一次、重送一次，第二次仍不符就回這個錯誤。
 func TestCloseAccountConfigsMustMatchTwiceIsAPermanentError(t *testing.T) {
 	bare, refuse := loadFixture(t, "create_shell_provider"), loadFixture(t, "close_configs_must_match")
 	s := &stub{resp: func(n int) (int, string, http.Header) {
@@ -687,7 +676,6 @@ func TestCloseAccountConfigsMustMatchTwiceIsAPermanentError(t *testing.T) {
 	}
 }
 
-// 讀與關閉之間並行的設定讓帳戶的設定變了：重讀、用新讀到的設定重送一次關閉。
 func TestCloseAccountRereadsAndRetriesOnceWhenAConfigurationAppearedBetweenReadAndClose(t *testing.T) {
 	refuse := loadFixture(t, "close_configs_must_match")
 	s := &stub{resp: func(n int) (int, string, http.Header) {
@@ -714,7 +702,6 @@ func TestCloseAccountRereadsAndRetriesOnceWhenAConfigurationAppearedBetweenReadA
 	}
 }
 
-// 重讀時帳戶已經被並行的動作關掉：視為成功，不再送關閉。
 func TestCloseAccountConfigsMustMatchThenAlreadyClosedSucceeds(t *testing.T) {
 	refuse := loadFixture(t, "close_configs_must_match")
 	s := &stub{resp: func(n int) (int, string, http.Header) {
@@ -734,7 +721,6 @@ func TestCloseAccountConfigsMustMatchThenAlreadyClosedSucceeds(t *testing.T) {
 	}
 }
 
-// 已在 Stripe 關閉的帳戶：RetrieveAccount 回 Closed，不要求 stripe_transfers（關閉的帳戶可以沒有設定）。
 func TestRetrieveAccountOnAClosedAccountReturnsClosedWithoutCapabilities(t *testing.T) {
 	for name, body := range map[string]string{
 		"沒有 configuration":               `{"id":"acct_1","object":"v2.core.account","closed":true,"metadata":null}`,
@@ -748,7 +734,6 @@ func TestRetrieveAccountOnAClosedAccountReturnsClosedWithoutCapabilities(t *test
 	}
 }
 
-// 帳戶已經關閉：讀回 closed 為真就成功，不再送關閉。
 func TestCloseAccountOnAnAlreadyClosedAccountSucceedsWithoutClosing(t *testing.T) {
 	s := &stub{resp: func(int) (int, string, http.Header) { return 200, accountBody(true, `["recipient"]`), nil }}
 	if err := newTestClient(t, s).CloseAccount(context.Background(), "acct_1"); err != nil {
@@ -759,7 +744,6 @@ func TestCloseAccountOnAnAlreadyClosedAccountSucceedsWithoutClosing(t *testing.T
 	}
 }
 
-// 關閉回 403（並行的關閉剛完成）：再讀一次，closed 為真才算成功。
 func TestCloseAccountForbiddenSucceedsOnlyWhenTheAccountIsThenClosed(t *testing.T) {
 	s := &stub{resp: func(n int) (int, string, http.Header) {
 		switch n {
@@ -801,7 +785,6 @@ func TestCloseAccountForbiddenOnAnOpenAccountReturnsTheOriginalError(t *testing.
 	}
 }
 
-// 403 之後讀帳戶本身失敗：不知道帳戶是不是已關閉，回讀取的錯誤（暫時性的讀取失敗由呼叫方重試），不回永久的 403。
 func TestCloseAccountForbiddenThenFailedLookupReturnsTheLookupError(t *testing.T) {
 	s := &stub{resp: func(n int) (int, string, http.Header) {
 		switch n {

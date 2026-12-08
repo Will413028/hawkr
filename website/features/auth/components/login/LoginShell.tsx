@@ -7,12 +7,7 @@ interface LoginShellProps {
 	subtitle?: React.ReactNode;
 	children: React.ReactNode;
 	footer?: React.ReactNode;
-	/**
-	 * Optional decorative slot rendered above the eyebrow — typically an
-	 * icon that gives the auth surface visual identity. Sits
-	 * inside the panel so the panel chrome (rounded corners, shadow)
-	 * frames it together with the heading.
-	 */
+
 	hero?: React.ReactNode;
 }
 

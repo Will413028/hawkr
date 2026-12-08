@@ -1,20 +1,3 @@
-/**
- * Cart orchestrator — backend-authoritative, member-only.
- *
- * Single source of truth: cart-service `/public/carts/*` via BFF proxy (auto
- * injects Bearer cookie session). localStorage is no longer used for cart
- * state at all — the previous first-paint cache was the root cause of the
- * 6005 incident:
- *   - 之前 lib/cart/repo 從 localStorage 撈 token,因為 BFF 登入只寫 cookie
- *     不寫 localStorage,cart API 拿不到 token → backend 視為 guest →
- *     sku 寫進 guest cart → checkout 時 backend 用 member account 找不到 → 6005。
- *   - 新版 cart API 走 BFF (authedFetch),server-side 從 cookie 拿 token
- *     注入 Authorization。已登入買家所有 cart 操作一律進 member cart。
- *
- * UX:首次進 cart 頁短暫 loading skeleton(無 first-paint cache),backend
- * RTT < 100ms 體感無感;mutation 用樂觀更新 + 失敗 rollback。
- */
-
 import {
 	addCartItem as bAdd,
 	removeCartItem as bRemove,
@@ -29,11 +12,6 @@ import {
 
 export type CartItem = CartItemType;
 
-/**
- * Input shape for `addToCart`. `id` is required and acts as the SKU id
- * (defaults to `skuId` if both provided). Existing call sites at PDP /
- * AddToCartButton already supply this shape.
- */
 export type CartInput = {
 	id: string;
 	skuId?: string;
@@ -50,10 +28,8 @@ export type CartInput = {
 	quantity?: number;
 };
 
-/** Cross-tab change signal. Other tabs listen and re-fetch backend. */
 export const CART_UPDATED_EVENT = "hawkr:cart-updated";
 
-/** Typed error surfaced from any cart mutation / load failure. */
 export class CartError extends Error {
 	constructor(
 		message: string,
@@ -96,11 +72,6 @@ function broadcastCartChanged() {
 	window.dispatchEvent(new CustomEvent(CART_UPDATED_EVENT));
 }
 
-/**
- * Fetch the authoritative cart from the backend. Throws `CartError` on any
- * failure (network / 401 / 5xx) — caller must surface or retry; never falls
- * back to stale local data.
- */
 export async function loadCart(): Promise<CartItem[]> {
 	try {
 		const summary = await fetchCart();
@@ -110,7 +81,6 @@ export async function loadCart(): Promise<CartItem[]> {
 	}
 }
 
-/** Add a SKU to the cart. Returns the fresh backend snapshot. */
 export async function addToCart(input: CartInput): Promise<CartItem[]> {
 	const skuId = String(input.skuId ?? input.id);
 	const quantity = Math.max(1, Number(input.quantity || 1));
@@ -124,7 +94,6 @@ export async function addToCart(input: CartInput): Promise<CartItem[]> {
 	return fresh;
 }
 
-/** Update quantity (qty=0 removes the item). */
 export async function setCartQuantity(
 	skuId: string,
 	quantity: number,
@@ -144,7 +113,6 @@ export async function setCartQuantity(
 	return fresh;
 }
 
-/** Remove a SKU from the cart. */
 export async function removeFromCart(skuId: string): Promise<CartItem[]> {
 	try {
 		await bRemove(skuId);
@@ -156,7 +124,6 @@ export async function removeFromCart(skuId: string): Promise<CartItem[]> {
 	return fresh;
 }
 
-/** Clear everything in the cart. */
 export async function clearCart(): Promise<CartItem[]> {
 	const current = await loadCart();
 	if (current.length === 0) {

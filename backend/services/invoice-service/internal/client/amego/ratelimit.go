@@ -37,11 +37,6 @@ func newRateLimiter(qps int, now func() time.Time) *rateLimiter {
 	}
 }
 
-// Wait 吃**該次呼叫自己的 ctx**。
-//
-// 🔴 傳 context.Background 會讓排隊時間跑到租約外面去偷租約 ⇒「單筆最壞耗時 <
-// 租約」在高負載時無聲失效（《多副本排程搶佔規範》C1 的形狀）。吃同一個 ctx 之後，
-// 排隊時間被那支 API 的 deadline 涵蓋，租約下界才不必為它另計一項。
 func (r *rateLimiter) Wait(ctx context.Context) error {
 	r.recover()
 	if !r.lim.Allow() {
@@ -53,7 +48,6 @@ func (r *rateLimiter) Wait(ctx context.Context) error {
 	return nil
 }
 
-// Degrade 在收到 code 21 時把上限砍半。
 func (r *rateLimiter) Degrade() {
 	r.mu.Lock()
 	defer r.mu.Unlock()

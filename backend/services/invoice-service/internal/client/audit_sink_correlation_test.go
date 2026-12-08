@@ -12,11 +12,6 @@ import (
 	"github.com/Will413028/hawkr/invoice-service/internal/domain"
 )
 
-// #3031：correlation_id 是 ProviderExchangeItem.request_id 與
-// SellerProviderAccountData.last_request_id 兩個對外欄位的**唯一**來源。
-//
-// 🔴 dev 實測發現它從來沒有被填過（2397 列全 NULL）⇒ 那兩欄接上之後仍然恆為空。
-// 「有賦值但值恆為空」是 producer gate 第一種擋不住的形態，這一支測試補那個缺口。
 func TestCorrelationIDOf(t *testing.T) {
 	t.Run("gRPC 請求路徑：取 interceptor 種在 ctx 的值", func(t *testing.T) {
 		ctx := interceptor.WithCorrelationID(context.Background(), "corr-from-request")
@@ -64,10 +59,6 @@ func (c *capturingAuditRepo) AppendProviderAuditLog(_ context.Context, in domain
 	return nil
 }
 
-// 🔴 上一支測的是 correlationIDOf 這個純函式；**這一支測的是它有沒有真的被接上**。
-//
-// 兩者缺一都會讓「拿掉 entry.CorrelationID 的賦值」這個變異溜過去——而那正是
-// dev 上實際存在了 2397 列的形態（欄位存在、程式碼看起來完整、值永遠是 NULL）。
 func TestRepoAuditSink_RecordCarriesCorrelationID(t *testing.T) {
 	repo := &capturingAuditRepo{}
 	sink := &repoAuditSink{repo: repo}

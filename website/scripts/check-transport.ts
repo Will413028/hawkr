@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Transport gate: every gateway call must go through `apiClient` (lib/api/client.ts),
- * or, for the Connect API, through the transports in lib/connect/transport.ts.
- * Bans hand-built gateway fetches — `fetch(`${API_BASE | env.*ApiBase | gatewayHost}…`)`
- * — outside a small allowlist, so the timeout / retry / envelope / credentials policy
- * stays in one place and the "server fetch with no timeout hangs the SSR stream"
- * bug class (React #419) cannot regrow.
- */
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 

@@ -2,8 +2,6 @@ package httputil
 
 import "testing"
 
-// 期望值一律硬寫字面值——不呼叫 rfc5987Encode／asciiFallbackName 求期望，
-// 否則那兩支寫錯時測試會跟著錯。
 func TestContentDisposition(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -52,8 +50,6 @@ func TestContentDisposition(t *testing.T) {
 	}
 }
 
-// 釘住「不能用 url.PathEscape 代替」那句註解：PathEscape 放行 , : ; = ? @，
-// 而它們在 RFC 5987 的 attr-char 之外。
 func TestRFC5987EncodeRejectsNonAttrChar(t *testing.T) {
 	if got := rfc5987Encode("aZ0!#$&+-.^_`|~"); got != "aZ0!#$&+-.^_`|~" {
 		t.Errorf("attr-char 不該被編碼, got = %s", got)

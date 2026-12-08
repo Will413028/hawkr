@@ -3,11 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SlaCountdown } from "./SlaCountdown";
 
-/**
- * 折疊表本身已在 `lib/invoices/slaCountdown.unit.test.ts` 測過；這裡測的是
- * **元件真的把折疊結果接上去了**——兩者是不同的失敗：折疊表對、元件忘了掛
- * `aria-live`，症狀是讀屏使用者永遠聽不到期限變化，而畫面看起來完全正常。
- */
 describe("SlaCountdown", () => {
 	it("掛 aria-live=polite，且倒數文字在 DOM 裡（不是只有顏色）", () => {
 		const markup = renderToStaticMarkup(

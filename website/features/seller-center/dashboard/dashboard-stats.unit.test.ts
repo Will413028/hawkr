@@ -6,11 +6,6 @@ import {
 import { describe, expect, it } from "vitest";
 import { buildStats, formatGrowth, todosPhaseOf } from "./DashboardPage";
 
-/**
- * 關鍵指標卡的口徑（B12、K14）。數字是最近 7 個完整的台北日曆日，成長是 client 以兩個期間算出的
- * 「較前 7 日」；四個區塊各自可能沒設，沒設顯示「—」，不是 0。
- */
-
 type DashInit = MessageInitShape<typeof DashboardSchema>;
 
 const PERIOD = {

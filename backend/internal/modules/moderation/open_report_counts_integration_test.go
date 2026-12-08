@@ -10,8 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// 檢舉數只算進行中案件：貼文 A 的進行中案件有兩份檢舉，貼文 B 已結案的案件有一份檢舉（不算），沒被檢舉的貼文不在結果裡；
-// 留言的案件不混進貼文的計數。
 func TestOpenReportCountsCountsOnlyReportsInOpenCases(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

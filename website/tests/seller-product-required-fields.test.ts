@@ -9,27 +9,6 @@ import type {
 	SellerProductDetail,
 } from "../lib/products/seller-repo";
 
-/**
- * The form's required-field list, pinned rule by rule against the backend that
- * actually enforces each one.
- *
- * Before #435 the form checked the product name and "at least one SKU" and let
- * everything else through, so the seller discovered the rest of the contract
- * one 400 at a time — the backend validates in order and RETURNS on the first
- * failure, so a new product with the 可配送方案 section left collapsed produced
- * 「商品重量 必須大於 0」→ 「包裝長度…」→ 「包裝寬度…」→ 「包裝高度…」on four
- * separate submits.
- *
- * Each case below names where the backend rejection lives. Line numbers drift;
- * the message strings are the durable half and were observed live against the
- * dev gateway (POST /app/products, 2026-08-05) rather than read off the source.
- *
- * The failure this test exists to catch is the silent one: the backend gains a
- * required field, the form does not, and nothing anywhere goes red — sellers
- * just start hitting 400s again.
- */
-
-/** A draft the backend accepts: every rule below satisfied. */
 function completeDraft(): SellerProductDetail {
 	const base = emptyDraft();
 	return {
@@ -57,12 +36,11 @@ function withSku(patch: Partial<ProductSku>): SellerProductDetail {
 }
 
 interface Rule {
-	/** What the seller did wrong. */
 	readonly what: string;
-	/** Where the backend rejects it, and with what message. */
+
 	readonly backend: string;
 	readonly draft: SellerProductDetail;
-	/** The message the form must produce instead of that round trip. */
+
 	readonly expect: string;
 }
 

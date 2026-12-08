@@ -19,8 +19,6 @@ const maxReturnPath = 2048
 
 func errFlowInvalid() error { return apperr.Unauthenticated("登入流程已失效，請重新登入") }
 
-// ValidReturnPath 回報 p 是不是可以安全轉址的返回網址：只收 / 開頭的相對路徑，不是 //（協定相對網址）也不是 /\（部分瀏覽器當成
-// //），不含控制字元，長度不超過上限（自建登入 ADR D3）。
 func ValidReturnPath(p string) bool {
 	if p == "" || len(p) > maxReturnPath || p[0] != '/' {
 		return false
@@ -31,7 +29,6 @@ func ValidReturnPath(p string) bool {
 	return !strings.ContainsFunc(p, func(r rune) bool { return r < 0x20 || r == 0x7f })
 }
 
-// BeginLoginFlow 寫一列 web 登入流程的暫存狀態（10 分鐘、單次使用）並回傳要交給 provider 與瀏覽器的原文值。順手清掉逾時的列。
 func (s *Service) BeginLoginFlow(ctx context.Context, in model.LoginFlowInput) (model.LoginFlowStart, error) {
 	if !in.Provider.Valid() {
 		return model.LoginFlowStart{}, apperr.InvalidInputOn([]string{"Provider"}, "不支援的登入方式 %q", in.Provider)
@@ -63,10 +60,6 @@ func (s *Service) BeginLoginFlow(ctx context.Context, in model.LoginFlowInput) (
 	return start, nil
 }
 
-// ConsumeLoginFlow 以 state 取出登入流程並同時刪除：state 重放、逾時、provider 不是預期的（callback 的路徑與 start 的不同，防
-// mix-up）、登入前 cookie 不符（防 login CSRF）都回 KindUnauthenticated，而且那一列已經作廢。
-//
-// 必須在沒有會 rollback 的 transaction 內呼叫：失敗要保留「已刪除」。
 func (s *Service) ConsumeLoginFlow(ctx context.Context, state, binding string, want model.Provider) (model.LoginFlow, error) {
 	if len(state) != tokenLen {
 		return model.LoginFlow{}, errFlowInvalid()
@@ -95,7 +88,6 @@ func (s *Service) ConsumeLoginFlow(ctx context.Context, state, binding string, w
 	return model.LoginFlow{}, errFlowInvalid()
 }
 
-// IssueAppNonce 發一個 App 登入用的單次 nonce（5 分鐘）。順手清掉逾時的列。
 func (s *Service) IssueAppNonce(ctx context.Context) (string, time.Time, error) {
 	nonce, err := newSecret()
 	if err != nil {
@@ -113,7 +105,6 @@ func (s *Service) IssueAppNonce(ctx context.Context) (string, time.Time, error) 
 	return nonce, expires, nil
 }
 
-// ConsumeAppNonce 取出並刪除 nonce；不存在（含重放）或逾時回 KindUnauthenticated。同 ConsumeLoginFlow，失敗時也已作廢。
 func (s *Service) ConsumeAppNonce(ctx context.Context, nonce string) error {
 	if len(nonce) != tokenLen {
 		return errFlowInvalid()

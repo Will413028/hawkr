@@ -1,14 +1,3 @@
-/**
- * schema.org JSON-LD builders. Pure functions: each takes already-extracted
- * primitives and returns a schema-dts WithContext<T>. URLs come only from
- * lib/seo/urls so JSON-LD url/@id always equal the page canonical. schema-dts
- * enforces required fields at compile time.
- *
- * `inLanguage` (the page's locale tag, `zh-TW` / `en`) is set on the site-authored
- * CreativeWorks that have it — WebSite and FAQPage; Product, Organization, ItemList
- * and BreadcrumbList have no such property, and ProfilePage (a seller's own,
- * always-zh-TW text) is deliberately left without one.
- */
 import type {
 	BreadcrumbList,
 	FAQPage,
@@ -25,7 +14,6 @@ import type { AppLocale } from "@/lib/intl/locales";
 import { siteNameFor } from "./metadata";
 import { absoluteUrl, siteUrl } from "./urls";
 
-/** Sitewide publisher identity, named the way the site's `locale` version names itself. */
 export function organizationSchema(
 	locale: AppLocale,
 ): WithContext<Organization> {
@@ -38,7 +26,6 @@ export function organizationSchema(
 	};
 }
 
-/** Sitewide WebSite + sitelinks search box, for the site's `locale` version. */
 export function webSiteSchema(locale: AppLocale): WithContext<WebSite> {
 	const searchAction = {
 		"@type": "SearchAction" as const,
@@ -60,24 +47,20 @@ export function webSiteSchema(locale: AppLocale): WithContext<WebSite> {
 
 export interface ProductSchemaInput {
 	name: string;
-	/** Canonical product URL (from productUrl(id)). */
+
 	url: string;
 	description?: string;
-	/** Absolute or root-relative image URL. */
+
 	image?: string;
-	/** Single price (omit if a range is given). */
+
 	price?: number;
-	/** Price range; takes precedence over `price`. */
+
 	priceRange?: { low: number; high: number };
-	/**
-	 * Only what the wire actually reports (SKU / product stock). Leave it out
-	 * when stock is unknown: an unreported quantity is not "in stock", and a
-	 * guessed InStock is the kind of claim Merchant Center later flags.
-	 */
+
 	availability?: "InStock" | "OutOfStock";
-	/** Backend publication policy is authoritative over physical SKU stock. */
+
 	purchasable?: boolean;
-	/** Emitted only when count > 0 (never fabricated). */
+
 	rating?: { value: number; count: number };
 }
 
@@ -167,11 +150,6 @@ export interface SellerSchemaInput {
 	image?: string;
 }
 
-/**
- * No `inLanguage`: the page is in the visitor's language but the entity it describes is the
- * seller's own text, which stays zh-TW whatever the locale (ADR 2026-10-17 D5), so either value
- * would be wrong for half of it.
- */
 export function sellerSchema(
 	input: SellerSchemaInput,
 ): WithContext<ProfilePage> {

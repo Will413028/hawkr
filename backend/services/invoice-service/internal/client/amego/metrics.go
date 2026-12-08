@@ -106,9 +106,4 @@ func observeLocalRateLimited() {
 	amegoRateLimited.WithLabelValues(rateLimitSourceLocal).Inc()
 }
 
-// ObserveAuditWriteFailed 遞增 M14。
-//
-// 匯出是因為唯一的呼叫端在 internal/client（repoAuditSink.logFail）——它 import
-// amego，反向不成立。這也是這支指標從宣告到今天從未被遞增過的原因：它原本被放在
-// internal/worker 上，而那個 package 在依賴圖的另一邊。
 func ObserveAuditWriteFailed() { amegoAuditWriteFailed.Inc() }

@@ -26,12 +26,6 @@ import { adminSession } from "@/lib/session";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * 開通／復權（首建與復權共用同一支，`uq_sda_store` 使每店終生一列）。
- *
- * 實際走了哪一條由回應的 `outcome` 回報（created／reinstated），不由呼叫方指定：
- * 讓瀏覽器宣告「這是首建」，它就會在一列已撤回的授權上宣稱建立了新授權。
- */
 export async function POST(request: NextRequest) {
 	if (!isSameOriginSubmission(request.headers)) {
 		return NextResponse.json(

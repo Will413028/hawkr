@@ -19,17 +19,6 @@ export interface StatsCardProps {
 	valueClassName?: string;
 }
 
-/**
- * Shared StatCard component matching Figma design system.
- * Features a flag-shaped icon hanging from the top-right corner.
- *
- * Variants:
- * - store: Gray (#565656) - for total/general stats
- * - warning: Orange (#EE964B) - for pending items
- * - danger: Red (#E7000B) - for rejected/critical items
- * - success: Green (status success) - for approved/active items
- * - trending: Gray (#565656) - for trending/growth stats
- */
 const StatsCard: React.FC<StatsCardProps> = ({
 	label,
 	value,

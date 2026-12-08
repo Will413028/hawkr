@@ -1,4 +1,3 @@
--- Create "invoice_manual_unlocks" table
 CREATE TABLE "invoice_manual_unlocks" (
   "id" bigint NOT NULL,
   "operation_id" bigint NOT NULL,
@@ -26,11 +25,8 @@ CREATE TABLE "invoice_manual_unlocks" (
   CONSTRAINT "chk_invmu_two_person" CHECK ((approved_by_account_id IS NULL) OR (approved_by_account_id <> requested_by_account_id)),
   CONSTRAINT "chk_invmu_version_nonneg" CHECK (version >= 0)
 );
--- Create index "idx_invmu_operation" to table: "invoice_manual_unlocks"
 CREATE INDEX "idx_invmu_operation" ON "invoice_manual_unlocks" ("operation_id", "created_at" DESC);
--- Create index "uq_invmu_open_per_operation" to table: "invoice_manual_unlocks"
 CREATE UNIQUE INDEX "uq_invmu_open_per_operation" ON "invoice_manual_unlocks" ("operation_id") WHERE ((status)::text = 'AWAITING_SECOND_APPROVAL'::text);
--- Create "invoice_provider_cutovers" table
 CREATE TABLE "invoice_provider_cutovers" (
   "id" bigserial NOT NULL,
   "provider_account_id" bigint NOT NULL,
@@ -49,7 +45,5 @@ CREATE TABLE "invoice_provider_cutovers" (
   CONSTRAINT "chk_invpc_mode" CHECK ((mode)::text = 'AMEGO_AUTO'::text),
   CONSTRAINT "chk_invpc_version_nonneg" CHECK (account_version >= 0)
 );
--- Create index "idx_invpc_account_time" to table: "invoice_provider_cutovers"
 CREATE INDEX "idx_invpc_account_time" ON "invoice_provider_cutovers" ("provider_account_id", "created_at" DESC);
--- Create index "uq_invpc_open_per_account" to table: "invoice_provider_cutovers"
 CREATE UNIQUE INDEX "uq_invpc_open_per_account" ON "invoice_provider_cutovers" ("provider_account_id") WHERE (deactivated_at IS NULL);

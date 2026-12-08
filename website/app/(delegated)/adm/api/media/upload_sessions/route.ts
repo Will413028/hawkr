@@ -2,14 +2,6 @@ import { MediaDelegatedService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media
 import { DelegatedRequestRejectedError } from "../../_csrf";
 import { forwardDelegatedConnect } from "../../_forward";
 
-/**
- * `POST /adm/api/media/upload_sessions` → `MediaDelegatedService.BeginUpload`：公開圖片上傳的第一步。
- * 回 `{ stagedToken, uploadUrl, uploadHeaders }`；第二步 `PUT <uploadUrl>` 由瀏覽器直送物件儲存，不經任何 BFF。
- *
- * 店家由代行 session 決定，路徑沒有 storeId，所以不做綁定店比對；不掛 capability（真正要授權的是把圖掛上去的
- * 寫入端點）。逾時走單筆 mutation 檔：經過這裡的只有 JSON metadata。
- */
-
 interface BeginBody {
 	size: unknown;
 	contentType: unknown;

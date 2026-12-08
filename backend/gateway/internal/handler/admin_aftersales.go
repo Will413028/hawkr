@@ -6,22 +6,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AdminAfterSaleCaseSummaryResp 售後異常列表單筆
 type AdminAfterSaleCaseSummaryResp struct {
 	CaseNo           string `json:"caseNo"`
 	OrderNo          string `json:"orderNo"`
 	BuyerId          string `json:"buyerId"`
 	StoreId          string `json:"storeId"`
-	Status           string `json:"status"` // AfterSaleCaseStatus value；合法值：0=PENDING, 20=RETURN_PENDING, 25=RETURN_SHIPPING, 40=REFUND_PROCESSING, 50=CLOSED, 60=REJECTED, 70=CANCELLED, 71=CANCELLED_BY_CONFIRM_RECEIPT
+	Status           string `json:"status"`
 	RefundableAmount string `json:"refundableAmount"`
 	PaymentMethod    string `json:"paymentMethod"`
-	ProviderStatus   string `json:"providerStatus"` // 依 case.status 聚合：40 取 Payment / 20,25 取 Shipping
+	ProviderStatus   string `json:"providerStatus"`
 	ProviderMessage  string `json:"providerMessage"`
 	CreatedAt        string `json:"createdAt"`
 	UpdatedAt        string `json:"updatedAt"`
 }
 
-// AdminAfterSaleCaseListResp 售後異常列表分頁
 type AdminAfterSaleCaseListResp struct {
 	Total    string                          `json:"total"`
 	Page     string                          `json:"page"`
@@ -29,8 +27,6 @@ type AdminAfterSaleCaseListResp struct {
 	Records  []AdminAfterSaleCaseSummaryResp `json:"records"`
 }
 
-// ListAfterSaleCasesForAdmin §29 A1 列售後異常
-//
 // @Summary      列售後異常
 // @Description  Admin 查詢 PayUni 退款失敗 / 退貨物流失敗 等售後異常案件。abnormal_only=true 時 filter REFUND_PROCESSING(40) / RETURN_PENDING(20) / RETURN_SHIPPING(25)
 // @Tags         Admin 異常訂單 (Admin-Abnormal)
@@ -112,23 +108,19 @@ func (h *Holder) ListAfterSaleCasesForAdmin(c *gin.Context) {
 	})
 }
 
-// AdminForceConfirmReceiptRequest Admin 強制確認收貨請求
 type AdminForceConfirmReceiptRequest struct {
 	Reason             string `json:"reason"                       binding:"required" example:"PayUni 漏發送達通知，賣家提供簽收照"`
-	ActualRefundAmount string `json:"actualRefundAmount,omitempty" example:"1200"`      // 選填，預設全額退款
-	DeductionReason    string `json:"deductionReason,omitempty"    example:"驗貨發現外包裝破損"` // 選填，actualRefundAmount < original 時必填
+	ActualRefundAmount string `json:"actualRefundAmount,omitempty" example:"1200"`
+	DeductionReason    string `json:"deductionReason,omitempty"    example:"驗貨發現外包裝破損"`
 }
 
-// AdminForceConfirmReceiptResp Admin 強制確認收貨回應
 type AdminForceConfirmReceiptResp struct {
 	CaseNo            string `json:"caseNo"`
-	PriorStatus       string `json:"priorStatus"`       // 強制前的 status（記錄用）
-	RefundTaskId      string `json:"refundTaskId"`      // 建立的退款任務 ID
-	FinalRefundAmount string `json:"finalRefundAmount"` // 實際退款金額
+	PriorStatus       string `json:"priorStatus"`
+	RefundTaskId      string `json:"refundTaskId"`
+	FinalRefundAmount string `json:"finalRefundAmount"`
 }
 
-// ForceConfirmReceiptForAdmin §5.3.12 Admin 強制確認收貨
-//
 // @Summary      Admin 強制確認收貨
 // @Description  Admin 在 PayUni 漏發送達 / 物流失敗 / 賣家失聯時介入，強制推進案件至 RETURN_RECEIVED(30) → REFUND_PROCESSING(40) 並啟動退款。允許 status ∈ 20/25/27/28。
 // @Tags         Admin 售後 (Admin-AfterSales)

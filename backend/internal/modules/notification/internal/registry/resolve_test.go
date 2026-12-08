@@ -291,7 +291,6 @@ func filteringBroadcast(drop func(int64) bool) Definition[expandParams] {
 	return d
 }
 
-// 型別濾掉一整頁的列時，游標仍沿底層前進、結束只由底層決定。
 func TestSpawnCursorAndDoneComeFromTheUnderlyingPageNotTheTargets(t *testing.T) {
 	t.Parallel()
 	e := Define(filteringBroadcast(func(id int64) bool { return id < 5 }))
@@ -349,7 +348,6 @@ func TestSpawnPassesTransientTargetErrorsThrough(t *testing.T) {
 	}
 }
 
-// ID 小於等於 0 在呼叫 Resolver 之前就是永久錯誤；依賴模組回的 InvalidInput 也是永久錯誤（不是重試 25 次的暫時性錯誤）。
 func TestNonPositiveIDsAndInvalidInputAreBadParams(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

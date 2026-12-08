@@ -21,29 +21,12 @@ import {
 	shouldShowAgentEntry,
 } from "../features/procurement-assistant/session-logic";
 
-/**
- * Hawkr Agent 新對話入口與狀態記號的**契約**測試（設計書 v6 §V.10.10、§V.11.0、
- * §V.13）。
- *
- * 這裡斷言的是設計書逐字寫下的規則，不是實作細節。每一條紅燈都代表「畫面已經
- * 與已簽核的 Screen Contract 00 脫節」，而不是「有人改了 class 名」。
- *
- * fileURLToPath 而不是 .pathname：後者會把路徑裡的空白留成 %20，於是在
- * 「Hawkr Web」這種含空白的 checkout 路徑下讀不到檔案。
- */
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function read(rel: string): string {
 	return readFileSync(path.join(root, rel), "utf8");
 }
 
-/**
- * 註解要先剝掉再比對「這段程式碼裡不准出現 X」。
- *
- * 這幾支檔案的檔頭**刻意**寫出 `process.env`、`NEXT_PUBLIC_` 這些名字來解釋
- * 為什麼不用它們——那是說明不是程式碼。剝法與 `scripts/check-no-emoji.ts`
- * 同一支（區塊註解 ＋ 整行雙斜線）。
- */
 function stripComments(source: string): string {
 	return source
 		.replace(/\/\*[\s\S]*?\*\//g, "")

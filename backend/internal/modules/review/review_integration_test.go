@@ -26,7 +26,6 @@ func hide(t *testing.T, f *fixture, id uuid.UUID) review.Hide {
 	return must[review.Hide](t)(f.module.Hide(context.Background(), review.HideInput{ReviewID: id, Category: "SPAM", Text: "廣告", SourceRef: "case-1", AdminID: 1}))
 }
 
-// RD1：封鎖的過濾在 SQL 述詞內、keyset 之前：被擋的列不佔頁，也不出現；統計不過濾；店家封鎖買家不影響。
 func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -84,7 +83,6 @@ func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
 	}
 }
 
-// 觀看者查詢要能把封鎖的 pub_* 函式內聯（規則 R4：擁有者發布、單一 SELECT、計畫測試鎖住）：計畫裡沒有 Function Scan。
 func TestViewerBlockPredicateInlinesThePubFunctions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -115,7 +113,6 @@ func TestViewerBlockPredicateInlinesThePubFunctions(t *testing.T) {
 	}
 }
 
-// 公開述詞（testdata/public_predicate.sql）的 pub_inactive_buyers join 要被 planner 內聯：計畫裡沒有 Function Scan。
 func TestInactiveBuyersPredicateInlinesThePubFunction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -144,7 +141,6 @@ func TestInactiveBuyersPredicateInlinesThePubFunction(t *testing.T) {
 	}
 }
 
-// RD2：內容與回覆以字元計：1000 個中文字可過、1001 個被擋。
 func TestRD2LengthIsCountedInRunes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -170,7 +166,6 @@ func TestRD2LengthIsCountedInRunes(t *testing.T) {
 	}
 }
 
-// RD3：隱藏之後可以還原，還原留列、之後可以再隱藏；隱藏與還原都登記評分待重算並排快取失效，worker 跑過才寫 catalog；重複隱藏冪等。
 func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -225,7 +220,6 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	}
 }
 
-// RD6：評價的 product_id、sku_name、price、商品圖都取自訂單項目；之後訂單項目改變也不影響已存的快照。
 func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -247,7 +241,6 @@ func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	}
 }
 
-// RD7：最多 4 張圖：第 5 個 token 被擋（不是靜默截斷），DB 的 CHECK 是後備。
 func TestRD7AtMostFourImages(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -282,7 +275,6 @@ func TestRD7AtMostFourImages(t *testing.T) {
 	}
 }
 
-// RD9：訂單服務的暫時性故障是 Unavailable，不是「訂單不存在」；訂單真的不存在才是 NotFound。
 func TestRD9OrderOutageIsUnavailableNotNotFound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -311,7 +303,6 @@ func TestRD9OrderOutageIsUnavailableNotNotFound(t *testing.T) {
 	}
 }
 
-// RD10：單筆讀取與列表同一個公開可讀述詞：隱藏的、作者刪帳中的、觀看者封鎖的都是 NotFound（不洩漏存在性）；作者的歷史不含隱藏的。
 func TestRD10SingleReadUsesThePublicPredicate(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -504,7 +495,6 @@ func TestListFiltersAndKeysetAcrossTimestamps(t *testing.T) {
 	}
 }
 
-// 同一個 asset 不能在同一則評價出現兩次：服務層擋重複 token，DB 的 UNIQUE (review_id, asset_id) 是後備。
 func TestReviewImageAssetIsUniquePerReview(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -525,7 +515,6 @@ func TestReviewImageAssetIsUniquePerReview(t *testing.T) {
 	}
 }
 
-// 回覆與隱藏並發：隱藏的 transaction 還沒 commit 時回覆要等它（先鎖評價列），commit 後看得到隱藏，回覆被拒而不是落在已隱藏的評價上。
 func TestReplyWaitsForAConcurrentHide(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -561,7 +550,6 @@ func TestReplyWaitsForAConcurrentHide(t *testing.T) {
 	}
 }
 
-// 時鐘倒退（多個實例的時差）時還原的 restored_at 不得早於 hidden_at（hides_restore_check）。
 func TestRestoreNeverPrecedesHiddenAt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -579,8 +567,6 @@ func TestRestoreNeverPrecedesHiddenAt(t *testing.T) {
 	}
 }
 
-// Restore 帶來源參照：沒有未還原的隱藏（not-hidden 句子）與隱藏是別案造成的（source-mismatch 句子）是兩種不同的 FailedPrecondition，後者不動隱藏。
-// 殺死的變異：Restore 忽略 SourceRef（來源不符仍還原）；兩種情況回同一句。
 func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -603,7 +589,6 @@ func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	}
 }
 
-// ListMyReviews 帶 order_item_id 只回那個訂單項目的評價；不存在的項目回空；不帶時回全部。
 func TestListMyReviewsFiltersByOrderItem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -629,7 +614,6 @@ func TestListMyReviewsFiltersByOrderItem(t *testing.T) {
 	}
 }
 
-// ReviewStore 不套公開可讀述詞：隱藏與作者刪帳中的評價仍回所屬的店（Public 為 false），不存在才是 NotFound。
 func TestReviewStoreIgnoresVisibilityAndReportsIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -658,7 +642,6 @@ func TestReviewStoreIgnoresVisibilityAndReportsIt(t *testing.T) {
 	}
 }
 
-// 商品統計與公開列表同一個述詞：隱藏、作者刪帳中的評價不計，其他商品的評價不混入，沒有評價是 0。
 func TestProductStatsExcludeWhatThePublicListExcludes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -687,7 +670,6 @@ func TestProductStatsExcludeWhatThePublicListExcludes(t *testing.T) {
 	}
 }
 
-// 商品統計的附圖筆數與公開列表的 with_images 篩選同一個條件：隱藏、作者刪帳中的附圖評價不計，其他商品的不混入，沒有附圖是 0。
 func TestProductStatsWithImagesCountMatchesTheWithImagesFilter(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -724,7 +706,6 @@ func TestProductStatsWithImagesCountMatchesTheWithImagesFilter(t *testing.T) {
 	}
 }
 
-// 回滾：提交的 transaction 在 Confirm 之後失敗，沒有評價、附圖仍是暫存，同一組 token 重送成功。
 func TestRolledBackSubmitLeavesTheImagesStaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -758,7 +739,6 @@ func TestRolledBackSubmitLeavesTheImagesStaged(t *testing.T) {
 	}
 }
 
-// 別人的 token 不能確認：回錯誤，沒有評價，資產維持暫存。
 func TestSubmitRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

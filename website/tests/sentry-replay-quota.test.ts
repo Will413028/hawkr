@@ -10,21 +10,6 @@ const projectRoot = dirname(testDir);
 const clientConfig = () =>
 	readFileSync(join(projectRoot, "instrumentation-client.ts"), "utf8");
 
-/**
- * The org's Replay allowance is a hard cap, not billing elasticity: the Team
- * plan reserves **50 replays per billing period** (measured 2026-07-29 via
- * `/customers/<org>/`: reserved=50, used=52).
- *
- * Session sampling at any rate exhausts that. It already happened: dev ran at
- * `1.0`, recorded 52 replays in a single day (07-28), and from 07-29 the whole
- * org — prod included — was rate limited (234 rejected). The limit's scope is
- * `organization` and both projects share one org, so a dev-side sampling rate
- * decides whether prod has any post-incident reconstruction at all.
- *
- * These tests exist so that never silently regresses. Raising the rate is a
- * legitimate decision *after* buying quota; it must not happen by someone
- * tuning a number without seeing the cap.
- */
 test("session replay sampling stays off so the 50/period cap is reserved for errors", () => {
 	const config = clientConfig();
 	const sessionRate = config.match(

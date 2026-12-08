@@ -10,7 +10,6 @@ import (
 
 func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 
-// 日以台北時間（UTC+8）為界。
 func TestViewDayUsesTaipeiBoundaries(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -31,7 +30,6 @@ func TestViewDayUsesTaipeiBoundaries(t *testing.T) {
 	}
 }
 
-// 查詢的期間 [start, end)：兩端必須是台北 00:00，起點早於終點；回傳對應的日曆日範圍。
 func TestViewRange(t *testing.T) {
 	tp := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, twtime.Taipei) }
 	first, end, err := ViewRange(tp(2026, 10, 3), tp(2026, 10, 10))
@@ -54,7 +52,6 @@ func TestViewRange(t *testing.T) {
 	}
 }
 
-// 重算的區間：不可倒置、不可在未來，起日的台北 00:00 不可早於 now − 7 天。
 func TestViewRebuildRange(t *testing.T) {
 	now := time.Date(2026, 10, 10, 12, 0, 0, 0, twtime.Taipei)
 	day := func(d int) time.Time { return time.Date(2026, 10, d, 0, 0, 0, 0, time.UTC) }

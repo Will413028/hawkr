@@ -116,15 +116,6 @@ func TestBodyGuard_DefaultRouteGetsDefaultReadDeadline(t *testing.T) {
 	}
 }
 
-// TestBodyGuard_SkipsReadDeadlineForBodylessRequest guards against issue
-// #1624's real root cause: calling ResponseController.SetReadDeadline on a
-// request with no body (GET, or any ContentLength==0 request) trips a still-
-// open Go stdlib bug (golang/go#70834) where the server misreads "no body to
-// read" as a read timeout and cancels that request's context — and on a
-// reused keep-alive connection, that canceled state then contaminates every
-// subsequent request on the SAME connection, regardless of which unrelated
-// endpoint they hit. There's nothing to bound for a bodyless request anyway,
-// so BodyGuard must skip the deadline call entirely for these.
 func TestBodyGuard_SkipsReadDeadlineForBodylessRequest(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

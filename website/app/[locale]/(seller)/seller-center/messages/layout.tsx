@@ -7,11 +7,6 @@ import { useConversations } from "@/lib/hooks/useChat";
 import { useChatSidebarCollapsed } from "@/lib/hooks/useChatSidebarCollapsed";
 import { usePathname } from "@/lib/intl/navigation";
 
-/**
- * Seller-center variant of `app/account/messages/layout.tsx`. Same
- * persistent-sidebar shell; only the href base differs so links point
- * back into the seller workspace.
- */
 const THREAD_HREF_BASE = "/seller-center/messages";
 
 export default function SellerMessagesLayout({

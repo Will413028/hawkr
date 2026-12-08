@@ -47,7 +47,6 @@ func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, _ *river.Insert
 	return nil
 }
 
-// 關店可逆：logo 與封面（key 與 asset ID）留著，不動 media、不排入任何 job，到個資清理才釋放（purge 的測試）。
 func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

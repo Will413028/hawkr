@@ -16,7 +16,6 @@ const (
 	stateHidden  = "HIDDEN"
 )
 
-// CommentRow 是留言列表的一列。State 不是 VISIBLE 的佔位項目，ActorKind 是空字串、ActorID 是 0、Body 是空字串，呼叫方不得使用。
 type CommentRow struct {
 	ID         uuid.UUID
 	PostID     uuid.UUID
@@ -33,7 +32,6 @@ type CommentRow struct {
 	ReplyCount int64
 }
 
-// CommentPage 是留言列表的游標與筆數：(created_at, id) 由小到大。
 type CommentPage struct {
 	AfterCreated time.Time
 	AfterID      uuid.UUID
@@ -51,12 +49,10 @@ func stateOf(visible, gone BoolExpression) Expression {
 		ELSE(NewEnumValue(stateHidden))
 }
 
-// StateRow 是單筆狀態讀取的列。
 type StateRow struct {
 	State string `db:"state"`
 }
 
-// CommentState 回留言此刻在列表裡的狀態（與列表同一個算式）。
 func CommentState(id uuid.UUID) SelectStatement {
 	c := visibility.CommentsOf("c", visibility.Anonymous)
 	return SELECT(stateOf(c.Counted(), c.Gone()).AS("state")).FROM(c.T).WHERE(c.T.ID.EQ(UUID(id)))
@@ -111,14 +107,10 @@ func storeScope(storeID int64, postID *uuid.UUID) func(c visibility.Comments) []
 	}
 }
 
-// ListStoreTopLevelComments 是店主讀自己店的頂層留言（含佔位項目）：範圍是店家所有未刪除的貼文（任何狀態，不必公開），postID 非 nil 時只那一篇；
-// 店主以店家身分讀，不套個人封鎖。
 func ListStoreTopLevelComments(storeID int64, postID *uuid.UUID, pg CommentPage) SelectStatement {
 	return topLevelList(visibility.Anonymous, pg, storeScope(storeID, postID), withVisibleReply)
 }
 
-// ListStoreUnrepliedComments 是店主的「未回覆」留言（業界基準：YouTube Studio 的「未回覆」）：範圍同 ListStoreTopLevelComments；作者不是本店、
-// 沒有刪除也沒有被隱藏（counted），而且底下沒有任何計入的本店回覆（已刪除或被隱藏的店家回覆不算回覆）；沒有佔位項目。本店自己寫的頂層留言不是待回覆的對象。
 func ListStoreUnrepliedComments(storeID int64, postID *uuid.UUID, pg CommentPage) SelectStatement {
 	shown := func(c, _ visibility.Comments, visible BoolExpression) BoolExpression {
 		authoredByStore := c.T.ActorKind.EQ(NewEnumValue("STORE")).AND(c.T.ActorID.EQ(Int64(storeID)))
@@ -135,13 +127,10 @@ func postContainer(src visibility.Posts, postID uuid.UUID) BoolExpression {
 	return EXISTS(SELECT(src.T.ID).FROM(src.T).WHERE(src.Where(src.T.ID.EQ(UUID(postID)))))
 }
 
-// ListTopLevelComments 是公開的頂層留言：貼文要公開可讀。
 func ListTopLevelComments(postID uuid.UUID, now time.Time, v visibility.Viewer, pg CommentPage) SelectStatement {
 	return topLevelComments(postID, v, pg, postContainer(visibility.ReadablePosts("cp", now, v), postID))
 }
 
-// ListOwnerTopLevelComments 是店主讀自己的貼文的頂層留言：貼文不必公開（草稿、下架與店家被停權時照樣讀得到），其餘同 ListTopLevelComments。
-// 店主以店家身分讀，不套個人封鎖（沒有觀看者參數）。
 func ListOwnerTopLevelComments(postID uuid.UUID, storeID int64, pg CommentPage) SelectStatement {
 	return topLevelComments(postID, visibility.Anonymous, pg, postContainer(visibility.OwnerPosts("cp", storeID), postID))
 }
@@ -167,22 +156,18 @@ func replies(parentID uuid.UUID, v visibility.Viewer, pg CommentPage, post visib
 		LIMIT(pg.Limit)
 }
 
-// ListReplies 是公開的回覆：貼文要公開可讀。
 func ListReplies(parentID uuid.UUID, now time.Time, v visibility.Viewer, pg CommentPage) SelectStatement {
 	return replies(parentID, v, pg, visibility.ReadablePosts("p", now, v))
 }
 
-// ListOwnerReplies 是店主讀自己的貼文下的回覆：貼文不必公開，其餘同 ListReplies；不套個人封鎖。
 func ListOwnerReplies(parentID uuid.UUID, storeID int64, pg CommentPage) SelectStatement {
 	return replies(parentID, visibility.Anonymous, pg, visibility.OwnerPosts("p", storeID))
 }
 
-// StoreIDRow 是只回店家 ID 的 query 的列。
 type StoreIDRow struct {
 	StoreID int64 `db:"store_id"`
 }
 
-// ReadableCommentPost 回留言對觀看者是不是公開可讀（讚只對讀得到的內容按）：回所屬貼文的店家；不可讀沒有列。
 func ReadableCommentPost(id uuid.UUID, now time.Time, v visibility.Viewer) SelectStatement {
 	c := visibility.CommentsOf("c", v)
 	p := visibility.ReadablePosts("p", now, v)
@@ -191,9 +176,6 @@ func ReadableCommentPost(id uuid.UUID, now time.Time, v visibility.Viewer) Selec
 		WHERE(c.Where(c.T.ID.EQ(UUID(id)), c.Counted(), p.Where(), c.ParentAdmitted()))
 }
 
-// ReplyTargetIsReadable 回回覆的 reply_to 是不是可以回覆的對象：同篇、同一串（頂層留言本身，或它底下的回覆）、觀看者看得到的留言
-// （作者被封鎖排除的比照已刪除），而且該串的頂層沒被觀看者的封鎖排除（同 replies 的父列條件）。
-// 同一串由 DB 的複合 FK 保證（comments_reply_to_fk），這裡先查是為了回有意義的錯誤。
 func ReplyTargetIsReadable(id, postID, threadID uuid.UUID, v visibility.Viewer) SelectStatement {
 	c := visibility.CommentsOf("c", v)
 	return SELECT(EXISTS(SELECT(c.T.ID).FROM(c.T).WHERE(
@@ -201,7 +183,6 @@ func ReplyTargetIsReadable(id, postID, threadID uuid.UUID, v visibility.Viewer) 
 	)).AS("value"))
 }
 
-// CommentIsHidden 回留言此刻有沒有未還原的隱藏。
 func CommentIsHidden(id uuid.UUID) SelectStatement {
 	return SELECT(visibility.CommentHiddenBy(UUID(id)).AS("value"))
 }

@@ -37,7 +37,6 @@ func TestRatingStatsConvertsToTheConsumersOwnType(t *testing.T) {
 	}
 }
 
-// review 不接受空清單（InvalidInput），舊 client 回空 map；呼叫端（空頁的店家卡片）依賴後者，所以空清單不呼叫來源。
 func TestRatingStatsSkipsTheSourceForAnEmptyList(t *testing.T) {
 	src := &fakeRatings{err: errors.New("不該被呼叫")}
 	got, err := ratingStats[discovery.RatingStats](t.Context(), src, nil)

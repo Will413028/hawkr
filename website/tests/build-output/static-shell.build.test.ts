@@ -4,12 +4,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * The static shell, read from the prerendered HTML `next build` wrote (`pnpm run test:build-output`, run
- * after the build). There is no root `<Suspense>` around `{children}`: the header and the page's own
- * server-rendered parts are in the shell, and only the subtrees that read runtime data (the session answer,
- * `usePathname`, a client `Date.now()`) are holes resumed per request.
- */
 const APP = fileURLToPath(new URL("../../.next/server/app/", import.meta.url));
 const LOCALE_DIR = join(APP, "zh-TW");
 

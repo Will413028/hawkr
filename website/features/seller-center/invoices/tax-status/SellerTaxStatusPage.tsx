@@ -1,28 +1,5 @@
 "use client";
 
-/**
- * S02｜稅務身分申請與進度（58A §S02）。端點 17 是本頁唯一的資料源。
- *
- * 權限：`CapInvoiceTaxRemedy`，**在停權白名單內**。`useSellerTaxProfile()` 因此
- * **不得**加 `!isSuspended`（§B-2.0 T04）——停權賣家補齊稅務件正是解除停權的路徑，
- * 在前端把後端的放行抵銷掉，兩支查詢都回 200、沒有任何測試會叫。
- *
- * 🔴 **端點 18／19 皆已接上（2026-09-01）。**
- *
- * 本頁現況：
- *   ✅ 端點 17 唯讀進度（狀態卡 ＋ 補件備註 ＋ 已提交資料與文件）
- *   ✅ 端點 19 送出審核 ＋ 自行開票責任條款勾選（裁決 C：兩者是同一個動作）
- *   ✅ 端點 18 草稿存檔（身分表單 ＋ 稅籍證明 secure 上傳，2026-09-01 接上）
- *   ✅ 端點 20 申請延長（2026-09-01 接上）
- *
- * 🔴 端點 18 是整條發票鏈的第一步：T02 的守衛讀的是已落庫的 `evidence_object_keys`，
- * 而只有它會寫。接上之前，賣家從零走不到可送審的 DRAFT ⇒ 永遠不會被核定 ⇒ 永遠
- * 串不了 AMEGO ⇒ 訂單永遠開不出發票。
- *
- * ⚠️ 「本 repo 尚無 secure 上傳 helper」是**過期的前提**：`lib/media/secure-upload.ts`
- * 的 `uploadSecureDocument` 早就在，且已由 `CertificationsClient` 實地使用。
- */
-
 import * as React from "react";
 import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";

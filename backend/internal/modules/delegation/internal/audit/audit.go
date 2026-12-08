@@ -84,8 +84,6 @@ func decodeChangedFields(raw []byte) []model.ChangedField {
 	return out
 }
 
-// RecordDelegationAuditIntent 寫入 PENDING 的稽核列（intent）。session 必須還能用：已撤銷、已到期的 session 寫不進
-// intent（排程執行例外：它的授權事實是 session ID 加 origin=scheduled，session 早就結束是預期的；撤銷仍然擋下）。
 func (m *Module) RecordDelegationAuditIntent(ctx context.Context, in model.AuditIntentInput) (model.AuditIntent, error) {
 	now := m.d.Now()
 	q := m.q(ctx)
@@ -222,8 +220,6 @@ func truncateRunes(s string, n int) string {
 	return s
 }
 
-// RecordDelegationAuditIntents 是批次的 intent，逐項成敗：每一項獨立寫入，一項失敗不影響其他項（語意等於呼叫 N 次
-// 單筆；存在的理由是 gateway 的呼叫次數不能與筆數成正比）。
 func (m *Module) RecordDelegationAuditIntents(ctx context.Context, items []model.AuditIntentInput) ([]model.AuditIntentOutcome, error) {
 	if len(items) == 0 || len(items) > model.DelegationMaxBatch {
 		return nil, model.Deny(model.DenialInvalidCommand, "items 必須為 1–%d 筆", model.DelegationMaxBatch)
@@ -235,9 +231,6 @@ func (m *Module) RecordDelegationAuditIntents(ctx context.Context, items []model
 	return out, nil
 }
 
-// ConfirmDelegationAudit 把 PENDING 改成 SUCCEEDED 或 FAILED。已經確認過時回傳既有的列、不覆蓋（冪等）。成功而且
-// intent 要求通知賣家時，同一個 transaction 內發出 DelegationOperationCompleted（原本寫 admin_operation_outbox）：
-// 稽核的事實與送出通知的承諾一起 commit。
 func (m *Module) ConfirmDelegationAudit(ctx context.Context, in model.AuditConfirmInput) (model.AuditLog, error) {
 	var out model.AuditLog
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -248,8 +241,6 @@ func (m *Module) ConfirmDelegationAudit(ctx context.Context, in model.AuditConfi
 	return out, err
 }
 
-// ConfirmDelegationAudits 是批次的 confirm，全有或全無：一項失敗，所有列都留在 PENDING（合法的終態），沒有「部分
-// 確認」的狀態。
 func (m *Module) ConfirmDelegationAudits(ctx context.Context, items []model.AuditConfirmInput) ([]model.AuditLog, error) {
 	if len(items) == 0 || len(items) > model.DelegationMaxBatch {
 		return nil, model.Deny(model.DenialInvalidCommand, "items 必須為 1–%d 筆", model.DelegationMaxBatch)

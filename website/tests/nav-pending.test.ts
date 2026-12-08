@@ -32,7 +32,6 @@ function pendingAttr(): string | null {
 	return documentElement.getAttribute("data-nav-pending");
 }
 
-/** Advance the fake clock past the reveal window so end() plays a sweep. */
 function elapseRevealWindow() {
 	now += 400;
 }

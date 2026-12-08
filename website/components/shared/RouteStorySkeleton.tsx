@@ -14,8 +14,6 @@ const tabs = [
 ];
 const ignoreSelection = () => {};
 
-/** Reuse the real rail's responsive geometry and saved collapse preference.
- * Inert buttons avoid both interaction and prefetching placeholder seller URLs. */
 export default function RouteStorySkeleton({
 	market = false,
 }: {

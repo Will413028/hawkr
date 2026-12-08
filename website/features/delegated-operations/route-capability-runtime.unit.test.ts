@@ -6,26 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { withAppRouter } from "../../tests/mocks/app-router";
 import { DelegatedSessionContext } from "./state/DelegatedSessionContext";
 
-/**
- * 讀取權限逐一抽掉之後，那一面**實際渲染出來**的東西。
- *
- * 與 `tests/delegated-route-gate-coverage.test.ts` 是兩件事：那一支比對原始碼，答
- * 「有沒有人在擋」；這一支真的渲染，答「擋下來之後畫面上是什麼、以及被擋的元件有沒有
- * 被實例化」。缺閘門的症狀從來不是報錯，而是畫面替目標店家的狀態作證，所以形狀對了
- * 還不夠 —— 那個運算式曾經寫成恆真而全套測試照樣綠。
- *
- * ⚠️ **這一層證明得到與證明不到的，講清楚**：`renderToStaticMarkup` 不跑 effect，
- * 所以「零請求」這句話在這裡只涵蓋兩件事 ——
- *   (a) 渲染期間沒有任何人送出請求（fetch 監聽器計數為 0）；
- *   (b) 被擋的元件**一次都沒有被實例化**（掛載計數為 0）⇒ 它註冊資料抓取的那些 effect
- *       連被排程的機會都沒有。
- * 它**不**等於「瀏覽器跑完一輪之後零請求」；那要真的掛載才驗得到，而這個 repo 的
- * vitest 環境是 node、沒有 DOM。要驗那一層得走瀏覽器層測試。
- *
- * 抽法刻意是「其餘 read capability 全給、只抽走這一個」：整份清空也會 deny，但那證明
- * 不了閘門看的是**這一個** capability（「清單非空就放行」的實作在空清單下同樣會 deny）。
- */
-
 const READ_CAPABILITIES = [
 	"orders.read",
 	"products.read",
@@ -35,7 +15,6 @@ const READ_CAPABILITIES = [
 
 const UNAUTHORIZED = "不在本次代行授權範圍";
 
-/** 掛載計數與 sentinel 由替身元件回報：deny 時它們必須整份不出現。 */
 const probe = vi.hoisted(() => ({ mounts: {} as Record<string, number> }));
 
 function stubModule(name: string) {
@@ -66,7 +45,6 @@ import ProductsRoute from "../../app/(delegated)/adm/[storeId]/products/page";
 import StorefrontRoute from "../../app/(delegated)/adm/[storeId]/storefront/page";
 import DelegatedOrdersPage from "./orders/DelegatedOrdersPage";
 
-/** 閘門只讀 `hasCapability` 與 `summary.target`，其餘欄位給得出型別即可。 */
 function sessionStub(capabilities: string[]) {
 	return {
 		summary: {
@@ -103,13 +81,6 @@ function sessionStub(capabilities: string[]) {
 	};
 }
 
-/**
- * 訂單面用了 nuqs 的 query state，裸渲染缺轉接器會直接 throw。
- *
- * 轉接器把 `children` 宣告成**必填 prop**，而 `createElement` 的第三參數不算數 ——
- * 照它的型別寫要把 children 塞進 props，那又踩 `noChildrenProp`。改宣告成一般元件
- * 型別，兩邊都不用讓步。
- */
 const NuqsAdapter = NuqsTestingAdapter as unknown as React.ComponentType<{
 	searchParams?: string;
 }>;
@@ -120,7 +91,6 @@ interface RenderResult {
 	requests: number;
 }
 
-/** 渲染一次，順帶把「渲染期間送出的請求」與「替身被實例化幾次」量出來。 */
 function render(
 	node: React.ReactElement,
 	capabilities: string[],
@@ -166,12 +136,6 @@ afterEach(() => {
 	probe.mounts = {};
 });
 
-/**
- * 路由層閘門的三面：賣家中心元件是替身，所以「有沒有被實例化」量得準。
- *
- * grant 那一半不是湊數 —— 沒有它，deny 全綠也可能只是因為那一面根本渲染不出東西
- * （整支測試會變成永遠綠的空殼）。
- */
 describe.each([
 	{
 		face: "商品管理",
@@ -216,13 +180,6 @@ describe.each([
 	});
 });
 
-/**
- * 訂單面的閘門住在元件裡（`DelegatedOrdersPage` 是代行專屬元件，不是賣家中心的雙寫
- * 元件），所以這裡渲染的是真貨，量的是「工作檯面有沒有被畫出來」。
- *
- * 它的請求由 `useDelegatedOrders` 的 `enabled` 擋 —— 那個旗標把 `orders.read` 折進去，
- * 所以 deny 時查詢註冊了但不會被觸發。這一格量得到的是畫面那一半。
- */
 describe("訂單管理（抽掉 orders.read）", () => {
 	it("落在授權空狀態，整個訂單工作檯面都不畫", () => {
 		const denied = render(

@@ -76,7 +76,6 @@ var bizHTTPStatus = map[int32]int{
 	bizcode.FeaturePayuniMerchantDisabled: http.StatusFailedDependency,
 }
 
-// StatusForBizCode 回傳業務碼對應的 HTTP status，未登錄者塌縮成 409。
 func StatusForBizCode(code int32) int {
 	if s, ok := bizHTTPStatus[code]; ok {
 		return s
@@ -84,9 +83,6 @@ func StatusForBizCode(code int32) int {
 	return http.StatusConflict
 }
 
-// BizStatus 送出「業務碼 + 登錄表決定的 HTTP status」的 envelope。
-// 形狀與 BizDeny 完全相同（Code / Message / MessageZh / traceId），差別只在 status
-// 由登錄表決定而不是恆為 409。
 func BizStatus(c *gin.Context, code int32, message string) {
 	if guard(c, code, nil) {
 		return
@@ -99,15 +95,11 @@ func BizStatus(c *gin.Context, code int32, message string) {
 	})
 }
 
-// AbortBizStatus 是 BizStatus 加上中止 handler chain，供 guard 使用：守門判定為拒絕
-// 之後，後續 handler 一律不得執行。
 func AbortBizStatus(c *gin.Context, code int32, message string) {
 	c.Abort()
 	BizStatus(c, code, message)
 }
 
-// BizStatusData 同 BizStatus 但帶 data。典型消費者是 9266（409 ＋ 版本衝突的 diff
-// payload）。簽章刻意沒有 httpStatus 參數：多一個參數就等於多一條繞過登錄表的路徑。
 func BizStatusData(c *gin.Context, code int32, message string, data interface{}) {
 	if guard(c, code, data) {
 		return

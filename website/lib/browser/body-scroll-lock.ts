@@ -1,29 +1,16 @@
 type ScrollLockMode = "overflow" | "fixed";
 
 export interface ReleaseBodyScrollLockOptions {
-	/**
-	 * Scroll back to the offset that was pinned when the lock was taken.
-	 *
-	 * Defaults to `true` — an overlay closing over the same page must reveal it
-	 * exactly where the user left it. Pass `false` when the release happens
-	 * because the document moved on to a different route: the pinned offset
-	 * belongs to the page underneath, and forcing it onto the new one drops the
-	 * user into the middle of content they never scrolled.
-	 */
 	restoreScrollPosition?: boolean;
 }
 
 export interface BodyScrollLockOptions {
-	/**
-	 * Keep the current document offset by pinning the body. Use for full-screen
-	 * viewers where dropping back to the top underneath the overlay is visible.
-	 */
 	preserveScrollPosition?: boolean;
-	/** Explicit offset to preserve when the opener captured it before routing. */
+
 	scrollY?: number;
-	/** Lock the root element as well (needed by viewport-sized mobile sheets). */
+
 	lockRoot?: boolean;
-	/** Prevent scroll chaining while the overlay is active. */
+
 	preventOverscroll?: boolean;
 }
 
@@ -143,13 +130,6 @@ function reconcileLocks(restoreScroll = true) {
 	}
 }
 
-/**
- * Acquire a re-entrant global page-scroll lock.
- *
- * Every caller receives an idempotent release function. The original inline
- * styles are captured once and restored only after the final caller releases,
- * preventing overlapping dialogs/routes from restoring a stale "hidden".
- */
 export function acquireBodyScrollLock(
 	options: BodyScrollLockOptions = {},
 ): (releaseOptions?: ReleaseBodyScrollLockOptions) => void {
@@ -176,7 +156,6 @@ export function acquireBodyScrollLock(
 	};
 }
 
-/** Test-only reset for isolated DOM fakes. */
 export function resetBodyScrollLocksForTest() {
 	locks.clear();
 	if (snapshot && typeof document !== "undefined") {

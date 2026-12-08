@@ -11,25 +11,6 @@ import OperationBlockedState from "./OperationBlockedState";
 import OperationContextBar from "./OperationContextBar";
 import OperationEndDialog from "./OperationEndDialog";
 
-/**
- * 代行工作區的外框（mockup §4.4.1）：
- *
- * ```
- * [AdmRail]  [主區]
- *             ├─ 頂部白色導覽
- *             └─ .seller-shell（賣家中心既有 grid）
- *                  ├─ 內側欄（240）      └─ .seller-main
- *                                            ├─ OperationContextBar
- *                                            └─ 頁面內容
- * ```
- *
- * ⚠️ ADM 窄欄包在 `.seller-shell` **之外**，`.seller-shell` 的 grid 一格都不動 ——
- * 那個 grid 是 prod 賣家頁面在用的。沿用它同時把 `seller-center.css` 的整套深色
- * 覆寫一起帶進來，代行工作區的深色模式因此零額外工作。
- *
- * 工作階段不可用（expired／revoked／end_unknown／target_mismatch／invalid）時
- * **不渲染 children**：那些頁面會發代行請求，而此刻每一個都必然被拒。
- */
 export default function DelegatedWorkspaceFrame({
 	storeId,
 	children,

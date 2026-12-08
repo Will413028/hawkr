@@ -46,7 +46,6 @@ func TestSubsetsAreSubsetsOfValues(t *testing.T) {
 	}
 }
 
-// Other 只給檢舉人選；PlatformAbuse 只給平台判定與認定。兩個子集各缺一個值，而且缺的值不同。
 func TestOtherIsOnlyForReportersAndPlatformAbuseOnlyForAssessment(t *testing.T) {
 	if !slices.Contains(ReporterSelectable(), Other) || slices.Contains(Assessable(), Other) {
 		t.Error("Other 只能在檢舉人的子集")
@@ -64,7 +63,6 @@ func TestOtherIsOnlyForReportersAndPlatformAbuseOnlyForAssessment(t *testing.T) 
 	}
 }
 
-// 社群類別不給店家治理的檢舉人選，但店家治理的認定與案件類別接受（內容下架的認定）；社群的子集不含 Other。
 func TestCommunityCategoriesAreNotReporterSelectable(t *testing.T) {
 	if got := Community(); !slices.Equal(got, []Category{Spam, Harassment, Hate, SexualContent}) {
 		t.Fatalf("Community() = %v", got)
@@ -103,7 +101,6 @@ func TestMethodsAgreeWithTheSubsetFunctions(t *testing.T) {
 	}
 }
 
-// 每次回傳新的切片：呼叫端改動回傳值不會影響之後的呼叫。
 func TestFunctionsReturnFreshSlices(t *testing.T) {
 	first := Values()
 	first[0] = Other
@@ -117,8 +114,6 @@ func TestFunctionsReturnFreshSlices(t *testing.T) {
 	}
 }
 
-// 社群內容的子集是明列的十一個類別；商品與賣家才成立的類別、Other 不在其中，而且每個類別都必須明確歸在「可用」或「不可用」
-// （新增類別時這個測試失敗，逼出一次決定，而不是預設進子集）。
 func TestCommunityAssessableIsExplicit(t *testing.T) {
 	want := []Category{
 		MisleadingInfo, IPInfringement, Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse,
@@ -183,7 +178,6 @@ func TestApplicabilityTableIsExplicit(t *testing.T) {
 	}
 }
 
-// 社群檢舉入口的檢舉人可選的子集恰好八個，店家通報的子集（ReporterSelectable）不因此改變：社群類別仍不在其中。
 func TestCommunityReporterSelectableIsExplicit(t *testing.T) {
 	want := []Category{Spam, Harassment, Hate, SexualContent, MisleadingInfo, FoodSafety, Fraud, Other}
 	got := CommunityReporterSelectable()
@@ -217,7 +211,6 @@ func TestCommunityReporterSelectableIsExplicit(t *testing.T) {
 	}
 }
 
-// 店家檢舉入口可選的子集恰好十二個，順序同 proto 的 accepted_policy_categories；四個社群類別與 PlatformAbuse 不在其中，每個值都是有效的分類。
 func TestReporterSelectableIsExplicit(t *testing.T) {
 	want := []Category{
 		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit,

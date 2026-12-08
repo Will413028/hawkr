@@ -1,12 +1,3 @@
-/**
- * 目前登入的帳號與登出：hawkr.identity.v1alpha1（ADR 2026-10-30-identity-self-hosted-federated-login）。
- *
- * 登入是單體的 `GET /api/auth/{provider}/start`（整頁導向 Google 或 LINE，callback 設 `__Host-hk_session`
- * 之後 302 回來）；憑證是 HttpOnly 的 session cookie，JS 讀不到，所以「有沒有登入」只能問單體：GetSession。
- * 每個帳號都是買家（契約的 `roles` 只列另外申請的 ROLE_SELLER），所以 client 只記「是不是賣家」。
- * 帳號 ID 與是否賣家由 GetSession 讀取；買家或賣家工作區是 client 的狀態（lib/auth/active-role.ts）。
- */
-
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	Code,
@@ -30,16 +21,9 @@ import {
 import type { Identity } from "../auth/storage";
 import { imageUri } from "../media/image";
 
-/**
- * fetchSession could not determine the identity because the backend was
- * temporarily unavailable (5xx / network), NOT because the session is invalid.
- * Callers MUST keep the existing login state on this result (B-199) — a
- * momentary outage must never look like a logout.
- */
 export const SESSION_UNAVAILABLE = Symbol("session-unavailable");
 export type SessionResult = Identity | null | typeof SESSION_UNAVAILABLE;
 
-/** 登入方式：單體 `/api/auth/{provider}/start` 的 provider 段。 */
 export type LoginProvider = "google" | "line";
 
 function identityApp(options?: TransportOptions) {
@@ -67,21 +51,14 @@ function toIdentity(account: Account, res: GetSessionResponse): Identity {
 	};
 }
 
-/** 讀取登入的帳號時帶上：「沒有登入」由呼叫端自己處理，不廣播 AUTH_EXPIRED_EVENT。 */
 function suppressAuthExpired() {
 	return createContextValues().set(SUPPRESS_AUTH_EXPIRED, true);
 }
 
 export interface FetchSessionOptions extends TransportOptions {
-	/** 取消這次讀取（伺服器端用 `AbortSignal.timeout`，連 body 一起計）。 */
 	signal?: AbortSignal;
 }
 
-/**
- * GetSession resolves the signed-in account with its display name and avatar: 401
- * returns null, and every other failure (403 included) returns SESSION_UNAVAILABLE.
- * 伺服器端呼叫要傳 `cookie` 與 `locale`（見 `lib/auth/dal.ts`）；瀏覽器端兩者都不傳。
- */
 export async function fetchSession(
 	options: FetchSessionOptions = {},
 ): Promise<SessionResult> {
@@ -103,17 +80,6 @@ export async function fetchSession(
 	return toIdentity(res.account, res);
 }
 
-/**
- * The session was NOT ended. Callers MUST keep the login state: the server
- * still holds the session, so anything that clears the local identity would produce
- * a user who believes they are signed out while the session keeps resolving
- * everywhere else.
- *
- * `reason` only selects the wording shown to the user — both are the same
- * failure, and neither may clear a single byte of local state:
- *  - "server": the monolith answered and refused.
- *  - "network": the request never got an answer.
- */
 export class LogoutRevokeFailedError extends Error {
 	public reason: "server" | "network";
 	constructor(
@@ -126,14 +92,6 @@ export class LogoutRevokeFailedError extends Error {
 	}
 }
 
-/**
- * 登出：呼叫 SignOut RPC，單體撤銷目前的 session，並以 Set-Cookie 清掉 `__Host-hk_session`。session 已經
- * 不存在時伺服器也回成功。成功後由 AuthProvider 清除帳號與私有快取。
- * 單體說 unauthenticated 表示 session 已經失效（過期、帳號已刪除），等於已登出：視為成功，也不廣播
- * AUTH_EXPIRED_EVENT（呼叫端正在處理這次登出）。
- *
- * 單體有回應（任何 ConnectError）是 "server"；沒收到回應（離線、逾時）是 "network"，兩者都沒有結束 session。
- */
 export async function logout(): Promise<void> {
 	try {
 		await identityApp().signOut({}, { contextValues: suppressAuthExpired() });
@@ -157,10 +115,6 @@ export async function logout(): Promise<void> {
 	}
 }
 
-/**
- * 帳號已連結的登入方式（ListLinkedIdentities）。同一家可能有多個身分，這裡依 provider 去重；
- * UNSPECIFIED 與不認得的 provider 忽略。
- */
 export async function fetchLinkedProviders(): Promise<LoginProvider[]> {
 	const res = await identityApp().listLinkedIdentities({});
 	const linked = new Set<LoginProvider>();
@@ -171,13 +125,6 @@ export async function fetchLinkedProviders(): Promise<LoginProvider[]> {
 	return [...linked];
 }
 
-/**
- * 刪除登入的帳號。沒有未完成的訂單時立即刪除（DELETED，呼叫端登出）；有的話進入刪除流程，最後一筆
- * 訂單完成後自動刪除（PENDING_ORDERS）。帳號同時是賣家時回 failed_precondition：要先關閉店家。
- *
- * 刪除之後 session 不再有效，所以不自動重送：沒收到回應（unavailable、deadline_exceeded、網路錯誤）時以
- * GetSession 確認，unauthenticated 表示已刪除，回 DELETED；仍在登入就把原本的錯誤丟出去。
- */
 export async function deleteAccount(): Promise<DeleteAccountResponse_DeletionState> {
 	try {
 		const res = await identityApp().deleteAccount({});

@@ -75,7 +75,6 @@ func TestOperationTransitions_MatchDesignDoc(t *testing.T) {
 	}
 }
 
-// 值域 20 值，每個都必須有路徑抵達。
 func TestOperationTransitions_StatesAreCodeMetaValues(t *testing.T) {
 	seen := map[string]struct{}{}
 	for _, tr := range OperationTransitions {
@@ -96,8 +95,6 @@ func TestOperationTransitions_StatesAreCodeMetaValues(t *testing.T) {
 	}
 }
 
-// 租約回收：J07 的候選述詞必須含 SENDING、J16 必須含 PROVIDER_STATUS_RECHECK，
-// 否則崩潰的租約永遠回不來（無錯誤、無告警）。
 func TestOperationLeaseReclaimSelfLoops(t *testing.T) {
 	j07, ok := OperationTransitionByCode("J07")
 	if !ok {
@@ -115,8 +112,6 @@ func TestOperationLeaseReclaimSelfLoops(t *testing.T) {
 	}
 }
 
-// INV.rc 的 ClaimInvoiceRecheck 是同一支 CAS 的五個來源（J15/J16/J20/J22/J27），
-// 它的 status IN (...) 必須逐字等於這五列來源狀態的聯集。
 func TestOperationRecheckClaimAllowedFrom(t *testing.T) {
 	got, ok := OperationAllowedFrom("PROVIDER_STATUS_RECHECK")
 	if !ok {
@@ -131,7 +126,6 @@ func TestOperationRecheckClaimAllowedFrom(t *testing.T) {
 	})
 }
 
-// FAILED_UNKNOWN 的唯一出邊是重查——直接重試可能開出第二張發票。
 func TestOperationFailedUnknownHasOnlyOneOutEdge(t *testing.T) {
 	var targets []string
 	for _, tr := range OperationTransitions {
@@ -150,7 +144,6 @@ func TestOperationFailedUnknownHasOnlyOneOutEdge(t *testing.T) {
 	}
 }
 
-// SELLER_ACTION_REQUIRED 不是永久旗標：J33 是它的自動出邊，刪掉它卡住的票就再也回不來。
 func TestOperationSellerActionRequiredHasAutomaticExit(t *testing.T) {
 	j33, ok := OperationTransitionByCode("J33")
 	if !ok || !contains(j33.From, "SELLER_ACTION_REQUIRED") || j33.To != "READY" {

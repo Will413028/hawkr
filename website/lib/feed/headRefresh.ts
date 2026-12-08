@@ -5,7 +5,7 @@ export interface FeedHeadPage {
 	page: number;
 	pageSize: number;
 	hasMore: boolean;
-	/** 這一頁之後的 page_token；空字串是沒有下一頁。 */
+
 	nextPageToken: string;
 }
 
@@ -58,11 +58,6 @@ export function feedHeadRequiresReplacement(
 	});
 }
 
-/**
- * Refreshes visible copies of page-one records without re-fetching every
- * infinite page. New ids are returned as a pending buffer. They are prepended
- * only when the caller knows doing so will not move a reader's scroll anchor.
- */
 export function mergeFeedHeadPages(
 	pages: FeedHeadPage[],
 	freshRecords: PostListItem[],

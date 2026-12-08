@@ -16,9 +16,9 @@ function write(root: string, rel: string, content: unknown): void {
 type Fixture = {
 	overrides: Record<string, unknown>;
 	notes: unknown;
-	/** what "miniflare" declares for sharp in the lockfile */
+
 	declared: string | null;
-	/** replace package-lock.json with this raw text, or omit the file (null) */
+
 	rawLock?: string | null;
 };
 

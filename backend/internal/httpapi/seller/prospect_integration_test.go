@@ -67,7 +67,6 @@ func errorInfoOf(t *testing.T, err error) *errdetails.ErrorInfo {
 	return nil
 }
 
-// 授權：沒有登入 unauthenticated、一般帳號 permission_denied；管理員的讀取以 GET 呼叫（NO_SIDE_EFFECTS）。
 func TestProspectServiceRequiresAnAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -95,7 +94,6 @@ func TestProspectServiceRequiresAnAdmin(t *testing.T) {
 	}
 }
 
-// 建立 → 預覽比對 → 撞到聯絡方式回 PROSPECT_MATCH_FOUND（帶相符的業者）→ 確認不是同一家才寫入；統編衝突回 PROSPECT_TAX_ID_HELD（帶持有者）。
 func TestProspectCreatePreviewMatchAndConfirmThroughTheWire(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -163,7 +161,6 @@ func (f *adminFixture) dbCountProspects(t *testing.T) int64 {
 	return n
 }
 
-// 修改：mask、etag 衝突、聯絡方式整批替換撞到比對、以 INPUT_ONLY 的 logo_upload 換圖（media 替身轉正）、沒列進 mask 就沿用。
 func TestUpdateProspectThroughTheWireWithImageUploads(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -238,7 +235,6 @@ func TestUpdateProspectThroughTheWireWithImageUploads(t *testing.T) {
 	}
 }
 
-// 封存、還原、合併、轉成店家：etag 的規則與結果。
 func TestProspectArchiveRestoreMergeConvertThroughTheWire(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -345,7 +341,6 @@ func TestProspectArchiveRestoreMergeConvertThroughTheWire(t *testing.T) {
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
 }
 
-// 疑似重複的清單：keyset 分頁，翻頁不漏不重；統編對帳可以呼叫（沒有對得上的店家時是空的）。
 func TestProspectDuplicatesPageWithoutGapsOrRepeats(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -394,7 +389,6 @@ func TestProspectDuplicatesPageWithoutGapsOrRepeats(t *testing.T) {
 	}
 }
 
-// 統編對帳：業者的統編對得上目前店家的 KYC 申請時列出（帶店家與申請的欄位），轉成該店家之後不再列。
 func TestProspectTaxIDMatchesListTheUnconnectedStoreAndDropItAfterConversion(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -421,7 +415,6 @@ func TestProspectTaxIDMatchesListTheUnconnectedStoreAndDropItAfterConversion(t *
 	}
 }
 
-// REQUIRED 是契約的宣告：從 descriptor 找出每個 REQUIRED 欄位，清掉之後錯誤要指出它的路徑（API 設計規範 §四）。
 func TestProspectRequiredFieldsAreEnforced(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -566,7 +559,6 @@ func joinPath(path []string) string {
 	return out
 }
 
-// 直接標記配對：名稱相同的候選不必合併就能處理，標記後從清單消失；重送成功；同一個 ID、不存在、不是進行中的被拒絕；一般帳號不能標記。
 func TestMarkProspectsDistinctRemovesTheNameOnlyPairFromTheDuplicatesList(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -622,7 +614,6 @@ func TestMarkProspectsDistinctRemovesTheNameOnlyPairFromTheDuplicatesList(t *tes
 	}
 }
 
-// update_mask 的 "*" 要求上傳與 outreach_status 都有值（API 規範 §七：所有可寫的欄位）。
 func TestUpdateProspectWildcardMaskThroughTheWire(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)

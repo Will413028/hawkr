@@ -1,4 +1,3 @@
-// Package retention 處理買家關閉後的採購資料（A9-D19 S10）：買家資料刪除，賣家看得到的紀錄保留並把 buyer_id 設 NULL。
 package retention
 
 import (
@@ -9,10 +8,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-// Service 清除買家的採購資料。
 type Service struct{ db *db.DB }
 
-// New 建立 Service。
 func New(d *db.DB) *Service { return &Service{db: d} }
 
 type step struct {
@@ -59,7 +56,6 @@ var steps = []step{
 	{"額度", []string{"usage"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) { return q.DeleteBuyerUsage(ctx, b) }},
 }
 
-// Covered 回傳有清除步驟或明列豁免的表（含 buyer_id 的表都必須在裡面）。
 func Covered() map[string]string {
 	out := map[string]string{}
 	for _, st := range steps {
@@ -73,12 +69,6 @@ func Covered() map[string]string {
 	return out
 }
 
-// OnBuyerDeleted 在 BuyerDeleted 的 transaction 內執行（單體規則 4：同 transaction 的訂閱者只做原子的狀態變更）：
-//
-//   - 刪除：對話與輪次、run、候選與候選清單、報價清單、沒有發布過的需求（連帶 revision、預覽、快照、核准）、額度。
-//   - 保留並匿名：已發布的需求，與它下游賣家看得到的紀錄（預覽、快照、核准、發布、邀請、回價、接受單）；buyer_id 設 NULL，保留期跟詢價的生命週期。
-//
-// 全部冪等：重送時已沒有列可動。
 func (s *Service) OnBuyerDeleted(ctx context.Context, buyerID int64) error {
 	q := store.New(s.db.Conn(ctx))
 	for _, st := range steps {

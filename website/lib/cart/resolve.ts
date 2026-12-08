@@ -18,10 +18,7 @@ type ProductSkuRecord = {
 type ProductDetailRecord = {
 	id?: string | number;
 	name?: string;
-	/** §231 flat-pair: `imageKey`/`imageKeys` (bare objectKeys) are the SSOT.
-	 *  The `imageUrl` twin is `mediaurl.BuildURL(base, imageKey)` — derived from
-	 *  the key we already read, so it is not declared and must not return as a
-	 *  fallback. */
+
 	imageKey?: string;
 	imageKeys?: string[];
 	status?: string;
@@ -61,11 +58,6 @@ async function fetchProductDetailForCart(
 	return data ?? null;
 }
 
-/**
- * Product cards only know the product id, while `/public/carts/items`
- * requires a real SKU id. Resolve the first purchasable SKU before writing
- * local cart state so the cart can immediately validate shipping.
- */
 export async function resolveCartInputSku(
 	input: CartInput,
 ): Promise<CartInput> {

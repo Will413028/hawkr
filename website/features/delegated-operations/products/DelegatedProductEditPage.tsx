@@ -53,41 +53,10 @@ import {
 	type DelegatedProductDetail,
 } from "./repo";
 
-/**
- * 代行工作區・編輯商品（mockup image6／§6.1.8）。
- *
- * ⚠️ **這一頁刻意不是 `features/seller-center/products/ProductFormPage.tsx` 的一個
- * 分支**：那支表單的資料形狀是賣家端的 `draft`（`useProductForm`），與代行的
- * detail／PATCH 契約在三個最危險的地方不同 —— `images` 是整份替換且原圖必須以
- * `{assetId}` 回送、`skus` 的刪除只認 `removedSkuIds`、`status` 出現在 PATCH body 裡
- * 就是 9260。半套映射的失敗形狀是**請求完全合法、回 `code: 0`，而賣家的商品圖片被
- * 清空**（L3774）。它還綁著賣家自己的認證閘記（`useCertGate`）與 AI 助手，兩者在
- * 代行下都沒有資料來源。
- *
- * **B5（本頁最大的陷阱）**：mockup 把「改庫存」與「上架」畫成同一個確認動作，實際是
- * **兩支端點、兩個 capability、兩筆稽核列、兩個 `auditLogId`**。所以這裡有兩顆各自
- * 開確認抽屜的按鈕，送出前預覽也是逐次一張；`/publish` 的變更恆為單一欄位，不畫
- * 三欄表（L3704）。
- *
- * **B20**：送出前的變更摘要由前端本地自算（比較已載入的 DTO 與當前表單），欄位名取
- * 表單自己的標籤，且**必須排除唯讀觀察欄位**（`status`／`priceMin`／`priceMax`／商品層
- * `stockQty`）—— 它們在 PATCH 一律被忽略且不報錯，列進預覽等於展示一筆不會發生的變更。
- * 算式本體在 `./edit-patch`（純函式，逐條可測）。
- *
- * **分類與認證是可編輯的**（§6.1.12 規則表（2）兩者皆標「可編輯 ✔」，mockup image6 畫的
- * 也是三層下拉＋帶 × 的 chip）。它們與其他欄位同屬 `products.write`（§6.1.1 端點總表：
- * `PATCH .../products/{id}` → `products.write`；九個 capability 是**封閉列舉**，要開第十
- * 個得走 §6.1.14 的十步檢查）。認證是法規宣稱，配套落在**送出前**：三欄表逐項列出、
- * 抽屜在動到認證時多說一句、通知賣家預設勾選（§4.1 對高風險操作的「diff＋二次確認＋
- * 通知」）。
- */
-
-/** `product.name` 的真正上限是 `VARCHAR(255)`；mockup 上的「/ 60 字」是假的（D4）。 */
 const NAME_MAX = 255;
-/** 商品圖片上限（L3049）。 */
+
 const IMAGE_MAX = 10;
 
-/** 表單上一個規格的可編輯欄位（型別與合流規則同住 `./conflict`）。 */
 type SkuDraft = DelegatedSkuDraft;
 
 export default function DelegatedProductEditPage({
@@ -112,7 +81,7 @@ export default function DelegatedProductEditPage({
 	);
 	const [loading, setLoading] = React.useState(true);
 	const [error, setError] = React.useState<string | null>(null);
-	/** 首次載入（或重試）失敗的分類。與 `error` 分開：那一份是給表單內的錯誤列用的。 */
+
 	const [loadFailure, setLoadFailure] =
 		React.useState<DelegatedLoadFailureKind | null>(null);
 	const [conflict, setConflict] = React.useState(false);
@@ -132,10 +101,6 @@ export default function DelegatedProductEditPage({
 	);
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-	/**
-	 * 分類樹：匿名端點（代行的瀏覽器在 www 上沒有登入態，`/app/categories/tree` 恆
-	 * 401 ⇒ 下拉恆空），快取鍵與 `/app` 那份分開。與建立頁共用同一格。
-	 */
 	const categoryQuery = useQuery({
 		queryKey: ["categories", "tree", "public"],
 		queryFn: fetchPublicCategoryTree,
@@ -151,13 +116,6 @@ export default function DelegatedProductEditPage({
 		"",
 	]);
 
-	/**
-	 * 把一份 detail 放進表單。
-	 *
-	 * `draft` 給的是「表單要顯示什麼」：預設是這份 detail 自己（＝重新載入最新版本），
-	 * 「複製我的內容」則傳一份合流過的 draft 進來。**圖片一律取 detail**——保留既有
-	 * 圖的憑據 `assetId` 必須來自這一次 GET（見 `conflict.ts` 規則 3）。
-	 */
 	const hydrate = React.useCallback(
 		(next: DelegatedProductDetail, draft?: DelegatedProductFormDraft) => {
 			const view = draft ?? draftFromDetail(next);
@@ -173,17 +131,6 @@ export default function DelegatedProductEditPage({
 		[],
 	);
 
-	/**
-	 * 三個下拉的選取路徑由 `categoryId` ＋ 分類樹回推。
-	 *
-	 * ⚠️ 這一段的相依是 `categoryId` 而不是 `detail`：分類樹通常比商品晚到，只在
-	 * hydrate 當下算一次的話，樹回來時下拉仍是三個空框，而 `categoryId` 已經有值 ——
-	 * 畫面看起來「沒有分類」，但送出時它並沒有改變，操作者無從察覺。
-	 *
-	 * ⚠️ 只在**回推得到 L1** 時才覆寫，否則會踩掉正在進行中的選取：選完第一層時
-	 * `categoryId` 被清成空字串（還沒選到葉節點），此時無條件寫回等於把剛選的那一層
-	 * 也一起清掉，下拉會在使用者眼前跳回空白。
-	 */
 	React.useEffect(() => {
 		const found = findCategoryPath(tree, categoryId);
 		if (found[0]) setPath(found);
@@ -208,14 +155,6 @@ export default function DelegatedProductEditPage({
 		}
 	}, [hydrate, productId, repo]);
 
-	/**
-	 * 版本衝突的出口②：**複製我的內容**（契約要求的兩個出口之一，L5346）。
-	 *
-	 * 重抓最新版本當基底（`expectedVersion` 因此是新的），但把操作者剛才打的字留著；
-	 * 差異會出現在下一次「檢視變更並儲存」的三欄表裡，由他自己判斷要不要蓋過去。
-	 * ⚠️ 它**不會**直接送出 —— 直接送就是「用我的內容覆寫賣家較新的修改」，正是這條
-	 * 契約要防的事。
-	 */
 	const keepMine = React.useCallback(async () => {
 		setError(null);
 		try {
@@ -260,7 +199,6 @@ export default function DelegatedProductEditPage({
 		[categoryId, description, images, name, origin, skuDrafts],
 	);
 
-	/** 只送真的改了的欄位：未送的欄位由 Gateway 以 before 快照回填（見 repo.ts）。 */
 	const patch = React.useMemo(
 		() => (detail ? buildProductPatch(detail, form) : {}),
 		[detail, form],
@@ -268,7 +206,6 @@ export default function DelegatedProductEditPage({
 
 	const dirty = Object.keys(patch).length > 0;
 
-	/** 分類 id → 可讀名稱。三欄表印的是名字，不是那串數字。 */
 	const categoryNameOf = React.useCallback(
 		(id: string) => {
 			for (const l1 of tree) {
@@ -433,13 +370,7 @@ export default function DelegatedProductEditPage({
 	}
 
 	const shelfState = resolveShelfState(detail.status);
-	/**
-	 * 上架中的商品**內容不可編輯**：product-service 對 4004 的 PATCH 一律回
-	 * `3019 商品需先下架後再編輯`（本機實打坐實：`PATCH .../products/9/10011` →
-	 * `{"code":3019}` / HTTP 409）。這是賣家自助端也有的規則（列表的編輯鈕在
-	 * 上架中會變成鎖頭），代行沒有例外 —— 讓表單看起來可以改、按下去才收到一個
-	 * 沒有 message 的 409，等於把後端規則藏起來。
-	 */
+
 	const contentLocked = shelfState === "active";
 	const editable = canWrite && !contentLocked;
 	const statusLabel = detail.statusLabel || PRODUCT_STATUS_LABEL[detail.status];

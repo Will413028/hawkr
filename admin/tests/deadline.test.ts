@@ -9,15 +9,10 @@ import {
 	durationText,
 } from "../src/lib/deadline";
 
-/**
- * 期限的顯示（日曆時間）：時長一律無條件捨去；逾期是 danger，剩下的時間不到整段期限的四分之一是 warning；
- * 沒有期限是「-」。時間由呼叫端傳入，邊界逐一釘死。
- */
-
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
-/** 2026-10-20 12:00（台北）。 */
+
 const NOW_MS = new Date("2026-10-20T04:00:00Z").getTime();
 
 test("時長：滿 1 天寫天加小時，1 小時到 1 天寫小時加分，不到 1 小時寫分，不到 1 分寫「不到 1 分」；剛好整數省略後面的單位", () => {

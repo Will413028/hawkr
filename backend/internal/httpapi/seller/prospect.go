@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ProspectModule 是後台商家名單 handler 使用的模組方法（ADR 2026-10-04-prospect-contact-points-and-matching）。
 type ProspectModule interface {
 	Prospects(context.Context, model.ProspectListInput) (model.ProspectPage, error)
 	CreateProspect(context.Context, model.CreateProspectInput) (model.Prospect, error)
@@ -34,7 +33,6 @@ type ProspectModule interface {
 	MarkProspectsDistinct(context.Context, model.MarkProspectsDistinctInput) error
 }
 
-// Prospects 是 SellerProspectAdminService 的 handler。授權（管理員、每支方法的權限）由 adminauth 的 interceptor 檢查。
 type Prospects struct {
 	m      ProspectModule
 	images rpc.Images
@@ -42,7 +40,6 @@ type Prospects struct {
 
 var _ sellerv1alpha1connect.SellerProspectAdminServiceHandler = (*Prospects)(nil)
 
-// NewProspects 建立後台商家名單的 handler；images 給 logo 與封面。
 func NewProspects(m ProspectModule, images rpc.Images) *Prospects {
 	return &Prospects{m: m, images: images}
 }
@@ -249,9 +246,6 @@ func (h *Prospects) GetProspect(ctx context.Context, req *connect.Request[adminp
 	return connect.NewResponse(&adminpb.GetProspectResponse{Prospect: p}), nil
 }
 
-// UpdateProspect 走 API 設計規範 §七的第二種做法：Prospect 有 INPUT_ONLY 的欄位（logo_upload、cover_upload），目前的上傳不在
-// 請求裡，不能先合併再整筆送。可寫的欄位集合取自 proto 的 descriptor（rpc.WritableFields），這裡沒有欄位清單：沒選到的欄位是
-// nil（保留），選到卻沒有值的欄位是清掉；etag 只是版本，不是可寫的資料。
 func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adminpb.UpdateProspectRequest]) (*connect.Response[adminpb.UpdateProspectResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {

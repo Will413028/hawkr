@@ -1,8 +1,3 @@
-/**
- * Grainient shader adapted from React Bits at revision
- * 0e69e737242df1d257b4e5e399b01ae1d7901375. See
- * third_party/react-bits/LICENSE.md and third_party/react-bits/NOTICE.md.
- */
 export type GrainientRenderer = {
 	pause(): void;
 	resume(): void;

@@ -12,17 +12,6 @@ import (
 	grpcstatus "google.golang.org/grpc/status"
 )
 
-// PAYUni update_merchant 有限範圍寫入（issue #2806 Phase 2）的三個業務碼。
-//
-// spec `docs/superpowers/specs/2026-08-30-payuni-update-merchant-phase2-design.md`
-// §6.2 明講：樂觀鎖版本衝突（9234）要回 412，跟「同 Idempotency-Key、不同
-// payload」（9235）的 409 分開——409 保留給「你看到的畫面過時了，重新整理即可」，
-// 412 才說得出「你手上這份草稿的版本號已經不是最新」。兩者塌縮成同一個 409，前端
-// 就分不出該不該清空使用者尚未送出的草稿。
-//
-// 9235／9236 就算不登錄也會塌縮到 409（未登錄碼的既有預設值），仍明寫在
-// bizHTTPStatus 裡——理由同表裡 9285/9290 的既有先例：不能讓一個碼靠一個跟它無關
-// 的預設值苟活，讀表的人要能一眼看到「這三個碼是同一組治理語意，全部經過審視」。
 func TestStatusForBizCode_PayuniMerchantProfile(t *testing.T) {
 	want := map[int32]int{
 		bizcode.PayuniMerchantProfileVersionConflict:      http.StatusPreconditionFailed,
@@ -40,10 +29,6 @@ func TestStatusForBizCode_PayuniMerchantProfile(t *testing.T) {
 	}
 }
 
-// 這三個業務碼實際上是以 gRPC FailedPrecondition ＋ "[NNNN] " 前綴回來的
-// （envelopeCodeToGRPC 沒有登記它們，EnvelopeGuardInterceptor 一律走 FailedPrecondition
-// 分支——跟商品認證的 3025-3029 走同一條暗路）。GrpcErr 必須真的查到表，不能只是
-// StatusForBizCode 這個函式本身對，而 GrpcErr 沒接上它。
 func TestGrpcErrRestoresPayuniMerchantProfileBizCodes(t *testing.T) {
 	cases := []struct {
 		name     string

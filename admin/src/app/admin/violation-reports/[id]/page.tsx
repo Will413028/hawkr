@@ -43,7 +43,6 @@ type DialogName = "triage" | "resolve" | "move";
 
 const NONE = "-";
 
-/** 通報詳情：通報內容、補充、檢舉人、佐證與處理；按鈕只看伺服器的 can_*（不能操作時隱藏，不顯示原因）。 */
 export default function ReportDetailPage() {
 	const router = useRouter();
 	const params = useParams<{ id: string }>();
@@ -75,10 +74,6 @@ export default function ReportDetailPage() {
 		}
 	}, [unseenId, unseenEtag, markSeenMutate]);
 
-	/**
-	 * 送出通報的操作。VERSION_CONFLICT（別人先改過這筆通報）時 runAction 先重讀再回 conflict：這裡丟出錯誤讓對話框
-	 * 留在原地、保留輸入並顯示說明，之後再送帶的是重讀後的 etag；其他失敗丟出伺服器的訊息。成功才關閉對話框；成功時不另外提示。
-	 */
 	const run = async (
 		call: () => Promise<unknown>,
 		fallback: string,

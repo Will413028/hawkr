@@ -1,6 +1,4 @@
--- Add new schema named "moderation"
 CREATE SCHEMA "moderation";
--- Create "cases" table
 CREATE TABLE "moderation"."cases" (
   "id" uuid NOT NULL,
   "target_kind" text NOT NULL,
@@ -25,15 +23,10 @@ CREATE TABLE "moderation"."cases" (
   CONSTRAINT "cases_target_kind_check" CHECK (target_kind = ANY (ARRAY['POST'::text, 'COMMENT'::text, 'FORUM_ENTRY'::text, 'BUYER'::text])),
   CONSTRAINT "cases_version_check" CHECK (version >= 1)
 );
--- Create index "cases_closed_by_time" to table: "cases"
 CREATE INDEX "cases_closed_by_time" ON "moderation"."cases" ("closed_at") WHERE (closed_at IS NOT NULL);
--- Create index "cases_one_open_buyer" to table: "cases"
 CREATE UNIQUE INDEX "cases_one_open_buyer" ON "moderation"."cases" ("buyer_id") WHERE ((closed_at IS NULL) AND (buyer_id IS NOT NULL));
--- Create index "cases_one_open_content" to table: "cases"
 CREATE UNIQUE INDEX "cases_one_open_content" ON "moderation"."cases" ("target_kind", "content_id") WHERE ((closed_at IS NULL) AND (content_id IS NOT NULL));
--- Create index "cases_open_by_time" to table: "cases"
 CREATE INDEX "cases_open_by_time" ON "moderation"."cases" ("opened_at", "id") WHERE (closed_at IS NULL);
--- Create "media_ref_sync" table
 CREATE TABLE "moderation"."media_ref_sync" (
   "ref_type" text NOT NULL,
   "ref_id" text NOT NULL,
@@ -42,9 +35,7 @@ CREATE TABLE "moderation"."media_ref_sync" (
   "updated_at" timestamptz NOT NULL,
   PRIMARY KEY ("ref_type", "ref_id")
 );
--- Create index "media_ref_sync_unsynced" to table: "media_ref_sync"
 CREATE INDEX "media_ref_sync_unsynced" ON "moderation"."media_ref_sync" ("updated_at") WHERE (synced_seq < seq);
--- Create "reporter_daily_counts" table
 CREATE TABLE "moderation"."reporter_daily_counts" (
   "reporter_buyer_id" bigint NOT NULL,
   "day" date NOT NULL,
@@ -53,7 +44,6 @@ CREATE TABLE "moderation"."reporter_daily_counts" (
   CONSTRAINT "reporter_daily_counts_reporter_check" CHECK (reporter_buyer_id > 0),
   CONSTRAINT "reporter_daily_counts_submitted_check" CHECK ((submitted >= 1) AND (submitted <= 20))
 );
--- Create "retired_assets" table
 CREATE TABLE "moderation"."retired_assets" (
   "ref_type" text NOT NULL,
   "ref_id" text NOT NULL,
@@ -62,9 +52,7 @@ CREATE TABLE "moderation"."retired_assets" (
   "unlinked_at" timestamptz NULL,
   PRIMARY KEY ("ref_type", "ref_id", "asset_id")
 );
--- Create index "retired_assets_retired_at" to table: "retired_assets"
 CREATE INDEX "retired_assets_retired_at" ON "moderation"."retired_assets" ("retired_at");
--- Create "case_snapshots" table
 CREATE TABLE "moderation"."case_snapshots" (
   "id" uuid NOT NULL,
   "case_id" uuid NOT NULL,
@@ -78,7 +66,6 @@ CREATE TABLE "moderation"."case_snapshots" (
   CONSTRAINT "case_snapshots_content_check" CHECK (char_length(content) >= 2),
   CONSTRAINT "case_snapshots_sha256_check" CHECK (octet_length(content_sha256) = 32)
 );
--- Create "reports" table
 CREATE TABLE "moderation"."reports" (
   "id" uuid NOT NULL,
   "case_id" uuid NOT NULL,
@@ -95,7 +82,5 @@ CREATE TABLE "moderation"."reports" (
   CONSTRAINT "reports_description_check" CHECK ((description IS NULL) OR ((char_length(description) >= 1) AND (char_length(description) <= 500) AND (description !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))),
   CONSTRAINT "reports_reporter_check" CHECK (reporter_buyer_id > 0)
 );
--- Create index "reports_case_time" to table: "reports"
 CREATE INDEX "reports_case_time" ON "moderation"."reports" ("case_id", "created_at", "id");
--- Create index "reports_snapshot" to table: "reports"
 CREATE INDEX "reports_snapshot" ON "moderation"."reports" ("snapshot_id") WHERE (snapshot_id IS NOT NULL);

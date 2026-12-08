@@ -19,10 +19,6 @@ import (
 
 const resendWindow = 10 * time.Minute
 
-// NotificationResend 是三個重寄入口的共用 usecase。
-//
-// 它獨立成一個 usecase 而不是掛進 Query：它需要 TxManager 與 outbox（窗口 claim 與
-// 事件必須同進同退——claim 成功但事件沒發，那十分鐘內誰都再也按不動，而買家什麼都沒收到）。
 type NotificationResend struct {
 	tx      database.TxManager
 	docs    domain.DocumentRepository
@@ -33,7 +29,6 @@ type NotificationResend struct {
 	log *zap.Logger
 }
 
-// NewNotificationResend 組出重寄 usecase。
 func NewNotificationResend(
 	tx database.TxManager,
 	docs domain.DocumentRepository,
@@ -48,7 +43,6 @@ func NewNotificationResend(
 	}
 }
 
-// WithClock 注入時間來源（測試用）。
 func (u *NotificationResend) WithClock(now func() time.Time) *NotificationResend {
 	if now != nil {
 		u.now = now
@@ -56,14 +50,12 @@ func (u *NotificationResend) WithClock(now func() time.Time) *NotificationResend
 	return u
 }
 
-// ResendResult 是三支端點的共通回應（proto ResendInvoiceNotificationData）。
 type ResendResult struct {
 	Resent   bool
 	SentAt   time.Time
 	ToMasked string
 }
 
-// ResendForSeller 是端點 32（S07／S10 的「重新寄送」）。
 func (u *NotificationResend) ResendForSeller(ctx context.Context, storeID, documentID int64) (ResendResult, error) {
 	return u.resend(ctx, func(ctx context.Context) (domain.Document, error) {
 		item, err := u.docs.GetForSeller(ctx, documentID, storeID)
@@ -74,16 +66,12 @@ func (u *NotificationResend) ResendForSeller(ctx context.Context, storeID, docum
 	})
 }
 
-// ResendForBuyer 是端點 71（買家發票中心的「重新寄送通知」）。
 func (u *NotificationResend) ResendForBuyer(ctx context.Context, buyerID, documentID int64) (ResendResult, error) {
 	return u.resend(ctx, func(ctx context.Context) (domain.Document, error) {
 		return u.docs.GetForBuyerByID(ctx, documentID, buyerID)
 	})
 }
 
-// ResendForAdmin 是端點 49（A06／A13 的「重新寄送」）。
-//
-// ADM 沒有歸屬述詞——它是全平台視角。查無仍回 9301（與另外兩支同碼，前端只有一套處理）。
 func (u *NotificationResend) ResendForAdmin(ctx context.Context, documentID int64) (ResendResult, error) {
 	return u.resend(ctx, func(ctx context.Context) (domain.Document, error) {
 		return u.docs.GetByID(ctx, documentID)
@@ -204,12 +192,6 @@ func resendInvoiceNo(doc domain.Document) string {
 	return derefString(doc.ProviderInvoiceNo)
 }
 
-// NextResendAvailableAt 回「下一次可以重寄的時點」；已經可以重寄時回 nil。
-//
-// 端點 31 靠它在**進畫面時**就把按鈕停用並顯示倒數：端點 32 的 429 回應帶不出 data
-// （§6.1.10），所以前端沒有第二個來源。
-//
-// ⚠️ 列表端點 30 刻意**不帶此欄**（每列都要算一次＝N+1）。
 func NextResendAvailableAt(doc domain.Document, now time.Time) *time.Time {
 	if doc.NotificationResentAt == nil {
 		return nil

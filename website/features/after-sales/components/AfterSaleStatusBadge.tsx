@@ -4,8 +4,6 @@ import {
 } from "@/lib/after-sales/status";
 import type { AfterSaleTone } from "@/lib/after-sales/types";
 
-/** Tone → token classes. Uses the shared semantic palette so the badge works
- * on both buyer and seller surfaces and flips correctly in dark mode. */
 const TONE_CLASS: Record<AfterSaleTone, string> = {
 	success:
 		"bg-success-50 text-success-700 dark:bg-hk-ink-400/20 dark:text-hk-ink-200",
@@ -28,17 +26,15 @@ const DOT_CLASS: Record<AfterSaleTone, string> = {
 
 interface Props {
 	status: string;
-	/** Case appeal state — when under appeal the pill folds to「申訴仲裁中」so
-	 * list/card rows reflect arbitration instead of the stale status. */
+
 	appealState?: string;
-	/** Override the label (e.g. show a custom string). */
+
 	label?: string;
 	size?: "sm" | "md";
 	showDot?: boolean;
 	className?: string;
 }
 
-/** Canonical after-sale status pill. Single source of tone + label. */
 export function AfterSaleStatusBadge({
 	status,
 	appealState,

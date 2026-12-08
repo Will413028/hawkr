@@ -1,11 +1,3 @@
-/**
- * Storefront landing — `/sellers/:id`.
- *
- * Buyer-facing page that shows a seller's profile, banner, and product
- * grid. Logic stays here; the route file (app/sellers/[id]/page.tsx)
- * keeps only generateMetadata + the param extraction shell.
- */
-
 import SellerProductsClient from "@/features/sellers/storefront/SellerProductsClient";
 import {
 	getCachedSellerProducts,

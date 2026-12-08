@@ -32,7 +32,7 @@ export interface ReportDialogProps {
 	open: boolean;
 	onClose: () => void;
 	storeId: string;
-	/** 從商品頁開啟時帶入：預填 product_id 並顯示商品名。 */
+
 	product?: { id: string; name: string };
 }
 

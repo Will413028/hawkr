@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * SellerEmptyState — variant-mapped icon empty state for the seller
- * workspace. Mirrors the buyer-side `AccountEmptyStateIcon` registry so
- * /seller-center pages share one icon per content type instead of
- * each page picking its own emoji.
- *
- * Use directly as a list-empty placeholder, or pass `searchQuery` to
- * switch into the "no search matches" treatment (search icon + adaptive
- * copy). The `seamless` prop drops the card chrome so the same component
- * fits inside an existing `<td colSpan>` cell without nesting a second card.
- */
-
 import type { AppIconName } from "@/components/shared/AppIcon";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 
@@ -100,18 +88,15 @@ const VARIANT_CONFIG: Record<SellerEmptyVariant, VariantConfig> = {
 
 interface SellerEmptyStateProps {
 	variant: SellerEmptyVariant;
-	/** When set, switches to a "no search matches" state — overrides the
-	 * variant's default copy with `找不到「{searchQuery}」` + a search
-	 * icon. Leave undefined for the empty-list state. */
+
 	searchQuery?: string;
-	/** Drop the card chrome (border / background / padding) for use inside
-	 * existing table cells or page sections that already provide them. */
+
 	seamless?: boolean;
-	/** Override the default title (rarely needed; prefer variant + search). */
+
 	title?: string;
-	/** Override the default description. */
+
 	description?: string;
-	/** Tweak the icon size; defaults to 104 (matching EmptyStatePanel). */
+
 	iconSize?: number;
 	className?: string;
 }

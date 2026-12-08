@@ -35,11 +35,8 @@ const ROUTES_BY_ROLE: Record<UserRole, string[]> = {
 	seller: routesOf("seller"),
 };
 
-/** 登入即可、不分工作區的頁面；訪客導 /login 且不帶 role。 */
 const ACCOUNT_ROUTES = routesOf("account");
 
-/** Callback/result screens need representative query state to exercise their
- * real rendered branch instead of an intentionally sparse no-order shell. */
 const ROUTE_QUERY: Partial<Record<string, string>> = {
 	"/checkout/success": "?order=HK-ROUTE-SMOKE",
 };
@@ -144,11 +141,6 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 	return issues;
 }
 
-/**
- * 未申請 KYC 與尚未設定運費時，GetMyKYC／GetMyShippingFee 依契約回 not_found（HTTP 404），
- * 瀏覽器為每一筆再記一則「Failed to load resource ... 404」的 console.error。這些回應是契約規定，
- * 只扣掉兩個 RPC 的 GET 404 與同數量的 console 訊息，其他 404 與任何失敗照樣算。
- */
 function withoutContractSellerNotFound(issues: readonly string[]): string[] {
 	const sellerNotFound =
 		/^HTTP 404 GET \S+\/hawkr\.seller\.v1alpha1\.SellerAppService\/(?:GetMyKYC|GetMyShippingFee)\?/;

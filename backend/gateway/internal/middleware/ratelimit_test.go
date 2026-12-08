@@ -82,7 +82,6 @@ func TestRateLimiter_TierEnforces429(t *testing.T) {
 	}
 }
 
-// 各層各有自己的桶：moderate 用完了，同一個來源打 default 的路由仍然照 default 的配額。
 func TestRateLimiter_TiersHaveSeparateBuckets(t *testing.T) {
 	limiter, _ := newLimiter(t, 1000)
 	policy := middleware.RateLimitPolicy{
@@ -157,9 +156,6 @@ func TestRateLimiter_FallbackWhenRedisDown(t *testing.T) {
 	}
 }
 
-// TestTrustedProxies_ForgedXFFIgnored asserts the #1416 invariant: a forged
-// X-Forwarded-For from a non-trusted peer (no Cloudflare header) must not move
-// ClientIP off the real socket peer.
 func TestTrustedProxies_ForgedXFFIgnored(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -197,24 +193,6 @@ func TestTrustedProxies_ForgedXFFIgnored(t *testing.T) {
 	}
 }
 
-// TestTrustedProxies_InClusterPeerIsAlwaysTrusted pins the uncomfortable half of
-// the #1416 story, because a comment in di.go used to claim the opposite.
-//
-// In this cluster klipper-lb SNATs every inbound request (POSTROUTING -j
-// MASQUERADE), so the peer SetTrustedProxies inspects is ALWAYS 10.42.0.1 — and
-// that address is inside the configured 10.0.0.0/8. Case (1) above passes only
-// because the test dials from a public address, which no real request ever does.
-// Case (2) is what production actually looks like: the allowlist is satisfied by
-// everybody, Cloudflare edge and origin-direct attacker alike, and a forged XFF
-// is honoured. What keeps forged headers out today is traefik overwriting them,
-// not this setting.
-//
-// Consequence, and the reason this test exists: if traefik ever gains a
-// forwardedHeaders.trustedIPs entry it will start passing XFF through, and
-// nothing in Go will notice. The invariant that must survive that is the
-// narrower one — an unsigned request can only land in the "v:" namespace and can
-// never name the SSR or CI axis. That is asserted here so the two facts stay
-// stated together.
 func TestTrustedProxies_InClusterPeerIsAlwaysTrusted(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

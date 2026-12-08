@@ -19,7 +19,6 @@ func TestFillAdminTaxDocumentPaths(t *testing.T) {
 	}
 }
 
-// 賣家回應不經 fillAdminTaxDocumentPaths：JSON 不得出現 fileDownloadPath。
 func TestSellerTaxDocumentJSONHasNoDownloadPath(t *testing.T) {
 	raw, err := json.Marshal(TaxDocumentInfo{DocumentId: "1", FileAssetId: "9"})
 	if err != nil {

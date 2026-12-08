@@ -5,16 +5,6 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
-/**
- * next.config.ts decides its path rules ONCE, in its module body, from the routed locales of the
- * flavor it is loaded under. Each case gets its own module instance (a distinct import specifier)
- * with the flavor injected BEFORE that instance is evaluated — the same trick as seo-robots.test.ts.
- *
- * What these rules are for: `app/[locale]` pages are served at `/<locale>/…` too, and a path rule
- * that only knows the unprefixed path silently stops applying there (`/en/products` would answer 404
- * instead of 308).
- */
-
 type Redirect = {
 	source: string;
 	destination: string;

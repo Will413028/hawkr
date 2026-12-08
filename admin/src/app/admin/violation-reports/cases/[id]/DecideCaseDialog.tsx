@@ -27,17 +27,12 @@ import { caseDecisionText } from "../../report-text";
 interface DecideCaseDialogProps {
 	caseId: string;
 	onClose: () => void;
-	/** 送出決定；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof DecideCaseRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 結案：決定即結案，不能重開。開啟時重讀案件，用讀到的版本與選項（只列伺服器說此刻可以選的 decision_options），
- * 讀完之前不能送出；結果說明會帶入還沒有結果的通報，帶入的結果名稱由伺服器隨選項給。
- * 案件裡有通報的補充還沒被看過時提醒結案前先看過，不擋送出（補充不改案件的版本）。
- */
 export default function DecideCaseDialog({
 	caseId,
 	onClose,

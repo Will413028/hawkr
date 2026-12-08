@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 )
 
-// 撤回額度：退款額與轉帳剩餘可撤額度（已扣預留）取小，沒有剩餘就是 0（款項在平台手上，直接退款）。
-// mutation：reversalFor 不取小、永遠回 amount → 剩餘額度小於退款額的列失敗。
 func TestReversalForTakesTheSmallerOfTheRefundAndWhatIsLeftToReverse(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -36,7 +34,6 @@ func TestReversalForTakesTheSmallerOfTheRefundAndWhatIsLeftToReverse(t *testing.
 	}
 }
 
-// provider 的退款狀態對應成本地狀態：處理中是 REFUNDING，成功與失敗是終局，不認得的沒有對應。
 func TestRefundTargetMapsEveryKnownProviderStateAndRejectsTheRest(t *testing.T) {
 	t.Parallel()
 	for state, want := range map[RefundState]model.RefundStatus{
@@ -61,9 +58,6 @@ func refundRow(status, external string) store.PaymentRefund {
 	return r
 }
 
-// 寫不進去的快照是否已被列涵蓋：同一個 provider 退款而且狀態相同，或列已終局而快照只是還在處理中的舊讀取；其餘（終局衝突、別的狀態、別的退款 ID）是孤兒。
-// mutation：refundSettled 對「列已終局、快照是處理中」回 false → 過期的讀取被當孤兒，第三列失敗。
-// mutation：refundSettled 不比對外部 ID → 別的退款 ID 被當成已涵蓋，最後一列失敗。
 func TestRefundSettledOnlyCoversTheSameProviderRefundInTheSameOrAnEarlierState(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -116,7 +110,6 @@ func fakePaid(t *testing.T, f *Fake, amount int64) string {
 	return snap.ExternalID
 }
 
-// fake 能驅動退款的全部結果：處理中、失敗、回應遺失、可重試拒絕、查回（找到、查無、查回失敗）與累計上限。
 func TestTheFakeDrivesEveryRefundOutcomeAndLookup(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -181,8 +174,6 @@ func TestTheFakeParsesRefundEventsAsRefundKind(t *testing.T) {
 	}
 }
 
-// fake 的累計上限比較不溢位：已有一筆 40 的退款後再退 MaxInt64 是永久拒絕。
-// mutation：fake-refund-cap-overflow（改回 taken+in.Amount > pi.snap.Amount）→ 回繞成負數而被接受，失敗。
 func TestTheFakeRefusesAHugeRefundAfterAnExistingOneInsteadOfOverflowing(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

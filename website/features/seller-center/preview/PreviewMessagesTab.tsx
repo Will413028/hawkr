@@ -19,7 +19,6 @@ function PublicMessages() {
 	);
 }
 
-/** 迴響分頁：只在店家能公開時才掛載，讀買家看得到的公開討論區。 */
 export default function PreviewMessagesTab() {
 	return (
 		<PreviewPublicOnly unavailable={PREVIEW_MESSAGES_UNAVAILABLE}>

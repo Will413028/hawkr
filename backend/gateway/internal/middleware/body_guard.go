@@ -14,9 +14,6 @@ const (
 	defaultReadDeadline = 30 * time.Second
 )
 
-// BodyGuard bounds request body size and read duration before any handler
-// or downstream middleware (Logger in particular) reads the body. Must run
-// before Logger in the middleware chain (see infrastructure.newEngine).
 func BodyGuard() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.ContentLength > defaultMaxBodyBytes {

@@ -103,7 +103,6 @@ func assertHeader(t *testing.T, h Header, sales, free, zero, tax, total int64, t
 	}
 }
 
-// 例 1：尾差（同一稅別、三行、B2C）。§5A.7。
 func TestExample1_RoundingRemainder(t *testing.T) {
 	d := buildExample(t, []exItem{
 		{"A", 1, 333, TaxCategoryTaxable},
@@ -120,7 +119,6 @@ func TestExample1_RoundingRemainder(t *testing.T) {
 	assertHeader(t, d.Header, 900, 0, 0, 0, 900, TaxCategoryTaxable)
 }
 
-// 例 2：混合稅 ＋ 桶層平手。排序鍵第二段（weights DESC）非要不可的證據。§5A.7。
 func TestExample2_BucketTieBrokenByWeight(t *testing.T) {
 	d := buildExample(t, []exItem{
 		{"免稅A", 3, 250, TaxCategoryExempt},
@@ -139,7 +137,6 @@ func TestExample2_BucketTieBrokenByWeight(t *testing.T) {
 	assertHeader(t, d.Header, 1182, 638, 0, 0, 1820, TaxCategoryMixed)
 }
 
-// 例 3：折扣溢出到運費（全應稅）。A23 守的那一格。§5A.7。
 func TestExample3_DiscountOverflowsIntoShipping(t *testing.T) {
 	d := buildExample(t, []exItem{
 		{"A", 1, 200, TaxCategoryTaxable},
@@ -158,7 +155,6 @@ func TestExample3_DiscountOverflowsIntoShipping(t *testing.T) {
 	}
 }
 
-// 例 3b：同例 3 但商品免稅 ⇒ 兩個 DISCOUNT 行、表頭 9 而 FreeTaxSalesAmount = 0（未決 U4）。
 func TestExample3b_TwoDiscountBucketsWithZeroFreeTax(t *testing.T) {
 	d := buildExample(t, []exItem{
 		{"A", 1, 200, TaxCategoryExempt},
@@ -175,7 +171,6 @@ func TestExample3b_TwoDiscountBucketsWithZeroFreeTax(t *testing.T) {
 	assertHeader(t, d.Header, 100, 0, 0, 0, 100, TaxCategoryMixed)
 }
 
-// 例 4：Phase 1 的典型形態（免稅生鮮 ＋ 應稅運費 ⇒ 混合稅）。§5A.7。
 func TestExample4_ExemptGoodsPlusTaxableShipping(t *testing.T) {
 	d := buildExample(t, []exItem{
 		{"生鮮A", 2, 380, TaxCategoryExempt},
@@ -193,7 +188,6 @@ func TestExample4_ExemptGoodsPlusTaxableShipping(t *testing.T) {
 	assertHeader(t, d.Header, 150, 1400, 0, 0, 1550, TaxCategoryMixed)
 }
 
-// 例 5：AMEGO 官方 B2B 範例，逐位元對照 [AMEGO]:538-548。§5A.7。
 func TestExample5_OfficialB2BSample(t *testing.T) {
 	d := buildExample(t, []exItem{
 		{"測試商品1", 1, 170, TaxCategoryTaxable},
@@ -206,7 +200,6 @@ func TestExample5_OfficialB2BSample(t *testing.T) {
 	assertHeader(t, d.Header, 160, 0, 0, 8, 168, TaxCategoryTaxable)
 }
 
-// 例 1 的行層分攤直接對 AllocateLargestRemainder 再驗一次（設計書列出了逐項 num/q/rem）。
 func TestExample1_AllocationTable(t *testing.T) {
 	got, err := AllocateLargestRemainder([]int64{333, 333, 334}, 100)
 	if err != nil {

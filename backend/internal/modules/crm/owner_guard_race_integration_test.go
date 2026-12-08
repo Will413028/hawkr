@@ -11,9 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 買家關閉與客戶層寫入交錯：關閉的 transaction 持買家列的 FOR UPDATE 時，寫入要等在守門鎖（LockNotClosed 的 FOR KEY SHARE）上；
-// 關閉提交之後寫入回 CUSTOMER_NOT_FOUND，什麼都沒寫。拿掉 lockCustomerParties 的 LockNotClosed，寫入不會等（它的事後可見性檢查只在
-// 單執行緒下也回 NotFound），這個測試在「應該等在守門鎖上」失敗。
 func TestCustomerWriteWaitsForBuyerClosureAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

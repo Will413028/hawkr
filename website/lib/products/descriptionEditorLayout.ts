@@ -9,11 +9,6 @@ export interface DescriptionEditorToolbarGeometry {
 	actionHeight: number;
 }
 
-/**
- * Resolve the Editor.js toolbar's local Y coordinate for our mobile block rail.
- * Kept DOM-free so the paragraph, table, list, and media alignment math can be
- * covered without booting the editor runtime.
- */
 export function descriptionEditorMobileToolbarTop({
 	anchorTop,
 	anchorHeight,

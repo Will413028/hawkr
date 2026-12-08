@@ -49,12 +49,6 @@ func TestEnvelopeGuard_InvokerError_Passthrough(t *testing.T) {
 	}
 }
 
-// 4291 (AI 修圖本週額度已用完) needs both halves of the mapping: ResourceExhausted
-// (so it becomes HTTP 429, not 409) *and* the "[4291] " prefix (so response.GrpcErr
-// can restore the number into the envelope). Without the prefix the numeric code
-// dies at the gRPC boundary and both frontends can only see HTTP 429 — which the
-// rate limiter also emits — so a throttled request gets misreported as "weekly
-// quota used up" (#2272).
 func TestEnvelopeGuard_QuotaExceeded_MapsToResourceExhaustedWithBizCode(t *testing.T) {
 	intercept := EnvelopeGuardInterceptor()
 	got := intercept(context.Background(), "/m", &accountpb.GetAccountInfoRequest{}, &accountpb.AccountInfoResponse{}, nil,
@@ -110,7 +104,6 @@ func TestEnvelopeGuard_UnknownBusinessCode_AddsPrefix(t *testing.T) {
 	}
 }
 
-// HTTP 鏡射碼沒有可保留的業務碼（它本身就是 HTTP status），訊息必須逐字不變。
 func TestEnvelopeGuard_KnownCodeMapping_Unprefixed(t *testing.T) {
 	intercept := EnvelopeGuardInterceptor()
 	cases := []struct {
@@ -139,11 +132,6 @@ func TestEnvelopeGuard_KnownCodeMapping_Unprefixed(t *testing.T) {
 	}
 }
 
-// TestEnvelopeGuard_Unavailable_MapsToGRPCUnavailable pins the mapping of an envelope
-// code 503 to codes.Unavailable in envelopeCodeToGRPC, which response.GrpcErr then turns
-// into HTTP 503. EnvelopeGuardInterceptor is chained onto every gateway gRPC client, so a
-// handler never sees a non-zero resp.Code; if the 503 entry is removed, a downstream
-// database hiccup collapses into a different status instead of a retryable 503.
 func TestEnvelopeGuard_Unavailable_MapsToGRPCUnavailable(t *testing.T) {
 	intercept := EnvelopeGuardInterceptor()
 	invoker := func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
@@ -170,7 +158,6 @@ func TestEnvelopeGuard_Unavailable_MapsToGRPCUnavailable(t *testing.T) {
 	}
 }
 
-// 保留業務碼的已知碼：status 走表定值，數字碼靠前綴穿過 gRPC 邊界。
 func TestEnvelopeGuard_KnownCodeMapping_PrefixedBizCode(t *testing.T) {
 	intercept := EnvelopeGuardInterceptor()
 	cases := []struct {
@@ -212,8 +199,6 @@ func carrierCtx(t *testing.T) (context.Context, *gin.Context) {
 	return ctx, gc
 }
 
-// preserveData 碼 ＋ carrier 在場：interceptor 不轉 error（data 才過得去），
-// 業務碼掛在 carrier 上等成功出口來取。
 func TestEnvelopeGuard_PreserveData_ArmsCarrier(t *testing.T) {
 	ctx, gc := carrierCtx(t)
 	intercept := EnvelopeGuardInterceptor()
@@ -229,12 +214,6 @@ func TestEnvelopeGuard_PreserveData_ArmsCarrier(t *testing.T) {
 	}
 }
 
-// 🔴 fail-closed：carrier 不在場時**不得**發 preserveData 特權。
-//
-// 舊 AST gate 的第一個根因就是相反的預設 —— 「這個呼叫點之後找不到成功出口」被當成
-// 安全的證明並靜默 continue。這裡把「我保護不到」當成撤銷特權的理由：落回一般錯誤
-// 映射，data 掉了（降級），但 handler 的 `if err != nil` 一定接得到，
-// **絕不會產生 code=0 的假成功**。
 func TestEnvelopeGuard_PreserveData_NoCarrier_FailsClosed(t *testing.T) {
 	intercept := EnvelopeGuardInterceptor()
 	reply := &accountpb.AccountInfoResponse{}
@@ -252,12 +231,6 @@ func TestEnvelopeGuard_PreserveData_NoCarrier_FailsClosed(t *testing.T) {
 	}
 }
 
-// 🔴 解除必須逐 method：**別支** RPC 成功不得抹掉先前那支掛上的業務碼。
-//
-// 這支測試在 2026-08-31 之前斷言的是相反的事（`/m1` 掛 4091、`/m2` 成功就必須解除），
-// 也就是把根因 A（拿「沒有觀察到危險」推論「沒有危險」）寫成了驗收條件。真實後果：
-// 一個請求裡先失敗的 RPC 被後面任何一支成功的 RPC 靜默抹掉，handler 接著走
-// response.OK ⇒ 假成功照樣送出去，而 carrier 是「已解除」所以連 ERROR log 都沒有。
 func TestEnvelopeGuard_OtherMethodSuccessDoesNotDisarm(t *testing.T) {
 	ctx, gc := carrierCtx(t)
 	intercept := EnvelopeGuardInterceptor()
@@ -277,8 +250,6 @@ func TestEnvelopeGuard_OtherMethodSuccessDoesNotDisarm(t *testing.T) {
 	}
 }
 
-// 同一支 method 重試成功 ⇒ 它自己掛上的碼解除。這是「後來的成功真的取代了先前的
-// 失敗」唯一成立的情形，也是 Disarm 存在的全部理由。
 func TestEnvelopeGuard_SameMethodRetrySuccessDisarms(t *testing.T) {
 	ctx, gc := carrierCtx(t)
 	intercept := EnvelopeGuardInterceptor()

@@ -8,63 +8,54 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// OnboardingTaskID 是開通任務的種類，值＝proto OnboardingTaskId 的值名去掉型別前綴。
 type OnboardingTaskID string
 
 const (
-	// OnboardingProfile 商店資料：店名、logo 與鄉鎮市區代碼都有值。
 	OnboardingProfile OnboardingTaskID = "PROFILE"
-	// OnboardingPlatformReview 平台審核：KYC 申請核准。
+
 	OnboardingPlatformReview OnboardingTaskID = "PLATFORM_REVIEW"
-	// OnboardingPaymentAccount 收款帳戶：轉帳能力啟用（seller 自存的副本）。
+
 	OnboardingPaymentAccount OnboardingTaskID = "PAYMENT_ACCOUNT"
 	OnboardingShippingFee    OnboardingTaskID = "SHIPPING_FEE"
 )
 
-// OnboardingTaskIDValues 回傳全部任務種類，依顯示順序。
 func OnboardingTaskIDValues() []OnboardingTaskID {
 	return []OnboardingTaskID{OnboardingProfile, OnboardingPlatformReview, OnboardingPaymentAccount, OnboardingShippingFee}
 }
 
-// OnboardingTaskState 是開通任務的狀態（只供 client 分支），值＝proto OnboardingTaskState 的值名去掉型別前綴。
 type OnboardingTaskState string
 
 const (
-	// OnboardingCompleted 已完成。
 	OnboardingCompleted OnboardingTaskState = "COMPLETED"
-	// OnboardingActionRequired 需要賣家動作。
+
 	OnboardingActionRequired OnboardingTaskState = "ACTION_REQUIRED"
-	// OnboardingInProgress 進行中，賣家沒有要做的事。
+
 	OnboardingInProgress OnboardingTaskState = "IN_PROGRESS"
-	// OnboardingLocked 前一項還沒完成，這一項尚未開放。
+
 	OnboardingLocked OnboardingTaskState = "LOCKED"
-	// OnboardingUnknown 這一項需要的來源讀取失敗。只有這一種情況會是 UNKNOWN。
+
 	OnboardingUnknown OnboardingTaskState = "UNKNOWN"
 )
 
-// OnboardingTaskStateValues 回傳全部狀態。
 func OnboardingTaskStateValues() []OnboardingTaskState {
 	return []OnboardingTaskState{OnboardingCompleted, OnboardingActionRequired, OnboardingInProgress, OnboardingLocked, OnboardingUnknown}
 }
 
-// OnboardingAction 是開通任務的下一步，值＝proto OnboardingAction 的值名去掉型別前綴。client 對到自己的路由；按鈕文字在共用文案目錄。
 type OnboardingAction string
 
 const (
-	// OnboardingActionNone 沒有賣家能做的事。
 	OnboardingActionNone OnboardingAction = "NONE"
-	// OnboardingActionEditProfile 補齊店名、logo 或所在地。
+
 	OnboardingActionEditProfile OnboardingAction = "EDIT_PROFILE"
-	// OnboardingActionSubmitCertification 送出或重新送出商家認證。
+
 	OnboardingActionSubmitCertification OnboardingAction = "SUBMIT_CERTIFICATION"
-	// OnboardingActionStartPaymentOnboarding 開始或繼續金流商的收款帳戶設定。
+
 	OnboardingActionStartPaymentOnboarding OnboardingAction = "START_PAYMENT_ONBOARDING"
-	// OnboardingActionContactSupport 聯絡客服。
+
 	OnboardingActionContactSupport  OnboardingAction = "CONTACT_SUPPORT"
 	OnboardingActionEditShippingFee OnboardingAction = "EDIT_SHIPPING_FEE"
 )
 
-// OnboardingActionValues 回傳全部下一步。
 func OnboardingActionValues() []OnboardingAction {
 	return []OnboardingAction{
 		OnboardingActionNone, OnboardingActionEditProfile, OnboardingActionSubmitCertification, OnboardingActionStartPaymentOnboarding,
@@ -72,22 +63,19 @@ func OnboardingActionValues() []OnboardingAction {
 	}
 }
 
-// OnboardingKYCRead 是讀 KYC 申請的結果：Err 非 nil 是讀取失敗；沒有失敗時 Found 表示店家有申請（Status 是它的狀態）。
 type OnboardingKYCRead struct {
 	Err    error
 	Found  bool
 	Status KYCStatus
 }
 
-// OnboardingPaymentRead 是讀收款帳戶的結果：Err 非 nil 是讀取失敗；沒有失敗時 Found 表示有帳戶列（Status 是 payment 的狀態值：NOT_CREATED、
-// UNDER_REVIEW、ACTION_REQUIRED、ENABLED、DISABLED）。
 type OnboardingPaymentRead struct {
 	Err    error
 	Found  bool
 	Status string
-	// Configured 是這個環境有沒有設定收款開通：沒有時帳戶列不會被建立或更新，重新整理不會有結果，所以不論帳戶列是什麼狀態都沒有動作可做。
+
 	Configured bool
-	// CreateFailed 是帳戶列的建立重試用完（沒有外部帳戶、有 create_failed_at），等營運重試建立。
+
 	CreateFailed bool
 }
 
@@ -103,7 +91,6 @@ type OnboardingInput struct {
 	ShippingFee OnboardingShippingFeeRead
 }
 
-// OnboardingTask 是一個開通任務；Title 與 Status 是給賣家看的句子。
 type OnboardingTask struct {
 	ID     OnboardingTaskID
 	State  OnboardingTaskState
@@ -112,9 +99,7 @@ type OnboardingTask struct {
 	Status uitext.Message
 }
 
-// Onboarding 是開通任務清單與開通閘門。
 type Onboarding struct {
-	// Tasks 是必要任務，依 OnboardingTaskIDValues 的順序。
 	Tasks    []OnboardingTask
 	Complete bool
 }

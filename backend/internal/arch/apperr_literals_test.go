@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// social 與組裝它的 internal/app/social.go 不在 apperr.* 的參數裡寫字串字面值：使用者面的句子在 social/internal/text 的目錄（zh-TW、en），
-// 語系取自 context。sqlc、jet 與文案目錄的生成檔、測試檔不看。
 func TestSocialApperrCallsCarryNoSentenceLiterals(t *testing.T) {
 	root := moduleRoot(t)
 	var files []string
@@ -50,7 +48,6 @@ func TestSocialApperrCallsCarryNoSentenceLiterals(t *testing.T) {
 	}
 }
 
-// moderation 的 apperr.* 也不寫句子字面值：句子在 moderation/internal/text 的目錄（檢舉人受眾 zh-TW、en，管理員受眾 zh-TW）。
 func TestModerationApperrCallsCarryNoSentenceLiterals(t *testing.T) {
 	root := moduleRoot(t)
 	var files []string

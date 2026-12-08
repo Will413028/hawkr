@@ -26,7 +26,6 @@ import {
 } from "./kyc-application";
 import { addressText } from "./store-detail";
 
-/** 一個欄位列：標籤與值（沿用 info-field 的樣式）。 */
 function FieldRow({
 	label,
 	value,
@@ -44,12 +43,6 @@ function FieldRow({
 	);
 }
 
-/**
- * 基本資料：店家欄位（GetStore）與申請的欄位。公司型申請在同一張卡的下半部把申請內容與商業登記（GCIS）逐列並列：名稱、統編、
- * 地址、設立日期，再加組織型態與登記現況（D4 第 4 點）。不一致標紅色、無法比對標灰色；右欄欄頭是查詢時間與結果，查詢中顯示
- * 「登記資料查詢中…」與最晚的完成時間；登記現況不是核准設立時顯示警示徽章。「重新查詢」只在審核中的公司型申請出現（canRequery）。
- * 沿用卡片與欄位列的樣式（info-grid、info-field），個人型申請沒有並列。
- */
 export function KycBasicInfoCard({
 	store,
 	application,
@@ -60,7 +53,7 @@ export function KycBasicInfoCard({
 }: {
 	store: Store;
 	application: KYCApplication;
-	/** 判斷進行中的查詢是否已超過期限用的現在時間（由頁面注入）。 */
+
 	now: Date;
 	canRequery: boolean;
 	requerying: boolean;
@@ -159,7 +152,6 @@ export function KycBasicInfoCard({
 	);
 }
 
-/** 並列的一列：左格是申請的值、右格是登記的值與比對標記（兩格都是 info-field）。 */
 function GcisRowCells({
 	label,
 	applicant,
@@ -195,7 +187,6 @@ function GcisRowCells({
 	);
 }
 
-/** 檔案端點的 HTTP 狀態對應的錯誤碼，文字走目錄的預設文字（沒有收到回應視為暫時不可用）。 */
 function fileFailure(status: number | undefined): ConnectError {
 	switch (status) {
 		case 401:
@@ -212,10 +203,6 @@ function fileFailure(status: number | undefined): ConnectError {
 	}
 }
 
-/**
- * 公司補充文件：只列文件，不自動載入影像（每次讀取檔案端點都會留下讀取紀錄）。
- * 點「查看原圖」才讀那一份（一次點擊一次請求），讀到後交給放大檢視；失敗時在該列顯示錯誤，不顯示破圖。
- */
 export function KycDocumentsCard({
 	application,
 	onPreview,
@@ -365,7 +352,6 @@ export function KycOtherInfoCard({
 	);
 }
 
-/** 一份問題清單（欄位、原因、說明；指定文件時註明）。 */
 function IssueList({
 	issues,
 }: {
@@ -390,10 +376,6 @@ function IssueList({
 	);
 }
 
-/**
- * 被退回的申請：最近一次退回的總理由，加上賣家還沒處理的問題（GetKYCApplication.outstanding_issues，由伺服器判定已處理與否）；
- * 全部處理完、還沒重新送出時說明這一點。沿用審核備註的紅色提示樣式。
- */
 export function KycRejectionNotice({
 	application,
 }: {
@@ -424,7 +406,6 @@ export function KycRejectionNotice({
 	);
 }
 
-/** 審核紀錄（舊到新存放，這裡新的在上）：動作、審核者 ID（只有 ID，K16）、時間、理由、逐項問題與內部備註（只有後台看得到）。 */
 export function KycReviewHistoryCard({
 	application,
 }: {

@@ -1,30 +1,3 @@
-// Package dbtest provides the postgres harness that the Go services' integration
-// tests share: one container per test package, and one database of its own —
-// cloned from a migrated template — per test.
-//
-// Why one container per package rather than one per test: creating a container
-// copies the whole db/migrations/ directory into it, and the self-hosted
-// runner's Docker storage driver intermittently fails that copy with "RWLayer
-// of container ... is unexpectedly nil" (#2070) — a red build that is not a
-// test failure, and the kind of red that teaches people to rerun instead of
-// read. Booting once per package instead of once per test is fewer rolls of
-// that dice.
-//
-// Why a database per test rather than a shared one: isolation is not what pays
-// for the change, but it is load-bearing in every package that uses this.
-// CREATE DATABASE ... TEMPLATE gives each test a pristine copy of the migrated
-// schema, so a test still owns an entire database, exactly as it did when it
-// owned an entire container. That matters for the assertions that are about a
-// whole table rather than about one row — unbounded reads, counts, "no row
-// matches this id" — which would silently become order-dependent the moment
-// tests shared a database. Cross-test pollution is a worse outcome than a flaky
-// container: it produces wrong answers instead of obvious failures.
-//
-// What this package deliberately does NOT own: how a test turns its database
-// into a connection. Callers do that themselves in a handful of lines, because
-// it genuinely differs — pgxpool.New, pgxpool with QueryExecModeExec,
-// database.NewPool, gorm.Open — and folding those into one signature would
-// produce a helper that serves none of them well.
 package dbtest
 
 import (
@@ -57,22 +30,12 @@ const (
 	startupTimeout = 90 * time.Second
 )
 
-// Config describes the template database a Postgres hands out copies of.
 type Config struct {
-	// TemplateDB is the database the migrations run in (via the container's
-	// init-script hook). It is only ever read as a CREATE DATABASE template:
-	// nothing connects to it, because a template with live connections cannot
-	// be cloned.
 	TemplateDB string
 
-	// MigrationsDir holds the .sql files to replay, in filename order. A
-	// relative path is resolved against the test's working directory, which is
-	// the directory of the package under test (e.g. "../../db/migrations").
 	MigrationsDir string
 }
 
-// Postgres lazily boots a container per distinct migration set and clones a
-// database out of it for each test. The zero value is not usable; call New.
 type Postgres struct {
 	cfg Config
 
@@ -89,20 +52,13 @@ type instance struct {
 	err       error
 }
 
-// New returns a Postgres that hands out copies of cfg.TemplateDB. Nothing is
-// started until the first Clone.
 func New(cfg Config) *Postgres {
 	return &Postgres{cfg: cfg, instances: map[string]*instance{}}
 }
 
-// DB is one test's own database: the fully migrated schema, no rows.
 type DB struct {
-	// DSN connects to this database as the test user.
 	DSN string
 
-	// Host, Port, Name, User and Password are the same connection, taken
-	// apart, for callers that configure a subject under test through
-	// environment variables rather than a DSN.
 	Host     string
 	Port     string
 	Name     string
@@ -110,18 +66,6 @@ type DB struct {
 	Password string
 }
 
-// Clone returns a database of this test's own plus a func that drops it.
-//
-// The returned func is safe to call more than once, and safe to call in the
-// middle of a test: dropping the database is how a test makes its database
-// dead, the same way terminating the container used to be.
-//
-// excludeMigrations names migration files (basenames) to leave out when
-// building the template. It is for tests that exercise logic written for a
-// transitional schema state — e.g. a nullable column a later migration in the
-// same directory makes NOT NULL — since a fully migrated schema can never hold
-// the value the transitional code is testing for. Each distinct set costs one
-// more container, so the common case passes none.
 func (p *Postgres) Clone(ctx context.Context, t *testing.T, excludeMigrations ...string) (DB, func()) {
 	t.Helper()
 
@@ -170,8 +114,6 @@ func (p *Postgres) Clone(ctx context.Context, t *testing.T, excludeMigrations ..
 	return db, drop
 }
 
-// Close terminates every container this Postgres started. Call it from
-// TestMain, or use RunTests.
 func (p *Postgres) Close() {
 	p.mu.Lock()
 	live := make([]*tcpostgres.PostgresContainer, 0, len(p.instances))
@@ -187,10 +129,6 @@ func (p *Postgres) Close() {
 	}
 }
 
-// RunTests is the whole body of a package's TestMain: run the tests, then
-// terminate the containers p started.
-//
-//	func TestMain(m *testing.M) { dbtest.RunTests(m, pg) }
 func RunTests(m *testing.M, p *Postgres) {
 	code := m.Run()
 	p.Close()

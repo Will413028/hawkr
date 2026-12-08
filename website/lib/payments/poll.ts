@@ -27,11 +27,6 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-/**
- * 以 `read`（GetPayment）重讀到出現要買家動作或終局的狀態為止，最多 `maxAttempts` 次，次數用完是 `timeout`
- * （不是失敗：付款可能仍在進行，由訂單頁確認）。`read` 的錯誤原樣往上拋，由呼叫端用 `errorText` 顯示；
- * Connect transport 已依錯誤模型重試過暫時性錯誤。`signal` 中止後回 `timeout` 且不再讀取。
- */
 export async function pollPayment(options: PollOptions): Promise<PollResult> {
 	const {
 		read,

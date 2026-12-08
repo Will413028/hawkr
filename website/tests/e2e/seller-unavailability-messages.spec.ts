@@ -78,10 +78,6 @@ async function prepareSeller(page: Page, baseURL: string | undefined) {
 	}, LOADER_KEY);
 }
 
-/**
- * 措施列表在手機寬度只顯示收合的紀錄列（桌面版卡片被隱藏），入口與句子在展開後的細節裡。
- * 桌面寬度沒有展開鈕，什麼都不做；回傳只找看得到的那份。
- */
 async function serverSentence(page: Page, sentence: string) {
 	if ((page.viewportSize()?.width ?? 1280) <= 767) {
 		const toggle = page

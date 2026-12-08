@@ -316,10 +316,6 @@ func TestPrepare_DecisionTreeLeaves(t *testing.T) {
 	}
 }
 
-// 逐葉對帳：上表必須覆蓋 InvoiceNotApplicableReason 的全部 5 值。
-//
-// 這一支不是「再數一次個數」——它從 **CodeMeta 的值域**反向檢查，所以碼表長胖而決策樹
-// 沒跟上時它會轉紅，而上面那張表不會。
 func TestPrepare_CoversEveryNotApplicableReason(t *testing.T) {
 	produced := map[string]bool{}
 
@@ -463,11 +459,6 @@ func itoa(v int64) string {
 	return string(b)
 }
 
-// R08：作廢重開的新票**開失敗**時，correction 必須落 REISSUE_FAILED。
-//
-// 🔴 少了它，correction 永遠停在 VOID_REISSUE_IN_PROGRESS —— 那個狀態沒有任何
-// 掃描器，而買家看到「處理中」，實際上他手上那張已經被作廢、新的一張不存在。
-// 設計書逐字稱 REISSUE_FAILED 為「本設計書中最嚴重的單一狀態」，正是這個組合。
 func TestFailDocument_ReissueMarksCorrectionReissueFailed(t *testing.T) {
 	h := newHarness(t, approvedProfile(1), activeAccount())
 	orig := int64(4242)
@@ -487,11 +478,6 @@ func TestFailDocument_ReissueMarksCorrectionReissueFailed(t *testing.T) {
 	}
 }
 
-// 非重開票（一般開票失敗）不得動任何 correction。
-//
-// 判準是 document 自己的 original_document_id —— 用它而不是「查有沒有 open
-// correction」是因為買家可能對一張**還沒開出來**的發票提更正（R03 路徑），
-// 那時 correction 是開著的，但這次失敗與它無關。
 func TestFailDocument_PlainIssueDoesNotTouchCorrection(t *testing.T) {
 	h := newHarness(t, approvedProfile(1), activeAccount())
 	doc := domain.Document{ID: 9001, IssuerID: 700001}

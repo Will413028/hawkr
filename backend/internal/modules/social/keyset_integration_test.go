@@ -13,8 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 第一頁用方向的極值游標（model.DescStart／AscStart），所以「沒給游標」與「給極值游標」必須是同一頁；逐頁走完沒有缺漏也沒有重複
-// （含發布時間相同、靠 id 決勝的列：測試不推進時鐘）。
 func TestFirstPageEqualsSentinelCursorAndDeepPagesHaveNoGapsOrDupes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -94,7 +92,6 @@ func TestFirstPageEqualsSentinelCursorAndDeepPagesHaveNoGapsOrDupes(t *testing.T
 	}
 }
 
-// 熱門標籤的窗口最長 30 天：剛好 30 天可以，多一點就是 InvalidInput；開始不早於結束也是。
 func TestTrendingHashtagsWindowIsCappedAtThirtyDays(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

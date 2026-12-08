@@ -16,7 +16,6 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// PublicModule 是 SellerPublicService 讀寫店家的介面。
 type PublicModule interface {
 	PublicStoreByCode(ctx context.Context, storeCode int64) (model.PublicStore, error)
 	ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error)
@@ -24,26 +23,21 @@ type PublicModule interface {
 	RecordProductView(ctx context.Context, productID uuid.UUID) error
 }
 
-// FollowerCounts 是店家粉絲數的來源（buyer 模組擁有追蹤）：沒有粉絲的店家是 0。
 type FollowerCounts interface {
 	SubscriberCounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
 }
 
-// RatingStats 是一家有評價的店的統計（Count 至少 1，Average 是 0 到 5）。
 type RatingStats struct {
 	Count   int64
 	Average float64
 }
 
-// Ratings 是店家評價統計的來源（review 還在舊服務，由組裝點接上）：只回有評價的店，沒有出現在回傳裡的店沒有評價；
-// 讀取失敗回錯誤，不推定為沒有評價。
 type Ratings interface {
 	StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]RatingStats, error)
 }
 
 const maxBatchStores = model.MaxBatchSize
 
-// Public 是 SellerPublicService 的 handler。
 type Public struct {
 	m      PublicModule
 	stats  *StatsSource
@@ -53,7 +47,6 @@ type Public struct {
 
 var _ sellerv1alpha1connect.SellerPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立前台的店家讀取 handler；stats 是店面頁統計與卡片評分的組裝（NewStatsSource），web 把入駐文件的站內路徑組成絕對網址。
 func NewPublic(m PublicModule, stats *StatsSource, images rpc.Images, web rpc.WebOrigin) (*Public, error) {
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
@@ -64,7 +57,6 @@ func NewPublic(m PublicModule, stats *StatsSource, images rpc.Images, web rpc.We
 	return &Public{m: m, stats: stats, images: images, web: web}, nil
 }
 
-// GetSellerAgreements 回傳兩份入駐文件的現行版本，內容來自 seller 模組的常數表，不查資料庫；網址一律是絕對網址。
 func (h *Public) GetSellerAgreements(context.Context, *connect.Request[pb.GetSellerAgreementsRequest]) (*connect.Response[pb.GetSellerAgreementsResponse], error) {
 	kinds := model.AgreementKinds()
 	out := make([]*pb.SellerAgreement, 0, len(kinds))
@@ -175,8 +167,6 @@ func (h *Public) BatchGetStores(ctx context.Context, req *connect.Request[pb.Bat
 	return connect.NewResponse(out), nil
 }
 
-// RecordProductView 只計訪客：有呼叫者（登入的帳號或管理員）時回成功但不計數，登入買家的瀏覽由 buyer 的 ProductViewed 計入。
-// 每個來源 IP 的額度在入口（httpapi 的 tierProductView）。
 func (h *Public) RecordProductView(ctx context.Context, req *connect.Request[pb.RecordProductViewRequest]) (*connect.Response[pb.RecordProductViewResponse], error) {
 	productID, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {

@@ -4,15 +4,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { sellerPath } from "../lib/seo/urls";
 
-/**
- * Post cards link the storefront from the post's `storeCode` alone.
- *
- * The gateway fills `storeCode` only when `GetSellerBatch` actually found the
- * seller, so an empty value means NOT FOUND: the card renders the seller without
- * a link. `sellerPath` takes no store_id fallback because `/sellers/{store_id}`
- * is not a storefront URL and answers 404.
- */
-
 const componentPaths = {
 	"HomeStageFeedCard.tsx": fileURLToPath(
 		new URL(

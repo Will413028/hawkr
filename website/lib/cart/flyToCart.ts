@@ -1,33 +1,11 @@
-/**
- * "The item went *there*" — the add-to-cart confirmation.
- *
- * A toast tells you an add succeeded; it does not tell you *where* the thing
- * landed, so the cart badge silently ticks up somewhere the buyer isn't
- * looking. Flying the added quantity from the button into the cart icon makes
- * the destination part of the confirmation, and lands right as the badge
- * increments so the two read as one event.
- *
- * Built on the Web Animations API rather than a motion library: this runs on a
- * tap, from a component that is already on the critical path of every product
- * card, and it must not pull a runtime into that bundle. Everything below is
- * compositor-only (`transform` / `opacity`).
- */
-
-/** Marks the cart icon that added items should fly into. */
 export const CART_FLY_TARGET_ATTR = "data-cart-fly-target";
 
-/** Marks the count bubble on that icon, so it can pop as the chip lands. */
 export const CART_FLY_BADGE_ATTR = "data-cart-fly-badge";
 
 const FLIGHT_MS = 900;
-/**
- * The chip is born on the button and holds there for this share of the flight
- * before departing. Without it the eye has nothing to lock onto: the chip
- * appears already in motion, and a moving object that was never stationary
- * reads as a flicker rather than as *the thing you just added*.
- */
+
 const LIFTOFF_OFFSET = 0.16;
-/** The badge pops just before the chip fully lands — they read as one beat. */
+
 const LANDING_LEAD_MS = 110;
 
 function prefersReducedMotion(): boolean {
@@ -43,11 +21,6 @@ function visibleRect(el: Element): DOMRect | null {
 	return rect;
 }
 
-/**
- * The cart icon renders in more than one shell (desktop rail, compact mobile
- * header). Only one is laid out at a time, so pick the first that actually has
- * a box — `display: none` gives a zero rect, not a missing element.
- */
 function findCartTargetRect(): DOMRect | null {
 	const candidates = document.querySelectorAll(`[${CART_FLY_TARGET_ATTR}]`);
 	for (const el of candidates) {
@@ -57,7 +30,6 @@ function findCartTargetRect(): DOMRect | null {
 	return null;
 }
 
-/** Pop the count bubble. Called on landing, and on its own when motion is reduced. */
 export function bumpCartBadge(): void {
 	const badge = document.querySelector(`[${CART_FLY_BADGE_ATTR}]`);
 	if (!(badge instanceof HTMLElement)) return;
@@ -75,13 +47,6 @@ export function bumpCartBadge(): void {
 	);
 }
 
-/**
- * Fly `quantity` from `origin` into the cart icon.
- *
- * Every failure mode here is a no-op by design: this is decoration on top of an
- * add that already succeeded, so a missing target, a hidden icon, or a browser
- * without WAAPI must never surface as an error.
- */
 export function flyToCart(origin: Element | null, quantity: number): void {
 	if (typeof window === "undefined" || typeof document === "undefined") return;
 	if (!origin || quantity < 1) return;

@@ -20,7 +20,6 @@ func (f *fixture) submitWith(t *testing.T, reporter int64, target Target, catego
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: target, Category: category, RequestID: requestID}))
 }
 
-// 同一位檢舉人的同一個 request_id 一律回第一次的結果，不看案件狀態：進行中、結案後都一樣，不開新案件、不重複寫檢舉、不吃每日額度（A7-D28 第 3 點）。
 func TestRequestIDResendReturnsTheFirstResultEvenAfterTheCaseIsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -48,7 +47,6 @@ func TestRequestIDResendReturnsTheFirstResultEvenAfterTheCaseIsClosed(t *testing
 	}
 }
 
-// 同一個 request_id、內容不同是 InvalidInput；request_id 的範圍是檢舉人，別人用同一個值是各自的檢舉。
 func TestRequestIDReuseWithDifferentContentIsRejectedAndIsScopedToTheReporter(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -67,7 +65,6 @@ func TestRequestIDReuseWithDifferentContentIsRejectedAndIsScopedToTheReporter(t 
 	}
 }
 
-// 不同 request_id：進行中的案件重複檢舉回原檢舉的 ID；結案後再檢舉開新案件。
 func TestADifferentRequestIDKeepsTheOpenCaseRuleAndAClosedCaseOpensANewOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -86,7 +83,6 @@ func TestADifferentRequestIDKeepsTheOpenCaseRuleAndAClosedCaseOpensANewOne(t *te
 	}
 }
 
-// 並行重送同一個 request_id：只有一筆檢舉、一個案件、一份額度，每個呼叫都回同一筆。
 func TestConcurrentResendsOfOneRequestIDYieldOneReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -114,7 +110,6 @@ func TestConcurrentResendsOfOneRequestIDYieldOneReport(t *testing.T) {
 	}
 }
 
-// ListMyReports 只回呼叫者自己的檢舉，新到舊、keyset 分頁；結果由案件推導（進行中、違規、不違規），不含案件 ID。
 func TestMyReportsListsOnlyTheCallersReportsPagedWithDerivedOutcomes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -158,7 +153,6 @@ func TestMyReportsListsOnlyTheCallersReportsPagedWithDerivedOutcomes(t *testing.
 	}
 }
 
-// 先不帶 request_id 送出 A，再用 R2 對同一對象送出（併入進行中案件的 A）：R2 也要記下；結案後以 R2 重送仍回 A，不開新案件。
 func TestRequestIDOnADedupedReportIsRecordedAndSurvivesTheCaseClosing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -180,7 +174,6 @@ func TestRequestIDOnADedupedReportIsRecordedAndSurvivesTheCaseClosing(t *testing
 	}
 }
 
-// 併入既有檢舉的路徑也比對內容：同一個 request_id 先用內容 X 記下，再用內容不同的 Y 重送是 InvalidInput，不是成功。
 func TestRequestIDWithDifferentContentIsRejectedOnTheDedupPathToo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -195,7 +188,6 @@ func TestRequestIDWithDifferentContentIsRejectedOnTheDedupPathToo(t *testing.T) 
 	}
 }
 
-// 負的頁大小是 InvalidInput，錯誤指到欄位 PageSize（handler 對應到請求的 page_size）。
 func TestMyReportsRejectsANegativePageSizeOnThePageSizeField(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

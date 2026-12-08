@@ -73,8 +73,6 @@ func TestDelegatedDTOs_CarryNoFulfilmentOrFinanceFields(t *testing.T) {
 	}
 }
 
-// 反向的鑑別力：唯一允許回未遮罩收件資訊的 DTO 必須確實帶著那些欄位。少了它，
-// recipient-contact 端點就只是一支多寫一列稽核卻什麼都不揭露的端點。
 func TestDelegatedRecipientContact_IsTheOnlyUnmaskedShape(t *testing.T) {
 	fields := collectJSONFieldNames(reflect.TypeOf(DelegatedRecipientContact{}), map[reflect.Type]bool{})
 	want := map[string]bool{"name": false, "phone": false, "fullAddress": false, "zipCode": false}
@@ -93,8 +91,6 @@ func TestDelegatedRecipientContact_IsTheOnlyUnmaskedShape(t *testing.T) {
 	}
 }
 
-// 稽核列的兩個快照欄位沒有任何 API 出口。加回來會同時破壞體積上界（單列 64 KB × 兩欄
-// × pageSize 50 ⇒ 最壞 6.4 MB）與「快照白名單 ≠ DTO allow-list」那條禁令。
 func TestDelegatedAuditLogEntry_HasNoSnapshotFields(t *testing.T) {
 	for _, f := range collectJSONFieldNames(reflect.TypeOf(DelegatedAuditLogEntry{}), map[reflect.Type]bool{}) {
 		lower := strings.ToLower(f)
@@ -104,12 +100,6 @@ func TestDelegatedAuditLogEntry_HasNoSnapshotFields(t *testing.T) {
 	}
 }
 
-// 跨工作階段列表是全案第一支列出**全平台**代行活動的端點：一頁裡的每一列都是不同的
-// admin 與不同的店家。因此它的欄位集合必須是白名單，而不是「沒有出現禁字就算過」——
-// 上游 message 日後長出任何一欄，投影只要順手多抄一次就流出去了，而那不會轉紅。
-//
-// 兩個方向都要斷言：欄位集合恰等於白名單（多一欄即紅），以及三個憑證欄位確實不在裡面
-// （少了這一半，白名單被人「順手補上」時就沒有東西講得出為什麼不行）。
 func TestDelegatedOperationSessionRecord_FieldSetIsAWhitelist(t *testing.T) {
 	want := map[string]bool{
 		"sessionId": false, "displayCode": false,
@@ -144,11 +134,6 @@ func TestDelegatedOperationSessionRecord_FieldSetIsAWhitelist(t *testing.T) {
 	}
 }
 
-// 撤銷四件套必須輸出 JSON null 而不是消失（#2483 A9）。
-//
-// 少了它們，撤銷理由就是一個「UI 強制填、系統永不回顯」的欄位——那會訓練操作者亂填，
-// 而它正是爭議時唯一能舉證「為什麼中止」的字串。用 omitempty 讓欄位在未撤銷時整個消失
-// 同樣不行：undefined 與 null 在前端是兩種判斷，而這裡要表達的是「確定沒有被撤銷」。
 func TestDelegatedRevocationFields_SerialiseAsNullNotAbsent(t *testing.T) {
 	for name, v := range map[string]any{
 		"DelegatedSessionSummary":         DelegatedSessionSummary{},
@@ -175,10 +160,6 @@ func TestDelegatedRevocationFields_SerialiseAsNullNotAbsent(t *testing.T) {
 	}
 }
 
-// 列表 DTO 不得宣告只有詳情拿得到的 maskedPhone。上面那支守的是「不准給」，這支守的是
-// 「上游根本沒有」：GetSellerOrders 的 OrderSummaryView 沒有收件人電話欄位，宣告它等於
-// 每一列都送出一個恆為空字串的 PII 欄位——讀契約的人會以為列表拿得到，前端會據此寫出
-// 一條永遠不執行的分支。反向斷言詳情確實還帶著它，否則「型別分離」會退化成整個功能消失。
 func TestDelegatedOrderList_DeclaresNoDetailOnlyMaskedPhone(t *testing.T) {
 	const field = "maskedPhone"
 	for _, f := range collectJSONFieldNames(reflect.TypeOf(DelegatedOrderListItem{}), map[reflect.Type]bool{}) {
@@ -227,15 +208,6 @@ func collectJSONFieldNames(t reflect.Type, seen map[reflect.Type]bool) []string 
 	return out
 }
 
-// TestDelegatedDTOCatalog_CoversEveryResponseOutlet 守住上面那份手寫清單本身。
-//
-// 原本的設計是「新增代行 DTO 卻忘了列進來，這支測試就守不到它——所以清單本身也是
-// 契約的一部分」。但那句話當時沒有任何東西在執行：清單漏了三個實際出口
-// （delegatedMutationData／DelegatedMediaCompleteData／DelegatedRecipientContactData），
-// 其中第一個是每一支寫入端點的統一回應形狀，而所有測試照樣全綠。
-//
-// 這裡直接解析四支 admin_delegated_*.go 的 AST，把每一個 `response.OK(c, X{...})`
-// 的 X 抓出來比對清單。手寫清單守 DTO，這支守手寫清單。
 func TestDelegatedDTOCatalog_CoversEveryResponseOutlet(t *testing.T) {
 	fset := token.NewFileSet()
 	entries, err := filepath.Glob("admin_delegated_*.go")

@@ -8,9 +8,6 @@ import (
 	"strings"
 )
 
-// CheckApperrLiterals 回報 src 裡 apperr.* 呼叫的參數出現字串字面值的位置（"%s" 除外）：使用者面的句子一律來自模組的文案目錄
-// （internal/text），呼叫 apperr 時只許 `"%s", text.X(locale)`。複合字面值（欄位名稱的 []string{"ProductID"}）不算句子，略過。
-// 包含巢狀的呼叫，例如 apperr.WithCause(apperr.Unavailable("…"), err)。
 func CheckApperrLiterals(filename string, src []byte) ([]string, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, filename, src, 0)
@@ -36,7 +33,7 @@ func CheckApperrLiterals(filename string, src []byte) ([]string, error) {
 				case *ast.CompositeLit:
 					return false
 				case *ast.CallExpr:
-					// 巢狀的 apperr 呼叫由外層的走訪自己檢查，這裡不重複回報。
+
 					if inner, ok := v.Fun.(*ast.SelectorExpr); ok {
 						if pkg, ok := inner.X.(*ast.Ident); ok && pkg.Name == "apperr" {
 							return false
@@ -55,7 +52,6 @@ func CheckApperrLiterals(filename string, src []byte) ([]string, error) {
 	return out, nil
 }
 
-// generatedFile 回報檔案是不是生成檔（頭幾行有 Go 的 "Code generated … DO NOT EDIT." 標記）。
 func generatedFile(src []byte) bool {
 	head := string(src)
 	if len(head) > 600 {

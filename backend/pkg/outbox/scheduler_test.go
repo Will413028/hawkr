@@ -143,13 +143,6 @@ func TestScheduler_WithoutInitialDelay_FirstTickWaitsFullInterval(t *testing.T) 
 	}
 }
 
-// Stop 必須等到 loop 的 goroutine 真的收尾才返回。
-//
-// 這支不靠時間長短判定，所以不隨 CPU 競爭飄：run 卡在一個由測試控制的 channel 上，
-// 只要 Stop 在 run 還卡著的時候就回來了，就是「已經 cancel、但還有一次 tick 在飛」
-// ——shutdown 時最難查的那種殘留（那一跳仍在寫 DB、仍在發 MQ，而程序其餘部分已經在
-// 拆連線池）。TestScheduler_StopHaltsFurtherTicks 斷言的「Stop 之後不再有 tick」也是
-// 靠這個性質才成立，否則它只是在賭排程器搶不到 CPU。
 func TestScheduler_StopWaitsForTheLoopToFinish(t *testing.T) {
 	release := make(chan struct{})
 	var entered, finished atomic.Bool
@@ -190,7 +183,6 @@ func TestScheduler_StopWaitsForTheLoopToFinish(t *testing.T) {
 	}
 }
 
-// Start 從未呼叫過也可以安全 Stop（fx 在 OnStart 失敗後仍會跑已註冊的 OnStop）。
 func TestScheduler_StopWithoutStartIsSafe(t *testing.T) {
 	s := NewScheduler(time.Hour, func(_ context.Context) error { return nil }, nil, nil)
 	done := make(chan struct{})
@@ -202,10 +194,6 @@ func TestScheduler_StopWithoutStartIsSafe(t *testing.T) {
 	}
 }
 
-// 重複 Stop 不得 panic，也不得永久阻塞。
-//
-// 兩個風險都是實作細節直接決定的：close 已關閉的 channel 會 panic（所以 close 只能由
-// goroutine 自己 defer 一次），而讀取已關閉的 channel 立刻返回（所以第二次 Stop 不會卡）。
 func TestScheduler_StopIsIdempotent(t *testing.T) {
 	var calls int32
 	s := NewScheduler(10*time.Millisecond, func(_ context.Context) error {

@@ -6,8 +6,6 @@ import (
 	"fmt"
 )
 
-// AMEGO 端點路徑常數。這一組同時是 §4.5.9 情境 B 的 nginx 白名單來源：
-// 15 個路徑一對一，多一條稀釋白名單原則、少一條切換那天靜默 502。
 const (
 	EndpointIssue           = "/json/f0401"
 	EndpointVoid            = "/json/f0501"
@@ -26,7 +24,6 @@ const (
 	EndpointServerTime      = "/json/time"
 )
 
-// Endpoints 是本 package 會打的全部路徑，供 §13 的 nginx 白名單對拍測試使用。
 func Endpoints() []string {
 	return []string{
 		EndpointIssue, EndpointVoid, EndpointAllowance, EndpointVoidAllowance,
@@ -53,7 +50,6 @@ func unmarshalScalar(b []byte) (string, error) {
 
 type providerCode string
 
-// UnmarshalJSON 吃 number 與 string 兩種型別。
 func (p *providerCode) UnmarshalJSON(b []byte) error {
 	s, err := unmarshalScalar(b)
 	if err != nil {
@@ -65,7 +61,6 @@ func (p *providerCode) UnmarshalJSON(b []byte) error {
 
 type flexString string
 
-// UnmarshalJSON 吃 number 與 string 兩種型別。
 func (f *flexString) UnmarshalJSON(b []byte) error {
 	s, err := unmarshalScalar(b)
 	if err != nil {
@@ -107,7 +102,6 @@ type timeEnvelope struct {
 	Text      string `json:"text"`
 }
 
-// IssueProductItem 是 f0401 的明細行。UnitPrice／Amount 預設含稅（DetailVat=1）。
 type IssueProductItem struct {
 	Description string `json:"Description"`
 	Quantity    string `json:"Quantity"`
@@ -118,10 +112,6 @@ type IssueProductItem struct {
 	TaxType     string `json:"TaxType"`
 }
 
-// IssueRequest 是 /json/f0401 的 data（**單一物件**，送陣列回 3040112）。
-//
-// 金額欄位一律由 internal/domain 算好後以字串傳入（§4.5.5）：本 package 零業務判斷，
-// 不重算、不校正、不決定稅別。
 type IssueRequest struct {
 	OrderID              string             `json:"OrderId"`
 	TrackAPICode         string             `json:"TrackApiCode,omitempty"`
@@ -149,15 +139,11 @@ type IssueRequest struct {
 	DetailAmountRound    string             `json:"DetailAmountRound,omitempty"`
 }
 
-// VoidRequest 是 /json/f0501 的一筆。data 是陣列，但我方一次只送一張：
-// 多張時錯誤是「整批第 n 筆」形式的單一錯誤，無法得知部分成功／部分失敗。
 type VoidRequest struct {
 	CancelInvoiceNumber string `json:"CancelInvoiceNumber"`
 	CancelReason        string `json:"CancelReason,omitempty"`
 }
 
-// AllowanceProductItem 是 g0401 的明細行。⚠️ UnitPrice／Amount 固定是**未稅**，
-// 與 f0401 的含稅預設相反 —— 兩套 DTO 不共用金額欄位語意是刻意的。
 type AllowanceProductItem struct {
 	OriginalInvoiceNumber string `json:"OriginalInvoiceNumber"`
 	OriginalInvoiceDate   string `json:"OriginalInvoiceDate"`
@@ -169,7 +155,6 @@ type AllowanceProductItem struct {
 	TaxType               string `json:"TaxType"`
 }
 
-// AllowanceRequest 是 /json/g0401 的一筆（data 是陣列，我方一次只送一張）。
 type AllowanceRequest struct {
 	AllowanceNumber      string                 `json:"AllowanceNumber"`
 	AllowanceDate        string                 `json:"AllowanceDate"`
@@ -184,13 +169,10 @@ type AllowanceRequest struct {
 	TotalAmount          string                 `json:"TotalAmount"`
 }
 
-// VoidAllowanceRequest 是 /json/g0501 的一筆。g0501 沒有原因欄位（實測 CancelReason 無效）。
 type VoidAllowanceRequest struct {
 	CancelAllowanceNumber string `json:"CancelAllowanceNumber"`
 }
 
-// ListRequest 是 /json/invoice_list 的 data。
-// DateSelect：1 發票日期／2 建立日期。Limit 只收 20~500（越界回 code 34）。
 type ListRequest struct {
 	DateSelect int    `json:"date_select"`
 	DateStart  string `json:"date_start"`
@@ -199,9 +181,6 @@ type ListRequest struct {
 	Page       int    `json:"page,omitempty"`
 }
 
-// FileRequest 是 /json/invoice_file 的 data。Type 為 order 或 invoice，擇一。
-// DownloadStyle 的合法值只有 {0,1,2,3,5}：AMEGO 對它不做值域驗證，
-// 錯誤值會靜默產生非預期版面的 PDF ⇒ 白名單由我方守（§2.7.1）。
 type FileRequest struct {
 	Type          string `json:"type"`
 	OrderID       string `json:"order_id,omitempty"`
@@ -209,7 +188,6 @@ type FileRequest struct {
 	DownloadStyle int    `json:"download_style"`
 }
 
-// IssueResult 是 f0401 成功後的業務結果。
 type IssueResult struct {
 	InvoiceNumber string
 	InvoiceTime   int64
@@ -219,20 +197,15 @@ type IssueResult struct {
 	QRCodeRight   string
 }
 
-// VoidAccepted 代表 f0501／g0501 回了 code 0 —— 那**只代表受理**。
-// 真正完成靠 recheck worker 看到 invoice_type 變 C0501 / D0501。
-// 型別名擋掉「回 0 ＝ 已作廢」的誤解。
 type VoidAccepted struct {
 	Accepted bool
 }
 
-// AllowanceResult 是 g0401 受理後的結果。AMEGO 不回折讓單號（是我方指定的）。
 type AllowanceResult struct {
 	AllowanceNumber string
 	Accepted        bool
 }
 
-// InvoiceProductItem 是查詢回應的明細行。
 type InvoiceProductItem struct {
 	TaxType     int     `json:"tax_type"`
 	Description string  `json:"description"`
@@ -243,13 +216,11 @@ type InvoiceProductItem struct {
 	Remark      string  `json:"remark"`
 }
 
-// InvoiceWait 是「未處理的排程」一筆。wait 清空才代表異動完成。
 type InvoiceWait struct {
 	InvoiceType string `json:"invoice_type"`
 	CreateDate  int64  `json:"create_date"`
 }
 
-// InvoiceAllowanceRef 是查詢回應中掛在發票下的折讓單。
 type InvoiceAllowanceRef struct {
 	InvoiceType     flexString `json:"invoice_type"`
 	InvoiceStatus   int        `json:"invoice_status"`
@@ -260,10 +231,6 @@ type InvoiceAllowanceRef struct {
 	TotalAmount     int64      `json:"total_amount"`
 }
 
-// InvoiceDetail 是 invoice_query 的 data。
-//
-// ⚠️ InvoiceDate／InvoiceTime 是**台灣當地**的發票日期時間，不是 UTC 時間戳，
-// mapper 層必須顯式區分、禁止與 ISO 8601 UTC 欄位互相冒充（§4.4.1、W-09）。
 type InvoiceDetail struct {
 	InvoiceNumber   string                `json:"invoice_number"`
 	InvoiceType     string                `json:"invoice_type"`
@@ -292,7 +259,6 @@ type InvoiceDetail struct {
 	Allowance       []InvoiceAllowanceRef `json:"allowance"`
 }
 
-// InvoiceSummary 是 invoice_list 的一列（主檔，無明細／無 wait／無 allowance）。
 type InvoiceSummary struct {
 	InvoiceNumber string     `json:"invoice_number"`
 	InvoiceType   string     `json:"invoice_type"`
@@ -305,10 +271,6 @@ type InvoiceSummary struct {
 	CreateDate    int64      `json:"create_date"`
 }
 
-// InvoicePage 是 invoice_list 的一頁。
-//
-// ⚠️ 分頁超界回 code 0 ＋ 空陣列、**不報錯** ⇒ 終止條件只能是「Records 為空」的顯式判定，
-// 不可依賴分頁錯誤碼（W/X26）。翻頁上限由呼叫端（INV.rc）以每輪 1 頁 ＋ 游標落庫執行。
 type InvoicePage struct {
 	PageTotal int
 	PageNow   int
@@ -316,7 +278,6 @@ type InvoicePage struct {
 	Records   []InvoiceSummary
 }
 
-// AllowanceDetailItem 是 allowance_query 的明細行（金額皆未稅）。
 type AllowanceDetailItem struct {
 	OriginalInvoiceNumber string     `json:"original_invoice_number"`
 	OriginalInvoiceDate   flexString `json:"original_invoice_date"`
@@ -329,7 +290,6 @@ type AllowanceDetailItem struct {
 	Tax                   int64      `json:"tax"`
 }
 
-// AllowanceDetail 是 allowance_query 的 data。TotalAmount 是**未稅**合計。
 type AllowanceDetail struct {
 	AllowanceNumber string                `json:"allowance_number"`
 	InvoiceType     string                `json:"invoice_type"`
@@ -346,11 +306,6 @@ type AllowanceDetail struct {
 	Wait            []InvoiceWait         `json:"wait"`
 }
 
-// UploadStatus 回答「財政部收到了沒有」，回填 provider_upload_status。
-//
-// 🔴 **不可用來回答「這張開過了沒有」**：超出窗口（約當期＋前兩期）的憑證靜默回
-// Type=NOT_FOUND ＋ code 0 ＋ Status=-1，無任何錯誤訊號。冪等判斷一律走
-// QueryInvoiceByOrderID / QueryAllowance。
 type UploadStatus struct {
 	Number      string
 	Type        string
@@ -359,8 +314,6 @@ type UploadStatus struct {
 	TaxAmount   int64
 }
 
-// Track 是 track_all 的一列。三層巢狀已攤平，Layer 保留原值；
-// Category／Now／TrackAPICode／Source／Status 只在 layer 3 出現。
 type Track struct {
 	Layer        int     `json:"layer"`
 	Category     int     `json:"category"`
@@ -376,7 +329,6 @@ type Track struct {
 	Data         []Track `json:"data"`
 }
 
-// TrackBalance 是 track_status 的一列（只回「API 配號」類型的字軌）。
 type TrackBalance struct {
 	Code         string `json:"code"`
 	Start        string `json:"start"`

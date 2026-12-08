@@ -16,48 +16,20 @@ import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import type { MegaMenuPanelProps } from "./MegaMenuPanel";
 import MegaMenuSurface from "./MegaMenuSurface";
 
-/**
- * Mastercard-style mega menu.
- *
- * Behaviour
- * ────────────────────────────────────────────────────────────
- *  · Hover / focus on a top-level trigger opens a full-width panel that
- *    slides down from underneath the navbar.
- *  · A semi-transparent backdrop dims the rest of the page so the menu
- *    feels like a sheet instead of a tooltip.
- *  · 150 ms close-intent delay so the user can swing the cursor from
- *    the trigger to the panel without it snapping shut.
- *  · Esc / click-outside / route navigation closes.
- *  · Mobile (<768px) collapses each panel into stacked accordions.
- *
- * The data shape lives on `NavItem.panel` (lib/data.ts). Items without
- * `panel` render as plain links.
- */
-
 export type MegaMenuDynamicLinks = {
 	categories?: NavMegaLink[];
 	hashtags?: NavMegaLink[];
-	/** Drives the Hawkr 動態 panel's right-slot "本週主題" carousel
-	 *  (top 5 most-viewed posts of the recent batch). Empty array when
-	 *  the trending-posts read returned nothing — the slot then renders a tasteful
-	 *  empty state (`<WeeklyTopPostEmpty>`) inviting the buyer into the
-	 *  feed, never fake post copy. */
+
 	topPosts?: PostListItem[];
 };
 
 interface MegaMenuProps {
 	items: NavItem[];
-	/** className passed straight onto each top-level trigger so the host
-	 *  navbar can keep its existing active/hover styling. */
+
 	triggerClassName: (item: NavItem) => string;
-	/** Route matcher for the shared active-page indicator and aria-current. */
+
 	isItemActive?: (item: NavItem) => boolean;
-	/**
-	 * Prefetched data for columns whose `source` is set in `navItems`.
-	 * Each entry is the final rendered link list — layout-level fetchers
-	 * are responsible for transforming the raw API response into
-	 * `NavMegaLink[]`. Empty / missing entries skip the column.
-	 */
+
 	dynamicLinks?: MegaMenuDynamicLinks;
 }
 
@@ -68,7 +40,6 @@ type PanelComponent = React.ComponentType<MegaMenuPanelProps>;
 let cachedPanel: PanelComponent | null = null;
 let panelRequest: Promise<PanelComponent> | null = null;
 
-/** Intent-only resource; a failed speculative request must not poison retry. */
 export function loadMegaMenuPanel(): Promise<PanelComponent> {
 	if (cachedPanel) return Promise.resolve(cachedPanel);
 	if (!panelRequest) {

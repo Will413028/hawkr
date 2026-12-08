@@ -12,10 +12,6 @@ type SellerLike = {
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 3000;
 
-/**
- * 把商家頭像轉成 data URI 餵給 Satori。任何失敗（無頭像 / 非允許 host /
- * 抓取失敗 / 逾時 / 過大 / 非圖片）都回 null，呼叫端保留空白品牌底色。
- */
 async function loadAvatarDataUri(seller: SellerLike): Promise<string | null> {
 	const raw = resolveCdnUrl(seller?.logo_url?.trim() || "");
 	if (!raw.startsWith("http")) return null;

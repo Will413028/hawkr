@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// DefaultFanoutChunk 是 fan-out 一頁的預設收件人數（不超過 registry.MaxFollowerPage）。
 const DefaultFanoutChunk = 200
 
 func (s *Service) fanoutChunk() int {
@@ -24,13 +23,11 @@ func (s *Service) fanoutChunk() int {
 	return DefaultFanoutChunk
 }
 
-// FanoutArgs 是 fan-out 母意圖的一頁：母意圖與上一頁最後一個收件人的 ID（0 是從頭）。
 type FanoutArgs struct {
 	IntentID uuid.UUID `json:"intent_id"`
 	AfterID  int64     `json:"after_id"`
 }
 
-// Kind 是 River 的 job 種類。
 func (FanoutArgs) Kind() string { return "notification.fanout_intent" }
 
 func fanoutOpts() *river.InsertOpts {
@@ -44,8 +41,6 @@ func (s *Service) startFanout(ctx context.Context, intent store.NotificationInte
 	})
 }
 
-// Fanout 展開母意圖的一頁收件人：每位收件人一個子意圖（冪等鍵含收件人）與一個 notification.process_intent job，子意圖與下一頁的 job 同一個 transaction。
-// 母意圖已被清除時什麼都不做。型別壞掉（子型別沒註冊、不是 Spawned、母型別不是 Broadcast）是永久錯誤。
 func (s *Service) Fanout(ctx context.Context, a FanoutArgs) error {
 	parent, err := store.New(s.d.DB.Conn(ctx)).IntentByID(ctx, a.IntentID)
 	if errors.Is(err, pgx.ErrNoRows) {

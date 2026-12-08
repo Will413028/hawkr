@@ -9,39 +9,6 @@ import (
 	"testing"
 )
 
-// TestAdminComplaintEmitsNoEventsUntilProjectionCoversNotifications 釘住的是一個
-// **前提**，不是一個決定。
-//
-// ## 為什麼需要它
-//
-// 58A §B07 明訂買家面不出現「違規」二字。#2911 的投影（`toBuyerComplaintInfo`）
-// 關掉了三條 RPC 路徑（`responses[].action`／ADM 列的 `note`／`status`），
-// 而 `complaint_buyer_view_test.go` 的閘門是從 proto 描述子推導買家面 RPC 全集
-// —— **它的射程只到 RPC**。
-//
-// 🔴 通知路徑完全在射程外：
-//   - `services/notification-service/db/migrations/20260830160000_invoice_notification_templates.sql`
-//     的 `invoice.complaint.responded.buyer`（target = buyer）在 `data_fields` 明文宣告
-//     `action` 與 `status` 兩個欄位
-//   - `notification-service` 的 inbox 以 `"data": item.Data` **整包下發**
-//     ⇒ 只要有買家向的事件帶著這兩個軸，那兩個字就會繞過投影直達買家的站內信／推播。
-//
-// 今天不外洩的唯一理由是：**ADM 裁決路徑一個事件都不發**（本測試斷言的就是這件事）。
-// 唯一的 producer 是賣家回覆路徑，而它的 `nextStatus` 只可能是
-// `SELLER_RESPONDED` / `ESCALATED_TO_ADM`，兩者的 label 都不含「違規」。
-//
-// ## 這條紅燈出現時該做什麼（不是把測試改掉）
-//
-// 58A §B07 對 `ESCALATED_TO_ADM` 的買家文案逐字是「案件已交由平台客服處理，
-// **有結果會通知你**」——所以補上 K08／K09 的裁決通知是**遲早要做的事**，
-// 不是違規。要做的是**先讓通知 payload 走同一份投影**，再發事件：
-//
-//  1. 在 `emit` 之前對 `action` / `status` 套 `projectComplaintForBuyer` 的同一套規則
-//     （或抽成共用函式，讓 RPC 與事件兩條路只有一份實作）
-//  2. 把該事件加進 `complaint_buyer_view_test.go` 的覆蓋表
-//  3. 才移除本測試
-//
-// ⚠️ **不要只把本測試刪掉**。它守的不是「不准發事件」，是「發事件之前投影要先覆蓋它」。
 func TestAdminComplaintEmitsNoEventsUntilProjectionCoversNotifications(t *testing.T) {
 	const path = "admin_complaint.go"
 

@@ -18,11 +18,6 @@ const TEXT_INPUT_TYPES = new Set([
 	"insertFromComposition",
 ]);
 
-/**
- * Word-like history grouping: consecutive letters in the same block merge,
- * while a pause, a word-ending character, delete-vs-insert switch, paste,
- * enter, formatting, or a different block starts a new undo action.
- */
 export function descriptionHistoryInputBatch(
 	inputType: string,
 	data: string | null,
@@ -61,12 +56,6 @@ export interface EditorBlockSelectionCandidate
 	id: string;
 }
 
-/**
- * Editor.js replaces a native cross-block Range with its own
- * `.ce-block--selected` state. Toolbar actions must accept either source so a
- * drag-selection does not fall back to the current block after Editor.js has
- * removed the browser Range.
- */
 export function collectSelectedEditorBlockIndexes(
 	blocks: ReadonlyArray<EditorBlockSelectionState>,
 ): number[] {
@@ -77,9 +66,6 @@ export function collectSelectedEditorBlockIndexes(
 		.filter((index) => index >= 0);
 }
 
-/** Stable-id variant used by toolbar actions. Editor.js clears its native
- * Range before an outside toolbar receives `mousedown`, so indexes captured
- * later are both lossy and vulnerable to intervening block moves. */
 export function collectSelectedEditorBlockIds(
 	blocks: ReadonlyArray<EditorBlockSelectionCandidate>,
 ): string[] {
@@ -101,8 +87,6 @@ export function descriptionHistoryDirectionForInputType(
 	return null;
 }
 
-/** Prefix a table cell with the requested list marker, replacing any marker
- * previously applied by the toolbar so bullet ↔ number switches cleanly. */
 export function tableCellHtmlWithListMarker(
 	html: string,
 	ordered: boolean,
@@ -112,8 +96,6 @@ export function tableCellHtmlWithListMarker(
 	return `${ordered ? `${index + 1}. ` : "• "}${clean}`;
 }
 
-/** An undo stack needs one baseline snapshot in addition to the retained
- * actions. Keeping 21 snapshots therefore exposes exactly 20 undo steps. */
 export function limitDescriptionHistory<T>(snapshots: T[]): T[] {
 	const maxSnapshots = DESCRIPTION_HISTORY_ACTION_LIMIT + 1;
 	return snapshots.length > maxSnapshots
@@ -121,11 +103,6 @@ export function limitDescriptionHistory<T>(snapshots: T[]): T[] {
 		: snapshots;
 }
 
-/**
- * Turn Editor.js text/list blocks into the flat item payload expected by
- * `@editorjs/list`. This is kept DOM-free so selection-driven toolbar actions
- * can be regression-tested without mounting the editor.
- */
 export function editorBlocksToListItems(
 	blocks: ReadonlyArray<Pick<OutputBlockData, "type" | "data">>,
 ): string[] {

@@ -45,9 +45,6 @@ func hex(b []byte) string {
 	return string(out)
 }
 
-// 統編的比對 hash（account_identity_hashes 的 TAX_ID）金鑰環每一把金鑰各一列，而且跟著草稿的編輯：輪替之後編輯統編，每把金鑰各一列、都是新值的 hash；
-// 清空之後沒有列。
-// mutation：syncHashes 不刪舊列 → 編輯後舊 hash 仍在；SaveDraft 不呼叫 syncHashes → 沒有列；寫入時只用第一把金鑰（Sum 取代 SumAll）→ 列數不是 2。
 func TestIdentityHashesFollowTheApplication(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -76,9 +73,6 @@ func TestIdentityHashesFollowTheApplication(t *testing.T) {
 	}
 }
 
-// 換鑰之後既有申請缺新金鑰的列，RehashKYCIdentities 只為缺列的申請補算（算出來的 hash 等於直接以新金鑰算的，統編取自申請的明文欄位），補完再跑什麼都不做；
-// 補算之後關聯帳號的比對仍然成立。
-// mutation：RehashIdentities 不補（回 0）→ 缺列斷言失敗；補算時用別的輸入 → hash 比對失敗；每次都重算所有申請 → 第二次跑的數量不是 0。
 func TestRehashFillsTheKeysAddedByARotation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -117,8 +111,6 @@ func TestRehashFillsTheKeysAddedByARotation(t *testing.T) {
 	}
 }
 
-// 同一個店家兩筆統編不同的申請，換鑰之後兩個統編都補到新金鑰的 hash（補算以店家為單位，同一店家的申請在同一個 transaction 內補完，不被批次邊界切開）。
-// mutation：補算只處理店家的第一筆申請，或以店家＋金鑰是否有列來略過第二筆 → 第二個統編沒有 rot2 的 hash，本測試失敗（只在 CI 的 integration 驗證）。
 func TestRehashCoversEveryTaxIDOfTheSameStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

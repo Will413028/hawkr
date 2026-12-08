@@ -17,7 +17,6 @@ import {
 	ListLiveBannersResponseSchema,
 } from "../src/gen/hawkr/content/v1alpha1/content_pb";
 
-/** 前 failures.length 次呼叫依序丟出這些錯誤，之後成功；回傳 client 與呼叫次數。 */
 function fakeService(failures: ConnectError[], interceptors: Interceptor[]) {
 	let calls = 0;
 	const transport = createRouterTransport(
@@ -42,7 +41,6 @@ function fakeService(failures: ConnectError[], interceptors: Interceptor[]) {
 	};
 }
 
-/** 後台的服務：deleteBanner 是非冪等的寫入。 */
 function fakeAdmin(failures: ConnectError[], interceptors: Interceptor[]) {
 	let calls = 0;
 	const handle = () => {

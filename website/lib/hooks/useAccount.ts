@@ -58,11 +58,6 @@ function useBuyerQueryScope() {
 	};
 }
 
-/**
- * Load-more controls shared by the buyer cursor lists. A tap while the next
- * page is in flight is ignored (`cancelRefetch: false`), so double taps never
- * request the same page twice.
- */
 function cursorListControls(
 	status: AuthStatus,
 	query: Pick<
@@ -330,15 +325,6 @@ export function useMemberCards() {
 	};
 }
 
-/**
- * `enabled` lets a caller that doesn't always need the buyer profile skip the
- * `/app/buyers/me` request entirely (a seller-only account 403s that endpoint).
- * Defaults to `true` so existing callers are unaffected.
- *
- * The header's nickname and avatar come from the server's session answer, so every
- * successful profile change (`save`, `updateAvatar`) asks the server again via
- * `router.refresh()`.
- */
 export function useProfile(options: { enabled?: boolean } = {}) {
 	const { identity, status } = useBuyerQueryScope();
 	const signedIn = status === "signedIn";

@@ -45,7 +45,6 @@ func post(h http.Handler, path, body string) *httptest.ResponseRecorder {
 	return rec
 }
 
-// 簽章就是驗證：跨來源、沒有 session 的 POST 也到得了 webhook，而其他路徑仍然被 CSRF 擋下。
 func TestPaymentWebhookBypassesCSRFAndSessionButOtherRoutesDoNot(t *testing.T) {
 	ev := &recordingEvents{}
 	h, inner := webhookRouter(ev)

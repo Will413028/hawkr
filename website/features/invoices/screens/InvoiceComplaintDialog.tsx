@@ -8,7 +8,6 @@ import { INVOICE_COMPLAINT_TEXT } from "@/features/invoices/i18n";
 
 const T = INVOICE_COMPLAINT_TEXT;
 
-/** 端點 13 的 `description` 上限。 */
 const DESCRIPTION_MAX = 500;
 
 export interface ComplaintReasonOption {
@@ -19,39 +18,19 @@ export interface ComplaintReasonOption {
 interface InvoiceComplaintDialogProps {
 	open: boolean;
 	orderNo: string;
-	/** 賣家名稱；取不到時整列不渲染（不填「—」，那只是佔位噪音）。 */
+
 	sellerName: string;
-	/** 應收到的文件類型（CodeMeta label）；取不到時整列不渲染。 */
+
 	expectedDocLabel: string;
-	/**
-	 * Phase 1 的 `reasonCode` 只有 `NOT_RECEIVED` 一個值 ⇒ `length === 1` 時渲染
-	 * **唯讀說明列**，不渲染只有一個選項的 `<Select>`。保留這個 prop 是為了讓
-	 * Phase 2 增加原因只是資料變更、不是改版。
-	 */
+
 	reasonOptions: ComplaintReasonOption[];
 	submitting: boolean;
-	/** 送出失敗時的表單級錯誤（`role="alert"`）。 */
+
 	errorMessage: string;
 	onClose: () => void;
 	onSubmit: (reasonCode: string, description: string) => void;
 }
 
-/**
- * B07｜提出申訴 Dialog（58A §B07，端點 13）。
- *
- * 三個「照抄既有 `AppealDialog` 會做錯」的地方：
- *
- *   1. **送出鍵不因說明空白而 disable**。建案的 `description` 是**選填**，
- *      而既有的 `AppealDialog` 寫 `disabled={text.trim().length === 0}` ⇒ 照抄
- *      會讓買家送不出最常見的那個情況（「就是沒收到，沒別的好說」），而畫面上
- *      按鈕只是灰的、沒有任何錯誤訊息（§B-1.0.9 B18t）。
- *   2. **不放 `AfterSalePhotoUploader`**：Phase 1 不要求買家附件，多留一個沒人
- *      看的上傳器等於製造一批沒人審的機敏檔。
- *   3. **`Textarea` 沒有 `aria-describedby`**（既有 divergence）⇒ 手動把字數
- *      `<span>` 的 id 接上去，否則讀屏使用者聽不到「還剩幾字」（§B-1.0.8）。
- *
- * `open` 轉 true 時重置 state：否則第二次開啟會看到上次殘留的文字。
- */
 export function InvoiceComplaintDialog({
 	open,
 	orderNo,

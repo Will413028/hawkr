@@ -306,9 +306,6 @@ func (f *fixture) processed(t *testing.T, eventID string) bool {
 	return f.count(t, "SELECT count(*) FROM inbox.events WHERE event_id = $1 AND processed_at IS NOT NULL", eventID) == 1
 }
 
-// 擁有者核准時只 INSERT「建立中」的列並排入建立 job，不呼叫 provider；建立 job 重送（外部帳戶已建立但本地沒記到）時，provider 以列上保存的
-// UUID 為冪等鍵回同一個帳戶，不會有第二個。
-// mutation：Ensure 每次呼叫產生新的冪等鍵、不用列上保存的 → 重送建出第二個帳戶，且送出的鍵不等於列上的值，失敗。
 func TestRequestQueuesOneAccountCreationAndAReplayedCreateKeepsOneExternalAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -351,9 +348,6 @@ func TestRequestQueuesOneAccountCreationAndAReplayedCreateKeepsOneExternalAccoun
 	}
 }
 
-// 已有帳戶列時 RequestAccount 不改它（INSERT ON CONFLICT DO NOTHING：核准的 transaction 不鎖 payment 的既有列，platform/lockorder）；還沒有外部帳戶的列
-// 重新排入建立 job，已建立或建立失敗的不排。列上不存聯絡信箱：provider 收到的是建立當下擁有者的信箱。
-// mutation：InsertPaymentAccount 改成 ON CONFLICT DO UPDATE SET provider → 既有列被改寫（provider 欄），失敗。
 func TestRequestKeepsAnExistingRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -380,8 +374,6 @@ func TestRequestKeepsAnExistingRow(t *testing.T) {
 	}
 }
 
-// 建立外部帳戶的當下才向擁有者讀聯絡信箱（D50）：核准之後、建立之前信箱改了，用新的；沒有存快照的欄位。
-// mutation：Ensure 改回讀快照（建立中的列寫入時記下信箱）→ provider 收到 old@example.com，失敗。
 func TestEnsureReadsTheOwnersContactEmailAtCreationTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -396,8 +388,6 @@ func TestEnsureReadsTheOwnersContactEmailAtCreationTime(t *testing.T) {
 	}
 }
 
-// 擁有者沒有聯絡信箱時不建立（不呼叫 provider），視為永久失敗：記下建立失敗的時刻（進後台待辦），重試不會再呼叫；補上信箱之後管理員重試建立可以建立。
-// mutation：Ensure 沒有信箱也呼叫 provider → provider 被呼叫、帳戶建出來，失敗。
 func TestEnsureWithoutAContactEmailRecordsACreateFailureAndNeverCallsTheProvider(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -420,7 +410,6 @@ func TestEnsureWithoutAContactEmailRecordsACreateFailureAndNeverCallsTheProvider
 	}
 }
 
-// 沒有設定 provider 的模組：RequestAccount 什麼都不做，開通相關的呼叫回 failed_precondition，webhook 回 failed_precondition。
 func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -439,8 +428,6 @@ func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	}
 }
 
-// 建立與同步 job 都以 store_id 為唯一鍵（排隊中、執行中、等重試不重複排）；收款事件的派送 job 以 (provider, event_id) 為唯一鍵。
-// mutation：SyncArgs 或 PurgeArgs 拿掉 `river:"unique"`（或 ByArgs）→ 同一擁有者排了多個 job，失敗。
 func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -492,9 +479,6 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	}
 }
 
-// 同步在寫快照的 transaction 內發 PayoutAccountChanged（每次同步都發；ENABLED 才是 transfers_active），帶 provider 與外部銀行帳號 fingerprint；
-// 快取與事件一致。payload 與 fingerprint 不出現在 log。
-// mutation：Sync 不發事件 → changes 是空的；TransfersActive 改成 snap.Transfers == active 以外的值 → 第二筆不符。
 func TestSyncPublishesPayoutAccountChangedInsideTheWrite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -521,8 +505,6 @@ func TestSyncPublishesPayoutAccountChangedInsideTheWrite(t *testing.T) {
 	}
 }
 
-// 訂閱者失敗時同步整筆 rollback：快取不寫、事件不標記，River 重試同步。
-// mutation：Publish 移到 transaction 之後 → 快取已寫入，失敗。
 func TestSyncRollsBackWhenTheSubscriberFails(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -544,9 +526,6 @@ func TestSyncRollsBackWhenTheSubscriberFails(t *testing.T) {
 	}
 }
 
-// webhook 寫進 platform inbox：(provider, event_id) 唯一，同一個事件第二次不寫列、不排派送；派送時對得到帳戶的排同步、對不到的只留紀錄並標記已處理；
-// 簽章不合的被拒絕、不留紀錄；原始 payload 原樣保存，保存期是 EventRetention，不寫 log。
-// mutation：inbox.events 拿掉 (provider, event_id) 的主鍵並讓 insert 不去重 → 第二次也寫列、排派送，失敗。
 func TestDuplicateProviderEventIsRecordedOnceAndDispatchedOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -591,8 +570,6 @@ func TestDuplicateProviderEventIsRecordedOnceAndDispatchedOnce(t *testing.T) {
 	}
 }
 
-// 驗過簽章但不處理的事件：回 nil，不寫 inbox、不排派送。
-// mutation：ReceiveEvent 把 ErrIgnoredEvent 當成 ErrInvalidEvent → 回 InvalidInput，失敗。
 func TestIgnoredProviderEventWritesNoInboxRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -605,10 +582,6 @@ func TestIgnoredProviderEventWritesNoInboxRow(t *testing.T) {
 	}
 }
 
-// 收款 handler 只排同步、不標記已處理（D29）：同步讀取期間到的事件，它的同步被執行中的 job 合併掉（唯一鍵），只有 inbox 記得它；同步只把讀取開始前
-// 收到的事件標成已處理，所以寫入後回 again，下一輪再涵蓋它。
-// mutation 1：handleEvent 一收到就 MarkProcessed → 讀取期間到的事件已被標記，again 為 false（事件漏掉），失敗。
-// mutation 2：MarkRouteProcessed 拿掉 received_at 的上限 → 同上。
 func TestAnEventArrivingWhileTheAccountIsBeingReadIsNotLostWhenItsSyncIsCoalesced(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -642,10 +615,6 @@ func TestAnEventArrivingWhileTheAccountIsBeingReadIsNotLostWhenItsSyncIsCoalesce
 	}
 }
 
-// 派送失敗（handler 回錯誤）時派送的 transaction rollback、不記派送成功，River 重試；重試成功後才排同步。用完重試的事件由 platform 的補掃重派。
-// handler 的失敗是排入同步 job 失敗（Go 端的錯誤，transaction 本身沒有因 SQL 錯誤而中止）：這樣 Dispatch 若忽略 handler 的錯誤仍能 commit
-// dispatched_at，測試才分辨得出來（SQL 錯誤會讓 transaction 中止，之後的寫入本來就失敗，看不到差別）。
-// mutation：Dispatch 在 handler 失敗時仍記下 dispatched_at → 第一次派送回 nil、補掃不重派，失敗。
 func TestAFailedDispatchIsRetriedAndSweptAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -681,10 +650,6 @@ func TestAFailedDispatchIsRetriedAndSweptAgain(t *testing.T) {
 	}
 }
 
-// 輪詢補漏排 UNDER_REVIEW、ACTION_REQUIRED 的帳戶，以及 DISABLED 但原因碼不是終局（rejected*、unsupported*）的帳戶；已啟用、終局的 DISABLED 與還沒
-// 建立的帳戶不排同步。閒置的「建立中」在擁有者營運中時補排建立，關閉的擁有者不排。
-// mutation 1：PollablePaymentAccountStoreIDs 的條件改成排除 'DISABLED' 而不是列出狀態 → ENABLED 的帳戶也被排，失敗。
-// mutation 2：stale 的補排不問 Owners → 關閉的擁有者也排了建立，失敗。
 func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -725,8 +690,6 @@ func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 	}
 }
 
-// 輪詢補漏也看 inbox：任何狀態（包含 ENABLED）的帳戶，有超過 1 分鐘還沒處理的事件就排同步；剛到的事件與已處理的事件不排。
-// mutation：Sweep 拿掉 staleEventStores 的迴圈 → ENABLED 帳戶的舊事件沒有同步，失敗。
 func TestSweepQueuesSyncForAnOldUnprocessedEventOnAnEnabledAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -752,8 +715,6 @@ func TestSweepQueuesSyncForAnOldUnprocessedEventOnAnEnabledAccount(t *testing.T)
 	}
 }
 
-// 每個擁有者的「建立中」列寫入時各自產生一個 UUID 冪等鍵。
-// mutation：create_idempotency_key 的預設值改成常數 → 兩個擁有者共用一把鍵，外部帳戶只有一個，失敗。
 func TestEachOwnerGetsItsOwnCreateIdempotencyKey(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -765,8 +726,6 @@ func TestEachOwnerGetsItsOwnCreateIdempotencyKey(t *testing.T) {
 	}
 }
 
-// 擁有者關閉時建立 job 不呼叫 provider、不記失敗。
-// mutation：Ensure 不問 Owners → provider 被呼叫，失敗。
 func TestEnsureSkipsAnInactiveOwner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -803,9 +762,6 @@ func (f *fixture) reviewItems(t *testing.T, at time.Time) []reviewRow {
 	return out
 }
 
-// 建立重試用完（最後一次嘗試）或 provider 永久拒絕：記下建立失敗的時刻並進後台待辦 PAYMENT_ACCOUNT_CREATE_FAILED（payment.pub_review_items），期限 24 小時；
-// 中途的暫時性失敗只回傳錯誤。管理員重試建立清空失敗並重新排入，待辦消失；不是建立失敗的狀態不能重試。
-// mutation：Ensure 在最後一次嘗試仍只回傳錯誤、不記 create_failed_at → 待辦沒有這一列，失敗。
 func TestCreateFailureAfterTheLastAttemptQueuesAReviewItemAndRetryClearsIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -854,7 +810,6 @@ func TestCreateFailureAfterTheLastAttemptQueuesAReviewItemAndRetryClearsIt(t *te
 	f.ensure(t, s)
 }
 
-// 開通 session：外部帳戶建立之前回 failed_precondition，建立之後回 provider 的 session；被停用的帳戶不給 session。外部呼叫不在 transaction 內。
 func TestOnboardingSessionNeedsAnExternalAccountThatIsNotDisabled(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -883,9 +838,6 @@ func TestOnboardingSessionNeedsAnExternalAccountThatIsNotDisabled(t *testing.T) 
 	}
 }
 
-// 前置條件與呼叫端宣告的內嵌能力無關：沒有帳戶、沒有外部帳戶、被停用、關閉中都是 not_found 或 failed_precondition，且不向 provider 建立 session；
-// 通過後 fake provider 一律回託管連結（契約的內嵌分支只有 Stripe）。
-// mutation：略過前置條件 → 沒有外部帳戶與被停用的案例回成功，失敗。
 func TestOnboardingSessionKeepsThePreconditionsWhateverTheCallerDeclares(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -959,9 +911,6 @@ func stripeSessionCalls(t *testing.T) (client *stripe.Client, paths func() []str
 	return c, func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
 }
 
-// session 的形狀取自帳戶列保存的收件方式，不看目前的行程設定：列是平台收件而設定改成金流商收件時，宣告內嵌的呼叫端仍拿到內嵌 session；
-// 列是金流商收件而設定改成平台收件時，宣告內嵌的呼叫端仍拿到託管連結。
-// mutation：改讀行程設定（provider 的目前收件方式）→ 兩個案例的形狀互換，失敗。
 func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -998,9 +947,6 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	}
 }
 
-// 擁有者的個資清理：ForgetOwners 在呼叫方的 transaction 內只為每個擁有者排入「關閉後刪除」job（不碰帳戶列、不呼叫 provider），job 先關閉外部帳戶、
-// 成功之後才刪那一個擁有者的列，其他擁有者的不動。
-// mutation 1：Purge 不呼叫 CloseAccount → 沒有關閉紀錄，失敗。mutation 2：Purge 不帶 store_id 條件 → 其他擁有者的列也被刪，失敗。
 func TestForgetOwnersClosesTheExternalAccountThenDeletesTheRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1027,8 +973,6 @@ func TestForgetOwnersClosesTheExternalAccountThenDeletesTheRow(t *testing.T) {
 	}
 }
 
-// 已經關閉的外部帳戶再清理一次（job 重送、列還在）也成功：關閉是冪等的，列照樣刪。
-// mutation：Purge 只在第一次關閉時刪列（以本地狀態判斷已關閉就略過刪除）→ 第二次清理後列還在，失敗。
 func TestPurgeOfAnAlreadyClosedAccountStillDeletesTheRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1045,9 +989,6 @@ func TestPurgeOfAnAlreadyClosedAccountStillDeletesTheRow(t *testing.T) {
 	}
 }
 
-// 關閉失敗：暫時性的錯誤回傳給 River 重試、列照舊；最後一次嘗試仍失敗，或失敗是永久的，列留著並標成等待清理（保住 store_id 與外部 ID 的對應），記警示 log
-// （store_id 與外部帳戶 ID），不進後台待辦；等待清理的列不進同步輪詢、不被賣家或管理員的重新整理讀；週期掃描重排它的清理，關閉成功才刪列。
-// mutation 0：清理 job 不先標記 → 暫時性失敗後沒有標記，失敗（尚未本機執行，需要資料庫）。mutation 1：失敗仍刪列 → 列不見，失敗。mutation 2：輪詢查詢不排除 purge_pending_at → 等待清理的列被排同步，失敗。mutation 3：Sweep 不重排 → 沒有清理 job，失敗。
 func TestAFailedCloseKeepsTheRowMarkedExcludedFromPollingAndRetriedByTheSweep(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1106,9 +1047,6 @@ func TestAFailedCloseKeepsTheRowMarkedExcludedFromPollingAndRetriedByTheSweep(t 
 	}
 }
 
-// 關閉被金流商永久拒絕（例如沒有這個帳戶，重試不會成功）：第一次嘗試就進終局（D59）：列留著、記下進終局的時刻與原因，進後台待辦 PAYMENT_ACCOUNT_PURGE_STUCK，
-// 週期掃描不再重排清理，清理 job 再跑也不動它。
-// mutation：永久失敗只回傳錯誤等重試／只標記不進終局（不呼叫 BlockPaymentAccountPurge）→ purge_blocked_at 是 NULL，失敗；Sweep 的清理查詢不排除終局的列 → 掃描重排了它，失敗。
 func TestAPermanentCloseRefusalPutsTheRowInTheTerminalStateAndTheSweepStops(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1140,8 +1078,6 @@ func TestAPermanentCloseRefusalPutsTheRowInTheTerminalStateAndTheSweepStops(t *t
 	}
 }
 
-// 逾期（D60：標成等待清理 7 天）：仍然問不到 provider（沒有設定）或暫時性的失敗一直沒好，列進終局，原因是 provider_unconfigured 或 deadline_exceeded；期限內不進。
-// mutation：不檢查期限（expired 恆為 false）→ 兩個逾期案例失敗；期限改成 8 天 → 邊界（7 天又 1 秒）失敗。
 func TestAPurgeThatCannotReachTheProviderForSevenDaysEntersTheTerminalState(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1193,10 +1129,6 @@ func (f *fixture) calledRow(t *testing.T) (storeID int64, providerID string) {
 	return storeID, ids[0]
 }
 
-// 從沒呼叫過 provider 的列（建立 job 還沒跑、沒有「已呼叫」時刻）清理時直接刪，不需要 provider（D59）：有設定 provider 與沒有設定都不呼叫它；呼叫過的列（結果不明）不直接刪，
-// 沒有 provider 可用時留著。
-// mutation 1：建立不寫「已呼叫」時刻（markCalled 不寫）→ 呼叫過的列也被直接刪，「呼叫過的不被刪」失敗；mutation 2：從沒呼叫過的列也走 provider（planPurge 只看外部 ID）→
-// 從沒呼叫過的列在沒有 provider 時留著，失敗。
 func TestPurgeDeletesNeverCalledRowsWithoutAProviderAndKeepsCalledRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1224,8 +1156,6 @@ func TestPurgeDeletesNeverCalledRowsWithoutAProviderAndKeepsCalledRows(t *testin
 	}
 }
 
-// 別的 provider 的列（呼叫過）不關也不刪，記警示 log 並標成等待清理，等設定回來再清理（刪掉就永遠找不到外部帳戶）；沒有設定 provider 時同樣不刪。
-// mutation：provider 不符也關閉或刪列 → 關閉紀錄多一筆或列不見，失敗。
 func TestPurgeKeepsRowsOfAnotherProviderAndWithoutAConfiguredProvider(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1252,9 +1182,6 @@ func TestPurgeKeepsRowsOfAnotherProviderAndWithoutAConfiguredProvider(t *testing
 	}
 }
 
-// 呼叫過、沒有外部 ID、冪等鍵 30 天內：以同一把鍵取得 ID（同一個帳戶）、先存回標記的列、才關閉；關閉成功但刪列失敗時，重試走有外部 ID 的路，不再取得
-// （已關閉帳戶的同一把鍵重放是永久失敗），列最後被刪除。
-// mutation：關閉放在存 ID 之前 → 刪列失敗後列上沒有外部 ID，重試重放已關閉帳戶的鍵失敗而進終局，列留著，失敗。
 func TestPurgeRetryAfterCloseSucceededButDeleteFailedDoesNotReplayAClosedAccountsKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1279,9 +1206,6 @@ func TestPurgeRetryAfterCloseSucceededButDeleteFailedDoesNotReplayAClosedAccount
 	}
 }
 
-// 呼叫過、沒有外部 ID 的列取得帳戶失敗：清理 job 在呼叫 provider 之前已標記，最後一次失敗後列留著（期限內不進終局），週期掃描重排清理；標記的列不被建立、
-// 不被管理員重試建立、不被閒置建立的補排；重排的清理成功後刪列。
-// mutation 0：沒有外部 ID 的列不標記 → 失敗後沒有標記，失敗。mutation 1：閒置建立的查詢不排除 purge_pending_at → 標記的列被補排建立，失敗。
 func TestAFailedAcquireKeepsTheMarkedRowWithoutExternalIDAndTheSweepRetriesIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1322,8 +1246,6 @@ func TestAFailedAcquireKeepsTheMarkedRowWithoutExternalIDAndTheSweepRetriesIt(t 
 	}
 }
 
-// 建立的第一次呼叫結果未知、信箱又改了：重試沿用同一把鍵，provider 回同一個帳戶，完成設定帶的是這次的信箱（D55）；不會多出第二個帳戶。
-// mutation：Fake 的取得不以鍵回同一個帳戶 → 出現第二個帳戶，失敗。
 func TestARetriedCreateWithAChangedEmailKeepsOneExternalAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1341,9 +1263,6 @@ func TestARetriedCreateWithAChangedEmailKeepsOneExternalAccount(t *testing.T) {
 	}
 }
 
-// 清理遇到呼叫過、沒有外部 ID、但 provider 那邊已經建好帳戶的列（建立成功、ID 還沒寫入前程序被殺；冪等鍵 30 天內）：重送同一把鍵取得的是同一個帳戶，關閉它再刪列，
-// 不留下沒人關的帳戶。
-// mutation：沒有外部 ID 直接刪列 → 沒有關閉，失敗。
 func TestPurgeOfARowWhoseAccountWasCreatedButNeverStoredClosesThatAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1358,10 +1277,6 @@ func TestPurgeOfARowWhoseAccountWasCreatedButNeverStoredClosesThatAccount(t *tes
 	}
 }
 
-// 建立的第一步拿到外部 ID 就寫進列，不等第二步（D59）：第二步失敗時列上已有外部 ID、已呼叫時刻，但還沒完成建立：對外仍是未建立（狀態 NOT_CREATED），不可開通、不輪詢、
-// 不同步、不重新整理、收款事件也不排同步；重試從第二步接續，不再取得 ID（同一個帳戶），第二步成功才完成。
-// mutation：改回兩步都成功才寫 ID（SetPaymentAccountExternal 移到第二步之後）→ 第二步失敗後列上沒有外部 ID，失敗；半建立的列改回看外部 ID 判斷已建立（sessionTarget、syncRow、
-// 輪詢）→ 可開通／被同步，失敗。
 func TestTheFirstStepIDIsKeptWhenTheSecondStepFailsAndAHalfCreatedRowIsNotOnboardable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1417,8 +1332,6 @@ func TestTheFirstStepIDIsKeptWhenTheSecondStepFailsAndAHalfCreatedRowIsNotOnboar
 	}
 }
 
-// 第二步用完重試仍失敗：外部 ID 留在列上，記下建立失敗的時刻進後台待辦 PAYMENT_ACCOUNT_CREATE_FAILED；管理員重試建立之後從第二步接續。
-// mutation：失敗路徑清掉外部 ID → 重試重新取得 ID（取得次數增加），失敗。
 func TestAFinalSecondStepFailureKeepsTheIDAndRetryResumesAtTheSecondStep(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1442,9 +1355,6 @@ func TestAFinalSecondStepFailureKeepsTheIDAndRetryResumesAtTheSecondStep(t *test
 	}
 }
 
-// 管理員「重試關閉」：只有終局的列可以（清除終局、等待清理的時刻重設成現在、重新排入清理，寫一筆後台紀錄）；「已在金流商處理，刪除對應」：只有終局的列可以，同一個 transaction
-// 寫一筆 adminaudit 紀錄（對象 payment_account/店家、操作的管理員、時間、detail 帶 provider 與外部 ID）並刪列、不呼叫 provider，紀錄在列刪了之後仍可讀回。權限（payment.accounts.delete_mapping）由 adminauth 的宣告表擋，見 adminauth 的測試。
-// mutation 1：DeleteMapping 不呼叫 audit.Record → 讀回 0 筆，失敗；mutation 2：DeleteMapping 不檢查終局 → 非終局的列也被刪，失敗；mutation 3：RetryPurge 不重設等待清理的時刻 → 重試後立刻又逾期，失敗。
 func TestAdminRetryPurgeAndDeleteMappingActOnlyOnTheTerminalStateAndLeaveARecord(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1503,8 +1413,6 @@ func TestAdminRetryPurgeAndDeleteMappingActOnlyOnTheTerminalStateAndLeaveARecord
 	}
 }
 
-// 擁有者被清理後，它外部帳戶在 inbox 裡還沒處理的事件在刪除帳戶列的同一個 transaction 標為已處理，過了保存期由 platform 的清理刪除（原始 payload 不會一直留著）。
-// mutation：Purge 不呼叫 MarkRouteProcessed → 事件仍未處理，清理之後列還在，失敗。
 func TestForgottenOwnersEventsArePurgedAfterRetention(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1527,9 +1435,6 @@ func TestForgottenOwnersEventsArePurgedAfterRetention(t *testing.T) {
 	}
 }
 
-// 同步可以與別的同步並行（job 與 seller 的同步重讀，D32）：較晚開始的讀取先寫入之後，較早開始的那次讀到的是較舊的快照，不能覆蓋它，
-// 也不能再發布 PayoutAccountChanged。讀取開始時間由注入的時鐘決定，交錯由 OnFetch 排好，沒有 sleep。
-// mutation：ApplyPaymentSnapshot 拿掉 fetched_at 條件 → 較舊的快照覆蓋 ENABLED、再發一次 PayoutAccountChanged，失敗。
 func TestAnOlderReadNeverOverwritesANewerCommittedRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1570,12 +1475,6 @@ func TestAnOlderReadNeverOverwritesANewerCommittedRead(t *testing.T) {
 	}
 }
 
-// 被擋下的同步（讀取開始時間早於已存的 fetched_at）整個什麼都不做：不寫快取、不發布 PayoutAccountChanged、不把它之前收到的事件標為已處理；
-// 讀取開始時間等於 fetched_at 時照常寫入（「不早於」）。fetched_at 是 NULL（還沒同步過）一律寫入由 set 的第一次同步涵蓋。
-// mutation 1：被擋下之後仍呼叫 MarkRouteProcessed → 事件被標為已處理，失敗。
-// mutation 2：被擋下之後仍發布 PayoutAccountChanged → 多一次事件，失敗。
-// mutation 3：條件改成 fetched_at < 讀取開始時間 → 相等時不寫，失敗。
-// mutation 4：被擋下的分支回 again=false（不問 RoutePending）→ 還有未處理事件卻不要求再跑，失敗。
 func TestARejectedSyncDoesNotMarkEventsOrPublish(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1615,11 +1514,6 @@ func TestARejectedSyncDoesNotMarkEventsOrPublish(t *testing.T) {
 	}
 }
 
-// 賣家觸發的重讀（D33）：窗內（上次寫入的讀取或上次被受理的賣家重讀，含失敗的）不呼叫 provider、快取不變；滿 ReadDebounce 才讀；重讀失敗回 Unavailable，
-// 永久失敗回 FailedPrecondition，失敗的那次也占了名額：窗內立刻重試不讀 provider，回 ResourceExhausted 並帶窗的剩餘秒數（不被舊快取蓋成成功）；成功的那次
-// 之後立刻重試是成功。時間用注入的 f.now，不睡眠。待 CI（integration）。
-// mutation：SyncUnlessFresh 不搶名額 → 窗內多一次 fetch，失敗；搶到卻不讀 → 滿窗後 fetch 次數不變，失敗；失敗時把名額還回去 → 失敗後同一時刻又讀一次，失敗；
-// 搶不到時一律回成功 → 失敗後的重試不是 ResourceExhausted，失敗。
 func TestSellerTriggeredRereadIsDebouncedAndFailsLoudly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1680,9 +1574,6 @@ func TestSellerTriggeredRereadIsDebouncedAndFailsLoudly(t *testing.T) {
 	must(t, f.module.SyncAccountUnlessFresh(ctx, f.newStore(t)))
 }
 
-// 管理員的重新整理走賣家同一條同步重讀（D49-3）：同步向 provider 讀、回傳寫入後的帳戶；與賣家共用名額（任一方的受理都占住窗，窗內另一方不讀 provider）；
-// 失敗與窗內重試的結果與賣家相同；沒有外部帳戶回 FailedPrecondition，沒有列回 NotFound。時間用注入的 f.now，不睡眠。待 CI（integration）。
-// mutation：RefreshAccount 只排同步 job 不同步重讀 → 第一段 fetch 次數是 0、回傳的帳戶不是 ENABLED，失敗；RefreshAccount 繞過名額直接 Sync → 賣家剛讀完窗內又多一次 fetch，失敗。
 func TestAdminRefreshRereadsSynchronouslyThroughTheSellerPath(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1744,10 +1635,6 @@ func TestAdminRefreshRereadsSynchronouslyThroughTheSellerPath(t *testing.T) {
 	}
 }
 
-// 並行的賣家重讀只有一個讀 provider（D33，搶名額）：第一個讀取進行中、同一時刻（注入的時鐘）又來一個，第二個搶不到、不呼叫 provider，
-// 因為快取還沒有涵蓋進行中的讀取，回 ResourceExhausted 並帶整個窗。
-// 交錯由 OnFetch 排好，沒有 sleep。待 CI（integration）。
-// mutation：搶名額改回「先查 fetched_at 再讀」（名額只在讀取成功寫入後才占）→ 第二個也讀，fetch 共 2 次，失敗。
 func TestConcurrentSellerRefreshesReadTheProviderOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1771,8 +1658,6 @@ func TestConcurrentSellerRefreshesReadTheProviderOnce(t *testing.T) {
 	}
 }
 
-// 賣家重讀被 D32 擋下、而擋下它的讀取之後又收到事件時，賣家路徑自己排一個同步 job（唯一鍵合併），不留給輪詢。待 CI（integration）。
-// mutation：SyncUnlessFresh 丟掉 again → 沒有新的同步 job，失敗；被擋下的分支不回報 again → 同上。
 func TestASellerRefreshRejectedByTheGuardQueuesASyncForLaterEvents(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1807,8 +1692,6 @@ func TestASellerRefreshRejectedByTheGuardQueuesASyncForLaterEvents(t *testing.T)
 	}
 }
 
-// 已標記等待清理的列：RequestAccount 回 FailedPrecondition，不排建立 job，也不改列（尚未本機執行，需要資料庫）。
-// mutation：已標記時回 nil → 沒有錯誤，失敗。
 func TestRequestOnAPurgePendingRowFailsWithoutTouchingIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1831,9 +1714,6 @@ func TestRequestOnAPurgePendingRowFailsWithoutTouchingIt(t *testing.T) {
 	}
 }
 
-// 沒有設定 provider 時 Sweep 仍重排等待清理的列（同步與建立都要 provider，照舊不排）：呼叫過 provider 的列在 provider 沒有設定時被清理 job 留著，
-// 只有掃描重排它，它才會在標記 7 天後進終局並出現在後台待辦（D59、D60；plan 9g 清理表「provider 沒有設定…超過期限進終局」）。清理 job 的目標只取自掃描排入的 job。
-// mutation：Sweep 在 provider 為 nil 時直接回傳（還原成 `if p == nil { return 0, 0, nil }`）→ 沒有排入任何清理 job，列永遠不進終局，失敗。
 func TestSweepWithoutAProviderRequeuesPurgeAndTheRowReachesTheTerminalStateAfterTheDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1887,10 +1767,6 @@ func TestSweepWithoutAProviderRequeuesPurgeAndTheRowReachesTheTerminalStateAfter
 	}
 }
 
-// 同步讀到已在 provider 關閉的外部帳戶（D61）：列變成 DISABLED、原因碼 closed、轉帳能力關閉並發布給 seller；之後輪詢不再排它的同步（終局），
-// 不像原因碼非終局的 DISABLED 會一直被輪詢。
-// mutation 1：StatusOf 不看 Snapshot.Closed → 狀態不是 DISABLED／原因不是 closed，失敗；mutation 2：拿掉 PollablePaymentAccountStoreIDs 的 `a.status_reason <> 'closed'` →
-// 掃描為這一列排同步，失敗。
 func TestSyncOfAnAccountClosedAtTheProviderIsDisabledWithTheClosedReasonAndNeverPolledAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1923,8 +1799,6 @@ func TestSyncOfAnAccountClosedAtTheProviderIsDisabledWithTheClosedReasonAndNever
 	}
 }
 
-// 半建立的列（有外部 ID、沒有 create_completed_at）收到事件：不排同步，事件直接標記已處理（和對不到帳戶的事件相同）；建立完成後才排的同步讀到最新狀態。
-// mutation：handleEvent 拿掉 CreateCompletedAt 的檢查 → 排了同步而事件沒標記，失敗。
 func TestAnEventForAHalfCreatedRowEnqueuesNoSyncAndIsMarkedProcessed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1952,8 +1826,6 @@ func (c *cancelOnClose) CloseAccount(ctx context.Context, externalID string) err
 	return ctx.Err()
 }
 
-// 過了 7 天的列，失敗只是 job 自己的 ctx 被取消或逾時：不是 provider 的失敗，不能記成 deadline_exceeded 進終局，維持可重試。
-// mutation：purgeFailed 的 expired 分支拿掉 ctx.Err() == nil → 列進終局，失敗。
 func TestAJobCancelledPastTheDeadlineIsNotRecordedAsDeadlineExceeded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1979,8 +1851,6 @@ func TestAJobCancelledPastTheDeadlineIsNotRecordedAsDeadlineExceeded(t *testing.
 	}
 }
 
-// 了結：週期掃描對每一筆「呼叫過、沒有外部 ID」的非清理列以同一把冪等鍵重送取回 ID（D63），不論擁有者是否營運中；取回之後列是半建立（有 ID、沒完成建立），不多出第二個帳戶。
-// mutation：Sweep 不排了結 job（拿掉 sweepUnresolved）→ 沒有 resolve job，失敗；了結前先檢查 OwnerActive → 擁有者關閉時沒有 job，失敗；了結換新鍵 → 帳戶數 2，失敗。
 func TestSweepResolvesACalledRowWithoutAnIDForANonOperatingOwnerWithTheSameKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2014,8 +1884,6 @@ func TestSweepResolvesACalledRowWithoutAnIDForANonOperatingOwnerWithTheSameKey(t
 	}
 }
 
-// 已記建立失敗（還在 7 天內）的列同樣由掃描了結；暫時性的失敗回傳錯誤、最後一次嘗試只留著給下一次掃描，不進建立失敗以外的狀態。
-// mutation：選取條件排除 create_failed_at 的列 → 沒有 job，失敗；最後一次暫時失敗記成建立失敗 → 待辦出現，失敗。
 func TestSweepResolvesAFailedCreateRowWithinTheWindowAndATransientFailureLeavesItForTheNextSweep(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2048,8 +1916,6 @@ func TestSweepResolvesAFailedCreateRowWithinTheWindowAndATransientFailureLeavesI
 	}
 }
 
-// 等待清理的列也由週期掃描了結：掃描重排清理 job，清理以同一把鍵重送取回 ID 再關閉並刪列（D63）。
-// mutation：清理的重送改成只在擁有者營運中時才做 → 列留著、沒有關閉，失敗。
 func TestSweepResolvesAPurgePendingRowThroughThePurgeJob(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2074,9 +1940,6 @@ func TestSweepResolvesAPurgePendingRowThroughThePurgeJob(t *testing.T) {
 	}
 }
 
-// 結果不明超過 7 天仍了結不了：非清理的列進建立失敗（後台待辦 PAYMENT_ACCOUNT_CREATE_FAILED），清理的列進終局（purge_blocked，原因 unresolved_creation，待辦 PAYMENT_ACCOUNT_PURGE_STUCK）；
-// 兩條路都不再向 provider 送任何呼叫（超過冪等鍵保存期之後也一樣），不換新鍵、不列出。
-// mutation：Resolve 或 planPurge 在 7 天後仍重送 → AcquireKeys 增加，失敗；清理的逾期不進終局而是刪列 → 列不見，失敗；了結的逾期不記建立失敗 → 待辦沒有這一列，失敗。
 func TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverReplayedPastTheRetention(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2128,10 +1991,6 @@ func TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverRepla
 	}
 }
 
-// 管理員重試建立結果不明的列，冪等鍵還在保存期（30 天）內（含已超過自動重送的 7 天）：以同一把鍵重送，不需要確認、不換鍵、已呼叫的時刻不變（D63，Stripe：保存期內重送同一把鍵回同一個結果）。
-// 列在取回 ID 之前保持建立失敗（週期掃描不會把它再標成終局），取回後同一個 transaction 清空失敗並排入建立；全程只有一個外部帳戶。
-// mutation：RetryCreate 在超過 UnresolvedDeadline 時要求確認或換新鍵 → 無確認的呼叫失敗，或鍵變了、帳戶數 2，失敗；RetryCreate 清空失敗而不排 replay → 掃描把列再標成終局，列沒有取回 ID，失敗；
-// Replay 不以列上的鍵重送 → AcquireKeys 不同，失敗；重設已呼叫的時刻 → called 變了，失敗。
 func TestRetryCreateWithinTheKeyRetentionReplaysTheSameKeyWithoutAcknowledgement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2180,9 +2039,6 @@ func TestRetryCreateWithinTheKeyRetentionReplaysTheSameKeyWithoutAcknowledgement
 	}
 }
 
-// 超過冪等鍵保存期（30 天）仍結果不明：沒有確認回 failed_precondition、列不變；帶確認才換新的冪等鍵、已呼叫的時刻重設成現在、清空建立失敗並重新排入建立，建立出新的帳戶，
-// 並留下已確認、已換鍵的後台紀錄（D63）。create_unresolved 只在這個條件為真。
-// mutation：RetryCreate 不檢查確認 → 無確認的呼叫成功，失敗；確認後不換鍵 → 鍵不變，失敗；不重設已呼叫時刻 → 建立立刻又進終局，失敗；保存期內也要求確認 → 上一個測試失敗。
 func TestRetryCreateOfAnUnresolvedTerminalRowNeedsAcknowledgementAndRotatesTheKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2236,9 +2092,6 @@ func (f *fixture) auditCount(t *testing.T, action string) int {
 	return len(got)
 }
 
-// 重試建立與重試關閉在領域變更的同一個 transaction 內寫一筆「已要求」的後台紀錄：領域變更的後半（排入 job）失敗時整個 rollback，紀錄跟著消失、列不變；成功時恰好一筆，
-// 不論 provider 之後的呼叫（那在 job 裡）。
-// mutation：Record 放在 transaction 之外（用自己的連線）→ 失敗的呼叫之後紀錄仍在；RetryCreate 或 RetryPurge 不寫紀錄 → 成功之後 0 筆，失敗。
 func TestRetryCreateAndRetryPurgeRecordOneRequestedEntryAndRollBackWithTheDomainChange(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2281,9 +2134,6 @@ func TestRetryCreateAndRetryPurgeRecordOneRequestedEntryAndRollBackWithTheDomain
 	}
 }
 
-// 管理員的重送不能被併進還在重試的掃描 job：掃描 job 對超過 7 天的列只標建立失敗、不重送，後台紀錄卻寫「已重送同一把鍵」（R8）。
-// 這裡用真的 River：先有一個排隊中的掃描了結 job，管理員在保存期內重試，必須另有一個 Replay job，跑它之後同一把鍵確實又送了一次。
-// mutation：ResolveArgs.Replay 拿掉 `river:"unique"` → 兩個 job 合併成一個（open 的了結 job=1、沒有 replay=true），失敗。
 func TestAnAdminReplayIsNotAbsorbedByAPendingSweepResolveJob(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2322,10 +2172,6 @@ func TestAnAdminReplayIsNotAbsorbedByAPendingSweepResolveJob(t *testing.T) {
 	}
 }
 
-// 重送期間列被標成等待清理：取回的 ID 不能丟掉（D52）。沒進終局的列寫回 ID 並排入清理，清理走有外部 ID 的路關閉帳戶並刪列；
-// 已進終局、原因是 unresolved_creation 的列，有了 ID 之後原因不再成立：清除終局、重設等待清理、重新排入清理，不留在錯誤原因的終局。其他原因的終局不動。
-// mutation：Replay 不呼叫 replayIntoPurge（只走 SetPaymentAccountExternal）→ ID 沒寫進列、帳戶沒關，失敗；replayIntoPurge 不 Restart → 終局的列仍 blocked，失敗；
-// replayIntoPurge 對任何終局原因都 Restart → provider_refused 的列被清除終局，失敗。
 func TestAReplayThatFindsTheRowMarkedForPurgeKeepsTheIDAndPurgeClosesTheAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2377,10 +2223,6 @@ func TestAReplayThatFindsTheRowMarkedForPurgeKeepsTheIDAndPurgeClosesTheAccount(
 	}
 }
 
-// 管理員在冪等鍵保存期內「重試關閉」結果不明的清理終局（K1，D63，與 RetryCreate 一致）：以同一把鍵重送取回 ID，取回後清除終局並由清理關閉帳戶、刪列；
-// 超過保存期不重送，重試關閉被拒絕（只剩刪除對應），create_unresolved 為真讓後台隱藏「重試關閉」。
-// mutation：RetryPurge 對 unresolved_creation 一律拒絕（舊的檢查）→ 期限內的重試回 failed_precondition，失敗；replayable 不認清理終局 → Replay 不取回 ID，列仍 blocked，失敗；
-// RetryPurge 不看 keyExpired → 超過保存期仍排入重送、AcquireKeys 增加，失敗；createUnresolved 不含清理終局 → 超過保存期的 create_unresolved 為假，失敗。
 func TestRetryPurgeOfAnUnresolvedTerminalRowReplaysTheSameKeyWithinTheRetentionAndIsRejectedAfter(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2432,8 +2274,6 @@ func TestRetryPurgeOfAnUnresolvedTerminalRowReplaysTheSameKeyWithinTheRetentionA
 	}
 }
 
-// 建立（Ensure）取得 ID 時，並行的了結（Resolve，掃描排的）先用同一把鍵取回並寫進同一個 ID：Ensure 的寫入被擋下，但同一把鍵同一個帳戶，要繼續第二步（K3）。
-// mutation：acquire 在寫入被擋下時不看列上是不是同一個 ID（拿掉 holdsExternal）→ Ensure 提早結束，列沒有完成建立，失敗。
 func TestEnsureContinuesToTheSecondStepWhenAConcurrentResolveStoredTheSameID(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2447,8 +2287,6 @@ func TestEnsureContinuesToTheSecondStepWhenAConcurrentResolveStoredTheSameID(t *
 	}
 }
 
-// 了結取回 ID 的呼叫期間列被標成等待清理：ID 不能丟掉，走 replayIntoPurge 寫回並排入清理，清理關閉帳戶（K5，D52）。
-// mutation：Resolve 寫入時不看等待清理（一律 SetPaymentAccountExternal）→ ID 沒寫進列，失敗。
 func TestResolveThatFindsTheRowMarkedForPurgeKeepsTheIDAndPurgeClosesTheAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2469,9 +2307,6 @@ func TestResolveThatFindsTheRowMarkedForPurgeKeepsTheIDAndPurgeClosesTheAccount(
 	}
 }
 
-// 了結被金流商永久拒絕之後，週期掃描不再為這列重送（K4）；已排入的了結 job 也不送；管理員重試建立照常清除標記、之後掃描又可以了結。
-// mutation：Resolve 的永久失敗不寫 create_refused_at（Refused 固定 false）→ 下一次掃描又排了結 job，失敗；Resolve 不看 create_refused_at → 直接重跑仍送出呼叫，失敗；
-// ClearPaymentAccountCreateFailed 不清 create_refused_at → 重試後掃描仍不選它，失敗（或違反 accounts_create_refused_check）。
 func TestAPermanentRefusalOfAResolveStopsTheSweepReplaysUntilAnAdminRetries(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2505,8 +2340,6 @@ func TestAPermanentRefusalOfAResolveStopsTheSweepReplaysUntilAnAdminRetries(t *t
 	}
 }
 
-// 重試建立的後台紀錄只在「需要確認而且照做」（換了新鍵）時記 acknowledged_no_provider_account；不需要確認的重試即使帶了旗標也記 false（K9）。
-// mutation：紀錄直接寫呼叫端傳入的旗標 → 這裡記成 true，失敗。
 func TestRetryCreateAuditRecordsTheAcknowledgementOnlyWhenItWasRequiredAndActedOn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2534,10 +2367,6 @@ func (f *fixture) unresolvedPurgeTerminal(t *testing.T) (int64, string) {
 	return s, id
 }
 
-// 管理員要求的重送（RetryPurge 的 Replay）排隊中或進行中時，「刪除對應」與再次「重試關閉」都被拒絕、列與紀錄不變、對外的帳戶 purge_replay_pending 為真；暫時性失敗還會重試時標記留著，
-// 重送結束（永久失敗、最後一次嘗試失敗）清除它，之後可以刪除對應；取回 ID 重啟清理時一併清除（K1 後續）。
-// mutation 1：DeleteMapping 不看 purge_replay_requested_at → 重送期間刪除成功，失敗；mutation 2：RetryPurge 不寫 RequestPaymentAccountPurgeReplay → 標記從沒有，失敗；
-// mutation 3：Replay 結束不清除（拿掉 clearReplayRequest）→ 永久失敗之後仍被拒絕，失敗；mutation 4：Replay 在暫時性失敗還會重試時也清除 → 標記提早消失，失敗。
 func TestDeleteMappingAndRetryPurgeAreRejectedWhileAnAdminReplayIsPendingAndAllowedAfterItEnds(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2589,9 +2418,6 @@ func TestDeleteMappingAndRetryPurgeAreRejectedWhileAnAdminReplayIsPendingAndAllo
 	}
 }
 
-// 防線：重送取回外部 ID、列卻已不在時（正常不會發生，後端在重送期間拒絕刪除對應），就地關閉那個外部帳戶，並記 error 等級的 log 帶 store_id 與帳戶 ID；
-// 這是系統動作，沒有管理員可以歸屬，所以不寫 adminaudit 紀錄。
-// mutation：row-gone 分支回 nil、不呼叫 closeOrphan → 帳戶沒被關閉、沒有 error log，失敗。
 func TestAReplayThatFindsTheRowGoneClosesTheObtainedAccountAndLogsAnError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2622,9 +2448,6 @@ func TestAReplayThatFindsTheRowGoneClosesTheObtainedAccountAndLogsAnError(t *tes
 	}
 }
 
-// 已經建立失敗（重試用完，沒有拒絕標記）的列，Resolve 遇到金流商的永久拒絕也要記 create_refused_at（保留原本的失敗時刻），之後的掃描不再重送；管理員重試建立仍可用並清除它（K4 後續）。
-// mutation：MarkPaymentAccountCreateFailed 的 WHERE 加回 `create_failed_at IS NULL` → 已失敗的列沒有 create_refused_at，掃描繼續重送，失敗；
-// create_failed_at 改成 sqlc.arg(now) 不用 COALESCE → 失敗時刻被改寫，失敗。
 func TestAPermanentRefusalOfAResolveOnAnAlreadyFailedRowStopsTheSweepAndKeepsTheFailureTime(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2661,8 +2484,6 @@ func TestAPermanentRefusalOfAResolveOnAnAlreadyFailedRowStopsTheSweepAndKeepsThe
 	}
 }
 
-// 同步存待補條件的最早期限（每次整列覆寫）與第一次啟用的時間（只寫一次）；事件帶這次讀到的期限，FirstActivation 只在第一次啟用的那一次為真。
-// mutation：FirstActivation 改成 applied.FirstActivatedAt != nil → 之後每次啟用都為真；first_activated_at 拿掉 COALESCE → 再啟用時被重設。
 func TestSyncStoresTheDeadlineAndFirstActivationAndPublishesThem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2710,8 +2531,6 @@ func TestSyncStoresTheDeadlineAndFirstActivationAndPublishesThem(t *testing.T) {
 	}
 }
 
-// 訂閱者失敗時整筆同步 rollback：期限與第一次啟用的時間都不寫，重試後仍是第一次啟用。
-// mutation：Publish 的錯誤被吞掉 → 帳戶已寫入第一次啟用的時間，失敗。
 func TestSyncRollbackKeepsTheFirstActivationForTheRetry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2743,9 +2562,6 @@ func TestSyncRollbackKeepsTheFirstActivationForTheRetry(t *testing.T) {
 	}
 }
 
-// 每日掃描對期限落在未來 7 天內的帳戶各發布一次 PayoutDeadlineApproaching：超過一天是 SEVEN_DAYS，一天以內是 ONE_DAY；窗口外、已過期與沒有期限的帳戶不發布；
-// 事件在 transaction 內發布，重跑掃描對同一組帳戶發布同樣的事件（去重在消費者）。
-// mutation：TierFor 的門檻拿掉（一律 SEVEN_DAYS）→ 第二個帳戶的檔位不符；查詢的上界改成 30 天 → 窗口外的帳戶也發布。
 func TestScanPayoutDeadlinesPublishesTheTierForAccountsInsideTheWindow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

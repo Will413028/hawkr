@@ -1,13 +1,3 @@
-// Package reviewrelay 將 review 模組事件轉成還在 RabbitMQ 上的消費者（Java order）所需的訊息；新通知由 notification 模組訂閱 review.ReviewCreated，catalog 評分同步在 review transaction 內呼叫 SetRating，不經這裡。
-//
-// 對應（送到 hawkr.review，source 是 review-service，wire 形狀由 wire_test 逐欄位釘住）：
-//
-//	review.ReviewCreated            → review.created
-//
-// 訊息的 review_id 一律是 0：新評價的 ID 是 UUIDv7，舊 wire 是 int64（設計書 step-1-design.md §9 第 2 項）。
-//
-// internal/app 在 serve 與 worker 訂閱事件、worker 登記 job（單體是 review.created 唯一的 producer）。
-// 隨 notification、ordering 搬進單體而刪除。
 package reviewrelay
 
 import (
@@ -36,7 +26,6 @@ type eventFields struct {
 	Occurred time.Time `json:"occurred"`
 }
 
-// ReviewCreatedArgs 轉成 review.created。
 type ReviewCreatedArgs struct {
 	eventFields
 	ReviewID string `json:"review_id"`
@@ -48,28 +37,24 @@ func fields(id fmt.Stringer, at time.Time) eventFields {
 	return eventFields{EventID: id.String(), Occurred: at}
 }
 
-// OnReviewCreated 在發布事件的 transaction 內把事件轉成 job（transactional outbox）：排入失敗時發布的寫入一起回滾。
 func OnReviewCreated(q jobs.Enqueuer) func(context.Context, review.ReviewCreated) error {
 	return func(ctx context.Context, e review.ReviewCreated) error {
 		return q.Enqueue(ctx, ReviewCreatedArgs{fields(e.EventID, e.OccurredAt), e.ReviewID.String()}, nil)
 	}
 }
 
-// Reviews 是 relay 讀評價的 port；*review.Module 實作它。
 type Reviews interface {
 	ReviewForRelay(ctx context.Context, id uuid.UUID) (review.RelayReview, error)
 	ProductStats(ctx context.Context, productID uuid.UUID) (review.ProductStats, error)
 	StoreStats(ctx context.Context, storeID int64) (review.StoreStats, error)
 }
 
-// Worker 組出舊 publisher 的 payload 並排入送出的 job。
 type Worker struct {
 	Reviews Reviews
 	Jobs    jobs.Enqueuer
 	Log     *slog.Logger
 }
 
-// NewWorker 建立 Worker。
 func NewWorker(reviews Reviews, queue jobs.Enqueuer, log *slog.Logger) *Worker {
 	return &Worker{Reviews: reviews, Jobs: queue, Log: log}
 }
@@ -85,7 +70,6 @@ func (w *typedWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 	return w.work(ctx, job.Args)
 }
 
-// AddWorkers 登記全部 relay 的 River worker。
 func (w *Worker) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &typedWorker[ReviewCreatedArgs]{work: w.reviewCreated})
 }

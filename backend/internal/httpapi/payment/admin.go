@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// AdminModule 是後台 handler 需要的模組方法。
 type AdminModule interface {
 	Account(ctx context.Context, storeID int64) (payment.Account, error)
 	RefreshAccount(ctx context.Context, storeID int64) (payment.Account, error)
@@ -42,12 +41,10 @@ func actorFrom(ctx context.Context, procedure string) (payment.AdminActor, error
 	return payment.AdminActor{AdminID: id, Action: procedure}, nil
 }
 
-// Admin 是 PaymentAdminService 的 handler。授權（只有管理員、各方法的權限）由 rpc 的 interceptor 與 adminauth 檢查。
 type Admin struct{ m AdminModule }
 
 var _ paymentv1alpha1connect.PaymentAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。
 func NewAdmin(m AdminModule) *Admin { return &Admin{m: m} }
 
 func requirements(raw json.RawMessage) *structpb.Struct {
@@ -84,7 +81,6 @@ func toAdminAccount(a payment.Account) *adminpb.PaymentAccount {
 	}
 }
 
-// GetPaymentAccount 讀店家的收款帳戶。
 func (h *Admin) GetPaymentAccount(ctx context.Context, req *connect.Request[adminpb.GetPaymentAccountRequest]) (*connect.Response[adminpb.GetPaymentAccountResponse], error) {
 	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
 	if err != nil {
@@ -97,7 +93,6 @@ func (h *Admin) GetPaymentAccount(ctx context.Context, req *connect.Request[admi
 	return connect.NewResponse(&adminpb.GetPaymentAccountResponse{Account: toAdminAccount(acct)}), nil
 }
 
-// RefreshPaymentAccount 同步向金流商重讀外部帳戶並回最新帳戶；間隔與名額在 payment 的公開 API（與賣家的重讀同一條路徑），這裡不重複。
 func (h *Admin) RefreshPaymentAccount(ctx context.Context, req *connect.Request[adminpb.RefreshPaymentAccountRequest]) (*connect.Response[adminpb.RefreshPaymentAccountResponse], error) {
 	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
 	if err != nil {
@@ -110,7 +105,6 @@ func (h *Admin) RefreshPaymentAccount(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&adminpb.RefreshPaymentAccountResponse{Account: toAdminAccount(acct)}), nil
 }
 
-// RetryPaymentAccountCreate 對建立失敗的收款帳戶重新排入建立：沒有 etag 也不要理由，狀態檢查在模組，重送時第二次回 failed_precondition。
 func (h *Admin) RetryPaymentAccountCreate(ctx context.Context, req *connect.Request[adminpb.RetryPaymentAccountCreateRequest]) (*connect.Response[adminpb.RetryPaymentAccountCreateResponse], error) {
 	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
 	if err != nil {
@@ -127,7 +121,6 @@ func (h *Admin) RetryPaymentAccountCreate(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(&adminpb.RetryPaymentAccountCreateResponse{Account: toAdminAccount(acct)}), nil
 }
 
-// RetryPaymentAccountPurge 對清理進了終局的收款帳戶重試關閉：沒有 etag 也不要理由，狀態檢查在模組，重送時第二次回 failed_precondition。
 func (h *Admin) RetryPaymentAccountPurge(ctx context.Context, req *connect.Request[adminpb.RetryPaymentAccountPurgeRequest]) (*connect.Response[adminpb.RetryPaymentAccountPurgeResponse], error) {
 	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
 	if err != nil {
@@ -144,7 +137,6 @@ func (h *Admin) RetryPaymentAccountPurge(ctx context.Context, req *connect.Reque
 	return connect.NewResponse(&adminpb.RetryPaymentAccountPurgeResponse{Account: toAdminAccount(acct)}), nil
 }
 
-// DeletePaymentAccountMapping 是「已在金流商處理，刪除對應」：操作的管理員從 ctx 取、動作是 procedure 名稱，後台紀錄與刪列在模組的同一個 transaction；不呼叫金流商。
 func (h *Admin) DeletePaymentAccountMapping(ctx context.Context, req *connect.Request[adminpb.DeletePaymentAccountMappingRequest]) (*connect.Response[adminpb.DeletePaymentAccountMappingResponse], error) {
 	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
 	if err != nil {
@@ -206,7 +198,6 @@ func pageCursor(scope, token string) (*payment.RecordCursor, error) {
 	return rpc.ValidCursor[payment.RecordCursor](scope, token)
 }
 
-// ListPayments 列付款，新的在前。
 func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.ListPaymentsRequest]) (*connect.Response[adminpb.ListPaymentsResponse], error) {
 	f := payment.PaymentFilter{OrderNo: req.Msg.GetOrderNo()}
 	if req.Msg.Status != nil {
@@ -234,7 +225,6 @@ func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.L
 	return connect.NewResponse(out), nil
 }
 
-// ListPaymentTransfers 列轉帳，新的在前。
 func (h *Admin) ListPaymentTransfers(ctx context.Context, req *connect.Request[adminpb.ListPaymentTransfersRequest]) (*connect.Response[adminpb.ListPaymentTransfersResponse], error) {
 	f := payment.TransferFilter{OrderNo: req.Msg.GetOrderNo()}
 	if req.Msg.Status != nil {
@@ -262,7 +252,6 @@ func (h *Admin) ListPaymentTransfers(ctx context.Context, req *connect.Request[a
 	return connect.NewResponse(out), nil
 }
 
-// ListPaymentRefunds 列退款，新的在前，每筆附撤回列。
 func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adminpb.ListPaymentRefundsRequest]) (*connect.Response[adminpb.ListPaymentRefundsResponse], error) {
 	f := payment.RefundFilter{OrderNo: req.Msg.GetOrderNo(), AnomalyOnly: req.Msg.GetAnomalyOnly()}
 	if req.Msg.Status != nil {
@@ -300,7 +289,6 @@ var anomalyKinds = map[paymentpb.PaymentAnomalyKind]payment.AnomalyKind{
 
 var resolvePaths = rpc.FieldPaths{"Evidence": "evidence", "Reason": "reason", "Note": "note"}
 
-// ResolvePaymentAnomaly 是 ANOMALY 的人工結案：操作的管理員取自呼叫者、動作是 procedure 名稱，後台紀錄與領域變更在模組的同一個 transaction。
 func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[adminpb.ResolvePaymentAnomalyRequest]) (*connect.Response[adminpb.ResolvePaymentAnomalyResponse], error) {
 	kind, ok := anomalyKinds[req.Msg.GetKind()]
 	if !ok {

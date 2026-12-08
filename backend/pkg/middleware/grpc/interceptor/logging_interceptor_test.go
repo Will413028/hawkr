@@ -48,8 +48,6 @@ func runLogging(t *testing.T, fullMethod string, handlerErr error, opts ...Loggi
 	return outcome[0], err
 }
 
-// A registered (method, code) pair is a business answer: info level, ".expected"
-// event, and the error is still handed back to the caller unchanged.
 func TestLoggingInterceptor_ExpectedCodeLogsAtInfo(t *testing.T) {
 	want := status.Error(codes.NotFound, "web session not found")
 
@@ -72,9 +70,6 @@ func TestLoggingInterceptor_ExpectedCodeLogsAtInfo(t *testing.T) {
 	}
 }
 
-// The load-bearing scoping guarantee #1: the SAME code on a method that did not
-// opt in still logs at error level. Guards against the downgrade being widened
-// into "NotFound is never an error".
 func TestLoggingInterceptor_SameCodeOnUnregisteredMethodStaysError(t *testing.T) {
 	entry, _ := runLogging(t, testUnregisteredMethod, status.Error(codes.NotFound, "account not found"),
 		WithExpectedCodes(map[string][]codes.Code{
@@ -89,8 +84,6 @@ func TestLoggingInterceptor_SameCodeOnUnregisteredMethodStaysError(t *testing.T)
 	}
 }
 
-// The load-bearing scoping guarantee #2: registering a method excuses only the
-// codes listed for it — a real fault on that same method still alerts.
 func TestLoggingInterceptor_UnlistedCodeOnRegisteredMethodStaysError(t *testing.T) {
 	entry, _ := runLogging(t, testRegisteredMethod, status.Error(codes.Internal, "db exploded"),
 		WithExpectedCodes(map[string][]codes.Code{
@@ -105,8 +98,6 @@ func TestLoggingInterceptor_UnlistedCodeOnRegisteredMethodStaysError(t *testing.
 	}
 }
 
-// No options = historical behaviour, so the other nine services that call
-// LoggingInterceptor(logger) are provably unaffected by this change.
 func TestLoggingInterceptor_NoOptionsKeepsErrorLevel(t *testing.T) {
 	entry, _ := runLogging(t, testRegisteredMethod, status.Error(codes.NotFound, "web session not found"))
 
@@ -135,8 +126,6 @@ func TestLoggingInterceptor_SuccessLogsEndAtInfo(t *testing.T) {
 	}
 }
 
-// A bare method name must not match: the map is keyed by the full method that
-// grpc.UnaryServerInfo actually reports.
 func TestLoggingInterceptor_BareMethodNameDoesNotMatch(t *testing.T) {
 	entry, _ := runLogging(t, testRegisteredMethod, status.Error(codes.NotFound, "web session not found"),
 		WithExpectedCodes(map[string][]codes.Code{

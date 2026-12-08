@@ -29,8 +29,6 @@ func TestPublicStoreUpdateTimeIsTheLatestOfEverySource(t *testing.T) {
 	}
 }
 
-// MissingExposure 只把讀出來的條件對應到 Requirement（條件本身的述詞在 SQL，由 integration 的資料集測試鎖住）：每一項條件不滿足時
-// 只缺它自己那一項，多項時依 Requirements 的順序；停權讀 Sanctions；全部滿足時為空。
 func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 	full := fullStore(Active, false)
 	if got := MissingExposure(full); len(got) != 0 {

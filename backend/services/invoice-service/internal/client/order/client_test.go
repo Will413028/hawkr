@@ -149,8 +149,6 @@ func TestGetOrderInvoiceSnapshot_FieldMapping(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoiceSnapshot_TSIDPrecision：TSID 量級的 id 過一趟 string↔int64
-// 不能掉精度。用小數字測不出來。
 func TestGetOrderInvoiceSnapshot_TSIDPrecision(t *testing.T) {
 	d := fullSnapshot()
 	d.Items[0].OrderItemId = "9007199254740993"
@@ -181,8 +179,6 @@ func TestGetOrderInvoiceSnapshot_DeadlineOnWire(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoiceSnapshot_FailClosedDiscountFunding：`discount_funding` 為 ""
-// 是 order-service 判不出來（U-7），**必須** fail-closed，不得當成 SELLER。
 func TestGetOrderInvoiceSnapshot_FailClosedDiscountFunding(t *testing.T) {
 	cases := []struct {
 		funding  string
@@ -228,10 +224,6 @@ func TestGetOrderInvoiceSnapshot_ConsolidatedOrderPassthrough(t *testing.T) {
 	}
 }
 
-// TestGetOrderInvoiceSnapshot_CarrierResolutionIsWired 驗「解析步驟真的被插進來了」。
-//
-// 這一支與 carrier_test.go 的差別：那邊驗解析函式本身，這邊驗 client 有沒有呼叫它、
-// 有沒有把訂單的 buyer_id 傳下去、有沒有把結果覆蓋回 OrderFacts。
 func TestGetOrderInvoiceSnapshot_CarrierResolutionIsWired(t *testing.T) {
 	d := fullSnapshot()
 	d.CarrierSelectionMode = codemeta.InvoiceCarrierSelectionModeExplicitPreference.Value

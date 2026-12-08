@@ -9,8 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
-// StripSQLComments 把 SQL 的 `--` 註解與 `/* */` 註解（可巢狀，Postgres 的寫法）換成一個空白；字串（'…'）、引號識別字（"…"）與
-// dollar quote（$tag$…$tag$）裡的不算註解，原樣保留。
 func StripSQLComments(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); {
@@ -96,18 +94,6 @@ func normalizeSQLNames(s string) string {
 	return dottedSpace.ReplaceAllString(s, ".")
 }
 
-// CheckTrimmedText 回報模組的 SQL 檔（schema.sql、objects.sql、pub.sql、queries/*.sql；content 是檔案內容）違反「頭尾空白只有
-// platform/trimtext 一個定義」的地方。internal/app 的 TestTrimmedTextChecksUseTheCanonicalPattern 也拿它檢查 migration 套用後的
-// 每個 CHECK 與索引定義（pg_get_constraintdef 與 pg_indexes 的寫法）。
-//   - 只去空白的 trim 函式（一參數的 btrim/ltrim/rtrim，與沒有指定字元的 TRIM(...)）：它們只去 U+0020，與寫入端的 trimtext.Trim
-//     不同；欄位已由 trimtext.Check 保證頭尾沒有空白，參數由呼叫端以 trimtext.Trim 去掉；
-//   - 指定字元的 trim，字元裡有空白（`btrim(x, ' ')`、`TRIM(LEADING E'\t' FROM x)`）或字元不是字面常數（看不出不含空白）：
-//     指定字元只能用來去非空白的字元（`btrim(x, '/')`）；
-//   - 比對樣式（regexp_* 函式的樣式參數、`~`／`~*`／`!~`／`!~*`、LIKE／ILIKE／SIMILAR TO 的右邊）裡有空白字元：
-//     `regexp_replace(x, '^ +| +$', ”)`、`x NOT LIKE ' %'` 這類自己定義的頭尾空白；
-//   - 任何字面常數裡的正則空白類別（`\s`、`\S`、`[:space:]`、`[:blank:]`）：Postgres 的類別依 locale，與 trimtext 的集合不同。
-//     只有 interiorSpaceFormats 列的格式檢查（整個值不得有空白，不是頭尾空白的定義）例外；
-//   - trimtext.Pattern 以外另外列出的空白碼位（\uXXXX 的寫法）：頭尾空白一律寫成 trimtext.Check 的展開。
 func CheckTrimmedText(module, file, content string) []string {
 	body := StripSQLComments(content)
 	calls := blankStrings(body)

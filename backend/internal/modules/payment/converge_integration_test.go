@@ -50,8 +50,6 @@ func (f *chargeFixture) lostTransfer(t *testing.T, orderNo string) PaymentTransf
 
 func (f *chargeFixture) pastResendWindow() { f.now = f.now.Add(PaymentResendWindow + time.Minute) }
 
-// 轉帳結果不明、過了 ResendWindow：只查回，找到就收下，不建第二筆、不再呼叫 CreateTransfer、鍵不變。
-// mutation：transfer() 在過了視窗之後改成先換新鍵再呼叫 CreateTransfer（查回之前就換鍵）→ provider 出現第二筆轉帳，失敗。
 func TestAnUnknownTransferFoundByLookupCreatesNoSecondTransfer(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -70,9 +68,6 @@ func TestAnUnknownTransferFoundByLookupCreatesNoSecondTransfer(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 查無：要滿 NotFoundAfter 才算確定不存在；之前仍是 PENDING、佔著唯一索引（RequestTransfer 回同一筆、不建新的）、不呼叫 CreateTransfer；
-// 滿了才 FAILED，之後 RequestTransfer 才建得出新的一筆、換新鍵。
-// mutation：lookupTransfer 拿掉 NotFoundAfter 判斷（查無立刻 FAILED）→ 「滿等待之前仍是 PENDING」失敗。
 func TestAnUnknownTransferNotFoundIsRebuiltOnlyAfterTheNotFoundWait(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -103,10 +98,6 @@ func TestAnUnknownTransferNotFoundIsRebuiltOnlyAfterTheNotFoundWait(t *testing.T
 	}
 }
 
-// 查回連續失敗到上限：進 ANOMALY（原因 lookup_failed）、發 MoneyAnomaly（在 transaction 內）、佔住唯一索引（再請求回同一筆、不能手寫第二筆有效轉帳）、補掃與 job 都不再碰它。
-// 成功的查回把失敗次數清零，所以間斷的失敗不累計。
-// mutation：schema 的 transfers_active_payment 不含 ANOMALY → 手寫第二筆 PENDING 不再違反唯一索引，失敗。
-// mutation：transferLookupFailed 不累計（永遠不進 ANOMALY）→ 狀態仍是 PENDING，失敗。
 func TestRepeatedLookupFailuresPutTheTransferInAnomalyWhichHoldsTheUniqueSlot(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -159,9 +150,6 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 7, 10
 	}
 }
 
-// provider 回的轉帳與列不符（金額不同）進 ANOMALY，不寫成 SUCCEEDED：查回找到的與呼叫回應的都一樣。
-// mutation：acceptTransfer 拿掉金額比對 → 以錯誤金額記成 SUCCEEDED，失敗。
-// 列上的 failure_reason 只存原因碼（上限 200 字）；外部 ID 只進事件與 log。
 func TestAMismatchedProviderTransferIsAnAnomalyNotASuccess(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -189,7 +177,6 @@ func TestAMismatchedProviderTransferIsAnAnomalyNotASuccess(t *testing.T) {
 	}
 }
 
-// 前置條件異常（付款沒有 charge）：轉帳進 ANOMALY、不呼叫 provider、補掃不再重排。
 func TestATransferWhoseGroundsAreMissingParksInAnomalyAndTheSweepStops(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -213,9 +200,6 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 7, 10
 	}
 }
 
-// 後台人工結案（轉帳）：成功要附 provider 物件 ID，記成 SUCCEEDED；失敗讓出唯一索引、之後可重建；都在同一個 transaction 寫一筆 adminaudit；
-// 寫入失敗（證據與別的轉帳衝突）時紀錄一起回滾；不在 ANOMALY 的不能結案。
-// mutation：ResolveAnomaly 拿掉 Audit.Record → 稽核筆數為 0，失敗。
 func TestResolvingATransferAnomalyWritesTheAuditInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -270,10 +254,6 @@ func TestResolvingATransferAnomalyWritesTheAuditInTheSameTransaction(t *testing.
 	}
 }
 
-// 撤回：結果不明過了視窗查回找到 → 收下（累加轉帳、撤回 REVERSED），不再呼叫 ReverseTransfer；查無滿等待才釋出預留（RELEASED，退款維持原狀）；
-// 可重試拒絕換新的撤回鍵；查回連續失敗進 ANOMALY，ANOMALY 的退款仍佔累計退款額度（再退一元被拒）。
-// mutation：reverse() 在過了視窗之後仍呼叫 ReverseTransfer → 呼叫次數增加或重複累加，失敗。
-// mutation：NonFailedRefundTotal 排除 ANOMALY（status NOT IN ('FAILED','ANOMALY')）→ 額度沒有被佔，最後一段失敗。
 func TestAReversalConvergesByLookupAndAnAnomalousRefundStillHoldsItsQuota(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -349,8 +329,6 @@ func TestAReversalConvergesByLookupAndAnAnomalousRefundStillHoldsItsQuota(t *tes
 	}
 }
 
-// 孤兒結果：provider 已撤回，列的撤回狀態卻已不在 REVERSING（寫結果之前被別的寫入改成 RELEASED）：不靜默——記 error log（含退款與撤回 ID）並發 MoneyAnomaly，轉帳不累加。
-// mutation：acceptReversal 在 ApplyRefundReversal 查無列時直接 return nil → 沒有事件也沒有 log，失敗。
 func TestAReversalThatIsNoLongerReversingIsReportedNotSilent(t *testing.T) {
 	t.Parallel()
 	var f *chargeFixture
@@ -373,7 +351,6 @@ func TestAReversalThatIsNoLongerReversingIsReportedNotSilent(t *testing.T) {
 	}
 }
 
-// 後台人工結案（撤回的 ANOMALY，AnomalyReversal）：成功記撤回 ID、累加轉帳的 reversed_amount 並讓撤回進 REVERSED；失敗釋出預留（RELEASED，退款維持原狀）；都寫稽核。
 func TestResolvingARefundReversalAnomalyAccruesTheReversalOnSuccess(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -394,8 +371,6 @@ func TestResolvingARefundReversalAnomalyAccruesTheReversalOnSuccess(t *testing.T
 	}
 }
 
-// 建立付款的結果不明：過了視窗查回找到 → 收下、不建第二個 PaymentIntent、不再呼叫 CreatePayment。
-// mutation：create() 在過了視窗之後先換新鍵再呼叫 → provider 出現第二個 PaymentIntent，失敗。
 func TestAnUnknownCreateFoundByLookupCreatesNoSecondIntent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -415,8 +390,6 @@ func TestAnUnknownCreateFoundByLookupCreatesNoSecondIntent(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 建立付款被可重試拒絕：換新鍵（舊嘗試記被取代、新嘗試另寫一列）、不計期限（過了 40 小時仍照常呼叫 CreatePayment 並成功）。
-// mutation：create() 把 callRetryable 當不明（同鍵重送）→ 鍵沒變，失敗。
 func TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -437,9 +410,6 @@ func TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted
 	}
 }
 
-// 建立付款：查回連續失敗進 ANOMALY（佔住這張訂單：再次建立仍回 ANOMALY、不換鍵、不呼叫）；查回找到的金額不符也進 ANOMALY；後台結案：失敗進 CREATE_FAILED，
-// 成功連上 provider 的 PaymentIntent 並排同步、由重讀推導真正的狀態。
-// mutation：Next 讓 ANOMALY 可被快照改寫 → 結案前同步把它改成別的狀態，失敗。
 func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -499,8 +469,6 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 	}
 }
 
-// 會呼叫 provider 的 job 方法不能在 transaction 內呼叫（與 RequestPaymentTransfer、CreatePayment 相同的守門）。
-// mutation：拿掉 Transfer、Reverse、Create、Sync、CancelAttempt、Sweep 或 ResolveAnomaly 的 TxFrom 檢查 → 對應的呼叫在 transaction 內執行，失敗。
 func TestProviderCallingJobMethodsRefuseToRunInsideATransaction(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -530,8 +498,6 @@ func TestProviderCallingJobMethodsRefuseToRunInsideATransaction(t *testing.T) {
 	f.noViolations(t)
 }
 
-// 查詢賣家帳戶失敗（DB 錯誤）時立刻回傳該錯誤，不當成「現在不能轉」的拒絕、也不在已中止的 transaction 內再下 SQL（後者會變成 25P02）。
-// mutation：RequestTransfer 把 transferTerms 的 DB 錯誤當成 refusal → 回的是 25P02「current transaction is aborted」，失敗。
 func TestRequestTransferReturnsADatabaseErrorImmediately(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -543,7 +509,6 @@ func TestRequestTransferReturnsADatabaseErrorImmediately(t *testing.T) {
 	}
 }
 
-// 掃描的查詢有對應的 partial index（PENDING 轉帳、撤回 REVERSING 的退款），ANOMALY 與已結案的不在索引內。
 func TestSweepQueriesHavePartialIndexes(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

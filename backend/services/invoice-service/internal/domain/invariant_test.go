@@ -34,7 +34,6 @@ var allInvariantCodes = []string{
 	CodeAllowanceBaseMismatch,
 }
 
-// 每個理由碼都必須查得回生成的 enum —— 手寫字面值漂移時這一條會轉紅。
 func TestInvariantCodesAreCodeMetaValues(t *testing.T) {
 	if len(allInvariantCodes) != 23 {
 		t.Fatalf("invariant code list has %d entries, want 23", len(allInvariantCodes))
@@ -76,8 +75,6 @@ func plainB2B(t *testing.T) *IssueDraft {
 	return newExampleDraft(t, []exItem{{"測試商品1", 1, 170, TaxCategoryTaxable}}, 0, 2, "45444444")
 }
 
-// 逐條把 A1–A15、A20–A23 各弄壞一次，斷言回對應的理由碼。
-// 只驗正例（送對的輸入看它回 nil）的斷言測試等於沒有斷言。
 func TestIssueDraftValidate_MutationPerAssertion(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -195,8 +192,6 @@ func TestIssueDraftValidate_MutationPerAssertion(t *testing.T) {
 	}
 }
 
-// 正例：六個算例的 draft 全部通過 Validate（在 example_5a7_test.go 內已各驗一次），
-// 這裡另驗「乾淨的草稿回 nil」與「B2C 不帶任何買受人資訊也合法」。
 func TestIssueDraftValidate_HappyPath(t *testing.T) {
 	if err := plainB2C(t).Validate(); err != nil {
 		t.Fatalf("plain B2C: %v", err)
@@ -223,7 +218,6 @@ func TestBuildLines_ZeroAmountIsNotAFailure(t *testing.T) {
 	}
 }
 
-// 0 元 PRODUCT 行仍落庫、但不輸出 ⇒ line_seq 與送出陣列索引必然錯開，兩者不得互相推導。
 func TestBuildLines_ZeroGrossLinePersistedButNotEmitted(t *testing.T) {
 	d := newExampleDraft(t, []exItem{
 		{"贈品", 1, 0, TaxCategoryTaxable},

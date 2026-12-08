@@ -32,7 +32,6 @@ func (f *fixture) sendWith(t *testing.T, in im.SendInput) (im.Message, error) {
 	return f.m.Send(context.Background(), in)
 }
 
-// 同一個 (對話, 寄件方, request_id) 重送回第一次寫入的那則：同一個 ID 與 seq，不配新 seq、不增加未讀、不再發事件、不再排 job、不再 NOTIFY。
 func TestResendReturnsTheFirstMessageWithoutSideEffects(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -74,7 +73,6 @@ func TestResendReturnsTheFirstMessageWithoutSideEffects(t *testing.T) {
 	}
 }
 
-// 已成功送出的訊息，重送不因之後才發生的封鎖而失敗；新的 request_id 仍被擋。
 func TestResendSucceedsAfterALaterBlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -95,7 +93,6 @@ func TestResendSucceedsAfterALaterBlock(t *testing.T) {
 	}
 }
 
-// 同一個 request_id 但內容不同回 InvalidInput 指向 RequestID；圖片只比 Type。
 func TestResendWithDifferentContentIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -128,7 +125,6 @@ func TestResendWithDifferentContentIsRejected(t *testing.T) {
 	}
 }
 
-// 鍵含寄件方：買家與店家用同一個 request_id 各送一則都成功，各自是獨立的訊息。
 func TestSameRequestIDFromBothSidesCreatesTwoMessages(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -143,7 +139,6 @@ func TestSameRequestIDFromBothSidesCreatesTwoMessages(t *testing.T) {
 	}
 }
 
-// 並行的同 request_id 只留一則，輸家回傳同一則；seq 沒有空洞（輸家的 transaction 整個回滾）。
 func TestConcurrentSameRequestIDWritesOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -192,7 +187,6 @@ func TestConcurrentSameRequestIDWritesOnce(t *testing.T) {
 	}
 }
 
-// ConversationParties、MessageParties：命中、不存在 NotFound、隱藏與抹除的訊息照樣回歸屬。
 func TestPartiesReadsOwnershipOnly(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -225,7 +219,6 @@ func TestPartiesReadsOwnershipOnly(t *testing.T) {
 	}
 }
 
-// 被隱藏或被抹除的訊息，重送也回墓碑（不帶內容、Hidden 或 Erased 標出），仍是同一個 ID 與 seq。
 func TestResendOfAHiddenOrErasedMessageReturnsATombstone(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -252,8 +245,6 @@ func TestResendOfAHiddenOrErasedMessageReturnsATombstone(t *testing.T) {
 	}
 }
 
-// 並行的同一個 request_id 的圖片訊息（同一個 staged token）：入口的 advisory lock 讓輸家等贏家提交後走重送判定回同一則，
-// 不會走到 Confirm；只有一個資產被確認、只有一則訊息、seq 沒有空洞（B1-D26）。
 func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -303,9 +294,6 @@ func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 	}
 }
 
-// 同一個 request_id 的第二個 Send 在第一個還沒提交時，要等在入口的 advisory lock 上，而不是先去 Confirm：
-// 第一個 Send 停在持有守門鎖之後（已持有 request_id 的鎖、還沒 Confirm），第二個必須等在鎖上；放行後兩個都回同一則，資產只被確認一次（B1-D26）。
-// 拿掉 `LockSendRequest` 時第二個 Send 不會等（立刻 Confirm 並提交），這個測試失敗。
 func TestSecondSendOfTheSameRequestWaitsOnTheEntryLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

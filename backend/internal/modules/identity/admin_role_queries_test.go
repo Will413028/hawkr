@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// admin_role_events 只追加：queries 裡沒有任何 UPDATE、DELETE、TRUNCATE 指向它（schema.sql 的註解提到的檢查）。
 func TestAdminRoleEventsAreAppendOnly(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("db", "queries", "*.sql"))
 	if err != nil || len(files) == 0 {

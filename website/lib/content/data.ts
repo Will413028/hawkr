@@ -2,9 +2,9 @@ import zhTW from "../../messages/zh-TW.json";
 export interface FaqItem {
 	q: string;
 	a: string;
-	/** Optional highlighted reminder / limitation shown under the answer. */
+
 	note?: string;
-	/** Optional ordered, detailed operation steps shown under the answer. */
+
 	steps?: string[];
 	open?: boolean;
 }
@@ -13,7 +13,7 @@ export interface FaqCategory {
 	id: string;
 	name: string;
 	icon: string;
-	/** Which audience this category belongs to (drives the 買家/賣家 switch). */
+
 	audience: "buyer" | "seller";
 	items: FaqItem[];
 }
@@ -523,12 +523,6 @@ export const faqCategories: FaqCategory[] = [
 	},
 ];
 
-/**
- * Top-level nav items.
- * `panel` (optional) drives the Mastercard-style mega menu: a full-width
- * panel that slides down from the navbar on hover/focus, with grouped
- * columns of links + an optional rich feature card on the right.
- */
 export interface NavMegaLink {
 	label: string;
 	href: string;
@@ -539,12 +533,7 @@ export interface NavMegaLink {
 export interface NavMegaColumn {
 	title: string;
 	links: NavMegaLink[];
-	/**
-	 * When set, MegaMenu ignores the static `links` and renders the
-	 * matching dynamic list passed in via its `dynamicLinks` prop.
-	 * Lets the column's heading + position stay static while the
-	 * items come from the backend (categories tree, trending tags).
-	 */
+
 	source?: "categories" | "hashtags";
 }
 
@@ -563,19 +552,9 @@ export interface NavItem {
 	panel?: {
 		columns: NavMegaColumn[];
 		feature?: NavMegaFeature;
-		/**
-		 * When true, the megamenu renders a <BannerCarousel> in the right
-		 * slot (in place of `feature`). Heading defaults to "最新消息".
-		 * Banners come from ContentPublicService.ListLiveBanners — see `lib/banners/repo.ts`.
-		 */
+
 		banners?: boolean;
-		/**
-		 * When true, the right slot renders the week's most-viewed post
-		 * (eyebrow + image + content snippet + view count). Fed by
-		 * `MegaMenuDynamicLinks.topPost` — SSR-prefetched in layout via
-		 * `fetchTopWeeklyPost`. Mutually exclusive with `banners` /
-		 * `feature`.
-		 */
+
 		weeklyPost?: boolean;
 	};
 }

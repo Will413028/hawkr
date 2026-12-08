@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// TestEventDroppedDomainCoversEveryCallSite 是上面那段的機械保證。
 func TestEventDroppedDomainCoversEveryCallSite(t *testing.T) {
 	callTypes, callReasons := observeEventDroppedCallSites(t)
 	declTypes := identsInSliceLiteral(t, "eventDroppedTypes")
@@ -30,10 +29,6 @@ func TestEventDroppedDomainCoversEveryCallSite(t *testing.T) {
 		"宣告了但沒有任何呼叫點 ⇒ 同上，一條不會動的假序列")
 }
 
-// TestEventDroppedDomainScannerHasDiscriminatingPower 驗掃描器**抓得到**缺漏。
-//
-// 🔴 沒有這一支的話，掃描器只要回空集合（package 佈局改變、函式改名、AST 走訪寫錯），
-// 上面那支就會靜默轉綠——那是把 gate 關掉，而它長得跟修好一模一樣。
 func TestEventDroppedDomainScannerHasDiscriminatingPower(t *testing.T) {
 	callTypes, callReasons := observeEventDroppedCallSites(t)
 

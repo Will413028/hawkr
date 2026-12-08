@@ -16,8 +16,6 @@ import { fetchBanners, toBanner } from "../lib/banners/repo";
 import { __setEnvForTest } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
-/** 正式環境由瀏覽器呼叫 fetchBanners()（BannerCarousel）：這支測試補一個最小的 window，走瀏覽器的 transport
- *  （activeLocale() 可用、重試最多兩次並退避），測完還原。 */
 const realWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 
 const realFetch = globalThis.fetch;

@@ -1,7 +1,3 @@
-// Package moderation 是 ModerationAppService 的 handler：登入的買家送出檢舉與讀自己的檢舉，店家讀自己送出的聊天訊息檢舉。
-//
-// 檢舉人由伺服器推導，請求不帶：對聊天訊息是呼叫者在該訊息所屬對話的哪一方（買家方或呼叫者此刻的店），其他對象一律是呼叫者的買家身分；管理員等非顧客帳號的身分回 permission_denied。回應不露案件 ID（A7-D28 第 4 點）。
-// 停權的帳號可以讀自己的檢舉、不能送出（動作性質宣告在 internal/httpapi/effects.go）。
 package moderation
 
 import (
@@ -29,30 +25,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// Reports 是檢舉的來源（*moderation.Module）。
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
 	MyReports(ctx context.Context, buyerID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 	MyStoreReports(ctx context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
 
-// StoreReports 是店家檢舉的來源，與呼叫者此刻的店的來源（*seller.Module）。
 type StoreReports interface {
 	CurrentStore(ctx context.Context, accountID int64) (sellermod.Store, error)
 	BuyerReports(ctx context.Context, in sellermod.BuyerReportListInput) (sellermod.ReportPage, error)
 }
 
-// Buyers 把登入的帳號對到買家身分（*buyer.Module）。
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 }
 
-// Messages 是聊天訊息所屬對話的歸屬來源（*im.Module）：只用來推導檢舉人是哪一方，不進任何回應。
 type Messages interface {
 	MessageParties(ctx context.Context, messageID uuid.UUID) (im.ConversationParties, error)
 }
 
-// App 實作 ModerationAppService。
 type App struct {
 	reports  Reports
 	stores   StoreReports
@@ -63,7 +54,6 @@ type App struct {
 
 var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
 
-// NewApp 建立 handler。能力宣告表（declarations）與 ModerationAppService 的方法對不上時回錯誤，不能啟動。
 func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messages, log *slog.Logger) (*App, error) {
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
@@ -200,8 +190,6 @@ func (m mergedReport) before(o mergedReport) bool {
 	return !m.store && o.store
 }
 
-// ListMyReports 以 API composition 合併社群與店家兩個來源的檢舉（模組之間不互相依賴，組裝只在這裡）。每頁兩邊各取 size 筆（模組以多取一筆判斷還有沒有下一頁，Next 非 nil 就是還有），
-// 合併後取前 size 筆；各來源的游標推進到已輸出的最後一筆，沒輸出到的來源保留原游標。來源只有在「沒有更多（Next 為 nil）而且取到的每一筆都已輸出」時才算取完。
 func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyReportsRequest]) (*connect.Response[pb.ListMyReportsResponse], error) {
 	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
 	if err != nil {
@@ -310,8 +298,6 @@ func storeItemPB(r sellermod.Report) *pb.MyReportItem {
 	}
 }
 
-// ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息）：店由 seller.CurrentStore 推導，請求不帶 store_id；沒有店回 not_found。
-// 店家退場後沒有此刻的店，所以讀不到（檢舉列留著）。分頁 token 以 (方法、店) 為 scope。
 func (h *App) ListMyStoreReports(ctx context.Context, req *connect.Request[pb.ListMyStoreReportsRequest]) (*connect.Response[pb.ListMyStoreReportsResponse], error) {
 	acct, err := rpc.RequireAccount(ctx)
 	if err != nil {

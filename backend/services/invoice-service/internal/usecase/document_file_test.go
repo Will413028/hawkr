@@ -97,8 +97,6 @@ func TestDocumentFile_OwnershipPredicates(t *testing.T) {
 	}
 }
 
-// 越權與不存在必須**逐字相同**。分開斷言而不是併進上表：上表只驗「都被擋下」，
-// 而本票的驗收條件是「不可區分」——兩者差一個字就破功。
 func TestDocumentFile_UnauthorizedIsIndistinguishableFromMissing(t *testing.T) {
 	u, _, _ := newFileFixture(t)
 	ctx := context.Background()
@@ -116,8 +114,6 @@ func TestDocumentFile_UnauthorizedIsIndistinguishableFromMissing(t *testing.T) {
 	}
 }
 
-// 沒有 pdf_object_key 的文件不得回 bytes，要回對應的業務碼（§6.1.4 第 4 條）。
-// 9312 是**正常業務分支**不是錯誤：載具發票中獎前我方拿不到 PDF。
 func TestDocumentFile_UnavailableReturnsBusinessCode(t *testing.T) {
 	buyerID := int64(2623900520)
 	carrier := "3J0002"
@@ -152,7 +148,6 @@ func TestDocumentFile_UnavailableReturnsBusinessCode(t *testing.T) {
 	})
 }
 
-// style 白名單（§6.1.4 鐵則 3）。AMEGO 對 download_style 無值域驗證 ⇒ 我方必須自驗。
 func TestDocumentFile_StyleWhitelist(t *testing.T) {
 	u, _, _ := newFileFixture(t)
 	req := FileRequest{Actor: FileActorBuyer, DocumentID: 7500466617315229696, BuyerID: 2623900520}
@@ -180,7 +175,6 @@ func TestDocumentFile_StyleWhitelist(t *testing.T) {
 	}
 }
 
-// Read 必須拿**這份文件自己的** (object_key, document_id) 去換 bytes。
 func TestDocumentFile_ReadPassesOwnKeyAndRefID(t *testing.T) {
 	u, _, media := newFileFixture(t)
 	_, data, contentType, err := u.Read(context.Background(), FileRequest{

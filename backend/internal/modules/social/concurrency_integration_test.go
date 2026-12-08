@@ -33,7 +33,6 @@ func (r *racer) Start() {
 	go func() { r.opDone <- r.op() }()
 }
 
-// Finished 回報 op 是不是已經完成（Settled 之後才有意義）。
 func (r *racer) Finished() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -88,9 +87,6 @@ func businessRejection(err error) bool {
 	return slices.Contains([]apperr.Kind{apperr.KindNotFound, apperr.KindFailedPrecondition}, kindOf(err))
 }
 
-// F1：隱藏與還原要鎖住目標列，與刪除序列化。「是否計入」同時取決於內容的 deleted_at 與 hides，兩個寫入不序列化時各自的 trigger 都看不到對方
-// 還沒提交的改動而重複加減（隱藏與刪除：重複扣，單一留言時違反 CHECK 讓其中一邊失敗；還原與刪除：多加一，留下已刪除的留言仍被計入）。
-// 這裡讓刪除先持有尚未提交的改動，再讓隱藏或還原撞上它：有鎖時它們等到刪除提交、看到內容已刪除而回 NotFound，沒有鎖時直接完成並留下錯誤的計數。
 func TestHideAndRestoreSerializeWithDelete(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -157,9 +153,6 @@ func TestHideAndRestoreSerializeWithDelete(t *testing.T) {
 	}
 }
 
-// F3：清除 job 依固定順序鎖 stats 列（先貼文再留言，各自依 ID），和 trigger 的順序相同。這裡讓另一個 transaction 先鎖貼文的 stats（刪除留言的
-// trigger 的第一步），清除 job 撞上它之後，該 transaction 再要留言的 stats（trigger 的第二步）：順序固定時清除 job 在最前面就卡住、什麼也沒握，
-// 兩邊都完成；清除 job 先握住留言的 stats 再等貼文的 stats 就會死結，Postgres 中止其中一邊。
 func TestPurgeLocksStatsInTheSameOrderAsTheTriggers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -188,8 +181,6 @@ func TestPurgeLocksStatsInTheSameOrderAsTheTriggers(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "鎖順序")
 }
 
-// F8：買家的寫入（讚、分享、留言）與刪帳申請序列化。寫入在自己的 transaction 內持有買家列的共享鎖，BeginDeletion 的排他鎖要等它提交，
-// 所以申請完成時寫入一定已經提交，清除 job（申請提交後立刻跑）一定看得到它。沒有鎖時申請先提交、清除 job 先跑完，寫入才提交，那一列永遠留著。
 func TestBuyerWritesSerializeWithDeletionRequest(t *testing.T) {
 	t.Parallel()
 	for _, c := range []string{"讚", "分享", "留言"} {
@@ -259,8 +250,6 @@ func TestBuyerWritesSerializeWithDeletionRequest(t *testing.T) {
 	})
 }
 
-// F2：申請刪除之後、清除之前被作者刪掉的留言。申請的 transaction 已經讓旗標由真轉假、計數扣掉（DSYNC），之後的刪除重新求值還是不計入，
-// 差額是 0，計數不會被扣兩次（扣兩次會違反 stats 的 CHECK）；清除 job 之後結果不變，討論區的父留言同理。
 func TestPurgeKeepsCountsExactForContentDeletedBetweenRequestAndPurge(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -293,8 +282,6 @@ func TestPurgeKeepsCountsExactForContentDeletedBetweenRequestAndPurge(t *testing
 	f.assertStatsMatchTheDataset(t, "清除之後")
 }
 
-// 買家刪帳申請的 transaction 內，訂閱者把他記進 inactive_authors 並讓他的內容重新求值：旗標與計數同時改，讀取立即看不到他的內容
-// （不等清除 job，DSYNC）。再求值一次沒有東西改（冪等），清除 job 之後計數仍然對。
 func TestBuyerDeletionRequestUncountsTheContentInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -324,7 +311,6 @@ func TestBuyerDeletionRequestUncountsTheContentInTheSameTransaction(t *testing.T
 	f.assertStatsMatchTheDataset(t, "清除之後")
 }
 
-// F4：買家寫的回覆（目前只有資料列能造出來：貼文的回覆限店家）刪帳之後，父留言的回覆數也要跟著扣（清除 job 的重新求值與軟刪都更新父留言的 stats）。
 func TestPurgeCorrectsTheReplyCountOfTheParentComment(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -346,7 +332,6 @@ func TestPurgeCorrectsTheReplyCountOfTheParentComment(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "清除之後")
 }
 
-// F5：清除 job 以 BuyerID（StoreID）去重：同一位買家排兩次只有一個 job，不同買家各一個；執行中的也算。
 func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -387,7 +372,6 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 	}
 }
 
-// F9：reply_to 只能是父本身，或同一串（同一個父）底下的另一則回覆；服務層回有意義的錯誤，DB 的複合 FK 是後備。
 func TestReplyToStaysInTheThread(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -467,9 +451,6 @@ func TestModerationReasonsAreTrimmed(t *testing.T) {
 	}
 }
 
-// DR-A1：批次重算先依 ID 鎖住這批的 stats 列、再用另一個語句計數。讓一個讚（或留言）先持有尚未提交的改動（讚列已寫、stats 已加一），
-// 再讓全量重算撞上它：有鎖時重算在鎖那一步等到寫入提交，之後的計數看得到它，結果與資料一致；沒有鎖時計數語句用的是寫入提交之前的 snapshot，
-// 等到寫入提交才覆寫，把那一個讚蓋掉。計數要先有漂移（重算才會覆寫；沒有漂移時用舊 snapshot 算出的值與現值相同，不會寫入，看不出差別）。
 func TestBatchRecountDoesNotOverwriteAConcurrentWrite(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -513,9 +494,6 @@ func TestBatchRecountDoesNotOverwriteAConcurrentWrite(t *testing.T) {
 	}
 }
 
-// R3：留言與討論區留言的編輯先鎖買家列、再鎖內容列（鎖順序 identity → buyer → seller → social）。刪帳申請持有買家列的排他鎖，再由訂閱者鎖
-// 作者的內容：編輯若先鎖內容列再等買家列，兩邊互相等待而死結。這裡讓一個 transaction 持有買家列的排他鎖（BeginDeletion 的第一步），編輯撞上它
-// 並卡在鎖上，此時內容列必須還沒被編輯握住（另一條連線 FOR UPDATE NOWAIT 拿得到）；順序反過來時內容列已被握住，NOWAIT 回 lock_not_available。
 func TestEditLocksTheBuyerBeforeTheContentRow(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"留言", "討論區留言"} {
@@ -568,10 +546,6 @@ func TestEditLocksTheBuyerBeforeTheContentRow(t *testing.T) {
 	}
 }
 
-// R1：重算的第二步（把計數覆寫成旗標的加總）撞上買家刪帳。重算先修旗標、再鎖 stats 範圍；卡在 stats 鎖的時候，買家的刪帳申請提交（訂閱者在同一個
-// transaction 讓旗標由真轉假、計數扣掉）。重算放行後算出的新計數必須等於旗標的加總，所以與申請後的計數相同（漂移 0），之後的清除 job 也不會把計數扣成負數
-// （違反 stats 的 CHECK）。舊設計的重算在讀取時用買家的現況重新推導，而旗標要等清除 job 才跟上，兩者在這個空窗不一致。
-// 做法：stats 範圍的第一列是一篇沒有留言的貼文（重算的第一步碰不到它，第二步的範圍鎖第一個就等它）。
 func TestRecountSumsTheStoredFlagsWhenABuyerLeavesBetweenTheTwoSteps(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -614,10 +588,6 @@ func TestRecountSumsTheStoredFlagsWhenABuyerLeavesBetweenTheTwoSteps(t *testing.
 	f.assertStatsMatchTheDataset(t, "重算與刪帳交錯之後")
 }
 
-// Q2／FDR3、A7-1a C4-6：買家刪帳的訂閱者（MarkAuthorInactive）以一次集合呼叫 reevaluate_*，函式依固定順序鎖 stats（先貼文、再父留言，各依 ID），和單列寫入的
-// trigger 同序；它不呼叫 stats.Service.Lock（函式自己鎖整批，Lock 取的是同一批同一個順序，沒有行為差異）。所以這個測試釘住的是 reevaluate 內部的順序，
-// 不是 Lock。這裡讓另一個 transaction 先鎖貼文的 stats（單列寫入的第一步），刪帳申請撞上它並卡住（還什麼都沒握），該 transaction 再要父留言的 stats
-// （單列寫入的第二步）：順序固定時兩邊都完成；訂閱者先握父留言的 stats 再等貼文的 stats 就會死結，Postgres 中止其中一邊。
 func TestMarkAuthorInactiveLocksStatsInTheSameOrderAsTheTriggers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -47,7 +47,6 @@ func (f *fixture) allCustomers(in crm.CustomerListInput) []crm.Customer {
 	}
 }
 
-// CD9：同值的列跨頁無重複無遺漏（排序鍵加 buyer_id 次序鍵），三個排序欄位 × 兩個方向。
 func TestKeysetPaginationWithTies(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -171,7 +170,6 @@ func buyerIDs(cs []crm.Customer) []int64 {
 	return out
 }
 
-// CD2：SetCustomerType 對非客戶回 NotFound（0 列），值域外的字串被拒絕且不改任何東西。
 func TestSetCustomerType(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -221,7 +219,6 @@ func TestGetCustomer(t *testing.T) {
 	}
 }
 
-// CustomersAmong：只回是店家客戶的買家；已關閉的買家不算；空清單回空集合；超過上限或非正整數是一般 error。
 func TestCustomersAmong(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -253,7 +250,6 @@ func TestCustomersAmong(t *testing.T) {
 	wantKind(t, errOnly(f.m.CustomersAmong(ctx, f.storeB, []int64{buyer2})), apperr.KindNotFound, crm.ReasonCustomerNotFound)
 }
 
-// VIPStatuses：混合有無客戶列的店；每個請求的店家都有一筆。
 func TestVIPStatuses(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -1,6 +1,3 @@
--- 初版平台分類（B4 D8）：10 個頂層分組、52 個葉節點，葉節點對照 Shopify Standard Product Taxonomy。
--- 主鍵是由 Shopify ID（頂層是 top:<zh-TW 名稱>）決定的 UUIDv7，所以各環境得到相同的 ID。
--- 初版不放受管制品類（ADR 2026-10-27-general-ecommerce-scope-cut）；要放時先做品類資格審核。
 INSERT INTO catalog.categories (id, parent_id, name, shopify_taxonomy_id, position) VALUES
   ('01a21000-8800-7899-97ab-4815ea5f1206', NULL, '{"zh-TW": "女裝男裝", "en": "Clothing"}', NULL, 0),
   ('01a21000-8800-7ea8-833d-85f92ccdbbe5', NULL, '{"zh-TW": "鞋包配件", "en": "Shoes, Bags & Accessories"}', NULL, 1),

@@ -87,7 +87,6 @@ func TestBusinessCalendarMirror_ReplaceStoresRangeAndHolidays(t *testing.T) {
 	}
 }
 
-// 冪等：同一批重送，結果相同。
 func TestBusinessCalendarMirror_ReplaceIsIdempotent(t *testing.T) {
 	repo := seededMirror()
 	uc := newMirrorUC(repo)
@@ -101,7 +100,6 @@ func TestBusinessCalendarMirror_ReplaceIsIdempotent(t *testing.T) {
 	}
 }
 
-// 區間內沒有假日是合法的：整段覆蓋成空、涵蓋區間照存。
 func TestBusinessCalendarMirror_EmptyHolidaysStillReplaces(t *testing.T) {
 	repo := seededMirror()
 	if _, err := newMirrorUC(repo).Replace(context.Background(), "2026-10-23", "2026-10-30", nil); err != nil {
@@ -112,7 +110,6 @@ func TestBusinessCalendarMirror_EmptyHolidaysStillReplaces(t *testing.T) {
 	}
 }
 
-// 🔴 任何一個日期不合就整批拒絕，舊鏡像原封不動（連 DeleteAll 都不能發生）。
 func TestBusinessCalendarMirror_BadBatchRejectedWholeAndMirrorUntouched(t *testing.T) {
 	cases := map[string]struct {
 		from, to string
@@ -141,7 +138,6 @@ func TestBusinessCalendarMirror_BadBatchRejectedWholeAndMirrorUntouched(t *testi
 	}
 }
 
-// 🔴 交易中途失敗：刪除與已寫入的假日全部回滾，涵蓋區間也不變（整段覆蓋是原子的）。
 func TestBusinessCalendarMirror_InsertFailureRollsBackEverything(t *testing.T) {
 	repo := seededMirror()
 	repo.insertErr = errors.New("boom")

@@ -14,21 +14,6 @@ import {
 	revokeDelegationAuthorization,
 } from "@/services/delegated-operations";
 
-/**
- * 撤回一家店的代行授權。
- *
- * 撤回是治理動作，不是「暫停」：三欄（`revokedAt`／`revokedByAdminId`／
- * `revokeReason`）同生同滅，少一個就是一筆解釋不了的撤回。
- *
- * ⚠️ 連帶影響必須在按下之前講清楚：後端在**同一個交易內**中止該店所有進行中的代行
- * 工作階段。把「還有 N 個人正在代行這家店」留到事後才顯示，等於讓人在不知情下把
- * 別人的作業中途切斷。筆數取自單店詳情端點的 `activeSessionCount`——它與撤回看到的
- * 是同一個資料來源；另打工作階段列表去數，看到的不會是同一個瞬間。
- *
- * ⚠️ 撤回失敗時**不換新的冪等鍵**：撤回可能已經生效而回應沒送到，換一把鍵會讓後端
- * 把重試當成第二次撤回。
- */
-
 interface DelegationAuthorizationRevokeDialogProps {
 	storeId: string;
 	storeName: string;

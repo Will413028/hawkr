@@ -18,14 +18,6 @@ const (
 	purgeBatch  int32 = 1000
 )
 
-// Rollup 處理還沒處理的瀏覽事件並累加每日彙總，回傳處理的事件數。一批的流程：
-//  1. 讀一批還沒處理的事件（依發生順序），沒有就結束；
-//  2. 在 transaction 之外呼叫商品 port，一次解析這批的商品所屬的店家（規則 5 的精神：外部呼叫不在 DB transaction 內）；
-//  3. 一個 transaction：取共享鎖（排除重算與清理）、鎖住這批仍然沒處理的列（FOR UPDATE SKIP LOCKED），一句話內標記並累加
-//     彙總（日期取自 occurred_at 的台北日曆日，不是處理時間）。
-//
-// 商品 port 的暫時性錯誤直接回 error，這批沒有任何事件被標記，River 重試時會重新處理（只計一次）。商品不存在或沒有店家
-// 的事件標為 UNRESOLVED，不計入也不重試。重跑是 no-op：已處理的列不會再被選中。
 func (s *Service) Rollup(ctx context.Context) (int, error) {
 	total := 0
 	for range maxBatches {
@@ -94,9 +86,6 @@ func idsOf(events []store.PendingProductViewEventsRow) []uuid.UUID {
 	return ids
 }
 
-// Rebuild 以已處理事件儲存的 store_id 重算 [from, to]（台北日曆日，含兩端）的每日彙總，一個 transaction 內先刪後建，沒有
-// 彙總缺漏的空窗。只涵蓋完整落在原始事件保留期內的日子（model.ViewRebuildRange）：更早的事件可能已被清理。重算與彙總 job、
-// 清理以 advisory lock 互斥，所以不會在重建途中被插入或刪除。還沒處理的事件不在其中（它們也還沒進彙總，之後處理時才累加）。
 func (s *Service) Rebuild(ctx context.Context, from, to time.Time) error {
 	from, to, err := model.ViewRebuildRange(s.d.Now(), from, to)
 	if err != nil {
@@ -114,8 +103,6 @@ func (s *Service) Rebuild(ctx context.Context, from, to time.Time) error {
 	})
 }
 
-// Purge 刪除發生時間早於 now − 7 天、已處理的事件，分批到取不滿為止，回傳刪除的事件數。還沒處理的事件不刪（不論多舊）。
-// 每批一個 transaction，取獨占鎖與重算互斥。
 func (s *Service) Purge(ctx context.Context) (int, error) {
 	total := 0
 	for {

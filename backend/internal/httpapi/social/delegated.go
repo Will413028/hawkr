@@ -25,8 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
-// DelegatedDeclaration 是 SocialDelegatedService 每個方法的代行宣告（API 設計規範（Connect）§二的 Delegated）：需要的代行能力，以及稽核列的動作與資源種類
-// （讀取被拒絕時寫 POST_READ）。key 是生成的 procedure 常數；interceptor（httpapi/delegation）啟動時檢查它與 service 的方法一一對應。
 var DelegatedDeclaration = httpdelegation.Declaration{
 	Service: pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialDelegatedService"),
 	Methods: map[string]moddelegation.DelegatedMethod{
@@ -61,13 +59,11 @@ func postMethod(c moddelegation.Capability, a moddelegation.AuditAction) moddele
 
 type DelegationRunner = httpdelegation.Runner
 
-// DelegatedPosts 是代行讀寫貼文的來源（*social.Module）：與店主同一組方法（店家由 delegation 以 session 的目標店家讀出後交給模組），加上重送時讀回排程時間。
 type DelegatedPosts interface {
 	Owner
 	PendingSchedule(ctx context.Context, storeID int64, postID uuid.UUID) (social.Schedule, error)
 }
 
-// Delegated 實作 SocialDelegatedService：只做傳輸（解析請求、組回應）；授權、稽核、冪等與失敗紀錄在 delegation 的 DelegatedRead／DelegatedWrite，貼文的寫入在 social 模組。
 type Delegated struct {
 	*presenter
 	runner DelegationRunner
@@ -76,7 +72,6 @@ type Delegated struct {
 
 var _ socialv1alpha1connect.SocialDelegatedServiceHandler = (*Delegated)(nil)
 
-// NewDelegated 建立 handler；webOrigin 與 App 共用，組回應裡貼文的單篇網址，不可是零值。
 func NewDelegated(runner DelegationRunner, posts DelegatedPosts, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*Delegated, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
@@ -134,7 +129,6 @@ func (h *Delegated) delegatedWrite(ctx context.Context, w moddelegation.Delegate
 	return post, res.Store, res.AuditLogID.String(), publishAt, nil
 }
 
-// GetStoreSocialSummary 與店主的同名方法用同一個查詢（Owner.StoreSocialSummary），店家是 session 綁定的那一家。
 func (h *Delegated) GetStoreSocialSummary(ctx context.Context, _ *connect.Request[pb.SocialDelegatedServiceGetStoreSocialSummaryRequest]) (*connect.Response[pb.SocialDelegatedServiceGetStoreSocialSummaryResponse], error) {
 	c, err := httpdelegation.CallerFrom(ctx)
 	if err != nil {

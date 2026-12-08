@@ -7,11 +7,6 @@ import {
 } from "./helpers/mock-gateway";
 import { installStripeStub } from "./helpers/mock-stripe";
 
-/**
- * 付款步驟（`/orders/{orderNo}`）：Payment Element 由替身 Stripe.js 承載（`helpers/mock-stripe.ts`），
- * 結果只由 GetPayment 的回應決定。回應是 PaymentAppService 的 protobuf JSON 線上形狀（enum 是名稱字串、int64 是字串）。
- */
-
 const ORDER_NO = "O-PAY-STEP-1";
 
 const awaitingPayment = {

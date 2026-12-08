@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 封鎖與解除是冪等的，回「有沒有改變」；店家不存在回 NotFound，不留列。
 func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -48,7 +47,6 @@ func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 	}
 }
 
-// 封鎖是單向且依 (店, 買家) 配對：店 A 封鎖買家 B，不代表店 B 封鎖買家 A，也不影響別家店。批次只回封鎖了該買家的店。
 func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -99,7 +97,6 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	}
 }
 
-// 批次：只含被該店封鎖的買家，不含別家店封鎖的、不存在的；空輸入、超過上限、非正數的店。
 func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -131,7 +128,6 @@ func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
 	}
 }
 
-// 名單新的在前，keyset 分頁跨頁不重不漏；同時間的列以買家 ID 決定順序；只列該店的。
 func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -183,7 +179,6 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	}
 }
 
-// 買家刪帳時各店對他的封鎖由 ClearBlocksAgainstBuyer 刪掉；別的買家的封鎖不受影響。
 func TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

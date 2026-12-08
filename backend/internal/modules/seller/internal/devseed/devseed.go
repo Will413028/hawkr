@@ -1,9 +1,3 @@
-// Package devseed 寫入本機開發的種子店家：固定的 store_id 與 store_code、已核准的 KYC、logo，以及
-// 開店時一併建立的公告列（version 0；由 ReannounceExposures 全量公告）。只給本機開發（cmd/hawkr 的 dev-seed）使用：它直接寫列，
-// 繞過開店、送出與審核的狀態轉移（不寫那些轉移的事件；審核紀錄只寫送出那一筆，入駐同意要綁定它）；還原 profile 時發 StoreProfileChanged（與模組自己寫 profile 同一個事件），
-// 刪掉的 KYC 證件的 media 資產在同一個 transaction 內 MarkDeleted，治理佐證的資產從不 MarkDeleted。
-//
-// 明文的 fixture 是來源：KYC 的欄位經 kyc.Service.SeedApproved（SaveDraft 同一支驗證與統編 hash）、以執行中的金鑰寫入，種子檔不含 hash。
 package devseed
 
 import (
@@ -26,8 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-// Store 是一家種子店家（明文）。StoreID 與 StoreCode 固定（Java 資料庫的 psql 種子寫死 store_id，MerID 是 HAWK 加 StoreCode）；
-// KYC 是核准的申請內容。
 type Store struct {
 	StoreID, StoreCode, AccountID                            int64
 	Name, Description, ContactPhone, TownCode, AddressDetail string
@@ -37,7 +29,6 @@ type Store struct {
 	KYC                                                      model.KYCDraftInput
 }
 
-// Deps 外部依賴。
 type Deps struct {
 	DB     *db.DB
 	KYC    *kyc.Service
@@ -47,10 +38,8 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 寫入種子店家。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service {
 	if d.DB == nil || d.KYC == nil || d.Events == nil || d.Jobs == nil || d.Media == nil || d.Now == nil {
 		panic("seller/devseed: missing dependency")
@@ -212,9 +201,6 @@ SELECT t.order_id::text,
 FROM touching t
 ORDER BY 1`
 
-// Check 在不寫任何資料的前提下確認種子可以安全執行：種子帳號不擁有種子以外的未關閉店家，沒有種子以外的店家佔用種子的
-// store_code，而且種子店家沒有還在進行的生命週期狀態（停權措施、關閉、等待刪除）。不成立時回錯誤（列出店家與處理方式），不自動刪店、不還原狀態。
-// （種子帳號的刪帳申請由 accountdeletion 擁有，呼叫方在 cmd 另外檢查。）
 func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []int64) error {
 	return check(ctx, s.d.DB.Conn(ctx), stores, seedAccountIDs, s.d.Now().UTC())
 }
@@ -323,8 +309,6 @@ func lines(ctx context.Context, conn db.DBTX, query string, line func(scanner) (
 	return out, rows.Err()
 }
 
-// Seed 在一個 transaction 內把種子店家還原成 fixture（upsert，見檔頭的說明）；先鎖店家列再做 Check，前提不成立時不寫任何資料。
-// 必須在 transaction 外呼叫。
 func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int64) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errors.New("seller：種子必須在 transaction 外開始")

@@ -17,14 +17,6 @@ import ProductFormSections, {
 import ProductLoadFailure from "./components/ProductLoadFailure";
 import { useProductForm } from "./hooks/useProductForm";
 
-/**
- * Click handler for the list rows / edit affordances: opens the quick-edit
- * drawer on a plain left-click, while letting ⌘/Ctrl/middle/modified clicks
- * fall through to the deep-link edit page (e.g. open in a new tab).
- *
- * On a handled (plain) click it also stops propagation, so an inner link that
- * opens the drawer doesn't additionally bubble to a clickable row.
- */
 export function openDrawerOnPlainClick(
 	e: React.MouseEvent,
 	open: () => void,
@@ -37,27 +29,15 @@ export function openDrawerOnPlainClick(
 }
 
 interface Props {
-	/** Product to edit; `null` keeps the drawer closed. */
 	productId: string | null;
-	/** Narrow quick-edit (false) vs wide full-edit (true). */
+
 	expanded: boolean;
 	onClose: () => void;
 	onToggleExpanded: () => void;
-	/** 任一成功 mutation（儲存 / 上架 / 下架）後即時通知父頁重新同步清單 + 統計卡。 */
+
 	onMutated?: () => void;
 }
 
-/**
- * Right-side quick-edit drawer for a seller product — same {@link Drawer}
- * primitive as the order / customer drawers. Two widths off one form state:
- *
- *   - Quick (narrow)  — per-SKU 售價 / 庫存 + 上架/下架 toggle, the everyday tweak.
- *   - Expanded (wide) — the full {@link ProductFormSections} (基本/圖片/規格/認證).
- *
- * 上架中商品內容不可改的後端規則，改以「進來就看得到、但鎖住」呈現：頂部一律可點
- * 上下架切換，未下架時下方欄位以毛玻璃遮罩鎖住並提示先下架（沿用進階設定的遮罩樣
- * 式）。下架後就地重抓即可編輯，不離開抽屜。整頁 `/products/[id]/edit` 仍是深連結。
- */
 export default function ProductEditDrawer({
 	productId,
 	expanded,
@@ -296,10 +276,6 @@ function QuickSkuFields({ form }: { form: ReturnType<typeof useProductForm> }) {
 	);
 }
 
-/**
- * Wraps the editable area; when `locked` (商品上架中) the content is blurred and
- * non-interactive behind {@link LockedOverlay}'s「先下架」reminder.
- */
 function LockableContent({
 	locked,
 	children,

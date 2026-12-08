@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-// ValidateAddress validates that the address contains a known Taiwan city+district
-// and returns the corresponding postal code. Returns an error if validation fails.
 func ValidateAddress(address string) (string, error) {
 	addr := strings.TrimSpace(address)
 	if addr == "" {
@@ -25,9 +23,6 @@ func ValidateAddress(address string) (string, error) {
 	return "", errors.New("無法辨識地址的縣市，請以縣市名稱開頭，例如：台北市、桃園市")
 }
 
-// LookupPostalCode derives the 3-digit postal code from a Taiwanese address.
-// Returns the postal code if the address matches a known city+district pattern,
-// or "100" (Taipei Zhongzheng) as fallback.
 func LookupPostalCode(address string) string {
 	addr := strings.TrimSpace(address)
 	if addr == "" {
@@ -46,9 +41,6 @@ func LookupPostalCode(address string) string {
 	return "100"
 }
 
-// LookupPostalCodeByCityDistrict derives the 3-digit postal code from city and district.
-// This is more reliable than parsing from full address.
-// Returns the postal code if found, or "100" (Taipei Zhongzheng) as fallback.
 func LookupPostalCodeByCityDistrict(city, district string) string {
 	c := strings.TrimSpace(city)
 	d := strings.TrimSpace(district)

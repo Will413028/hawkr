@@ -6,16 +6,6 @@ import CardDetails from "@/features/content/shared/CardDetails";
 
 type Gsap = typeof import("gsap")["gsap"];
 
-/**
- * A flippable description card, shared by the FAQ and the seller guide.
- *
- * The body is always in the DOM (so search engines and screen readers see it
- * once expanded) but starts collapsed: the outer wrapper has height 0 and the
- * inner page is folded up on its top hinge (rotateX). On open, GSAP grows the
- * wrapper to auto while the inner page swings down like a turning book page.
- * Reduced-motion users get a quick height fade with no 3D flip. If GSAP hasn't
- * loaded yet (or JS is slow), a plain style fallback still opens the card.
- */
 export default function ExpandableCard({
 	id,
 	title,
@@ -33,13 +23,13 @@ export default function ExpandableCard({
 	id: string;
 	title: string;
 	body: string;
-	/** Small label above the title — the guide uses it for the section number. */
+
 	eyebrow?: string;
 	note?: string;
 	notes?: string[];
 	steps?: string[];
 	stepsLabel?: string;
-	/** Optional deep link to the page this card describes. */
+
 	href?: string;
 	hrefLabel?: string;
 	gsapRef: MutableRefObject<Gsap | null>;

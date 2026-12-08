@@ -220,7 +220,6 @@ func classOf(err error) errClass {
 
 func (c errClass) String() string { return [...]string{"unknown", "permanent", "retryable"}[c] }
 
-// 錯誤三分（D10）：樣本回應與合成的狀態碼，四種搬錢呼叫都要得到同一個分類。
 func TestStripeMoneyErrorsAreClassifiedIntoThreeWays(t *testing.T) {
 	cases := []struct {
 		name string
@@ -270,7 +269,6 @@ func TestStripeMoneyErrorsAreClassifiedIntoThreeWays(t *testing.T) {
 	}
 }
 
-// 沒有 HTTP 回應的失敗（連線中斷、逾時）是不明，不得被歸成拒絕。
 func TestStripeTransportFailuresAreUnknown(t *testing.T) {
 	for call := range stripeCalls(nil) {
 		t.Run("connection reset/"+call, func(t *testing.T) {
@@ -309,7 +307,6 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// 2xx 但讀不懂（沒有 id）是不明：provider 可能已執行，不能當成功也不能當拒絕。
 func TestStripeAnUnreadableSuccessIsUnknown(t *testing.T) {
 	for call := range stripeCalls(nil) {
 		t.Run(call, func(t *testing.T) {
@@ -322,7 +319,6 @@ func TestStripeAnUnreadableSuccessIsUnknown(t *testing.T) {
 	}
 }
 
-// 每個出站呼叫都帶 deadline，即使呼叫方傳進沒有 deadline 的 ctx（port 的每個方法）。
 func TestStripeEveryOutboundCallCarriesADeadline(t *testing.T) {
 	pi := loadFixture(t, "payment_intent_confirmed_expanded")
 	re := loadFixture(t, "refund_after_transfer")
@@ -566,7 +562,6 @@ func TestStripeRefundStatusMapping(t *testing.T) {
 	}
 }
 
-// 讀取：不存在是永久失敗，限流與 5xx 不是。
 func TestStripeReadErrors(t *testing.T) {
 	missing := fixture{Status: 404, Body: json.RawMessage(`{"error":{"code":"resource_missing","type":"invalid_request_error","message":"No such payment_intent"}}`)}
 	rig := newStripeRig(t, fixed(missing))
@@ -638,7 +633,6 @@ func TestStripeCancelPayment(t *testing.T) {
 	})
 }
 
-// 查回：transfer_group 篩選、只比對 attempt_id；沒有該筆是 found=false 且沒有錯誤。
 func TestStripeFindTransferFiltersByTransferGroupAndMatchesTheAttempt(t *testing.T) {
 	tr := loadFixture(t, "transfer_source_transaction").object(t)
 	inGroup := withMeta(withID(tr, "tr_in_group"), stripeTestAttemptID)
@@ -697,7 +691,6 @@ func TestStripeFindRefundAndReversalListTheirParent(t *testing.T) {
 	}
 }
 
-// FindPayment 沒有 metadata 可篩選：在 created 下限之後的範圍內跨頁比對，一直翻到列表結束；沒看完不能回「找不到」。
 func TestStripeFindPaymentPagesAndNeverClaimsAbsenceWhenItCannotFinish(t *testing.T) {
 	base := loadFixture(t, "payment_intent_confirmed_expanded").object(t)
 	t.Run("finds the attempt on a later page", func(t *testing.T) {
@@ -760,8 +753,6 @@ func TestStripeFindPaymentPagesAndNeverClaimsAbsenceWhenItCannotFinish(t *testin
 	})
 }
 
-// 查回一律帶 created 下限（created[gte]，Unix 秒）：PaymentIntent、退款、轉帳三種列表都帶；沒有下限回錯誤，不發請求（沒有下限的列表是整個平台的歷史）。
-// mutation：createdFilter 不帶下限（platform/stripe）→ 這個測試失敗。
 func TestStripeFindsListOnlyObjectsCreatedAfterTheLowerBoundAndRefuseWithoutOne(t *testing.T) {
 	base := loadFixture(t, "payment_intent_confirmed_expanded").object(t)
 	rig := newStripeRig(t, func(w http.ResponseWriter, _ recordedRequest) {
@@ -812,8 +803,6 @@ func TestStripeFindsListOnlyObjectsCreatedAfterTheLowerBoundAndRefuseWithoutOne(
 	}
 }
 
-// 401／403 仍是「不明」（同鍵重送），但帶上 AuthRejectedError 讓呼叫方告警（D-F）。
-// mutation：classifyMoney 拿掉 401／403 的分支 → 這個測試失敗。
 func TestStripeAuthFailuresStayUnknownButCarryTheAuthRejectedError(t *testing.T) {
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
 		err := classifyMoney(&stripe.APIError{Status: status, Code: "invalid_api_key", Message: "x"})

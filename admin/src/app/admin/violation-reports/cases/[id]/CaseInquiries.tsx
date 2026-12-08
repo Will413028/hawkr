@@ -23,21 +23,17 @@ import {
 import { actorTimeText, timeText } from "../../report-view";
 import type { CaseInquiriesRead } from "../../use-case-inquiries";
 
-/** I2：區塊頂端的固定說明（3cd D′7 的句子照 rb R4）。 */
 export const INQUIRY_SECTION_NOTE =
 	"詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。";
 
-/** 詢問的卡片標頭：「{種類}・{狀態}」（I5）。 */
 export function inquiryHeadingText(inquiry: CaseInquiry): string {
 	return `${inquiryKindText(inquiry.kind)}・${inquiryStateText(inquiry.state)}`;
 }
 
-/** 回覆的帳號（賣家在賣家中心回覆）：「帳號 {account ID}」；管理員記下的回覆沒有。 */
 export function inquiryReplierText(reply: CaseInquiryReply): string {
 	return `帳號 ${reply.repliedByAccountId}`;
 }
 
-/** 撤回的一句（I12）：「已於 {時間} 撤回（{原因}）」。 */
 export function inquiryWithdrawnText(inquiry: CaseInquiry): string {
 	return `已於 ${timeText(inquiry.withdrawTime)} 撤回（${inquiryWithdrawCauseText(inquiry.withdrawCause)}）`;
 }
@@ -160,10 +156,6 @@ function InquiryCard({
 	);
 }
 
-/**
- * 案件詳情的「詢問賣家」區塊（I1–I16）：舊到新，每筆一張卡。按鈕只看伺服器的 can_*；讀取失敗只影響這個區塊。
- * 附件是機敏檔，連結在新分頁開啟（每次讀取伺服器都記錄）。
- */
 export function CaseInquiriesSection({
 	read,
 	onReply,

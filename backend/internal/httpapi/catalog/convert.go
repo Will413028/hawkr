@@ -15,14 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Presenter 把 catalog 的商品組成對外的訊息：圖片網址、店家卡片（含評分）與可購買性。公開 service 與 buyer 的「追蹤中」動態共用。
 type Presenter struct {
 	stores StoreSource
 	stats  *httpseller.StatsSource
 	images rpc.Images
 }
 
-// NewPresenter 建立 Presenter；stats 是店家卡片評分的組裝（httpseller.NewStatsSource，必填）。
 func NewPresenter(stores StoreSource, stats *httpseller.StatsSource, images rpc.Images) (*Presenter, error) {
 	switch {
 	case stores == nil:
@@ -66,7 +64,6 @@ func distinctStores[T any](items []T, storeOf func(T) int64) []int64 {
 	return out
 }
 
-// Summaries 是公開列表的商品卡片，順序同 items。
 func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummary) ([]*pb.ProductSummary, error) {
 	cards, err := p.storeCards(ctx, distinctStores(items, func(s catalog.ProductSummary) int64 { return s.StoreID }))
 	if err != nil {
@@ -89,7 +86,6 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 	return out, nil
 }
 
-// Product 是公開商品頁：ARCHIVED 的商品照樣回傳，availability 是不可購買。
 func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Product, error) {
 	cards, err := p.storeCards(ctx, []int64{pr.StoreID})
 	if err != nil {

@@ -21,8 +21,6 @@ func queryText(t *testing.T, path, name string) string {
 	return regexp.MustCompile(`\n-- name: $`).ReplaceAllString(m, "")
 }
 
-// TestGuardQueriesClassifyAsOwnerRowLocks 守住 buyer 與 seller 的守門查詢是列鎖：lockorder 檢查器靠分類才看得到它們。
-// 有人把它改成 advisory lock、或拿掉 FOR KEY SHARE，檢查器就不再看見守門在順序裡的位置。
 func TestGuardQueriesClassifyAsOwnerRowLocks(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

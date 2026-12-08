@@ -1,5 +1,3 @@
-// Package candidate 決定哪些店可以成為候選（A9-D19 S9）：候選只收 OPEN 的店，也就是 seller 判定此刻可以公開曝光的店。
-// 候選不存店名快照；沒公開過或已暫停的店名不能被讀出，所以名稱只在讀取時由 StoreCard 組裝。
 package candidate
 
 import (
@@ -8,53 +6,40 @@ import (
 	"uuid"
 )
 
-// OpenStores 回傳 storeIDs 之中此刻是 OPEN 的店（不存在、暫停、關閉的略過）；讀取失敗回錯誤（fail-closed）。
-// 由根套件以 seller.ExposableStores 實作並依 seller 的批次上限分批。
 type OpenStores interface {
 	OpenStoreIDs(ctx context.Context, storeIDs []int64) (map[int64]struct{}, error)
 }
 
-// 候選搜尋的上限（A9-D29(6)，推論值）：最多留 MaxStores 家店，最多翻 MaxPages 頁。
 const (
 	MaxStores = 20
 	MaxPages  = 5
 )
 
-// Query 是搜尋的輸入：分類 ID 與關鍵字二擇一；CategoryID 是 uuid.Nil() 表示用關鍵字。
 type Query struct {
 	CategoryID uuid.UUID
 	Keyword    string
 }
 
-// Hit 是搜尋命中的一件上架商品：SourceID 是商品 ID。
 type Hit struct {
 	ProductID uuid.UUID
 	StoreID   int64
 }
 
-// Cursor 是搜尋翻頁的不透明游標，由 Searcher 編碼與解讀；空字串是第一頁（請求）或沒有下一頁（回應）。
 type Cursor string
 
-// Page 是搜尋的一頁命中（依搜尋的順序）；Next 是下一頁的游標，空字串表示後面沒有更多頁。
 type Page struct {
 	Hits []Hit
 	Next Cursor
 }
 
-// Searcher 依序取商品搜尋的一頁（keyset 翻頁，翻頁不重不漏）：after 是上一頁的 Next，第一頁給空字串；任一頁失敗回錯誤。
-// 由根套件以 catalog 的公開商品列表實作。
 type Searcher interface {
 	Page(ctx context.Context, q Query, after Cursor) (Page, error)
 }
 
-// BlockedStores 回傳 storeIDs 之中封鎖了這位買家的店；讀取失敗回錯誤（fail-closed）。
-// 由根套件以 seller.StoresBlockingBuyer 實作並依 seller 的批次上限分批。
 type BlockedStores interface {
 	StoreIDsBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]struct{}, error)
 }
 
-// Search 翻頁收集候選店：每頁先留第一次出現的店（一店一筆，留第一件商品），再經 KeepOpen 與封鎖過濾，
-// 累計滿 MaxStores 家、最後一頁或翻滿 MaxPages 頁就停；順序就是排名。任一頁或任一過濾失敗，整次搜尋失敗。
 func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStores, buyerID int64, q Query) ([]Hit, error) {
 	seen := make(map[int64]struct{})
 	var out []Hit
@@ -112,8 +97,6 @@ func dropBlocking(ctx context.Context, blocks BlockedStores, buyerID int64, hits
 	return out, nil
 }
 
-// KeepOpen 只留下 OPEN 的店，維持輸入順序；店不在 OPEN 的就不會成為候選。
-// 同一家店重複出現只留第一筆（candidates 的 (candidate_set_id, store_id) 唯一）。
 func KeepOpen(ctx context.Context, open OpenStores, found []Hit) ([]Hit, error) {
 	if len(found) == 0 {
 		return nil, nil

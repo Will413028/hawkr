@@ -29,9 +29,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// adminauth 宣告為 audited 的每一支 bizcalendar 後台 RPC，經真的 Connect handler 與真的資料庫呼叫一次，都恰好寫一筆後台紀錄
-// （動作是 procedure 名稱、管理員是呼叫者、對象是年份）；匯入之後涵蓋查詢讀得到。
-// mutation：Import 不寫後台紀錄 → 該 procedure 的紀錄是 0 筆，失敗；宣告表新增一支 audited 的 bizcalendar RPC 而沒有補情境 → 「沒有情境」失敗。
 func TestEveryAuditedBizcalendarProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(

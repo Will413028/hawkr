@@ -16,7 +16,6 @@ func render(t *testing.T, cond BoolExpression, from ReadableTable) (string, []an
 	return q, args
 }
 
-// 固定代碼是 SQL 常數：以 `$1` 傳 'PUBLISHED' 時 generic plan 證明不了 partial index 的述詞（量測 59 ms 對 0.7 ms）。
 func TestPostPublishedUsesInlineConstants(t *testing.T) {
 	src := ReadablePosts("p", at, Anonymous)
 	q, args := render(t, src.Where(), src.T)
@@ -52,7 +51,6 @@ func TestOwnerPostsOnlyRequireOwnershipAndNotDeleted(t *testing.T) {
 	}
 }
 
-// 計入只看儲存的旗標：不重新推導隱藏、刪除或作者狀態（那些由 reevaluate_* 維護旗標，讀取與重算直接用旗標）；觀看者不影響，封鎖不併進 Counted。
 func TestCountedIsTheStoredFlagAndNothingElse(t *testing.T) {
 	for name, c := range map[string]Comments{"匿名": CommentsOf("c", Anonymous), "有觀看者": CommentsOf("c", Viewer{BuyerID: 42})} {
 		q, _ := render(t, c.Counted(), c.T)
@@ -72,7 +70,6 @@ func TestCountedIsTheStoredFlagAndNothingElse(t *testing.T) {
 	}
 }
 
-// 匿名讀取的語句文字不含任何封鎖子句（不用 `$v IS NULL OR …` 的開關）；有觀看者的語句才多出封鎖。
 func TestAnonymousReadsCarryNoBlockClause(t *testing.T) {
 	p, c, e := ReadablePosts("p", at, Anonymous), CommentsOf("c", Anonymous), ForumEntriesOf("e", Anonymous)
 	for name, q := range map[string]string{
@@ -88,7 +85,6 @@ func TestAnonymousReadsCarryNoBlockClause(t *testing.T) {
 	}
 }
 
-// 觀看者封鎖的店：貼文與討論區查 pub_blocked_stores()；留言作者是買家時雙向查 pub_blocked_buyers()。兩種對象是兩個函式，不靠 kind 欄位區分。
 func TestViewerReadsCarryTheBlockPredicates(t *testing.T) {
 	v := Viewer{BuyerID: 42}
 	p, c := ReadablePosts("p", at, v), CommentsOf("c", v)
@@ -127,7 +123,6 @@ func rendered(t *testing.T, cond BoolExpression, from ReadableTable) string {
 	return q
 }
 
-// 佔位項目的 state 才讀 inactive_authors（只對輸出的頁內的列求值），作者種類的條件在子查詢裡。
 func TestGoneReadsTheLocalCopyOfTheBuyerFact(t *testing.T) {
 	c := CommentsOf("c", Anonymous)
 	q, _ := render(t, c.Gone(), c.T)

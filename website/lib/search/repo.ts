@@ -1,26 +1,8 @@
-/**
- * Search — `/public/search/*`.
- *
- * 2026-08-05 逐一實打 dev 對過一次，因為這段原本列的 7 個端點裡有 4 個根本不存在
- * （後端從未註冊，而 `publicGet` 對 404 回 undefined 不 throw，所以沒有任何跡象）。
- *
- * **實際存在**：
- *   GET  /public/search/products?q=&page=&size=
- *   GET  /public/search/suggest?q=
- *
- * **不存在（404）**：
- *   GET  /public/search/hot                ← 對應的 fetchHotKeywords() 已於本次移除（零呼叫端）
- *   POST /public/search/products/filter
- *
- * 後端 `gateway/internal/router/constants.go:267-269` 只註冊了
- * `/products`、`/suggest` 兩支。
- */
-
 import { apiClient } from "../api/client";
 
 export interface SearchSellerInfo {
 	name?: string;
-	/** B-238 canonical seller-logo display URL. */
+
 	logoUrl?: string;
 	address?: string;
 	city?: string;
@@ -31,17 +13,12 @@ export interface SearchSellerInfo {
 export interface SearchProductHit {
 	id: number | string;
 	name: string;
-	/** §231 flat-pair: `imageKey`/`imageKeys` (bare objectKeys) are the SSOT.
-	 *  The `imageUrl`/`imageUrls` twins are `mediaurl.BuildURL(base, imageKey…)`
-	 *  (gateway search.go:226-229) — derived from these keys, so they can never
-	 *  supply an image the keys lack. Not declared, so they cannot come back as
-	 *  a fallback. */
+
 	imageKey?: string;
 	imageKeys?: string[];
 	price?: string;
 	original_price?: string;
-	/** Gateway `/public/search/products` emits camelCase JSON body keys, same as
-	 *  `/public/products` (§2: query strings are snake_case, bodies are not). */
+
 	priceMin?: string;
 	priceMax?: string;
 	rating?: number;
@@ -67,8 +44,7 @@ async function publicGet<T>(
 		next?: { revalidate?: number };
 		signal?: AbortSignal;
 		strict?: boolean;
-		/** See `RequestOptions.visitorIp` — set only by route handlers, which are
-		 *  the one server context here that can see the visitor (backend#2264). */
+
 		visitorIp?: string | null;
 	},
 ): Promise<T | null> {
@@ -110,9 +86,9 @@ export async function searchProducts({
 	sortOrder?: "asc" | "desc" | string;
 	page?: number;
 	pageSize?: number;
-	/** Set by the `/api/public/search/products` route handler (backend#2264). */
+
 	visitorIp?: string | null;
-	/** Client queries consume cancellation; server callers retain their fallback. */
+
 	signal?: AbortSignal;
 	strict?: boolean;
 }): Promise<{ records: SearchProductHit[]; total: number }> {
@@ -139,9 +115,9 @@ export async function searchProducts({
 
 export async function fetchSuggestions(
 	q: string,
-	/** Set by the `/api/public/search/suggest` route handler (backend#2264). */
+
 	visitorIp?: string | null,
-	/** The popover BFF must distinguish an outage from a successful empty list. */
+
 	options?: { strict?: boolean; signal?: AbortSignal },
 ): Promise<SearchSuggestion[]> {
 	if (!q.trim()) return [];
@@ -195,9 +171,7 @@ export async function fetchPopularHashtags(options?: {
 	startFrom?: string;
 	endTo?: string;
 	limit?: number;
-	/** Cache callers (getCachedPopularHashtags) pass strict so a transport failure
-	 *  throws instead of caching an empty tag list as fresh; the client search
-	 *  header (searchHashtags) stays soft (empty list on failure). */
+
 	strict?: boolean;
 }): Promise<PopularHashtagHit[]> {
 	const qs = new URLSearchParams();
@@ -221,19 +195,6 @@ export async function fetchPopularHashtags(options?: {
 	});
 }
 
-/**
- * Hashtag chips shown above the search results — these are **product**
- * hashtags (`/public/hashtags/popular`, ranked by distinct listed-product
- * count), not post hashtags. The search surface filters products, so the
- * chips that bias the user's next query must come from the same source as
- * the product grid below. The older post-side `/public/tags/trending`
- * + `/public/tags/suggest` flow was misleading because it surfaced tags
- * that no live product carried (e.g. `#好吃包` with zero matches).
- *
- * Backend has no `q=` filter on `/public/hashtags/popular` today, so for
- * a search-with-keyword we pull a wider list (limit 40) and substring-
- * match on the client. Empty-state just returns the top popular.
- */
 export async function searchHashtags(q: string): Promise<SearchHashtagHit[]> {
 	const keyword = q.trim().replace(/^#+/, "").toLowerCase();
 	const popular = await fetchPopularHashtags({

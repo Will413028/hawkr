@@ -16,8 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// SubmitInput 是 SubmitSellerResponse 的輸入：ExpectedPublicationVersion 與 ExpectedSellerFacingHash 把報價綁在賣家看到的那一版詢價內容（都必填），
-// ExpectedResponseVersion 是賣家讀到的正式回價版本（空字串表示尚無正式回價）。
 type SubmitInput struct {
 	StoreID                    int64
 	PublicationID              uuid.UUID
@@ -28,10 +26,6 @@ type SubmitInput struct {
 	Quote                      model.QuoteInput
 }
 
-// Submit 送出正式回價，產生不可變的新版本，hash 用 rfqhash.SellerResponse（quote.PayloadHash），與買家端列出的 payload_hash 同一個值。
-// 順序：欄位與報價內容驗證（回 INVALID_ARGUMENT，指向欄位）→ 詢價是否發給這家店（NOT_FOUND）→ 冪等重送 → 詢價內容的版本與 hash（ABORTED／VERSION_CONFLICT，publication）→
-// 停止寫入（FAILED_PRECONDITION／RFQ_RECIPIENT_CLOSED）→ 回價版本（ABORTED／VERSION_CONFLICT，seller_response：expected 不是目前的版本，或空字串卻已有正式回價）→ 有效期限要在未來。
-// 重送同一個 ClientRequestID：報價內容與三個 expected 欄位都相同回第一次的版本（Replayed，不建新版本，先於所有版本與停止寫入的檢查，所以重送不會被判成已提交），任一不同回 INVALID_ARGUMENT（client_request_id）。
 func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerResponseVersion, error) {
 	if err := s.check(); err != nil {
 		return model.SellerResponseVersion{}, err
@@ -138,5 +132,4 @@ func replay(first store.ProcurementSellerResponseVersion, resp store.Procurement
 	return out, err
 }
 
-// FormatVersion 是版本號對外的字串（不透明的十進位字串）。
 func FormatVersion(v int32) string { return strconv.FormatInt(int64(v), 10) }
