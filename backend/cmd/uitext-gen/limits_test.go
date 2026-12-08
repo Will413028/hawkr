@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -117,8 +118,8 @@ func TestLimitFieldsReadsTheFieldOption(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(goOut["backend/internal/modules/catalog/internal/model/limits_gen.go"])
-	for _, w := range []string{"package model", "MaxProductInputTitleRunes = 100", "MaxProductInputValuesRunes = 40", "MaxProductInputDescriptionTotalRunes = 3000"} {
-		if !strings.Contains(src, w) {
+	for _, w := range []string{`package model`, `MaxProductInputTitleRunes\s+= 100\n`, `MaxProductInputValuesRunes\s+= 40\n`, `MaxProductInputDescriptionTotalRunes\s+= 3000\n`} {
+		if !regexp.MustCompile(w).MatchString(src) {
 			t.Errorf("Go 輸出缺 %q\n%s", w, src)
 		}
 	}

@@ -140,7 +140,6 @@ func acceptedNames(a *AcceptedField) []string {
 	return out
 }
 
-// 欄位層級的 custom option 在 image 裡是 unknown fields，生成器要讀得到值與順序（packed 與逐個編碼都要）。
 func TestAcceptedFieldsReadsTheFieldOption(t *testing.T) {
 	want := []string{"POLICY_CATEGORY_OTHER", "POLICY_CATEGORY_FOOD_SAFETY"}
 	for _, packed := range []bool{true, false} {

@@ -9,122 +9,98 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// CaseClosed 是後台員工受眾的模組句子 case.closed（只有 zh-TW）。
 func CaseClosed() uitext.Message {
 	return uitext.Message{Text: "案件已結案", Locale: uitext.ZhTW}
 }
 
-// CaseListKindInvalid 是後台員工受眾的模組句子 case.list_kind_invalid（只有 zh-TW）。
 func CaseListKindInvalid() uitext.Message {
 	return uitext.Message{Text: "對象種類不合法", Locale: uitext.ZhTW}
 }
 
-// CaseListStateInvalid 是後台員工受眾的模組句子 case.list_state_invalid（只有 zh-TW）。
 func CaseListStateInvalid() uitext.Message {
 	return uitext.Message{Text: "案件狀態不合法", Locale: uitext.ZhTW}
 }
 
-// CaseNotFound 是後台員工受眾的模組句子 case.not_found（只有 zh-TW）。
 func CaseNotFound() uitext.Message {
 	return uitext.Message{Text: "案件不存在", Locale: uitext.ZhTW}
 }
 
-// CaseStale 是後台員工受眾的模組句子 case.stale（只有 zh-TW）。
 func CaseStale() uitext.Message {
 	return uitext.Message{Text: "案件已被結案或版本已過期，請重新讀取", Locale: uitext.ZhTW}
 }
 
-// DecideActionInvalid 是後台員工受眾的模組句子 decide.action_invalid（只有 zh-TW）。
 func DecideActionInvalid() uitext.Message {
 	return uitext.Message{Text: "處置種類不合法", Locale: uitext.ZhTW}
 }
 
-// DecideActionNotForTarget 是後台員工受眾的模組句子 decide.action_not_for_target（只有 zh-TW）。
 func DecideActionNotForTarget() uitext.Message {
 	return uitext.Message{Text: "這個處置不適用於這種對象", Locale: uitext.ZhTW}
 }
 
-// DecideBanNotBuyer 是後台員工受眾的模組句子 decide.ban_not_buyer（只有 zh-TW）。
 func DecideBanNotBuyer() uitext.Message {
 	return uitext.Message{Text: "作者不是買家，不能停權", Locale: uitext.ZhTW}
 }
 
-// DecideCaseRequired 是後台員工受眾的模組句子 decide.case_required（只有 zh-TW）。
 func DecideCaseRequired() uitext.Message {
 	return uitext.Message{Text: "案件必填", Locale: uitext.ZhTW}
 }
 
-// DecideCategoryNotForAction 是後台員工受眾的模組句子 decide.category_not_for_action（只有 zh-TW）。
 func DecideCategoryNotForAction() uitext.Message {
 	return uitext.Message{Text: "認定類別不適用這個處置", Locale: uitext.ZhTW}
 }
 
-// DecideDecisionInvalid 是後台員工受眾的模組句子 decide.decision_invalid（只有 zh-TW）。
 func DecideDecisionInvalid() uitext.Message {
 	return uitext.Message{Text: "決定不合法", Locale: uitext.ZhTW}
 }
 
-// DecideHideStoreContent 是後台員工受眾的模組句子 decide.hide_store_content（只有 zh-TW）。
 func DecideHideStoreContent() uitext.Message {
 	return uitext.Message{Text: "店家寫的內容不能隱藏，要用內容下架", Locale: uitext.ZhTW}
 }
 
-// DecideNoViolationShape 是後台員工受眾的模組句子 decide.no_violation_shape（只有 zh-TW）。
 func DecideNoViolationShape() uitext.Message {
 	return uitext.Message{Text: "不違規不帶類別、處置與理由", Locale: uitext.ZhTW}
 }
 
-// DecideReasonRequired 是後台員工受眾的模組句子 decide.reason_required（只有 zh-TW）。
 func DecideReasonRequired() uitext.Message {
 	return uitext.Message{Text: "給作者的理由必填", Locale: uitext.ZhTW}
 }
 
-// DecideReasonTooLongArgs 是 DecideReasonTooLong 的參數。
 type DecideReasonTooLongArgs struct {
 	Max int
 }
 
-// DecideReasonTooLong 是後台員工受眾的模組句子 decide.reason_too_long（只有 zh-TW）。
 func DecideReasonTooLong(a DecideReasonTooLongArgs) uitext.Message {
 	return uitext.Message{Text: "理由不能超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// DecideSeverityInvalid 是後台員工受眾的模組句子 decide.severity_invalid（只有 zh-TW）。
 func DecideSeverityInvalid() uitext.Message {
 	return uitext.Message{Text: "嚴重度不合法", Locale: uitext.ZhTW}
 }
 
-// DecideSnapshotMissing 是後台員工受眾的模組句子 decide.snapshot_missing（只有 zh-TW）。
 func DecideSnapshotMissing() uitext.Message {
 	return uitext.Message{Text: "內容已不存在而且沒有快照，無法確認作者", Locale: uitext.ZhTW}
 }
 
-// DecideStoreOnlyTakedown 是後台員工受眾的模組句子 decide.store_only_takedown（只有 zh-TW）。
 func DecideStoreOnlyTakedown() uitext.Message {
 	return uitext.Message{Text: "只有內容下架要填嚴重度", Locale: uitext.ZhTW}
 }
 
-// DecideTakedownSnapshotMissing 是後台員工受眾的模組句子 decide.takedown_snapshot_missing（只有 zh-TW）。
 func DecideTakedownSnapshotMissing() uitext.Message {
 	return uitext.Message{Text: "案件沒有內容快照，無法確認要下架的店家", Locale: uitext.ZhTW}
 }
 
-// DecideTakedownWrongStore 是後台員工受眾的模組句子 decide.takedown_wrong_store（只有 zh-TW）。
 func DecideTakedownWrongStore() uitext.Message {
 	return uitext.Message{Text: "內容不是這家店寫的，不能對它建立內容下架措施", Locale: uitext.ZhTW}
 }
 
-// DecideVersionRequired 是後台員工受眾的模組句子 decide.version_required（只有 zh-TW）。
 func DecideVersionRequired() uitext.Message {
 	return uitext.Message{Text: "案件版本必填", Locale: uitext.ZhTW}
 }
 
-// DecideWarnNotBuyer 是後台員工受眾的模組句子 decide.warn_not_buyer（只有 zh-TW）。
 func DecideWarnNotBuyer() uitext.Message {
 	return uitext.Message{Text: "作者不是買家，不能警告", Locale: uitext.ZhTW}
 }
 
-// ReportBuyerNotFound 是模組句子 report.buyer_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportBuyerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -133,7 +109,6 @@ func ReportBuyerNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到要檢舉的買家", Locale: uitext.ZhTW}
 }
 
-// ReportCategoryInvalid 是模組句子 report.category_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportCategoryInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -142,7 +117,6 @@ func ReportCategoryInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "檢舉原因不合法", Locale: uitext.ZhTW}
 }
 
-// ReportContentNotFound 是模組句子 report.content_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportContentNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -151,12 +125,10 @@ func ReportContentNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到要檢舉的內容", Locale: uitext.ZhTW}
 }
 
-// ReportDailyLimitArgs 是 ReportDailyLimit 的參數。
 type ReportDailyLimitArgs struct {
 	Max int
 }
 
-// ReportDailyLimit 是模組句子 report.daily_limit；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportDailyLimit(l uitext.Locale, a ReportDailyLimitArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -165,12 +137,10 @@ func ReportDailyLimit(l uitext.Locale, a ReportDailyLimitArgs) uitext.Message {
 	return uitext.Message{Text: "今天的檢舉次數已達 " + strconv.Itoa(a.Max) + " 次上限", Locale: uitext.ZhTW}
 }
 
-// ReportDescriptionTooLongArgs 是 ReportDescriptionTooLong 的參數。
 type ReportDescriptionTooLongArgs struct {
 	Max int
 }
 
-// ReportDescriptionTooLong 是模組句子 report.description_too_long；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportDescriptionTooLong(l uitext.Locale, a ReportDescriptionTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -179,7 +149,6 @@ func ReportDescriptionTooLong(l uitext.Locale, a ReportDescriptionTooLongArgs) u
 	return uitext.Message{Text: "檢舉說明不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// ReportReporterNotFound 是模組句子 report.reporter_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportReporterNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -188,7 +157,6 @@ func ReportReporterNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "檢舉人已停用，無法送出檢舉", Locale: uitext.ZhTW}
 }
 
-// ReportReporterRequired 是模組句子 report.reporter_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportReporterRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -197,7 +165,6 @@ func ReportReporterRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "需要買家身分", Locale: uitext.ZhTW}
 }
 
-// ReportRequestIdReused 是模組句子 report.request_id_reused；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportRequestIdReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -206,7 +173,6 @@ func ReportRequestIdReused(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。", Locale: uitext.ZhTW}
 }
 
-// ReportSelfBuyer 是模組句子 report.self_buyer；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportSelfBuyer(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -215,7 +181,6 @@ func ReportSelfBuyer(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "不能檢舉自己", Locale: uitext.ZhTW}
 }
 
-// ReportSelfContent 是模組句子 report.self_content；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportSelfContent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -224,7 +189,6 @@ func ReportSelfContent(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "不能檢舉自己的內容", Locale: uitext.ZhTW}
 }
 
-// ReportTargetInvalid 是模組句子 report.target_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportTargetInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -233,27 +197,22 @@ func ReportTargetInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "檢舉對象不合法", Locale: uitext.ZhTW}
 }
 
-// ReverseAlreadyReversed 是後台員工受眾的模組句子 reverse.already_reversed（只有 zh-TW）。
 func ReverseAlreadyReversed() uitext.Message {
 	return uitext.Message{Text: "這個案件的隱藏已經撤銷過", Locale: uitext.ZhTW}
 }
 
-// ReverseCaseRequired 是後台員工受眾的模組句子 reverse.case_required（只有 zh-TW）。
 func ReverseCaseRequired() uitext.Message {
 	return uitext.Message{Text: "案件必填", Locale: uitext.ZhTW}
 }
 
-// ReverseNotHide 是後台員工受眾的模組句子 reverse.not_hide（只有 zh-TW）。
 func ReverseNotHide() uitext.Message {
 	return uitext.Message{Text: "只有處置是隱藏的已結案案件能撤銷", Locale: uitext.ZhTW}
 }
 
-// ReverseReasonRequiredArgs 是 ReverseReasonRequired 的參數。
 type ReverseReasonRequiredArgs struct {
 	Max int
 }
 
-// ReverseReasonRequired 是後台員工受眾的模組句子 reverse.reason_required（只有 zh-TW）。
 func ReverseReasonRequired(a ReverseReasonRequiredArgs) uitext.Message {
 	return uitext.Message{Text: "撤銷原因必填，最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }

@@ -51,7 +51,7 @@ func TestOutputPaths(t *testing.T) {
 			t.Errorf("缺輸出 %s", p)
 		}
 	}
-	// 兩份 golden 完全相同。
+
 	g := string(out["backend/internal/platform/uitext/testdata/golden.gen.json"])
 	if g != string(out["packages/hawkr-ui-text-ts/tests/golden.gen.json"]) {
 		t.Error("兩份 golden 要逐位元組相同")
@@ -133,18 +133,18 @@ func TestMessagesAreMergedAndExcludeStaff(t *testing.T) {
 	if get(zh, "fx", "Color", "COLOR_RED") != "紅" || get(en, "fx", "Color", "COLOR_RED") != "Red" {
 		t.Error("RED：zh 紅、en Red")
 	}
-	// en 缺字填 zh-TW 的文字。
+
 	if get(en, "fx", "Color", "COLOR_BLUE") != "藍" {
 		t.Errorf("en 缺字要填 zh-TW：%v", get(en, "fx", "Color", "COLOR_BLUE"))
 	}
-	// staff 不在 messages；omit 的值不在 messages。
+
 	if get(zh, "fx", "Mode", "MODE_B") != "模式乙" {
 		t.Errorf("messages 是預設受眾：%v", get(zh, "fx", "Mode", "MODE_B"))
 	}
 	if get(zh, "fx", "Color", "label", "COLOR_GREEN") != nil {
 		t.Error("omit 的值不在 messages")
 	}
-	// 巢狀 enum。
+
 	if get(zh, "fx", "Box", "Size", "SIZE_SMALL") != "小" {
 		t.Error("巢狀 enum 的 key 要是巢狀物件")
 	}
@@ -234,37 +234,35 @@ func TestGolden(t *testing.T) {
 			t.Errorf("%s [%s %s] %v：got %v want %q", key, aud, loc, params, c.Want, text)
 		}
 	}
-	// 名詞、en 缺字、en 有翻譯。
+
 	want("fx.Color.COLOR_RED", "default", "zh-TW", nil, "紅", false)
 	want("fx.Color.COLOR_RED", "default", "en", nil, "Red", false)
 	want("fx.Color.COLOR_BLUE", "default", "en", nil, "藍", false)
-	// select：分支與 other（UNSPECIFIED）；staff 受眾；
+
 	want("fx.Mode.MODE_A", "default", "zh-TW", map[string]any{"color": "COLOR_RED"}, "紅色模式", false)
 	want("fx.Mode.MODE_A", "default", "zh-TW", map[string]any{"color": "COLOR_UNSPECIFIED"}, "模式甲", false)
 	want("fx.Mode.MODE_A", "staff", "zh-TW", map[string]any{"color": "COLOR_RED"}, "後台紅", false)
-	// 名詞參數：同語系；不認得整個沒有文字；
+
 	want("fx.Box.title", "default", "zh-TW", map[string]any{"color": "COLOR_RED"}, "盒子：紅", false)
 	want("fx.Box.title", "default", "zh-TW", map[string]any{"color": "COLOR_UNSPECIFIED"}, "", true)
-	// 變體：omit 的值沒有文字。
+
 	want("fx.Color.label.COLOR_RED", "default", "zh-TW", map[string]any{"n": "示例"}, "顏色：示例", false)
 	if c := findGolden(cases, "fx.Color.label.COLOR_GREEN", "default", "zh-TW", nil); c != nil {
 		t.Error("omit 的值沒有 key，不應該有 golden 的 key 列（以 omit 檢查另列）")
 	}
-	// plural：zh 只有 other；en 有 one。整數不分組。
+
 	want("fx.Note.count", "default", "zh-TW", map[string]any{"n": float64(1)}, "共 1 筆", false)
 	want("fx.Note.count", "default", "zh-TW", map[string]any{"n": float64(1234)}, "共 1234 筆", false)
 	want("fx.Note.count", "default", "en", map[string]any{"n": float64(1)}, "1 item", false)
 	want("fx.Note.count", "default", "en", map[string]any{"n": float64(2)}, "2 items", false)
 	want("fx.Note.count", "default", "en", map[string]any{"n": float64(1234)}, "1234 items", false)
-	// en 的 plural 有 one 分支：Go 的 emitter 要生成呼叫複數規則的程式碼。
+
 	if src := string(out["backend/internal/platform/uitext/catalog_gen.go"]); !strings.Contains(src, "PluralCategory(EN, n)") {
 		t.Error("Go：en 的 plural 要呼叫 PluralCategory")
 	}
 	_ = cases
 }
 
-// 名詞對 UNSPECIFIED 與不認得的值兩端一致地「沒有文字」（Go 的 (string, bool)、TS 的 undefined），
-// 「未知」由呼叫端明確用 common.unknown 的存取函式；生成碼不替呼叫端補「未知」。
 func TestNounsHaveNoTextForUnknownValuesInEveryRuntime(t *testing.T) {
 	_, out := outputs(t, nil)
 	ts := string(out["packages/hawkr-ui-text-ts/src/keys.gen.ts"])

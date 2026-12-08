@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// AdminQuotaExists 是模組句子 admin.quota_exists；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminQuotaExists(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -18,12 +17,10 @@ func AdminQuotaExists(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這家店已經有個別設定的額度，請重新讀取後再送出", Locale: uitext.ZhTW}
 }
 
-// AdminQuotaLimitRangeArgs 是 AdminQuotaLimitRange 的參數。
 type AdminQuotaLimitRangeArgs struct {
 	Max int
 }
 
-// AdminQuotaLimitRange 是模組句子 admin.quota_limit_range；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminQuotaLimitRange(l uitext.Locale, a AdminQuotaLimitRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -32,7 +29,6 @@ func AdminQuotaLimitRange(l uitext.Locale, a AdminQuotaLimitRangeArgs) uitext.Me
 	return uitext.Message{Text: "每週額度必須是 0 到 " + strconv.Itoa(a.Max) + " 的整數", Locale: uitext.ZhTW}
 }
 
-// AdminQuotaNotFound 是模組句子 admin.quota_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminQuotaNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -41,7 +37,6 @@ func AdminQuotaNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這家店沒有個別設定的額度", Locale: uitext.ZhTW}
 }
 
-// AdminQuotaStale 是模組句子 admin.quota_stale；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminQuotaStale(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -50,7 +45,6 @@ func AdminQuotaStale(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "額度已被別人修改，請重新讀取後再送出", Locale: uitext.ZhTW}
 }
 
-// AdminQuotaStoreNotFound 是模組句子 admin.quota_store_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminQuotaStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -59,7 +53,6 @@ func AdminQuotaStoreNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這家店", Locale: uitext.ZhTW}
 }
 
-// AdminStyleDefaultCannotDelete 是模組句子 admin.style_default_cannot_delete；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleDefaultCannotDelete(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -68,7 +61,6 @@ func AdminStyleDefaultCannotDelete(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "預設風格不能刪除，請先把另一個風格設成預設", Locale: uitext.ZhTW}
 }
 
-// AdminStyleDefaultMustBeEnabled 是模組句子 admin.style_default_must_be_enabled；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleDefaultMustBeEnabled(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -77,7 +69,6 @@ func AdminStyleDefaultMustBeEnabled(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "預設風格必須啟用", Locale: uitext.ZhTW}
 }
 
-// AdminStyleLabelRequired 是模組句子 admin.style_label_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleLabelRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -86,7 +77,6 @@ func AdminStyleLabelRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "風格顯示名稱不能空白", Locale: uitext.ZhTW}
 }
 
-// AdminStyleNameRequired 是模組句子 admin.style_name_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleNameRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -95,7 +85,6 @@ func AdminStyleNameRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "風格識別名稱不能空白", Locale: uitext.ZhTW}
 }
 
-// AdminStyleNameTaken 是模組句子 admin.style_name_taken；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleNameTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -104,7 +93,6 @@ func AdminStyleNameTaken(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個用途已經有同名的風格", Locale: uitext.ZhTW}
 }
 
-// AdminStyleNotFound 是模組句子 admin.style_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -113,7 +101,6 @@ func AdminStyleNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這個風格", Locale: uitext.ZhTW}
 }
 
-// AdminStyleStale 是模組句子 admin.style_stale；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleStale(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -122,7 +109,6 @@ func AdminStyleStale(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "風格已被別人修改，請重新讀取後再送出", Locale: uitext.ZhTW}
 }
 
-// AdminStyleThumbnailRequired 是模組句子 admin.style_thumbnail_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AdminStyleThumbnailRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -131,7 +117,6 @@ func AdminStyleThumbnailRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "新增風格必須上傳縮圖", Locale: uitext.ZhTW}
 }
 
-// StyleCategoryInvalid 是模組句子 style.category_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func StyleCategoryInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -140,7 +125,6 @@ func StyleCategoryInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "風格用途不合法", Locale: uitext.ZhTW}
 }
 
-// TransformBusy 是模組句子 transform.busy；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformBusy(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -149,7 +133,6 @@ func TransformBusy(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "目前修圖的人較多，請稍後再試", Locale: uitext.ZhTW}
 }
 
-// TransformImageEmpty 是模組句子 transform.image_empty；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformImageEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -158,12 +141,10 @@ func TransformImageEmpty(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "請提供要修的圖片", Locale: uitext.ZhTW}
 }
 
-// TransformImageTooLargeArgs 是 TransformImageTooLarge 的參數。
 type TransformImageTooLargeArgs struct {
 	Max int
 }
 
-// TransformImageTooLarge 是模組句子 transform.image_too_large；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformImageTooLarge(l uitext.Locale, a TransformImageTooLargeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -172,7 +153,6 @@ func TransformImageTooLarge(l uitext.Locale, a TransformImageTooLargeArgs) uitex
 	return uitext.Message{Text: "圖片不能超過 " + strconv.Itoa(a.Max) + " MB，請先縮小再上傳", Locale: uitext.ZhTW}
 }
 
-// TransformMimeMismatch 是模組句子 transform.mime_mismatch；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformMimeMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -181,7 +161,6 @@ func TransformMimeMismatch(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "宣告的圖片格式與圖片內容不符", Locale: uitext.ZhTW}
 }
 
-// TransformMimeUnsupported 是模組句子 transform.mime_unsupported；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformMimeUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -190,7 +169,6 @@ func TransformMimeUnsupported(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只支援 JPEG、PNG、WebP 格式的圖片", Locale: uitext.ZhTW}
 }
 
-// TransformNotProduced 是模組句子 transform.not_produced；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformNotProduced(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -199,12 +177,10 @@ func TransformNotProduced(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這次沒有成功產生圖片，請再試一次", Locale: uitext.ZhTW}
 }
 
-// TransformPromptLengthArgs 是 TransformPromptLength 的參數。
 type TransformPromptLengthArgs struct {
 	Max int
 }
 
-// TransformPromptLength 是模組句子 transform.prompt_length；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformPromptLength(l uitext.Locale, a TransformPromptLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -213,7 +189,6 @@ func TransformPromptLength(l uitext.Locale, a TransformPromptLengthArgs) uitext.
 	return uitext.Message{Text: "修圖描述必須是 1 到 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// TransformProviderBusy 是模組句子 transform.provider_busy；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformProviderBusy(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -222,7 +197,6 @@ func TransformProviderBusy(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "AI 修圖的使用量很高，請稍後再試", Locale: uitext.ZhTW}
 }
 
-// TransformProviderUnavailable 是模組句子 transform.provider_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformProviderUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -231,7 +205,6 @@ func TransformProviderUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "AI 修圖暫時無法使用，請稍後再試", Locale: uitext.ZhTW}
 }
 
-// TransformQuotaExceeded 是模組句子 transform.quota_exceeded；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformQuotaExceeded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -240,7 +213,6 @@ func TransformQuotaExceeded(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "本週的修圖次數已用完", Locale: uitext.ZhTW}
 }
 
-// TransformRecitationBlocked 是模組句子 transform.recitation_blocked；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformRecitationBlocked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -249,7 +221,6 @@ func TransformRecitationBlocked(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "產生的圖片與版權內容過於相似，請換一張照片", Locale: uitext.ZhTW}
 }
 
-// TransformSafetyBlocked 是模組句子 transform.safety_blocked；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformSafetyBlocked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -258,7 +229,6 @@ func TransformSafetyBlocked(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "圖片或描述未通過安全性檢查，請換一張照片或修改描述", Locale: uitext.ZhTW}
 }
 
-// TransformStoreUnavailable 是模組句子 transform.store_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func TransformStoreUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

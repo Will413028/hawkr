@@ -13,7 +13,6 @@ const (
 	tsDir      = "packages/hawkr-ui-text-ts"
 )
 
-// Outputs 回所有生成檔：路徑 → 內容。
 func (m *Model) Outputs() (map[string][]byte, error) {
 	if err := m.checkNames(); err != nil {
 		return nil, err
@@ -114,7 +113,6 @@ func duplicateEnumKeys(enums []*EnumInfo) []string {
 	return dups
 }
 
-// SourceFiles 回 -write 要寫回的來源檔（正規形式）。
 func (m *Model) SourceFiles() (map[string][]byte, error) {
 	out := map[string][]byte{}
 	for _, loc := range m.Config.Locales {

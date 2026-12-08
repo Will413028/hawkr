@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/arch"
 )
 
-// useList 是可重複的 -use <擁有者>:<pub 函式>。
 type useList []string
 
 func (u *useList) String() string     { return strings.Join(*u, ",") }
@@ -74,7 +73,6 @@ func runPub(args []string) error {
 	return nil
 }
 
-// pubTable 是 pub.sql 宣告的一張形狀表（pub_* 函式回傳的列）。
 type pubTable struct {
 	cols []pubCol
 }
@@ -84,19 +82,15 @@ type pubCol struct{ name, typ string }
 type pubFunc struct {
 	name   string
 	params []pubCol
-	ret    string // 回傳的形狀表名
+	ret    string
 }
 
-// jetTypes 把 SQL 型別對到 jet 的運算式型別；不在表內的型別要先擴充這裡（生成失敗比包裝成錯的型別好）。
 var jetTypes = map[string]string{
 	"int2": "IntegerExpression", "int4": "IntegerExpression", "int8": "IntegerExpression",
 	"text": "StringExpression", "varchar": "StringExpression", "uuid": "StringExpression",
 	"timestamptz": "TimestampzExpression", "bool": "BoolExpression", "date": "DateExpression",
 }
 
-// GeneratePub 由擁有者的 pub.sql 為 uses 列出的函式生成包裝：對函式回傳的每一欄生成 `<擁有者><函式><欄>Has`，
-// 即 EXISTS (SELECT 1 FROM <擁有者>.<函式>(參數) AS pub WHERE pub.<欄> = <值> [AND (<額外條件>)])。額外條件放在子查詢裡，
-// 外層的 NOT EXISTS 才保持 anti-join（呼叫端把外層列的條件推進來）。
 func GeneratePub(owner, srcPath, sql string, uses []string) ([]byte, error) {
 	tree, err := pg_query.Parse(sql)
 	if err != nil {
@@ -178,7 +172,7 @@ func emitHas(b *bytes.Buffer, owner string, f pubFunc, c pubCol) {
 	if val == "type" || val == "func" {
 		val += "Value"
 	}
-	fmt.Fprintf(b, "\n// %s 是 EXISTS (SELECT 1 FROM %s.%s(…) AS pub WHERE pub.%s = %s [AND (and…)])。and 放在子查詢裡。\n", ident, owner, f.name, c.name, val)
+	b.WriteString("\n")
 	fmt.Fprintf(b, "func %s(%s%s %s, and ...BoolExpression) BoolExpression {\n", ident, joinComma(sig), sepIf(len(sig) > 0), val+" "+colT)
 	fmt.Fprintf(b, "\tparts := []Serializer{Token(\"EXISTS (SELECT 1 FROM %s.%s(\")", owner, f.name)
 	for _, p := range parts {

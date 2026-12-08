@@ -11,8 +11,6 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// GoldenCase 是共用 golden 的一筆：期望值由 icu 參考格式器算出，Go、TS 兩個執行期各自斷言。
-// Want 是 null 表示「沒有文字」（omit 的值，或名詞參數不認得）。
 type GoldenCase struct {
 	Key      string         `json:"key"`
 	Fn       string         `json:"fn"`
@@ -48,7 +46,6 @@ func (c *Case) usedParams() map[string][]string {
 	return out
 }
 
-// Golden 產生共用 golden。
 func (m *Model) Golden() ([]GoldenCase, error) {
 	var out []GoldenCase
 	for _, f := range m.Funcs {
@@ -194,7 +191,6 @@ func (m *Model) formatCase(f *Func, c *Case, aud Audience, loc string, combo []p
 	return &text, nil
 }
 
-// MarshalGolden 一筆一行，diff 容易讀。
 func MarshalGolden(cases []GoldenCase) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("[\n")

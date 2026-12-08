@@ -3,7 +3,6 @@
 
 package policy
 
-// acceptedModerationSubmitReportRequestCategory 是 moderation.SubmitReportRequest.category 接受的類別（hawkr.common.v1alpha1.accepted_policy_categories），順序同 proto。
 var acceptedModerationSubmitReportRequestCategory = []Category{
 	Category("SPAM"),
 	Category("HARASSMENT"),
@@ -15,7 +14,6 @@ var acceptedModerationSubmitReportRequestCategory = []Category{
 	Category("OTHER"),
 }
 
-// acceptedSellerCreateReportRequestCategory 是 seller.CreateReportRequest.category 接受的類別（hawkr.common.v1alpha1.accepted_policy_categories），順序同 proto。
 var acceptedSellerCreateReportRequestCategory = []Category{
 	Category("FOOD_SAFETY"),
 	Category("PROHIBITED_GOODS"),

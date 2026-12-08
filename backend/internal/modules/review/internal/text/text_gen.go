@@ -9,67 +9,54 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// HideAdminRequired 是後台員工受眾的模組句子 hide.admin_required（只有 zh-TW）。
 func HideAdminRequired() uitext.Message {
 	return uitext.Message{Text: "缺少管理員", Locale: uitext.ZhTW}
 }
 
-// HideCategoryInvalid 是後台員工受眾的模組句子 hide.category_invalid（只有 zh-TW）。
 func HideCategoryInvalid() uitext.Message {
 	return uitext.Message{Text: "隱藏理由的類別不能用在評價", Locale: uitext.ZhTW}
 }
 
-// HideNotHidden 是後台員工受眾的模組句子 hide.not_hidden（只有 zh-TW）。
 func HideNotHidden() uitext.Message {
 	return uitext.Message{Text: "這則評價目前沒有被隱藏", Locale: uitext.ZhTW}
 }
 
-// HideReasonTooLongArgs 是 HideReasonTooLong 的參數。
 type HideReasonTooLongArgs struct {
 	Max int
 }
 
-// HideReasonTooLong 是後台員工受眾的模組句子 hide.reason_too_long（只有 zh-TW）。
 func HideReasonTooLong(a HideReasonTooLongArgs) uitext.Message {
 	return uitext.Message{Text: "理由不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// HideRestoreReasonArgs 是 HideRestoreReason 的參數。
 type HideRestoreReasonArgs struct {
 	Max int
 }
 
-// HideRestoreReason 是後台員工受眾的模組句子 hide.restore_reason（只有 zh-TW）。
 func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
 	return uitext.Message{Text: "還原的原因必填，不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// HideReviewNotFound 是後台員工受眾的模組句子 hide.review_not_found（只有 zh-TW）。
 func HideReviewNotFound() uitext.Message {
 	return uitext.Message{Text: "找不到這則評價", Locale: uitext.ZhTW}
 }
 
-// HideSourceMismatch 是後台員工受眾的模組句子 hide.source_mismatch（只有 zh-TW）。
 func HideSourceMismatch() uitext.Message {
 	return uitext.Message{Text: "這則評價目前的隱藏不是由這個案件造成的，不能由它還原", Locale: uitext.ZhTW}
 }
 
-// HideSourceRefTooLongArgs 是 HideSourceRefTooLong 的參數。
 type HideSourceRefTooLongArgs struct {
 	Max int
 }
 
-// HideSourceRefTooLong 是後台員工受眾的模組句子 hide.source_ref_too_long（只有 zh-TW）。
 func HideSourceRefTooLong(a HideSourceRefTooLongArgs) uitext.Message {
 	return uitext.Message{Text: "來源參照不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// HideTextInvalid 是後台員工受眾的模組句子 hide.text_invalid（只有 zh-TW）。
 func HideTextInvalid() uitext.Message {
 	return uitext.Message{Text: "文字不是有效的內容", Locale: uitext.ZhTW}
 }
 
-// ReviewAlreadyExists 是模組句子 review.already_exists；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewAlreadyExists(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -78,7 +65,6 @@ func ReviewAlreadyExists(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個商品已經評價過了", Locale: uitext.ZhTW}
 }
 
-// ReviewAuthorInactive 是模組句子 review.author_inactive；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewAuthorInactive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -87,7 +73,6 @@ func ReviewAuthorInactive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "帳號刪除中，無法評價", Locale: uitext.ZhTW}
 }
 
-// ReviewContentInvalidText 是模組句子 review.content_invalid_text；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewContentInvalidText(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -96,12 +81,10 @@ func ReviewContentInvalidText(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "評價內容不是有效的文字", Locale: uitext.ZhTW}
 }
 
-// ReviewContentTooLongArgs 是 ReviewContentTooLong 的參數。
 type ReviewContentTooLongArgs struct {
 	Max int
 }
 
-// ReviewContentTooLong 是模組句子 review.content_too_long；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewContentTooLong(l uitext.Locale, a ReviewContentTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -110,7 +93,6 @@ func ReviewContentTooLong(l uitext.Locale, a ReviewContentTooLongArgs) uitext.Me
 	return uitext.Message{Text: "評價內容不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// ReviewFilterRatingInvalid 是模組句子 review.filter_rating_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewFilterRatingInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -119,7 +101,6 @@ func ReviewFilterRatingInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "評分篩選必須是 0 到 5", Locale: uitext.ZhTW}
 }
 
-// ReviewItemHasNoProduct 是模組句子 review.item_has_no_product；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewItemHasNoProduct(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -128,7 +109,6 @@ func ReviewItemHasNoProduct(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單項目沒有商品，無法評價", Locale: uitext.ZhTW}
 }
 
-// ReviewItemNotInOrder 是模組句子 review.item_not_in_order；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewItemNotInOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -137,7 +117,6 @@ func ReviewItemNotInOrder(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個商品不在該訂單裡", Locale: uitext.ZhTW}
 }
 
-// ReviewModerationRejected 是模組句子 review.moderation_rejected；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewModerationRejected(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -146,7 +125,6 @@ func ReviewModerationRejected(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "內容不符社群守則，請修改後再送出", Locale: uitext.ZhTW}
 }
 
-// ReviewNotFound 是模組句子 review.not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -155,7 +133,6 @@ func ReviewNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這則評價", Locale: uitext.ZhTW}
 }
 
-// ReviewNotReplyable 是模組句子 review.not_replyable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewNotReplyable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -164,7 +141,6 @@ func ReviewNotReplyable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這則評價目前不能回覆", Locale: uitext.ZhTW}
 }
 
-// ReviewNotYourReview 是模組句子 review.not_your_review；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewNotYourReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -173,7 +149,6 @@ func ReviewNotYourReview(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只有被評價的店家能回覆這則評價", Locale: uitext.ZhTW}
 }
 
-// ReviewOrderItemInvalid 是模組句子 review.order_item_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewOrderItemInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -182,7 +157,6 @@ func ReviewOrderItemInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單項目不合法", Locale: uitext.ZhTW}
 }
 
-// ReviewOrderNotFound 是模組句子 review.order_not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewOrderNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -191,7 +165,6 @@ func ReviewOrderNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這筆訂單", Locale: uitext.ZhTW}
 }
 
-// ReviewOrderNotReviewable 是模組句子 review.order_not_reviewable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewOrderNotReviewable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -200,7 +173,6 @@ func ReviewOrderNotReviewable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單完成後才能評價", Locale: uitext.ZhTW}
 }
 
-// ReviewOrderRequired 是模組句子 review.order_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewOrderRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -209,7 +181,6 @@ func ReviewOrderRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單編號必填", Locale: uitext.ZhTW}
 }
 
-// ReviewOrderUnavailable 是模組句子 review.order_unavailable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewOrderUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -218,7 +189,6 @@ func ReviewOrderUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "暫時無法確認訂單，請稍後再試", Locale: uitext.ZhTW}
 }
 
-// ReviewRatingInvalid 是模組句子 review.rating_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewRatingInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -227,7 +197,6 @@ func ReviewRatingInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "評分必須是 1 到 5", Locale: uitext.ZhTW}
 }
 
-// ReviewReplyInvalidText 是模組句子 review.reply_invalid_text；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewReplyInvalidText(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -236,7 +205,6 @@ func ReviewReplyInvalidText(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "回覆不是有效的文字", Locale: uitext.ZhTW}
 }
 
-// ReviewReplyRequired 是模組句子 review.reply_required；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewReplyRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -245,12 +213,10 @@ func ReviewReplyRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "回覆內容必填", Locale: uitext.ZhTW}
 }
 
-// ReviewReplyTooLongArgs 是 ReviewReplyTooLong 的參數。
 type ReviewReplyTooLongArgs struct {
 	Max int
 }
 
-// ReviewReplyTooLong 是模組句子 review.reply_too_long；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewReplyTooLong(l uitext.Locale, a ReviewReplyTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -259,7 +225,6 @@ func ReviewReplyTooLong(l uitext.Locale, a ReviewReplyTooLongArgs) uitext.Messag
 	return uitext.Message{Text: "回覆不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
-// ReviewStagedTokenBlank 是模組句子 review.staged_token_blank；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewStagedTokenBlank(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -268,7 +233,6 @@ func ReviewStagedTokenBlank(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "附圖不可為空白", Locale: uitext.ZhTW}
 }
 
-// ReviewStagedTokenDuplicate 是模組句子 review.staged_token_duplicate；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewStagedTokenDuplicate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -277,12 +241,10 @@ func ReviewStagedTokenDuplicate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "附圖不可重複", Locale: uitext.ZhTW}
 }
 
-// ReviewStoreIdsInvalidArgs 是 ReviewStoreIdsInvalid 的參數。
 type ReviewStoreIdsInvalidArgs struct {
 	Max int
 }
 
-// ReviewStoreIdsInvalid 是模組句子 review.store_ids_invalid；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewStoreIdsInvalid(l uitext.Locale, a ReviewStoreIdsInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -291,12 +253,10 @@ func ReviewStoreIdsInvalid(l uitext.Locale, a ReviewStoreIdsInvalidArgs) uitext.
 	return uitext.Message{Text: "店家必須是 1 到 " + strconv.Itoa(a.Max) + " 個正整數", Locale: uitext.ZhTW}
 }
 
-// ReviewTooManyImagesArgs 是 ReviewTooManyImages 的參數。
 type ReviewTooManyImagesArgs struct {
 	Max int
 }
 
-// ReviewTooManyImages 是模組句子 review.too_many_images；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewTooManyImages(l uitext.Locale, a ReviewTooManyImagesArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -305,7 +265,6 @@ func ReviewTooManyImages(l uitext.Locale, a ReviewTooManyImagesArgs) uitext.Mess
 	return uitext.Message{Text: "附圖最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
 }
 
-// ReviewWindowExpired 是模組句子 review.window_expired；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReviewWindowExpired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

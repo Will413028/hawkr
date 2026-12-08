@@ -349,7 +349,6 @@ export type UiTextKey =
 	| "social.CommentState.placeholder.COMMENT_STATE_HIDDEN"
 	;
 
-/** seller.MeasureKind 的值號到值名；ICU select 的分支用值名。 */
 export const SELLER_MEASURE_KIND_NAME: Readonly<Record<number, string>> = {
 	1: "MEASURE_KIND_WARNING",
 	2: "MEASURE_KIND_SUSPENSION",
@@ -357,13 +356,11 @@ export const SELLER_MEASURE_KIND_NAME: Readonly<Record<number, string>> = {
 	4: "MEASURE_KIND_CONTENT_TAKEDOWN",
 };
 
-/** seller.MeasureRequestKind 的值號到值名；ICU select 的分支用值名。 */
 export const SELLER_MEASURE_REQUEST_KIND_NAME: Readonly<Record<number, string>> = {
 	1: "MEASURE_REQUEST_KIND_APPEAL",
 	2: "MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
-/** admin.moderation.CaseReport.outcome_unset */
 export function adminModerationCaseReportOutcomeUnset(): UiMessage {
 	return { key: "admin.moderation.CaseReport.outcome_unset" };
 }
@@ -374,7 +371,6 @@ const ASSISTANT_ASSISTANT_TOOL: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "assistant.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE",
 };
 
-/** assistant.AssistantTool 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function assistantAssistantTool(v: AssistantTool): UiMessage | undefined {
 	const key = ASSISTANT_ASSISTANT_TOOL[v];
 	if (key === undefined) return undefined;
@@ -387,39 +383,32 @@ const BUYER_GENDER: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "buyer.Gender.GENDER_OTHER",
 };
 
-/** buyer.Gender 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function buyerGender(v: Gender): UiMessage | undefined {
 	const key = BUYER_GENDER[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** buyer.Profile.deleted_name */
 export function buyerProfileDeletedName(): UiMessage {
 	return { key: "buyer.Profile.deleted_name" };
 }
 
-/** buyer.Profile.gender_unset */
 export function buyerProfileGenderUnset(): UiMessage {
 	return { key: "buyer.Profile.gender_unset" };
 }
 
-/** chat.Message.unsupported_kind */
 export function chatMessageUnsupportedKind(): UiMessage {
 	return { key: "chat.Message.unsupported_kind" };
 }
 
-/** chat.Preview.erased */
 export function chatPreviewErased(): UiMessage {
 	return { key: "chat.Preview.erased" };
 }
 
-/** chat.Preview.hidden */
 export function chatPreviewHidden(): UiMessage {
 	return { key: "chat.Preview.hidden" };
 }
 
-/** chat.Preview.image */
 export function chatPreviewImage(): UiMessage {
 	return { key: "chat.Preview.image" };
 }
@@ -444,14 +433,12 @@ const COMMON_POLICY_CATEGORY: Readonly<Partial<Record<number, UiTextKey>>> = {
 	17: "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT",
 };
 
-/** common.PolicyCategory 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function commonPolicyCategory(v: PolicyCategory): UiMessage | undefined {
 	const key = COMMON_POLICY_CATEGORY[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** common.StoreCard.closed_store */
 export function commonStoreCardClosedStore(): UiMessage {
 	return { key: "common.StoreCard.closed_store" };
 }
@@ -462,7 +449,6 @@ const COMMON_STORE_CARD_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "common.StoreCardStatus.STORE_CARD_STATUS_CLOSED",
 };
 
-/** common.StoreCardStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function commonStoreCardStatus(v: StoreCardStatus): UiMessage | undefined {
 	const key = COMMON_STORE_CARD_STATUS[v];
 	if (key === undefined) return undefined;
@@ -487,13 +473,11 @@ const COMMON_ERROR: Readonly<Partial<Record<Code, UiTextKey>>> = {
 	[Code.Unknown]: "common.error.UNKNOWN",
 };
 
-/** Connect code 的預設文字；Canceled 不顯示，回 undefined。 */
 export function commonError(code: Code): UiMessage | undefined {
 	const key = COMMON_ERROR[code];
 	return key === undefined ? undefined : { key };
 }
 
-/** 不認得的值與 UNSPECIFIED 一律顯示的文字。 */
 export function commonUnknown(): UiMessage {
 	return { key: "common.unknown" };
 }
@@ -504,7 +488,6 @@ const COUPON_CAMPAIGN_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED",
 };
 
-/** coupon.CampaignStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function couponCampaignStatus(v: CampaignStatus): UiMessage | undefined {
 	const key = COUPON_CAMPAIGN_STATUS[v];
 	if (key === undefined) return undefined;
@@ -516,7 +499,6 @@ const COUPON_DISCOUNT_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "coupon.DiscountType.DISCOUNT_TYPE_PERCENT",
 };
 
-/** coupon.DiscountType 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function couponDiscountType(v: DiscountType): UiMessage | undefined {
 	const key = COUPON_DISCOUNT_TYPE[v];
 	if (key === undefined) return undefined;
@@ -530,7 +512,6 @@ const COUPON_TARGET_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	4: "coupon.TargetType.TARGET_TYPE_COMPENSATION",
 };
 
-/** coupon.TargetType 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function couponTargetType(v: TargetType): UiMessage | undefined {
 	const key = COUPON_TARGET_TYPE[v];
 	if (key === undefined) return undefined;
@@ -543,7 +524,6 @@ const COUPON_VOUCHER_ORIGIN: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION",
 };
 
-/** coupon.VoucherOrigin 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function couponVoucherOrigin(v: VoucherOrigin): UiMessage | undefined {
 	const key = COUPON_VOUCHER_ORIGIN[v];
 	if (key === undefined) return undefined;
@@ -557,7 +537,6 @@ const COUPON_VOUCHER_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	4: "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED",
 };
 
-/** coupon.VoucherStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function couponVoucherStatus(v: VoucherStatus): UiMessage | undefined {
 	const key = COUPON_VOUCHER_STATUS[v];
 	if (key === undefined) return undefined;
@@ -570,7 +549,6 @@ const CRM_CUSTOMER_SORT: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "crm.CustomerSort.CUSTOMER_SORT_ORDER_COUNT",
 };
 
-/** crm.CustomerSort 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function crmCustomerSort(v: CustomerSort): UiMessage | undefined {
 	const key = CRM_CUSTOMER_SORT[v];
 	if (key === undefined) return undefined;
@@ -582,7 +560,6 @@ const CRM_CUSTOMER_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "crm.CustomerType.CUSTOMER_TYPE_VIP",
 };
 
-/** crm.CustomerType 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function crmCustomerType(v: CustomerType): UiMessage | undefined {
 	const key = CRM_CUSTOMER_TYPE[v];
 	if (key === undefined) return undefined;
@@ -597,14 +574,12 @@ const MEDIA_REJECT_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "media.RejectReason.REJECT_REASON_EXPIRED",
 };
 
-/** media.RejectReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function mediaRejectReason(v: RejectReason): UiMessage | undefined {
 	const key = MEDIA_REJECT_REASON[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** moderation.CommunityReport.outcome_unset */
 export function moderationCommunityReportOutcomeUnset(): UiMessage {
 	return { key: "moderation.CommunityReport.outcome_unset" };
 }
@@ -614,7 +589,6 @@ const MODERATION_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = 
 	3: "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
 };
 
-/** moderation.ReportOutcome 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function moderationReportOutcome(v: ReportOutcome): UiMessage | undefined {
 	const key = MODERATION_REPORT_OUTCOME[v];
 	if (key === undefined) return undefined;
@@ -631,7 +605,6 @@ const MODERATION_REPORT_TARGET_KIND: Readonly<Partial<Record<number, UiTextKey>>
 	7: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY",
 };
 
-/** moderation.ReportTargetKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function moderationReportTargetKind(v: ReportTargetKind): UiMessage | undefined {
 	const key = MODERATION_REPORT_TARGET_KIND[v];
 	if (key === undefined) return undefined;
@@ -655,7 +628,6 @@ const NOTIFICATION_NOTIFICATION_CATEGORY: Readonly<Partial<Record<number, UiText
 	16: "notification.NotificationCategory.NOTIFICATION_CATEGORY_PROCUREMENT",
 };
 
-/** notification.NotificationCategory 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function notificationNotificationCategory(v: NotificationCategory): UiMessage | undefined {
 	const key = NOTIFICATION_NOTIFICATION_CATEGORY[v];
 	if (key === undefined) return undefined;
@@ -668,7 +640,6 @@ const NOTIFICATION_NOTIFICATION_CHANNEL: Readonly<Partial<Record<number, UiTextK
 	3: "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL",
 };
 
-/** notification.NotificationChannel 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function notificationNotificationChannel(v: NotificationChannel): UiMessage | undefined {
 	const key = NOTIFICATION_NOTIFICATION_CHANNEL[v];
 	if (key === undefined) return undefined;
@@ -681,7 +652,6 @@ const PAYMENT_EARNINGS_ENTRY_STATUS: Readonly<Partial<Record<number, UiTextKey>>
 	3: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED",
 };
 
-/** payment.EarningsEntryStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentEarningsEntryStatus(v: EarningsEntryStatus): UiMessage | undefined {
 	const key = PAYMENT_EARNINGS_ENTRY_STATUS[v];
 	if (key === undefined) return undefined;
@@ -694,7 +664,6 @@ const PAYMENT_EARNINGS_ENTRY_TYPE: Readonly<Partial<Record<number, UiTextKey>>> 
 	3: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP",
 };
 
-/** payment.EarningsEntryType 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentEarningsEntryType(v: EarningsEntryType): UiMessage | undefined {
 	const key = PAYMENT_EARNINGS_ENTRY_TYPE[v];
 	if (key === undefined) return undefined;
@@ -709,7 +678,6 @@ const PAYMENT_PAYMENT_ACCOUNT_STATUS: Readonly<Partial<Record<number, UiTextKey>
 	5: "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_DISABLED",
 };
 
-/** payment.PaymentAccountStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentAccountStatus(v: PaymentAccountStatus): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_ACCOUNT_STATUS[v];
 	if (key === undefined) return undefined;
@@ -724,7 +692,6 @@ const PAYMENT_PAYMENT_ANOMALY_KIND: Readonly<Partial<Record<number, UiTextKey>>>
 	5: "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP",
 };
 
-/** payment.PaymentAnomalyKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentAnomalyKind(v: PaymentAnomalyKind): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_ANOMALY_KIND[v];
 	if (key === undefined) return undefined;
@@ -736,7 +703,6 @@ const PAYMENT_PAYMENT_ANOMALY_OUTCOME: Readonly<Partial<Record<number, UiTextKey
 	2: "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED",
 };
 
-/** payment.PaymentAnomalyOutcome 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentAnomalyOutcome(v: PaymentAnomalyOutcome): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_ANOMALY_OUTCOME[v];
 	if (key === undefined) return undefined;
@@ -750,7 +716,6 @@ const PAYMENT_PAYMENT_ANOMALY_RESOLUTION_REASON: Readonly<Partial<Record<number,
 	4: "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER",
 };
 
-/** payment.PaymentAnomalyResolutionReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentAnomalyResolutionReason(v: PaymentAnomalyResolutionReason): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_ANOMALY_RESOLUTION_REASON[v];
 	if (key === undefined) return undefined;
@@ -765,7 +730,6 @@ const PAYMENT_PAYMENT_REFUND_STATUS: Readonly<Partial<Record<number, UiTextKey>>
 	5: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY",
 };
 
-/** payment.PaymentRefundStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentRefundStatus(v: PaymentRefundStatus): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_REFUND_STATUS[v];
 	if (key === undefined) return undefined;
@@ -781,7 +745,6 @@ const PAYMENT_PAYMENT_REVERSAL_STATUS: Readonly<Partial<Record<number, UiTextKey
 	6: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY",
 };
 
-/** payment.PaymentReversalStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentReversalStatus(v: PaymentReversalStatus): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_REVERSAL_STATUS[v];
 	if (key === undefined) return undefined;
@@ -798,7 +761,6 @@ const PAYMENT_PAYMENT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	7: "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY",
 };
 
-/** payment.PaymentStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentStatus(v: PaymentStatus): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_STATUS[v];
 	if (key === undefined) return undefined;
@@ -814,7 +776,6 @@ const PAYMENT_PAYMENT_TOPUP_STATUS: Readonly<Partial<Record<number, UiTextKey>>>
 	6: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY",
 };
 
-/** payment.PaymentTopupStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentTopupStatus(v: PaymentTopupStatus): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_TOPUP_STATUS[v];
 	if (key === undefined) return undefined;
@@ -828,7 +789,6 @@ const PAYMENT_PAYMENT_TRANSFER_STATUS: Readonly<Partial<Record<number, UiTextKey
 	4: "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY",
 };
 
-/** payment.PaymentTransferStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentPaymentTransferStatus(v: PaymentTransferStatus): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_TRANSFER_STATUS[v];
 	if (key === undefined) return undefined;
@@ -840,7 +800,6 @@ const PAYMENT_REQUIREMENT_COLLECTION: Readonly<Partial<Record<number, UiTextKey>
 	2: "payment.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM",
 };
 
-/** payment.RequirementCollection 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function paymentRequirementCollection(v: RequirementCollection): UiMessage | undefined {
 	const key = PAYMENT_REQUIREMENT_COLLECTION[v];
 	if (key === undefined) return undefined;
@@ -854,7 +813,6 @@ const PROCUREMENT_CANCEL_DISPOSITION: Readonly<Partial<Record<number, UiTextKey>
 	4: "procurement.CancelDisposition.CANCEL_DISPOSITION_TOO_LATE",
 };
 
-/** procurement.CancelDisposition 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function procurementCancelDisposition(v: CancelDisposition): UiMessage | undefined {
 	const key = PROCUREMENT_CANCEL_DISPOSITION[v];
 	if (key === undefined) return undefined;
@@ -869,7 +827,6 @@ const PROCUREMENT_QUOTE_ACCEPTABILITY: Readonly<Partial<Record<number, UiTextKey
 	5: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE",
 };
 
-/** procurement.QuoteAcceptability 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function procurementQuoteAcceptability(v: QuoteAcceptability): UiMessage | undefined {
 	const key = PROCUREMENT_QUOTE_ACCEPTABILITY[v];
 	if (key === undefined) return undefined;
@@ -892,7 +849,6 @@ const PROCUREMENT_REJECTION_REASON: Readonly<Partial<Record<number, UiTextKey>>>
 	13: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_UNKNOWN_KIND",
 };
 
-/** procurement.RejectionReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function procurementRejectionReason(v: RejectionReason): UiMessage | undefined {
 	const key = PROCUREMENT_REJECTION_REASON[v];
 	if (key === undefined) return undefined;
@@ -908,39 +864,32 @@ const PROCUREMENT_RUN_FAILURE_REASON: Readonly<Partial<Record<number, UiTextKey>
 	7: "procurement.RunFailureReason.RUN_FAILURE_REASON_ANSWER_REJECTED",
 };
 
-/** procurement.RunFailureReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function procurementRunFailureReason(v: RunFailureReason): UiMessage | undefined {
 	const key = PROCUREMENT_RUN_FAILURE_REASON[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** review.Review.rating_label_1 */
 export function reviewReviewRatingLabel1(): UiMessage {
 	return { key: "review.Review.rating_label_1" };
 }
 
-/** review.Review.rating_label_2 */
 export function reviewReviewRatingLabel2(): UiMessage {
 	return { key: "review.Review.rating_label_2" };
 }
 
-/** review.Review.rating_label_3 */
 export function reviewReviewRatingLabel3(): UiMessage {
 	return { key: "review.Review.rating_label_3" };
 }
 
-/** review.Review.rating_label_4 */
 export function reviewReviewRatingLabel4(): UiMessage {
 	return { key: "review.Review.rating_label_4" };
 }
 
-/** review.Review.rating_label_5 */
 export function reviewReviewRatingLabel5(): UiMessage {
 	return { key: "review.Review.rating_label_5" };
 }
 
-/** review.ReviewAuthor.anonymous_name */
 export function reviewReviewAuthorAnonymousName(): UiMessage {
 	return { key: "review.ReviewAuthor.anonymous_name" };
 }
@@ -954,7 +903,6 @@ const SELLER_CONTENT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	6: "seller.ContentKind.CONTENT_KIND_PRODUCT",
 };
 
-/** seller.ContentKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerContentKind(v: ContentKind): UiMessage | undefined {
 	const key = SELLER_CONTENT_KIND[v];
 	if (key === undefined) return undefined;
@@ -966,7 +914,6 @@ const SELLER_INQUIRY_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "seller.InquiryKind.INQUIRY_KIND_EXPLANATION",
 };
 
-/** seller.InquiryKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerInquiryKind(v: InquiryKind): UiMessage | undefined {
 	const key = SELLER_INQUIRY_KIND[v];
 	if (key === undefined) return undefined;
@@ -981,7 +928,6 @@ const SELLER_INQUIRY_REPLY_CHANNEL: Readonly<Partial<Record<number, UiTextKey>>>
 	5: "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_SELLER_CENTER",
 };
 
-/** seller.InquiryReplyChannel 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerInquiryReplyChannel(v: InquiryReplyChannel): UiMessage | undefined {
 	const key = SELLER_INQUIRY_REPLY_CHANNEL[v];
 	if (key === undefined) return undefined;
@@ -994,19 +940,16 @@ const SELLER_INQUIRY_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "seller.InquiryState.INQUIRY_STATE_WITHDRAWN",
 };
 
-/** seller.InquiryState 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerInquiryState(v: InquiryState): UiMessage | undefined {
 	const key = SELLER_INQUIRY_STATE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.KYCApplication.decide_time */
 export function sellerKYCApplicationDecideTime(a: { time: string }): UiMessage {
 	return { key: "seller.KYCApplication.decide_time", values: { time: a.time } };
 }
 
-/** seller.KYCApplication.submit_time */
 export function sellerKYCApplicationSubmitTime(a: { time: string }): UiMessage {
 	return { key: "seller.KYCApplication.submit_time", values: { time: a.time } };
 }
@@ -1022,7 +965,6 @@ const SELLER_KYCFIELD: Readonly<Partial<Record<number, UiTextKey>>> = {
 	8: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS",
 };
 
-/** seller.KYCField 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerKYCField(v: KYCField): UiMessage | undefined {
 	const key = SELLER_KYCFIELD[v];
 	if (key === undefined) return undefined;
@@ -1037,102 +979,84 @@ const SELLER_KYCSTATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.KYCStatus.KYC_STATUS_CANCELLED",
 };
 
-/** seller.KYCStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerKYCStatus(v: KYCStatus): UiMessage | undefined {
 	const key = SELLER_KYCSTATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.Measure.appeal_deadline */
 export function sellerMeasureAppealDeadline(a: { deadline: string }): UiMessage {
 	return { key: "seller.Measure.appeal_deadline", values: { deadline: a.deadline } };
 }
 
-/** seller.Measure.meta_kind */
 export function sellerMeasureMetaKind(a: { kind: MeasureKind }): UiMessage | undefined {
 	const kindKey = SELLER_MEASURE_KIND[a.kind];
 	if (kindKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_kind", values: { kind: { key: kindKey } } };
 }
 
-/** seller.Measure.meta_severity */
 export function sellerMeasureMetaSeverity(a: { severity: ViolationSeverity }): UiMessage | undefined {
 	const severityKey = SELLER_VIOLATION_SEVERITY[a.severity];
 	if (severityKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_severity", values: { severity: { key: severityKey } } };
 }
 
-/** seller.Measure.meta_termination_ground */
 export function sellerMeasureMetaTerminationGround(a: { ground: TerminationGround }): UiMessage | undefined {
 	const groundKey = SELLER_TERMINATION_GROUND[a.ground];
 	if (groundKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_termination_ground", values: { ground: { key: groundKey } } };
 }
 
-/** seller.Measure.rejection_cooldown_warning */
 export function sellerMeasureRejectionCooldownWarning(a: { days: number }): UiMessage {
 	return { key: "seller.Measure.rejection_cooldown_warning", values: { days: a.days } };
 }
 
-/** seller.Measure.removed_contents_cleared */
 export function sellerMeasureRemovedContentsCleared(): UiMessage {
 	return { key: "seller.Measure.removed_contents_cleared" };
 }
 
-/** seller.Measure.removed_contents_heading */
 export function sellerMeasureRemovedContentsHeading(): UiMessage {
 	return { key: "seller.Measure.removed_contents_heading" };
 }
 
-/** seller.Measure.suspension_active_open */
 export function sellerMeasureSuspensionActiveOpen(): UiMessage {
 	return { key: "seller.Measure.suspension_active_open" };
 }
 
-/** seller.Measure.suspension_active_until */
 export function sellerMeasureSuspensionActiveUntil(a: { end: string }): UiMessage {
 	return { key: "seller.Measure.suspension_active_until", values: { end: a.end } };
 }
 
-/** seller.Measure.suspension_ended */
 export function sellerMeasureSuspensionEnded(a: { end: string }): UiMessage {
 	return { key: "seller.Measure.suspension_ended", values: { end: a.end } };
 }
 
-/** seller.Measure.termination_effective */
 export function sellerMeasureTerminationEffective(a: { start: string }): UiMessage {
 	return { key: "seller.Measure.termination_effective", values: { start: a.start } };
 }
 
-/** seller.Measure.termination_effective_ended */
 export function sellerMeasureTerminationEffectiveEnded(a: { start: string; end: string }): UiMessage {
 	return { key: "seller.Measure.termination_effective_ended", values: { start: a.start, end: a.end } };
 }
 
-/** seller.Measure.termination_notice */
 export function sellerMeasureTerminationNotice(a: { start: string }): UiMessage {
 	return { key: "seller.Measure.termination_notice", values: { start: a.start } };
 }
 
-/** seller.Measure.title_fallback */
 export function sellerMeasureTitleFallback(): UiMessage {
 	return { key: "seller.Measure.title_fallback" };
 }
 
-/** seller.Measure.title_risk */
 export function sellerMeasureTitleRisk(a: { ground: RiskGround }): UiMessage | undefined {
 	const groundKey = SELLER_RISK_GROUND[a.ground];
 	if (groundKey === undefined) return undefined;
 	return { key: "seller.Measure.title_risk", values: { ground: { key: groundKey } } };
 }
 
-/** seller.Measure.title_risk_fallback */
 export function sellerMeasureTitleRiskFallback(): UiMessage {
 	return { key: "seller.Measure.title_risk_fallback" };
 }
 
-/** seller.Measure.view_content_link */
 export function sellerMeasureViewContentLink(): UiMessage {
 	return { key: "seller.Measure.view_content_link" };
 }
@@ -1143,7 +1067,6 @@ const SELLER_MEASURE_BASIS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "seller.MeasureBasis.MEASURE_BASIS_CONTRACT",
 };
 
-/** seller.MeasureBasis 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureBasis(v: MeasureBasis): UiMessage | undefined {
 	const key = SELLER_MEASURE_BASIS[v];
 	if (key === undefined) return undefined;
@@ -1157,14 +1080,12 @@ const SELLER_MEASURE_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	4: "seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN",
 };
 
-/** seller.MeasureKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureKind(v: MeasureKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.MeasureRequest.reply_note */
 export function sellerMeasureRequestReplyNote(a: { reason: string }): UiMessage {
 	return { key: "seller.MeasureRequest.reply_note", values: { reason: a.reason } };
 }
@@ -1174,7 +1095,6 @@ const SELLER_MEASURE_REQUEST_KIND: Readonly<Partial<Record<number, UiTextKey>>> 
 	2: "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
-/** seller.MeasureRequestKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureRequestKind(v: MeasureRequestKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_KIND[v];
 	if (key === undefined) return undefined;
@@ -1186,7 +1106,6 @@ const SELLER_MEASURE_REQUEST_KIND_SUBMITTED_NOTE: Readonly<Partial<Record<number
 	2: "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
-/** seller.MeasureRequestKind.submitted_note；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerMeasureRequestKindSubmittedNote(v: MeasureRequestKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_KIND_SUBMITTED_NOTE[v];
 	if (key === undefined) return undefined;
@@ -1200,7 +1119,6 @@ const SELLER_MEASURE_REQUEST_STATE: Readonly<Partial<Record<number, UiTextKey>>>
 	4: "seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED",
 };
 
-/** seller.MeasureRequestState 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureRequestState(v: MeasureRequestState): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_STATE[v];
 	if (key === undefined) return undefined;
@@ -1213,7 +1131,6 @@ const SELLER_MEASURE_REQUEST_STATE_WITH_KIND: Readonly<Partial<Record<number, Ui
 	3: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED",
 };
 
-/** seller.MeasureRequestState.with_kind；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerMeasureRequestStateWithKind(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_STATE_WITH_KIND[v];
 	if (key === undefined) return undefined;
@@ -1228,7 +1145,6 @@ const SELLER_MEASURE_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.MeasureState.MEASURE_STATE_SCHEDULED",
 };
 
-/** seller.MeasureState 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureState(v: MeasureState, a: { kind: MeasureKind }): UiMessage | undefined {
 	const key = SELLER_MEASURE_STATE[v];
 	if (key === undefined) return undefined;
@@ -1243,7 +1159,6 @@ const SELLER_ONBOARDING_ACTION_BUTTON: Readonly<Partial<Record<number, UiTextKey
 	6: "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE",
 };
 
-/** seller.OnboardingAction.button；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerOnboardingActionButton(v: OnboardingAction): UiMessage | undefined {
 	const key = SELLER_ONBOARDING_ACTION_BUTTON[v];
 	if (key === undefined) return undefined;
@@ -1257,7 +1172,6 @@ const SELLER_ONBOARDING_TASK_ID_DESCRIPTION: Readonly<Partial<Record<number, UiT
 	4: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
-/** seller.OnboardingTaskId.description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerOnboardingTaskIdDescription(v: OnboardingTaskId): UiMessage | undefined {
 	const key = SELLER_ONBOARDING_TASK_ID_DESCRIPTION[v];
 	if (key === undefined) return undefined;
@@ -1271,7 +1185,6 @@ const SELLER_ONBOARDING_TASK_ID_PANEL_DESCRIPTION: Readonly<Partial<Record<numbe
 	4: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
-/** seller.OnboardingTaskId.panel_description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerOnboardingTaskIdPanelDescription(v: OnboardingTaskId): UiMessage | undefined {
 	const key = SELLER_ONBOARDING_TASK_ID_PANEL_DESCRIPTION[v];
 	if (key === undefined) return undefined;
@@ -1285,14 +1198,12 @@ const SELLER_ONBOARDING_TASK_ID_PANEL_TITLE: Readonly<Partial<Record<number, UiT
 	4: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE",
 };
 
-/** seller.OnboardingTaskId.panel_title；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerOnboardingTaskIdPanelTitle(v: OnboardingTaskId): UiMessage | undefined {
 	const key = SELLER_ONBOARDING_TASK_ID_PANEL_TITLE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.PaymentAccount.payouts_inactive_note */
 export function sellerPaymentAccountPayoutsInactiveNote(): UiMessage {
 	return { key: "seller.PaymentAccount.payouts_inactive_note" };
 }
@@ -1305,7 +1216,6 @@ const SELLER_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE",
 };
 
-/** seller.ReportOutcome 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerReportOutcome(v: SellerReportOutcome): UiMessage | undefined {
 	const key = SELLER_REPORT_OUTCOME[v];
 	if (key === undefined) return undefined;
@@ -1320,7 +1230,6 @@ const SELLER_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	7: "seller.RevokeReason.REVOKE_REASON_CASCADED",
 };
 
-/** seller.RevokeReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerRevokeReason(v: RevokeReason): UiMessage | undefined {
 	const key = SELLER_REVOKE_REASON[v];
 	if (key === undefined) return undefined;
@@ -1338,7 +1247,6 @@ const SELLER_RISK_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	8: "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER",
 };
 
-/** seller.RiskGround 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerRiskGround(v: RiskGround): UiMessage | undefined {
 	const key = SELLER_RISK_GROUND[v];
 	if (key === undefined) return undefined;
@@ -1355,7 +1263,6 @@ const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = 
 	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION",
 };
 
-/** seller.SellerRequirement 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerSellerRequirement(v: SellerRequirement): UiMessage | undefined {
 	const key = SELLER_SELLER_REQUIREMENT[v];
 	if (key === undefined) return undefined;
@@ -1370,14 +1277,12 @@ const SELLER_STORE_FIELD: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.StoreField.STORE_FIELD_CONTACT_PHONE",
 };
 
-/** seller.StoreField 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerStoreField(v: StoreField): UiMessage | undefined {
 	const key = SELLER_STORE_FIELD[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.StoreReport.outcome_unset */
 export function sellerStoreReportOutcomeUnset(): UiMessage {
 	return { key: "seller.StoreReport.outcome_unset" };
 }
@@ -1396,7 +1301,6 @@ const SELLER_TERMINATION_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = 
 	11: "seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT",
 };
 
-/** seller.TerminationGround 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerTerminationGround(v: TerminationGround): UiMessage | undefined {
 	const key = SELLER_TERMINATION_GROUND[v];
 	if (key === undefined) return undefined;
@@ -1410,7 +1314,6 @@ const SELLER_VIOLATION_SEVERITY: Readonly<Partial<Record<number, UiTextKey>>> = 
 	4: "seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL",
 };
 
-/** seller.ViolationSeverity 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerViolationSeverity(v: ViolationSeverity): UiMessage | undefined {
 	const key = SELLER_VIOLATION_SEVERITY[v];
 	if (key === undefined) return undefined;
@@ -1422,7 +1325,6 @@ const SOCIAL_COMMENT_STATE_PLACEHOLDER: Readonly<Partial<Record<number, UiTextKe
 	3: "social.CommentState.placeholder.COMMENT_STATE_HIDDEN",
 };
 
-/** social.CommentState.placeholder；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function socialCommentStatePlaceholder(v: CommentState): UiMessage | undefined {
 	const key = SOCIAL_COMMENT_STATE_PLACEHOLDER[v];
 	if (key === undefined) return undefined;

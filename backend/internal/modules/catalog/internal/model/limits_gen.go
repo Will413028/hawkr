@@ -4,52 +4,28 @@
 package model
 
 const (
-	// MaxListProductsRequestQueryRunes 是 admin.catalog.ListProductsRequest.query 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxListProductsRequestQueryRunes = 100
-	// MaxBatchUnpublishStoreProductsRequestItems 是 catalog.BatchUnpublishStoreProductsRequest.items 的上限（hawkr.common.v1alpha1.limits，items）。
+	MaxListProductsRequestQueryRunes           = 100
 	MaxBatchUnpublishStoreProductsRequestItems = 50
-	// MaxBulletListItems 是 catalog.BulletList.items 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxBulletListItems = 50
-	// MaxBulletListItemsRunes 是 catalog.BulletList.items 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxBulletListItemsRunes = 200
-	// MaxImageInputAltRunes 是 catalog.ImageInput.alt 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxImageInputAltRunes = 200
-	// MaxMyProductFilterQueryRunes 是 catalog.MyProductFilter.query 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxMyProductFilterQueryRunes = 100
-	// MaxOptionAxisInputNameRunes 是 catalog.OptionAxisInput.name 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxOptionAxisInputNameRunes = 20
-	// MaxOptionAxisInputValues 是 catalog.OptionAxisInput.values 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxOptionAxisInputValues = 50
-	// MaxOptionAxisInputValuesRunes 是 catalog.OptionAxisInput.values 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxOptionAxisInputValuesRunes = 40
-	// MaxProductFilterCategoryIds 是 catalog.ProductFilter.category_ids 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductFilterCategoryIds = 20
-	// MaxProductFilterHashtags 是 catalog.ProductFilter.hashtags 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductFilterHashtags = 10
-	// MaxProductFilterStoreIds 是 catalog.ProductFilter.store_ids 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductFilterStoreIds = 50
-	// MaxProductInputTitleRunes 是 catalog.ProductInput.title 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxProductInputTitleRunes = 100
-	// MaxProductInputGallery 是 catalog.ProductInput.gallery 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductInputGallery = 9
-	// MaxProductInputDescription 是 catalog.ProductInput.description 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductInputDescription = 100
-	// MaxProductInputDescriptionTotalRunes 是 catalog.ProductInput.description 的上限（hawkr.common.v1alpha1.limits，total_runes）。
-	MaxProductInputDescriptionTotalRunes = 3000
-	// MaxProductInputDescriptionImageItems 是 catalog.ProductInput.description 的上限（hawkr.common.v1alpha1.limits，image_items）。
-	MaxProductInputDescriptionImageItems = 20
-	// MaxProductInputAxes 是 catalog.ProductInput.axes 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductInputAxes = 2
-	// MaxProductInputSkus 是 catalog.ProductInput.skus 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxProductInputSkus = 100
-	// MaxSearchProductsRequestQueryRunes 是 catalog.SearchProductsRequest.query 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxSearchProductsRequestQueryRunes = 100
-	// MaxSuggestProductNamesRequestQueryRunes 是 catalog.SuggestProductNamesRequest.query 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxSuggestProductNamesRequestQueryRunes = 100
-	// MaxTableRows 是 catalog.Table.rows 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxTableRows = 50
-	// MaxTableRowCells 是 catalog.TableRow.cells 的上限（hawkr.common.v1alpha1.limits，items）。
-	MaxTableRowCells = 10
-	// MaxTableRowCellsRunes 是 catalog.TableRow.cells 的上限（hawkr.common.v1alpha1.limits，runes）。
-	MaxTableRowCellsRunes = 200
+	MaxBulletListItems                         = 50
+	MaxBulletListItemsRunes                    = 200
+	MaxImageInputAltRunes                      = 200
+	MaxMyProductFilterQueryRunes               = 100
+	MaxOptionAxisInputNameRunes                = 20
+	MaxOptionAxisInputValues                   = 50
+	MaxOptionAxisInputValuesRunes              = 40
+	MaxProductFilterCategoryIds                = 20
+	MaxProductFilterHashtags                   = 10
+	MaxProductFilterStoreIds                   = 50
+	MaxProductInputTitleRunes                  = 100
+	MaxProductInputGallery                     = 9
+	MaxProductInputDescription                 = 100
+	MaxProductInputDescriptionTotalRunes       = 3000
+	MaxProductInputDescriptionImageItems       = 20
+	MaxProductInputAxes                        = 2
+	MaxProductInputSkus                        = 100
+	MaxSearchProductsRequestQueryRunes         = 100
+	MaxSuggestProductNamesRequestQueryRunes    = 100
+	MaxTableRows                               = 50
+	MaxTableRowCells                           = 10
+	MaxTableRowCellsRunes                      = 200
 )

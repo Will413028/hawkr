@@ -14,7 +14,6 @@ import (
 
 var versionSegment = regexp.MustCompile(`^v[0-9]+((alpha|beta)[0-9]+)?$`)
 
-// Schema 是 buf image 的索引：package 的短名、型別、列舉與註解。
 type Schema struct {
 	files                  *protoregistry.Files
 	pkgShort               map[string]string
@@ -25,18 +24,16 @@ type Schema struct {
 	unavailableShapeErrors []string
 }
 
-// EnumInfo 是一個 hawkr.* 列舉。
 type EnumInfo struct {
 	Desc protoreflect.EnumDescriptor
-	// Path 是 key 裡的型別路徑，例如 seller.MeasureKind、identity.Account.DeletionState。
+
 	Path string
-	// Prefix 是值名的前綴（零值名去掉 UNSPECIFIED），也是模組字串值要加上的前綴。
+
 	Prefix string
-	// Values 依值號排序，不含零值。
+
 	Values []protoreflect.EnumValueDescriptor
 }
 
-// LoadSchema 由 buf image 建立索引。
 func LoadSchema(fds *descriptorpb.FileDescriptorSet) (*Schema, error) {
 	files, err := protodesc.NewFiles(fds)
 	if err != nil {
@@ -176,7 +173,6 @@ func (s *Schema) enumByName(full string) (*EnumInfo, bool) {
 	return e, ok
 }
 
-// EnumByPath 以 key 裡的型別路徑（例如 seller.MeasureKind）找列舉。
 func (s *Schema) EnumByPath(path string) (*EnumInfo, error) {
 	t, rest, err := s.resolveType(strings.Split(path, "."))
 	if err != nil {
