@@ -223,6 +223,7 @@ type Deps struct {
 	Events                  *events.Bus
 	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
 	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
+	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
 	Jobs                    jobs.Enqueuer
 	MatchCandidates         MatchCandidates
@@ -260,9 +261,12 @@ func New(d Deps) *Module {
 	if d.Jobs == nil {
 		panic("catalog：Jobs 是必要的")
 	}
+	if d.ShippingFeeConfigured == nil {
+		panic("catalog：ShippingFeeConfigured 是必要的")
+	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, Notifier: d.Restock})
 	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Now: d.Now})
-	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, Screen: sc.Enqueue})
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: sc.Enqueue})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
 	sc.Bind(products, ev.FreezeScreened)
 	return &Module{

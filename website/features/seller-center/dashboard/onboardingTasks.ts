@@ -51,7 +51,7 @@ const REQUIRED_PRESENTATION: Readonly<
 	[OnboardingTaskId.SHIPPING_FEE]: { id: "shipping_fee", icon: "truck" },
 };
 
-function nextOf(
+export function onboardingTaskNext(
 	ut: UiText,
 	action: OnboardingAction,
 ): OnboardingNext | undefined {
@@ -102,7 +102,7 @@ function requiredTaskOf(
 		statusLabel: task.status?.message ?? "",
 		completed: task.state === OnboardingTaskState.COMPLETED,
 		locked: task.state === OnboardingTaskState.LOCKED,
-		next: nextOf(ut, task.action),
+		next: onboardingTaskNext(ut, task.action),
 	};
 }
 

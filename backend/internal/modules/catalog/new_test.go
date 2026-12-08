@@ -37,7 +37,7 @@ func TestNewRequiresHasActiveMeasure(t *testing.T) {
 }
 
 func TestNewAcceptsRestockAndEvents(t *testing.T) {
-	New(Deps{Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }})
+	New(Deps{Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 }
 
 type stubNotifier struct{}

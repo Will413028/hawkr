@@ -22,3 +22,11 @@ func ProductMatchReviewPending(l uitext.Locale) uitext.Message {
 	}
 	return uitext.Message{Text: "這件商品正在審核中，審核完成前暫時無法上架", Locale: uitext.ZhTW}
 }
+
+func ProductShippingFeeRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Set up your store's shipping fee before publishing products", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商店還沒有設定運費，設定後才能上架商品", Locale: uitext.ZhTW}
+}

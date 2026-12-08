@@ -75,10 +75,11 @@
   - 不能動：seller 既有 RPC 與表；`CapShippingSetup` 與 proto enum 值 14（2c 才刪）；`MissingExposure` 與公開上架規則（R6）。
   - 驗收：`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、`buf lint`、三端生成無 drift；單元測試覆蓋報價邊界（小計等於門檻、門檻空、運費 0）；integration（本機 Postgres 與 CI）覆蓋設定讀寫、未設定、CHECK 拒絕、停權與等待刪除不能寫、上手任務狀態；mutation `mutation/b3-2a.json`（門檻 `>=` 改 `>`、門檻空時當 0、處理天數 CHECK 拿掉、寫入改用不檢查停權的能力、未設定回報為已設定），本機複本全數 KILLED，CI 為準。
 - [ ] **2b. 商品上架要求店家已設定運費**（被擋於：2a、R6）
-  - 範圍：catalog 把商品轉為 ACTIVE 的所有路徑（建立時直接上架、`SetProductStatus`、代行上架）在同一個寫入裡呼叫 seller 根套件的「是否已設定運費」，未設定回 failed_precondition 與新的 `ErrorReason`（`api/`）；下架、編輯不受影響；B4 D10 依此修訂（catalog 依賴 seller 的運費設定是否存在，不存運費）。
-  - 消費端：`rg -n 'StatusActive|SetProductStatus|AuditProductPublish' backend/internal/modules/catalog backend/internal/httpapi/catalog`；client 上架按鈕的錯誤顯示（website、seller-app 走既有伺服器文字規則，不另寫後備句）。
-  - 不能動：catalog 其他狀態轉換、可見性定義；`modules.go`（catalog→seller 是既有的邊）。
-  - 驗收：同 2a 的後端檢查；integration：未設定時三條上架路徑都被拒、設定後可上架、已上架商品不受後來的狀態影響以外的行為不變；mutation `mutation/b3-2b.json`（拿掉任一路徑的檢查要變紅）。
+  - 範圍修訂（2026-12-08，基準 `origin/dev` `fc25f2ca7`，B4-5g1c-4a/4b/4c 已合併）：`product.Create` 一律寫 `DRAFT`，轉 ACTIVE 只剩 `internal/product/product.go` 的 `setStatus` 一個入口（賣家 `SetProductStatus` 與代行上架 `actor != nil` 共用；`UnpublishMany` 只寫 ARCHIVED）；Flutter App 已刪（repo ADR 2026-12-06），client 只剩 website。業界對照與決定見決定表 R6b。
+  - 範圍：catalog `Deps` 加必要的 `ShippingFeeConfigured`（缺少就 panic），`setStatus` 在 `to == ACTIVE` 且 `from != to` 時於同一個 transaction 檢查，未設定回 failed_precondition＋既有 `ErrorReason` `SHIPPING_FEE_NOT_CONFIGURED`（55，賣家讀運費設定時已用；句子在 catalog `internal/text` 的 `product.shipping_fee_required`，zh-TW／en），不寫入、不排 screen job、不發事件；重送（`ProductPublishRepeated`）不受影響。接線在 `backend/internal/app/catalog.go`（`modules.go` 不動）。seller devseed 與 `sellerfixture.ExposableStoreNamed` 補運費設定。website：商品列表與編輯頁在上手任務 `SHIPPING_FEE` 為 `ACTION_REQUIRED` 時顯示伺服器的任務句子與「設定運費」連結（文字來自伺服器與共用文案目錄，不寫後備句）；上架失敗時重新讀取上手狀態，讓提示出現。結帳運費不在本步：寫進主計畫 B8 的驗收。
+  - 消費端：`rg -n 'catalog\.Deps\{|StatusActive|SetProductStatus|ReasonShippingFeeNotConfigured' backend/internal`；`rg -n 'useMyOnboarding|ShippingFeePrerequisite' website/features/seller-center/products`。
+  - 不能動：catalog 其他狀態轉換、可見性定義（運費不進可見性與 `MissingExposure`）；`modules.go`；seller 運費表與 `ShippingFeeConfigured` 的語意。
+  - 驗收：`gofmt`、`make lint-monolith`、`go vet -tags integration`、`./internal/...` integration；website `pnpm run lint`、相關 unit；mutation `mutation/b3-2b.json`（拿掉檢查、檢查套到重送、接線寫死 true、拿掉 reason 都要變紅）。
 - [x] **2c. 刪除 `CAP_SHIPPING_SETUP`**（被擋於：2a、步驟 4–5 合進 dev；兩者已合併：PR #571、#575）
   - 範圍修訂（2026-12-07）：dev 已刪 Flutter App 與 Dart 套件（repo ADR 2026-12-06），seller-app 消費端作廢；website 的 `shippingGateOf` 已不存在，上手清單在步驟 3 已改讀 2a 的 `EDIT_SHIPPING_FEE` 任務，website 只剩 e2e mock 與 fixture 測試。
   - 範圍：seller 刪 `CapShippingSetup` 與其條件（`capability.go`、`onboarding.go`、`seller.go` 的引用）；proto 刪 `SELLER_CAPABILITY_SHIPPING_SETUP` 並 `reserved 14` 與名稱，重新生成 Go／TS；gateway `authz/capability.go` 的 token 與 `seller_guard_behavior_test.go`、`gatewayproxy/business_identity_test.go` 的案例刪除；`capability_test.go`、`onboarding_test.go`、`exposure_integration_test.go`、`httpapi/seller` 測試裡依賴它的斷言改寫（「需要 ONBOARDING_COMPLETE 的只剩 PUBLIC_LISTING」）；website `tests/e2e/helpers/mock-gateway.ts` 與 `tests/seller-e2e-fixtures.test.ts` 移除這個能力；`backend/docs/modules/seller/lifecycle.md` 更新；ADR `docs/adr/2026-09-18-seller-capability-authorization.md` 加修訂段（依 R6），`2026-09-29-…`、`2026-11-23-…` 兩份 ADR 正文不改。
@@ -154,6 +155,8 @@ v1 題目的去向：D1–D6、D9、D15 被 P1–P6 取代；D7（承運商清�
 R1–R6 已決 2026-11-24 Will（照建議；R6 選「改成運費設定已填、改名 `SHIPPING_FEE_SETUP`」）。既有缺陷處置一併確認。
 
 **R6 修訂（2026-12-05 Will，照建議）：** 不改名，刪除 `CAP_SHIPPING_SETUP`（它的「開通完成」條件來自 PayUni 物流建店，已隨 PayUni 物流退場）；寫入用 `CAP_STOREFRONT_WRITE`（業界：Shopify、Etsy 不要求收款完成即可設運費）；上手清單加伺服器推導的「運費設定」任務；商品上架要求店家已設定運費（Etsy 以商品為單位），不併入店家公開上架規則（`MissingExposure` 由 discovery、catalog、結帳與舊 view 共用）；不建預設運費（平台猜的金額會讓賣家不知情地吸收運費）。拆成 2a、2b、2c；2c 等步驟 4–5 合進 dev 再一次刪除，期間不留半套改名。前提重審由獨立審查者批判 1 輪（findings 9，blocking 3；修 8、駁回 1）。
+
+**R6b（2026-12-08 Will，照建議）：** 業界（Etsy、eBay）三層：介面事先提示缺的前提並給連結、伺服器在上架時擋、結帳照設定收費；Shopify 讓商品上架、結帳才發現沒有運送方式，較差；Amazon 的平台預設範本已被 R6 排除。本步做前兩層（商品頁提示用上手任務 `SHIPPING_FEE`，錯誤沿用 `SHIPPING_FEE_NOT_CONFIGURED`）；第三層寫進 B8 驗收，不改即將被 B8 取代的 Java 結帳（系統未上線，收 0 元沒有實際損失）；devseed 補運費設定。設計簡報由獨立審查者批判 1 輪。
 
 計畫審查（v2，2026-11-24）：findings 7（blocking 1）；修 6、升為決定題 1（F3→R6）、駁回 0。
 

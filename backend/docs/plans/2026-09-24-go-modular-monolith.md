@@ -405,6 +405,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - 出貨記錄、含出貨的訂單狀態機歸 ordering，不建 `fulfillment` 模組（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂 D1，B3 `premise-review.md` P1；Will 2026-11-24）。細節（表結構、狀態名、事件）在 B8 計畫決定，本條只列範圍：
     - 出貨記錄 0..N 筆（承運商、追蹤號碼、出貨時間），作品集先開放整單一筆；訂單的出貨狀態由出貨記錄推導。
     - 含出貨的訂單狀態機：賣家回填出貨；逾期未出貨取消（期限用賣家運費設定的處理天數）；逾期自動完成；買家確認收貨；買家回報「未收到」轉售後（B9）。
+    - 結帳運費（B3 R6，Will 2026-12-08）：結帳在同一個 transaction 呼叫 seller 的 `QuoteStoreShippingFee` 並把結果快照進訂單；店家沒有運費設定時結帳失敗（`SHIPPING_FEE_NOT_CONFIGURED`），不收 0 元、不給預設運費。B3 到 B8 之間 Java 結帳運費固定 0（B3 P3）。驗收：integration 覆蓋有門檻免運、未達門檻、未設定三種情況，mutation 拿掉報價呼叫要變紅。
     - 承運商清單（賣家回填時選用）。
     - client 的賣家出貨畫面與買家收貨畫面（UI 流程改動先取得同意）。
     - 下游由 ordering 呼叫，不反向讀出貨狀態：ordering→invoice 的開票呼叫、ordering→payment 的轉帳觸發。
