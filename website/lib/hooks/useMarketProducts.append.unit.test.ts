@@ -4,16 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchProducts } from "@/lib/api";
-import type { ApiEnvelope } from "@/lib/api/client";
-import { fetchCanonicalMarketRecords } from "@/lib/api/main-tab-pages";
+import { fetchMarketTokenPage } from "@/lib/market/fetchMarketPage";
 import { mapProduct, type ProductRecord } from "@/lib/market/listFilters";
 import type { MarketProductItem } from "@/lib/market/types";
 import { useMarketProducts } from "./useMarketProducts";
 
-vi.mock("@/lib/api", () => ({ fetchProducts: vi.fn() }));
-vi.mock("@/lib/api/main-tab-pages", () => ({
-	fetchCanonicalMarketRecords: vi.fn(),
+vi.mock("@/lib/market/fetchMarketPage", () => ({
+	fetchMarketTokenPage: vi.fn(),
 }));
 vi.mock("./useQueryIdentity", () => ({
 	useQueryIdentity: () => ({ accountId: null }),
@@ -49,17 +46,14 @@ function deferred<T>() {
 	return { promise, resolve };
 }
 
-function pageEnvelope(
-	records: ProductRecord[],
-): ApiEnvelope<{ records: ProductRecord[] }> {
-	return { code: 0, data: { records } };
+function tokenPage(records: ProductRecord[], nextPageToken = "") {
+	return {
+		products: records.map((item, index) => mapProduct(item, index)),
+		nextPageToken,
+	};
 }
 
-function mountProducts(
-	initialProducts: MarketProductItem[],
-	pageSize: number,
-	enableActivationRefresh = false,
-) {
+function mountProducts(initialProducts: MarketProductItem[], pageSize: number) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 	});
@@ -72,9 +66,9 @@ function mountProducts(
 			useMarketProducts({
 				initialProducts,
 				initialDone: false,
+				initialNextPageToken: "t1",
 				pageSize,
 				fetchParams,
-				enableActivationRefresh,
 			}),
 		{ wrapper },
 	);
@@ -102,91 +96,65 @@ afterEach(() => {
 		Object.defineProperty(window, "scrollY", originalScrollY);
 });
 
-describe.each([false, true])(
-	"useMarketProducts append identity (canonical=%s)",
-	(enableActivationRefresh) => {
-		it.each([1, 24, 100])(
-			"retains %i existing product references while loading and appending",
-			async (pageSize) => {
-				const initial = Array.from({ length: pageSize }, (_, index) =>
-					mapProduct(record(index + 1), index),
-				);
-				const response = deferred<ProductRecord[]>();
-				if (enableActivationRefresh) {
-					vi.mocked(fetchCanonicalMarketRecords).mockReturnValueOnce(
-						response.promise,
-					);
-				} else {
-					vi.mocked(fetchProducts).mockImplementationOnce(async () =>
-						pageEnvelope(await response.promise),
-					);
-				}
-				const { result, rerender } = mountProducts(
-					initial,
-					pageSize,
-					enableActivationRefresh,
-				);
-				const seeded = result.current.products;
-				expectSameItems(seeded, initial);
-				expect(fetchProducts).not.toHaveBeenCalled();
-				expect(fetchCanonicalMarketRecords).not.toHaveBeenCalled();
+describe("useMarketProducts append identity", () => {
+	it.each([1, 24, 100])(
+		"retains %i existing product references while loading and appending",
+		async (pageSize) => {
+			const initial = Array.from({ length: pageSize }, (_, index) =>
+				mapProduct(record(index + 1), index),
+			);
+			const response = deferred<ProductRecord[]>();
+			vi.mocked(fetchMarketTokenPage).mockImplementationOnce(async () =>
+				tokenPage(await response.promise, "t2"),
+			);
+			const { result, rerender } = mountProducts(initial, pageSize);
+			const seeded = result.current.products;
+			expectSameItems(seeded, initial);
+			expect(fetchMarketTokenPage).not.toHaveBeenCalled();
 
-				let append!: Promise<void>;
-				act(() => {
-					append = result.current.loadMore();
-				});
-				await waitFor(() => expect(result.current.loading).toBe(true));
-				expect(result.current.products).toBe(seeded);
-				expectSameItems(result.current.products, initial);
-				rerender();
-				expect(result.current.products).toBe(seeded);
-
-				if (enableActivationRefresh) {
-					expect(fetchCanonicalMarketRecords).toHaveBeenCalledWith(
-						2,
-						expect.any(AbortSignal),
-					);
-					expect(fetchProducts).not.toHaveBeenCalled();
-				} else {
-					expect(fetchProducts).toHaveBeenCalledWith(
-						"",
-						2,
-						pageSize,
-						undefined,
-						undefined,
-						expect.objectContaining({ signal: expect.any(AbortSignal) }),
-					);
-					expect(fetchCanonicalMarketRecords).not.toHaveBeenCalled();
-				}
-				const appended = Array.from({ length: pageSize }, (_, index) =>
-					record(pageSize + index + 1),
-				);
-				await act(async () => {
-					response.resolve(appended);
-					await append;
-				});
-				await waitFor(() =>
-					expect(result.current.products).toHaveLength(pageSize * 2),
-				);
-				expect(result.current.loading).toBe(false);
-				expect(result.current.products).not.toBe(seeded);
-				expectSameItems(result.current.products, initial);
-				expect(result.current.products.slice(pageSize)).toEqual(
-					appended.map((item, index) => mapProduct(item, pageSize + index)),
-				);
-				expect(result.current.page).toBe(2);
-				expect(result.current.done).toBe(false);
-			},
-		);
-	},
-);
+			let append!: Promise<void>;
+			act(() => {
+				append = result.current.loadMore();
+			});
+			await waitFor(() => expect(result.current.loading).toBe(true));
+			expect(result.current.products).toBe(seeded);
+			expectSameItems(result.current.products, initial);
+			rerender();
+			expect(result.current.products).toBe(seeded);
+			expect(fetchMarketTokenPage).toHaveBeenCalledWith({
+				fetchParams: { keyword: "" },
+				pageSize,
+				pageToken: "t1",
+				signal: expect.any(AbortSignal),
+			});
+			const appended = Array.from({ length: pageSize }, (_, index) =>
+				record(pageSize + index + 1),
+			);
+			await act(async () => {
+				response.resolve(appended);
+				await append;
+			});
+			await waitFor(() =>
+				expect(result.current.products).toHaveLength(pageSize * 2),
+			);
+			expect(result.current.loading).toBe(false);
+			expect(result.current.products).not.toBe(seeded);
+			expectSameItems(result.current.products, initial);
+			expect(result.current.products.slice(pageSize).map((p) => p.id)).toEqual(
+				appended.map((item) => item.id),
+			);
+			expect(result.current.page).toBe(2);
+			expect(result.current.done).toBe(false);
+		},
+	);
+});
 
 describe("useMarketProducts dedupe and authoritative refresh", () => {
 	it("deduplicates repeated records across appended pages without cloning surviving products", async () => {
 		const initial = [record(1), record(2), record(3)].map(mapProduct);
-		vi.mocked(fetchProducts)
-			.mockResolvedValueOnce(pageEnvelope([record(3), record(4), record(4)]))
-			.mockResolvedValueOnce(pageEnvelope([record(4), record(5)]));
+		vi.mocked(fetchMarketTokenPage)
+			.mockResolvedValueOnce(tokenPage([record(3), record(4), record(4)], "t2"))
+			.mockResolvedValueOnce(tokenPage([record(4), record(5)]));
 		const { result } = mountProducts(initial, 3);
 		await act(async () => {
 			await result.current.loadMore();
@@ -234,9 +202,9 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 			isFavorited: false,
 			isRestockSubscribed: false,
 		});
-		vi.mocked(fetchProducts)
-			.mockResolvedValueOnce(pageEnvelope([record(3), record(4)]))
-			.mockResolvedValueOnce(pageEnvelope([record(5), changed]));
+		vi.mocked(fetchMarketTokenPage)
+			.mockResolvedValueOnce(tokenPage([record(3), record(4)], "t2"))
+			.mockResolvedValueOnce(tokenPage([record(5), changed], "t2"));
 		const { result } = mountProducts(initial, 2);
 		await act(async () => {
 			await result.current.loadMore();

@@ -64,10 +64,10 @@ export function marketHeadRequiresReplacement(
 	});
 }
 
-export function preserveMarketBuyerState(
-	freshPages: MarketHeadPage[],
+export function preserveMarketBuyerState<P extends MarketHeadPage>(
+	freshPages: P[],
 	currentPages: MarketHeadPage[],
-): MarketHeadPage[] {
+): P[] {
 	const currentById = new Map(
 		currentPages
 			.flatMap((page) => page.products)
@@ -86,11 +86,11 @@ export function preserveMarketBuyerState(
 	}));
 }
 
-export function mergeMarketHeadPages(
-	pages: MarketHeadPage[],
+export function mergeMarketHeadPages<P extends MarketHeadPage>(
+	pages: P[],
 	freshProducts: MarketProductItem[],
 	prependNew: boolean,
-): { pages: MarketHeadPage[]; newProducts: MarketProductItem[] } {
+): { pages: P[]; newProducts: MarketProductItem[] } {
 	const existingIds = new Set(
 		pages.flatMap((page) => page.products.map((product) => product.id)),
 	);

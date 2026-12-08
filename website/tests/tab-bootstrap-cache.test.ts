@@ -129,7 +129,8 @@ test("canonical navbar destinations keep Feed bounded and reuse safe cache entri
 	assert.doesNotMatch(feed, /fetchPostsPage|fetchPublicPostsTyped/);
 	assert.doesNotMatch(feed, /fetchSellers/);
 	assert.doesNotMatch(feed, /getCachedStrictPublicPostsPage/);
-	assert.match(market, /getCachedProductsFirstPage\(100\)/);
+	assert.match(market, /getCachedMarketFirstPage\(pageSize, locale\)/);
+	assert.doesNotMatch(market, /getCachedProductsFirstPage|fetchProducts/);
 	assert.match(search, /getCachedHotProducts\(8, locale\)/);
 	assert.match(search, /getCachedPublicPosts\(8\)/);
 	assert.match(searchHashtagNav, /searchHashtags\(query\)/);

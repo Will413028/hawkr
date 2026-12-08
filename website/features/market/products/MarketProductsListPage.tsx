@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import JsonLd from "@/components/seo/JsonLd";
 import { recommendedStoriesFromStores } from "@/features/feed/recommendedStories";
-import { loadMarketProductsSection } from "@/features/market/components/MarketProductsSection";
+import { loadMarketLandingSection } from "@/features/market/components/MarketProductsSection";
 import {
 	getCachedCategoryTree,
 	getCachedPopularHashtags,
 	getCachedRecommendedSellers,
 } from "@/lib/api/cached";
 import { type AppLocale, defaultLocale } from "@/lib/intl/locales";
-import { deriveMarketListView } from "@/lib/market/deriveListView";
 import type { CategoryNode } from "@/lib/market/listFilters";
 import { itemListSchema } from "@/lib/seo/jsonld";
 import { productUrl } from "@/lib/seo/urls";
@@ -35,19 +34,14 @@ export default async function MarketProductsListPage({
 		label?: string;
 	}>;
 
-	const defaultView = deriveMarketListView(
-		{},
-		{
-			categoryList,
-			trendingHashtags: trendingHashtagList,
-		},
-	);
-	const { products: initialProducts, initialDone } =
-		await loadMarketProductsSection({
-			fetchParams: defaultView.fetchParams,
-			pageSize: INITIAL_PAGE_SIZE,
-			isFollowTab: false,
-		});
+	const {
+		products: initialProducts,
+		initialDone,
+		nextPageToken,
+	} = await loadMarketLandingSection({
+		pageSize: INITIAL_PAGE_SIZE,
+		locale,
+	});
 	const productUrls = initialProducts.map((product) =>
 		productUrl(product.id, locale),
 	);
@@ -63,6 +57,7 @@ export default async function MarketProductsListPage({
 					pageSize={INITIAL_PAGE_SIZE}
 					defaultProducts={initialProducts}
 					defaultInitialDone={initialDone}
+					defaultNextPageToken={nextPageToken}
 				/>
 			</Suspense>
 		</div>

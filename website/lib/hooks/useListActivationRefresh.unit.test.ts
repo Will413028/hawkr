@@ -4,12 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchProducts } from "@/lib/api";
-import {
-	fetchCanonicalFeedPage,
-	fetchCanonicalMarketRecords,
-} from "@/lib/api/main-tab-pages";
+import { fetchCanonicalFeedPage } from "@/lib/api/main-tab-pages";
 import type { PostListItem } from "@/lib/api/openapi-types";
+import { fetchMarketTokenPage } from "@/lib/market/fetchMarketPage";
 import { mapProduct, type ProductRecord } from "@/lib/market/listFilters";
 import type { MarketListSnapshot } from "@/lib/market/listSnapshot";
 import { fetchPostsPage } from "@/lib/posts/repo";
@@ -21,14 +18,15 @@ import {
 	useMarketProducts,
 } from "./useMarketProducts";
 
-vi.mock("@/lib/api", () => ({ fetchProducts: vi.fn() }));
+vi.mock("@/lib/market/fetchMarketPage", () => ({
+	fetchMarketTokenPage: vi.fn(),
+}));
 vi.mock("@/lib/posts/repo", () => ({ fetchPostsPage: vi.fn() }));
 vi.mock("@/lib/auth/context", () => ({
 	useAuth: () => ({ status: "guest" }),
 }));
 vi.mock("@/lib/api/main-tab-pages", () => ({
 	fetchCanonicalFeedPage: vi.fn(),
-	fetchCanonicalMarketRecords: vi.fn(),
 }));
 const identity = vi.hoisted(() => ({ accountId: null as string | null }));
 vi.mock("./useQueryIdentity", () => ({ useQueryIdentity: () => identity }));
@@ -87,6 +85,13 @@ function record(id: string, stock = "12"): ProductRecord {
 		priceMin: "100",
 		stock,
 		seller: { name: "測試賣家", storeId: "seller-1", storeCode: "fresh" },
+	};
+}
+
+function tokenPage(records: ProductRecord[], nextPageToken = "") {
+	return {
+		products: records.map((item, index) => mapProduct(item, index)),
+		nextPageToken,
 	};
 }
 
@@ -149,10 +154,23 @@ function seedMarket(
 		key,
 		{
 			pages: [
-				{ products: [mapProduct(record("1"), 0)], page: 1, hasMore: true },
-				{ products: [mapProduct(record("2"), 1)], page: 2, hasMore: true },
+				{
+					products: [mapProduct(record("1"), 0)],
+					page: 1,
+					hasMore: true,
+					nextPageToken: "t2",
+				},
+				{
+					products: [mapProduct(record("2"), 1)],
+					page: 2,
+					hasMore: true,
+					nextPageToken: "t3",
+				},
 			],
-			pageParams: [1, 2],
+			pageParams: [
+				{ token: "", page: 1 },
+				{ token: "t2", page: 2 },
+			],
 		},
 		{ updatedAt },
 	);
@@ -296,10 +314,9 @@ describe("filtered market activation", () => {
 		const { client, wrapper } = makeClient();
 		const params = { keyword: "蔬菜" };
 		const key = seedMarket(client, params);
-		vi.mocked(fetchProducts).mockResolvedValue({
-			code: 0,
-			data: { records: [record("1", "0")] },
-		});
+		vi.mocked(fetchMarketTokenPage).mockResolvedValue(
+			tokenPage([record("1", "0")]),
+		);
 		const mount = () =>
 			renderHook(
 				() =>
@@ -328,18 +345,15 @@ describe("filtered market activation", () => {
 		await waitFor(() =>
 			expect(second.result.current.products[0]?.available).toBe(false),
 		);
-		expect(fetchProducts).toHaveBeenCalledTimes(2);
+		expect(fetchMarketTokenPage).toHaveBeenCalledTimes(2);
 	});
 
 	it("ignores a response after the hidden document cancels it and after its query is removed", async () => {
 		const { client, wrapper } = makeClient();
 		const params = { keyword: "蔬菜" };
 		const key = seedMarket(client, params);
-		const response = deferred<{
-			code: number;
-			data: { records: ProductRecord[] };
-		}>();
-		vi.mocked(fetchProducts).mockReturnValueOnce(response.promise);
+		const response = deferred<ReturnType<typeof tokenPage>>();
+		vi.mocked(fetchMarketTokenPage).mockReturnValueOnce(response.promise);
 		const { result, unmount } = renderHook(
 			() =>
 				useMarketProducts({
@@ -352,30 +366,25 @@ describe("filtered market activation", () => {
 				}),
 			{ wrapper },
 		);
-		await waitFor(() => expect(fetchProducts).toHaveBeenCalledTimes(1));
-		const signal = vi.mocked(fetchProducts).mock.calls[0]?.[5]?.signal;
+		await waitFor(() => expect(fetchMarketTokenPage).toHaveBeenCalledTimes(1));
+		const signal = vi.mocked(fetchMarketTokenPage).mock.calls[0]?.[0]?.signal;
 		vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
 		act(() => document.dispatchEvent(new Event("visibilitychange")));
 		expect(signal?.aborted).toBe(true);
-		await act(async () =>
-			response.resolve({ code: 0, data: { records: [record("late", "0")] } }),
-		);
+		await act(async () => response.resolve(tokenPage([record("late", "0")])));
 		expect(result.current.products.map((item) => item.id)).toEqual(["1", "2"]);
 		expect(result.current.hasPendingFresh).toBe(false);
-		const manual = deferred<{
-			code: number;
-			data: { records: ProductRecord[] };
-		}>();
-		vi.mocked(fetchProducts).mockReturnValueOnce(manual.promise);
+		const manual = deferred<ReturnType<typeof tokenPage>>();
+		vi.mocked(fetchMarketTokenPage).mockReturnValueOnce(manual.promise);
 		let refresh!: Promise<void>;
 		act(() => {
 			refresh = result.current.refresh();
 		});
-		await waitFor(() => expect(fetchProducts).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(fetchMarketTokenPage).toHaveBeenCalledTimes(2));
 		unmount();
 		client.removeQueries({ queryKey: key, exact: true });
 		await act(async () => {
-			manual.resolve({ code: 0, data: { records: [record("late", "0")] } });
+			manual.resolve(tokenPage([record("late", "0")]));
 			await expect(refresh).rejects.toMatchObject({ name: "AbortError" });
 		});
 		expect(client.getQueryData(key)).toBeUndefined();
@@ -390,9 +399,14 @@ describe("filtered market activation", () => {
 			key,
 			{
 				pages: [
-					{ products: [mapProduct(record("2"), 0)], page: 1, hasMore: false },
+					{
+						products: [mapProduct(record("2"), 0)],
+						page: 1,
+						hasMore: false,
+						nextPageToken: "",
+					},
 				],
-				pageParams: [1],
+				pageParams: [{ token: "", page: 1 }],
 			},
 			{ updatedAt: now },
 		);
@@ -420,13 +434,13 @@ describe("filtered market activation", () => {
 		expect(result.current.products.map((item) => item.id)).toEqual(["2"]);
 		await settleMount();
 		expect(result.current.products.map((item) => item.id)).toEqual(["2"]);
-		expect(fetchProducts).not.toHaveBeenCalled();
+		expect(fetchMarketTokenPage).not.toHaveBeenCalled();
 	});
 
 	it("discards a followed-list snapshot when the viewer changes before the new request resolves", async () => {
 		identity.accountId = "11";
 		const { wrapper } = makeClient();
-		const params = { keyword: "", followedProductOnly: true };
+		const params = { keyword: "", followedStores: true };
 		const restoredSnapshot: MarketListSnapshot = {
 			key: "/market/products?followed=1",
 			products: [mapProduct(record("viewer-a"), 0)],
@@ -435,11 +449,8 @@ describe("filtered market activation", () => {
 			scrollY: 500,
 			savedAt: now,
 		};
-		const response = deferred<{
-			code: number;
-			data: { records: ProductRecord[] };
-		}>();
-		vi.mocked(fetchProducts).mockReturnValueOnce(response.promise);
+		const response = deferred<ReturnType<typeof tokenPage>>();
+		vi.mocked(fetchMarketTokenPage).mockReturnValueOnce(response.promise);
 		const { result, rerender } = renderHook(
 			() =>
 				useMarketProducts({
@@ -458,9 +469,7 @@ describe("filtered market activation", () => {
 		rerender();
 		expect(result.current.products).toEqual([]);
 		expect(result.current.initialLoading).toBe(true);
-		await act(async () =>
-			response.resolve({ code: 0, data: { records: [record("viewer-b")] } }),
-		);
+		await act(async () => response.resolve(tokenPage([record("viewer-b")])));
 		await waitFor(() =>
 			expect(result.current.products[0]?.id).toBe("viewer-b"),
 		);
@@ -469,17 +478,10 @@ describe("filtered market activation", () => {
 	it("keeps filters and viewer key isolated while refreshing commerce fields in place", async () => {
 		identity.accountId = "11";
 		const { client, wrapper } = makeClient();
-		const params = {
-			keyword: "蔬菜",
-			sort: "price_asc",
-			followedSellerOnly: true,
-		};
+		const params = { keyword: "", followedStores: true };
 		const oldKey = seedMarket(client, params, now - 31_000, "11");
-		const response = deferred<{
-			code: number;
-			data: { records: ProductRecord[] };
-		}>();
-		vi.mocked(fetchProducts).mockReturnValueOnce(response.promise);
+		const response = deferred<ReturnType<typeof tokenPage>>();
+		vi.mocked(fetchMarketTokenPage).mockReturnValueOnce(response.promise);
 		const { result, rerender } = renderHook(
 			() =>
 				useMarketProducts({
@@ -493,23 +495,16 @@ describe("filtered market activation", () => {
 			{ wrapper },
 		);
 		expect(result.current.initialLoading).toBe(false);
-		await waitFor(() => expect(fetchProducts).toHaveBeenCalledTimes(1));
-		expect(fetchProducts).toHaveBeenCalledWith(
-			"蔬菜",
-			1,
-			1,
-			undefined,
-			"price_asc",
-			expect.objectContaining({ followedSellerOnly: true }),
+		await waitFor(() => expect(fetchMarketTokenPage).toHaveBeenCalledTimes(1));
+		expect(fetchMarketTokenPage).toHaveBeenCalledWith(
+			expect.objectContaining({ fetchParams: params, pageToken: "" }),
 		);
-		const signal = vi.mocked(fetchProducts).mock.calls[0]?.[5]?.signal;
+		const signal = vi.mocked(fetchMarketTokenPage).mock.calls[0]?.[0]?.signal;
 		identity.accountId = "22";
 		seedMarket(client, params, now, "22");
 		rerender();
 		expect(signal?.aborted).toBe(true);
-		await act(async () =>
-			response.resolve({ code: 0, data: { records: [record("late", "0")] } }),
-		);
+		await act(async () => response.resolve(tokenPage([record("late", "0")])));
 		expect(result.current.products.map((item) => item.id)).toEqual(["1", "2"]);
 		expect(client.getQueryData(oldKey)).toMatchObject({
 			pages: [
@@ -517,16 +512,14 @@ describe("filtered market activation", () => {
 				{ products: [{ id: "2" }] },
 			],
 		});
-		expect(fetchCanonicalMarketRecords).not.toHaveBeenCalled();
 	});
 
 	it("fetches a cold filter only once and immediately reuses its fresh result on remount", async () => {
 		const { wrapper } = makeClient();
 		const params = { keyword: "蘋果" };
-		vi.mocked(fetchProducts).mockResolvedValue({
-			code: 0,
-			data: { records: [record("apple")] },
-		});
+		vi.mocked(fetchMarketTokenPage).mockResolvedValue(
+			tokenPage([record("apple")]),
+		);
 		const mount = () =>
 			renderHook(
 				() =>
@@ -551,7 +544,7 @@ describe("filtered market activation", () => {
 		expect(second.result.current.initialLoading).toBe(false);
 		expect(second.result.current.products[0]?.id).toBe("apple");
 		await settleMount();
-		expect(fetchProducts).toHaveBeenCalledTimes(1);
+		expect(fetchMarketTokenPage).toHaveBeenCalledTimes(1);
 	});
 
 	it("retains pages on a failed full refresh and retries its tail despite a successful head", async () => {
@@ -559,13 +552,16 @@ describe("filtered market activation", () => {
 		const params = { keyword: "蔬菜" };
 		seedMarket(client, params, now - 301_000);
 		let tailFailed = false;
-		vi.mocked(fetchProducts).mockImplementation(async (_keyword, page) => {
-			if (page === 2 && !tailFailed) {
-				tailFailed = true;
-				throw new Error("offline");
-			}
-			return { code: 0, data: { records: [record(String(page), "0")] } };
-		});
+		vi.mocked(fetchMarketTokenPage).mockImplementation(
+			async ({ pageToken }) => {
+				const page = pageToken ? 2 : 1;
+				if (page === 2 && !tailFailed) {
+					tailFailed = true;
+					throw new Error("offline");
+				}
+				return tokenPage([record(String(page), "0")], page === 1 ? "t2" : "t3");
+			},
+		);
 		const mount = () =>
 			renderHook(
 				() =>
@@ -585,22 +581,73 @@ describe("filtered market activation", () => {
 		);
 		expect(first.result.current.products[1]?.available).toBe(true);
 		expect(first.result.current.page).toBe(2);
-		expect(vi.mocked(fetchProducts).mock.calls.map((args) => args[1])).toEqual([
-			1, 2, 1,
-		]);
+		expect(
+			vi
+				.mocked(fetchMarketTokenPage)
+				.mock.calls.map((args) => args[0].pageToken),
+		).toEqual(["", "t2", ""]);
 		for (let index = 0; index < 5; index++) focus();
-		expect(fetchProducts).toHaveBeenCalledTimes(3);
+		expect(fetchMarketTokenPage).toHaveBeenCalledTimes(3);
 		first.unmount();
 		now += 11_000;
 		const second = mount();
 		await waitFor(() =>
 			expect(second.result.current.products[1]?.available).toBe(false),
 		);
-		expect(vi.mocked(fetchProducts).mock.calls.map((args) => args[1])).toEqual([
-			1, 2, 1, 1, 2,
-		]);
+		expect(
+			vi
+				.mocked(fetchMarketTokenPage)
+				.mock.calls.map((args) => args[0].pageToken),
+		).toEqual(["", "t2", "", "", "t2"]);
 		expect(second.result.current.products).toHaveLength(2);
 		expect(window.scrollTo).not.toHaveBeenCalled();
+	});
+
+	it("reconciles every product of a single collapsed page by following tokens", async () => {
+		const { client, wrapper } = makeClient();
+		const params = { keyword: "蔬菜" };
+		const key = marketProductsListQueryKey(params, 1, null);
+		client.setQueryData(
+			key,
+			{
+				pages: [
+					{
+						products: [mapProduct(record("1"), 0), mapProduct(record("2"), 1)],
+						page: 2,
+						hasMore: true,
+						nextPageToken: "t3",
+					},
+				],
+				pageParams: [{ token: "", page: 2 }],
+			},
+			{ updatedAt: now - 301_000 },
+		);
+		vi.mocked(fetchMarketTokenPage).mockImplementation(async ({ pageToken }) =>
+			pageToken
+				? tokenPage([record("2", "0")], "t3")
+				: tokenPage([record("1", "0")], "t2"),
+		);
+		const { result } = renderHook(
+			() =>
+				useMarketProducts({
+					initialProducts: [],
+					initialDone: false,
+					pageSize: 1,
+					fetchParams: params,
+					seedInitialData: false,
+					enableScopedActivationRefresh: true,
+				}),
+			{ wrapper },
+		);
+		await waitFor(() =>
+			expect(result.current.products[1]?.available).toBe(false),
+		);
+		expect(
+			vi
+				.mocked(fetchMarketTokenPage)
+				.mock.calls.map((args) => args[0].pageToken),
+		).toContain("t2");
+		expect(result.current.products.map((item) => item.id)).toEqual(["1", "2"]);
 	});
 
 	it("does not refresh a preview that did not opt in", async () => {
@@ -619,7 +666,6 @@ describe("filtered market activation", () => {
 		);
 		await settleMount();
 		focus();
-		expect(fetchProducts).not.toHaveBeenCalled();
-		expect(fetchCanonicalMarketRecords).not.toHaveBeenCalled();
+		expect(fetchMarketTokenPage).not.toHaveBeenCalled();
 	});
 });

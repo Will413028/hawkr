@@ -2,6 +2,7 @@ import type { AppliedChip } from "@/features/market/components/AppliedFilters";
 import type { SidebarHashtagLink } from "@/features/market/products/MarketProductsListLayout";
 import {
 	type CategoryNode,
+	FOLLOW_FETCH_PARAMS,
 	findCategoryId,
 	findCategoryNode,
 	type MarketFetchParams,
@@ -139,15 +140,11 @@ export function deriveMarketListView(
 			currentHashtags.length ||
 			currentQuery,
 	);
-	const categoryIdCsv: string | undefined = (() => {
-		if (!currentCategories.length) return undefined;
-		const ids: string[] = [];
-		for (const token of currentCategories) {
-			const id = findCategoryId(categoryList, token);
-			if (id) ids.push(id);
-		}
-		return ids.length ? ids.join(",") : undefined;
-	})();
+	const categoryIds: string[] = [];
+	for (const token of currentCategories) {
+		const id = findCategoryId(categoryList, token);
+		if (id && !categoryIds.includes(id)) categoryIds.push(id);
+	}
 	const categoryParentByToken = new Map<string, string | null>();
 	for (const token of currentCategories) {
 		categoryParentByToken.set(
@@ -172,15 +169,16 @@ export function deriveMarketListView(
 		priceMaxNum !== undefined && Number.isFinite(priceMaxNum)
 			? priceMaxNum
 			: undefined;
-	const fetchParams: MarketFetchParams = {
-		keyword: currentQuery,
-		categoryId: categoryIdCsv,
-		sort: mapSort(currentSort),
-		priceMin: priceMinNumOpt,
-		priceMax: priceMaxNumOpt,
-		hashtags: currentHashtags.length ? currentHashtags : undefined,
-		followedSellerOnly: isFollowTab || undefined,
-	};
+	const fetchParams: MarketFetchParams = isFollowTab
+		? FOLLOW_FETCH_PARAMS
+		: {
+				keyword: currentQuery,
+				...(categoryIds.length ? { categoryIds } : {}),
+				sort: mapSort(currentSort),
+				priceMin: priceMinNumOpt,
+				priceMax: priceMaxNumOpt,
+				hashtags: currentHashtags.length ? currentHashtags : undefined,
+			};
 
 	const hashtagLinks: SidebarHashtagLink[] = trendingHashtags.map((tag) => ({
 		name: tag.name,

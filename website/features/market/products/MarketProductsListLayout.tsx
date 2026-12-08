@@ -44,6 +44,7 @@ export interface MarketProductsListLayoutProps {
 
 	products?: MarketProductItem[];
 	initialDone?: boolean;
+	initialNextPageToken?: string;
 
 	seedInitialData?: boolean;
 	hasActiveFilters?: boolean;
@@ -70,6 +71,7 @@ export default function MarketProductsListLayout({
 	hashtagLinks,
 	products,
 	initialDone,
+	initialNextPageToken,
 	seedInitialData = true,
 	hasActiveFilters = false,
 	productGrid,
@@ -128,6 +130,7 @@ export default function MarketProductsListLayout({
 				fetchParams={fetchParams}
 				pageSize={pageSize}
 				initialDone={initialDone}
+				initialNextPageToken={initialNextPageToken}
 				seedInitialData={seedInitialData}
 			/>
 		) : null);

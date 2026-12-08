@@ -275,6 +275,24 @@ export function getCachedHotProducts(limit: number, locale: AppLocale) {
 	return readHotProducts(limit, locale).then(settled);
 }
 
+async function readMarketFirstPage(pageSize: number, locale: AppLocale) {
+	"use cache";
+	cacheTag(PUBLIC_CACHE_TAGS.products);
+	applyCacheTier("COMMERCE_LIVE");
+	return fillFetch(
+		"market-first-page",
+		() => listProducts({ pageSize }, { locale, signal: upstreamSignal() }),
+		{
+			key: ["market-first-page", String(pageSize), locale],
+			endpoint: "CatalogPublicService/ListProducts",
+		},
+	);
+}
+
+export function getCachedMarketFirstPage(pageSize: number, locale: AppLocale) {
+	return readMarketFirstPage(pageSize, locale).then(settled);
+}
+
 async function readProductsFirstPage(pageSize: number) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.products);

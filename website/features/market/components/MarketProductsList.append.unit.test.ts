@@ -331,3 +331,26 @@ describe("product list append render isolation", () => {
 		);
 	});
 });
+
+describe("follow tab", () => {
+	it("hides the sort links on the followed-stores timeline", () => {
+		render(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams: { keyword: "", followedStores: true },
+				sortLinks,
+				currentSort: "推薦",
+				isFollowMode: true,
+				pageSize: 24,
+				initialDone: false,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(screen.queryByRole("navigation", { name: "排序" })).toBeNull();
+	});
+
+	it("shows the sort links on the public list", () => {
+		render(list(), { wrapper: IntlTestWrapper });
+		expect(screen.getByRole("navigation", { name: "排序" })).toBeTruthy();
+	});
+});

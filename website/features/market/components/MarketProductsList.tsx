@@ -43,6 +43,7 @@ interface MarketProductsListProps {
 	pageSize: number;
 
 	initialDone: boolean;
+	initialNextPageToken?: string;
 
 	seedInitialData?: boolean;
 
@@ -58,6 +59,7 @@ export default function MarketProductsList({
 	fetchParams,
 	pageSize,
 	initialDone,
+	initialNextPageToken,
 	seedInitialData = true,
 	previewMode = false,
 }: MarketProductsListProps) {
@@ -99,6 +101,7 @@ export default function MarketProductsList({
 	} = useMarketProducts({
 		initialProducts,
 		initialDone,
+		initialNextPageToken,
 		pageSize,
 		fetchParams,
 		restoredSnapshot: restored,
@@ -185,8 +188,8 @@ export default function MarketProductsList({
 			? "followed_sellers"
 			: fetchParams.keyword
 				? "search"
-				: fetchParams.categoryId
-					? `category_${fetchParams.categoryId}`
+				: fetchParams.categoryIds?.length
+					? `category_${fetchParams.categoryIds.join(",")}`
 					: "market_products";
 		const name = isFollowMode
 			? "追蹤中商家"
@@ -194,7 +197,7 @@ export default function MarketProductsList({
 				? "搜尋結果"
 				: "Hawkr 市集";
 		return { listId: id, listName: name };
-	}, [isFollowMode, fetchParams.keyword, fetchParams.categoryId]);
+	}, [isFollowMode, fetchParams.keyword, fetchParams.categoryIds]);
 
 	const lastTrackedCountRef = React.useRef(0);
 	React.useEffect(() => {
@@ -258,34 +261,36 @@ export default function MarketProductsList({
 							? "商品載入中…"
 							: `共 ${visibleProducts.length} 件商品`}
 				</p>
-				<nav className="market-list-main__sort" aria-label="排序">
-					<span aria-hidden="true">排序：</span>
-					{sortLinks.map((opt) =>
-						previewMode ? (
-							// biome-ignore lint/a11y/useValidAnchor: preview mode no-op
-							<a
-								key={opt.value}
-								href="#"
-								data-active={opt.value === currentSort}
-								aria-disabled="true"
-								onClick={(e) => e.preventDefault()}
-								style={{ cursor: "not-allowed" }}
-							>
-								{opt.label}
-							</a>
-						) : (
-							<Link
-								key={opt.value}
-								href={opt.href}
-								scroll={false}
-								data-active={opt.value === currentSort}
-								aria-current={opt.value === currentSort ? "page" : undefined}
-							>
-								{opt.label}
-							</Link>
-						),
-					)}
-				</nav>
+				{isFollowMode ? null : (
+					<nav className="market-list-main__sort" aria-label="排序">
+						<span aria-hidden="true">排序：</span>
+						{sortLinks.map((opt) =>
+							previewMode ? (
+								// biome-ignore lint/a11y/useValidAnchor: preview mode no-op
+								<a
+									key={opt.value}
+									href="#"
+									data-active={opt.value === currentSort}
+									aria-disabled="true"
+									onClick={(e) => e.preventDefault()}
+									style={{ cursor: "not-allowed" }}
+								>
+									{opt.label}
+								</a>
+							) : (
+								<Link
+									key={opt.value}
+									href={opt.href}
+									scroll={false}
+									data-active={opt.value === currentSort}
+									aria-current={opt.value === currentSort ? "page" : undefined}
+								>
+									{opt.label}
+								</Link>
+							),
+						)}
+					</nav>
+				)}
 			</header>
 
 			{followPending || initialPending ? (

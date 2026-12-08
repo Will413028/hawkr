@@ -19,6 +19,7 @@ interface MarketProductsListClientProps {
 
 	defaultProducts: MarketProductItem[];
 	defaultInitialDone: boolean;
+	defaultNextPageToken: string;
 }
 
 export default function MarketProductsListClient({
@@ -28,6 +29,7 @@ export default function MarketProductsListClient({
 	pageSize,
 	defaultProducts,
 	defaultInitialDone,
+	defaultNextPageToken,
 }: MarketProductsListClientProps) {
 	const search = useUrlSearchParams();
 	const params: MarketListParams = React.useMemo(
@@ -59,13 +61,16 @@ export default function MarketProductsListClient({
 		view.currentTab === "recommend";
 	let products = defaultProducts;
 	let initialDone = defaultInitialDone;
+	let initialNextPageToken = defaultNextPageToken;
 	let seedInitialData = true;
 	if (view.isFollowTab) {
 		products = [];
 		initialDone = false;
+		initialNextPageToken = "";
 	} else if (!isCanonical) {
 		products = [];
 		initialDone = false;
+		initialNextPageToken = "";
 		seedInitialData = false;
 	}
 
@@ -88,6 +93,7 @@ export default function MarketProductsListClient({
 			hashtagLinks={view.hashtagLinks}
 			products={products}
 			initialDone={initialDone}
+			initialNextPageToken={initialNextPageToken}
 			seedInitialData={seedInitialData}
 			hasActiveFilters={view.hasActiveFilters}
 		/>

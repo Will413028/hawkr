@@ -56,10 +56,6 @@ export interface FetchProductsOptions {
 
 	sellerStoreIds?: Array<string | number>;
 
-	followedProductOnly?: boolean;
-
-	followedSellerOnly?: boolean;
-
 	signal?: AbortSignal;
 
 	visitorIp?: string | null;
@@ -97,27 +93,7 @@ export async function fetchProducts(
 	if (options?.sellerStoreIds?.length) {
 		params.set("store_ids", options.sellerStoreIds.map(String).join(","));
 	}
-	if (options?.followedProductOnly) {
-		params.set("followed_product_only", "true");
-	}
-	if (options?.followedSellerOnly) {
-		params.set("followed_seller_only", "true");
-	}
 	const query = Object.fromEntries(params);
-	const needsAuth = options?.followedProductOnly || options?.followedSellerOnly;
-	if (needsAuth) {
-		try {
-			const envelope = await apiClient.public.get<LooseJson>("/products", {
-				query,
-				credentials: "include",
-				signal: options?.signal,
-				visitorIp: options?.visitorIp,
-			});
-			return envelope ?? { data: { records: [] } };
-		} catch {
-			return { data: { records: [] } };
-		}
-	}
 	const envelope = await apiClient.public.get<LooseJson>("/products", {
 		query,
 		credentials: "omit",

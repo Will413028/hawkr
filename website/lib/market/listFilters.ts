@@ -1,3 +1,4 @@
+import { ProductSort } from "@/lib/catalog/public";
 import {
 	getProductPriceDisplay,
 	type PriceFields,
@@ -218,18 +219,18 @@ export function normaliseCategorySelections(
 	return out;
 }
 
-export function mapSort(sort: string) {
+export function mapSort(sort: string): ProductSort | undefined {
 	switch (sort) {
 		case "最新上架":
-			return "LATEST";
+			return ProductSort.LATEST;
 		case "銷量最高":
-			return "SALES";
+			return ProductSort.SALES;
 		case "價格低到高":
-			return "PRICE_ASC";
+			return ProductSort.PRICE_ASC;
 		case "價格高到低":
-			return "PRICE_DESC";
+			return ProductSort.PRICE_DESC;
 		case "評分最高":
-			return "RATING";
+			return ProductSort.RATING;
 		default:
 			return undefined;
 	}
@@ -237,12 +238,15 @@ export function mapSort(sort: string) {
 
 export interface MarketFetchParams {
 	keyword: string;
-	categoryId?: string;
-	sort?: string;
+	categoryIds?: string[];
+	sort?: ProductSort;
 	priceMin?: number;
 	priceMax?: number;
 	hashtags?: string[];
-
-	followedProductOnly?: boolean;
-	followedSellerOnly?: boolean;
+	followedStores?: boolean;
 }
+
+export const FOLLOW_FETCH_PARAMS: MarketFetchParams = {
+	keyword: "",
+	followedStores: true,
+};
