@@ -395,6 +395,8 @@ def check_status_web(css: Css, rep: Report) -> None:
     g = "狀態色（值未變，只列出不判定）web"
     for name, bg, fg in STATUS_PAIRS:
         rep.safe(g, f"{name}：前景 × 底", lambda bg=bg, fg=fg: (css.token(fg), css.token(bg)), "text", enforce=False)
+    for name in ("success", "warning", "danger"):
+        rep.safe("狀態色淡底文字 web", f"{name}-700 × {name}-50", lambda name=name: (css.token(f"--hkui-{name}-700"), css.token(f"--hkui-{name}-50")), "text")
 
 
 def check_home_scope(root: Path, rep: Report) -> None:
