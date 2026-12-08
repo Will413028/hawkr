@@ -501,3 +501,39 @@ func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
 	_, err = e.seller(otherAcct).AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 1, RequestId: uuid.NewV4().String()}))
 	wantCode(t, err, connect.CodeNotFound)
 }
+
+func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	store, acct := e.w.Store()
+	single := e.w.Input("單規格", 3)
+	single.Skus[0].CompareAtPrice = new(int64(150))
+	one := e.w.Active(store, acct, single)
+	multi := e.w.Input("多規格", 3)
+	multi.Axes = []catalog.Axis{{Name: "重量", Values: []string{"小", "中", "大"}}}
+	multi.Skus = []catalog.SkuInput{
+		{Option1: "小", Price: 100, CompareAtPrice: new(int64(180)), StockQty: 1},
+		{Option1: "中", Price: 200, StockQty: 1},
+		{Option1: "大", Price: 300, CompareAtPrice: new(int64(420)), StockQty: 1},
+	}
+	many := e.w.Active(store, acct, multi)
+	plain := e.w.Active(store, acct, e.w.Input("無劃線", 3))
+	r, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(store, 10)}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*pb.ProductSummary{}
+	for _, p := range r.Msg.GetProducts() {
+		got[p.GetId()] = p
+	}
+	if p := got[one.ID.String()]; p.GetDefaultSkuId() != one.Skus[0].ID.String() || p.GetCompareAtMinPrice() != 150 || p.GetCompareAtMaxPrice() != 150 {
+		t.Fatalf("單規格卡片：%v", p)
+	}
+	if p := got[many.ID.String()]; p.DefaultSkuId != nil || p.GetCompareAtMinPrice() != 180 || p.GetCompareAtMaxPrice() != 420 {
+		t.Fatalf("多規格卡片：%v", p)
+	}
+	if p := got[plain.ID.String()]; p.CompareAtMinPrice != nil || p.CompareAtMaxPrice != nil || p.DefaultSkuId == nil {
+		t.Fatalf("沒有劃線價的卡片：%v", p)
+	}
+}

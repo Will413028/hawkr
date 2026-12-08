@@ -157,8 +157,8 @@
    "id": "public-list-exposure-join-dropped",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
-   "old": "::integer AS total_stock\n    FROM catalog.products AS p\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)",
-   "new": "::integer AS total_stock\n    FROM catalog.products AS p\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND $2::timestamptz IS NOT NULL",
+   "old": "::uuid AS default_sku_id\n    FROM catalog.products AS p\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)",
+   "new": "::uuid AS default_sku_id\n    FROM catalog.products AS p\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND $2::timestamptz IS NOT NULL",
    "test": "internal/httpapi/catalog ^TestNonExposableStoreProductsAreInvisibleToThePublic$",
    "why": "搜尋（RELEVANCE）列表內嵌的標準可見性條件不再看店家可不可曝光：不可曝光的店的商品出現在搜尋，停權店測試要紅。"
   },

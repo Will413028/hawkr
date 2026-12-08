@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -81,9 +82,18 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 			FirstPublishTime: optTime(s.FirstPublishedAt),
 			MinPrice:         s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
+			CompareAtMinPrice: s.CompareAtMinPrice, CompareAtMaxPrice: s.CompareAtMaxPrice, DefaultSkuId: optID(s.DefaultSkuID),
 		}
 	}
 	return out, nil
+}
+
+func optID(id *uuid.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	v := id.String()
+	return &v
 }
 
 func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Product, error) {
@@ -223,7 +233,8 @@ func sellerSummaries(images rpc.Images, items []catalog.ProductSummary) ([]*pb.S
 			MinPrice: s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
 			TotalStock: s.TotalStock, LowStockThreshold: s.LowStockThreshold, Etag: catalog.Etag(s.Version),
-			CreateTime: timestamppb.New(s.CreatedAt),
+			CreateTime:        timestamppb.New(s.CreatedAt),
+			CompareAtMinPrice: s.CompareAtMinPrice, CompareAtMaxPrice: s.CompareAtMaxPrice,
 		}
 	}
 	return out, nil

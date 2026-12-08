@@ -49,6 +49,7 @@ func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSumma
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
 		CreatedAt: first.Add(-time.Hour), TotalStock: stock, LowStockThreshold: &low, Version: 13,
+		CompareAtMinPrice: new(int64(130)), CompareAtMaxPrice: new(int64(150)), DefaultSkuID: &uuid.UUID{3},
 	}
 }
 

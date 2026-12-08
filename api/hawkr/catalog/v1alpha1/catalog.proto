@@ -544,6 +544,11 @@ message ProductSummary {
   int32 favorite_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 review_count = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
+  optional int64 compare_at_min_price = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 compare_at_max_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 商品只有一個 SKU 時是它的 ID，卡片可直接加入購物車；多個 SKU 時不設，買家要到商品頁選規格。
+  optional string default_sku_id = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
@@ -593,6 +598,9 @@ message SellerProductSummary {
   // 列表上的上下架動作用它當版本。
   string etag = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
+  optional int64 compare_at_min_price = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 compare_at_max_price = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ProductInput 是商品的完整可寫內容。修改是整體取代：沒有帶的圖片、選項軸與 SKU 組合會被移除。

@@ -266,6 +266,10 @@ type ProductSummary struct {
 	TotalStock        int32
 	LowStockThreshold *int32
 	Version           int64
+
+	CompareAtMinPrice *int64
+	CompareAtMaxPrice *int64
+	DefaultSkuID      *uuid.UUID
 }
 
 type ProductCard struct {
