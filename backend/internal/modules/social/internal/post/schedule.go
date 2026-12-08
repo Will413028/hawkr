@@ -149,7 +149,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		if posted, err = s.Own(ctx, st.StoreID, row.ID); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.postWritten(posted.ID, posted.StoreID, posted.Body, posted.Version, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.postWritten(posted, &out.PublishAt, actor)}, actor)
 	})
 	if err != nil {
 		return model.ScheduledPost{}, err
@@ -198,17 +198,6 @@ func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uu
 		return err
 	})
 	return out, err
-}
-
-func (s *Service) PendingSchedule(ctx context.Context, storeID int64, postID uuid.UUID) (model.Schedule, error) {
-	row, err := s.q(ctx).GetPendingScheduleOfPost(ctx, postID)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.StoreID != storeID {
-		return model.Schedule{}, apperr.NotFound("%s", text.PostScheduleNotFound(uitext.LocaleFrom(ctx)))
-	}
-	if err != nil {
-		return model.Schedule{}, fmt.Errorf("social：讀取貼文的排程 %s：%w", postID, err)
-	}
-	return schedule.Of(row), nil
 }
 
 func (s *Service) ListPendingSchedules(ctx context.Context, storeID int64, after *model.ScheduleCursor, size int32) (model.SchedulePage, error) {

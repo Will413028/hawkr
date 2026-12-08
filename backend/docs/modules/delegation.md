@@ -13,13 +13,15 @@
 
 ## 2. 資料
 
-五張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
+七張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
 
 - `admin_eligibilities`：管理員代行資格，只存管理員 ID；沒有列即未開通。
 - `delegated_operation_sessions`：操作者、對象、店家快照、理由、能力與期限；credential、handoff code 只存雜湊。主鍵是 bigint IDENTITY（舊 gateway 與 admin 契約以數字 ID 指稱）。
 - `seller_delegation_authorizations`：每店終生一列的授權；全域列有定義但營運不建立。
 - `delegation_authorization_audit_logs`：授權治理歷史及冪等紀錄，只追加。
 - `admin_operation_audit_logs`：先寫 PENDING intent、再以 CAS 確認一次；`resource_id` 原樣保存為 text。
+- `admin_operation_audit_log_items`：批次動作的逐項記錄，隨稽核列保存。
+- `operation_replays`：代行寫入的重送回應（寫入後的資源快照），主鍵兼外鍵 `audit_log_id`；session 結束後刪除（§6）。
 
 TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，不是環境變數。
 
@@ -83,6 +85,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 批次上限 50。
 - 動作（19 個）、原因碼與能力都有 DB CHECK。
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
+- 代行 Connect 的單段寫入在同一個 transaction 另寫 `operation_replays` 一列（主鍵兼外鍵 `audit_log_id`），存寫入後的資源快照（商品、或貼文與排程時間）；同一個 session 的重送只從它回應、不讀資源；session 結束後週期 job `delegation.delete_ended_replays` 刪列，稽核列不動；回應列不在時當新請求重驗 session（ADR `2026-09-27-delegation-module`「代行重送回第一次的結果」修訂）。
 
 ## 7. 管理員代行資格
 

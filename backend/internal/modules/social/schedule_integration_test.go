@@ -250,9 +250,9 @@ func TestRescheduleReplacesThePendingSchedule(t *testing.T) {
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("被取代的排程的 job 到點什麼都不做：%s", got)
 	}
-	got := mustV[social.Schedule](t)(f.module.PendingSchedule(ctx, storeID, p.ID))
-	if got.ID != second.ID {
-		t.Fatalf("%+v", got)
+	page := mustV[social.SchedulePage](t)(f.module.ListPendingSchedules(ctx, storeID, nil, 10))
+	if len(page.Schedules) != 1 || page.Schedules[0].ID != second.ID {
+		t.Fatalf("%+v", page.Schedules)
 	}
 }
 
@@ -425,8 +425,8 @@ func TestOwnerCancelsTheSchedule(t *testing.T) {
 	if evs := f.events.canceledEvents(); len(evs) != 1 || evs[0].Reason != social.CancelOwnerCanceled {
 		t.Fatalf("再取消一次是 no-op：%+v", evs)
 	}
-	if _, err := f.module.PendingSchedule(ctx, storeID, p.ID); kindOf(err) != apperr.KindNotFound {
-		t.Fatalf("%v", err)
+	if page := mustV[social.SchedulePage](t)(f.module.ListPendingSchedules(ctx, storeID, nil, 10)); len(page.Schedules) != 0 {
+		t.Fatalf("取消後仍有待發布的排程：%+v", page.Schedules)
 	}
 	f.advance(time.Hour)
 	must(t, f.module.PublishScheduled(ctx, s.ID))

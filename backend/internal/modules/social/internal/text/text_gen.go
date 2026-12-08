@@ -225,10 +225,6 @@ func PostScheduleEtagRequired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "排程發布必須帶讀取時的版本（etag）", Locale: uitext.ZhTW}
 }
 
-func PostScheduleNotFound(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "這篇貼文沒有待發布的排程", Locale: uitext.ZhTW}
-}
-
 func PostScheduleStatusInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已發布的貼文不能排程", Locale: uitext.ZhTW}
 }

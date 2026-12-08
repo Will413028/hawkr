@@ -152,6 +152,7 @@ type ChangedField struct {
 
 type AuditLog struct {
 	Items        []AuditItem
+	Replay       json.RawMessage
 	ID           uuid.UUID
 	SessionID    int64
 	Actor        DelegationActor
@@ -273,6 +274,7 @@ type OperationOutcome struct {
 
 	VersionAfter int64
 	Items        []AuditItem
+	Snapshot     json.RawMessage
 }
 
 type AuditItem struct {

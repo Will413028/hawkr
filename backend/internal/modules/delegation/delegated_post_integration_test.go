@@ -136,13 +136,11 @@ func (f *fixture) writePost(c DelegatedCaller, w DelegatedWrite, do func(ctx con
 	}
 	out.Res = res
 	if res.Replayed {
-		id, err := uuid.Parse(res.ResourceID)
+		snap, err := ReplayedSnapshot[social.PostSnapshot](res)
 		if err != nil {
 			return written{}, err
 		}
-		if out.Post, err = f.realSocial.MyPost(ctx, res.Store, id); err != nil {
-			return written{}, err
-		}
+		out.Post, out.PublishAt = snap.Post, snap.PublishAt
 	}
 	return out, nil
 }
@@ -331,8 +329,12 @@ func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	later, err := f.createPost(c, op, "只該有一篇", "tok-fixed")
-	if err != nil || !later.Res.Replayed || later.Post.Body != "後來改的" {
-		t.Fatalf("重送要回目前的樣子：%+v %v", later.Post.Body, err)
+	if err != nil || !later.Res.Replayed || later.Post.Body != "只該有一篇" || later.Post.Version != first.Post.Version {
+		t.Fatalf("重送要回第一次的結果，不讀目前的貼文：%+v %v", later.Post, err)
+	}
+	f.exec(t, `UPDATE social.posts SET deleted_at = now() WHERE id = $1`, first.Post.ID)
+	if gone, err := f.createPost(c, op, "只該有一篇", "tok-fixed"); err != nil || gone.Post.ID != first.Post.ID {
+		t.Fatalf("貼文刪除後重送 = %+v %v，預期回第一次的結果", gone.Post, err)
 	}
 	_, err = f.createPost(c, op, "別的內容", "tok-fixed")
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -593,7 +595,8 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 	o := f.newOperator(t, "sched")
 	p := f.draftPost(t, o.storeID)
 	op := f.op("先排好")
-	s, err := f.schedulePost(f.caller(t, o, methodSchedule), op, p.ID, p.Version, f.now.Add(time.Hour))
+	at := f.now.Add(time.Hour)
+	s, err := f.schedulePost(f.caller(t, o, methodSchedule), op, p.ID, p.Version, at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -616,6 +619,10 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 	}
 	if reason == nil || *reason != "先排好" {
 		t.Fatalf("到點發布的稽核理由 = %v", reason)
+	}
+	again, err := f.schedulePost(f.caller(t, o, methodSchedule), op, p.ID, p.Version, at)
+	if err != nil || !again.Res.Replayed || again.PublishAt == nil || !again.PublishAt.Equal(*s.PublishAt) || again.Post.Version != s.Post.Version {
+		t.Fatalf("排程已發布後重送 = %+v %v，預期第一次的貼文與排程時間 %v", again, err, s.PublishAt)
 	}
 }
 

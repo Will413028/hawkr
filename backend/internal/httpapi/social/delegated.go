@@ -21,7 +21,6 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
@@ -61,7 +60,6 @@ type DelegationRunner = httpdelegation.Runner
 
 type DelegatedPosts interface {
 	Owner
-	PendingSchedule(ctx context.Context, storeID int64, postID uuid.UUID) (social.Schedule, error)
 }
 
 type Delegated struct {
@@ -108,23 +106,11 @@ func (h *Delegated) delegatedWrite(ctx context.Context, w moddelegation.Delegate
 		return social.Post{}, seller.Store{}, "", nil, err
 	}
 	if res.Replayed {
-		id, err := uuid.Parse(res.ResourceID)
+		snap, err := moddelegation.ReplayedSnapshot[social.PostSnapshot](res)
 		if err != nil {
-			return social.Post{}, seller.Store{}, "", nil, fmt.Errorf("httpapi/social：稽核列 %s 的資源 ID %q：%w", res.AuditLogID, res.ResourceID, err)
-		}
-		if post, err = h.posts.MyPost(ctx, res.Store, id); err != nil {
 			return social.Post{}, seller.Store{}, "", nil, err
 		}
-		if c.Method.Action == moddelegation.AuditPostSchedule {
-			s, err := h.posts.PendingSchedule(ctx, res.Store.StoreID, id)
-			switch {
-			case err == nil:
-				at := s.PublishAt
-				publishAt = &at
-			case apperr.KindOf(err) != apperr.KindNotFound:
-				return social.Post{}, seller.Store{}, "", nil, err
-			}
-		}
+		post, publishAt = snap.Post, snap.PublishAt
 	}
 	return post, res.Store, res.AuditLogID.String(), publishAt, nil
 }

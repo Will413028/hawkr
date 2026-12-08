@@ -143,14 +143,33 @@ func (s *Service) publishedEvent(ctx context.Context, p store.SocialPost, now ti
 	if origin == model.OriginScheduled {
 		e.ScheduleID, e.ScheduledBy = sc.ID, model.ScheduledBy{Kind: model.ScheduleKind(sc.ScheduledByKind), Ref: sc.ScheduledByRef}
 	}
+	if actor != nil {
+		w, err := s.rowWritten(ctx, p, actor)
+		if err != nil {
+			return err
+		}
+		e.Snapshot = &w.Snapshot
+	}
 	return delegatedactor.Publish(ctx, s.d.Events, e, actor)
 }
 
-func (s *Service) postWritten(id uuid.UUID, storeID int64, body string, version int64, actor *delegatedactor.Actor) model.PostWritten {
+func (s *Service) postWritten(p model.Post, publishAt *time.Time, actor *delegatedactor.Actor) model.PostWritten {
 	return model.PostWritten{
-		EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), PostID: id, StoreID: storeID,
-		Preview: model.TruncateRunes(body, model.PreviewMaxRunes), Version: version, Actor: actor,
+		EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), PostID: p.ID, StoreID: p.StoreID,
+		Preview: model.TruncateRunes(p.Body, model.PreviewMaxRunes), Version: p.Version, Actor: actor,
+		Snapshot: model.PostSnapshot{Post: p, PublishAt: publishAt},
 	}
+}
+
+func (s *Service) rowWritten(ctx context.Context, row store.SocialPost, actor *delegatedactor.Actor) (model.PostWritten, error) {
+	if actor == nil {
+		return s.postWritten(model.Post{ID: row.ID, StoreID: row.StoreID, Body: row.Body, Version: row.Version}, nil, nil), nil
+	}
+	p, err := s.Own(ctx, row.StoreID, row.ID)
+	if err != nil {
+		return model.PostWritten{}, err
+	}
+	return s.postWritten(p, nil, actor), nil
 }
 
 func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store.SocialPost, now time.Time, origin model.PostOrigin, sc store.SocialPostSchedule, actor *delegatedactor.Actor) error {
@@ -271,7 +290,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		if out, err = s.Own(ctx, st.StoreID, id); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostCreated{PostWritten: s.postWritten(out.ID, out.StoreID, out.Body, out.Version, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostCreated{PostWritten: s.postWritten(out, nil, actor)}, actor)
 	})
 	if err != nil && in.RequestID != nil && errors.Is(err, media.ErrUploadAlreadyConfirmed) {
 		row, ok, rerr := s.replay(ctx, s.q(ctx), st.StoreID, in.RequestID, hash)
@@ -463,7 +482,7 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 		if out, err = s.Own(ctx, st.StoreID, in.PostID); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostUpdated{PostWritten: s.postWritten(out.ID, out.StoreID, out.Body, out.Version, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostUpdated{PostWritten: s.postWritten(out, nil, actor)}, actor)
 	})
 	if err != nil {
 		return model.Post{}, err
@@ -492,7 +511,11 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 			return err
 		}
 		if row.Status == string(model.StatusPublished) {
-			return delegatedactor.Publish(ctx, s.d.Events, model.PostPublishRepeated{PostWritten: s.postWritten(row.ID, row.StoreID, row.Body, row.Version, actor)}, actor)
+			w, err := s.rowWritten(ctx, row, actor)
+			if err != nil {
+				return err
+			}
+			return delegatedactor.Publish(ctx, s.d.Events, model.PostPublishRepeated{PostWritten: w}, actor)
 		}
 		if row.Version != version {
 			return versionConflict(ctx)
@@ -527,7 +550,11 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		}
 		switch model.PostStatus(row.Status) {
 		case model.StatusUnpublished:
-			return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublishRepeated{PostWritten: s.postWritten(row.ID, row.StoreID, row.Body, row.Version, actor)}, actor)
+			w, err := s.rowWritten(ctx, row, actor)
+			if err != nil {
+				return err
+			}
+			return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublishRepeated{PostWritten: w}, actor)
 		case model.StatusDraft:
 			return apperr.FailedPrecondition("%s", text.PostUnpublishDraft(uitext.LocaleFrom(ctx)))
 		case model.StatusPublished:
@@ -545,7 +572,11 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		if err := s.d.Cache.BustPost(ctx, postID, st.StoreID); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublished{PostWritten: s.postWritten(upd.ID, upd.StoreID, upd.Body, upd.Version, actor)}, actor)
+		w, err := s.rowWritten(ctx, upd, actor)
+		if err != nil {
+			return err
+		}
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublished{PostWritten: w}, actor)
 	})
 	if err != nil {
 		return model.Post{}, err

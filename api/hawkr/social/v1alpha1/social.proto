@@ -829,7 +829,7 @@ service SocialDelegatedService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次建立的貼文目前的樣子，
+  // CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次寫入後的結果（第一次寫入時存下的貼文與排程時間，不讀貼文目前的樣子；貼文之後被改或刪也一樣），
   // 不重複建立、不重複寫稽核；內容不同回 failed_precondition。需要能力 posts.write。
   rpc CreateStorePost(CreateStorePostRequest) returns (CreateStorePostResponse);
 

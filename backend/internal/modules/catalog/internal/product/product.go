@@ -51,8 +51,8 @@ type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-func (s *Service) written(id uuid.UUID, storeID int64, title string, version int64, actor *delegatedactor.Actor) model.ProductWritten {
-	return model.ProductWritten{EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), ProductID: id, StoreID: storeID, Title: title, Version: version, Actor: actor}
+func (s *Service) written(p model.Product, actor *delegatedactor.Actor) model.ProductWritten {
+	return model.ProductWritten{EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), ProductID: p.ID, StoreID: p.StoreID, Title: p.Title, Version: p.Version, Actor: actor, Snapshot: p}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -130,7 +130,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		if out, err = s.load(ctx, q, id, storeID, nil); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.ProductCreated{ProductWritten: s.written(id, storeID, out.Title, out.Version, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductCreated{ProductWritten: s.written(out, actor)}, actor)
 	})
 	var rep errReplayed
 	if errors.As(err, &rep) {
@@ -250,7 +250,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 				return err
 			}
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.ProductUpdated{ProductWritten: s.written(productID, storeID, out.Title, out.Version, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductUpdated{ProductWritten: s.written(out, actor)}, actor)
 	})
 	return out, err
 }
@@ -264,11 +264,8 @@ func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.U
 	}
 	var out model.Product
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.setStatus(ctx, storeID, productID, version, to, actor); err != nil {
-			return err
-		}
 		var err error
-		out, err = s.load(ctx, s.q(ctx), productID, storeID, nil)
+		out, err = s.setStatus(ctx, storeID, productID, version, to, actor)
 		return err
 	})
 	return out, err
@@ -287,80 +284,88 @@ func (s *Service) LockForEvidence(ctx context.Context, productID uuid.UUID) (mod
 	return s.loadScoped(ctx, q, productID, scope{admin: true})
 }
 
-func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) error {
+func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
 	q := s.q(ctx)
 	cur, err := s.lock(ctx, q, storeID, productID)
 	if err != nil {
-		return err
+		return model.Product{}, err
 	}
 	from := model.ProductStatus(cur.Status)
 	if to == model.StatusActive {
 		pending, err := s.d.HasOpenReview(ctx, productID)
 		if err != nil {
-			return err
+			return model.Product{}, err
 		}
 		if pending {
-			return model.ErrMatchReviewPending
+			return model.Product{}, model.ErrMatchReviewPending
 		}
 	}
 	if from == to {
-		w := s.written(productID, storeID, cur.Title, cur.ContentVersion, actor)
+		out, err := s.load(ctx, q, productID, storeID, nil)
+		if err != nil {
+			return model.Product{}, err
+		}
+		w := s.written(out, actor)
 		switch to {
 		case model.StatusActive:
-			return delegatedactor.Publish(ctx, s.d.Events, model.ProductPublishRepeated{ProductWritten: w}, actor)
+			return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublishRepeated{ProductWritten: w}, actor)
 		case model.StatusArchived:
-			return delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublishRepeated{ProductWritten: w}, actor)
+			return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublishRepeated{ProductWritten: w}, actor)
 		case model.StatusDraft:
 		}
-		return nil
+		return out, nil
 	}
 	if actor != nil && from == model.StatusDraft && to == model.StatusArchived {
-		return model.ErrNotPublished
+		return model.Product{}, model.ErrNotPublished
 	}
 	if cur.ContentVersion != version {
-		return model.ErrVersionConflict
+		return model.Product{}, model.ErrVersionConflict
 	}
 	if to == model.StatusActive {
 		covered, err := s.d.HasActiveMeasure(ctx, productID)
 		if err != nil {
-			return err
+			return model.Product{}, err
 		}
 		if covered {
-			return model.ErrActiveMeasure
+			return model.Product{}, model.ErrActiveMeasure
 		}
 		imgs, err := q.ListProductImages(ctx, productID)
 		if err != nil {
-			return err
+			return model.Product{}, err
 		}
 		if !slices.ContainsFunc(imgs, func(i store.CatalogProductImage) bool { return i.Kind == kindGallery }) {
-			return model.ErrActiveRequiresGalleryImage
+			return model.Product{}, model.ErrActiveRequiresGalleryImage
 		}
 		configured, err := s.d.ShippingFeeSet(ctx, storeID)
 		if err != nil {
-			return err
+			return model.Product{}, err
 		}
 		if !configured {
-			return apperr.FailedPrecondition("%s", text.ProductShippingFeeRequired(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)
+			return model.Product{}, apperr.FailedPrecondition("%s", text.ProductShippingFeeRequired(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)
 		}
 	}
 	if err := q.SetProductStatus(ctx, store.SetProductStatusParams{ID: productID, Status: string(to), Now: s.d.Now()}); err != nil {
-		return err
+		return model.Product{}, err
 	}
-	w := s.written(productID, storeID, cur.Title, cur.ContentVersion+1, actor)
+	out, err := s.load(ctx, q, productID, storeID, nil)
+	if err != nil {
+		return model.Product{}, err
+	}
+	w := s.written(out, actor)
 	switch to {
 	case model.StatusActive:
 		if err := s.d.Restock.ProductActivated(ctx, productID); err != nil {
-			return err
+			return model.Product{}, err
 		}
 		if err := s.d.Screen(ctx, productID); err != nil {
-			return err
+			return model.Product{}, err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished{ProductWritten: w}, actor)
+		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished{ProductWritten: w}, actor)
 	case model.StatusArchived:
-		return delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublished{ProductWritten: w}, actor)
+		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublished{ProductWritten: w}, actor)
 	case model.StatusDraft:
 	}
-	return nil
+	return out, nil
 }
 
 func (s *Service) UnpublishMany(ctx context.Context, storeID int64, items []model.VersionedProduct, actor *delegatedactor.Actor) ([]model.UnpublishedItem, error) {

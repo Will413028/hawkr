@@ -798,6 +798,8 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Inbox.PeriodicJobs())
 	registry.addPeriodic(deps.Social.PeriodicJobs())
 	registry.addPeriodic(deps.Review.PeriodicJobs())
+	registry.addWorkers(deps.Events.Delegation.AddWorkers)
+	registry.addPeriodic(deps.Events.Delegation.PeriodicJobs())
 	registry.addPeriodic(deps.IM.PeriodicJobs())
 	registry.addPeriodic(deps.Moderation.PeriodicJobs())
 	registry.addPeriodic(deps.Notification.PeriodicJobs())

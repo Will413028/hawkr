@@ -13,7 +13,7 @@
    "id": "status-etag-not-compared",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\tif cur.ContentVersion != version {\n\t\treturn model.ErrVersionConflict\n\t}\n\tif to == model.StatusActive {",
+   "old": "\tif cur.ContentVersion != version {\n\t\treturn model.Product{}, model.ErrVersionConflict\n\t}\n\tif to == model.StatusActive {",
    "new": "\tif to == model.StatusActive {",
    "test": "internal/modules/catalog ^TestStaleEtagIsRejectedAndStockChangesDoNotMoveIt$",
    "why": "上下架不再比對 etag：用過期畫面上架別人剛改的內容也成功，測試要紅。"
@@ -346,7 +346,7 @@
    "id": "restock-activation-does-not-enqueue",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\tif err := s.d.Restock.ProductActivated(ctx, productID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "old": "\t\tif err := s.d.Restock.ProductActivated(ctx, productID); err != nil {\n\t\t\treturn model.Product{}, err\n\t\t}\n",
    "new": "",
    "test": "internal/modules/catalog ^TestRestockIsEnqueuedWhenAProductBecomesActiveWithStock$",
    "why": "DRAFT 或 ARCHIVED 改回 ACTIVE 時有庫存的 SKU 不排補貨 job，測試要紅。"

@@ -29,6 +29,13 @@ func (m *Module) LookupOperation(ctx context.Context, in model.OperationAuditInp
 		return model.AuditLog{}, false, model.Deny(model.DenialIdempotencyKeyReused, "request_id 已用於不同的請求內容")
 	}
 	out := toAuditLog(existing)
+	replay, err := m.q(ctx).GetOperationReplay(ctx, existing.ID)
+	switch {
+	case err == nil:
+		out.Replay = replay
+	case !errors.Is(err, pgx.ErrNoRows):
+		return model.AuditLog{}, false, fmt.Errorf("delegation：讀取代行重送的回應：%w", err)
+	}
 	if model.AuditAction(existing.Action) == model.AuditProductBatchUnpublish {
 		items, err := m.q(ctx).ListDelegationAuditLogItems(ctx, existing.ID)
 		if err != nil {
@@ -112,6 +119,11 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 	}
 	if len(outcome.Items) > 0 && in.Action != model.AuditProductBatchUnpublish {
 		return fmt.Errorf("delegation：只有批次動作的稽核列帶商品清單，卻收到 %s 的 %d 項", in.Action, len(outcome.Items))
+	}
+	if len(outcome.Snapshot) > 0 {
+		if err := q.InsertOperationReplay(ctx, store.InsertOperationReplayParams{AuditLogID: row.ID, Response: outcome.Snapshot, Now: now}); err != nil {
+			return fmt.Errorf("delegation：寫入代行重送的回應：%w", err)
+		}
 	}
 	for _, it := range outcome.Items {
 		before, after := it.VersionBefore, it.VersionAfter
