@@ -14,6 +14,7 @@ import type { DelegatedMutationMeta } from "@/lib/api/delegated";
 import { PRODUCT_STATUS_LABEL, ProductStatus } from "@/lib/codemeta/enums";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useInvalidateSellerProducts } from "@/lib/hooks/useSellerProducts";
+import { useMyOnboarding } from "@/lib/hooks/useSellerSelf";
 import { ossImageUrl } from "@/lib/media/cdn";
 import {
 	fetchSellerSalesCounts,
@@ -35,6 +36,7 @@ import {
 	nextSummaryTabIndex,
 	SummaryStatCard,
 } from "../components/SummaryStatCard";
+import ShippingFeePrerequisiteNotice from "./components/ShippingFeePrerequisiteNotice";
 import ProductEditDrawer, { openDrawerOnPlainClick } from "./ProductEditDrawer";
 import ProductReviewsDrawer from "./ProductReviewsDrawer";
 import {
@@ -66,6 +68,7 @@ export default function ProductsPage() {
 	const canWrite = !delegated || scope.hasCapability("products.write");
 	const productRepo = scope.repos.products;
 	const invalidateSellerProducts = useInvalidateSellerProducts();
+	const { onboarding, refetch: refetchOnboarding } = useMyOnboarding();
 
 	const [items, setItems] = React.useState<SellerProductListItem[]>([]);
 	const [summaryItems, setSummaryItems] = React.useState<
@@ -248,11 +251,17 @@ export default function ProductsPage() {
 					return;
 				}
 				setError(e instanceof Error ? e.message : "更新狀態失敗");
+				if (target === "4004") void refetchOnboarding();
 			} finally {
 				setBusyId(null);
 			}
 		},
-		[patchStatusLocal, invalidateSellerProducts, productRepo],
+		[
+			patchStatusLocal,
+			invalidateSellerProducts,
+			productRepo,
+			refetchOnboarding,
+		],
 	);
 
 	const confirmSetStatus = React.useCallback(
@@ -739,6 +748,7 @@ export default function ProductsPage() {
 				</>
 			}
 		>
+			<ShippingFeePrerequisiteNotice onboarding={onboarding} />
 			<div
 				className={`seller-inventory__stats seller-summary-rail seller-summary-rail--compact-phone${
 					statCardCount === 5 ? " seller-inventory__stats--5" : ""
@@ -1315,6 +1325,7 @@ export default function ProductsPage() {
 					onClose={closeEdit}
 					onToggleExpanded={toggleEditExpanded}
 					onMutated={handleRefresh}
+					onPublishFailed={() => void refetchOnboarding()}
 				/>
 			)}
 			{!delegated && (

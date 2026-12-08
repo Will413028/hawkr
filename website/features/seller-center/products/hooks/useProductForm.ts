@@ -31,6 +31,7 @@ export interface UseProductFormArgs {
 	productId?: number | string;
 
 	onMutated?: () => void;
+	onPublishFailed?: () => void;
 }
 
 export interface UseProductFormResult {
@@ -61,6 +62,7 @@ export function useProductForm({
 	mode,
 	productId,
 	onMutated,
+	onPublishFailed,
 }: UseProductFormArgs): UseProductFormResult {
 	const router = useObservedRouter("seller_product_form");
 	const invalidateSellerProducts = useInvalidateSellerProducts();
@@ -182,6 +184,7 @@ export function useProductForm({
 			} catch (e2) {
 				setErrors([e2 instanceof Error ? e2.message : "儲存失敗"]);
 				setSubmitting(false);
+				if (action === "publish") onPublishFailed?.();
 				return false;
 			} finally {
 				submitInFlight.current = succeeded;
@@ -192,6 +195,7 @@ export function useProductForm({
 			loadStatus,
 			mode,
 			onMutated,
+			onPublishFailed,
 			productId,
 			router,
 			invalidateSellerProducts,

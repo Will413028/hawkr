@@ -2,6 +2,9 @@
   "default": {
     "evidence.image_unavailable": {
       "message": "This product image is unavailable for takedown evidence. Check that the image is still available."
+    },
+    "product.shipping_fee_required": {
+      "message": "Set up your store's shipping fee before publishing products."
     }
   }
 }

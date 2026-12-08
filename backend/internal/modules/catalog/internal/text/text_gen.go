@@ -14,3 +14,11 @@ func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	}
 	return uitext.Message{Text: "商品圖片目前無法作為下架證據，請確認圖片仍可使用", Locale: uitext.ZhTW}
 }
+
+func ProductShippingFeeRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Set up your store's shipping fee before publishing products.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商店還沒有設定運費，設定後才能上架商品。", Locale: uitext.ZhTW}
+}
