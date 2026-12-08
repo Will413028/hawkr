@@ -71,17 +71,6 @@ func (s *Service) StockIncreased(ctx context.Context, skuID uuid.UUID, added int
 	})
 }
 
-func (s *Service) Purchasable(ctx context.Context, skuID uuid.UUID) (bool, error) {
-	st, err := s.q(ctx).GetSkuRestockState(ctx, store.GetSkuRestockStateParams{ID: skuID, At: s.d.Now()})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return st.Purchasable, nil
-}
-
 func (s *Service) ProductActivated(ctx context.Context, productID uuid.UUID) error {
 	now := s.d.Now()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {

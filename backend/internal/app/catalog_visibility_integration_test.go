@@ -457,12 +457,12 @@ func (f *visibilityFixture) expectBuyerVisibility(p catalog.Product, visible boo
 			t.Errorf("%s：%s ok=%v active=%v，預期 active=%v", label, name, ok, snap.Active, visible)
 		}
 	}
-	purchasable, err := f.catalog.SkuPurchasable(ctx, sku)
+	purchases, err := f.catalog.Purchasability(ctx, map[uuid.UUID]int32{sku: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if purchasable != visible {
-		t.Errorf("%s：SkuPurchasable=%v，預期 %v", label, purchasable, visible)
+	if ok := purchases[sku].Status == catalog.PurchaseOK; ok != visible {
+		t.Errorf("%s：Purchasability ok=%v，預期 %v", label, ok, visible)
 	}
 	before := f.stockOf(p)
 	err = f.deduct(p)

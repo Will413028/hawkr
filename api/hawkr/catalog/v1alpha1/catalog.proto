@@ -540,6 +540,8 @@ message ProductSummary {
   int32 favorite_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 review_count = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 商品只有一個規格時是那個規格的 ID；有多個規格時不設，client 先讓使用者選規格。能不能買看 availability，這個欄位只識別規格。
+  optional string single_sku_id = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
