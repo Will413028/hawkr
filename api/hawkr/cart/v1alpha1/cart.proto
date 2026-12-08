@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package hawkr.cart.v1alpha1;
+
+import "google/api/field_behavior.proto";
+import "google/rpc/error_details.proto";
+import "hawkr/common/v1alpha1/image.proto";
+import "hawkr/common/v1alpha1/limits.proto";
+import "hawkr/common/v1alpha1/store_card.proto";
+
+service CartAppService {
+  rpc GetCart(GetCartRequest) returns (GetCartResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc AddCartItem(AddCartItemRequest) returns (AddCartItemResponse);
+
+  rpc UpdateCartItemQuantity(UpdateCartItemQuantityRequest) returns (UpdateCartItemQuantityResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc RemoveCartItems(RemoveCartItemsRequest) returns (RemoveCartItemsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GetCartRequest {
+  repeated string selected_sku_ids = 1 [(hawkr.common.v1alpha1.limits).max_items = 100];
+}
+
+message GetCartResponse {
+  Cart cart = 1;
+}
+
+message AddCartItemRequest {
+  string sku_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 quantity = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message AddCartItemResponse {
+  Cart cart = 1;
+}
+
+message UpdateCartItemQuantityRequest {
+  string sku_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 quantity = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateCartItemQuantityResponse {
+  Cart cart = 1;
+}
+
+message RemoveCartItemsRequest {
+  repeated string sku_ids = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_items = 100
+  ];
+}
+
+message RemoveCartItemsResponse {
+  Cart cart = 1;
+}
+
+message Cart {
+  repeated CartStoreGroup groups = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 total_quantity = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CartStoreGroup {
+  hawkr.common.v1alpha1.StoreCard store = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated CartLine lines = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 selected_subtotal = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ShippingFeePreview shipping_fee_preview = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ShippingFeePreview {
+  oneof fee {
+    int64 amount = 1;
+    bool not_configured = 2;
+  }
+}
+
+message CartLine {
+  string sku_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string product_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string title = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string sku_name = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.Image image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 price = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 compare_at_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 quantity = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 available_quantity = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  CartLineUnavailability unavailability = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CartLineUnavailability {
+  CartLineUnavailableReason reason = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.rpc.LocalizedMessage message = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum CartLineUnavailableReason {
+  CART_LINE_UNAVAILABLE_REASON_UNSPECIFIED = 0;
+  CART_LINE_UNAVAILABLE_REASON_NOT_PURCHASABLE = 1;
+  CART_LINE_UNAVAILABLE_REASON_OUT_OF_STOCK = 2;
+  CART_LINE_UNAVAILABLE_REASON_INSUFFICIENT_STOCK = 3;
+}

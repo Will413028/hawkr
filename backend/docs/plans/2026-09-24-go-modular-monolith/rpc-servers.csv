@@ -164,13 +164,13 @@ BuyerService,GetBuyerEntitlement,buyer-service,api: buyer.Entitlement；ai-servi
 BuyerService,AssignMembership,buyer-service,api: buyer.AssignMembership；沒有對外入口（後台 agent_entitlements 刪除，A3 計畫「不搬」）
 BuyerService,ListMembershipPlans,buyer-service,http: BuyerAdminService.ListMembershipPlans
 BuyerService,UpdateMembershipPlan,buyer-service,http: BuyerAdminService.UpdateMembershipPlan
-CartService,AddItem,cart-service,
-CartService,GetCart,cart-service,
-CartService,MergeCart,cart-service,
-CartService,SetItemQuantity,cart-service,
-CartService,CheckoutLock,cart-service,
-CartService,CheckoutUnlock,cart-service,
-CartService,RemoveItemsByCheckoutId,cart-service,
+CartService,AddItem,cart-service,api: CartAppService.AddCartItem（app Connect，modules/cart，加總，B6 D5）
+CartService,GetCart,cart-service,api: CartAppService.GetCart（app Connect，modules/cart，即時讀 catalog，B6 D3／D4）
+CartService,MergeCart,cart-service,removed: 不做訪客購物車與合併（B6 D1）
+CartService,SetItemQuantity,cart-service,api: CartAppService.UpdateCartItemQuantity；數量 0 不刪，刪除改 RemoveCartItems（B6 D5）
+CartService,CheckoutLock,cart-service,removed: 購物車不上鎖，扣住歸 B8 ordering（B6 D2）
+CartService,CheckoutUnlock,cart-service,removed: 購物車不上鎖，扣住歸 B8 ordering（B6 D2）
+CartService,RemoveItemsByCheckoutId,cart-service,api: cart.RemovePurchased（in-process，ordering 在建單的 transaction 內扣件數，B6 D2 修訂）
 CategoryService,GetCategoryTree,product-service,http: catalog Public 分類樹（版本化種子，D8）；procurement 經模組 API
 CategoryService,GetChildCategories,product-service,removed: 無 client（B4 D5）
 CategoryService,CreateCategory,product-service,removed: 平台固定分類法，賣家不建分類（B4 D8）
@@ -499,8 +499,8 @@ ProductService,PurgeProductCache,product-service,removed: 無 client（B4 D5）
 ProductService,DeductStock,product-service,api: catalog 扣庫存（stock_movements 冪等，D2）；B8 前經 legacy/catalogserver（D1）
 ProductService,RestoreStock,product-service,api: catalog 依原扣減歸還（D2）；B8 前經 legacy/catalogserver 與 catalogconsumer（D1）
 ProductService,GetStock,product-service,removed: 無在用呼叫端（B4 D5、CD8；ai-service 隨 A9 刪，D12）
-ProductService,GetProductSimple,product-service,api: legacy/catalogserver 轉接 cart（D1），B6 刪
-ProductService,BatchGetSkuCartInfo,product-service,api: legacy/catalogserver 轉接 cart（D1），B6 刪
+ProductService,GetProductSimple,product-service,api: legacy/catalogserver 轉接 cart（D1），B6-5 刪
+ProductService,BatchGetSkuCartInfo,product-service,api: legacy/catalogserver 轉接 cart（D1），B6-5 刪
 ProductService,BatchGetProductForCheckout,product-service,api: catalog 結帳快照 API（D20），B8 前經 legacy/catalogserver
 ProductService,GetProductsByIDs,product-service,api: catalog 批次卡片，seller／social／buyer port 改接（B4-4）
 ProductService,GetRelatedProducts,product-service,removed: 無 client（B4 D5）

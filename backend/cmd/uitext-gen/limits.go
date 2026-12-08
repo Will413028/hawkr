@@ -16,6 +16,8 @@ import (
 const limitsOption protoreflect.FullName = "hawkr.common.v1alpha1.limits"
 
 var limitsGoTargets = map[string]struct{ Dir, Package string }{
+	"cart": {"backend/internal/modules/cart/internal/model", "model"},
+
 	"catalog": {"backend/internal/modules/catalog/internal/model", "model"},
 
 	"admin.catalog": {"backend/internal/modules/catalog/internal/model", "model"},

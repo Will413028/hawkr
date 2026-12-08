@@ -16,6 +16,7 @@ import (
 	ch "{{.Module}}/internal/httpapi/characterize"
 	"{{.Module}}/internal/modules/accountdeletion"
 	"{{.Module}}/internal/modules/assistant"
+	"{{.Module}}/internal/modules/cart"
 	"{{.Module}}/internal/modules/coupon"
 	"{{.Module}}/internal/modules/crm"
 	"{{.Module}}/internal/modules/delegation"
@@ -60,7 +61,7 @@ func monolith(t *testing.T) *connectDriver {
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Delegation: del, Logger: log,
 		Buyer: &buyer.Module{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
-		ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), DashboardOrders: noDashboardOrders{},
+		ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), DashboardOrders: noDashboardOrders{},
 	})
 	if err != nil {
 		t.Fatal(err)
