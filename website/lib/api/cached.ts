@@ -44,7 +44,7 @@ export const CACHE_TTL = {
 
 type CacheMissMeta = { key?: string[]; endpoint?: string };
 
-function upstreamSignal(): AbortSignal {
+export function upstreamSignal(): AbortSignal {
 	return AbortSignal.timeout(getEnv().apiTimeoutMs);
 }
 

@@ -11,7 +11,7 @@ vi.mock("@/features/sellers/storefront/StorefrontProductGrid", () => ({
 	default: (props: { items: { name: string }[]; footer: React.ReactNode }) =>
 		React.createElement(
 			"div",
-			null,
+			{ "data-testid": "grid" },
 			props.items.map((item) =>
 				React.createElement("p", { key: item.name }, item.name),
 			),
@@ -63,5 +63,38 @@ describe("SellerProductsClient", () => {
 			expect.anything(),
 		);
 		expect(screen.queryByRole("button", { name: "載入更多" })).toBeNull();
+	});
+
+	it("shows only the failure message when the first segment failed", () => {
+		render(
+			React.createElement(SellerProductsClient, {
+				sellerId: "1001",
+				initial: { items: [], nextPageToken: "" },
+				unavailable: true,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(screen.getByRole("alert")).toBeTruthy();
+		expect(screen.queryByTestId("grid")).toBeNull();
+	});
+
+	it("offers a way back to the first segment after restoring from the URL", async () => {
+		window.history.replaceState(null, "", "/sellers/1001?after=t3");
+		listProducts.mockResolvedValueOnce({
+			items: [card("9")],
+			nextPageToken: "",
+		});
+		render(
+			React.createElement(SellerProductsClient, {
+				sellerId: "1001",
+				initial: { items: [card("1")], nextPageToken: "t2" },
+				unavailable: false,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(await screen.findByText("商品9")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "從第一件商品看起" }));
+		expect(screen.getByText("商品1")).toBeTruthy();
+		expect(window.location.search).toBe("");
 	});
 });

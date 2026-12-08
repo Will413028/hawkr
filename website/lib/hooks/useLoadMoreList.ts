@@ -32,12 +32,23 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 	const [next, setNext] = React.useState(initial.nextPageToken);
 	const [loading, setLoading] = React.useState(false);
 	const [error, setError] = React.useState(false);
+	const [restored, setRestored] = React.useState(false);
+	const fingerprint = JSON.stringify(initial);
+	const [seen, setSeen] = React.useState(fingerprint);
 	const controller = React.useRef<AbortController | null>(null);
 	const fetchRef = React.useRef(fetchPage);
 	fetchRef.current = fetchPage;
 
+	if (seen !== fingerprint) {
+		setSeen(fingerprint);
+		if (!restored) {
+			setItems(initial.items);
+			setNext(initial.nextPageToken);
+		}
+	}
+
 	const load = React.useCallback(
-		async (token: string, mode: "append" | "replace") => {
+		async (token: string, mode: "append" | "restore") => {
 			controller.current?.abort();
 			const ctl = new AbortController();
 			controller.current = ctl;
@@ -50,9 +61,12 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 					mode === "append" ? [...prev, ...page.items] : page.items,
 				);
 				setNext(page.nextPageToken);
+				if (mode === "restore") setRestored(true);
 				writeUrlToken(token);
 			} catch {
-				if (!ctl.signal.aborted) setError(true);
+				if (ctl.signal.aborted) return;
+				if (mode === "restore") writeUrlToken("");
+				else setError(true);
 			} finally {
 				if (controller.current === ctl) setLoading(false);
 			}
@@ -62,7 +76,7 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 
 	React.useEffect(() => {
 		const token = urlToken();
-		if (token) void load(token, "replace");
+		if (token) void load(token, "restore");
 		return () => controller.current?.abort();
 	}, [load]);
 
@@ -71,5 +85,23 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 		await load(next, "append");
 	}, [next, loading, load]);
 
-	return { items, hasMore: next !== "", loading, error, loadMore };
+	const restart = React.useCallback(() => {
+		controller.current?.abort();
+		setItems(initial.items);
+		setNext(initial.nextPageToken);
+		setRestored(false);
+		setError(false);
+		setLoading(false);
+		writeUrlToken("");
+	}, [initial]);
+
+	return {
+		items,
+		hasMore: next !== "",
+		loading,
+		error,
+		restored,
+		loadMore,
+		restart,
+	};
 }

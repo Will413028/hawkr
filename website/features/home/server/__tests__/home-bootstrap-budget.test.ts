@@ -51,6 +51,7 @@ vi.mock("@/lib/api/cached", () => ({
 	applyCacheTier: () => undefined,
 	fillFetch: <T>(_label: string, fn: () => Promise<T>) => fn(),
 	settled: <T>(value: T) => value,
+	upstreamSignal: () => new AbortController().signal,
 	getCachedHotProducts: mocks.getCachedHotProducts,
 	getCachedProductsFirstPage: mocks.getCachedProductsFirstPage,
 	getCachedPublicPosts: mocks.getCachedPublicPosts,

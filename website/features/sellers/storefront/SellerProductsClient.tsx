@@ -30,39 +30,50 @@ export default function SellerProductsClient({
 			),
 		[sellerId],
 	);
-	const { items, hasMore, loading, error, loadMore } = useLoadMoreList({
-		initial,
-		fetchPage,
-	});
+	const { items, hasMore, loading, error, restored, loadMore, restart } =
+		useLoadMoreList({ initial, fetchPage });
 	const cards = React.useMemo(() => items.map(productCardToItem), [items]);
+	const alert =
+		unavailable || error ? (
+			<p role="alert" className="mt-4 text-center text-hk-muted">
+				{t("unavailable")}
+			</p>
+		) : null;
 
 	return (
 		<>
 			<span data-hk-page-content-ready="seller-storefront" hidden />
-			<StorefrontProductGrid
-				items={cards}
-				footer={
-					<>
-						{unavailable || error ? (
-							<p role="alert" className="mt-4 text-center text-hk-muted">
-								{t("unavailable")}
-							</p>
-						) : null}
-						{hasMore ? (
-							<div className="flex justify-center mt-6">
-								<Button
-									variant="bordered"
-									isLoading={loading}
-									loadingLabel={t("loadingMore")}
-									onClick={() => void loadMore()}
-								>
-									{t("loadMore")}
-								</Button>
-							</div>
-						) : null}
-					</>
-				}
-			/>
+			{restored ? (
+				<div className="flex justify-center mb-4">
+					<Button variant="bordered" onClick={restart}>
+						{t("fromStart")}
+					</Button>
+				</div>
+			) : null}
+			{unavailable && cards.length === 0 ? (
+				alert
+			) : (
+				<StorefrontProductGrid
+					items={cards}
+					footer={
+						<>
+							{alert}
+							{hasMore ? (
+								<div className="flex justify-center mt-6">
+									<Button
+										variant="bordered"
+										isLoading={loading}
+										loadingLabel={t("loadingMore")}
+										onClick={() => void loadMore()}
+									>
+										{t("loadMore")}
+									</Button>
+								</div>
+							) : null}
+						</>
+					}
+				/>
+			)}
 		</>
 	);
 }

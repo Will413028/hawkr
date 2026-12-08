@@ -113,6 +113,24 @@ describe("MarketProductCard", () => {
 		).toBe(product.href);
 	});
 
+	it("keeps a multi-SKU preview card inside the preview", () => {
+		render(
+			React.createElement(MarketProductCard, {
+				product: { ...product, defaultSkuId: undefined },
+				previewMode: true,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(screen.queryByRole("link", { name: /選擇規格/ })).toBeNull();
+		expect(
+			(
+				screen.getByRole("button", {
+					name: "預覽模式：測試商品",
+				}) as HTMLButtonElement
+			).disabled,
+		).toBe(true);
+	});
+
 	it("strikes through the compare-at price only when on sale", () => {
 		const { container, rerender } = render(
 			React.createElement(MarketProductCard, {

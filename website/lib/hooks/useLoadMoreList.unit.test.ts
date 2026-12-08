@@ -62,4 +62,45 @@ describe("useLoadMoreList", () => {
 		expect(result.current.error).toBe(true);
 		expect(result.current.hasMore).toBe(true);
 	});
+
+	it("還原失敗時清掉 token、回到伺服器產生的第一段", async () => {
+		window.history.replaceState(null, "", "/sellers/1001?after=stale");
+		const fetchPage = vi.fn(async () => {
+			throw new Error("invalid token");
+		});
+		const { result } = renderHook(() =>
+			useLoadMoreList<Item>({ initial: page(["a"], "t2"), fetchPage }),
+		);
+		await waitFor(() => expect(fetchPage).toHaveBeenCalled());
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		expect(result.current.items.map((i) => i.id)).toEqual(["a"]);
+		expect(result.current.error).toBe(false);
+		expect(result.current.restored).toBe(false);
+		expect(window.location.search).toBe("");
+	});
+
+	it("從 token 還原的列表可以回到第一段", async () => {
+		window.history.replaceState(null, "", "/sellers/1001?after=t5");
+		const fetchPage = vi.fn(async () => page(["x"], ""));
+		const { result } = renderHook(() =>
+			useLoadMoreList<Item>({ initial: page(["a"], "t2"), fetchPage }),
+		);
+		await waitFor(() => expect(result.current.restored).toBe(true));
+		act(() => result.current.restart());
+		expect(result.current.items.map((i) => i.id)).toEqual(["a"]);
+		expect(result.current.hasMore).toBe(true);
+		expect(result.current.restored).toBe(false);
+		expect(window.location.search).toBe("");
+	});
+
+	it("伺服器重新產生第一段時換成新的資料", () => {
+		const fetchPage = vi.fn();
+		const { result, rerender } = renderHook(
+			({ initial }) => useLoadMoreList<Item>({ initial, fetchPage }),
+			{ initialProps: { initial: page(["a"], "t2") } },
+		);
+		rerender({ initial: page(["b"], "") });
+		expect(result.current.items.map((i) => i.id)).toEqual(["b"]);
+		expect(result.current.hasMore).toBe(false);
+	});
 });

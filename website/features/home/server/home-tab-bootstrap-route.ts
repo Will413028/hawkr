@@ -12,6 +12,7 @@ import {
 	getCachedPublicPosts,
 	getCachedRecommendedSellers,
 	settled,
+	upstreamSignal,
 } from "@/lib/api/cached";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
 import {
@@ -106,7 +107,7 @@ async function readHomeLiveBootstrap() {
 			const [hotProducts, products] = await Promise.all([
 				listProducts(
 					{ sort: ProductSort.SALES, pageSize: 8 },
-					{ locale: defaultLocale },
+					{ locale: defaultLocale, signal: upstreamSignal() },
 				).then((page) => page.items),
 				fetchProducts("", 1, 100, undefined, undefined, { strict: true }),
 			]);

@@ -54,7 +54,8 @@
 		"card": {
 			"addToCart": "Add to cart: {name}",
 			"chooseVariant": "Choose options",
-			"chooseVariantLabel": "Choose options: {name}"
+			"chooseVariantLabel": "Choose options: {name}",
+			"previewLabel": "Preview: {name}"
 		}
 	},
 	"seller": {
@@ -132,7 +133,8 @@
 		"storefront": {
 			"loadMore": "Load more",
 			"loadingMore": "Loading more products…",
-			"unavailable": "Products are unavailable right now. Please try again later."
+			"unavailable": "Products are unavailable right now. Please try again later.",
+			"fromStart": "Back to the first products"
 		}
 	},
 	"order": {

@@ -54,7 +54,8 @@
 		"card": {
 			"addToCart": "加入購物車：{name}",
 			"chooseVariant": "選擇規格",
-			"chooseVariantLabel": "選擇規格：{name}"
+			"chooseVariantLabel": "選擇規格：{name}",
+			"previewLabel": "預覽模式：{name}"
 		}
 	},
 	"seller": {
@@ -132,7 +133,8 @@
 		"storefront": {
 			"loadMore": "載入更多",
 			"loadingMore": "載入更多商品中…",
-			"unavailable": "商品暫時載入不到，請稍後再試。"
+			"unavailable": "商品暫時載入不到，請稍後再試。",
+			"fromStart": "從第一件商品看起"
 		}
 	},
 	"order": {

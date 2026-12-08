@@ -233,6 +233,17 @@ function MarketProductCard({
 								style={{ color: "var(--icon-accent)" }}
 							/>
 						</AddToCartButton>
+					) : previewMode ? (
+						<button
+							type="button"
+							disabled
+							aria-label={t("previewLabel", { name: product.name })}
+							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1`}
+						>
+							<span className="market-product-card__cart-btn-label">
+								{t("chooseVariant")}
+							</span>
+						</button>
 					) : (
 						<Link
 							href={product.href}
