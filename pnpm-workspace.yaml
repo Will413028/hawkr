@@ -11,10 +11,8 @@ autoInstallPeers: false
 auditConfig:
   ignoreGhsas:
     - GHSA-333x-w4r6-6crp
-    - GHSA-3g3m-2fjr-6pw4
     - GHSA-9wx9-5pv9-3349
     - GHSA-f86p-h4j2-7qgj
-    - GHSA-g3hv-75wg-m249
     - GHSA-w74x-v6f9-j3xg
     - GHSA-wjr9-j795-jxcr
     - GHSA-xhq7-xmqj-769h
@@ -49,27 +47,37 @@ minimumReleaseAgeExclude:
   - "@react-aria/color@3.2.0"
   - "tinybench@6.2.3"
   - "cross-spawn@7.1.0"
+  - "cross-spawn@7.1.1"
+  - "minimatch@11.0.10"
   - "terser@5.51.3"
 
-# REMOVE-WHEN: 2026-12-13
+# REMOVE-WHEN: 2026-12-15
 
 overrides:
-  # REMOVE-WHEN: requesters-demand >=7.1.0
-  cross-spawn@^7.0.0: 7.1.0
-  # REMOVE-WHEN: requesters-demand >=11.0.8
-  minimatch@^11.0.0: 11.0.8
+  # REMOVE-WHEN: requesters-demand >=7.1.1
+  cross-spawn@^7.0.0: 7.1.1
+  # REMOVE-WHEN: requesters-demand >=11.0.10
+  minimatch@^11.0.0: 11.0.10
   # EXCEEDS-UPSTREAM: @node-minify/terser — exact 5.16.9 pin is vulnerable to GHSA-6jpm-p5cq-9q44.
   # REMOVE-WHEN: requesters-demand >=5.51.3
   terser@^5.0.0: 5.51.3
-  # REMOVE-WHEN: requesters-demand >=5.0.12
-  brace-expansion@^5.0.0: ^5.0.12
+  # EXCEEDS-UPSTREAM: @node-minify/core — exact 9.3.5 pin; every 9.x release is inside GHSA-c6wh-w8c3-cv3g.
+  # REMOVE-WHEN: requesters-demand >=14.0.6
+  glob@^9.0.0: 14.0.6
+  # EXCEEDS-UPSTREAM: @opennextjs/cloudflare — exact 12.0.0 pin is vulnerable to GHSA-c6wh-w8c3-cv3g.
+  # REMOVE-WHEN: requesters-demand >=14.0.6
+  glob@12.0.0: 14.0.6
+  # 不需要 EXCEEDS-UPSTREAM。
   # REMOVE-WHEN: requesters-demand >=2.1.6
   brace-expansion@^2.0.0: ^2.1.7
+  # 維護中、不受 4.x 的 GHSA-7p8r-x3mc-p8w7 影響），所以不需要 EXCEEDS-UPSTREAM。
+  # 同樣抬高下限、仍在 ajv 宣告的 ^3.0.1 之內，不需要 EXCEEDS-UPSTREAM。
   # REMOVE-WHEN: requesters-demand >=3.1.8
   fast-uri: ^3.1.8
   # EXCEEDS-UPSTREAM marker needed. Bounded to the 4.x line on purpose (see the
   # REMOVE-WHEN: requesters-demand >=4.28.7
   browserslist: ^4.28.7
+  # postcss 宣告 `^1.2.1`，修補版 1.2.2 仍在宣告範圍內，不需要 EXCEEDS-UPSTREAM。
   # REMOVE-WHEN: requesters-demand >=1.2.2
   source-map-js: ^1.2.2
   # REMOVE-WHEN: requesters-demand >=1.1.21
