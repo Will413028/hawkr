@@ -3,6 +3,8 @@ import type { AppLocale } from "@/lib/intl/locales";
 import { productCardToItem } from "@/lib/market/productItem";
 import type { MarketProductItem } from "@/lib/market/types";
 
+export const MARKET_INITIAL_PAGE_SIZE = 24;
+
 export async function loadMarketLandingSection({
 	pageSize,
 	locale,

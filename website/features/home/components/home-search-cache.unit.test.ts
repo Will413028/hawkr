@@ -17,7 +17,7 @@ import {
 	useHomeSearchQueries,
 } from "./useHomeSearchQueries";
 
-vi.mock("@/lib/search/repo", () => ({ fetchPopularHashtags: async () => [] }));
+vi.mock("@/lib/catalog/public", () => ({ trendingHashtags: async () => [] }));
 vi.mock("@/features/procurement-assistant/availability", () => ({
 	HAWKR_AGENT_ENABLED: false,
 }));
@@ -47,9 +47,13 @@ function queryResponse(input: RequestInfo | URL) {
 	const q = url.searchParams.get("q");
 	return response(
 		url.pathname.endsWith("suggest")
-			? { suggestions: [{ keyword: `${q}建議` }] }
+			? { suggestions: [`${q}建議`] }
 			: url.pathname.endsWith("products")
-				? { records: [{ id: q, name: `${q}商品` }], total: 1 }
+				? {
+						items: [{ id: q, title: `${q}商品`, minPrice: 1, maxPrice: 1 }],
+						total: 1,
+						totalIsLowerBound: false,
+					}
 				: {},
 	);
 }
@@ -101,7 +105,7 @@ describe("home search cache reuse", () => {
 		first.unmount();
 		await advance(170);
 		expect(keywordCalls()).toHaveLength(2);
-		expect(second.result.current.products.data?.records[0].name).toBe(
+		expect(second.result.current.products.data?.items[0].title).toBe(
 			"芒果商品",
 		);
 	});
@@ -151,7 +155,7 @@ describe("home search cache reuse", () => {
 			},
 		);
 		await advance(270);
-		expect(view.result.current.products.data?.records[0].name).toBe("芒果商品");
+		expect(view.result.current.products.data?.items[0].title).toBe("芒果商品");
 		view.rerender({ open: true, query: "鳳" });
 		expect(view.result.current.products.data).toBeUndefined();
 		await advance(100);
@@ -161,14 +165,14 @@ describe("home search cache reuse", () => {
 		expect(view.result.current.products.data).toBeUndefined();
 		await advance(21);
 		expect(keywordCalls()).toHaveLength(4);
-		expect(view.result.current.products.data?.records[0].name).toBe("鳳梨商品");
+		expect(view.result.current.products.data?.items[0].title).toBe("鳳梨商品");
 	});
 
 	it("keeps the popover's related-products payload separate from full 16-result searches", async () => {
 		const client = createClient();
 		const fullKey = ["search", "products", "芒果", "推薦"];
 		client.setQueryData(fullKey, {
-			records: [{ id: "full-only", name: "完整搜尋" }],
+			items: [{ id: "full-only", title: "完整搜尋", minPrice: 1, maxPrice: 1 }],
 			total: 16,
 		});
 		const view = renderHook(() => useHomeSearchQueries(true, " 芒果 "), {
@@ -176,15 +180,15 @@ describe("home search cache reuse", () => {
 		});
 		expect(view.result.current.products.data).toBeUndefined();
 		await advance(270);
-		expect(view.result.current.products.data?.records[0].name).toBe("芒果商品");
+		expect(view.result.current.products.data?.items[0].title).toBe("芒果商品");
 		const productCall = requests.mock.calls.find(([url]) =>
 			String(url).includes("/products"),
 		);
 		const url = new URL(String(productCall?.[0]), "https://hawkr.test");
-		expect(url.searchParams.get("page")).toBe("1");
+		expect(url.searchParams.get("locale")).toBe("zh-TW");
 		expect(url.searchParams.get("page_size")).toBe("6");
 		expect(client.getQueryData(fullKey)).toEqual({
-			records: [{ id: "full-only", name: "完整搜尋" }],
+			items: [{ id: "full-only", title: "完整搜尋", minPrice: 1, maxPrice: 1 }],
 			total: 16,
 		});
 	});
@@ -220,14 +224,16 @@ describe("home search cache reuse", () => {
 				request.resolve(
 					new Response(
 						JSON.stringify({
-							records: [{ id: "old", name: "過期芒果" }],
+							items: [
+								{ id: "old", title: "過期芒果", minPrice: 1, maxPrice: 1 },
+							],
 							total: 1,
-							suggestions: [{ keyword: "過期芒果建議" }],
+							suggestions: ["過期芒果建議"],
 						}),
 					),
 				);
 		});
-		expect(view.result.current.products.data?.records[0].name).toBe("鳳梨商品");
+		expect(view.result.current.products.data?.items[0].title).toBe("鳳梨商品");
 		expect(
 			client.getQueryData(homeSearchQueryKeys.products("芒果")),
 		).toBeUndefined();
@@ -241,14 +247,16 @@ describe("home search cache reuse", () => {
 		const updatedAt = Date.now() - 31_000;
 		client.setQueryData(
 			homeSearchQueryKeys.products("芒果"),
-			{ records: [{ id: "old", name: "上次芒果" }], total: 1 },
+			{
+				items: [{ id: "old", title: "上次芒果", minPrice: 1, maxPrice: 1 }],
+				total: 1,
+				totalIsLowerBound: false,
+			},
 			{ updatedAt },
 		);
-		client.setQueryData(
-			homeSearchQueryKeys.suggestions("芒果"),
-			[{ keyword: "上次建議" }],
-			{ updatedAt },
-		);
+		client.setQueryData(homeSearchQueryKeys.suggestions("芒果"), ["上次建議"], {
+			updatedAt,
+		});
 		requests.mockImplementation((input) =>
 			String(input).includes("/search/")
 				? Promise.resolve(new Response("unavailable", { status: 503 }))

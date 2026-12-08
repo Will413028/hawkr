@@ -1,7 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { SearchProductHit, SearchSuggestion } from "@/lib/search/repo";
+import { activeLocale } from "@/lib/intl/active-locale";
+import type {
+	SearchProductsBffResponse,
+	SearchSuggestBffResponse,
+} from "@/lib/search/bff";
 
 const STALE_MS = 30_000;
 const GC_MS = 5 * 60_000;
@@ -12,7 +16,7 @@ export const homeSearchQueryKeys = {
 			"search",
 			"home-popover",
 			"related-products",
-			{ query, page: 1, pageSize: 6 },
+			{ query, pageSize: 6 },
 		] as const,
 	suggestions: (query: string) =>
 		["search", "home-popover", "suggestions", { query }] as const,
@@ -41,13 +45,11 @@ export function useHomeSearchQueries(open: boolean, requestQuery: string) {
 		queryFn: async ({ signal }) => {
 			await debounceRequest(250, signal);
 			const response = await fetch(
-				`/api/public/search/suggest?q=${encodeURIComponent(query)}`,
+				`/api/public/search/suggest?q=${encodeURIComponent(query)}&locale=${activeLocale()}`,
 				{ signal, cache: "no-store" },
 			);
 			if (!response.ok) throw new Error("suggestions unavailable");
-			const data = (await response.json()) as {
-				suggestions?: SearchSuggestion[];
-			};
+			const data = (await response.json()) as SearchSuggestBffResponse;
 			signal.throwIfAborted();
 			return Array.isArray(data.suggestions) ? data.suggestions : [];
 		},
@@ -60,20 +62,13 @@ export function useHomeSearchQueries(open: boolean, requestQuery: string) {
 		queryFn: async ({ signal }) => {
 			await debounceRequest(260, signal);
 			const response = await fetch(
-				`/api/public/search/products?q=${encodeURIComponent(query)}&page=1&page_size=6`,
+				`/api/public/search/products?q=${encodeURIComponent(query)}&page_size=6&locale=${activeLocale()}`,
 				{ signal, cache: "no-store" },
 			);
 			if (!response.ok) throw new Error("products unavailable");
-			const data = (await response.json()) as {
-				records?: SearchProductHit[];
-				total?: number;
-			};
+			const data = (await response.json()) as SearchProductsBffResponse;
 			signal.throwIfAborted();
-			const records = Array.isArray(data.records) ? data.records : [];
-			return {
-				records,
-				total: Number(data.total ?? records.length) || records.length,
-			};
+			return data;
 		},
 		enabled,
 		staleTime: STALE_MS,

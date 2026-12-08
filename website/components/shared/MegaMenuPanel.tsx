@@ -16,19 +16,18 @@ import RotatingProduceIcon from "@/components/shared/RotatingProduceIcon";
 import { useCarouselAutoplay } from "@/components/shared/useCarouselAutoplay";
 import { usePrefersReducedMotion } from "@/lib/a11y/reduced-motion";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import { listCategories } from "@/lib/catalog/public";
+import { listCategories, trendingHashtags } from "@/lib/catalog/public";
 
 import type { NavItem, NavMegaLink } from "@/lib/content/data";
 import { postCardPresetForMedia, resolveCdnUrl } from "@/lib/media/cdn";
 import { fetchTrendingPosts, fetchTrendingPostTags } from "@/lib/posts/repo";
 import { queryKeys } from "@/lib/query/keys";
-import { fetchPopularHashtags } from "@/lib/search/repo";
 import type { MegaMenuDynamicLinks } from "./MegaMenu";
 
 async function fetchMegaMenuDynamicLinks(): Promise<MegaMenuDynamicLinks> {
 	const [tree, hashtags, topPosts] = await Promise.all([
 		listCategories().catch(() => []),
-		fetchPopularHashtags({ limit: 5 }).catch(() => []),
+		trendingHashtags(5).catch(() => []),
 		fetchTrendingPosts(5).catch(() => []),
 	]);
 	const categoryLinks: NavMegaLink[] = tree.map((node) => ({
@@ -36,7 +35,7 @@ async function fetchMegaMenuDynamicLinks(): Promise<MegaMenuDynamicLinks> {
 		href: `/market/products?category=${encodeURIComponent(String(node.name))}`,
 	}));
 	const hashtagLinks: NavMegaLink[] = hashtags.map((tag) => ({
-		label: tag.label || `#${tag.name}`,
+		label: `#${tag.display || tag.name}`,
 		href: `/market/products?hashtags=${encodeURIComponent(tag.name)}`,
 	}));
 	return { categories: categoryLinks, hashtags: hashtagLinks, topPosts };

@@ -1,11 +1,12 @@
+import { MARKET_INITIAL_PAGE_SIZE } from "@/features/market/components/MarketProductsSection";
 import {
 	getCachedCategoryTree,
 	getCachedHotProducts,
+	getCachedMarketFirstPage,
 	getCachedPopularHashtags,
-	getCachedProductsFirstPage,
 	getCachedRecommendedSellers,
 } from "@/lib/api/cached";
-import { defaultLocale } from "@/lib/intl/locales";
+import { requestLocale } from "@/lib/intl/request-locale";
 
 type WarmableTab = "feed" | "market" | "search";
 
@@ -14,7 +15,9 @@ function isWarmableTab(value: string | null): value is WarmableTab {
 }
 
 export async function GET(request: Request) {
-	const tab = new URL(request.url).searchParams.get("tab");
+	const params = new URL(request.url).searchParams;
+	const tab = params.get("tab");
+	const locale = requestLocale(params);
 	if (!isWarmableTab(tab)) {
 		return Response.json(
 			{ code: 400, message: "invalid tab" },
@@ -28,13 +31,15 @@ export async function GET(request: Request) {
 	if (tab === "feed") {
 	} else if (tab === "market") {
 		await Promise.all([
-			getCachedProductsFirstPage(100).catch(() => null),
-			getCachedCategoryTree(defaultLocale).catch(() => null),
-			getCachedPopularHashtags(8).catch(() => null),
+			getCachedMarketFirstPage(MARKET_INITIAL_PAGE_SIZE, locale).catch(
+				() => null,
+			),
+			getCachedCategoryTree(locale).catch(() => null),
+			getCachedPopularHashtags(8, locale).catch(() => null),
 			getCachedRecommendedSellers(12).catch(() => null),
 		]);
 	} else {
-		await getCachedHotProducts(8, defaultLocale).catch(() => null);
+		await getCachedHotProducts(8, locale).catch(() => null);
 	}
 
 	return new Response(null, {

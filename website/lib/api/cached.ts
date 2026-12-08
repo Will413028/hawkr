@@ -6,6 +6,7 @@ import {
 	listCategories,
 	listProducts,
 	ProductSort,
+	trendingHashtags,
 } from "@/lib/catalog/public";
 import { getEnv } from "@/lib/config/env";
 import { fetchRecommendedStores } from "@/lib/discovery/recommended";
@@ -23,7 +24,6 @@ import {
 	type ReviewPage,
 	type ReviewStats,
 } from "@/lib/reviews/repo";
-import { fetchPopularHashtags } from "@/lib/search/repo";
 import { fetchAllStoresForSitemap } from "@/lib/seller/list-stores";
 import { fetchPublicStore } from "@/lib/seller/public-store";
 import { PUBLIC_CACHE_TAGS, productTag, sellerTag } from "@/lib/seo/tags";
@@ -419,22 +419,22 @@ export async function getCachedCategoryTree(locale: AppLocale) {
 	return settled(await readCategoryTree(locale));
 }
 
-async function readPopularHashtags(limit: number) {
+async function readPopularHashtags(limit: number, locale: AppLocale) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.hashtags);
 	applyCacheTier("DISCOVERY");
 	return fillFetch(
 		"popular-hashtags",
-		() => fetchPopularHashtags({ limit, strict: true }),
+		() => trendingHashtags(limit, { locale, signal: upstreamSignal() }),
 		{
 			key: ["popular-hashtags", String(limit)],
-			endpoint: "/public/hashtags/popular",
+			endpoint: "CatalogPublicService/SuggestTrendingHashtags",
 		},
 	);
 }
 
-export function getCachedPopularHashtags(limit = 8) {
-	return readPopularHashtags(limit).then(settled);
+export function getCachedPopularHashtags(limit: number, locale: AppLocale) {
+	return readPopularHashtags(limit, locale).then(settled);
 }
 
 async function readTrendingPostTags(limit: number) {

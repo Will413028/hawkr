@@ -1,5 +1,6 @@
 import type { ProductCard } from "@/lib/catalog/public";
 import type { RecommendedStore } from "@/lib/discovery/recommended";
+import { activeLocale } from "@/lib/intl/active-locale";
 import type { CategoryGroup } from "@/lib/market/categoryGroups";
 import type { PostsPage } from "@/lib/posts/repo";
 
@@ -190,7 +191,7 @@ export function preloadMainTabData(href: string): Promise<void> {
 		TAB_DATA_WARM_DEADLINE_MS,
 	);
 	const promise = fetch(
-		`/api/public/tab-bootstrap/v1/warm?tab=${encodeURIComponent(tab)}`,
+		`/api/public/tab-bootstrap/v1/warm?tab=${encodeURIComponent(tab)}&locale=${activeLocale()}`,
 		{
 			method: "GET",
 			credentials: "omit",

@@ -220,7 +220,14 @@ test("idle route warming avoids an extra data warm while Feed and touch retain t
 	assert.match(warmRoute, /tab === "market"/);
 	assert.doesNotMatch(warmRoute, /fetchPublicPostsTyped|fetchSellers/);
 	assert.doesNotMatch(warmRoute, /getCachedStrictPublicPostsPage/);
-	assert.match(warmRoute, /getCachedHotProducts\(8, defaultLocale\)/);
+	assert.match(warmRoute, /const locale = requestLocale\(params\)/);
+	assert.match(warmRoute, /getCachedHotProducts\(8, locale\)/);
+	assert.match(
+		warmRoute,
+		/getCachedMarketFirstPage\(MARKET_INITIAL_PAGE_SIZE, locale\)/,
+	);
+	assert.doesNotMatch(warmRoute, /defaultLocale|getCachedProductsFirstPage/);
+	assert.match(tabBootstrapClient, /&locale=\$\{activeLocale\(\)\}/);
 	assert.match(warmRoute, /status: 204/);
 	assert.match(warmRoute, /"cache-control": "private, no-store"/);
 	assert.doesNotMatch(tabBootstrapClient, /"\/feed": "feed"/);
