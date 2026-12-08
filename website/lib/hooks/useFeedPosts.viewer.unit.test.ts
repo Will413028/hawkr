@@ -10,7 +10,6 @@ const auth = vi.hoisted(() => ({ status: "guest" as string }));
 const repo = vi.hoisted(() => ({ fetchPostsPage: vi.fn() }));
 const canonical = vi.hoisted(() => ({
 	fetchCanonicalFeedPage: vi.fn(),
-	fetchCanonicalMarketRecords: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/context", () => ({

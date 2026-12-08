@@ -27,8 +27,9 @@ const snapshot: MarketListSnapshot = {
 			isFavorited: false,
 		},
 	],
-	page: 2,
-	done: false,
+	version: 2,
+	nextPageToken: "snapshot-next",
+	originToken: "",
 	scrollY: 720,
 	savedAt: 1,
 };

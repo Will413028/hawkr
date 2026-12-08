@@ -14,13 +14,13 @@ interface Options<T> {
 	fetchPage: (token: string, signal: AbortSignal) => Promise<TokenPage<T>>;
 }
 
-function urlToken(): string {
+export function readLoadMoreUrlToken(): string {
 	return (
 		new URLSearchParams(window.location.search).get(LOAD_MORE_URL_PARAM) ?? ""
 	);
 }
 
-function writeUrlToken(token: string) {
+export function writeLoadMoreUrlToken(token: string) {
 	const url = new URL(window.location.href);
 	if (token) url.searchParams.set(LOAD_MORE_URL_PARAM, token);
 	else url.searchParams.delete(LOAD_MORE_URL_PARAM);
@@ -62,10 +62,10 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 				);
 				setNext(page.nextPageToken);
 				if (mode === "restore") setRestored(true);
-				writeUrlToken(token);
+				writeLoadMoreUrlToken(token);
 			} catch {
 				if (ctl.signal.aborted) return;
-				if (mode === "restore") writeUrlToken("");
+				if (mode === "restore") writeLoadMoreUrlToken("");
 				else setError(true);
 			} finally {
 				if (controller.current === ctl) setLoading(false);
@@ -75,7 +75,7 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 	);
 
 	React.useEffect(() => {
-		const token = urlToken();
+		const token = readLoadMoreUrlToken();
 		if (token) void load(token, "restore");
 		return () => controller.current?.abort();
 	}, [load]);
@@ -92,7 +92,7 @@ export function useLoadMoreList<T>({ initial, fetchPage }: Options<T>) {
 		setRestored(false);
 		setError(false);
 		setLoading(false);
-		writeUrlToken("");
+		writeLoadMoreUrlToken("");
 	}, [initial]);
 
 	return {

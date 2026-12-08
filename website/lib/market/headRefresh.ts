@@ -2,7 +2,6 @@ import type { MarketProductItem } from "@/lib/market/types";
 
 export interface MarketHeadPage {
 	products: MarketProductItem[];
-	page: number;
 	hasMore: boolean;
 }
 

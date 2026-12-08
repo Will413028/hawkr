@@ -10,9 +10,14 @@ import MarketProductCard from "@/features/market/components/MarketProductCard";
 import { MARKET_PRODUCT_GRID_BREAKPOINTS } from "@/features/market/components/marketProductGridBreakpoints";
 import { trackViewItemList } from "@/lib/analytics/events";
 import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
+import {
+	readLoadMoreUrlToken,
+	writeLoadMoreUrlToken,
+} from "@/lib/hooks/useLoadMoreList";
 import { useMarketProducts } from "@/lib/hooks/useMarketProducts";
 import type { MarketFetchParams } from "@/lib/market/listFilters";
 import {
+	MARKET_LIST_SNAPSHOT_VERSION,
 	type MarketListSnapshot,
 	marketListSnapshotForInitialRender,
 	peekMarketListSnapshot,
@@ -77,6 +82,20 @@ export default function MarketProductsList({
 						),
 			),
 	);
+	const [originToken, setOriginToken] = React.useState(() =>
+		restored
+			? restored.originToken
+			: hydrationSafeClientRender && !previewMode
+				? readLoadMoreUrlToken()
+				: "",
+	);
+	const fetchKey = JSON.stringify(fetchParams);
+	const originFetchKeyRef = React.useRef(fetchKey);
+	React.useLayoutEffect(() => {
+		if (previewMode || originFetchKeyRef.current === fetchKey) return;
+		originFetchKeyRef.current = fetchKey;
+		setOriginToken(readLoadMoreUrlToken());
+	}, [fetchKey, previewMode]);
 	const snapshotConsumedRef = React.useRef(false);
 	React.useLayoutEffect(() => {
 		if (previewMode || snapshotConsumedRef.current) return;
@@ -84,12 +103,19 @@ export default function MarketProductsList({
 		const snapshot = takeMarketListSnapshot(
 			window.location.pathname + window.location.search,
 		);
-		if (!restored && snapshot) setRestored(snapshot);
+		if (restored) return;
+		if (snapshot) {
+			setRestored(snapshot);
+			setOriginToken(snapshot.originToken);
+			return;
+		}
+		setOriginToken(readLoadMoreUrlToken());
 	}, [previewMode, restored]);
 
 	const {
 		products,
-		page,
+		nextPageToken,
+		originFailed,
 		done,
 		loading,
 		initialLoading,
@@ -105,6 +131,8 @@ export default function MarketProductsList({
 		pageSize,
 		fetchParams,
 		restoredSnapshot: restored,
+		originToken,
+		syncUrl: !previewMode,
 		seedInitialData,
 		enableActivationRefresh:
 			!previewMode &&
@@ -138,8 +166,18 @@ export default function MarketProductsList({
 		return () => window.cancelAnimationFrame(raf);
 	}, [restored]);
 
-	const snapshotStateRef = React.useRef({ products, page, done });
-	snapshotStateRef.current = { products, page, done };
+	React.useEffect(() => {
+		if (!originFailed) return;
+		writeLoadMoreUrlToken("");
+		setOriginToken("");
+	}, [originFailed]);
+
+	const snapshotStateRef = React.useRef({
+		products,
+		nextPageToken,
+		originToken,
+	});
+	snapshotStateRef.current = { products, nextPageToken, originToken };
 	React.useEffect(() => {
 		const onClickCapture = (event: MouseEvent) => {
 			if (
@@ -159,13 +197,14 @@ export default function MarketProductsList({
 			const isDetailNav = /^\/(products|sellers)\//.test(href);
 			const isTabNav = href === "/" || href === "/feed" || href === "/search";
 			if (!isDetailNav && !isTabNav) return;
-			const { products, page, done } = snapshotStateRef.current;
+			const { products, nextPageToken, originToken } = snapshotStateRef.current;
 			if (products.length === 0) return;
 			saveMarketListSnapshot({
+				version: MARKET_LIST_SNAPSHOT_VERSION,
 				key: window.location.pathname + window.location.search,
 				products,
-				page,
-				done,
+				nextPageToken,
+				originToken,
 				scrollY: window.scrollY,
 			});
 		};
@@ -173,13 +212,6 @@ export default function MarketProductsList({
 		document.addEventListener("click", onClickCapture, true);
 		return () => document.removeEventListener("click", onClickCapture, true);
 	}, [previewMode]);
-
-	React.useEffect(() => {
-		if (previewMode) return;
-		if (page === 0 && !done && !loading) {
-			loadMore();
-		}
-	}, [page, done, loading, loadMore, previewMode]);
 
 	const visibleProducts = products;
 
@@ -211,9 +243,9 @@ export default function MarketProductsList({
 		trackViewItemList(fresh, listContext);
 	}, [products, listContext, previewMode]);
 
-	const followPending = isFollowMode && page === 0;
+	const followPending = isFollowMode && initialLoading;
 	const followEmpty =
-		isFollowMode && !loading && page > 0 && visibleProducts.length === 0;
+		isFollowMode && !initialLoading && !loading && visibleProducts.length === 0;
 	const initialPending =
 		!isFollowMode &&
 		!previewMode &&

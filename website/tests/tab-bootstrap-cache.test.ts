@@ -90,7 +90,6 @@ test("public landing reads tag exactly the domains they embed", async () => {
 	const expected: Array<[string, string[]]> = [
 		["getCachedHotProducts", ["PUBLIC_CACHE_TAGS.products"]],
 		["getCachedProductsFirstPage", ["PUBLIC_CACHE_TAGS.products"]],
-		["getCachedStrictProductsPage", ["PUBLIC_CACHE_TAGS.products"]],
 		["getCachedRecommendedSellers", ["PUBLIC_CACHE_TAGS.sellers"]],
 		["getCachedPublicPosts", ["PUBLIC_CACHE_TAGS.posts"]],
 		["getCachedPopularHashtags", ["PUBLIC_CACHE_TAGS.hashtags"]],
@@ -186,22 +185,14 @@ test("home bootstrap is versioned, anonymous and browser no-store", async () => 
 	assert.doesNotMatch(handler, /cookies\(|headers\(|Authorization|credentials/);
 });
 
-test("canonical freshness keeps Feed direct and bounded while Market stays shared", async () => {
-	const [cached, route] = await Promise.all([
-		readFile(cachedPath, "utf8"),
-		readFile(headRoutePath, "utf8"),
-	]);
+test("canonical head refresh serves only Feed, direct and bounded", async () => {
+	const route = await readFile(headRoutePath, "utf8");
 	assert.match(route, /fetchPostsPage\(\{[\s\S]*strict: true,/);
 	assert.match(route, /AbortSignal\.timeout\(FEED_REFRESH_DEADLINE_MS\)/);
 	assert.doesNotMatch(route, /getCachedStrictPublicPostsPage/);
-	assert.match(route, /getCachedStrictProductsPage\(input\.page, 24\)/);
+	assert.doesNotMatch(route, /getCachedStrictProductsPage|"market"/);
 	assert.match(route, /schemaVersion: "tab-page\.v1"/);
 	assert.match(route, /"cache-control": "private, no-store"/);
-	for (const name of ["getCachedStrictProductsPage"]) {
-		const body = readerBody(cached, name);
-		assert.match(body, /applyCacheTier\("COMMERCE_LIVE"\)/);
-		assert.match(body, /strict: true/);
-	}
 });
 
 test("seller storefront product cards use live commerce cache windows", async () => {

@@ -76,8 +76,7 @@ export default function MarketClientShell({
 				fetchMarketProductsPage({
 					fetchParams: FOLLOW_FETCH_PARAMS,
 					pageSize,
-					pageToken: pageParam.token,
-					page: pageParam.page,
+					pageToken: pageParam,
 					signal,
 				}),
 			initialPageParam: FIRST_MARKET_PAGE,

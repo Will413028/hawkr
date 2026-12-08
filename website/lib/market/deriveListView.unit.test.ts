@@ -38,4 +38,17 @@ describe("deriveMarketListView fetch params", () => {
 		);
 		expect(view.fetchParams).toEqual({ keyword: "", followedStores: true });
 	});
+
+	it("keeps only whole, non-negative price bounds", () => {
+		const view = deriveMarketListView(
+			{ priceMin: "99.5", priceMax: "-1" },
+			data,
+		);
+		expect(view.fetchParams.priceMin).toBeUndefined();
+		expect(view.fetchParams.priceMax).toBeUndefined();
+		expect(
+			deriveMarketListView({ priceMin: "100", priceMax: "200" }, data)
+				.fetchParams,
+		).toMatchObject({ priceMin: 100, priceMax: 200 });
+	});
 });

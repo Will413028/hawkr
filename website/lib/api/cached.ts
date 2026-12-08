@@ -314,27 +314,6 @@ export function getCachedProductsFirstPage(pageSize = 100) {
 	return readProductsFirstPage(pageSize).then(settled);
 }
 
-async function readStrictProductsPage(page: number, pageSize: number) {
-	"use cache";
-	cacheTag(PUBLIC_CACHE_TAGS.products);
-	applyCacheTier("COMMERCE_LIVE");
-	return fillFetch(
-		`products-page-${page}`,
-		() =>
-			fetchProducts("", page, pageSize, undefined, undefined, {
-				strict: true,
-			}),
-		{
-			key: ["products-strict-page", String(page), String(pageSize)],
-			endpoint: "/public/products",
-		},
-	);
-}
-
-export function getCachedStrictProductsPage(page = 1, pageSize = 24) {
-	return readStrictProductsPage(page, pageSize).then(settled);
-}
-
 async function readRecommendedSellers(limit: number) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.sellers);

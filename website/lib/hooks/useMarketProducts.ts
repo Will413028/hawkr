@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import * as React from "react";
 import { useListFreshnessScope } from "@/lib/hooks/useListFreshnessScope";
+import { writeLoadMoreUrlToken } from "@/lib/hooks/useLoadMoreList";
 import { useMainTabActivationRefresh } from "@/lib/hooks/useMainTabActivationRefresh";
 import { fetchMarketTokenPage } from "@/lib/market/fetchMarketPage";
 import {
@@ -27,10 +28,7 @@ import { readMainTabRuntime } from "@/lib/state/main-tab-freshness-store";
 import { useQueryIdentity } from "./useQueryIdentity";
 
 export type MarketProductsPage = MarketHeadPage & { nextPageToken: string };
-export interface MarketPageParam {
-	token: string;
-	page: number;
-}
+export type MarketPageParam = string;
 type MarketQueryData = InfiniteData<MarketProductsPage, MarketPageParam>;
 
 interface PendingMarketRefresh {
@@ -47,6 +45,8 @@ interface UseMarketProductsOptions {
 	pageSize: number;
 	fetchParams: MarketFetchParams;
 	restoredSnapshot?: MarketListSnapshot | null;
+	originToken?: string;
+	syncUrl?: boolean;
 	enableActivationRefresh?: boolean;
 
 	enableScopedActivationRefresh?: boolean;
@@ -75,6 +75,7 @@ export function marketProductsListQueryKey(
 	fetchParams: MarketFetchParams,
 	pageSize: number,
 	accountId: string | null,
+	originToken = "",
 ) {
 	const viewerScope = fetchParams.followedStores
 		? { viewerId: accountId ?? "anon" }
@@ -83,6 +84,7 @@ export function marketProductsListQueryKey(
 		...fetchParams,
 		...viewerScope,
 		pageSize,
+		after: originToken || undefined,
 	});
 }
 
@@ -90,13 +92,11 @@ export async function fetchMarketProductsPage({
 	fetchParams,
 	pageSize,
 	pageToken,
-	page,
 	signal,
 }: {
 	fetchParams: MarketFetchParams;
 	pageSize: number;
 	pageToken: string;
-	page: number;
 	signal?: AbortSignal;
 }): Promise<MarketProductsPage> {
 	const result = await fetchMarketTokenPage({
@@ -107,20 +107,17 @@ export async function fetchMarketProductsPage({
 	});
 	return {
 		products: result.products,
-		page,
 		hasMore: result.nextPageToken !== "",
 		nextPageToken: result.nextPageToken,
 	};
 }
 
-export const FIRST_MARKET_PAGE: MarketPageParam = { token: "", page: 1 };
+export const FIRST_MARKET_PAGE: MarketPageParam = "";
 
 export function nextMarketProductsPage(
 	lastPage: MarketProductsPage,
 ): MarketPageParam | undefined {
-	return lastPage.nextPageToken
-		? { token: lastPage.nextPageToken, page: lastPage.page + 1 }
-		: undefined;
+	return lastPage.nextPageToken || undefined;
 }
 
 export function useMarketProducts({
@@ -130,6 +127,8 @@ export function useMarketProducts({
 	pageSize,
 	fetchParams,
 	restoredSnapshot,
+	originToken = "",
+	syncUrl = true,
 	enableActivationRefresh = false,
 	enableScopedActivationRefresh = false,
 	seedInitialData = true,
@@ -137,8 +136,9 @@ export function useMarketProducts({
 	const { accountId } = useQueryIdentity();
 	const queryClient = useQueryClient();
 	const queryKey = React.useMemo(
-		() => marketProductsListQueryKey(fetchParams, pageSize, accountId),
-		[fetchParams, pageSize, accountId],
+		() =>
+			marketProductsListQueryKey(fetchParams, pageSize, accountId, originToken),
+		[fetchParams, pageSize, accountId, originToken],
 	);
 	const queryGeneration = React.useMemo(
 		() => JSON.stringify(queryKey),
@@ -167,14 +167,12 @@ export function useMarketProducts({
 	const restored = restoreOriginRef.current.superseded
 		? null
 		: (restoredSnapshot ?? null);
-	const hasSeed = restored !== null || seedInitialData;
+	const hasSeed =
+		restored !== null ||
+		(originToken === "" &&
+			seedInitialData &&
+			(initialProducts.length > 0 || initialDone));
 	const seedProducts = restored?.products ?? initialProducts;
-	const seedPage = restored
-		? restored.page
-		: initialProducts.length === 0
-			? 0
-			: 1;
-	const seedDone = restored?.done ?? initialDone;
 	const queryGenerationRef = React.useRef(queryGeneration);
 	queryGenerationRef.current = queryGeneration;
 	const freshnessScope = useListFreshnessScope(queryKey);
@@ -194,37 +192,34 @@ export function useMarketProducts({
 		React.useState(false);
 	React.useLayoutEffect(() => setSnapshotResolutionReady(true), []);
 	const fetchPage = React.useCallback(
-		(pageToken: string, page: number, signal?: AbortSignal) =>
+		(pageToken: string, signal?: AbortSignal) =>
 			fetchMarketProductsPage({
 				fetchParams,
 				pageSize,
 				pageToken,
-				page,
 				signal,
 			}),
 		[fetchParams, pageSize],
 	);
 	const seedNextPageToken = restored
-		? ""
-		: seedDone
+		? restored.nextPageToken
+		: initialDone
 			? ""
 			: initialNextPageToken;
 	const query = useInfiniteQuery({
 		queryKey,
-		queryFn: ({ pageParam, signal }) =>
-			fetchPage(pageParam.token, pageParam.page, signal),
-		initialPageParam: FIRST_MARKET_PAGE,
+		queryFn: ({ pageParam, signal }) => fetchPage(pageParam, signal),
+		initialPageParam: originToken,
 		initialData: hasSeed
 			? {
 					pages: [
 						{
 							products: seedProducts,
-							page: seedPage,
 							hasMore: seedNextPageToken !== "",
 							nextPageToken: seedNextPageToken,
 						},
 					],
-					pageParams: [{ token: "", page: seedPage }],
+					pageParams: [originToken],
 				}
 			: undefined,
 		initialDataUpdatedAt: hasSeed ? initialDataUpdatedAt : undefined,
@@ -241,15 +236,14 @@ export function useMarketProducts({
 						pages: [
 							{
 								products: restored.products,
-								page: restored.page,
-								hasMore: false,
-								nextPageToken: "",
+								hasMore: restored.nextPageToken !== "",
+								nextPageToken: restored.nextPageToken,
 							},
 						],
-						pageParams: [{ token: "", page: restored.page }],
+						pageParams: [originToken],
 					}
 				: null,
-		[restored],
+		[restored, originToken],
 	);
 	const appliedRestoredRef = React.useRef<MarketListSnapshot | null>(null);
 	const restorePending =
@@ -315,7 +309,7 @@ export function useMarketProducts({
 				) {
 					return;
 				}
-				const freshPage = await fetchPage("", 1, signal);
+				const freshPage = await fetchPage(originToken, signal);
 				if (
 					signal.aborted ||
 					queryGenerationRef.current !== expectedGeneration ||
@@ -330,7 +324,7 @@ export function useMarketProducts({
 				let newCount = 0;
 				let candidate: MarketQueryData = {
 					pages: [freshPage],
-					pageParams: [FIRST_MARKET_PAGE],
+					pageParams: [originToken],
 				};
 				queryClient.setQueryData<MarketQueryData>(queryKey, (current) => {
 					if (!current) return candidate;
@@ -340,7 +334,7 @@ export function useMarketProducts({
 					);
 					candidate = {
 						pages: freshPages,
-						pageParams: [FIRST_MARKET_PAGE],
+						pageParams: [originToken],
 					};
 					const first = current.pages[0];
 					requiresReplacement = marketHeadRequiresReplacement(
@@ -384,6 +378,7 @@ export function useMarketProducts({
 			queryClient,
 			queryGeneration,
 			queryKey,
+			originToken,
 			restored,
 		],
 	);
@@ -404,14 +399,14 @@ export function useMarketProducts({
 				const current = queryClient.getQueryData<MarketQueryData>(queryKey);
 				if (!current || current.pages.length === 0) return;
 				const rawFreshPages: MarketProductsPage[] = [];
-				let cursor: MarketPageParam | undefined = FIRST_MARKET_PAGE;
+				let cursor: MarketPageParam | undefined = originToken;
 				const targetCount = current.pages.reduce(
 					(sum, page) => sum + page.products.length,
 					0,
 				);
 				let fetchedCount = 0;
 				while (
-					cursor &&
+					cursor !== undefined &&
 					(rawFreshPages.length < current.pages.length ||
 						fetchedCount < targetCount)
 				) {
@@ -423,7 +418,7 @@ export function useMarketProducts({
 					) {
 						throw signal.reason ?? supersededRefreshError();
 					}
-					const fresh = await fetchPage(cursor.token, cursor.page, signal);
+					const fresh = await fetchPage(cursor, signal);
 					rawFreshPages.push(fresh);
 					fetchedCount += fresh.products.length;
 					cursor = nextMarketProductsPage(fresh);
@@ -442,13 +437,10 @@ export function useMarketProducts({
 				);
 				const candidate: MarketQueryData = {
 					pages: freshPages,
-					pageParams: freshPages.map((page, index) =>
+					pageParams: freshPages.map((_, index) =>
 						index === 0
-							? FIRST_MARKET_PAGE
-							: {
-									token: freshPages[index - 1]?.nextPageToken ?? "",
-									page: page.page,
-								},
+							? originToken
+							: (freshPages[index - 1]?.nextPageToken ?? ""),
 					),
 				};
 				const requiresReplacement =
@@ -501,6 +493,7 @@ export function useMarketProducts({
 			queryClient,
 			queryGeneration,
 			queryKey,
+			originToken,
 			restored,
 		],
 	);
@@ -557,8 +550,7 @@ export function useMarketProducts({
 		[restorePending, restoredData, queryPages],
 	);
 	const products = React.useMemo(() => dedupeProducts(pages), [pages]);
-	const lastPage = pages.at(-1);
-	const page = lastPage?.page ?? seedPage;
+	const nextPageToken = pages.at(-1)?.nextPageToken ?? "";
 	const refresh = React.useCallback(async () => {
 		const controller = new AbortController();
 		await refreshHead(controller.signal);
@@ -566,10 +558,17 @@ export function useMarketProducts({
 	const loadMore = React.useCallback(async () => {
 		await enqueueListWork(async () => {
 			if (!query.isFetchingNextPage && query.hasNextPage) {
-				await query.fetchNextPage();
+				const result = await query.fetchNextPage();
+				const token = (
+					result.data as MarketQueryData | undefined
+				)?.pageParams.at(-1);
+				if (syncUrl && !result.isError && token) {
+					writeLoadMoreUrlToken(token);
+				}
 			}
 		});
 	}, [
+		syncUrl,
 		enqueueListWork,
 		query.fetchNextPage,
 		query.hasNextPage,
@@ -578,7 +577,8 @@ export function useMarketProducts({
 
 	return {
 		products,
-		page,
+		nextPageToken,
+		originFailed: originToken !== "" && query.isError && pages.length === 0,
 		done: !query.hasNextPage,
 		loading: query.isFetchingNextPage,
 		initialLoading: query.isPending,

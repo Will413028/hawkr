@@ -85,6 +85,7 @@ function expectSameItems(
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	window.history.replaceState(null, "", "/market/products");
 	Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
@@ -143,7 +144,9 @@ describe("useMarketProducts append identity", () => {
 			expect(result.current.products.slice(pageSize).map((p) => p.id)).toEqual(
 				appended.map((item) => item.id),
 			);
-			expect(result.current.page).toBe(2);
+			expect(new URLSearchParams(window.location.search).get("after")).toBe(
+				"t1",
+			);
 			expect(result.current.done).toBe(false);
 		},
 	);
@@ -182,7 +185,6 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 			]),
 		);
 		expectSameItems(result.current.products, previous);
-		expect(result.current.page).toBe(3);
 		expect(result.current.done).toBe(true);
 	});
 
@@ -259,5 +261,83 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 		expect(result.current.hasPendingFresh).toBe(false);
 		expect(result.current.pendingNewCount).toBe(0);
 		expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "auto" });
+	});
+});
+
+function mountWith(options: Partial<Parameters<typeof useMarketProducts>[0]>) {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+	});
+	clients.push(client);
+	const wrapper = ({ children }: { children: React.ReactNode }) =>
+		React.createElement(QueryClientProvider, { client }, children);
+	return renderHook(
+		() =>
+			useMarketProducts({
+				initialProducts: [],
+				initialDone: false,
+				pageSize: 2,
+				fetchParams: { keyword: "" },
+				...options,
+			}),
+		{ wrapper },
+	);
+}
+
+describe("useMarketProducts token list state", () => {
+	it("continues a restored snapshot from its saved next page token", async () => {
+		const restored = [record(1), record(2)].map(mapProduct);
+		vi.mocked(fetchMarketTokenPage).mockResolvedValueOnce(
+			tokenPage([record(3)]),
+		);
+		const { result } = mountWith({
+			restoredSnapshot: {
+				version: 2,
+				key: "/market/products",
+				products: restored,
+				nextPageToken: "saved-next",
+				originToken: "",
+				scrollY: 0,
+				savedAt: Date.now(),
+			},
+		});
+		expect(result.current.done).toBe(false);
+		await act(async () => {
+			await result.current.loadMore();
+		});
+		expect(vi.mocked(fetchMarketTokenPage).mock.calls[0]?.[0].pageToken).toBe(
+			"saved-next",
+		);
+		await waitFor(() =>
+			expect(result.current.products.map((item) => item.id)).toEqual([
+				"1",
+				"2",
+				"3",
+			]),
+		);
+	});
+
+	it("starts from the URL token instead of the server-rendered first segment", async () => {
+		vi.mocked(fetchMarketTokenPage).mockResolvedValueOnce(
+			tokenPage([record(7)], "next-after-7"),
+		);
+		const { result } = mountWith({
+			initialProducts: [record(1)].map(mapProduct),
+			initialNextPageToken: "t1",
+			originToken: "seg-7",
+		});
+		await waitFor(() =>
+			expect(result.current.products.map((item) => item.id)).toEqual(["7"]),
+		);
+		expect(vi.mocked(fetchMarketTokenPage).mock.calls[0]?.[0].pageToken).toBe(
+			"seg-7",
+		);
+		expect(result.current.nextPageToken).toBe("next-after-7");
+	});
+
+	it("reports a failed URL token so the list can fall back to the first segment", async () => {
+		vi.mocked(fetchMarketTokenPage).mockRejectedValueOnce(new Error("expired"));
+		const { result } = mountWith({ originToken: "expired-token" });
+		await waitFor(() => expect(result.current.originFailed).toBe(true));
 	});
 });

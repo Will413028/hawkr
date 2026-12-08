@@ -162,11 +162,15 @@ export function deriveMarketListView(
 	const priceMinNum = currentPriceMin ? Number(currentPriceMin) : undefined;
 	const priceMaxNum = currentPriceMax ? Number(currentPriceMax) : undefined;
 	const priceMinNumOpt =
-		priceMinNum !== undefined && Number.isFinite(priceMinNum)
+		priceMinNum !== undefined &&
+		Number.isSafeInteger(priceMinNum) &&
+		priceMinNum >= 0
 			? priceMinNum
 			: undefined;
 	const priceMaxNumOpt =
-		priceMaxNum !== undefined && Number.isFinite(priceMaxNum)
+		priceMaxNum !== undefined &&
+		Number.isSafeInteger(priceMaxNum) &&
+		priceMaxNum >= 0
 			? priceMaxNum
 			: undefined;
 	const fetchParams: MarketFetchParams = isFollowTab

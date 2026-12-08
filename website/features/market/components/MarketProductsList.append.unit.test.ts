@@ -12,6 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomeCompactNewArrivals from "@/features/home/components/HomeCompactNewArrivals";
 import { trackSelectItem } from "@/lib/analytics/events";
 import { useMarketProducts } from "@/lib/hooks/useMarketProducts";
+import {
+	MARKET_LIST_SNAPSHOT_VERSION,
+	saveMarketListSnapshot,
+} from "@/lib/market/listSnapshot";
 import type { MarketProductItem } from "@/lib/market/types";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import MarketProductsList from "./MarketProductsList";
@@ -22,6 +26,10 @@ const { imageRender, imagePolicy } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/hooks/useMarketProducts", () => ({
 	useMarketProducts: vi.fn(),
+}));
+const hydration = vi.hoisted(() => ({ clientRender: true }));
+vi.mock("@/lib/hooks/useHydrationSafeClientRender", () => ({
+	useHydrationSafeClientRender: () => hydration.clientRender,
 }));
 vi.mock("@/lib/analytics/events", () => ({
 	trackSelectItem: vi.fn(),
@@ -117,7 +125,8 @@ beforeEach(() => {
 		() =>
 			({
 				products,
-				page: 1,
+				nextPageToken: "t2",
+				originFailed: false,
 				done: false,
 				loading,
 				initialLoading,
@@ -159,6 +168,7 @@ beforeEach(() => {
 	});
 });
 afterEach(() => {
+	hydration.clientRender = true;
 	cleanup();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -352,5 +362,76 @@ describe("follow tab", () => {
 	it("shows the sort links on the public list", () => {
 		render(list(), { wrapper: IntlTestWrapper });
 		expect(screen.getByRole("navigation", { name: "排序" })).toBeTruthy();
+	});
+});
+
+describe("list origin token", () => {
+	function lastOptions() {
+		return vi.mocked(useMarketProducts).mock.calls.at(-1)?.[0];
+	}
+
+	it("restores a snapshot from the token its products started at, not the URL token", () => {
+		window.history.replaceState(null, "", "/market/products?after=t2");
+		saveMarketListSnapshot({
+			version: MARKET_LIST_SNAPSHOT_VERSION,
+			key: "/market/products?after=t2",
+			products,
+			nextPageToken: "t3",
+			originToken: "",
+			scrollY: 0,
+		});
+		render(list(), { wrapper: IntlTestWrapper });
+		expect(lastOptions()?.restoredSnapshot?.nextPageToken).toBe("t3");
+		expect(lastOptions()?.originToken).toBe("");
+	});
+
+	it("takes the snapshot's own origin token after a hydration render", () => {
+		hydration.clientRender = false;
+		window.history.replaceState(null, "", "/market/products?after=t2");
+		saveMarketListSnapshot({
+			version: MARKET_LIST_SNAPSHOT_VERSION,
+			key: "/market/products?after=t2",
+			products,
+			nextPageToken: "t3",
+			originToken: "",
+			scrollY: 0,
+		});
+		render(list(), { wrapper: IntlTestWrapper });
+		expect(lastOptions()?.restoredSnapshot?.nextPageToken).toBe("t3");
+		expect(lastOptions()?.originToken).toBe("");
+	});
+
+	it("drops the URL token when the filters change", () => {
+		window.history.replaceState(null, "", "/market/products?after=t2");
+		const view = render(list(), { wrapper: IntlTestWrapper });
+		expect(lastOptions()?.originToken).toBe("t2");
+		window.history.replaceState(null, "", "/market/products?sort=price");
+		view.rerender(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams: { keyword: "", sort: 2 },
+				sortLinks,
+				currentSort: "推薦",
+				pageSize: 24,
+				initialDone: false,
+			}),
+		);
+		expect(lastOptions()?.originToken).toBe("");
+	});
+
+	it("keeps the preview from writing load-more tokens into the page URL", () => {
+		render(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams,
+				sortLinks,
+				currentSort: "推薦",
+				pageSize: 24,
+				initialDone: false,
+				previewMode: true,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(lastOptions()?.syncUrl).toBe(false);
 	});
 });

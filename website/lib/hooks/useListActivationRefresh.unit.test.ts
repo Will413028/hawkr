@@ -156,21 +156,16 @@ function seedMarket(
 			pages: [
 				{
 					products: [mapProduct(record("1"), 0)],
-					page: 1,
 					hasMore: true,
 					nextPageToken: "t2",
 				},
 				{
 					products: [mapProduct(record("2"), 1)],
-					page: 2,
 					hasMore: true,
 					nextPageToken: "t3",
 				},
 			],
-			pageParams: [
-				{ token: "", page: 1 },
-				{ token: "t2", page: 2 },
-			],
+			pageParams: ["", "t2"],
 		},
 		{ updatedAt },
 	);
@@ -401,20 +396,20 @@ describe("filtered market activation", () => {
 				pages: [
 					{
 						products: [mapProduct(record("2"), 0)],
-						page: 1,
 						hasMore: false,
 						nextPageToken: "",
 					},
 				],
-				pageParams: [{ token: "", page: 1 }],
+				pageParams: [""],
 			},
 			{ updatedAt: now },
 		);
 		const restoredSnapshot: MarketListSnapshot = {
 			key: "/market/products?q=蔬菜",
 			products: [mapProduct(record("removed"), 0), mapProduct(record("2"), 1)],
-			page: 2,
-			done: false,
+			version: 2,
+			nextPageToken: "",
+			originToken: "",
 			scrollY: 500,
 			savedAt: now - 20_000,
 		};
@@ -444,8 +439,9 @@ describe("filtered market activation", () => {
 		const restoredSnapshot: MarketListSnapshot = {
 			key: "/market/products?followed=1",
 			products: [mapProduct(record("viewer-a"), 0)],
-			page: 1,
-			done: true,
+			version: 2,
+			nextPageToken: "",
+			originToken: "",
 			scrollY: 500,
 			savedAt: now,
 		};
@@ -580,7 +576,6 @@ describe("filtered market activation", () => {
 			expect(first.result.current.products[0]?.available).toBe(false),
 		);
 		expect(first.result.current.products[1]?.available).toBe(true);
-		expect(first.result.current.page).toBe(2);
 		expect(
 			vi
 				.mocked(fetchMarketTokenPage)
@@ -613,12 +608,11 @@ describe("filtered market activation", () => {
 				pages: [
 					{
 						products: [mapProduct(record("1"), 0), mapProduct(record("2"), 1)],
-						page: 2,
 						hasMore: true,
 						nextPageToken: "t3",
 					},
 				],
-				pageParams: [{ token: "", page: 2 }],
+				pageParams: [""],
 			},
 			{ updatedAt: now - 301_000 },
 		);
