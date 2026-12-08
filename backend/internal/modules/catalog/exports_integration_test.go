@@ -319,3 +319,100 @@ func TestFavoriteCountOnMissingAndDeletedProducts(t *testing.T) {
 		}
 	}
 }
+
+func TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	enough := f.active(storeID, acct, stocked(f.input("足量"), 5))
+	short := f.active(storeID, acct, stocked(f.input("不足"), 2))
+	empty := f.active(storeID, acct, stocked(f.input("缺貨"), 0))
+	arch := f.active(storeID, acct, stocked(f.input("下架"), 7))
+	if err := setStatusP(f.m, f.ct, storeID, arch.ID, StatusArchived); err != nil {
+		t.Fatal(err)
+	}
+	archEmpty := f.active(storeID, acct, stocked(f.input("下架缺貨"), 0))
+	if err := setStatusP(f.m, f.ct, storeID, archEmpty.ID, StatusArchived); err != nil {
+		t.Fatal(err)
+	}
+	gone := f.active(storeID, acct, stocked(f.input("已刪除"), 4))
+	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	two := f.active(storeID, acct, func() ProductInput {
+		x := f.input("兩個 SKU")
+		x.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
+		x.Skus = []SkuInput{{Option1: "S", Price: 100, StockQty: 3}, {Option1: "M", Price: 100, StockQty: 3}}
+		return x
+	}())
+	var dropped uuid.UUID
+	for _, s := range two.Skus {
+		if s.Option1 == "M" {
+			dropped = s.ID
+		}
+	}
+	shrunk := f.input("兩個 SKU")
+	shrunk.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
+	shrunk.Skus = []SkuInput{{Option1: "S", Price: 100, StockQty: 3}}
+	shrunk.Gallery = nil
+	for _, g := range two.Gallery {
+		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})
+	}
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, two.ID, shrunk); err != nil {
+		t.Fatal(err)
+	}
+	unknown := uuid.NewV7()
+
+	got, err := f.m.Purchasability(f.ct, map[uuid.UUID]int32{
+		enough.Skus[0].ID: 5, short.Skus[0].ID: 3, empty.Skus[0].ID: 1,
+		arch.Skus[0].ID: 1, archEmpty.Skus[0].ID: 1, gone.Skus[0].ID: 1, dropped: 1, unknown: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		id   uuid.UUID
+		want Purchase
+	}{
+		"exactly the stock":       {enough.Skus[0].ID, Purchase{Status: PurchaseOK, Available: 5}},
+		"more than the stock":     {short.Skus[0].ID, Purchase{Status: PurchaseInsufficientStock, Available: 2}},
+		"no stock":                {empty.Skus[0].ID, Purchase{Status: PurchaseOutOfStock}},
+		"archived product":        {arch.Skus[0].ID, Purchase{Status: PurchaseNotPurchasable}},
+		"archived and no stock":   {archEmpty.Skus[0].ID, Purchase{Status: PurchaseNotPurchasable}},
+		"deleted product":         {gone.Skus[0].ID, Purchase{Status: PurchaseNotPurchasable}},
+		"SKU removed by an edit":  {dropped, Purchase{Status: PurchaseNotPurchasable}},
+		"SKU that does not exist": {unknown, Purchase{Status: PurchaseNotPurchasable}},
+	} {
+		if p, ok := got[c.id]; !ok || p != c.want {
+			t.Errorf("%s: %+v (present %v), want %+v", name, p, ok, c.want)
+		}
+	}
+	if len(got) != 8 {
+		t.Errorf("%d results, want one per requested SKU: %v", len(got), got)
+	}
+}
+
+func TestPurchasabilityRejectsBadInput(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	sku := uuid.NewV7()
+	for name, in := range map[string]map[uuid.UUID]int32{
+		"zero quantity":     {sku: 0},
+		"negative quantity": {sku: -1},
+		"nil id":            {uuid.Nil(): 1},
+	} {
+		if _, err := f.m.Purchasability(f.ct, in); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("%s: %v, want ErrInvalidInput", name, err)
+		}
+	}
+	over := make(map[uuid.UUID]int32, MaxBatchIDs+1)
+	for range MaxBatchIDs + 1 {
+		over[uuid.NewV7()] = 1
+	}
+	if _, err := f.m.Purchasability(f.ct, over); !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("%d SKUs: %v, want ErrInvalidInput", len(over), err)
+	}
+	if got, err := f.m.Purchasability(f.ct, nil); err != nil || len(got) != 0 {
+		t.Errorf("empty input = %v / %v, want an empty result", got, err)
+	}
+}
