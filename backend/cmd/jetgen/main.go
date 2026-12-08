@@ -2,7 +2,7 @@
 //
 //	jetgen tables -module social -out internal/modules/social/internal/jet
 //	jetgen pub -module social -out internal/modules/social/internal/pubsql \
-//	    -use seller:pub_exposable_stores
+//	    -use seller:pub_exposable_stores -use seller:pub_open_match_reviews
 //
 // tables 起一個暫時的 Postgres container（版本同 testdb.Image），只套用該模組自己的 migration，再對模組自己的 schema 跑 jet 的生成器：
 // 生成的表型別只有模組自己的表，query 因此無法用型別參照別的模組的表（跨模組的唯一入口是 pub 包裝）。

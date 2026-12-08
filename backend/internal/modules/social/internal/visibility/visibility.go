@@ -108,10 +108,14 @@ func postNotTakenDown(p *table.PostsTable) BoolExpression {
 	return NOT(EXISTS(SELECT(t.PostID).FROM(t).WHERE(t.PostID.EQ(p.ID))))
 }
 
-// ReadablePosts 是觀看者可讀的貼文：已發布、沒有刪除、沒有被內容下架、店家可曝光，而且觀看者沒有封鎖這家店。
+func postNotUnderMatchReview(p *table.PostsTable) BoolExpression {
+	return NOT(pubsql.SellerOpenMatchReviewsHasContentID(p.ID, StringColumn("content_kind").EQ(NewEnumValue("POST"))))
+}
+
+// ReadablePosts 是觀看者可讀的貼文：已發布、沒有刪除、沒有被內容下架、沒有未結的重刊比對待審、店家可曝光，而且觀看者沒有封鎖這家店。
 func ReadablePosts(alias string, at time.Time, v Viewer) Posts {
 	p := table.Posts.AS(alias)
-	return Posts{T: p, cond: and(PostPublished(p), postNotTakenDown(p), StoreExposable(at, p.StoreID), storeNotBlocked(v, p.StoreID))}
+	return Posts{T: p, cond: and(PostPublished(p), postNotTakenDown(p), postNotUnderMatchReview(p), StoreExposable(at, p.StoreID), storeNotBlocked(v, p.StoreID))}
 }
 
 // OwnerPosts 是店主讀自己的貼文：任何狀態，不含刪除；店主以店家身分讀，不套個人封鎖。

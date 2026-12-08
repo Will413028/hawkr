@@ -133,6 +133,9 @@ func startMonolith(t *testing.T) *monolith {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellers, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		DB: d, Events: bus, Media: ownerMedia{}, Fingerprints: fakeMedia, Jobs: queue, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log,
+		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
+			return sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+		},
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
 	})
 	delegationDeps.Social = socialModule

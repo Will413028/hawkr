@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -528,4 +529,12 @@ func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *test
 	if got.RatingAverage != 3.0 || got.ReviewCount != 2 {
 		t.Fatalf("最終要是最新的評分 (3.0, 2)，不被舊值覆蓋：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
+}
+
+func (testSocialSellers) HasOpenMatchReview(context.Context, seller.ContentRef) (bool, error) {
+	return false, nil
+}
+
+func (testSocialSellers) AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
+	return seller.AssessRepostResult{}, errors.New("此測試組裝不做重刊比對")
 }

@@ -766,6 +766,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.ContentMatch.AddWorkers)
 	registry.addWorkers(deps.Catalog.AddEvidenceWorkers)
 	registry.addWorkers(deps.Catalog.AddScreenWorkers)
+	registry.addWorkers(deps.Social.AddScreenWorkers)
 	registry.addWorkers(deps.Buyer.AddWorkers)
 	registry.addWorkers(deps.Seller.AddWorkers)
 	registry.addWorkers(deps.Payments.AddWorkers)

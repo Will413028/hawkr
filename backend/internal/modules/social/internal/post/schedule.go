@@ -130,6 +130,9 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		if err := rejectIfTakenDown(ctx, q, row.ID, text.PostScheduleTakenDown(uitext.LocaleFrom(ctx))); err != nil {
 			return err
 		}
+		if err := s.rejectIfUnderReview(ctx, row.ID); err != nil {
+			return err
+		}
 		if err := requirePublishable(ctx, row.Body, row.ImageKey != nil); err != nil {
 			return err
 		}

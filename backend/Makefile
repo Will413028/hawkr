@@ -327,7 +327,7 @@ sqlc:
 # 生成檔不得手改；CI 重新生成並比對（backend-monolith.yml 的「jet 生成物 drift」）。
 jet:
 	GOWORK=off go run ./cmd/jetgen tables -module social -out internal/modules/social/internal/jet
-	GOWORK=off go run ./cmd/jetgen pub -module social -out internal/modules/social/internal/pubsql -use seller:pub_exposable_stores -use buyer:pub_blocked_buyers -use buyer:pub_blocked_stores
+	GOWORK=off go run ./cmd/jetgen pub -module social -out internal/modules/social/internal/pubsql -use seller:pub_exposable_stores -use seller:pub_open_match_reviews -use buyer:pub_blocked_buyers -use buyer:pub_blocked_stores
 
 # 為既有模組產生 migration（改完 db/schema.sql 之後）：dev database 先裝平台擁有的 extension，見 scripts/atlas-diff.sh。
 atlas-diff:

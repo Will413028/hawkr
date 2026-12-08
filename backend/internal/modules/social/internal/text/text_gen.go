@@ -208,6 +208,11 @@ func PostImageReplaceAndClear(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "不能同時換圖與清圖", Locale: uitext.ZhTW}
 }
 
+// PostMatchReviewPending 是模組句子 post.match_review_pending；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func PostMatchReviewPending(l uitext.Locale) uitext.Message {
+	return uitext.Message{Text: "貼文有待處理的重刊比對審查，暫時不能發布或排程", Locale: uitext.ZhTW}
+}
+
 // PostNotFound 是模組句子 post.not_found；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func PostNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這篇貼文", Locale: uitext.ZhTW}

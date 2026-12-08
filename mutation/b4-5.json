@@ -836,6 +836,123 @@
       "new": "\t\treturn nil",
       "test": "internal/app ^TestRevokedTakedownRescreensContentEditedWhileHidden$",
       "why": "下架期間改過內容，撤銷時要重排篩選。"
+    },
+    {
+      "id": "b4-5g1c4c-readable-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/visibility/visibility.go",
+      "old": "postNotTakenDown(p), postNotUnderMatchReview(p), ",
+      "new": "postNotTakenDown(p), ",
+      "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "why": "OPEN 比對待審中的貼文不得出現在公開讀取。"
+    },
+    {
+      "id": "b4-5g1c4c-publish-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\t\tif err := s.rejectIfUnderReview(ctx, row.ID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif row.Status == string(model.StatusPublished) {",
+      "new": "\t\tif row.Status == string(model.StatusPublished) {",
+      "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
+      "why": "有 OPEN 待審時發布（含重送）要擋回 CONTENT_MATCH_REVIEW_PENDING。"
+    },
+    {
+      "id": "b4-5g1c4c-schedule-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/schedule.go",
+      "old": "\t\tif err := s.rejectIfUnderReview(ctx, row.ID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "new": "",
+      "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
+      "why": "有 OPEN 待審時排程發布要擋回 CONTENT_MATCH_REVIEW_PENDING，不寫排程。"
+    },
+    {
+      "id": "b4-5g1c4c-publish-skips-screen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\tif err := s.d.Screen(ctx, row.ID); err != nil {\n\t\treturn err\n\t}\n\treturn s.d.Cache.BustPost(ctx, row.ID, row.StoreID)",
+      "new": "\treturn s.d.Cache.BustPost(ctx, row.ID, row.StoreID)",
+      "test": "internal/modules/social ^TestPublishingWritesEnqueueScreenInTheWrite$",
+      "why": "發布要在同一 transaction 排篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4c-create-publish-skips-screen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\t\t\tif err := s.d.Screen(ctx, id); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
+      "new": "",
+      "test": "internal/modules/social ^TestPublishingWritesEnqueueScreenInTheWrite$",
+      "why": "建立即發布要在同一 transaction 排篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4c-edit-screens-unconditionally",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "if (newBody != nil && *newBody != row.Body) || (in.ClearImage && row.ImageAssetID != nil) || asset != nil {",
+      "new": "if true {",
+      "test": "internal/modules/social ^TestPublishingWritesEnqueueScreenInTheWrite$",
+      "why": "已發布貼文只有改內文或圖片才排篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4c-freeze-drops-pdq",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "\t\t\timage.PDQHash, image.PDQQuality = slices.Clone(fp.Hash[:]), &quality",
+      "new": "\t\t\t_ = quality",
+      "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "why": "篩選凍結的快照要帶當下圖片的 PDQ。"
+    },
+    {
+      "id": "b4-5g1c4c-measure-ignores-frozen-snapshot",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "\t\tif ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentPost, ID: postID}]; ok && ref.OwnerKind == seller.EvidenceOwnerSocial {",
+      "new": "\t\tif ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentPost, ID: postID}]; ok && ref.OwnerKind == \"\" {",
+      "test": "internal/modules/social ^TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion$",
+      "why": "確認待審要從凍結快照登記指紋，不讀現況貼文。"
+    },
+    {
+      "id": "b4-5g1c4c-review-opened-skips-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "\treturn s.place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
+      "new": "\t_ = id\n\treturn nil",
+      "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "why": "開待審要替凍結快照掛 MATCH_REVIEW 保全。"
+    },
+    {
+      "id": "b4-5g1c4c-cleanup-without-grace",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "OlderThan: now.Add(-UnheldGrace), AfterID",
+      "new": "OlderThan: now, AfterID",
+      "test": "internal/modules/social ^TestUnheldScreenSnapshotSurvivesCleanupUntilGraceEnds$",
+      "why": "篩選快照在掛上保全前有寬限期，清理不能立刻刪。"
+    },
+    {
+      "id": "b4-5g1c4c-since-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/screen/screen.go",
+      "old": "\t\tif err != nil || unchanged {\n\t\t\treturn err\n\t\t}",
+      "new": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\t_ = unchanged",
+      "test": "internal/modules/social ^TestScreenJobSinceSnapshotSkipsUnchangedPost$",
+      "why": "帶快照的篩選 job 在內容沒變時不重篩。"
+    },
+    {
+      "id": "b4-5g1c4c-closed-skips-rescreen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/social.go",
+      "old": "\treturn m.screen.EnqueueSince(ctx, e.Content.ID, e.EvidenceRef)\n}",
+      "new": "\treturn nil\n}",
+      "test": "internal/modules/social ^TestReleasedReviewRescreensOnlyPostsEditedWhileHidden$",
+      "why": "放行後要排帶快照的篩選 job，待審期間改過的內容才會再被篩。"
+    },
+    {
+      "id": "b4-5g1c4c-screen-ignores-status",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/screen/screen.go",
+      "old": "model.PostStatus(p.Status) != model.StatusPublished || p.ImageAssetID == nil",
+      "new": "p.ImageAssetID == nil",
+      "test": "internal/modules/social ^TestScreenSkipsUnpublishedAndDeletedPosts$",
+      "why": "未發布的貼文不篩選。"
     }
   ]
 }

@@ -3,11 +3,11 @@ SELECT c.actor_kind AS "actor_kind",
      p.store_id AS "store_id"
 FROM social.comments AS c
      INNER JOIN social.posts AS p ON (p.id = c.post_id)
-WHERE ((c.id = $1::uuid) AND c.counted) AND ((((p.status = 'PUBLISHED') AND (p.deleted_at IS NULL)) AND (NOT (EXISTS (
+WHERE ((c.id = $1::uuid) AND c.counted) AND (((((p.status = 'PUBLISHED') AND (p.deleted_at IS NULL)) AND (NOT (EXISTS (
            SELECT td.post_id AS "td.post_id"
            FROM social.content_takedowns AS td
            WHERE td.post_id = p.id
-      )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($2::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id)));
+      )))) AND (NOT (EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() AS pub WHERE pub.content_id = p.id AND ((content_kind = 'POST')))))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($2::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id)));
 
 -- args:
 -- $1 = 018f0000-0000-7000-8000-000000000001
