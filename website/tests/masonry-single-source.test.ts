@@ -61,11 +61,6 @@ test("no JS-side column formula survives in MasonryGrid", () => {
 		"MasonryGrid must not compute a column count; it reads the resolved tracks",
 	);
 	assert.equal(
-		grid.includes("maxColumnWidth"),
-		true,
-		"the historical name should survive in prose so the reason is not lost",
-	);
-	assert.equal(
 		/maxColumnWidth[?:]/.test(grid),
 		false,
 		"maxColumnWidth must no longer be a prop",

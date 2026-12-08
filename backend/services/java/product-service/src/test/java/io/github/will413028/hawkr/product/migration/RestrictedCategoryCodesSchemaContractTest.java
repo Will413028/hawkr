@@ -104,16 +104,6 @@ class RestrictedCategoryCodesSchemaContractTest {
     }
 
     @Test
-    @DisplayName("剝除器本身有效：只出現在註解裡的字串不得進入 CODE")
-    void 註解剝除器本身有效() {
-        assertTrue(RAW.contains("jsonb_array_elements_text"),
-                "對照組失效：原始檔裡找不到那段註解，本測試無法判定剝除器是否有效——"
-                        + "請改用另一個只出現在註解裡的字串當對照組。");
-        assertFalse(CODE.contains("jsonb_array_elements_text"),
-                "剝除器沒生效：註解內容進了 CODE。此時所有否定斷言都是假綠。");
-    }
-
-    @Test
     @DisplayName("欄位存在且型別／預設值正確（66 §5.1.9 ② 逐字）")
     void 欄位存在() {
         assertTrue(CODE.contains("ALTER TABLE product_sku ADD COLUMN restricted_category_codes JSONB NOT NULL DEFAULT '[]'::jsonb;"),

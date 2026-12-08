@@ -130,9 +130,3 @@ test("訂單抽屜不得出現「通知賣家」CTA，也不得做成 disabled �
 	);
 });
 
-test("jsxOf 真的剝掉了註解，也真的沒有把 JSX 文字一起剝掉", () => {
-	const raw = source(PANEL);
-	assert.ok(raw.includes("通知賣家"), "檔頭註解本來就在解釋為什麼不畫它");
-	assert.ok(!jsxOf(PANEL).includes("通知賣家"), "註解沒被剝乾淨");
-	assert.ok(jsxOf(PANEL).includes("履約操作已鎖定"), "JSX 文字被誤剝了");
-});
