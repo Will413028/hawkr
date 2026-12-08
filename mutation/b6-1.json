@@ -1,0 +1,40 @@
+{
+ "mutants": [
+  {
+   "id": "single-sku-for-multi",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/read.go",
+   "old": "\tif len(head) != 1 {\n\t\treturn nil\n\t}",
+   "new": "\tif len(head) == 0 {\n\t\treturn nil\n\t}",
+   "test": "internal/modules/catalog ^TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts$",
+   "why": "多規格的商品也帶 single_sku_id：卡片會直接把第一個規格加入購物車，不讓買家選規格（D11）。"
+  },
+  {
+   "id": "deleted-sku-counted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/exports.sql.go",
+   "old": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)",
+   "new": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id ORDER BY k.id LIMIT 2)",
+   "test": "internal/modules/catalog ^TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts$",
+   "why": "商品卡片把已刪除的規格算進去：縮成一個規格的商品不再帶 single_sku_id。"
+  },
+  {
+   "id": "deleted-sku-counted-in-list",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+   "old": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,\n       (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key",
+   "new": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,\n       (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key",
+   "test": "internal/modules/catalog ^TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts$",
+   "why": "公開列表（最新排序）把已刪除的規格算進去：縮成一個規格的商品在列表上不再帶 single_sku_id。"
+  },
+  {
+   "id": "presenter-drops-single-sku",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/convert.go",
+   "old": "\t\t\tSingleSkuId: optUUID(s.SingleSkuID),\n",
+   "new": "",
+   "test": "internal/httpapi/catalog ^TestPublicSummaryMapsEveryField$",
+   "why": "對外的商品卡片丟掉 single_sku_id。"
+  }
+ ]
+}
