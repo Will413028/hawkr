@@ -14,7 +14,7 @@ import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
 
 export type { Product };
-export { ProductSort };
+export { ProductAvailability, ProductSort };
 
 export interface CatalogReadOptions extends PublicTransportOptions {
 	signal?: AbortSignal;
