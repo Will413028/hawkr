@@ -1,11 +1,11 @@
-import type { MarketplaceProduct } from "@/lib/api";
+import type { ProductCard } from "@/lib/catalog/public";
 import type { RecommendedStore } from "@/lib/discovery/recommended";
 import type { CategoryGroup } from "@/lib/market/categoryGroups";
 import type { PostsPage } from "@/lib/posts/repo";
 
 export interface HomeTabBootstrapV1 {
-	schemaVersion: "home.v2";
-	hotProducts: MarketplaceProduct[];
+	schemaVersion: "home.v3";
+	hotProducts: ProductCard[];
 	products: unknown;
 	recommendedSellers: RecommendedStore[];
 	posts: PostsPage;
@@ -83,7 +83,7 @@ async function requestHomeTabBootstrap(): Promise<HomeTabBootstrapV1> {
 	const payload = (await response.json()) as Partial<HomeTabBootstrapV1> & {
 		degraded?: unknown;
 	};
-	if (payload.schemaVersion !== "home.v2") {
+	if (payload.schemaVersion !== "home.v3") {
 		throw new Error("unsupported home bootstrap schema");
 	}
 	const validated = payload as HomeTabBootstrapV1;

@@ -28,7 +28,7 @@ const SELLERS = [
 
 function intact(productId: string) {
 	return {
-		schemaVersion: "home.v2",
+		schemaVersion: "home.v3",
 		hotProducts: [],
 		products: { data: { records: [{ id: productId }] } },
 		recommendedSellers: SELLERS,

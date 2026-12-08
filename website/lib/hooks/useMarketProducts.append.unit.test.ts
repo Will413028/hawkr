@@ -250,7 +250,9 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 		await act(async () => {
 			await result.current.refresh();
 		});
-		await waitFor(() => expect(result.current.products[0]?.stock).toBe(0));
+		await waitFor(() =>
+			expect(result.current.products[0]?.available).toBe(false),
+		);
 		expect(result.current.products.map((item) => item.id)).toEqual([
 			"1",
 			"2",
@@ -261,10 +263,9 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 		expect(result.current.products[0]).toMatchObject({
 			name: initial[0]?.name,
 			priceValue: 180,
-			stock: 0,
+			available: false,
 			favoriteCount: 9,
 			isFavorited: true,
-			isRestockSubscribed: true,
 		});
 		for (let index = 1; index < beforeRefresh.length; index++) {
 			expect(result.current.products[index]).toBe(beforeRefresh[index]);
@@ -284,9 +285,8 @@ describe("useMarketProducts dedupe and authoritative refresh", () => {
 		expect(result.current.products[1]).toMatchObject({
 			name: "更新商品名稱",
 			priceValue: 180,
-			stock: 0,
+			available: false,
 			isFavorited: true,
-			isRestockSubscribed: true,
 		});
 		expect(result.current.hasPendingFresh).toBe(false);
 		expect(result.current.pendingNewCount).toBe(0);

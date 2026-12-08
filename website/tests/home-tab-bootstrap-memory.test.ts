@@ -8,7 +8,7 @@ import {
 } from "../lib/api/tab-bootstrap";
 
 const PAYLOAD = {
-	schemaVersion: "home.v2",
+	schemaVersion: "home.v3",
 	hotProducts: [],
 	products: { data: { records: [] } },
 	recommendedSellers: [],
@@ -106,7 +106,7 @@ test("home bootstrap shares inflight work, respects TTL and isolates caller abor
 
 	resolveShared?.(jsonResponse());
 	const warmed = await survivingPreload;
-	assert.equal(warmed.schemaVersion, "home.v2");
+	assert.equal(warmed.schemaVersion, "home.v3");
 	assert.strictEqual(await fetchHomeTabBootstrap(), warmed);
 	assert.equal(fetchCalls, 4, "surviving preload must populate memory");
 });

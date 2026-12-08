@@ -130,7 +130,7 @@ test("canonical navbar destinations keep Feed bounded and reuse safe cache entri
 	assert.doesNotMatch(feed, /fetchSellers/);
 	assert.doesNotMatch(feed, /getCachedStrictPublicPostsPage/);
 	assert.match(market, /getCachedProductsFirstPage\(100\)/);
-	assert.match(search, /getCachedHotProducts\(8\)/);
+	assert.match(search, /getCachedHotProducts\(8, locale\)/);
 	assert.match(search, /getCachedPublicPosts\(8\)/);
 	assert.match(searchHashtagNav, /searchHashtags\(query\)/);
 	assert.doesNotMatch(searchHashtagNav, /getCachedPopularHashtags/);
@@ -157,8 +157,8 @@ test("home bootstrap is versioned, anonymous and browser no-store", async () => 
 		/export async function GET\(\) \{\s*await connection\(\);/,
 	);
 	assert.match(handler, /^import "server-only";/);
-	assert.match(handler, /schemaVersion: "home\.v2"/);
-	assert.match(handler, /fetchHotProducts\(8, \{ strict: true \}\)/);
+	assert.match(handler, /schemaVersion: "home\.v3"/);
+	assert.match(handler, /sort: ProductSort\.SALES, pageSize: 8/);
 	assert.match(
 		handler,
 		/fetchProducts\("", 1, 100, undefined, undefined, \{ strict: true \}\)/,
@@ -205,14 +205,11 @@ test("canonical freshness keeps Feed direct and bounded while Market stays share
 
 test("seller storefront product cards use live commerce cache windows", async () => {
 	const source = await readFile(cachedPath, "utf8");
-	for (const name of [
-		"getCachedSellerProducts",
-		"getCachedSellerStorefrontProducts",
-	]) {
+	for (const name of ["getCachedStoreProducts"]) {
 		const body = readerBody(source, name);
 		assert.match(body, /applyCacheTier\("COMMERCE_LIVE"\)/);
 		assert.match(body, /PUBLIC_CACHE_TAGS\.products/);
-		assert.match(body, /sellerTag\(id\)/);
+		assert.match(body, /sellerTag\(storeId\)/);
 		assert.doesNotMatch(body, /applyCacheTier\("SELLER_PROFILE"\)/);
 	}
 });
@@ -231,7 +228,7 @@ test("idle route warming avoids an extra data warm while Feed and touch retain t
 	assert.match(warmRoute, /tab === "market"/);
 	assert.doesNotMatch(warmRoute, /fetchPublicPostsTyped|fetchSellers/);
 	assert.doesNotMatch(warmRoute, /getCachedStrictPublicPostsPage/);
-	assert.match(warmRoute, /getCachedHotProducts\(8\)/);
+	assert.match(warmRoute, /getCachedHotProducts\(8, defaultLocale\)/);
 	assert.match(warmRoute, /status: 204/);
 	assert.match(warmRoute, /"cache-control": "private, no-store"/);
 	assert.doesNotMatch(tabBootstrapClient, /"\/feed": "feed"/);

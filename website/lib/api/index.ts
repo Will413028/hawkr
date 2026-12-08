@@ -131,19 +131,6 @@ export async function fetchProducts(
 	return envelope.data != null ? envelope : { code: 0, data: { records: [] } };
 }
 
-export async function fetchHotProducts(
-	limit: number,
-	options?: { signal?: AbortSignal; strict?: boolean },
-): Promise<MarketplaceProduct[]> {
-	const envelope = await fetchProducts("", 1, limit, undefined, "SALES", {
-		signal: options?.signal,
-		strict: options?.strict,
-	});
-	const records = (envelope as { data?: { records?: unknown } } | null)?.data
-		?.records;
-	return Array.isArray(records) ? (records as MarketplaceProduct[]) : [];
-}
-
 function isSellerAccountId(id: string): boolean {
 	return /^\d+$/.test(id);
 }

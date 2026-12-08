@@ -16,7 +16,7 @@ function withFreshCommerceFields(
 		originalPrice: fresh.originalPrice,
 		isOnSale: fresh.isOnSale,
 		priceValue: fresh.priceValue,
-		stock: fresh.stock,
+		available: fresh.available,
 		salesCount: fresh.salesCount,
 		favoriteCount: fresh.favoriteCount,
 		rating: fresh.rating,
@@ -38,14 +38,13 @@ function presentationFingerprint(product: MarketProductItem): string {
 		favoriteCount: _favoriteCount,
 		isFavorited: _isFavorited,
 		isOnSale: _isOnSale,
-		isRestockSubscribed: _isRestockSubscribed,
 		originalPrice: _originalPrice,
 		price: _price,
 		priceValue: _priceValue,
 		rating: _rating,
 		reviews: _reviews,
 		salesCount: _salesCount,
-		stock: _stock,
+		available: _available,
 		...presentation
 	} = product;
 	return JSON.stringify(presentation);
@@ -82,7 +81,6 @@ export function preserveMarketBuyerState(
 			return {
 				...fresh,
 				isFavorited: current.isFavorited,
-				isRestockSubscribed: current.isRestockSubscribed,
 			};
 		}),
 	}));

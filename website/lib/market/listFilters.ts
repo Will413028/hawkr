@@ -87,10 +87,6 @@ export function readSellerStoreCode(
 	return raw || undefined;
 }
 
-export function readDisplayOrigin(product: ProductRecord): string {
-	return product?.origin || "";
-}
-
 export function readPriceMin(product: ProductRecord): number | undefined {
 	const raw = product.priceMin;
 	if (raw === undefined || raw === null) return undefined;
@@ -140,23 +136,18 @@ export function mapProduct(
 		sellerAvatar: product?.seller?.logoUrl?.trim() || "",
 		sellerId: readSellerId(product),
 		sellerStoreCode: readSellerStoreCode(product),
-		origin: readDisplayOrigin(product),
 		price: priceDisplay.effectiveText || "",
 		originalPrice: priceDisplay.originalText,
 		isOnSale: priceDisplay.isOnSale,
-		hashtags: normaliseHashtags(product?.hashtags),
 		...readCategory(product),
-		unit: product?.skuNames?.[0] || product?.unit || "",
 		rating: parseRating(product?.rating),
 		reviews: parseReviewCount(product?.reviewCount),
 		href: `/products/${id}`,
 		priceValue,
-		createdAt: readNumeric(product.createdAt),
 		salesCount: readNumeric(product.salesCount),
-		stock: readStock(product),
+		available: (readStock(product) ?? 1) > 0,
 		isFavorited: Boolean(product?.isFavorited),
 		favoriteCount: readFavoriteCount(product),
-		isRestockSubscribed: Boolean(product?.isRestockSubscribed),
 	};
 }
 

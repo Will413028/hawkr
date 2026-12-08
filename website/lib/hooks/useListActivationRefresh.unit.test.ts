@@ -315,7 +315,7 @@ describe("filtered market activation", () => {
 			);
 		const first = mount();
 		await waitFor(() =>
-			expect(first.result.current.products[0]?.stock).toBe(0),
+			expect(first.result.current.products[0]?.available).toBe(false),
 		);
 		expect(
 			Object.keys(useMainTabFreshnessStore.getState().scopes),
@@ -326,7 +326,7 @@ describe("filtered market activation", () => {
 		seedMarket(client, params);
 		const second = mount();
 		await waitFor(() =>
-			expect(second.result.current.products[0]?.stock).toBe(0),
+			expect(second.result.current.products[0]?.available).toBe(false),
 		);
 		expect(fetchProducts).toHaveBeenCalledTimes(2);
 	});
@@ -513,7 +513,7 @@ describe("filtered market activation", () => {
 		expect(result.current.products.map((item) => item.id)).toEqual(["1", "2"]);
 		expect(client.getQueryData(oldKey)).toMatchObject({
 			pages: [
-				{ products: [{ id: "1", stock: 12 }] },
+				{ products: [{ id: "1", available: true }] },
 				{ products: [{ id: "2" }] },
 			],
 		});
@@ -581,9 +581,9 @@ describe("filtered market activation", () => {
 			);
 		const first = mount();
 		await waitFor(() =>
-			expect(first.result.current.products[0]?.stock).toBe(0),
+			expect(first.result.current.products[0]?.available).toBe(false),
 		);
-		expect(first.result.current.products[1]?.stock).toBe(12);
+		expect(first.result.current.products[1]?.available).toBe(true);
 		expect(first.result.current.page).toBe(2);
 		expect(vi.mocked(fetchProducts).mock.calls.map((args) => args[1])).toEqual([
 			1, 2, 1,
@@ -594,7 +594,7 @@ describe("filtered market activation", () => {
 		now += 11_000;
 		const second = mount();
 		await waitFor(() =>
-			expect(second.result.current.products[1]?.stock).toBe(0),
+			expect(second.result.current.products[1]?.available).toBe(false),
 		);
 		expect(vi.mocked(fetchProducts).mock.calls.map((args) => args[1])).toEqual([
 			1, 2, 1, 1, 2,

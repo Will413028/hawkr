@@ -13,6 +13,7 @@ import HomeCompactNewArrivals from "@/features/home/components/HomeCompactNewArr
 import { trackSelectItem } from "@/lib/analytics/events";
 import { useMarketProducts } from "@/lib/hooks/useMarketProducts";
 import type { MarketProductItem } from "@/lib/market/types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import MarketProductsList from "./MarketProductsList";
 
 const { imageRender, imagePolicy } = vi.hoisted(() => ({
@@ -78,18 +79,14 @@ function product(index: number): MarketProductItem {
 		name: `商品 ${index}`,
 		image: "/test.jpg",
 		sellerName: "測試賣家",
-		origin: "苗栗",
 		price: "$100",
 		priceValue: 100,
 		isOnSale: false,
-		hashtags: [],
-		unit: "包",
 		rating: null,
 		reviews: 0,
 		href: `/products/${index}`,
-		createdAt: 0,
 		salesCount: 0,
-		stock: 10,
+		available: true,
 	};
 }
 const fetchParams = { keyword: "" };
@@ -169,7 +166,7 @@ afterEach(() => {
 
 describe("product list append render isolation", () => {
 	it("keeps one critical image and a small eager row, while appended cards stay lazy", () => {
-		const view = render(list());
+		const view = render(list(), { wrapper: IntlTestWrapper });
 		const initial = imagePolicy.mock.calls.map(([props]) => props);
 		expect(initial.filter((props) => props.priority)).toHaveLength(1);
 		expect(initial[0]).toMatchObject({ alt: "商品 0", priority: true });
@@ -197,7 +194,9 @@ describe("product list append render isolation", () => {
 	});
 
 	it("renders lower home shelf content with lazy images and no critical preload", () => {
-		render(React.createElement(HomeCompactNewArrivals, { products }));
+		render(React.createElement(HomeCompactNewArrivals, { products }), {
+			wrapper: IntlTestWrapper,
+		});
 		expect(imagePolicy.mock.calls).toHaveLength(24);
 		expect(
 			imagePolicy.mock.calls.every(
@@ -213,7 +212,7 @@ describe("product list append render isolation", () => {
 		products = [];
 		initialLoading = true;
 		loading = true;
-		const view = render(list());
+		const view = render(list(), { wrapper: IntlTestWrapper });
 		expect(screen.getByRole("status", { name: "商品載入中" })).toBeTruthy();
 		expect(
 			view.container.querySelector(".route-loading-skeleton__story-row"),
@@ -230,7 +229,7 @@ describe("product list append render isolation", () => {
 		"keeps %i existing cards idle through loading, append and masonry reflow",
 		(count) => {
 			products = Array.from({ length: count }, (_, index) => product(index));
-			const view = render(list());
+			const view = render(list(), { wrapper: IntlTestWrapper });
 			const cards = Array.from(view.container.querySelectorAll("article"));
 			imageRender.mockClear();
 			loading = true;
@@ -273,16 +272,8 @@ describe("product list append render isolation", () => {
 		},
 	);
 
-	it("still updates quantity locally and refreshed business data on the affected card", () => {
-		const view = render(list());
-		imageRender.mockClear();
-		fireEvent.click(
-			screen.getByRole("button", { name: "增加 商品 0 購買數量" }),
-		);
-		expect(imageRender.mock.calls).toEqual([["商品 0"]]);
-		expect(
-			screen.getByRole("button", { name: "加入購物車：商品 0，數量 1" }),
-		).toBeDefined();
+	it("still updates refreshed business data on the affected card only", () => {
+		const view = render(list(), { wrapper: IntlTestWrapper });
 		imageRender.mockClear();
 		products = products.map((item, index) =>
 			index === 1
@@ -291,9 +282,8 @@ describe("product list append render isolation", () => {
 						name: "更新商品",
 						price: "$80",
 						priceValue: 80,
-						stock: 0,
+						available: false,
 						isFavorited: true,
-						hashtags: ["新標籤"],
 						href: "/products/updated",
 					}
 				: item,
@@ -301,7 +291,6 @@ describe("product list append render isolation", () => {
 		view.rerender(list());
 		expect(imageRender.mock.calls).toEqual([["更新商品"]]);
 		expect(screen.getByText("$80")).toBeDefined();
-		expect(screen.getByText("#新標籤")).toBeDefined();
 		expect(screen.getByRole("button", { name: "通知補貨" })).toBeDefined();
 		expect(
 			screen
@@ -318,6 +307,7 @@ describe("product list append render isolation", () => {
 	it("keeps home rail context stable on append but updates analytics when its title changes", () => {
 		const view = render(
 			React.createElement(HomeCompactNewArrivals, { products }),
+			{ wrapper: IntlTestWrapper },
 		);
 		imageRender.mockClear();
 		products = [...products, product(24)];

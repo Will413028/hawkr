@@ -155,7 +155,7 @@ test("cart groups carry the seller store_code alongside storeId", () => {
 test("home recommended-seller cards link the canonical store_code", async () => {
 	const { buildHomeSnapshot } = await import("../features/home/homeSnapshot");
 	const snapshot = buildHomeSnapshot({
-		schemaVersion: "home.v2",
+		schemaVersion: "home.v3",
 		hotProducts: [],
 		products: { data: { records: [] } },
 		recommendedSellers: [

@@ -59,24 +59,6 @@ function buildSearchSortHref(query: string, sort: string): string {
 	return qs ? `/search?${qs}` : "/search";
 }
 
-function normaliseHashtags(
-	raw: SearchProductCard["hashtags"],
-	limit = 2,
-): string[] {
-	if (!Array.isArray(raw)) return [];
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const tag of raw) {
-		const name = typeof tag === "string" ? tag : (tag?.name ?? "");
-		const trimmed = name.trim();
-		if (!trimmed || seen.has(trimmed)) continue;
-		seen.add(trimmed);
-		out.push(trimmed);
-		if (out.length >= limit) break;
-	}
-	return out;
-}
-
 interface SearchProductsData {
 	total: number;
 	records: SearchProductCard[];
@@ -207,18 +189,11 @@ export default function SearchResultsClient({
 						const sellerId =
 							String(product.storeId ?? product.seller?.storeId ?? "") ||
 							undefined;
-						const origin =
-							product.seller?.city ||
-							(product.origin && product.origin !== sellerName
-								? product.origin
-								: "") ||
-							"產地直送";
 						const rating = parseRating(product.rating);
 						const reviews = parseReviewCount(
 							product.reviewCount ?? product.reviews_count,
 						);
 						const priceDisplay = getProductPriceDisplay(product);
-						const hashtagList = normaliseHashtags(product.hashtags, 2);
 						const item: MarketProductItem = {
 							id,
 							name: product.name || "Hawkr 市集商品",
@@ -226,18 +201,15 @@ export default function SearchResultsClient({
 							sellerName,
 							sellerAvatar,
 							sellerId,
-							origin,
 							price: priceDisplay.effectiveText || "價格未定",
 							originalPrice: priceDisplay.originalText || undefined,
 							isOnSale: priceDisplay.isOnSale,
-							hashtags: hashtagList,
-							unit: "份",
 							rating,
 							reviews,
 							href: `/products/${id}`,
 							priceValue: 0,
-							createdAt: 0,
 							salesCount: 0,
+							available: true,
 						};
 						return (
 							<MarketProductCard

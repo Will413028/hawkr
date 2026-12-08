@@ -2,8 +2,7 @@ import "server-only";
 
 import { cacheTag } from "next/cache";
 import { connection } from "next/server";
-import type { MarketplaceProduct } from "@/lib/api";
-import { fetchHotProducts, fetchProducts } from "@/lib/api";
+import { fetchProducts } from "@/lib/api";
 import {
 	applyCacheTier,
 	fillFetch,
@@ -15,7 +14,12 @@ import {
 	settled,
 } from "@/lib/api/cached";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
-import { listCategories } from "@/lib/catalog/public";
+import {
+	listCategories,
+	listProducts,
+	type ProductCard,
+	ProductSort,
+} from "@/lib/catalog/public";
 import { homeBootstrapBudget } from "@/lib/config/env";
 import {
 	fetchRecommendedStores,
@@ -100,14 +104,17 @@ async function readHomeLiveBootstrap() {
 		"home-live-bootstrap",
 		async () => {
 			const [hotProducts, products] = await Promise.all([
-				fetchHotProducts(8, { strict: true }),
+				listProducts(
+					{ sort: ProductSort.SALES, pageSize: 8 },
+					{ locale: defaultLocale },
+				).then((page) => page.items),
 				fetchProducts("", 1, 100, undefined, undefined, { strict: true }),
 			]);
 			return { hotProducts, products };
 		},
 		{
 			key: ["home-live-bootstrap"],
-			endpoint: "/public/products?sort=SALES, /public/products",
+			endpoint: "CatalogPublicService/ListProducts, /public/products",
 		},
 	);
 }
@@ -154,7 +161,11 @@ async function fallbackLiveBootstrap(
 	budgetMs: number,
 ): Promise<Degradable<HomeLiveBootstrap>> {
 	const [hotProducts, products] = await Promise.allSettled([
-		withDeadline(getCachedHotProducts(8), budgetMs, "hotProducts"),
+		withDeadline(
+			getCachedHotProducts(8, defaultLocale),
+			budgetMs,
+			"hotProducts",
+		),
 		withDeadline(getCachedProductsFirstPage(100), budgetMs, "products"),
 	]);
 	const degraded: BootstrapDomain[] = [];
@@ -164,7 +175,7 @@ async function fallbackLiveBootstrap(
 				hotProducts,
 				"hotProducts",
 				degraded,
-				[] as MarketplaceProduct[],
+				[] as ProductCard[],
 			),
 			products: orDegraded<unknown>(products, "products", degraded, {
 				data: { records: [] },
@@ -248,7 +259,7 @@ export async function GET() {
 	}
 
 	const payload: HomeTabBootstrapV1 & { degraded?: BootstrapDomain[] } = {
-		schemaVersion: "home.v2",
+		schemaVersion: "home.v3",
 		...live.value,
 		...discovery.value,
 		...(degraded.length > 0 ? { degraded } : {}),

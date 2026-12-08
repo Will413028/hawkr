@@ -21,8 +21,8 @@ test("the card exposes one full-card product link without nesting controls", asy
 
 	assert.equal(
 		source.match(/href=\{product\.href\}/g)?.length,
-		2,
-		"each card has one primary product anchor plus the sold-out restock entry that routes to the same page",
+		3,
+		"each card has one primary product anchor plus the sold-out restock and choose-variant entries that route to the same page",
 	);
 	assert.match(source, /<RestockNotifyButton[^>]*href=\{product\.href\}/);
 	assert.match(source, /data-market-product-primary-link=""/);
@@ -35,7 +35,6 @@ test("the card exposes one full-card product link without nesting controls", asy
 		/const sellerHref = sellerPath\(product\.sellerStoreCode\);/,
 	);
 	assert.match(source, /className="relative z-20 flex min-w-0/);
-	assert.match(source, /market-product-card__qty relative z-20/);
 	assert.match(source, /market-product-card__cart-btn relative z-20/);
 });
 

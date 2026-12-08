@@ -16,7 +16,7 @@ const bootstrap = (
 	records: Record<string, unknown>[],
 	categoryGroups: HomeTabBootstrapV1["categoryGroups"],
 ): HomeTabBootstrapV1 => ({
-	schemaVersion: "home.v2",
+	schemaVersion: "home.v3",
 	hotProducts: [],
 	products: { data: { records } },
 	recommendedSellers: [],

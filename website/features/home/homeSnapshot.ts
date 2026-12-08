@@ -2,7 +2,6 @@ import type { HomeMerchantItem } from "@/features/home/components/HomeCompactMer
 import type { MarketplaceProduct } from "@/lib/api";
 import type { PostListItem } from "@/lib/api/openapi-types";
 import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
-import { formatUnitLabel } from "@/lib/codemeta/enums";
 import type { RecommendedStore } from "@/lib/discovery/recommended";
 import {
 	type CategoryGroup,
@@ -10,6 +9,7 @@ import {
 	findCategoryGroupByName,
 	readCategory,
 } from "@/lib/market/categoryGroups";
+import { productCardToItem } from "@/lib/market/productItem";
 import type { MarketProductItem } from "@/lib/market/types";
 import {
 	getProductPriceDisplay,
@@ -206,26 +206,21 @@ function toProduct(product: ProductSource, index: number): MarketProductItem {
 		sellerId: productSourceSellerId(product),
 		sellerStoreCode: productSourceSellerStoreCode(product),
 		sellerAvatar: product.seller?.logoUrl?.trim() || "",
-		origin: product.origin?.trim() || "",
 		price: priceDisplay.effectiveText || "價格未定",
 		originalPrice: priceDisplay.originalText,
 		isOnSale: priceDisplay.isOnSale,
-		hashtags: normaliseHashtags(product.hashtags),
 		...readCategory(product),
-		unit: product.skuNames?.[0] || formatUnitLabel(product.unit) || "份",
 		rating: parseRating(product.rating),
 		reviews: parseReviewCount(product.reviewCount),
 		href: `/products/${id}`,
 		priceValue: Number(priceDisplay.effectiveText?.replace(/[^\d.]/g, "")) || 0,
-		createdAt: 0,
 		salesCount: Number(product.salesCount) || 0,
-		stock: productSourceStock(product),
+		available: (productSourceStock(product) ?? 1) > 0,
 		isFavorited: Boolean(product.isFavorited),
 		favoriteCount:
 			product.favoriteCount == null || product.favoriteCount === ""
 				? undefined
 				: Number(product.favoriteCount) || 0,
-		isRestockSubscribed: Boolean(product.isRestockSubscribed),
 	};
 }
 
@@ -298,6 +293,7 @@ function cycleProducts(
 function pickShelfProducts(
 	products: MarketProductItem[],
 	match: DiscoveryShelfMatch,
+	hashtagsById: ReadonlyMap<string, string[]>,
 	categoryGroups: readonly CategoryGroup[],
 	offset: number,
 	size = 8,
@@ -314,7 +310,7 @@ function pickShelfProducts(
 		);
 	} else {
 		matches = products.filter((product) =>
-			product.hashtags.includes(match.hashtag),
+			(hashtagsById.get(product.id) ?? []).includes(match.hashtag),
 		);
 	}
 	return cycleProducts(matches, offset, size);
@@ -344,10 +340,7 @@ export function buildHomeSnapshot(bootstrap: HomeTabBootstrapV1): HomeSnapshot {
 
 	const productRecords = getProductRecords(productsJson);
 	const realProductRecords = productRecords.filter(hasRealProductIdentity);
-	const marketplaceHotProductRecords = (hotProducts ?? []).filter(
-		hasRealProductIdentity,
-	);
-	const marketplaceHotProducts = marketplaceHotProductRecords.map(toProduct);
+	const marketplaceHotProducts = (hotProducts ?? []).map(productCardToItem);
 	const fetchedProducts = dedupeProducts([
 		...realProductRecords.map(toProduct),
 		...marketplaceHotProducts,
@@ -364,18 +357,17 @@ export function buildHomeSnapshot(bootstrap: HomeTabBootstrapV1): HomeSnapshot {
 		.sort((a, b) => savingsValue(b) - savingsValue(a))
 		.slice(0, 8)
 		.map(toProduct);
-	const hotDeals: MarketProductItem[] = marketplaceHotProductRecords
-		.filter((product) => getProductPriceDisplay(product).isOnSale)
-		.slice(0, 8)
-		.map(toProduct);
+	const hotDeals: MarketProductItem[] = marketplaceHotProducts
+		.filter((product) => product.isOnSale)
+		.slice(0, 8);
 	const dealProducts = cycleProducts(
 		dedupeProducts([...weeklyDeals, ...hotDeals]),
 		0,
 		8,
 	);
-	const realOriginProducts = fetchedProducts.filter(
-		(product) => product.origin,
-	);
+	const realOriginProducts = realProductRecords
+		.filter((product) => product.origin?.trim())
+		.map(toProduct);
 	const originProducts = cycleProducts(realOriginProducts, 16, 8);
 	const mappedSellers: HomeMerchantItem[] = recommendedSellers
 		.slice(0, 8)
@@ -383,12 +375,22 @@ export function buildHomeSnapshot(bootstrap: HomeTabBootstrapV1): HomeSnapshot {
 	const feedPosts: PostListItem[] = posts.records ?? [];
 	const compactUpdates = feedPosts.slice(0, 5);
 	const categoryGroups = bootstrap.categoryGroups ?? [];
+	const hashtagsById = new Map(
+		realProductRecords.map(
+			(product, index) =>
+				[
+					String(product.id || index),
+					normaliseHashtags(product.hashtags),
+				] as const,
+		),
+	);
 	const discoveryShelves: HomeDiscoveryShelf[] = discoveryShelfConfigs.map(
 		(shelf) => ({
 			...shelf,
 			products: pickShelfProducts(
 				productPool,
 				shelf.match,
+				hashtagsById,
 				categoryGroups,
 				shelf.offset,
 				8,

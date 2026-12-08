@@ -17,7 +17,7 @@ const bootstrap = (
 	recommendedSellers: RecommendedStore[],
 	hotProducts: HomeTabBootstrapV1["hotProducts"] = [],
 ): HomeTabBootstrapV1 => ({
-	schemaVersion: "home.v2",
+	schemaVersion: "home.v3",
 	hotProducts,
 	products: { data: { records: [] } },
 	recommendedSellers,
@@ -79,7 +79,20 @@ describe("home hot products", () => {
 		const { editorRecommendedProducts } = buildHomeSnapshot(
 			bootstrap(
 				[],
-				[{ id: "hot-1", name: "熱銷", storeId: "9", sellerName: "店" }],
+				[
+					{
+						id: "hot-1",
+						categoryId: "c",
+						title: "熱銷",
+						coverUrl: "",
+						minPrice: 100,
+						maxPrice: 100,
+						available: true,
+						salesCount: 9,
+						favoriteCount: 0,
+						reviewCount: 0,
+					},
+				],
 			),
 		);
 		expect(editorRecommendedProducts[0]?.id).toBe("hot-1");

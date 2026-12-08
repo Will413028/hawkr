@@ -1,0 +1,67 @@
+/** @vitest-environment jsdom */
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import * as React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
+
+const listProducts = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/catalog/public", () => ({ listProducts }));
+vi.mock("@/features/sellers/storefront/StorefrontProductGrid", () => ({
+	default: (props: { items: { name: string }[]; footer: React.ReactNode }) =>
+		React.createElement(
+			"div",
+			null,
+			props.items.map((item) =>
+				React.createElement("p", { key: item.name }, item.name),
+			),
+			props.footer,
+		),
+}));
+
+import SellerProductsClient from "./SellerProductsClient";
+
+function card(id: string) {
+	return {
+		id,
+		categoryId: "c",
+		title: `商品${id}`,
+		coverUrl: "",
+		minPrice: 100,
+		maxPrice: 100,
+		available: true,
+		salesCount: 0,
+		favoriteCount: 0,
+		reviewCount: 0,
+	};
+}
+
+afterEach(() => {
+	cleanup();
+	window.history.replaceState(null, "", "/");
+});
+
+describe("SellerProductsClient", () => {
+	it("loads the next segment of this store with the server's token", async () => {
+		listProducts.mockResolvedValueOnce({
+			items: [card("2")],
+			nextPageToken: "",
+		});
+		render(
+			React.createElement(SellerProductsClient, {
+				sellerId: "1001",
+				initial: { items: [card("1")], nextPageToken: "t2" },
+				unavailable: false,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "載入更多" }));
+		expect(await screen.findByText("商品2")).toBeTruthy();
+		expect(screen.getByText("商品1")).toBeTruthy();
+		expect(listProducts).toHaveBeenCalledWith(
+			{ filter: { storeIds: ["1001"] }, pageSize: 12, pageToken: "t2" },
+			expect.anything(),
+		);
+		expect(screen.queryByRole("button", { name: "載入更多" })).toBeNull();
+	});
+});

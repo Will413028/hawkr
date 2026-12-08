@@ -50,6 +50,11 @@
 			"skuDefault": "Default",
 			"skuIndexed": "Option {n}",
 			"uncategorized": "Uncategorized"
+		},
+		"card": {
+			"addToCart": "Add to cart: {name}",
+			"chooseVariant": "Choose options",
+			"chooseVariantLabel": "Choose options: {name}"
 		}
 	},
 	"seller": {
@@ -123,6 +128,11 @@
 				"description": "This page did not load. Your account data is safe. Try again, or go back to platform inquiries.",
 				"home": "Back to platform inquiries"
 			}
+		},
+		"storefront": {
+			"loadMore": "Load more",
+			"loadingMore": "Loading more products…",
+			"unavailable": "Products are unavailable right now. Please try again later."
 		}
 	},
 	"order": {

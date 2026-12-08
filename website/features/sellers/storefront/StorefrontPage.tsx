@@ -1,29 +1,28 @@
 import SellerProductsClient from "@/features/sellers/storefront/SellerProductsClient";
-import {
-	getCachedSellerProducts,
-	getCachedSellerStorefrontProducts,
-} from "@/lib/api/cached";
+import { getCachedStoreProducts } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
+import type { AppLocale } from "@/lib/intl/locales";
+
+export const STOREFRONT_PAGE_SIZE = 12;
 
 interface Props {
 	sellerId: string;
+	locale: AppLocale;
 }
 
-export default async function StorefrontPage({ sellerId: id }: Props) {
-	let productsData = await getCachedSellerStorefrontProducts(id, 1, 12).catch(
-		prerenderSafe({ records: [], total: 0, totalPages: 0 }),
-	);
-
-	if (!productsData.records.length) {
-		const fallback = await getCachedSellerProducts(id, 1, 12).catch(() => null);
-		if (fallback?.records.length) productsData = fallback;
-	}
+export default async function StorefrontPage({ sellerId, locale }: Props) {
+	const first = await getCachedStoreProducts(
+		sellerId,
+		STOREFRONT_PAGE_SIZE,
+		locale,
+	).catch(prerenderSafe(null));
 
 	return (
 		<SellerProductsClient
-			sellerId={id}
-			initialProducts={productsData.records}
-			initialTotalPages={productsData.totalPages}
+			key={sellerId}
+			sellerId={sellerId}
+			initial={first ?? { items: [], nextPageToken: "" }}
+			unavailable={first === null}
 		/>
 	);
 }

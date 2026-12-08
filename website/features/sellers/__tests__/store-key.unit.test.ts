@@ -8,8 +8,7 @@ const cached = vi.hoisted(() => ({
 	getCachedSellerReviews: vi.fn(),
 	getCachedSellerReviewStats: vi.fn(),
 	getCachedStorePosts: vi.fn(),
-	getCachedSellerStorefrontProducts: vi.fn(),
-	getCachedSellerProducts: vi.fn(),
+	getCachedStoreProducts: vi.fn(),
 }));
 vi.mock("@/lib/api/cached", () => cached);
 vi.mock("@/features/feed/components/InfiniteFeed", () => ({
@@ -52,10 +51,9 @@ beforeEach(() => {
 		nextPageToken: "",
 		pageSize: 12,
 	});
-	cached.getCachedSellerStorefrontProducts.mockResolvedValue({
-		records: [{ id: "1" }],
-		total: 1,
-		totalPages: 1,
+	cached.getCachedStoreProducts.mockResolvedValue({
+		items: [],
+		nextPageToken: "",
 	});
 });
 
@@ -100,11 +98,11 @@ describe("public storefront reads use the GetStore store id, never the URL store
 		const { default: Storefront } = await import(
 			"@/features/sellers/storefront/StorefrontPage"
 		);
-		await Storefront({ sellerId: props?.sellerId as string });
-		expect(cached.getCachedSellerStorefrontProducts).toHaveBeenCalledWith(
+		await Storefront({ sellerId: props?.sellerId as string, locale: "zh-TW" });
+		expect(cached.getCachedStoreProducts).toHaveBeenCalledWith(
 			STORE_ID,
-			1,
 			12,
+			"zh-TW",
 		);
 	});
 

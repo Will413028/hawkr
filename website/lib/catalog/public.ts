@@ -38,6 +38,9 @@ export interface ProductCard {
 	favoriteCount: number;
 	ratingAverage?: number;
 	reviewCount: number;
+	compareAtMinPrice?: number;
+	compareAtMaxPrice?: number;
+	defaultSkuId?: string;
 	store?: {
 		id: string;
 		storeCode: string;
@@ -90,17 +93,13 @@ function toFilter(
 	};
 }
 
-export function toProductCard(p: ProductSummary | Product): ProductCard {
+export function toProductCard(p: ProductSummary): ProductCard {
 	const card = p.store;
-	const cover =
-		p.$typeName === "hawkr.catalog.v1alpha1.ProductSummary"
-			? p.coverImage
-			: p.gallery[0]?.image;
 	return {
 		id: p.id,
 		categoryId: p.categoryId,
 		title: p.title,
-		coverUrl: imageUri(cover, "card") ?? "",
+		coverUrl: imageUri(p.coverImage, "card") ?? "",
 		minPrice: Number(p.minPrice),
 		maxPrice: Number(p.maxPrice),
 		available: p.availability === ProductAvailability.AVAILABLE,
@@ -110,6 +109,13 @@ export function toProductCard(p: ProductSummary | Product): ProductCard {
 			? { ratingAverage: p.ratingAverage }
 			: {}),
 		reviewCount: p.reviewCount,
+		...(p.compareAtMinPrice !== undefined
+			? { compareAtMinPrice: Number(p.compareAtMinPrice) }
+			: {}),
+		...(p.compareAtMaxPrice !== undefined
+			? { compareAtMaxPrice: Number(p.compareAtMaxPrice) }
+			: {}),
+		...(p.defaultSkuId ? { defaultSkuId: p.defaultSkuId } : {}),
 		...(card && card.status === StoreCardStatus.OPEN
 			? {
 					store: {

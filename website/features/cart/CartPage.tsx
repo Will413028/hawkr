@@ -4,11 +4,9 @@ import "@/styles/features/market.css";
 import "@/styles/features/cart-recommendations.css";
 import CartClient from "@/features/cart/CartClient";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
-import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
-import type { MarketplaceProduct } from "@/lib/api";
 import { getCachedHotProducts } from "@/lib/api/cached";
-import { getProductPriceDisplay } from "@/lib/products/pricing";
-import { parseRating, parseReviewCount } from "@/lib/products/rating";
+import { productCardToItem } from "@/lib/market/productItem";
+import { localeFromParam } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = {
 	title: "購物車",
@@ -16,54 +14,17 @@ export const metadata: Metadata = {
 		"檢視已加入購物車的商品、調整數量、套用優惠碼，並選擇配送方式準備結帳。",
 };
 
-function normaliseHashtags(raw: MarketplaceProduct["hashtags"]): string[] {
-	if (!Array.isArray(raw)) return [];
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const tag of raw) {
-		const name = typeof tag === "string" ? tag : (tag?.name ?? "");
-		const trimmed = name.trim().replace(/^#/, "");
-		if (!trimmed || seen.has(trimmed)) continue;
-		seen.add(trimmed);
-		out.push(trimmed);
-		if (out.length >= 2) break;
-	}
-	return out;
-}
-
-function toRecommendedProduct(
-	product: MarketplaceProduct,
-	index: number,
-): MarketProductItem {
-	const id = String(product.id || index);
-	const priceDisplay = getProductPriceDisplay(product);
-	return {
-		id,
-		name: (product.name ?? "").trim() || "推薦商品",
-		image: product.imageUrl || "",
-		sellerName: (product.sellerName ?? "").trim(),
-		sellerAvatar: product.seller?.logoUrl?.trim() || undefined,
-		sellerId: product.storeId ? String(product.storeId) : undefined,
-		origin: "",
-		price: priceDisplay.effectiveText || "價格未定",
-		originalPrice: priceDisplay.originalText || undefined,
-		isOnSale: priceDisplay.isOnSale,
-		hashtags: normaliseHashtags(product.hashtags),
-		unit: product.skuNames?.[0] || "份",
-		rating: parseRating(product.rating),
-		reviews: parseReviewCount(product.reviewCount),
-		href: `/products/${id}`,
-		priceValue: 0,
-		createdAt: 0,
-		salesCount: 0,
-	};
-}
-
-export default async function CartPage() {
-	const hotProducts = await getCachedHotProducts(6).catch(() => []);
-	const cards: MarketProductItem[] = hotProducts
-		.slice(0, 6)
-		.map(toRecommendedProduct);
+export default async function CartPage({
+	params,
+}: {
+	params: Promise<{ locale: string }>;
+}) {
+	const { locale } = await params;
+	const hotProducts = await getCachedHotProducts(
+		6,
+		localeFromParam(locale),
+	).catch(() => []);
+	const cards = hotProducts.map(productCardToItem);
 
 	return (
 		<div className="cart-shell-page relative isolate overflow-hidden bg-transparent pt-[var(--page-start-gap,6px)] text-hk-body max-md:px-0 max-md:py-[52px] max-md:pt-[var(--page-start-gap,var(--hkui-space-4))]">

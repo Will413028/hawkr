@@ -7,7 +7,8 @@ import Link from "@/components/shared/Link";
 import { useDragScroll } from "@/lib/hooks/useDragScroll";
 import type { MarketProductItem } from "@/lib/market/types";
 import { resolveCdnUrl } from "@/lib/media/cdn";
-import type { SellerCardProductStatus } from "./product-state";
+
+export type SellerCardProductStatus = "loaded" | "empty" | "unavailable";
 
 interface SellerCardProductRailProps {
 	products: MarketProductItem[];
@@ -71,7 +72,7 @@ export default function SellerCardProductRail({
 			) : products.length > 0 ? (
 				<ol ref={railRef} className="seller-card-products__rail">
 					{products.map((product, index) => {
-						const soldOut = product.stock !== undefined && product.stock <= 0;
+						const soldOut = !product.available;
 						return (
 							<li key={product.id}>
 								<Link href={product.href} className="seller-card-product">

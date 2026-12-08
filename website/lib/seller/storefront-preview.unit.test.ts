@@ -110,7 +110,7 @@ describe("preview products", () => {
 			sellerName: "預覽店",
 			sellerStoreCode: "123456",
 			isOnSale: true,
-			stock: 5,
+			available: true,
 		});
 	});
 

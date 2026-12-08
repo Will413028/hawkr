@@ -3,7 +3,6 @@
 import MasonryGrid, {
 	type MasonryBreakpoint,
 } from "@/components/shared/MasonryGrid";
-import Pagination from "@/components/shared/Pagination";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
 import type { MarketProductItem } from "@/lib/market/types";
 
@@ -21,30 +20,16 @@ const SELLER_PRODUCT_GRID_BREAKPOINTS: MasonryBreakpoint[] = [
 
 interface StorefrontProductGridProps {
 	items: MarketProductItem[];
-	currentPage: number;
-	totalPages: number;
-	onPageChange: (page: number) => void;
+	footer: React.ReactNode;
 
 	cardPreview?: boolean;
-
-	paginationWrapper?: (pagination: React.ReactNode) => React.ReactNode;
 }
 
 export default function StorefrontProductGrid({
 	items,
-	currentPage,
-	totalPages,
-	onPageChange,
+	footer,
 	cardPreview = false,
-	paginationWrapper,
 }: StorefrontProductGridProps) {
-	const pagination = (
-		<Pagination
-			current={currentPage}
-			total={totalPages}
-			onPageChange={onPageChange}
-		/>
-	);
 	return (
 		<>
 			{items.length > 0 ? (
@@ -77,7 +62,7 @@ export default function StorefrontProductGrid({
 				</div>
 			)}
 
-			{paginationWrapper ? paginationWrapper(pagination) : pagination}
+			{footer}
 		</>
 	);
 }

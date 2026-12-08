@@ -8,28 +8,24 @@ export interface MarketProductItem {
 	sellerId?: string;
 
 	sellerStoreCode?: string;
-	origin: string;
 	price: string;
 	originalPrice?: string;
 	isOnSale: boolean;
-	hashtags: string[];
 
 	categoryId?: string;
 	categoryName?: string;
-	unit: string;
 	rating: number | null;
 	reviews: number;
 	href: string;
 
 	priceValue: number;
-	createdAt: number;
 	salesCount: number;
 
-	stock?: number;
+	available: boolean;
+
+	defaultSkuId?: string;
 
 	isFavorited?: boolean;
 
 	favoriteCount?: number;
-
-	isRestockSubscribed?: boolean;
 }

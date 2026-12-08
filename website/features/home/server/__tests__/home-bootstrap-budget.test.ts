@@ -11,7 +11,7 @@ import { __setFlavorForTest, type Flavor } from "@/lib/config/flavor";
 vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => ({
-	fetchHotProducts: vi.fn(),
+	listProducts: vi.fn(),
 	fetchProducts: vi.fn(),
 	fetchRecommendedStores: vi.fn(),
 	fetchPostsPage: vi.fn(),
@@ -30,12 +30,13 @@ vi.mock("next/cache", () => ({
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 
 vi.mock("@/lib/api", () => ({
-	fetchHotProducts: mocks.fetchHotProducts,
 	fetchProducts: mocks.fetchProducts,
 }));
 
 vi.mock("@/lib/catalog/public", () => ({
 	listCategories: mocks.listCategories,
+	listProducts: mocks.listProducts,
+	ProductSort: { SALES: 4 },
 }));
 
 vi.mock("@/lib/discovery/recommended", () => ({
@@ -75,7 +76,10 @@ function stalled(): Promise<never> {
 }
 
 function primaryResolves(): void {
-	mocks.fetchHotProducts.mockResolvedValue(HOT_PRODUCTS);
+	mocks.listProducts.mockResolvedValue({
+		items: HOT_PRODUCTS,
+		nextPageToken: "",
+	});
 	mocks.fetchProducts.mockResolvedValue(PRODUCTS);
 	mocks.fetchPostsPage.mockResolvedValue(POSTS);
 	mocks.fetchRecommendedStores.mockResolvedValue(SELLERS);
@@ -120,7 +124,7 @@ describe("home bootstrap request budget", () => {
 
 		expect(response.status).toBe(200);
 		expect(Date.now() - startedAt).toBe(0);
-		expect(body.schemaVersion).toBe("home.v2");
+		expect(body.schemaVersion).toBe("home.v3");
 		expect(body.categoryGroups).toEqual(CATEGORY_GROUPS);
 		expect(body.degraded).toBeUndefined();
 		expect(response.headers.get("x-bootstrap-degraded")).toBeNull();
@@ -130,7 +134,7 @@ describe("home bootstrap request budget", () => {
 
 	it("falls back after the primary deadline and answers inside the shared budget", async () => {
 		allStalled([
-			mocks.fetchHotProducts,
+			mocks.listProducts,
 			mocks.fetchProducts,
 			mocks.fetchPostsPage,
 			mocks.fetchRecommendedStores,
@@ -156,7 +160,7 @@ describe("home bootstrap request budget", () => {
 
 	it("stops at the budget cap instead of stacking a second full wait", async () => {
 		allStalled([
-			mocks.fetchHotProducts,
+			mocks.listProducts,
 			mocks.fetchProducts,
 			mocks.fetchPostsPage,
 			mocks.fetchRecommendedStores,

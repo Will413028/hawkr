@@ -5,6 +5,7 @@ import {
 	getCachedProductsFirstPage,
 	getCachedRecommendedSellers,
 } from "@/lib/api/cached";
+import { defaultLocale } from "@/lib/intl/locales";
 
 type WarmableTab = "feed" | "market" | "search";
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
 			getCachedRecommendedSellers(12).catch(() => null),
 		]);
 	} else {
-		await getCachedHotProducts(8).catch(() => null);
+		await getCachedHotProducts(8, defaultLocale).catch(() => null);
 	}
 
 	return new Response(null, {

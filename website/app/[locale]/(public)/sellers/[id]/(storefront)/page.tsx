@@ -55,7 +55,9 @@ export default async function Page({ params }: Props) {
 			{jsonLd}
 
 			<h1 className="sr-only">{s?.name ?? "商家"}</h1>
-			{s?.storeId ? <StorefrontPage sellerId={s.storeId} /> : null}
+			{s?.storeId ? (
+				<StorefrontPage sellerId={s.storeId} locale={locale} />
+			) : null}
 		</>
 	);
 }

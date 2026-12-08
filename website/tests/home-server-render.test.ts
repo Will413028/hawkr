@@ -44,7 +44,7 @@ test("home page keeps the strict-throw / prerenderSafe freshness contract", asyn
 	assert.match(page, /prerenderSafe\(EMPTY_HOME_BOOTSTRAP\)/);
 
 	assert.match(bootstrap, /import "server-only"/);
-	assert.match(bootstrap, /getCachedHotProducts\(8\)/);
+	assert.match(bootstrap, /getCachedHotProducts\(8, defaultLocale\)/);
 	assert.match(bootstrap, /getCachedProductsFirstPage\(100\)/);
 	assert.match(bootstrap, /getCachedRecommendedSellers\(24\)/);
 	assert.match(bootstrap, /getCachedPublicPosts\(8\)/);
