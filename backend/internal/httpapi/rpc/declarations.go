@@ -2,7 +2,6 @@ package rpc
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -34,26 +33,4 @@ func CheckDeclarations[D any](scope string, table map[string]D, services []proto
 	}
 	slices.Sort(problems)
 	return fmt.Errorf("%s：%s", scope, strings.Join(problems, "；"))
-}
-
-var DeferredServices = map[string]string{
-	"hawkr.admin.catalog.v1alpha1.CatalogAdminService": "B4-6",
-	"hawkr.catalog.v1alpha1.CatalogPublicService":      "B4-6",
-	"hawkr.catalog.v1alpha1.SellerCatalogAppService":   "B4-6",
-	"hawkr.catalog.v1alpha1.CatalogDelegatedService":   "B4-6",
-}
-
-func WithoutUnmountedDeferred[D any](table map[string]D, mounted []protoreflect.ServiceDescriptor) map[string]D {
-	out := maps.Clone(table)
-	for name := range DeferredServices {
-		if slices.ContainsFunc(mounted, func(sd protoreflect.ServiceDescriptor) bool { return string(sd.FullName()) == name }) {
-			continue
-		}
-		for procedure := range out {
-			if strings.HasPrefix(procedure, "/"+name+"/") {
-				delete(out, procedure)
-			}
-		}
-	}
-	return out
 }

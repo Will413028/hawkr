@@ -109,6 +109,7 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribePaymentRelay(w.Bus, w.Jobs)
 	subscribeBuyerLifecycle(w.Bus, w.Buyer)
 	subscribeCatalogFavorites(w.Bus, w.Catalog)
+	subscribeCatalogStoreRetired(w.Bus, w.Catalog)
 	subscribeCatalogMeasures(w.Bus, w.Catalog)
 	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
 	subscribeSellerPayout(w.Bus, w.Seller)

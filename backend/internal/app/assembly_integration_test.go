@@ -133,13 +133,17 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		!events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
 		t.Fatal("worker app is missing the content match measure subscribers")
 	}
-	if got := len(app.graph.periodic); got != 41 {
-		t.Fatalf("worker app periodic jobs = %d, want 41", got)
+	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
+		t.Fatal("worker app is missing the catalog store retirement subscriber")
+	}
+	if got := len(app.graph.periodic); got != 42 {
+		t.Fatalf("worker app periodic jobs = %d, want 42", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.order_provisioning", "crm.erase_party", "crm.erase_sweep",
 		"review.purge_author", "legacy.review_created", "legacy.bizcalendar_push", "legacy.buyer_order_completed",
 		"legacy.crm_order_completed", "legacy.crm_refund_completed", "contentmatch.cleanup_expired_bank_entries",
+		"catalog.restock_run", "catalog.purge_retired_store",
 	}
 	for _, kind := range wantKinds {
 		if err := app.client.Enqueue(t.Context(), assemblyJobArgs{name: kind}, &river.InsertOpts{Queue: river.QueueDefault}); err != nil {
