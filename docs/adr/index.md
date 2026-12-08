@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 139 份 ADR：現行有效 105 份、已取代 34 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 140 份 ADR：現行有效 105 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -36,6 +36,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史） |
 | 2026-12-06 | [身分驗證自建：Google、LINE 聯合登入、opaque session 與後端 OAuth（整合版）](2026-12-06-identity-self-hosted-federated-login-consolidated.md) | accepted（整合並取代 `2026-10-30-identity-self-hosted-federated-login.md` 的原決策與 4 則修訂；… |
 | 2026-11-22 | [停用身分的事實與守門只在擁有者](2026-11-22-deactivated-identity-guard-at-owner.md) |  |
 | 2026-10-29 | [帳號停權的單一入口、受限登入與檢舉案件粒度](2026-10-29-account-suspension-and-moderation.md) |  |
@@ -43,7 +44,6 @@
 | 2026-09-30 | [刪除帳號是 accountdeletion 模組擁有的流程，不放在傳輸層](2026-09-30-account-deletion-module.md) |  |
 | 2026-09-30 | [建立帳號時同步建立買家身分](2026-09-30-account-created-provisions-buyer.md) | accepted（2026-09-30、2026-10-01 修訂，見文末；部分取代見下列） |
 | 2026-09-27 | [登入憑證一律是存在 Postgres 的 opaque session；OTP 也存 Postgres，簡訊由 River job 發送](2026-09-27-identity-opaque-sessions.md) | accepted（D1、D2、D3 恢復有效（2026-10-30，Will，… |
-| 2026-09-27 | [代行整個成為 delegation 模組：授權、session、稽核與編排不再拆在 identity](2026-09-27-delegation-module.md) |  |
 | 2026-09-18 | [手機 OTP 改由後端經三竹發送](2026-09-18-mitake-sms-otp-backend-issued.md) | accepted；D1 的「存 Redis」與 D6 superseded by… |
 | 2026-09-18 | [Sign in with Apple 的後端驗證機制選型](2026-09-18-apple-oauth-verification-strategy.md) |  |
 | 2026-09-18 | [代行營運：工作區落在哪個 repo、憑證怎麼跨 host、身分由什麼承擔](2026-09-18-adm-delegation-workspace-host.md) |  |
@@ -183,6 +183,7 @@
 | 2026-10-02 | [單體裡的商家治理：統一通報、違規與處分分離、通知走事件](2026-10-02-seller-governance-in-monolith.md) | superseded by 2026-10-18-seller-governance-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
 | 2026-09-29 | [單體裡的賣家停權檢查與業務身分的傳遞](2026-09-29-seller-suspension-and-business-identity-in-monolith.md) | superseded by `2026-12-06-seller-suspension-and-business-identity-consolidated.md`（整合修訂超過 3 段；本檔保留原決… |
 | 2026-09-27 | [身分驗證改用 Clerk：顧客與後台各一個 application，帳號、角色與停權留在 identity](2026-09-27-identity-clerk.md) | superseded by `2026-10-30-identity-self-hosted-federated-login.md`（2026-10-30，Will；沿用與作廢見新 ADR） |
+| 2026-09-27 | [代行整個成為 delegation 模組：授權、session、稽核與編排不再拆在 identity](2026-09-27-delegation-module.md) | superseded by `2026-12-08-delegation-module-consolidated.md`（整合原決策與修訂；本檔保留歷史） |
 | 2026-09-25 | [對外 HTTP 契約的生成工具](2026-09-25-openapi-toolchain.md) | superseded by `2026-09-26-external-contract-protobuf-connect.md` |
 | 2026-09-24 | [後端改為 Go modular monolith：架構決策集](2026-09-24-go-modular-monolith.md) | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（整合修訂超過 3 段；本檔保留原決策、D7 superseded 紀錄與歷… |
 | 2026-09-18 | [Web session 的 SSOT 與快取分層](2026-09-18-web-session-ssot-and-cache-layering.md) | superseded by `2026-09-27-identity-opaque-sessions.md`（單體裡驗證憑證與 session 的資料在同一個 process，三個決策的前提都不成立）… |

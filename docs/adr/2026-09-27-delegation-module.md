@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | superseded by `2026-12-08-delegation-module-consolidated.md`（整合原決策與修訂；本檔保留歷史） |
 | 領域 | identity |
 | 日期 | 2026-09-27 |
 | 影響範圍 | 單體的 identity 與 delegation 模組、`internal/arch` 的依賴表、`internal/legacy/delegationservice`；設計書 56 |
@@ -110,15 +110,3 @@
 **撤銷條件**：若稽核需要與業務寫入同 transaction 的失敗紀錄（合規要求失敗列也不可遺失），FAILED 改為與拒絕同步寫入並失敗時拒絕請求；若 social 與 delegation 合併，重新評估鎖順序的敘述。
 
 **相關**：`git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`（S1、A7-D22、A7-D24（已被取代）、A7-D25、步驟 A7-2d）、`api/hawkr/social/v1alpha1/social.proto`（`SocialDelegatedService`）。
-
-## 修訂：代行重送回第一次的結果（2026-12-08，B4-6a2）
-
-**脈絡**：「代行 Connect」修訂的冪等寫的是重送時「呼叫方據資源 ID 讀回資源目前的樣子」。B4-5d 量到缺口：兩次請求之間資源被刪，重送回 NOT_FOUND；被改過則回改過的樣子，不是第一次的結果。
-
-**考慮過的方案**：（A）獨立的重送回應表；（B）回應寫進稽核列既有的 `after_snapshot`、以列的特徵分辨要清的列；（C）同 B 但連舊兩階段流程的證據一起清；（D）連冪等判斷也搬出稽核表。B、C 在 session 結束後改寫稽核列，而且舊兩階段流程（代行訂單）把只供維運 SQL 舉證的變更證據放在同一欄、規格 §6 寫它 confirm 後不變；D 讓兩張表各有一份冪等狀態，舊流程仍靠稽核表的 `(session_id, idempotency_key)` 唯一鍵。
-
-**決策**：A（Will 2026-12-08）。業界做法是冪等回應與稽核紀錄分開存、各有保存期限（Stripe idempotency keys、Brandur Leach〈Implementing Stripe-like Idempotency Keys in Postgres〉、AWS Powertools Idempotency；稽核定案後不可改：OWASP Logging Cheat Sheet、NIST SP 800-53 AU-9）。
-- catalog、social 的寫入事件帶寫入後的資源快照（`ProductWritten.Snapshot`、`PostWritten.Snapshot` 含排程時間、代行發布的 `PostPublished.Snapshot`）。delegation 的訂閱者在同一個 transaction 寫稽核列與 `delegation.operation_replays` 的一列（主鍵兼外鍵 `audit_log_id`，`ON DELETE CASCADE`）；事件沒帶快照就拒寫，寫入跟著 rollback。重送是否成立、內容是否相同仍由稽核列判斷，回應只從回應表讀（`ReplayedSnapshot`），不讀資源。取代上文「讀回資源目前的樣子」。
-- 回應只活在重送窗口：session 結束（`ended_at`、`REVOKED`、到期、閒置逾時）後，週期 job `delegation.delete_ended_replays` 每 15 分鐘刪除回應列；稽核列完全不動。回應列不在時照 Stripe「鍵過期就當新請求」：重驗 session，被拒就回 session 的拒絕；session 還能用卻沒有回應列是不變量被破壞，回內部錯誤。
-
-**撤銷條件**：重送範圍若不再限於同一個 session，回應的保存期限要改用新的重送窗口。A10 讓舊兩階段流程退場後，再評估稽核表的冪等唯一鍵與 D 的分離。

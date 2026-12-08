@@ -42,4 +42,4 @@ schema `delegation`（`db/schema.sql`）五張表：`admin_eligibilities`（代�
 
 ## 決策紀錄
 
-從 account-service 沿用的每個機制、當時的決定與理由，以及與 account-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-09-27-delegation-module.md`（含文末修訂：資格歸屬、登出與憑證核發）、`docs/adr/2026-09-25-row-identity-by-data-kind.md`（session ID 的型別）、`docs/adr/2026-10-04-admin-roles.md`（撤銷角色時撤銷進行中的代行）。
+從 account-service 沿用的每個機制、當時的決定與理由，以及與 account-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-12-08-delegation-module-consolidated.md`（整合版）、`docs/adr/2026-09-25-row-identity-by-data-kind.md`（session ID 的型別）、`docs/adr/2026-10-04-admin-roles.md`（撤銷角色時撤銷進行中的代行）。
