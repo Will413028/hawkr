@@ -6,7 +6,7 @@
 
 - 只有登入買家有購物車，一位買家一台。模組以 `buyer_id` 識別擁有者；需要判斷「自己店的商品」的寫入另帶 `account_id`（`Owner`）。
 - 讀寫：`Cart(buyerID, selected)`、`AddItem(owner, sku, qty)`、`SetItemQuantity(owner, sku, qty)`、`RemoveItems(buyerID, skus)`；寫入方法回傳寫入後的購物車（勾選為空）。
-- 給 ordering：`SelectedLines(buyerID, skus)` 讀買家選取的列（依加入時間）；`RemovePurchasedLines(buyerID, skus)` 在呼叫方的 transaction 內刪列。
+- 給 ordering：只有 `RemovePurchased(buyerID, [(sku, 件數)])`。訂單依結帳請求的確認內容建立，不讀購物車（ADR 2026-12-09 修訂）。
 - 事件：訂閱 `buyer.BuyerDeleted`（`cart.buyer_deleted`），在發布者的 transaction 內刪該買家所有列。模組不發布事件。
 - 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`ShippingFee` 與純函式 `QuoteShippingFee`）、buyer（事件型別）。
 
@@ -15,8 +15,8 @@
 - 一列是 `(buyer_id, sku_id)`，數量 1–99（`MaxLineQuantity`，DB CHECK 同值）。
 - 每位買家最多 100 列（`MaxLines`）。上限 ≤ catalog `MaxBatchIDs`（200），讀取時一次批次查得完。
 - `AddItem` 是加總：已在購物車就把數量加上去，不是冪等。加總超過 99 回 failed_precondition（不帶 reason）。購物車已有 100 列而且是新的規格回 failed_precondition 與 `CART_LINE_LIMIT_REACHED`；已有的規格加量不受列數限制。
-- 並發：每條寫入（加入、改數量、移除、ordering 刪列、刪買家）都在 transaction 內先 `pg_advisory_xact_lock(hashtextextended('cart.lines:' || buyer_id, 0))`再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
-- `SetItemQuantity` 是絕對值、冪等；列不存在回 not_found；不受列數上限影響。數量不在 1–99 回 invalid_argument（0 不代表刪除）。
+- 並發：每條寫入（加入、改數量、移除、ordering 扣件數、刪買家）都在 transaction 內先 `pg_advisory_xact_lock(hashtextextended('cart.lines:' || buyer_id, 0))`，再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
+- `SetItemQuantity` 是絕對值、冪等；列不存在回 not_found（拿鎖後最先檢查，早於 catalog 與自己店的檢查）；不受列數上限影響。數量不在 1–99 回 invalid_argument（0 不代表刪除）。
 - `RemoveItems` 收 1–100 個規格（重複的視為一個），不在購物車裡的忽略。
 
 ## 3. 能不能買
@@ -37,9 +37,11 @@
 - `TotalQuantity` 是所有列的數量總和。
 - 勾選：呼叫方給的 SKU 清單（最多 100 個，不在購物車裡的忽略、重複的視為一個）。每組的 `SelectedSubtotal` 是勾選而且能買的列的售價乘數量。組內有勾選能買的列時才算運費預覽：店家沒設定運費是「未設定」（不是 0），有設定時用 seller `QuoteShippingFee` 依小計算（達免運門檻是 0）。
 
-## 5. 給 ordering 的刪除
+## 5. 給 ordering 的移除
 
-- `RemovePurchasedLines` 不開自己的 transaction；呼叫時 context 裡沒有 transaction 就回錯。建單失敗回滾時列還在，購物車與訂單不會不一致。
+- `RemovePurchased` 不開自己的 transaction；context 裡沒有 transaction 就回錯，件數小於 1 也回錯。同一個規格出現多次時件數相加。
+- 在呼叫方的 transaction 內先拿買家鎖，再對每個規格扣掉買走的件數：剩下的件數小於等於 0 就刪列，否則留下差額；不在購物車的規格略過。買家在結帳時另外加的件數因此保留。
+- ordering 在扣完 catalog 庫存之後呼叫（`lockorder`：catalog 在 cart 之前）；鎖持有到 ordering commit，transaction 內不呼叫外部服務（單體規則 5），所以時間短。建單失敗回滾時購物車不變。
 
 ## 6. 已知限制
 

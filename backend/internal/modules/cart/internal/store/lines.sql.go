@@ -23,6 +23,30 @@ func (q *Queries) CountLines(ctx context.Context, buyerID int64) (int32, error) 
 	return column_1, err
 }
 
+const decrementPurchasedLines = `-- name: DecrementPurchasedLines :exec
+UPDATE cart.cart_lines AS c
+SET quantity = c.quantity - p.quantity, updated_at = $1
+FROM (SELECT unnest($3::uuid[]) AS sku_id, unnest($4::integer[]) AS quantity) AS p
+WHERE c.buyer_id = $2 AND c.sku_id = p.sku_id AND c.quantity > p.quantity
+`
+
+type DecrementPurchasedLinesParams struct {
+	Now        time.Time
+	BuyerID    int64
+	SkuIds     []uuid.UUID
+	Quantities []int32
+}
+
+func (q *Queries) DecrementPurchasedLines(ctx context.Context, arg DecrementPurchasedLinesParams) error {
+	_, err := q.db.Exec(ctx, decrementPurchasedLines,
+		arg.Now,
+		arg.BuyerID,
+		arg.SkuIds,
+		arg.Quantities,
+	)
+	return err
+}
+
 const deleteBuyerLines = `-- name: DeleteBuyerLines :execrows
 DELETE FROM cart.cart_lines WHERE buyer_id = $1
 `
@@ -50,6 +74,23 @@ func (q *Queries) DeleteLines(ctx context.Context, arg DeleteLinesParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deletePurchasedLines = `-- name: DeletePurchasedLines :exec
+DELETE FROM cart.cart_lines AS c
+USING (SELECT unnest($1::uuid[]) AS sku_id, unnest($2::integer[]) AS quantity) AS p
+WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id AND c.quantity <= p.quantity
+`
+
+type DeletePurchasedLinesParams struct {
+	SkuIds     []uuid.UUID
+	Quantities []int32
+	BuyerID    int64
+}
+
+func (q *Queries) DeletePurchasedLines(ctx context.Context, arg DeletePurchasedLinesParams) error {
+	_, err := q.db.Exec(ctx, deletePurchasedLines, arg.SkuIds, arg.Quantities, arg.BuyerID)
+	return err
 }
 
 const lineQuantity = `-- name: LineQuantity :one
@@ -90,44 +131,6 @@ func (q *Queries) ListLines(ctx context.Context, buyerID int64) ([]ListLinesRow,
 	items := []ListLinesRow{}
 	for rows.Next() {
 		var i ListLinesRow
-		if err := rows.Scan(&i.SkuID, &i.Quantity, &i.CreatedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSelectedLines = `-- name: ListSelectedLines :many
-SELECT sku_id, quantity, created_at
-FROM cart.cart_lines
-WHERE buyer_id = $1 AND sku_id = ANY($2::uuid[])
-ORDER BY created_at, sku_id
-`
-
-type ListSelectedLinesParams struct {
-	BuyerID int64
-	SkuIds  []uuid.UUID
-}
-
-type ListSelectedLinesRow struct {
-	SkuID     uuid.UUID
-	Quantity  int32
-	CreatedAt time.Time
-}
-
-func (q *Queries) ListSelectedLines(ctx context.Context, arg ListSelectedLinesParams) ([]ListSelectedLinesRow, error) {
-	rows, err := q.db.Query(ctx, listSelectedLines, arg.BuyerID, arg.SkuIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListSelectedLinesRow{}
-	for rows.Next() {
-		var i ListSelectedLinesRow
 		if err := rows.Scan(&i.SkuID, &i.Quantity, &i.CreatedAt); err != nil {
 			return nil, err
 		}

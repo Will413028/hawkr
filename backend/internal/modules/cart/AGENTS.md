@@ -24,7 +24,7 @@ schema `cart`（`db/schema.sql`）：`cart_lines`（主鍵 `(buyer_id, sku_id)`�
 - 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入都在 transaction 內先以 `pg_advisory_xact_lock` 鎖該買家（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。
 - 單列數量 1–`MaxLineQuantity`（99）：Go 常數檢查加 DB `cart_lines_quantity_check`（`TestAddItemSumsQuantityAndCapsALineAt99`）。
 - 不存價格、名稱、店家、狀態或運費（`cart.md` §4）。
-- 已買的列只在呼叫方（ordering）的 transaction 內刪除：`RemovePurchasedLines` 不在 transaction 內就拒絕（`TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction`，`cart.md` §5）。
+- 已買的件數只在呼叫方（ordering）的 transaction 內扣除：`RemovePurchased` 不在 transaction 內就拒絕，扣件數而不刪整列；cart 不匯出給 ordering 的讀取（`TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction`，`cart.md` §5）。
 
 ## 不負責
 

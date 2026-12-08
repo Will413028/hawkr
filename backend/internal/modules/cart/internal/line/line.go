@@ -106,14 +106,6 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	if err := checkQuantity(ctx, quantity); err != nil {
 		return err
 	}
-	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
-	if err != nil {
-		return err
-	}
-	snap := snaps[skuID]
-	if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
-		return err
-	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {
@@ -125,10 +117,18 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 			}
 			return err
 		}
+		snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
+		if err != nil {
+			return err
+		}
+		snap := snaps[skuID]
+		if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
+			return err
+		}
 		if err := purchaseError(ctx, snap.Purchase(quantity)); err != nil {
 			return err
 		}
-		_, err := q.UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity, Now: s.d.Now().UTC()})
+		_, err = q.UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity, Now: s.d.Now().UTC()})
 		return err
 	})
 }
@@ -164,23 +164,36 @@ func distinct(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-func (s *Service) Selected(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) ([]model.Line, error) {
-	rows, err := s.q(ctx).ListSelectedLines(ctx, store.ListSelectedLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]model.Line, len(rows))
-	for i, r := range rows {
-		out[i] = model.Line{SkuID: r.SkuID, Quantity: r.Quantity, AddedAt: r.CreatedAt}
-	}
-	return out, nil
-}
-
-func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, purchased []model.Purchased) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errNoCallerTx
 	}
-	return s.deleteLocked(ctx, buyerID, skuIDs)
+	totals := map[uuid.UUID]int32{}
+	var ids []uuid.UUID
+	for _, p := range purchased {
+		if p.Quantity < 1 {
+			return errPurchasedQuantity
+		}
+		if _, seen := totals[p.SkuID]; !seen {
+			ids = append(ids, p.SkuID)
+		}
+		totals[p.SkuID] += p.Quantity
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	quantities := make([]int32, len(ids))
+	for i, id := range ids {
+		quantities[i] = totals[id]
+	}
+	q := s.q(ctx)
+	if err := q.LockBuyerCart(ctx, buyerID); err != nil {
+		return err
+	}
+	if err := q.DeletePurchasedLines(ctx, store.DeletePurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities}); err != nil {
+		return err
+	}
+	return q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities, Now: s.d.Now().UTC()})
 }
 
 func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
@@ -194,7 +207,10 @@ func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
 	})
 }
 
-var errNoCallerTx = errors.New("cart：刪除已購買的列要在呼叫方的 transaction 內")
+var (
+	errNoCallerTx        = errors.New("cart：移除已購買的件數要在呼叫方的 transaction 內")
+	errPurchasedQuantity = errors.New("cart：已購買的件數要是正整數")
+)
 
 func (s *Service) sku(ctx context.Context, skuID uuid.UUID) (catalog.SkuSnapshot, error) {
 	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})

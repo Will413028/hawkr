@@ -32,6 +32,7 @@ const (
 type (
 	Owner              = model.Owner
 	Line               = model.Line
+	Purchased          = model.Purchased
 	LineView           = model.LineView
 	ShippingFeePreview = model.ShippingFeePreview
 	StoreGroup         = model.StoreGroup
@@ -83,12 +84,8 @@ func (m *Module) RemoveItems(ctx context.Context, buyerID int64, skuIDs []uuid.U
 	return m.line.Get(ctx, buyerID, nil)
 }
 
-func (m *Module) SelectedLines(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) ([]Line, error) {
-	return m.line.Selected(ctx, buyerID, skuIDs)
-}
-
-func (m *Module) RemovePurchasedLines(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
-	return m.line.RemovePurchased(ctx, buyerID, skuIDs)
+func (m *Module) RemovePurchased(ctx context.Context, buyerID int64, purchased []Purchased) error {
+	return m.line.RemovePurchased(ctx, buyerID, purchased)
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {

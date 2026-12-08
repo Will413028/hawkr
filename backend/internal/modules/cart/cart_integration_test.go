@@ -456,29 +456,29 @@ func TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction(t *testing.T
 	}
 }
 
-func TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction(t *testing.T) {
+func TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	a, b, c := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50)
-	f.add(ownerA, a, 2)
-	f.add(ownerA, b, 1)
-	f.add(ownerA, c, 1)
+	all, more, less, gone, untouched := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50), f.sku(storeY, 10, 50)
+	f.add(ownerA, all, 2)
+	f.add(ownerA, more, 5)
+	f.add(ownerA, less, 1)
+	f.add(ownerA, untouched, 4)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, all, 2)
 	ctx := context.Background()
+	bought := []cart.Purchased{{SkuID: all, Quantity: 2}, {SkuID: more, Quantity: 1}, {SkuID: more, Quantity: 1}, {SkuID: less, Quantity: 2}, {SkuID: gone, Quantity: 1}}
 
-	sel, err := f.m.SelectedLines(ctx, buyerA, []uuid.UUID{c, a, uuid.New()})
-	if err != nil {
-		t.Fatal(err)
+	if err := f.m.RemovePurchased(ctx, buyerA, bought); err == nil {
+		t.Fatal("RemovePurchased outside a transaction succeeded")
 	}
-	if len(sel) != 2 || sel[0].SkuID != a || sel[0].Quantity != 2 || sel[1].SkuID != c {
-		t.Fatalf("selected = %+v", sel)
-	}
-
-	if err := f.m.RemovePurchasedLines(ctx, buyerA, []uuid.UUID{a}); err == nil {
-		t.Fatal("RemovePurchasedLines outside a transaction succeeded")
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.m.RemovePurchased(ctx, buyerA, []cart.Purchased{{SkuID: all, Quantity: 0}})
+	}); err == nil {
+		t.Fatal("RemovePurchased accepted a zero quantity")
 	}
 	rollback := errors.New("order failed")
-	err = f.db.InTx(ctx, func(ctx context.Context) error {
-		if err := f.m.RemovePurchasedLines(ctx, buyerA, []uuid.UUID{a, c}); err != nil {
+	err := f.db.InTx(ctx, func(ctx context.Context) error {
+		if err := f.m.RemovePurchased(ctx, buyerA, bought); err != nil {
 			return err
 		}
 		return rollback
@@ -486,17 +486,35 @@ func TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction(t *testing
 	if !errors.Is(err, rollback) {
 		t.Fatalf("InTx = %v", err)
 	}
-	if len(f.lines(buyerA)) != 3 {
-		t.Fatalf("lines after rollback = %v, want all 3", f.lines(buyerA))
+	if got := f.lines(buyerA); len(got) != 4 || got[more] != 5 {
+		t.Fatalf("lines after rollback = %v, want all 4 unchanged", got)
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return f.m.RemovePurchasedLines(ctx, buyerA, []uuid.UUID{a, c})
+		return f.m.RemovePurchased(ctx, buyerA, bought)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.lines(buyerA); len(got) != 1 || got[b] != 1 {
-		t.Fatalf("lines after commit = %v, want only b", got)
+	got := f.lines(buyerA)
+	want := map[uuid.UUID]int32{more: 3, untouched: 4}
+	if len(got) != len(want) || got[more] != 3 || got[untouched] != 4 {
+		t.Fatalf("lines after commit = %v, want %v", got, want)
 	}
+	if b := f.lines(buyerB); b[all] != 2 {
+		t.Fatalf("other buyer's lines = %v, want untouched", b)
+	}
+}
+
+func TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	own := f.sku(storeOwn, 10, 50)
+	_, err := f.m.SetItemQuantity(context.Background(), ownerA, own, 1)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+	f.catalog.mu.Lock()
+	f.catalog.fails = errors.New("catalog down")
+	f.catalog.mu.Unlock()
+	_, err = f.m.SetItemQuantity(context.Background(), ownerA, uuid.New(), 1)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 }
 
 func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
@@ -511,7 +529,9 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 			return err
 		},
 		"purchased": func(ctx context.Context) error {
-			return f.db.InTx(ctx, func(ctx context.Context) error { return f.m.RemovePurchasedLines(ctx, buyerA, []uuid.UUID{id}) })
+			return f.db.InTx(ctx, func(ctx context.Context) error {
+				return f.m.RemovePurchased(ctx, buyerA, []cart.Purchased{{SkuID: id, Quantity: 1}})
+			})
 		},
 		"erase": func(ctx context.Context) error {
 			return f.db.InTx(ctx, func(ctx context.Context) error {
@@ -532,7 +552,8 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- write(ctx) }()
 		waited, early := false, false
-		for range 200 {
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
 			var n int
 			if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&n); err != nil {
 				t.Fatal(err)

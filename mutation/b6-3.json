@@ -28,15 +28,6 @@
    "why": "拿掉買家鎖：並發加入會超過列數上限、同規格加總遺失。"
   },
   {
-   "id": "remove-purchased-outside-caller-tx",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\t\treturn errNoCallerTx\n\t}\n\treturn s.deleteLocked(ctx, buyerID, skuIDs)\n",
-   "new": "\t\treturn errNoCallerTx\n\t}\n\t_, err := store.New(s.d.DB.Pool()).DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})\n\treturn err\n",
-   "test": "internal/modules/cart ^TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction$",
-   "why": "刪已買列不用呼叫方 transaction：建單回滾後購物車的列已被刪。"
-  },
-  {
    "id": "own-store-check-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
@@ -80,6 +71,60 @@
    "new": "\tq := s.q(ctx)\n\t_, err := q.DeleteLines(",
    "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
    "why": "刪列不拿買家鎖：剛結帳刪掉的列會被並發的加入以舊數量寫回。"
+  },
+  {
+   "id": "remove-purchased-outside-caller-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif _, ok := db.TxFrom(ctx); !ok {\n\t\treturn errNoCallerTx\n\t}\n\ttotals :=",
+   "new": "\t_ = errNoCallerTx\n\ttotals :=",
+   "test": "internal/modules/cart ^TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction$",
+   "why": "不要求呼叫方 transaction：建單回滾後購物車的件數已被扣掉。"
+  },
+  {
+   "id": "purchased-deletes-whole-line",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id AND c.quantity <= p.quantity\n",
+   "new": "WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id\n",
+   "test": "internal/modules/cart ^TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction$",
+   "why": "結帳刪整列：買家結帳時另外加的件數被吃掉。"
+  },
+  {
+   "id": "purchased-duplicates-not-summed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\ttotals[p.SkuID] += p.Quantity\n",
+   "new": "\t\ttotals[p.SkuID] = p.Quantity\n",
+   "test": "internal/modules/cart ^TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction$",
+   "why": "同一規格分多筆時只扣最後一筆。"
+  },
+  {
+   "id": "purchased-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tif err := q.DeletePurchasedLines(",
+   "new": "\tq := s.q(ctx)\n\tif err := q.DeletePurchasedLines(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "扣件數不拿買家鎖：並發的加入會以舊數量把已買的件數寫回。"
+  },
+  {
+   "id": "erase-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\t_, err := q.DeleteBuyerLines(",
+   "new": "\t\t_, err := q.DeleteBuyerLines(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "刪買家不拿買家鎖：並發的加入會在刪帳後留下列。"
+  },
+  {
+   "id": "set-quantity-catalog-before-existence",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn lineNotFound(ctx)\n\t\t\t}\n\t\t\treturn err\n\t\t}\n\t\tsnaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\tsnaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn lineNotFound(ctx)\n\t\t\t}\n\t\t\treturn err\n\t\t}\n",
+   "test": "internal/modules/cart ^TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck$",
+   "why": "列不存在時先查 catalog：catalog 故障時回內部錯誤而不是 not_found。"
   }
  ]
 }

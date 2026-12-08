@@ -36,7 +36,7 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 |---|---|
 | `CartItemRepositoryIT` 訪客自有列刪除（2 支） | 刪除：沒有訪客列（D1） |
 | `CartItemRepositoryIT.uuidIdsRoundTripThroughMapper` | 不需要：sqlc 型別由生成保證 |
-| `CartItemRepositoryIT.uuidForeachLockUnlockRemove` | 改寫：鎖定不存在；結帳刪列由 `TestOrderingReadsSelectedLinesAndRemovesThemOnlyInItsTransaction` 守 |
+| `CartItemRepositoryIT.uuidForeachLockUnlockRemove` | 改寫：鎖定不存在；結帳刪列由 `TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction` 守 |
 | `CartServiceSelfItemTest` 加入的自買防護（grandfathered／diverged／RPC 失敗 fail-closed，6 支） | 改寫：`TestBuyersCannotAddTheirOwnStoresProducts`；seller 讀取失敗直接回錯（fail-closed） |
 | `CartServiceSelfItemTest` merge 系列（9 支） | 刪除：沒有合併（D1） |
 | `CartServiceSellerMetaTest`、`CartCacheServiceSellerMetaTest`、`SellerGrpcClientBatchMetaTest` | 刪除：沒有店家 meta 快取與 RPC（D6）；店家卡片在 B6-3b 的 handler 讀 |

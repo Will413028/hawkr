@@ -49,3 +49,13 @@ Java cart-service 改寫成單體模組。約束：
 - 購物車沒有要同步或解鎖的狀態：讀取永遠是 catalog 的現況，結帳的一致性由訂單的單一 transaction 保證。
 - catalog 的可購買性判斷成為 cart 與 ordering 共用的單一定義。
 - `cart.proto`（舊 gRPC）、Java 生成碼、`CartItemUnavailableReason` 與 Java order-service 的 cart client 保留到 B8 刪 Java order-service。
+
+## 修訂：結帳從確認內容建單，購物車只扣件數（2026-12-09，Will）
+
+D2 的「訂單在同一個 transaction 扣庫存、建單、刪已買列」不變；改的是訂單怎麼知道要買什麼。原設計在結帳時讀購物車（`FOR UPDATE`）再刪那些列，有兩個問題：買家在結帳頁確認後改了件數或商品改了價，訂單會用買家沒確認過的件數與現價；刪整列會吃掉買家同時加上去的件數。
+
+- 訂單依結帳請求帶的確認內容 `(sku, 件數, 預期單價)` 建立；任一列現價與預期單價不符就整筆拒絕，買家重新確認。購物車不是要買什麼的依據。
+- cart 只匯出 `RemovePurchased(buyerID, [(sku, 件數)])`：在呼叫方的 transaction 內、拿買家鎖，扣掉買走的件數，扣到 0 以下刪列；不在購物車的規格略過。cart 不再匯出給 ordering 的讀取。
+- 業界基線：commercetools 從購物車建單時帶購物車版本，不符就拒絕；Shopify、Saleor 從結帳物件建單。這裡用請求帶確認內容，是它們的輕量版；B8 若決定先確認付款再建單，改成伺服器端的結帳紀錄（觸發條件寫在單體計畫 B8）。
+- 不選：結帳時加鎖重讀購物車（訂單件數可能不是買家確認的，也沒防價格變動）；購物車版本號（改別家店的列也會讓結帳失敗，還要新增表）。
+

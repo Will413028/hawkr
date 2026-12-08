@@ -23,6 +23,11 @@ type Line struct {
 	AddedAt  time.Time
 }
 
+type Purchased struct {
+	SkuID    uuid.UUID
+	Quantity int32
+}
+
 type LineView struct {
 	Line
 	Sku      *catalog.SkuSnapshot
