@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import RouteLoadingSkeleton from "@/components/shared/RouteLoadingSkeleton";
 import { ProductDetailPage } from "@/features/product";
 import ProductModal from "@/features/product/components/ProductModal";
+import { localeFromParam } from "@/lib/seo/metadata";
 
 interface Props {
-	params: Promise<{ id: string }>;
+	params: Promise<{ locale: string; id: string }>;
 }
 
 export default function InterceptedProductModalPage({ params }: Props) {
@@ -22,6 +23,6 @@ export default function InterceptedProductModalPage({ params }: Props) {
 }
 
 async function InterceptedProductModalContent({ params }: Props) {
-	const { id } = await params;
-	return <ProductDetailPage productId={id} />;
+	const { id, locale } = await params;
+	return <ProductDetailPage productId={id} locale={localeFromParam(locale)} />;
 }

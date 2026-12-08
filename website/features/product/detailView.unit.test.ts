@@ -8,7 +8,7 @@ import {
 	StoreCardStatus,
 } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { describe, expect, it } from "vitest";
-import { categoryTrail, productDetailView } from "./detailView";
+import { categoryTrail, isProductId, productDetailView } from "./detailView";
 
 const tree = [
 	{
@@ -137,5 +137,14 @@ describe("productDetailView", () => {
 		]);
 		expect(view.tags).toEqual(["Pomelo"]);
 		expect("ratingAverage" in view).toBe(false);
+	});
+});
+
+describe("isProductId", () => {
+	it("accepts lowercase UUIDs only", () => {
+		expect(isProductId("0193f2a4-7b1c-7d2e-8f30-1a2b3c4d5e6f")).toBe(true);
+		expect(isProductId("7495464541774413824")).toBe(false);
+		expect(isProductId("0193F2A4-7B1C-7D2E-8F30-1A2B3C4D5E6F")).toBe(false);
+		expect(isProductId("")).toBe(false);
 	});
 });

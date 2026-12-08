@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import ProductUnavailableView from "@/features/product/ProductUnavailableView";
 import { getCachedCategoryTree, getCachedProduct } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
+import type { AppLocale } from "@/lib/intl/locales";
 import ProductReviewsSkeleton from "./components/ProductReviewsSkeleton";
 import ProductSellerIntro from "./components/ProductSellerIntro";
-import { productDetailView } from "./detailView";
+import { isProductId, productDetailView } from "./detailView";
 import ProductDetailLayout, {
 	productSellerRecord,
 } from "./ProductDetailLayout";
@@ -13,12 +14,17 @@ import SellerIntroAsync from "./SellerIntroAsync";
 
 interface Props {
 	productId: string;
+	locale: AppLocale;
 }
 
-export default async function ProductDetailPage({ productId: id }: Props) {
+export default async function ProductDetailPage({
+	productId: id,
+	locale,
+}: Props) {
+	if (!isProductId(id)) return <ProductUnavailableView productId={id} />;
 	const [product, categories] = await Promise.all([
-		getCachedProduct(id).catch(prerenderSafe(null)),
-		getCachedCategoryTree().catch(prerenderSafe([])),
+		getCachedProduct(id, locale).catch(prerenderSafe(null)),
+		getCachedCategoryTree(locale).catch(prerenderSafe([])),
 	]);
 
 	if (!product) {

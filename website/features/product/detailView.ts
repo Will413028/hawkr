@@ -42,6 +42,13 @@ export interface ProductDetailView {
 	description: ProductDescriptionBlock[];
 }
 
+const PRODUCT_ID =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function isProductId(id: string): boolean {
+	return PRODUCT_ID.test(id);
+}
+
 export function storeLocation(townCode: string): string {
 	const town = townByCode(townCode);
 	return town ? `${town.countyName}${town.name}` : "";

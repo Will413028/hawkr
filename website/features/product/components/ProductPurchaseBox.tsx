@@ -196,7 +196,7 @@ export default function ProductPurchaseBox({
 		productId: item.id,
 		skuId: selected.id,
 		price: String(unitPrice),
-		unit: formatUnitLabel(unit),
+		unit: selected.name || formatUnitLabel(unit),
 		quantity,
 	};
 

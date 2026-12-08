@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import ViewItemTracker from "@/components/analytics/ViewItemTracker";
 import JsonLd from "@/components/seo/JsonLd";
 import { ProductDetailPage } from "@/features/product";
-import { productDetailView } from "@/features/product/detailView";
+import { isProductId, productDetailView } from "@/features/product/detailView";
 import type { GA4Item } from "@/lib/analytics/types";
 import { getCachedCategoryTree, getCachedProduct } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
 import { SENTINEL_PRODUCT_ID } from "@/lib/api/static-params";
 import { ProductAvailability } from "@/lib/catalog/public";
+import type { AppLocale } from "@/lib/intl/locales";
 import { imageUri } from "@/lib/media/image";
 import { breadcrumbSchema, productSchema } from "@/lib/seo/jsonld";
 import {
@@ -23,21 +24,18 @@ interface Props {
 	params: Promise<{ locale: string; id: string }>;
 }
 
-const PRODUCT_ID =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 export function generateStaticParams() {
 	return [{ id: SENTINEL_PRODUCT_ID }];
 }
 
 function assertValidId(id: string) {
-	if (!PRODUCT_ID.test(id)) notFound();
+	if (!isProductId(id)) notFound();
 }
 
-async function readProduct(id: string) {
+async function readProduct(id: string, locale: AppLocale) {
 	const [product, categories] = await Promise.all([
-		getCachedProduct(id).catch(prerenderSafe(null)),
-		getCachedCategoryTree().catch(prerenderSafe([])),
+		getCachedProduct(id, locale).catch(prerenderSafe(null)),
+		getCachedCategoryTree(locale).catch(prerenderSafe([])),
 	]);
 	return product
 		? { product, view: productDetailView(product, categories) }
@@ -47,11 +45,11 @@ async function readProduct(id: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { id, locale } = await params;
 	assertValidId(id);
-	const read = await readProduct(id);
+	const pageLocale = localeFromParam(locale);
+	const read = await readProduct(id, pageLocale);
 	if (!read) return { title: "找不到商品" };
 	const { view } = read;
 
-	const pageLocale = localeFromParam(locale);
 	const title = productSeoTitle(
 		{ name: view.title, sellerName: view.store?.name },
 		pageLocale,
@@ -77,7 +75,7 @@ export default async function Page({ params }: Props) {
 	const { id, locale: rawLocale } = await params;
 	assertValidId(id);
 	const locale = localeFromParam(rawLocale);
-	const read = await readProduct(id);
+	const read = await readProduct(id, locale);
 	if (!read) notFound();
 	const { product, view } = read;
 	const canonical = productUrl(id, locale);
@@ -127,7 +125,7 @@ export default async function Page({ params }: Props) {
 		<>
 			{jsonLd}
 			<ViewItemTracker item={viewItem} />
-			<ProductDetailPage productId={id} />
+			<ProductDetailPage productId={id} locale={locale} />
 		</>
 	);
 }

@@ -4,7 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { getProduct, listCategories } from "@/lib/catalog/public";
 import { getEnv } from "@/lib/config/env";
 import { fetchRecommendedStores } from "@/lib/discovery/recommended";
-import { defaultLocale } from "@/lib/intl/locales";
+import { type AppLocale, defaultLocale } from "@/lib/intl/locales";
 import type { ProductRecord } from "@/lib/market/listFilters";
 import {
 	fetchPostsPage,
@@ -108,23 +108,26 @@ export async function timedFetch<T>(
 	);
 }
 
-export async function getCachedProduct(id: string) {
-	return settled(await readProduct(id));
+export async function getCachedProduct(
+	id: string,
+	locale: AppLocale = defaultLocale,
+) {
+	return settled(await readProduct(id, locale));
 }
 
 export async function getCachedSellerReviewStats(id: string) {
 	return settled(await readSellerReviewStats(id));
 }
 
-async function readProduct(id: string) {
+async function readProduct(id: string, locale: AppLocale) {
 	"use cache";
 	cacheTag(productTag(id));
 	applyCacheTier("COMMERCE_LIVE");
 	return fillFetch(
 		"product",
-		() => getProduct(id, { locale: defaultLocale, signal: upstreamSignal() }),
+		() => getProduct(id, { locale, signal: upstreamSignal() }),
 		{
-			key: ["product", id],
+			key: ["product", id, locale],
 			endpoint: "CatalogPublicService/GetProduct",
 		},
 	);
@@ -412,22 +415,22 @@ export function getCachedTrendingPosts(count = 5) {
 	return readTrendingPosts(count).then(settled);
 }
 
-async function readCategoryTree() {
+async function readCategoryTree(locale: AppLocale) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.categories);
 	applyCacheTier("TAXONOMY");
 	return fillFetch(
 		"category-tree",
-		() => listCategories({ locale: defaultLocale, signal: upstreamSignal() }),
+		() => listCategories({ locale, signal: upstreamSignal() }),
 		{
-			key: ["category-tree"],
+			key: ["category-tree", locale],
 			endpoint: "CatalogPublicService/ListCategories",
 		},
 	);
 }
 
-export async function getCachedCategoryTree() {
-	return settled(await readCategoryTree());
+export async function getCachedCategoryTree(locale: AppLocale = defaultLocale) {
+	return settled(await readCategoryTree(locale));
 }
 
 async function readPopularHashtags(limit: number) {
