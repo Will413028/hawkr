@@ -399,9 +399,6 @@ func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := exposure.StampFirstExposed(ctx, q, now, row.StoreID); err != nil {
-			return err
-		}
 		out, err = s.adminViewWith(ctx, q, updated, shown)
 		return err
 	})

@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -348,9 +347,6 @@ func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID int64, n
 	if err := events.Publish(ctx, s.d.Events, model.StoreReopened{
 		EventID: uuid.NewV7(), OccurredAt: now, StoreID: reopened.StoreID, StoreCode: reopened.StoreCode, AccountID: reopened.AccountID,
 	}); err != nil {
-		return err
-	}
-	if err := exposure.StampFirstExposed(ctx, q, now, storeID); err != nil {
 		return err
 	}
 	return stint.Invalidate(ctx, s.d.Jobs, reopened)

@@ -386,3 +386,60 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 		}
 	}
 }
+
+func TestEachWriteThatMakesAStoreExposableStampsItsFirstExposure(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	clear := func(t *testing.T, f *fixture, storeID int64) {
+		t.Helper()
+		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", storeID)
+		must(t, err)
+	}
+	cases := map[string]func(t *testing.T, f *fixture) int64{
+		"suspension lifted": func(t *testing.T, f *fixture) int64 {
+			_, s := f.exposable(t)
+			m := f.suspend(t, s.StoreID)
+			clear(t, f, s.StoreID)
+			f.now = f.now.Add(time.Hour)
+			_, err := f.lift(ctx, m)
+			must(t, err)
+			return s.StoreID
+		},
+		"kyc approved": func(t *testing.T, f *fixture) int64 {
+			accountID, s, sub := f.submitted(t)
+			f.logoed(t, accountID, s)
+			_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.payout_capabilities (store_id, provider, transfers_active, updated_at)
+				VALUES ($1, 'fake', true, $2)
+				ON CONFLICT (store_id) DO UPDATE SET transfers_active = true`, s.StoreID, f.now)
+			must(t, err)
+			f.now = f.now.Add(time.Hour)
+			must(t, approve(f, sub))
+			return s.StoreID
+		},
+		"transfers enabled": func(t *testing.T, f *fixture) int64 {
+			accountID, s := f.approvedStore(t)
+			f.setPayment(t, s.StoreID, rejectedSnapshot)
+			f.logoed(t, accountID, s)
+			f.now = f.now.Add(time.Hour)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
+			return s.StoreID
+		},
+		"logo uploaded": func(t *testing.T, f *fixture) int64 {
+			accountID, s := f.approvedStore(t)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
+			f.now = f.now.Add(time.Hour)
+			f.logoed(t, accountID, s)
+			return s.StoreID
+		},
+	}
+	for name, run := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			storeID := run(t, f)
+			if at := f.firstExposedAt(t, storeID); at == nil || !at.Equal(f.now) {
+				t.Fatalf("first_exposed_at=%v, want the write's time %v without the periodic job", at, f.now)
+			}
+		})
+	}
+}
