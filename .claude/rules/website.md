@@ -12,3 +12,4 @@ paths:
 - e2e 中用 `domcontentloaded`（含 reload）的導航一律走 `gotoStreamed`／`reloadStreamed`（`tests/e2e/helpers/streamed-navigation.ts`），由 `check-e2e-streamed-goto` 守門；預設 `load` 的導航不在守門範圍。原因：頁面含串流的 Suspense 邊界，`domcontentloaded` 時 `body > div[hidden][id^="S:"]` 的隱藏副本仍與已 hydrate 的頁面並存，locator 會偶發 strict mode 兩個元素；必須在串流中斷言的 spec 用 `// streamed-goto-allow: <原因>` 註明。
 - e2e 裡 spec 自己的 Connect mock 一律在 `setupGatewayMocks` 之後註冊：它的 `mockSocialDefaults` 等預設回應是後註冊的話，Playwright 讓後註冊的 route 優先，會蓋掉 spec 的 mock（頁面變空、斷言找不到元素）。
 - 伺服器端（server component、`"use cache"` 包裝、route handler）建立 Connect transport 一律明確傳路由的 locale（沒有路由語系就用 `defaultLocale`）：`activeLocale()` 只在瀏覽器可用，server 端缺 locale 時讀取在送出前就丟錯，被 `prerenderSafe` 吞成空資料，本機 build 與單元測試都是綠的，只有 build log 的 `[cache-fill] … failed` 看得出來。
+- 把呼叫端從舊 REST 或舊回應形狀搬到新介面時，同一次變更 `rg` `tests/**/*.spec.ts` 與 `tests/e2e/helpers/` 裡的舊路徑與舊欄位名，改成新方法（`catalogPublicMethod` 等）與新回應形狀：Playwright 只在 CI 跑，本機 lint 與 unit 全綠也抓不到過期的 mock。
