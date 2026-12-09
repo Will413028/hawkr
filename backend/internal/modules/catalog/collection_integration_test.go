@@ -229,3 +229,30 @@ func TestSeedCollectionsMatchTheInitialHomeBlocks(t *testing.T) {
 		}
 	}
 }
+
+func TestDeletedProductsDropOutOfAManualCollectionAndItsDeleteAudit(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	s, acct := f.store()
+	keep := f.priced(s, acct, "keep", price(100))
+	gone := f.priced(s, acct, "gone", price(100))
+	c, err := f.m.AdminCreateCollection(f.ct, collectionActor, CollectionInput{Kind: CollectionManual, Name: "m", ProductIDs: []uuid.UUID{gone.ID, keep.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.must(f.m.DeleteProduct(f.ct, s, gone.ID, 0))
+	got, err := f.m.AdminGetCollection(f.ct, c.ID)
+	if err != nil || !slices.Equal(got.ProductIDs, []uuid.UUID{keep.ID}) {
+		t.Fatalf("a deleted product drops out of the admin read: %v %v", got.ProductIDs, err)
+	}
+	updated, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version, CollectionInput{Kind: CollectionManual, Name: "renamed", ProductIDs: got.ProductIDs})
+	if err != nil {
+		t.Fatalf("saving back what the admin read still works: %v", err)
+	}
+	f.must(f.m.AdminDeleteCollection(f.ct, collectionActor, c.ID, updated.Version))
+	var ids []string
+	f.must(f.d.Pool().QueryRow(f.ct, `SELECT ARRAY(SELECT jsonb_array_elements_text(detail->'product_ids')) FROM adminaudit.records WHERE target_id = $1 AND detail->>'operation' = 'delete'`, c.ID.String()).Scan(&ids))
+	if !slices.Equal(ids, []string{keep.ID.String()}) {
+		t.Fatalf("the delete audit keeps the removed products: %v", ids)
+	}
+}

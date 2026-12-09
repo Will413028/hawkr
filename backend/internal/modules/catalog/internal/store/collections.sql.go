@@ -136,7 +136,9 @@ func (q *Queries) InsertCollectionItems(ctx context.Context, arg InsertCollectio
 }
 
 const listCollectionItemIDs = `-- name: ListCollectionItemIDs :many
-SELECT product_id FROM catalog.product_collection_items WHERE collection_id = $1 ORDER BY position
+SELECT ci.product_id FROM catalog.product_collection_items AS ci
+JOIN catalog.products AS p ON p.id = ci.product_id AND p.deleted_at IS NULL
+WHERE ci.collection_id = $1 ORDER BY ci.position
 `
 
 func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID uuid.UUID) ([]uuid.UUID, error) {

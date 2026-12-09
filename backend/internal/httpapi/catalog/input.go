@@ -83,28 +83,32 @@ func toBlockInput(in *pb.DescriptionBlock) (catalog.Block, error) {
 }
 
 func publicFilter(in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
+	return filterAt("filter", in)
+}
+
+func filterAt(prefix string, in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
 	if in == nil {
 		in = &pb.ProductFilter{}
 	}
 	var f catalog.PublicFilter
-	if err := tooMany("filter.category_ids", len(in.GetCategoryIds()), maxFilterCategories); err != nil {
+	if err := tooMany(prefix+".category_ids", len(in.GetCategoryIds()), maxFilterCategories); err != nil {
 		return f, nil, err
 	}
-	if err := tooMany("filter.hashtags", len(in.GetHashtags()), maxFilterHashtags); err != nil {
+	if err := tooMany(prefix+".hashtags", len(in.GetHashtags()), maxFilterHashtags); err != nil {
 		return f, nil, err
 	}
-	if err := tooMany("filter.store_ids", len(in.GetStoreIds()), maxFilterStores); err != nil {
+	if err := tooMany(prefix+".store_ids", len(in.GetStoreIds()), maxFilterStores); err != nil {
 		return f, nil, err
 	}
 	for _, raw := range in.GetCategoryIds() {
-		id, err := rpc.ParseUUID("filter.category_ids", raw)
+		id, err := rpc.ParseUUID(prefix+".category_ids", raw)
 		if err != nil {
 			return f, nil, err
 		}
 		f.CategoryIDs = append(f.CategoryIDs, id)
 	}
 	for _, raw := range in.GetStoreIds() {
-		id, err := rpc.ParseID("filter.store_ids", raw)
+		id, err := rpc.ParseID(prefix+".store_ids", raw)
 		if err != nil {
 			return f, nil, err
 		}

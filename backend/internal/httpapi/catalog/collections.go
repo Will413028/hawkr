@@ -116,7 +116,7 @@ func collectionInput(in *adminpb.CollectionInput) (catalog.CollectionInput, erro
 	if in == nil {
 		return catalog.CollectionInput{}, fieldError("collection", "collection 必填")
 	}
-	if err := tooLong("collection.name", in.GetName(), maxCollectionName); err != nil {
+	if err := tooLong("collection.name", normalizeQuery(in.GetName()), maxCollectionName); err != nil {
 		return catalog.CollectionInput{}, err
 	}
 	if err := tooMany("collection.product_ids", len(in.GetProductIds()), maxCollectionProducts); err != nil {
@@ -128,7 +128,7 @@ func collectionInput(in *adminpb.CollectionInput) (catalog.CollectionInput, erro
 	}
 	out.Sort = rpc.EnumFromProto[catalog.ProductSort](in.GetRuleSort())
 	if in.GetRuleFilter() != nil {
-		f, _, err := publicFilter(in.GetRuleFilter())
+		f, _, err := filterAt("collection.rule_filter", in.GetRuleFilter())
 		if err != nil {
 			return catalog.CollectionInput{}, err
 		}

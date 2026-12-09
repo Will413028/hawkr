@@ -36,6 +36,7 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"GetOwnSkuState":            "賣家讀自己的 SKU 狀態",
 	"SetOwnSkuStock":            "賣家設定自己的庫存",
 	"SkuInStore":                "SKU 是否屬於某家店（歸屬查詢）",
+	"ListCollectionItemIDs":     "後台讀人工集合的商品（略過已刪除的，可見性在公開讀取時判斷）",
 	"InsertCollectionItems":     "後台寫人工集合（只接受未刪除的商品，可見性在讀取時判斷）",
 }
 

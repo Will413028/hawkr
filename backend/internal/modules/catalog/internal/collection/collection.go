@@ -116,10 +116,14 @@ func (s *Service) Delete(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 		if cur.Version != version {
 			return model.ErrCollectionVersionConflict
 		}
+		ids, err := q.ListCollectionItemIDs(ctx, id)
+		if err != nil {
+			return err
+		}
 		if _, err := q.DeleteCollection(ctx, id); err != nil {
 			return err
 		}
-		return s.record(ctx, actor, convert(cur, nil), "delete")
+		return s.record(ctx, actor, convert(cur, ids), "delete")
 	})
 }
 

@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -106,5 +108,20 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 	r.m.err = catalog.ErrCollectionVersionConflict
 	if _, err := r.adm.DeleteCollection(adminCtx(), connect.NewRequest(&adminpb.DeleteCollectionRequest{CollectionId: r.m.collection.ID.String(), Etag: catalog.Etag(2)})); codeOf(err) != connect.CodeAborted {
 		t.Fatalf("a version conflict is aborted: %v", err)
+	}
+}
+
+func TestAdminCollectionErrorsPointAtTheAdminFields(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	_, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{
+		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "x", RuleFilter: &pb.ProductFilter{CategoryIds: []string{"bad"}},
+	}}))
+	if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(fmt.Sprint(err), "collection.rule_filter.category_ids") {
+		t.Fatalf("the error names the admin field: %v", err)
+	}
+	name := strings.Repeat("山", int(maxCollectionName))
+	if _, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{Kind: adminpb.CollectionKind_COLLECTION_KIND_MANUAL, Name: name + " \n"}})); err != nil {
+		t.Fatalf("the limit counts the trimmed name: %v", err)
 	}
 }
