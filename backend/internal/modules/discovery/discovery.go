@@ -9,8 +9,10 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/home"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/ranking"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -26,29 +28,35 @@ func Migrations() fs.FS {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Orders   Orders
-	Products Products
-	Reviews  Reviews
-	Stores   Stores
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB          *db.DB
+	Orders      Orders
+	Products    Products
+	Reviews     Reviews
+	Stores      Stores
+	Collections Collections
+	Audit       *adminaudit.Log
+	Now         func() time.Time
+	Logger      *slog.Logger
 }
 
 type Module struct {
 	ranking *ranking.Service
+	home    *home.Service
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Orders == nil || d.Products == nil || d.Reviews == nil || d.Stores == nil {
+	if d.DB == nil || d.Orders == nil || d.Products == nil || d.Reviews == nil || d.Stores == nil || d.Collections == nil || d.Audit == nil {
 		panic("discovery: missing dependency")
 	}
 	if d.Now == nil {
 		panic("discovery: Now is required")
 	}
-	return &Module{ranking: ranking.New(ranking.Deps{
-		DB: d.DB, Orders: d.Orders, Products: d.Products, Reviews: d.Reviews, Stores: d.Stores, Now: d.Now, Logger: d.Logger,
-	})}
+	return &Module{
+		ranking: ranking.New(ranking.Deps{
+			DB: d.DB, Orders: d.Orders, Products: d.Products, Reviews: d.Reviews, Stores: d.Stores, Now: d.Now, Logger: d.Logger,
+		}),
+		home: home.New(home.Deps{DB: d.DB, Collections: d.Collections, Audit: d.Audit}),
+	}
 }
 
 type RankedSeller = ranking.Ranked
@@ -59,6 +67,31 @@ const MaxLimit = ranking.MaxLimit
 
 func (m *Module) RecommendedSellers(ctx context.Context, limit int) (Recommendation, error) {
 	return m.ranking.Recommended(ctx, limit)
+}
+
+type (
+	HomeBlockKind    = model.HomeBlockKind
+	HomeBlockInput   = model.HomeBlockInput
+	HomeBlock        = model.HomeBlock
+	HomeLayout       = model.HomeLayout
+	LayoutInputError = home.LayoutInputError
+)
+
+const (
+	HomeBlockCollection         = model.HomeBlockCollection
+	HomeBlockRecommendedSellers = model.HomeBlockRecommendedSellers
+	HomeBlockPosts              = model.HomeBlockPosts
+	MaxHomeBlocks               = model.MaxHomeBlocks
+)
+
+var ErrHomeLayoutVersionConflict = model.ErrHomeLayoutVersionConflict
+
+func (m *Module) HomeLayout(ctx context.Context) (HomeLayout, error) {
+	return m.home.GetLayout(ctx)
+}
+
+func (m *Module) ReplaceHomeLayout(ctx context.Context, actor adminaudit.Actor, expectedVersion int64, blocks []HomeBlockInput) (HomeLayout, error) {
+	return m.home.ReplaceLayout(ctx, actor, expectedVersion, blocks)
 }
 
 type RecomputeResult = ranking.Result

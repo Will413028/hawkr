@@ -40,6 +40,9 @@ const (
 	// DiscoveryPublicServiceSuggestRecommendedSellersProcedure is the fully-qualified name of the
 	// DiscoveryPublicService's SuggestRecommendedSellers RPC.
 	DiscoveryPublicServiceSuggestRecommendedSellersProcedure = "/hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers"
+	// DiscoveryPublicServiceListHomeBlocksProcedure is the fully-qualified name of the
+	// DiscoveryPublicService's ListHomeBlocks RPC.
+	DiscoveryPublicServiceListHomeBlocksProcedure = "/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks"
 )
 
 // DiscoveryPublicServiceClient is a client for the hawkr.discovery.v1alpha1.DiscoveryPublicService
@@ -52,6 +55,7 @@ type DiscoveryPublicServiceClient interface {
 	// 評價欄位。沒有任何合格的店家時回空清單；排行上的店家若此刻沒有營業中的卡片（資料不一致，或剛好在兩次讀取之間不再可
 	// 曝光）會被略過，所以回傳的家數可能少於 max_results。粉絲數來自別的模組：讀取失敗時該欄位不設，不會是 0。
 	SuggestRecommendedSellers(context.Context, *connect.Request[v1alpha1.SuggestRecommendedSellersRequest]) (*connect.Response[v1alpha1.SuggestRecommendedSellersResponse], error)
+	ListHomeBlocks(context.Context, *connect.Request[v1alpha1.ListHomeBlocksRequest]) (*connect.Response[v1alpha1.ListHomeBlocksResponse], error)
 }
 
 // NewDiscoveryPublicServiceClient constructs a client for the
@@ -73,18 +77,31 @@ func NewDiscoveryPublicServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listHomeBlocks: connect.NewClient[v1alpha1.ListHomeBlocksRequest, v1alpha1.ListHomeBlocksResponse](
+			httpClient,
+			baseURL+DiscoveryPublicServiceListHomeBlocksProcedure,
+			connect.WithSchema(discoveryPublicServiceMethods.ByName("ListHomeBlocks")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // discoveryPublicServiceClient implements DiscoveryPublicServiceClient.
 type discoveryPublicServiceClient struct {
 	suggestRecommendedSellers *connect.Client[v1alpha1.SuggestRecommendedSellersRequest, v1alpha1.SuggestRecommendedSellersResponse]
+	listHomeBlocks            *connect.Client[v1alpha1.ListHomeBlocksRequest, v1alpha1.ListHomeBlocksResponse]
 }
 
 // SuggestRecommendedSellers calls
 // hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers.
 func (c *discoveryPublicServiceClient) SuggestRecommendedSellers(ctx context.Context, req *connect.Request[v1alpha1.SuggestRecommendedSellersRequest]) (*connect.Response[v1alpha1.SuggestRecommendedSellersResponse], error) {
 	return c.suggestRecommendedSellers.CallUnary(ctx, req)
+}
+
+// ListHomeBlocks calls hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks.
+func (c *discoveryPublicServiceClient) ListHomeBlocks(ctx context.Context, req *connect.Request[v1alpha1.ListHomeBlocksRequest]) (*connect.Response[v1alpha1.ListHomeBlocksResponse], error) {
+	return c.listHomeBlocks.CallUnary(ctx, req)
 }
 
 // DiscoveryPublicServiceHandler is an implementation of the
@@ -97,6 +114,7 @@ type DiscoveryPublicServiceHandler interface {
 	// 評價欄位。沒有任何合格的店家時回空清單；排行上的店家若此刻沒有營業中的卡片（資料不一致，或剛好在兩次讀取之間不再可
 	// 曝光）會被略過，所以回傳的家數可能少於 max_results。粉絲數來自別的模組：讀取失敗時該欄位不設，不會是 0。
 	SuggestRecommendedSellers(context.Context, *connect.Request[v1alpha1.SuggestRecommendedSellersRequest]) (*connect.Response[v1alpha1.SuggestRecommendedSellersResponse], error)
+	ListHomeBlocks(context.Context, *connect.Request[v1alpha1.ListHomeBlocksRequest]) (*connect.Response[v1alpha1.ListHomeBlocksResponse], error)
 }
 
 // NewDiscoveryPublicServiceHandler builds an HTTP handler from the service implementation. It
@@ -113,10 +131,19 @@ func NewDiscoveryPublicServiceHandler(svc DiscoveryPublicServiceHandler, opts ..
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	discoveryPublicServiceListHomeBlocksHandler := connect.NewUnaryHandler(
+		DiscoveryPublicServiceListHomeBlocksProcedure,
+		svc.ListHomeBlocks,
+		connect.WithSchema(discoveryPublicServiceMethods.ByName("ListHomeBlocks")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.discovery.v1alpha1.DiscoveryPublicService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DiscoveryPublicServiceSuggestRecommendedSellersProcedure:
 			discoveryPublicServiceSuggestRecommendedSellersHandler.ServeHTTP(w, r)
+		case DiscoveryPublicServiceListHomeBlocksProcedure:
+			discoveryPublicServiceListHomeBlocksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -128,4 +155,8 @@ type UnimplementedDiscoveryPublicServiceHandler struct{}
 
 func (UnimplementedDiscoveryPublicServiceHandler) SuggestRecommendedSellers(context.Context, *connect.Request[v1alpha1.SuggestRecommendedSellersRequest]) (*connect.Response[v1alpha1.SuggestRecommendedSellersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers is not implemented"))
+}
+
+func (UnimplementedDiscoveryPublicServiceHandler) ListHomeBlocks(context.Context, *connect.Request[v1alpha1.ListHomeBlocksRequest]) (*connect.Response[v1alpha1.ListHomeBlocksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks is not implemented"))
 }

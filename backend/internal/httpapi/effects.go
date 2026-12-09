@@ -105,6 +105,7 @@ var customerEffects = map[string]Effect{
 	"/hawkr.identity.v1alpha1.IdentityPublicService/ExchangeIdToken":    EffectWrite,
 
 	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers": EffectRead,
+	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks":            EffectRead,
 
 	"/hawkr.social.v1alpha1.SocialPublicService/GetPost":              EffectRead,
 	"/hawkr.social.v1alpha1.SocialPublicService/ListPosts":            EffectRead,

@@ -15,6 +15,7 @@ import (
 	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
 	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
@@ -60,14 +61,16 @@ var declarations = map[string]declaration{
 
 	buyerv1alpha1connect.BuyerAdminServiceGetBuyerStatsProcedure: requires(adminperm.BuyerBuyerStatsGet, auditReadOnly),
 
-	catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure:        requires(adminperm.CatalogProductsList, auditReadOnly),
-	catalogv1alpha1connect.CatalogAdminServiceGetProductProcedure:          requires(adminperm.CatalogProductsGet, auditReadOnly),
-	catalogv1alpha1connect.CatalogAdminServiceGetEvidenceSnapshotProcedure: requires(adminperm.CatalogEvidenceSnapshotsGet, auditReadOnly),
-	catalogv1alpha1connect.CatalogAdminServiceListCollectionsProcedure:     requires(adminperm.CatalogCollectionsList, auditReadOnly),
-	catalogv1alpha1connect.CatalogAdminServiceGetCollectionProcedure:       requires(adminperm.CatalogCollectionsGet, auditReadOnly),
-	catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure:    requires(adminperm.CatalogCollectionsCreate, auditAudited),
-	catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure:    requires(adminperm.CatalogCollectionsUpdate, auditAudited),
-	catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure:    requires(adminperm.CatalogCollectionsDelete, auditAudited),
+	catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure:          requires(adminperm.CatalogProductsList, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceGetProductProcedure:            requires(adminperm.CatalogProductsGet, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceGetEvidenceSnapshotProcedure:   requires(adminperm.CatalogEvidenceSnapshotsGet, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceListCollectionsProcedure:       requires(adminperm.CatalogCollectionsList, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceGetCollectionProcedure:         requires(adminperm.CatalogCollectionsGet, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure:      requires(adminperm.CatalogCollectionsCreate, auditAudited),
+	catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure:      requires(adminperm.CatalogCollectionsUpdate, auditAudited),
+	catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure:      requires(adminperm.CatalogCollectionsDelete, auditAudited),
+	discoveryv1alpha1connect.DiscoveryAdminServiceGetHomeLayoutProcedure:     requires(adminperm.DiscoveryHomeLayoutGet, auditReadOnly),
+	discoveryv1alpha1connect.DiscoveryAdminServiceReplaceHomeLayoutProcedure: requires(adminperm.DiscoveryHomeLayoutReplace, auditAudited),
 
 	contentv1alpha1connect.ContentAdminServiceListBannersProcedure:          requires(adminperm.ContentBannersList, auditReadOnly),
 	contentv1alpha1connect.ContentAdminServiceGetBannerProcedure:            requires(adminperm.ContentBannersGet, auditReadOnly),

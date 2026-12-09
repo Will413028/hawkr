@@ -23,6 +23,8 @@ const (
 	CatalogCollectionsCreate               Permission = "catalog.collections.create"
 	CatalogCollectionsUpdate               Permission = "catalog.collections.update"
 	CatalogCollectionsDelete               Permission = "catalog.collections.delete"
+	DiscoveryHomeLayoutGet                 Permission = "discovery.home_layout.get"
+	DiscoveryHomeLayoutReplace             Permission = "discovery.home_layout.replace"
 	ContentBannersList                     Permission = "content.banners.list"
 	ContentBannersGet                      Permission = "content.banners.get"
 	ContentBannersCreate                   Permission = "content.banners.create"
@@ -146,6 +148,7 @@ func Catalog() []Permission {
 		BuyerBuyerStatsGet,
 		CatalogProductsList, CatalogProductsGet, CatalogEvidenceSnapshotsGet,
 		CatalogCollectionsList, CatalogCollectionsGet, CatalogCollectionsCreate, CatalogCollectionsUpdate, CatalogCollectionsDelete,
+		DiscoveryHomeLayoutGet, DiscoveryHomeLayoutReplace,
 		ContentBannersList, ContentBannersGet, ContentBannersCreate, ContentBannersUpdate, ContentBannersDelete,
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,

@@ -181,6 +181,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"store": {},
 	}},
 	"discovery": {Packages: map[string][]string{
+		"home":    {"model", "store"},
 		"ranking": {"model", "store"},
 		"model":   {},
 		"store":   {},

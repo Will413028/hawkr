@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -213,18 +214,37 @@ func (h *Public) listCollection(ctx context.Context, msg *pb.ListProductsRequest
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListProductsProcedure, "collection", id.String())
+	scope := collectionScope(id)
 	after, err := decodeCollectionCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, version, err := h.m.ListCollectionProducts(ctx, h.now(), id, after, msg.GetPageSize())
+	products, token, err := h.collectionPage(ctx, id, scope, after, msg.GetPageSize())
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)
 	}
+	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: token}), nil
+}
+
+func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*pb.ProductSummary, string, error) {
+	if size < 0 {
+		return nil, "", fmt.Errorf("negative collection page size: %d", size)
+	}
+	return h.collectionPage(ctx, id, collectionScope(id), nil, size)
+}
+
+func collectionScope(id uuid.UUID) string {
+	return rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListProductsProcedure, "collection", id.String())
+}
+
+func (h *Public) collectionPage(ctx context.Context, id uuid.UUID, scope string, after *catalog.CollectionCursor, size int32) ([]*pb.ProductSummary, string, error) {
+	page, version, err := h.m.ListCollectionProducts(ctx, h.now(), id, after, size)
+	if err != nil {
+		return nil, "", err
+	}
 	products, err := h.p.Summaries(ctx, page.Items)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: collectionToken(scope, version, page.Next)}), nil
+	return products, collectionToken(scope, version, page.Next), nil
 }

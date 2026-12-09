@@ -36,6 +36,7 @@ import (
 	admincatalogconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	admincontentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
 	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	admindiscoveryconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	adminimageaiconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
@@ -497,6 +498,11 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(admincatalogconnect.NewCatalogAdminServiceHandler(catalogAdmin, opts...))
+	discoveryAdmin, err := httpdiscovery.NewAdmin(deps.Discovery)
+	if err != nil {
+		return nil, err
+	}
+	add(admindiscoveryconnect.NewDiscoveryAdminServiceHandler(discoveryAdmin, opts...))
 	buyerApp, err := httpbuyer.NewApp(deps.Buyer, deps.Images, buyerPorts, stats, blocking)
 	if err != nil {
 		return nil, err
@@ -522,7 +528,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	dashboard := httpseller.Dashboard{Orders: deps.DashboardOrders, Views: deps.Seller, Followers: deps.Buyer, Now: deps.Now, Budget: deps.DashboardBudget, Log: deps.Logger}
-	discoveryPublic, err := httpdiscovery.NewPublic(deps.Discovery, deps.Seller, deps.Buyer, stats, deps.Images, deps.Logger)
+	discoveryPublic, err := httpdiscovery.NewPublic(deps.Discovery, deps.Discovery, catalogPublic, deps.Seller, deps.Buyer, stats, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
 	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	notificationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
@@ -67,8 +68,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 123 {
-		t.Fatalf("declarations=%d methods=%d，預期 123", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 125 {
+		t.Fatalf("declarations=%d methods=%d，預期 125", got, want)
 	}
 
 	for procedure := range declarations {
@@ -339,6 +340,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure,
 		catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure,
 		catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure,
+		discoveryv1alpha1connect.DiscoveryAdminServiceReplaceHomeLayoutProcedure,
 		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure,
 		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure,
 		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure,

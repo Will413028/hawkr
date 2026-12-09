@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package hawkr.admin.discovery.v1alpha1;
+
+import "google/api/field_behavior.proto";
+import "hawkr/discovery/v1alpha1/discovery.proto";
+
+service DiscoveryAdminService {
+  rpc GetHomeLayout(GetHomeLayoutRequest) returns (GetHomeLayoutResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ReplaceHomeLayout(ReplaceHomeLayoutRequest) returns (ReplaceHomeLayoutResponse);
+}
+
+message GetHomeLayoutRequest {}
+
+message GetHomeLayoutResponse {
+  repeated HomeBlock blocks = 1;
+  string etag = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ReplaceHomeLayoutRequest {
+  repeated HomeBlockInput blocks = 1;
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ReplaceHomeLayoutResponse {
+  repeated HomeBlock blocks = 1;
+  string etag = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message HomeBlock {
+  int32 position = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.discovery.v1alpha1.HomeBlockKind kind = 2;
+  optional string collection_id = 3;
+  string title_zh_tw = 4;
+  string title_en = 5;
+  string intro_zh_tw = 6;
+  string intro_en = 7;
+}
+
+message HomeBlockInput {
+  hawkr.discovery.v1alpha1.HomeBlockKind kind = 1 [(google.api.field_behavior) = REQUIRED];
+  optional string collection_id = 2;
+  string title_zh_tw = 3 [(google.api.field_behavior) = REQUIRED];
+  string title_en = 4 [(google.api.field_behavior) = REQUIRED];
+  string intro_zh_tw = 5;
+  string intro_en = 6;
+}

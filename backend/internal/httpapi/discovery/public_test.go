@@ -3,24 +3,96 @@ package discovery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
+	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+var fixedNow = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
 type fakeRanking struct {
 	rec    discovery.Recommendation
 	limits []int
+}
+
+type fakeHome struct {
+	layout discovery.HomeLayout
+	err    error
+}
+
+func (f *fakeHome) HomeLayout(context.Context) (discovery.HomeLayout, error) {
+	return f.layout, f.err
+}
+
+type fakeCatalogModule struct {
+	httpcatalog.PublicModule
+	mu    sync.Mutex
+	pages map[uuid.UUID]modcatalog.ProductPage
+	err   error
+	errs  map[uuid.UUID]error
+	sizes []int32
+	ids   []uuid.UUID
+}
+
+func (f *fakeCatalogModule) ListCollectionProducts(_ context.Context, _ time.Time, id uuid.UUID, _ *modcatalog.CollectionCursor, size int32) (modcatalog.ProductPage, int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sizes = append(f.sizes, size)
+	f.ids = append(f.ids, id)
+	if err := f.errs[id]; err != nil {
+		return modcatalog.ProductPage{}, 0, err
+	}
+	if f.err != nil {
+		return modcatalog.ProductPage{}, 0, f.err
+	}
+	page := f.pages[id]
+	if len(page.Items) > int(size) {
+		page.Items = page.Items[:size]
+	}
+	return page, 7, nil
+}
+
+type emptyCatalogProducts struct{}
+
+func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+	return nil, "", nil
+}
+
+type cappedCards struct {
+	mu    sync.Mutex
+	calls [][]int64
+}
+
+func (f *cappedCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(ids) > 100 {
+		return nil, fmt.Errorf("too many store IDs: %d", len(ids))
+	}
+	f.calls = append(f.calls, append([]int64(nil), ids...))
+	name := "測試店"
+	out := make([]seller.StoreCard, len(ids))
+	for i, id := range ids {
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: id, Name: &name, Status: seller.CardOpen}
+	}
+	return out, nil
 }
 
 func (f *fakeRanking) RecommendedSellers(_ context.Context, limit int) (discovery.Recommendation, error) {
@@ -48,12 +120,15 @@ func (f fakeFollowers) SubscriberCounts(context.Context, []int64) (map[int64]int
 }
 
 type fakeRatings struct {
+	mu    sync.Mutex
 	stats map[int64]httpseller.RatingStats
 	err   error
 	calls [][]int64
 }
 
 func (f *fakeRatings) StoreRatingStats(_ context.Context, ids []int64) (map[int64]httpseller.RatingStats, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, ids)
 	if f.err != nil {
 		return nil, f.err
@@ -94,7 +169,7 @@ func newHandlerWithRatings(t *testing.T, r Ranking, c Cards, f FollowerCounts, r
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewPublic(r, c, f, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := NewPublic(r, &fakeHome{}, emptyCatalogProducts{}, c, f, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +315,151 @@ func TestNoQualifiedStoresIsAnEmptyList(t *testing.T) {
 }
 
 func TestNewPublicRejectsANilStatsSource(t *testing.T) {
-	if _, err := NewPublic(nil, nil, nil, nil, rpc.Images{}, nil); err == nil {
+	if _, err := NewPublic(nil, nil, nil, nil, nil, nil, rpc.Images{}, nil); err == nil {
 		t.Fatal("NewPublic 收下了 nil 的 StatsSource")
 	}
+}
+
+func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
+	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000905")
+	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{collectionID: {Items: []modcatalog.ProductSummary{{
+		ID: uuid.MustParse("01a21100-0000-7000-8000-000000000902"), StoreID: 5,
+		CategoryID: uuid.MustParse("01a21100-0000-7000-8000-000000000903"), Title: "商品", Status: modcatalog.StatusActive,
+		CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100,
+	}}}}}
+	h, home, cards := homeHandler(t, module, []discovery.HomeBlock{{
+		Position: 3, Kind: discovery.HomeBlockCollection, CollectionID: &collectionID,
+		TitleZhTW: "編輯推薦", TitleEn: "Editor's picks", IntroZhTW: "本週選物", IntroEn: "Handpicked this week",
+	}})
+	ctx := uitext.WithLocale(context.Background(), uitext.EN)
+	resp, err := h.ListHomeBlocks(ctx, connect.NewRequest(&pb.ListHomeBlocksRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Msg.GetBlocks()) != 1 {
+		t.Fatalf("blocks = %v", resp.Msg.GetBlocks())
+	}
+	block := resp.Msg.GetBlocks()[0]
+	if block.GetPosition() != 3 || block.GetKind() != pb.HomeBlockKind_HOME_BLOCK_KIND_COLLECTION || block.GetTitle() != "Editor's picks" || block.GetIntro() != "Handpicked this week" {
+		t.Fatalf("localized block = %v", block)
+	}
+	if len(block.GetProducts()) != 1 || block.GetProducts()[0].GetTitle() != "商品" || block.GetProducts()[0].GetStore().GetId() != "5" {
+		t.Fatalf("product summaries = %v", block.GetProducts())
+	}
+	if len(module.sizes) != 1 || module.sizes[0] != 20 || len(home.layout.Blocks) != 1 || len(cards.calls) != 1 {
+		t.Fatalf("requested sizes=%v layout=%v", module.sizes, home.layout.Blocks)
+	}
+}
+
+func TestListHomeBlocksSummarizesEachCollectionWithinStoreCardLimit(t *testing.T) {
+	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{}}
+	blocks := make([]discovery.HomeBlock, 6)
+	for i := range blocks {
+		id := uuid.MustParse(fmt.Sprintf("01a21100-0000-7000-8000-%012x", 906+i))
+		module.pages[id] = modcatalog.ProductPage{Items: homeProductSummaries(1+i*20, 30)}
+		blocks[i] = discovery.HomeBlock{Position: int32(i + 1), Kind: discovery.HomeBlockCollection, CollectionID: &id, TitleZhTW: "區塊", TitleEn: "Block"}
+	}
+	cards := &cappedCards{}
+	h, _, _ := homeHandler(t, module, blocks, cards)
+	resp, err := h.ListHomeBlocks(context.Background(), connect.NewRequest(&pb.ListHomeBlocksRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Msg.GetBlocks()) != 6 || len(module.sizes) != 6 {
+		t.Fatalf("blocks=%d sizes=%v", len(resp.Msg.GetBlocks()), module.sizes)
+	}
+	for i, size := range module.sizes {
+		if size != 20 {
+			t.Errorf("collection %d requested %d products, want 20", i, size)
+		}
+	}
+	if len(cards.calls) != 6 {
+		t.Fatalf("StoreCards calls=%v", cards.calls)
+	}
+	expected := make(map[uuid.UUID]struct{}, len(blocks))
+	for _, block := range blocks {
+		expected[*block.CollectionID] = struct{}{}
+	}
+	for i, id := range module.ids {
+		if module.sizes[i] != 20 {
+			t.Errorf("collection %s requested %d products, want 20", id, module.sizes[i])
+		}
+		if _, ok := expected[id]; !ok {
+			t.Errorf("collection read used unexpected or duplicate ID %s", id)
+		}
+		delete(expected, id)
+	}
+	if len(expected) != 0 {
+		t.Errorf("collections not read independently: %v", expected)
+	}
+	total := 0
+	for i, call := range cards.calls {
+		if len(call) != 20 {
+			t.Errorf("StoreCards call %d had %d IDs, want 20", i, len(call))
+		}
+		total += len(call)
+	}
+	if total <= 100 {
+		t.Fatalf("StoreCards calls=%v", cards.calls)
+	}
+}
+
+func TestListHomeBlocksMapsCatalogCollectionFailures(t *testing.T) {
+	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000908")
+	successID := uuid.MustParse("01a21100-0000-7000-8000-000000000909")
+	module := &fakeCatalogModule{
+		errs:  map[uuid.UUID]error{collectionID: modcatalog.ErrCollectionCursorStale},
+		pages: map[uuid.UUID]modcatalog.ProductPage{successID: {Items: homeProductSummaries(1, 1)}},
+	}
+	h, _, _ := homeHandler(t, module, []discovery.HomeBlock{
+		{Position: 1, Kind: discovery.HomeBlockCollection, CollectionID: &collectionID, TitleZhTW: "一", TitleEn: "One"},
+		{Position: 2, Kind: discovery.HomeBlockCollection, CollectionID: &successID, TitleZhTW: "二", TitleEn: "Two"},
+	})
+	resp, err := h.ListHomeBlocks(context.Background(), connect.NewRequest(&pb.ListHomeBlocksRequest{}))
+	if err != nil || !resp.Msg.GetPartial() || len(resp.Msg.GetBlocks()) != 1 || resp.Msg.GetBlocks()[0].GetPosition() != 2 {
+		t.Fatalf("response=%v err=%v", resp, err)
+	}
+}
+
+func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
+	out := make([]modcatalog.ProductSummary, count)
+	categoryID := uuid.MustParse("01a21100-0000-7000-8000-000000000903")
+	for i := range count {
+		id := uuid.MustParse(fmt.Sprintf("01a21100-0000-7000-8000-%012x", start+i))
+		out[i] = modcatalog.ProductSummary{ID: id, StoreID: int64(start + i), CategoryID: categoryID,
+			Title: "商品", Status: modcatalog.StatusActive, CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100}
+	}
+	return out
+}
+
+func homeHandler(t *testing.T, module *fakeCatalogModule, blocks []discovery.HomeBlock, cardSource ...*cappedCards) (*Public, *fakeHome, *cappedCards) {
+	t.Helper()
+	followers := fakeFollowers{counts: map[int64]int64{}}
+	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
+	images, err := rpc.NewImages("https://media.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cards := &cappedCards{}
+	if len(cardSource) > 0 {
+		cards = cardSource[0]
+	}
+	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	presenter, err := httpcatalog.NewPresenter(cards, stats, images)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalogPublic, err := httpcatalog.NewPublic(module, presenter, func() time.Time { return fixedNow })
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := &fakeHome{layout: discovery.HomeLayout{Version: 1, Blocks: blocks}}
+	h, err := NewPublic(nil, home, catalogPublic, cards, followers, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h, home, cards
 }
