@@ -16,11 +16,11 @@ export interface CheckoutPreviewRequest {
 
 export interface CheckoutPreviewResult {
 	checkoutId: string;
-	subtotal: number;
+	subtotal: bigint;
 
-	shippingFee: number | null;
-	discountAmount: number;
-	totalPayAmount: number;
+	shippingFee: bigint | null;
+	discountAmount: bigint;
+	totalPayAmount: bigint;
 
 	invoice: CheckoutInvoicePreview | null;
 	raw: Record<string, unknown>;
@@ -147,7 +147,7 @@ export interface CheckoutConfirmInvoice {
 
 export interface CheckoutConfirmResult {
 	orderNos: string[];
-	totalPayAmount: number;
+	totalPayAmount: bigint;
 	raw: Record<string, unknown>;
 }
 
@@ -199,12 +199,6 @@ function mapUnavailableItems(
 	}));
 }
 
-function toNum(v: unknown): number | undefined {
-	if (v == null || v === "") return undefined;
-	const n = Number(v);
-	return Number.isFinite(n) ? n : undefined;
-}
-
 function toRecord(value: unknown): Record<string, unknown> {
 	return value && typeof value === "object"
 		? (value as Record<string, unknown>)
@@ -219,21 +213,33 @@ function pickString(data: Record<string, unknown>, keys: string[]): string {
 	return "";
 }
 
-function pickNumber(data: Record<string, unknown>, keys: string[]): number {
-	for (const key of keys) {
-		const value = toNum(data[key]);
-		if (value != null) return value;
+function parseExactInteger(value: unknown): bigint {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number") {
+		if (!Number.isSafeInteger(value)) throw new RangeError();
+		return BigInt(value);
 	}
-	return 0;
+	if (typeof value === "string" && /^-?\d+$/.test(value)) {
+		return BigInt(value);
+	}
+	throw new RangeError();
 }
 
-function pickNumberOrNull(
+function pickBigInt(data: Record<string, unknown>, keys: string[]): bigint {
+	for (const key of keys) {
+		const value = data[key];
+		if (value != null && value !== "") return parseExactInteger(value);
+	}
+	return BigInt(0);
+}
+
+function pickBigIntOrNull(
 	data: Record<string, unknown>,
 	keys: string[],
-): number | null {
+): bigint | null {
 	for (const key of keys) {
-		const value = toNum(data[key]);
-		if (value != null) return value;
+		const value = data[key];
+		if (value != null && value !== "") return parseExactInteger(value);
 	}
 	return null;
 }
@@ -296,14 +302,14 @@ export async function previewCheckout(
 	const data = toRecord(env.data);
 	return {
 		checkoutId: pickString(data, ["checkoutId", "checkout_id", "id"]),
-		subtotal: pickNumber(data, [
+		subtotal: pickBigInt(data, [
 			"subtotal",
 			"itemSubtotal",
 			"itemsSubtotal",
 			"totalOriginalAmount",
 			"total_original_amount",
 		]),
-		shippingFee: pickNumberOrNull(data, [
+		shippingFee: pickBigIntOrNull(data, [
 			"totalShippingFee",
 			"total_shipping_fee",
 			"shippingFee",
@@ -311,7 +317,7 @@ export async function previewCheckout(
 			"freight",
 			"deliveryFee",
 		]),
-		discountAmount: pickNumber(data, [
+		discountAmount: pickBigInt(data, [
 			"totalDiscount",
 			"total_discount",
 			"discountAmount",
@@ -319,7 +325,7 @@ export async function previewCheckout(
 			"couponDiscount",
 			"coupon_discount",
 		]),
-		totalPayAmount: pickNumber(data, [
+		totalPayAmount: pickBigInt(data, [
 			"totalActualAmount",
 			"total_actual_amount",
 			"totalPayAmount",
@@ -374,7 +380,7 @@ export async function confirmCheckout(
 			: [];
 	return {
 		orderNos,
-		totalPayAmount: pickNumber(data, [
+		totalPayAmount: pickBigInt(data, [
 			"totalPayAmount",
 			"total_pay_amount",
 			"payAmount",

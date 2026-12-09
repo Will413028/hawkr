@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api/client";
-import type { CartInput, CartItem } from "@/lib/cart";
+import type { CartInput, ResolvedCartInput } from "@/lib/cart";
 
 type ProductSkuRecord = {
 	id?: string | number;
@@ -58,17 +58,17 @@ async function fetchProductDetailForCart(
 	return data ?? null;
 }
 
-export async function resolveCartInputSku(
+export async function resolveProductSkuInput(
 	input: CartInput,
-): Promise<CartInput> {
-	if (input.skuId && input.productId != null) return input;
+): Promise<ResolvedCartInput> {
+	if (input.skuId) return { ...input, skuId: input.skuId };
 
 	const productId = input.productId ?? input.id;
 	const product = await fetchProductDetailForCart(productId);
 	const sku = product?.skus?.find((candidate) => candidate.id != null);
 
 	if (!product || !sku?.id) {
-		throw new Error("此商品目前沒有可購買規格，請進入商品頁確認後再加入購物車");
+		throw new Error();
 	}
 
 	const skuId = String(sku.id);
@@ -80,7 +80,7 @@ export async function resolveCartInputSku(
 		id: skuId,
 		skuId,
 		productId: resolvedProductId,
-		name: input.name || product.name || "商品",
+		name: input.name || product.name || "",
 		price: price > 0 ? String(price) : input.price,
 		image: input.image || product.imageKey || product.imageKeys?.[0],
 		unit: sku.skuName || sku.name || input.unit,
@@ -97,28 +97,4 @@ export async function resolveCartInputSku(
 			input.sellerLogoUrl || product.seller?.logoUrl?.trim() || undefined,
 		href: input.href || `/products/${resolvedProductId}`,
 	};
-}
-
-export async function resolveLegacyCartItem(
-	item: CartItem,
-): Promise<CartInput | null> {
-	try {
-		return await resolveCartInputSku({
-			id: item.productId != null ? String(item.productId) : item.id,
-			skuId: item.productId != null ? item.skuId : undefined,
-			productId: item.productId,
-			name: item.name,
-			price: item.price,
-			image: item.image,
-			unit: item.unit,
-			href: item.href,
-			status: item.status,
-			sellerName: item.sellerName,
-			sellerStoreId: item.sellerStoreId,
-			sellerLogoUrl: item.sellerLogoUrl,
-			quantity: item.quantity,
-		});
-	} catch {
-		return null;
-	}
 }

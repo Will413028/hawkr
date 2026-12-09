@@ -85,8 +85,9 @@ int64 snowflake (precision-safe). `value` is numeric NT$.
 
 ## Item mapping (`items.ts`)
 
-- `price`: numeric `priceValue` / `parsePriceValue()` — **never** the formatted
-  `"NT$1,200"` string. Falsy (0) price is omitted.
+- `price`: numeric GA4 value converted from the generated cart `bigint` amount or
+  an existing numeric product amount — never a formatted `"NT$1,200"` string.
+  Falsy (0) price is omitted.
 - `item_id`: `productId` as string.
 - `item_variant`: `skuId` (omitted in list context that has no SKU).
 - `item_brand` / `affiliation`: seller name.

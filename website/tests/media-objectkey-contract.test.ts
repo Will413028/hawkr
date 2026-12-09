@@ -5,11 +5,12 @@ import {
 	FavoriteSchema,
 	RestockSubscriptionSchema,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { CartLineSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { buildHomeSnapshot } from "../features/home/homeSnapshot";
 import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutProps";
 import { normalizeDetail } from "../lib/after-sales/normalize";
-import { flattenGroups } from "../lib/cart/types";
 import { conversationFromProto } from "../lib/chat/map";
 import { mapProduct } from "../lib/market/listFilters";
 import { imageUri } from "../lib/media/image";
@@ -99,49 +100,19 @@ test("orders ignore the item/root/nested image names the wire has never carried"
 	assert.equal(order.buyerName, undefined);
 });
 
-test("cart item image comes from imageKey; `image` stays a LOCAL-cache-only field", () => {
-	const [item] = flattenGroups([
-		{
-			storeId: "2685914682",
-			sellerName: "陳記",
-			items: [
-				{
-					skuId: "308",
-					quantity: "2",
-					name: "R8-01 媒體回歸測試商品（陳記）",
-					price: "120",
-					status: "0",
-					productId: "866353737479521547",
-					specName: "預設規格",
-					imageKey:
-						"public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
-					imageUrl:
-						"https://test-media.example.com/i/original/public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
-				},
-			],
-		},
-	]);
+test("cart line image comes from the generated Image URI template", () => {
+	const item = create(CartLineSchema, {
+		skuId: "308",
+		image: create(ImageSchema, {
+			uriTemplate:
+				"https://test-media.example.com/i/{preset}/public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
+		}),
+	});
 
 	assert.equal(
-		item.image,
-		"public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
+		imageUri(item.image, "original"),
+		"https://test-media.example.com/i/original/public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
 	);
-
-	const [legacy] = flattenGroups([
-		{
-			sellerName: "陳記",
-			items: [
-				{
-					skuId: "308",
-					quantity: "1",
-					name: "x",
-					price: "1",
-					image: "public/product/legacy-local-cache.png",
-				},
-			],
-		},
-	]);
-	assert.equal(legacy.image, "public/product/legacy-local-cache.png");
 });
 
 test("after-sale evidence and items read imageKey", () => {

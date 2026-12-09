@@ -55,7 +55,6 @@ function e2ePublicGetCacheKey(
 
 	if (
 		pathname.startsWith("/api/v1/public/auth/") ||
-		pathname.startsWith("/api/v1/public/carts") ||
 		pathname.includes("/comments") ||
 		pathname.includes("/reviews") ||
 		pathname.endsWith("/stream")

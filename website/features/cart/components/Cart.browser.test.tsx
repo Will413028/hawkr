@@ -1,3 +1,13 @@
+import { create } from "@bufbuild/protobuf";
+import {
+	CartLineSchema,
+	CartLineUnavailabilitySchema,
+	CartStoreGroupSchema,
+} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import {
+	StoreCardSchema,
+	StoreCardStatus,
+} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/dom";
 import { cleanup } from "@testing-library/react";
@@ -12,7 +22,7 @@ import {
 	selectCartSeller,
 } from "@/features/cart/cartSelection";
 import { type Address, addressText } from "@/lib/addresses/repo";
-import type { CartItem } from "@/lib/cart";
+import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import {
@@ -38,40 +48,44 @@ vi.mock("@/lib/intl/use-router", async (importOriginal) => {
 });
 vi.mock("@/lib/hooks/useQueryIdentity", { spy: true });
 
-const products: CartItem[] = [
-	{
-		id: "preview-rice",
-		skuId: "preview-rice",
-		name: "預覽商品・花蓮小農香米",
-		price: "NT$ 280",
-		priceValue: 280,
-		listPrice: 320,
-		quantity: 2,
-		stockQty: 8,
-		unit: "1 公斤／包",
-	},
-	{
-		id: "preview-fish",
-		skuId: "preview-fish",
-		name: "預覽商品・東海岸鮮凍去刺魚片家庭分享組・獨立真空包裝",
-		price: "NT$ 1,280",
-		priceValue: 1280,
+const line = (
+	fields: Omit<Partial<CartLine>, "$typeName" | "$unknown"> &
+		Pick<CartLine, "skuId" | "title">,
+) =>
+	create(CartLineSchema, {
+		productId: `product-${fields.skuId}`,
 		quantity: 1,
-		stockQty: 3,
-		unit: "200 公克 × 6 包／組",
-	},
+		availableQuantity: 8,
+		...fields,
+	});
+
+const products: CartLine[] = [
+	line({
+		skuId: "preview-rice",
+		title: "預覽商品・花蓮小農香米",
+		price: BigInt(280),
+		compareAtPrice: BigInt(320),
+		quantity: 2,
+		availableQuantity: 8,
+		skuName: "1 公斤／包",
+	}),
+	line({
+		skuId: "preview-fish",
+		title: "預覽商品・東海岸鮮凍去刺魚片家庭分享組・獨立真空包裝",
+		price: BigInt(1280),
+		quantity: 1,
+		availableQuantity: 3,
+		skuName: "200 公克 × 6 包／組",
+	}),
 ];
 
-const unavailable: CartItem = {
-	...products[0],
-	id: "preview-unavailable",
+const unavailable: CartLine = line({
 	skuId: "preview-unavailable",
-	name: "預覽商品・本週限定蔬菜箱",
+	title: "預覽商品・本週限定蔬菜箱",
 	quantity: 1,
-	stockQty: 0,
-	purchasable: false,
-	unavailableReason: "OUT_OF_STOCK",
-};
+	availableQuantity: 0,
+	unavailability: create(CartLineUnavailabilitySchema, {}),
+});
 
 const previewSellers = [
 	{
@@ -87,34 +101,51 @@ const previewSellers = [
 		sellerDistrict: "后里區",
 	},
 ];
-const sellerProducts: CartItem[] = [
+const sellerProducts: CartLine[] = [
 	{
 		...products[0],
-		...previewSellers[0],
-		id: "preview-a-rice",
 		skuId: "preview-a-rice",
 	},
 	{
 		...products[1],
-		...previewSellers[0],
-		id: "preview-a-fish",
 		skuId: "preview-a-fish",
 	},
 	{
 		...products[0],
-		...previewSellers[1],
-		id: "preview-b-produce",
 		skuId: "preview-b-produce",
-		name: "預覽商品・當季蔬果家庭箱",
+		title: "預覽商品・當季蔬果家庭箱",
 	},
 	{
 		...products[1],
-		...previewSellers[1],
-		id: "preview-b-eggs",
 		skuId: "preview-b-eggs",
-		name: "預覽商品・冷藏放牧雞蛋十入盒",
+		title: "預覽商品・冷藏放牧雞蛋十入盒",
 	},
 ];
+
+function previewGroup(
+	seller: (typeof previewSellers)[number],
+	lines: CartLine[],
+	selected: Record<string, boolean> = {},
+): CartStoreGroup {
+	return create(CartStoreGroupSchema, {
+		store: create(StoreCardSchema, {
+			id: seller.sellerStoreId,
+			storeCode: seller.sellerStoreId,
+			name: seller.sellerName,
+			status: StoreCardStatus.OPEN,
+			townCode: "",
+		}),
+		lines,
+		selectedSubtotal: lines.reduce(
+			(sum, item) =>
+				sum +
+				(selected[item.skuId] && item.price
+					? item.price * BigInt(item.quantity)
+					: BigInt(0)),
+			BigInt(0),
+		),
+	});
+}
 
 function guestSellerPreview() {
 	const identity = vi.mocked(useQueryIdentity);
@@ -128,91 +159,101 @@ function SellerSelectionPreview() {
 				defaultOptions: { queries: { retry: false, gcTime: 0 } },
 			}),
 	);
-	const [items, setItems] = useState(sellerProducts);
+	const [groups, setGroups] = useState<CartStoreGroup[]>([
+		previewGroup(previewSellers[0], sellerProducts.slice(0, 2)),
+		previewGroup(previewSellers[1], sellerProducts.slice(2)),
+	]);
 	const [selected, setSelected] = useState<Record<string, boolean>>({
 		"preview-a-rice": true,
 	});
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
 	const [notice, setNotice] = useState("");
-	const activeItem = items.find((item) => selected[item.id]);
-	const activeSeller = activeItem ? cartSellerKeyOf(activeItem) : null;
+	const items = groups.flatMap((group) => group.lines);
+	const activeItem = items.find((item) => selected[item.skuId]);
+	const activeGroup = groups.find((group) =>
+		group.lines.some((item) => item.skuId === activeItem?.skuId),
+	);
+	const activeSeller = activeGroup ? cartSellerKeyOf(activeGroup) : null;
 	function removeItems(ids: string[], message: string) {
 		const removed = new Set(ids);
-		setItems((current) => current.filter((item) => !removed.has(item.id)));
+		setGroups((current) =>
+			current
+				.map((group) => ({
+					...group,
+					lines: group.lines.filter((item) => !removed.has(item.skuId)),
+				}))
+				.filter((group) => group.lines.length > 0),
+		);
 		setSelected((current) =>
 			Object.fromEntries(
-				Object.entries(current).filter(([id]) => !removed.has(id)),
+				Object.entries(current).filter(([skuId]) => !removed.has(skuId)),
 			),
 		);
 		setNotice(message);
 	}
-	function updateQuantity(item: CartItem, next: number) {
-		const quantity = Math.max(0, Math.min(item.stockQty ?? 999, next));
-		if (quantity === 0) removeItems([item.id], `已移除 ${item.name}`);
+	function updateQuantity(item: CartLine, next: number) {
+		const quantity = Math.max(0, Math.min(item.availableQuantity, next));
+		if (quantity === 0) removeItems([item.skuId], `已移除 ${item.title}`);
 		else
-			setItems((current) =>
-				current.map((row) => (row.id === item.id ? { ...row, quantity } : row)),
+			setGroups((current) =>
+				current.map((group) => ({
+					...group,
+					lines: group.lines.map((row) =>
+						row.skuId === item.skuId ? { ...row, quantity } : row,
+					),
+				})),
 			);
 		setDrafts((current) => {
 			const nextDrafts = { ...current };
-			delete nextDrafts[item.id];
+			delete nextDrafts[item.skuId];
 			return nextDrafts;
 		});
 	}
 	return (
 		<QueryClientProvider client={queryClient}>
 			<div className="catalog-stack" style={{ maxWidth: 1000 }}>
-				{previewSellers.map((seller) => {
-					const groupItems = items.filter(
-						(item) => cartSellerKeyOf(item) === seller.sellerStoreId,
+				{groups.map((sourceGroup) => {
+					const group = previewGroup(
+						previewSellers.find(
+							(seller) => seller.sellerStoreId === cartSellerKeyOf(sourceGroup),
+						) ?? previewSellers[0],
+						sourceGroup.lines,
+						selected,
 					);
-					if (groupItems.length === 0) return null;
+					const groupKey = cartSellerKeyOf(group);
 					return (
 						<SellerGroupCard
-							key={seller.sellerStoreId}
-							group={{
-								...seller,
-								items: groupItems,
-								subtotal: groupItems.reduce(
-									(sum, item) => sum + item.priceValue * item.quantity,
-									0,
-								),
-							}}
-							storeView={{
-								id: seller.sellerStoreId,
-								name: seller.sellerName,
-								logoUrl: "",
-								href: `/sellers/${seller.sellerStoreId}`,
-							}}
-							groupKey={seller.sellerStoreId}
-							isLocked={
-								activeSeller !== null && activeSeller !== seller.sellerStoreId
-							}
+							key={groupKey}
+							group={group}
+							groupKey={groupKey}
+							isLocked={activeSeller !== null && activeSeller !== groupKey}
 							selected={selected}
 							editingQty={drafts}
 							onToggleGroup={(key, next) =>
 								setSelected((current) =>
-									selectCartSeller(items, current, key, next),
+									selectCartSeller(groups, current, key, next),
 								)
 							}
 							onToggleItem={(item, next) =>
 								setSelected((current) =>
-									selectCartItem(items, current, item, next),
+									selectCartItem(groups, current, item, next),
 								)
 							}
 							onChangeQty={(id, raw) =>
 								setDrafts((current) => ({ ...current, [id]: raw }))
 							}
 							onCommitQty={(id) => {
-								const item = items.find((row) => row.id === id);
+								const item = items.find((row) => row.skuId === id);
 								if (item)
 									updateQuantity(item, Number(drafts[id] ?? item.quantity));
 							}}
 							onUpdateQty={updateQuantity}
 							onSaveForLater={(item) =>
-								removeItems([item.id], `已將 ${item.name} 移至稍後購買`)
+								removeItems([item.skuId], `已將 ${item.title} 移至稍後購買`)
 							}
-							onRemove={(item) => removeItems([item.id], `已移除 ${item.name}`)}
+							onRemove={(item) =>
+								removeItems([item.skuId], `已移除 ${item.title}`)
+							}
 						/>
 					);
 				})}
@@ -254,8 +295,10 @@ const coupons: CartAvailableCoupon[] = [
 		name: "預覽優惠券・訂單折抵",
 		kind: "cash",
 		discountAmount: 100,
-		estimatedDiscount: 100,
+		discountAmountExact: BigInt(100),
+		estimatedDiscount: BigInt(100),
 		thresholdAmount: 1000,
+		thresholdAmountExact: BigInt(1000),
 		expires_at: Date.UTC(2026, 11, 31),
 	},
 	{
@@ -265,8 +308,10 @@ const coupons: CartAvailableCoupon[] = [
 		name: "預覽優惠券・滿額門檻尚未達到",
 		kind: "cash",
 		discountAmount: 200,
-		estimatedDiscount: 0,
+		discountAmountExact: BigInt(200),
+		estimatedDiscount: BigInt(0),
 		thresholdAmount: 3000,
+		thresholdAmountExact: BigInt(3000),
 		expires_at: Date.UTC(2026, 11, 31),
 	},
 ];
@@ -294,7 +339,7 @@ function CouponPreview() {
 				open={open}
 				coupons={coupons}
 				selectedTemplateId={selected?.templateId ?? null}
-				orderAmount={1500}
+				orderAmount={BigInt(1500)}
 				loading={false}
 				onSelect={(coupon) => {
 					setSelected(coupon);
@@ -308,54 +353,62 @@ function CouponPreview() {
 	);
 }
 
-function ProductRows({ items = products }: { items?: CartItem[] }) {
+function ProductRows({ items = products }: { items?: CartLine[] }) {
 	const [rows, setRows] = useState(items);
 	const [selected, setSelected] = useState(
-		() => new Set(items.map((item) => item.id)),
+		() => new Set(items.map((item) => item.skuId)),
 	);
 	const [drafts, setDrafts] = useState<Record<string, string | undefined>>({});
 	const [notice, setNotice] = useState("");
-	function changeQuantity(item: CartItem, next: number) {
-		const quantity = Math.max(0, Math.min(item.stockQty ?? 999, next));
+	function changeQuantity(item: CartLine, next: number) {
+		const quantity = Math.max(0, Math.min(item.availableQuantity, next));
 		setRows((current) =>
 			current.flatMap((row) =>
-				row.id !== item.id ? [row] : quantity ? [{ ...row, quantity }] : [],
+				row.skuId !== item.skuId
+					? [row]
+					: quantity
+						? [{ ...row, quantity }]
+						: [],
 			),
 		);
-		setDrafts((current) => ({ ...current, [item.id]: undefined }));
+		setDrafts((current) => ({ ...current, [item.skuId]: undefined }));
 	}
 	return (
 		<div className="cart-page__seller-group">
 			<ul aria-label="購物車商品" style={{ padding: 0, margin: 0 }}>
 				{rows.map((item) => (
 					<CartProductTile
-						key={item.id}
+						key={item.skuId}
 						item={item}
-						isChecked={selected.has(item.id)}
-						editingValue={drafts[item.id]}
+						isChecked={selected.has(item.skuId)}
+						editingValue={drafts[item.skuId]}
 						onCheck={(checked) =>
 							setSelected((current) => {
 								const next = new Set(current);
-								if (checked) next.add(item.id);
-								else next.delete(item.id);
+								if (checked) next.add(item.skuId);
+								else next.delete(item.skuId);
 								return next;
 							})
 						}
 						onChangeQty={(raw) =>
-							setDrafts((current) => ({ ...current, [item.id]: raw }))
+							setDrafts((current) => ({ ...current, [item.skuId]: raw }))
 						}
 						onCommitQty={() =>
-							changeQuantity(item, Number(drafts[item.id] ?? item.quantity))
+							changeQuantity(item, Number(drafts[item.skuId] ?? item.quantity))
 						}
 						onIncrement={() => changeQuantity(item, item.quantity + 1)}
 						onDecrement={() => changeQuantity(item, item.quantity - 1)}
 						onSaveForLater={() => {
-							setRows((current) => current.filter((row) => row.id !== item.id));
-							setNotice(`已將 ${item.name} 移至稍後購買`);
+							setRows((current) =>
+								current.filter((row) => row.skuId !== item.skuId),
+							);
+							setNotice(`已將 ${item.title} 移至稍後購買`);
 						}}
 						onRemove={() => {
-							setRows((current) => current.filter((row) => row.id !== item.id));
-							setNotice(`已移除 ${item.name}`);
+							setRows((current) =>
+								current.filter((row) => row.skuId !== item.skuId),
+							);
+							setNotice(`已移除 ${item.title}`);
 						}}
 					/>
 				))}
@@ -429,7 +482,7 @@ async function expectMinHeight(element: Element, min: number) {
 
 async function playProducts(container: HTMLElement) {
 	const canvas = within(container);
-	const name = products[0].name;
+	const name = products[0].title;
 	const increase = canvas.getByRole("button", { name: `增加 ${name} 數量` });
 	for (const button of container.querySelectorAll(
 		".cart-tile__qty button, .cart-tile__actions button",
@@ -549,7 +602,7 @@ async function playSellerSelection(container: HTMLElement) {
 	const inactiveRow = within(
 		required(
 			second
-				.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].name}` })
+				.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].title}` })
 				.closest("li"),
 			"li",
 		),
@@ -557,14 +610,14 @@ async function playSellerSelection(container: HTMLElement) {
 	await expect.element(inactiveRow.getByRole("spinbutton")).toBeEnabled();
 	await userEvent.click(
 		inactiveRow.getByRole("button", {
-			name: `增加 ${sellerProducts[2].name} 數量`,
+			name: `增加 ${sellerProducts[2].title} 數量`,
 		}),
 	);
 	await expect.element(inactiveRow.getByRole("spinbutton")).toHaveValue(3);
 	await expect.element(firstGroup).toBeChecked();
 	await userEvent.click(
 		inactiveRow.getByRole("button", {
-			name: `減少 ${sellerProducts[2].name} 數量`,
+			name: `減少 ${sellerProducts[2].title} 數量`,
 		}),
 	);
 	await expect.element(inactiveRow.getByRole("spinbutton")).toHaveValue(2);
@@ -592,13 +645,13 @@ async function playSellerSelection(container: HTMLElement) {
 	await expect.element(secondGroup()).toHaveFocus();
 	for (const item of sellerProducts.slice(0, 2)) {
 		const checkbox = first.getByRole("checkbox", {
-			name: `選擇 ${item.name}`,
+			name: `選擇 ${item.title}`,
 		});
 		await expect.element(checkbox).not.toBeChecked();
 		await expect.element(checkbox).toBeDisabled();
 	}
 	await userEvent.click(
-		second.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].name}` }),
+		second.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].title}` }),
 	);
 	await expect.element(secondGroup()).toBePartiallyChecked();
 	await expectAbsent(() =>
@@ -607,7 +660,7 @@ async function playSellerSelection(container: HTMLElement) {
 	const selectedRow = within(
 		required(
 			second
-				.getByRole("checkbox", { name: `選擇 ${sellerProducts[3].name}` })
+				.getByRole("checkbox", { name: `選擇 ${sellerProducts[3].title}` })
 				.closest("li"),
 			"li",
 		),
@@ -615,21 +668,21 @@ async function playSellerSelection(container: HTMLElement) {
 	await userEvent.click(selectedRow.getByRole("button", { name: "移除" }));
 	await expectAbsent(() =>
 		second.queryByRole("checkbox", {
-			name: `選擇 ${sellerProducts[3].name}`,
+			name: `選擇 ${sellerProducts[3].title}`,
 		}),
 	);
 	await expect
 		.element(
-			second.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].name}` }),
+			second.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].title}` }),
 		)
 		.toBeInTheDocument();
 	for (const item of sellerProducts.slice(0, 2))
 		await expect
-			.element(first.getByRole("checkbox", { name: `選擇 ${item.name}` }))
+			.element(first.getByRole("checkbox", { name: `選擇 ${item.title}` }))
 			.toBeInTheDocument();
 	await expectTextContains(
 		() => canvas.getByRole("status"),
-		`已移除 ${sellerProducts[3].name}`,
+		`已移除 ${sellerProducts[3].title}`,
 	);
 	await userEvent.click(
 		first.getByRole("checkbox", {
@@ -791,7 +844,7 @@ describe("Cart products", () => {
 		await expect.element(canvas.getByRole("spinbutton")).toBeDisabled();
 		await expect
 			.element(
-				canvas.getByRole("button", { name: `增加 ${unavailable.name} 數量` }),
+				canvas.getByRole("button", { name: `增加 ${unavailable.title} 數量` }),
 			)
 			.toBeDisabled();
 		await expect.element(canvas.getByRole("checkbox")).toBeEnabled();
@@ -800,7 +853,7 @@ describe("Cart products", () => {
 		await expectAbsent(() => canvas.queryByRole("spinbutton"));
 		await expectTextContains(
 			() => canvas.getByRole("status"),
-			`已移除 ${unavailable.name}`,
+			`已移除 ${unavailable.title}`,
 		);
 	});
 });

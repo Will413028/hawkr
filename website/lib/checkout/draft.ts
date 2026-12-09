@@ -6,7 +6,7 @@ export const CHECKOUT_DRAFT_STORAGE_KEY = LOCAL_PRIVATE_KEYS.checkoutDraft.key;
 
 const CHECKOUT_DRAFT_PII_KEY = LOCAL_PRIVATE_KEYS.checkoutDraftPii.key;
 
-export interface CheckoutDraftRecipient {
+interface CheckoutDraftRecipient {
 	id?: number | string;
 	name: string;
 	phone: string;
@@ -18,7 +18,6 @@ export interface CheckoutDraftCoupon {
 	instanceId?: string;
 	title: string;
 	kind: string;
-	estimatedDiscount: number;
 }
 
 export interface CheckoutDraftSeller {

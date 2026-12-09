@@ -1,0 +1,31 @@
+{
+	"mutants": [
+		{
+			"id": "add-cart-product-id-as-sku",
+			"stack": "website",
+			"file": "website/lib/cart/index.ts",
+			"old": "skuId: input.skuId,",
+			"new": "skuId: String(input.productId ?? \"\"),",
+			"test": "features/cart/cartConnectContract.unit.test.ts sends the resolved SKU in the AddCartItem request",
+			"why": "用商品 ID 代替已解析的 SKU ID，加入請求會指向錯誤規格。"
+		},
+		{
+			"id": "not-configured-shipping-as-zero",
+			"stack": "website",
+			"file": "website/features/cart/components/SellerGroupCard.tsx",
+			"old": "? shippingText(\"latestUnconfigured\")",
+			"new": "? \"NT$ 0\"",
+			"test": "features/cart/cartConnectContract.unit.test.ts shows the localized not configured shipping preview",
+			"why": "未設定運費被顯示成零元，掩蓋伺服器回傳的未設定狀態。"
+		},
+		{
+			"id": "unavailable-line-ignores-server-message",
+			"stack": "website",
+			"file": "website/features/cart/components/CartProductTile.tsx",
+			"old": "item.unavailability?.message?.message;",
+			"new": "undefined;",
+			"test": "features/cart/cartConnectContract.unit.test.ts uses the server message for unavailable cart lines",
+			"why": "忽略 CartLine 的伺服器 LocalizedMessage，買家看不到商品不可購買的原因。"
+		}
+	]
+}

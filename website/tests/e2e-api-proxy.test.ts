@@ -274,14 +274,14 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 					'{"call":2}',
 				);
 
-				const cartRequest = () =>
+				const publicRequest = () =>
 					new NextRequest(
-						"http://localhost:3213/api/v1/public/carts/test-cart",
+						"http://localhost:3213/api/v1/public/tags/trending?cache-test=4",
 						{ headers: { accept: "application/json" } },
 					);
-				assert.equal(await (await GET(cartRequest())).text(), '{"call":3}');
-				assert.equal(await (await GET(cartRequest())).text(), '{"call":4}');
-				assert.equal(fetchCalls, 4);
+				assert.equal(await (await GET(publicRequest())).text(), '{"call":3}');
+				assert.equal(await (await GET(publicRequest())).text(), '{"call":3}');
+				assert.equal(fetchCalls, 3);
 			},
 		);
 

@@ -1,35 +1,56 @@
+import { create } from "@bufbuild/protobuf";
+import {
+	CartLineSchema,
+	CartLineUnavailabilitySchema,
+	CartStoreGroupSchema,
+} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { describe, expect, it } from "vitest";
-import type { CartItem } from "@/lib/cart";
 import {
 	reconcileCartSelection,
 	selectCartItem,
 	selectCartSeller,
 } from "./cartSelection";
 
-const item = (
-	id: string,
-	sellerStoreId: string,
-	purchasable = true,
-): CartItem => ({
-	id,
-	skuId: id,
-	name: id,
-	sellerStoreId,
-	price: "NT$ 100",
-	priceValue: 100,
-	quantity: 1,
-	purchasable,
+const line = (skuId: string, unavailable = false) =>
+	create(CartLineSchema, {
+		skuId,
+		productId: `product-${skuId}`,
+		title: skuId,
+		unavailability: unavailable
+			? create(CartLineUnavailabilitySchema, {})
+			: undefined,
+	});
+const farm = create(CartStoreGroupSchema, {
+	store: create(StoreCardSchema, { id: "a", name: "農場" }),
+	lines: [line("a1"), line("a2", true)],
 });
-const items = [item("a1", "a"), item("a2", "a", false), item("b1", "b")];
+const shop = create(CartStoreGroupSchema, {
+	store: create(StoreCardSchema, { id: "b", name: "漁場" }),
+	lines: [line("b1")],
+});
+const groups = [farm, shop];
 
 describe("cart store selection", () => {
 	it("defaults only a new cart to one purchasable store", () => {
-		expect(reconcileCartSelection(items, {}, true)).toEqual({
+		expect(reconcileCartSelection(groups, {}, true)).toEqual({
 			a1: true,
 			a2: false,
 			b1: false,
 		});
-		expect(reconcileCartSelection([items[1], items[2]], {}, true)).toEqual({
+		expect(
+			reconcileCartSelection(
+				[
+					create(CartStoreGroupSchema, {
+						store: create(StoreCardSchema, { id: "a" }),
+						lines: [line("a2", true)],
+					}),
+					shop,
+				],
+				{},
+				true,
+			),
+		).toEqual({
 			a2: false,
 			b1: true,
 		});
@@ -37,33 +58,47 @@ describe("cart store selection", () => {
 
 	it("preserves a deliberate empty selection across hydration and refresh", () => {
 		const previous = { a1: false, a2: false, b1: false };
-		expect(reconcileCartSelection(items, previous, true)).toEqual(previous);
-		expect(reconcileCartSelection(items, previous, false)).toEqual(previous);
+		expect(reconcileCartSelection(groups, previous, true)).toEqual(previous);
+		expect(reconcileCartSelection(groups, previous, false)).toEqual(previous);
 	});
 
 	it("does not silently choose another store after the last selected item is removed", () => {
 		expect(
-			reconcileCartSelection([items[2]], { a1: true, b1: false }, false),
-		).toEqual({ b1: false });
+			reconcileCartSelection([shop], { a1: true, b1: false }, false),
+		).toEqual({
+			b1: false,
+		});
 	});
 
 	it("normalizes a legacy cross-store selection to one store", () => {
 		expect(
-			reconcileCartSelection(items, { a1: true, a2: true, b1: true }, true),
-		).toEqual({ a1: true, a2: false, b1: false });
+			reconcileCartSelection(groups, { a1: true, a2: true, b1: true }, true),
+		).toEqual({
+			a1: true,
+			a2: false,
+			b1: false,
+		});
 	});
 
 	it("switches stores atomically and retains unavailable rows for explicit bulk removal", () => {
-		expect(selectCartSeller(items, { b1: true }, "a", true)).toEqual({
+		expect(selectCartSeller(groups, { b1: true }, "a", true)).toEqual({
 			a1: true,
 			a2: true,
 			b1: false,
 		});
-		expect(selectCartSeller(items, { a1: true, a2: true }, "a", false)).toEqual(
-			{ a1: false, a2: false, b1: false },
-		);
 		expect(
-			selectCartItem(items, { a1: true, a2: true }, items[2], true),
-		).toEqual({ a1: false, a2: false, b1: true });
+			selectCartSeller(groups, { a1: true, a2: true }, "a", false),
+		).toEqual({
+			a1: false,
+			a2: false,
+			b1: false,
+		});
+		expect(
+			selectCartItem(groups, { a1: true, a2: true }, line("b1"), true),
+		).toEqual({
+			a1: false,
+			a2: false,
+			b1: true,
+		});
 	});
 });

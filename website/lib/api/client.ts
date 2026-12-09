@@ -18,7 +18,7 @@ const BACKGROUND_REST_WRITES: readonly { method: string; path: RegExp }[] = [
 	{ method: "PATCH", path: /\/app\/notifications\/\d+\/read\/?$/ },
 ];
 
-export function isBackgroundRestWrite(method: string, path: string): boolean {
+function isBackgroundRestWrite(method: string, path: string): boolean {
 	const m = method.toUpperCase();
 	return BACKGROUND_REST_WRITES.some(
 		(rule) => rule.method === m && rule.path.test(path),
@@ -218,8 +218,6 @@ function buildUrl(mode: Mode, path: string): string {
 		return `${base}/public${rest.startsWith("/") ? rest : `/${rest}`}`;
 	}
 	const isApp = p === "/app" || p.startsWith("/app/");
-	const isCartPublic = p === "/public/carts" || p.startsWith("/public/carts/");
-	if (isCartPublic) return `${base}${p}`;
 	return `${base}${isApp ? p : `/app${p}`}`;
 }
 

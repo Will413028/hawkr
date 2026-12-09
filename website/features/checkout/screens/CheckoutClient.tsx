@@ -19,7 +19,7 @@ import {
 } from "@/lib/analytics/events";
 import { setPendingPurchase } from "@/lib/analytics/purchase-store";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
-import type { CartItem } from "@/lib/cart";
+import type { CartLine } from "@/lib/cart";
 import {
 	CHECKOUT_DRAFT_STORAGE_KEY,
 	type CheckoutDraft,
@@ -34,12 +34,11 @@ import {
 	confirmCheckout,
 	previewCheckout,
 } from "@/lib/checkout/repo";
-import { formatUnitLabel } from "@/lib/codemeta/enums";
 import { getEnv } from "@/lib/config/env";
 import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
 import { useCart } from "@/lib/hooks/useCart";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
-import { resolveCdnUrl } from "@/lib/media/cdn";
+import { imageUri } from "@/lib/media/image";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 
@@ -112,8 +111,14 @@ export function transientReducer(
 	}
 }
 
-function money(value: number) {
-	return `NT$ ${Math.max(0, Math.round(value)).toLocaleString("zh-TW")}`;
+function money(value: number | bigint) {
+	const amount =
+		typeof value === "bigint"
+			? value < BigInt(0)
+				? BigInt(0)
+				: value
+			: Math.max(0, Math.round(value));
+	return `NT$ ${new Intl.NumberFormat("zh-TW").format(amount)}`;
 }
 
 function CheckoutNotice({
@@ -150,12 +155,10 @@ function hasRequiredRecipientFor(draft: CheckoutDraft): boolean {
 
 function validPreviewTotal(preview: CheckoutPreviewResult | null) {
 	const amount = preview?.totalPayAmount;
-	return typeof amount === "number" && Number.isFinite(amount) && amount >= 0
-		? amount
-		: null;
+	return typeof amount === "bigint" && amount >= BigInt(0) ? amount : null;
 }
 
-function cartItemsToCheckoutItems(items: CartItem[]): CheckoutItemInput[] {
+function cartItemsToCheckoutItems(items: CartLine[]): CheckoutItemInput[] {
 	return items.map((it) => ({
 		skuId: it.skuId,
 		productId: it.productId,
@@ -167,12 +170,12 @@ export default function CheckoutClient() {
 	const t = useTranslations("order.checkout");
 	const router = useObservedRouter("checkout");
 	useZoneIdentity();
-	const cart = useCart();
 	const queryClient = useQueryClient();
 	const queryIdentity = useQueryIdentity();
 
 	const [draftLoaded, setDraftLoaded] = React.useState(false);
 	const [draft, setDraft] = React.useState<CheckoutDraft | null>(null);
+	const cart = useCart(draft?.selectedSkuIds ?? []);
 
 	const [invoiceSheetOpen, setInvoiceSheetOpen] = React.useState(false);
 	const [invoiceSelection, setInvoiceSelection] = React.useState<
@@ -295,7 +298,7 @@ export default function CheckoutClient() {
 		() => new Set(draft?.selectedSkuIds ?? []),
 		[draft?.selectedSkuIds],
 	);
-	const selectedItems = React.useMemo<CartItem[]>(
+	const selectedItems = React.useMemo<CartLine[]>(
 		() => cart.items.filter((it) => selectedSkuIdSet.has(it.skuId)),
 		[cart.items, selectedSkuIdSet],
 	);
@@ -310,11 +313,11 @@ export default function CheckoutClient() {
 	const hasRequiredRecipient = !draft || hasRequiredRecipientFor(draft);
 	const itemsSubtotal = React.useMemo(
 		() =>
-			selectedItems.reduce(
-				(sum, item) => sum + item.priceValue * item.quantity,
-				0,
+			cart.groups.reduce(
+				(sum, group) => sum + group.selectedSubtotal,
+				BigInt(0),
 			),
-		[selectedItems],
+		[cart.groups],
 	);
 
 	const previewToken = React.useMemo(() => {
@@ -393,7 +396,11 @@ export default function CheckoutClient() {
 		setPreviewLoading,
 	]);
 
-	if (!draftLoaded || (cart.loading && cart.items.length === 0)) {
+	if (
+		!draftLoaded ||
+		!cart.selectionPreviewReady ||
+		(cart.loading && cart.items.length === 0)
+	) {
 		return <CheckoutNotice message="正在讀取結帳資料…" link={false} busy />;
 	}
 
@@ -416,14 +423,14 @@ export default function CheckoutClient() {
 	const previewTotal = validPreviewTotal(preview);
 	const previewSubtotal = preview?.subtotal ?? itemsSubtotal;
 	const previewShippingFee =
-		preview?.shippingFee != null && preview.shippingFee >= 0
+		preview?.shippingFee != null && preview.shippingFee >= BigInt(0)
 			? preview.shippingFee
-			: 0;
-	const previewDiscount = preview?.discountAmount ?? 0;
+			: BigInt(0);
+	const previewDiscount = preview?.discountAmount ?? BigInt(0);
 	const grandTotal = previewTotal;
 	const itemCount = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
 
-	const isZeroPayment = grandTotal === 0;
+	const isZeroPayment = grandTotal === BigInt(0);
 
 	const canCheckout =
 		!hasInvalidCartItems &&
@@ -608,7 +615,7 @@ export default function CheckoutClient() {
 			void cart.refresh();
 			setPendingPurchase(confirm.orderNos);
 			router.push(
-				confirm.totalPayAmount === 0
+				confirm.totalPayAmount === BigInt(0)
 					? `/checkout/success?order=${encodeURIComponent(orderNo)}`
 					: `/orders/${encodeURIComponent(orderNo)}`,
 			);
@@ -635,7 +642,7 @@ export default function CheckoutClient() {
 		if (missingIds.length > 0) {
 			const names = missingIds.map((id) => {
 				const found = selectedItems.find((it) => it.skuId === id);
-				return found?.name ?? id;
+				return found?.title ?? id;
 			});
 			dispatchError({
 				type: "FAIL_WITH_VIEW_ORDERS",
@@ -683,7 +690,7 @@ export default function CheckoutClient() {
 						</div>
 						<ul className="list-none m-0 p-0">
 							{selectedItems.map((item) => (
-								<CheckoutItemRow item={item} key={item.id} />
+								<CheckoutItemRow item={item} key={item.skuId} />
 							))}
 						</ul>
 					</section>
@@ -770,19 +777,20 @@ export default function CheckoutClient() {
 					</div>
 					<ul className="list-none m-0 p-0 flex flex-col gap-3 max-h-[180px] overflow-y-auto pr-1 border-b border-dashed border-divider pb-4">
 						{selectedItems.map((it) => (
-							<li className="flex items-center gap-3" key={it.id}>
-								<ProductThumb src={it.image} alt={it.name} />
+							<li className="flex items-center gap-3" key={it.skuId}>
+								<ProductThumb src={it.image} alt={it.title} />
 								<div className="flex-1 min-w-0">
 									<strong className="text-xs font-extrabold text-foreground block truncate">
-										{it.name}
+										{it.title}
 									</strong>
 									<span className="text-[0.625rem] font-bold text-foreground-soft">
-										{it.unit ? `${formatUnitLabel(it.unit)} · ` : ""}x{" "}
-										{it.quantity}
+										{it.skuName ? `${it.skuName} · ` : ""}x {it.quantity}
 									</span>
 								</div>
 								<b className="text-xs font-extrabold text-foreground">
-									{money(it.priceValue * it.quantity)}
+									{it.price === undefined
+										? "—"
+										: money(it.price * BigInt(it.quantity))}
 								</b>
 							</li>
 						))}
@@ -823,12 +831,12 @@ export default function CheckoutClient() {
 							<dd className="m-0 text-sm font-extrabold text-foreground">
 								{previewLoading
 									? "計算中"
-									: previewShippingFee === 0
+									: previewShippingFee === BigInt(0)
 										? "免運"
 										: money(previewShippingFee)}
 							</dd>
 						</div>
-						{previewDiscount > 0 ? (
+						{previewDiscount > BigInt(0) ? (
 							<div className="flex justify-between items-center">
 								<dt className="text-xs font-bold text-foreground-soft">
 									優惠折抵
@@ -963,11 +971,11 @@ function SellerLogo({ src }: { src?: string }) {
 	);
 }
 
-function ProductThumb({ src, alt }: { src?: string; alt: string }) {
+function ProductThumb({ src, alt }: { src?: CartLine["image"]; alt: string }) {
 	return (
 		<span className="w-[56px] h-[56px] rounded-hkui-md border border-divider bg-content2 inline-flex items-center justify-center overflow-hidden shrink-0">
 			<AppImage
-				src={resolveCdnUrl(src)}
+				src={imageUri(src, "thumb") ?? ""}
 				alt={alt}
 				width={56}
 				height={56}
@@ -979,30 +987,34 @@ function ProductThumb({ src, alt }: { src?: string; alt: string }) {
 	);
 }
 
-function CheckoutItemRow({ item }: { item: CartItem }) {
+function CheckoutItemRow({ item }: { item: CartLine }) {
 	const content = (
 		<>
-			<ProductThumb src={item.image} alt={item.name} />
+			<ProductThumb src={item.image} alt={item.title} />
 			<div className="flex-1 min-w-0 flex flex-col gap-[2px]">
 				<strong className="text-sm font-extrabold text-foreground block truncate">
-					{item.name}
+					{item.title}
 				</strong>
 				<span className="text-xs font-bold text-foreground-soft">
-					{item.unit ? `規格：${formatUnitLabel(item.unit)}` : "規格：預設規格"}{" "}
-					· 數量 {item.quantity}
+					{item.skuName ? `規格：${item.skuName}` : "規格：預設規格"} · 數量{" "}
+					{item.quantity}
 				</span>
 				<span className="text-xs font-bold text-foreground-soft">
-					單價 {money(item.priceValue)}
+					單價 {item.price === undefined ? "—" : money(item.price)}
 				</span>
 			</div>
 			<div className="flex flex-col items-end gap-[2px]">
-				{item.listPrice && item.listPrice > item.priceValue ? (
+				{item.compareAtPrice !== undefined &&
+				item.price !== undefined &&
+				item.compareAtPrice > item.price ? (
 					<small className="text-xs font-bold text-foreground-muted line-through">
-						{money(item.listPrice * item.quantity)}
+						{money(item.compareAtPrice * BigInt(item.quantity))}
 					</small>
 				) : null}
 				<b className="text-sm font-extrabold text-foreground">
-					{money(item.priceValue * item.quantity)}
+					{item.price === undefined
+						? "—"
+						: money(item.price * BigInt(item.quantity))}
 				</b>
 			</div>
 		</>
@@ -1010,9 +1022,9 @@ function CheckoutItemRow({ item }: { item: CartItem }) {
 
 	return (
 		<li>
-			{item.href ? (
+			{item.productId ? (
 				<Link
-					href={item.href}
+					href={`/products/${item.productId}`}
 					className="flex items-center gap-3 p-3 rounded-hkui-lg bg-content2 border border-divider no-underline text-inherit transition-colors duration-150 hover:border-divider-strong hover:bg-content1"
 				>
 					{content}

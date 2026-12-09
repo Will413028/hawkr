@@ -1,10 +1,10 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { LOCAL_PRIVATE_KEYS } from "../../lib/auth/local-private-keys";
 import { CART_UPDATED_EVENT } from "../../lib/cart";
-import type { CartGroupWire, CartItemWire } from "../../lib/cart/types";
 import { ShippingTemperature } from "../../lib/codemeta/enums";
 import { expectNoAxeViolations } from "./helpers/axe";
 import {
+	fulfillConnect,
 	mockBuyerAddresses,
 	seedStoredActiveRole,
 	setupGatewayMocks,
@@ -21,24 +21,49 @@ const SKU = {
 	shrimp: "selection-fishery-shrimp",
 };
 
+type MockLine = {
+	storeId: string;
+	skuId: string;
+	productId: string;
+	title: string;
+	skuName: string;
+	image: { uriTemplate: string };
+	price: string;
+	quantity: number;
+	availableQuantity: number;
+	unavailability?: {
+		reason: string;
+		message: { locale: string; message: string };
+	};
+};
+
 function item(
+	storeId: string,
 	skuId: string,
-	name: string,
+	title: string,
 	price: string,
-	quantity: string,
-	extra: Partial<CartItemWire> = {},
-): CartItemWire {
+	quantity: number,
+	availableQuantity = 20,
+	unavailable = false,
+): MockLine {
 	return {
+		storeId,
 		skuId,
 		productId: `${skuId}-product`,
-		name,
+		title,
+		skuName: "KG",
+		image: { uriTemplate: "/brand/logo-horizontal.svg" },
 		price,
 		quantity,
-		imageKey: "/brand/logo-horizontal.svg",
-		specName: "KG",
-		stockQty: "20",
-		purchasable: true,
-		...extra,
+		availableQuantity,
+		...(unavailable
+			? {
+					unavailability: {
+						reason: "CART_LINE_UNAVAILABLE_REASON_OUT_OF_STOCK",
+						message: { locale: "zh-TW", message: "目前無法購買" },
+					},
+				}
+			: {}),
 	};
 }
 
@@ -80,30 +105,18 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 			httpOnly: true,
 		},
 	]);
-	let groups: CartGroupWire[] = [
-		{
-			storeId: "901",
-			sellerName: FARM,
-			items: [
-				item(SKU.pear, "珍珠芭樂", "120", "2"),
-				item(SKU.pineapple, "金鑽鳳梨", "80", "1"),
-				item(SKU.unavailable, "暫時缺貨的季節水果", "999", "1", {
-					purchasable: false,
-					unavailableReason: "OUT_OF_STOCK",
-					stockQty: "0",
-				}),
-			],
-		},
-		{
-			storeId: "902",
-			sellerName: FISHERY,
-			items: [
-				item(SKU.fish, "海鮮職人精選午仔魚家庭分享組", "350", "1"),
-				item(SKU.shrimp, "白蝦", "90", "2"),
-			],
-		},
+	let lines: MockLine[] = [
+		item("901", SKU.pear, "珍珠芭樂", "120", 2),
+		item("901", SKU.pineapple, "金鑽鳳梨", "80", 1),
+		item("901", SKU.unavailable, "暫時缺貨的季節水果", "999", 1, 0, true),
+		item("902", SKU.fish, "海鮮職人精選午仔魚家庭分享組", "350", 1),
+		item("902", SKU.shrimp, "白蝦", "90", 2),
 	];
-	const mutations: { method: string; skuId: string; quantity?: string }[] = [];
+	const mutations: {
+		method: string;
+		skuIds: string[];
+		quantity?: number;
+	}[] = [];
 	const validations: string[][] = [];
 	const forbiddenTransactions: string[] = [];
 	let quantityGate: ReturnType<typeof deferred> | undefined;
@@ -120,53 +133,70 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 		}
 		return route.fallback();
 	});
-	await page.route("**/api/v1/public/carts**", async (route) => {
-		const request = route.request();
-		const pathname = new URL(request.url()).pathname;
-		const method = request.method();
-		const skuId = decodeURIComponent(
-			pathname.split("/items/")[1]?.split("/")[0] ?? "",
-		);
-		if (method === "GET") {
-			cartReads += 1;
-			await refreshGate?.promise;
-		} else if (method === "PUT" && pathname.endsWith("/quantity")) {
-			const { quantity } = request.postDataJSON() as { quantity: string };
-			mutations.push({ method, skuId, quantity });
-			await quantityGate?.promise;
-			groups = groups.map((group) => ({
-				...group,
-				items: group.items.map((row) =>
+	await page.route(
+		"**/api/connect/hawkr.cart.v1alpha1.CartAppService/**",
+		async (route) => {
+			const request = route.request();
+			const url = new URL(request.url());
+			const method = url.pathname.split("/").at(-1) ?? "";
+			let selectedSkuIds: string[] = [];
+			if (method === "GetCart") {
+				cartReads += 1;
+				await refreshGate?.promise;
+				selectedSkuIds =
+					(
+						JSON.parse(url.searchParams.get("message") ?? "{}") as {
+							selectedSkuIds?: string[];
+						}
+					).selectedSkuIds ?? [];
+			} else if (method === "UpdateCartItemQuantity") {
+				const { skuId, quantity } = request.postDataJSON() as {
+					skuId: string;
+					quantity: number;
+				};
+				mutations.push({ method, skuIds: [skuId], quantity });
+				await quantityGate?.promise;
+				lines = lines.map((row) =>
 					row.skuId === skuId ? { ...row, quantity } : row,
-				),
-			}));
-		} else if (method === "DELETE") {
-			mutations.push({ method, skuId });
-			await removeGate?.promise;
-			groups = groups
-				.map((group) => ({
-					...group,
-					items: group.items.filter((row) => row.skuId !== skuId),
-				}))
-				.filter((group) => group.items.length > 0);
-		}
-		const rows = groups.flatMap((group) => group.items);
-		return route.fulfill({
-			json: {
-				code: 0,
-				data: {
-					groups,
-					totalItems: rows.reduce((sum, row) => sum + Number(row.quantity), 0),
-					estimatedTotalAmount: String(
-						rows.reduce(
-							(sum, row) => sum + Number(row.price) * Number(row.quantity),
-							0,
+				);
+			} else if (method === "RemoveCartItems") {
+				const { skuIds } = request.postDataJSON() as { skuIds: string[] };
+				mutations.push({ method, skuIds });
+				await removeGate?.promise;
+				lines = lines.filter((row) => !skuIds.includes(row.skuId));
+			}
+			const groups = ["901", "902"]
+				.map((storeId) => {
+					const storeLines = lines.filter((line) => line.storeId === storeId);
+					return {
+						store: {
+							id: storeId,
+							storeCode: storeId,
+							name: storeId === "901" ? FARM : FISHERY,
+							status: "STORE_CARD_STATUS_OPEN",
+							townCode: "",
+						},
+						lines: storeLines.map(({ storeId: _storeId, ...line }) => line),
+						selectedSubtotal: String(
+							storeLines
+								.filter((line) => selectedSkuIds.includes(line.skuId))
+								.reduce(
+									(sum, line) => sum + Number(line.price) * line.quantity,
+									0,
+								),
 						),
-					),
+						shippingFeePreview: { amount: "0" },
+					};
+				})
+				.filter((group) => group.lines.length > 0);
+			return fulfillConnect(route, {
+				cart: {
+					groups,
+					totalQuantity: lines.reduce((sum, row) => sum + row.quantity, 0),
 				},
-			},
-		});
-	});
+			});
+		},
+	);
 	await mockBuyerAddresses(page, [
 		{
 			id: "selection-address",
@@ -417,7 +447,9 @@ test("保留取消選取，更新中鎖住選店，移除最後已選商品不�
 		await expect
 			.poll(
 				() =>
-					fixture.mutations.filter((entry) => entry.method === "PUT").length,
+					fixture.mutations.filter(
+						(entry) => entry.method === "UpdateCartItemQuantity",
+					).length,
 			)
 			.toBe(1);
 		await expect(selectStore(page, FARM)).toBeDisabled();
@@ -462,7 +494,7 @@ test("保留取消選取，更新中鎖住選店，移除最後已選商品不�
 	page.once("dialog", (dialog) => dialog.dismiss());
 	await remove.click();
 	expect(
-		fixture.mutations.filter((entry) => entry.method === "DELETE"),
+		fixture.mutations.filter((entry) => entry.method === "RemoveCartItems"),
 	).toEqual([]);
 	await expect(page.locator("li.cart-tile")).toHaveCount(5);
 	const removal = fixture.holdRemoval();
@@ -472,7 +504,9 @@ test("保留取消選取，更新中鎖住選店，移除最後已選商品不�
 		await expect
 			.poll(
 				() =>
-					fixture.mutations.filter((entry) => entry.method === "DELETE").length,
+					fixture.mutations.filter(
+						(entry) => entry.method === "RemoveCartItems",
+					).length,
 			)
 			.toBe(1);
 		await expect(selectStore(page, FARM)).toBeDisabled();
@@ -500,8 +534,8 @@ test("保留取消選取，更新中鎖住選店，移除最後已選商品不�
 	await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
 	await capture(page, testInfo, "store-selection-none-after-removal");
 	expect(fixture.mutations).toEqual([
-		{ method: "PUT", skuId: SKU.pear, quantity: "3" },
-		{ method: "DELETE", skuId: SKU.pear },
+		{ method: "UpdateCartItemQuantity", skuIds: [SKU.pear], quantity: 3 },
+		{ method: "RemoveCartItems", skuIds: [SKU.pear] },
 	]);
 	expect(fixture.forbiddenTransactions).toEqual([]);
 });

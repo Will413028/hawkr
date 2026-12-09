@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import type { CartItemWire } from "../../lib/cart/types";
 import {
+	fulfillConnect,
 	seedStoredActiveRole,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
@@ -55,15 +55,18 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 			imageKey: "/images/cart-image-fallback-e2e-valid.png",
 		},
 	];
-	let items: CartItemWire[] = imageCases.map((item) => ({
-		...item,
+	let lines = imageCases.map((item) => ({
+		skuId: item.skuId,
+		productId: `${item.skuId}-product`,
+		title: item.name,
+		skuName: "KG",
+		...(item.imageKey ? { image: { uriTemplate: item.imageKey } } : {}),
 		price: "120",
-		quantity: "2",
-		specName: "KG",
-		stockQty: "20",
-		purchasable: true,
+		quantity: 2,
+		availableQuantity: 20,
 	}));
-	const mutations: { method: string; skuId: string; quantity?: string }[] = [];
+	const mutations: { method: string; skuIds: string[]; quantity?: number }[] =
+		[];
 	await page.route("**/images/cart-image-fallback-e2e-broken.png", (route) =>
 		route.fulfill({ status: 404, body: "fixture image unavailable" }),
 	);
@@ -77,42 +80,65 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 			),
 		}),
 	);
-	await page.route("**/api/v1/public/carts**", (route) => {
-		const request = route.request();
-		const pathname = new URL(request.url()).pathname;
-		const method = request.method();
-		const skuId = decodeURIComponent(
-			pathname.split("/items/")[1]?.split("/")[0] ?? "",
-		);
-		if (method === "PUT" && pathname.endsWith("/quantity")) {
-			const { quantity } = request.postDataJSON() as { quantity: string };
-			mutations.push({ method, skuId, quantity });
-			items = items.map((item) =>
-				item.skuId === skuId ? { ...item, quantity } : item,
+	await page.route(
+		"**/api/connect/hawkr.cart.v1alpha1.CartAppService/**",
+		(route) => {
+			const request = route.request();
+			const url = new URL(request.url());
+			const method = url.pathname.split("/").at(-1) ?? "";
+			if (method === "UpdateCartItemQuantity") {
+				const { skuId, quantity } = request.postDataJSON() as {
+					skuId: string;
+					quantity: number;
+				};
+				mutations.push({ method, skuIds: [skuId], quantity });
+				lines = lines.map((line) =>
+					line.skuId === skuId ? { ...line, quantity } : line,
+				);
+			} else if (method === "RemoveCartItems") {
+				const { skuIds } = request.postDataJSON() as { skuIds: string[] };
+				mutations.push({ method, skuIds });
+				lines = lines.filter((line) => !skuIds.includes(line.skuId));
+			}
+			const selectedIds =
+				method === "GetCart"
+					? ((
+							JSON.parse(url.searchParams.get("message") ?? "{}") as {
+								selectedSkuIds?: string[];
+							}
+						).selectedSkuIds ?? [])
+					: [];
+			const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+			const selectedLines = lines.filter((line) =>
+				selectedIds.includes(line.skuId),
 			);
-		} else if (method === "DELETE") {
-			mutations.push({ method, skuId });
-			items = items.filter((item) => item.skuId !== skuId);
-		}
-		return route.fulfill({
-			json: {
-				code: 0,
-				data: {
-					groups: [{ storeId: "901", sellerName: "鮮果測試農場", items }],
-					totalItems: items.reduce(
-						(sum, item) => sum + Number(item.quantity),
-						0,
-					),
-					estimatedTotalAmount: String(
-						items.reduce(
-							(sum, item) => sum + Number(item.quantity) * Number(item.price),
-							0,
-						),
-					),
+			const subtotal = selectedLines.reduce(
+				(sum, line) => sum + Number(line.price) * line.quantity,
+				0,
+			);
+			return fulfillConnect(route, {
+				cart: {
+					groups: lines.length
+						? [
+								{
+									store: {
+										id: "901",
+										storeCode: "cart-image-farm",
+										name: "鮮果測試農場",
+										status: "STORE_CARD_STATUS_OPEN",
+										townCode: "",
+									},
+									lines,
+									selectedSubtotal: String(subtotal),
+									shippingFeePreview: { amount: "0" },
+								},
+							]
+						: [],
+					totalQuantity: quantity,
 				},
-			},
-		});
-	});
+			});
+		},
+	);
 
 	await page.goto("/cart");
 	await expect(page.locator(".initial-loader")).toBeHidden();
@@ -277,16 +303,16 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 		.click();
 	await expect(missingRow.getByRole("spinbutton")).toHaveValue("3");
 	expect(mutations).toContainEqual({
-		method: "PUT",
-		skuId: imageCases[0].skuId,
-		quantity: "3",
+		method: "UpdateCartItemQuantity",
+		skuIds: [imageCases[0].skuId],
+		quantity: 3,
 	});
 	page.once("dialog", (dialog) => dialog.accept());
 	await missingRow.getByRole("button", { name: "移除", exact: true }).click();
 	await expect(missingRow).toHaveCount(0);
 	await expect(rows).toHaveCount(3);
 	expect(mutations).toContainEqual({
-		method: "DELETE",
-		skuId: imageCases[0].skuId,
+		method: "RemoveCartItems",
+		skuIds: [imageCases[0].skuId],
 	});
 });

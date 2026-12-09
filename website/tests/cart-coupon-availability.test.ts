@@ -11,13 +11,14 @@ function coupon(
 		name: "測試優惠券",
 		kind: "cash",
 		hasStore: false,
-		estimatedDiscount: 80,
+		estimatedDiscount: BigInt(80),
+		thresholdAmountExact: BigInt(0),
 		...overrides,
 	};
 }
 
 const context = {
-	orderAmount: 500,
+	orderAmount: BigInt(500),
 	now: Date.UTC(2026, 6, 11),
 };
 
@@ -31,7 +32,11 @@ test("cart coupon is usable when backend returns a positive discount", () => {
 test("cart coupon explains an unmet order threshold", () => {
 	assert.deepEqual(
 		getCartCouponAvailability(
-			coupon({ thresholdAmount: 650, estimatedDiscount: 0 }),
+			coupon({
+				thresholdAmount: 650,
+				thresholdAmountExact: BigInt(650),
+				estimatedDiscount: BigInt(0),
+			}),
 			context,
 		),
 		{

@@ -1,7 +1,7 @@
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 
 export interface CartCouponAvailabilityContext {
-	orderAmount: number;
+	orderAmount: bigint;
 	now?: number;
 }
 
@@ -10,8 +10,8 @@ export interface CartCouponAvailability {
 	reason: string | null;
 }
 
-function ntFormat(n: number): string {
-	return `NT$ ${Math.max(0, Math.ceil(n)).toLocaleString()}`;
+function ntFormat(n: bigint): string {
+	return `NT$ ${(n > BigInt(0) ? n : BigInt(0)).toLocaleString("zh-TW")}`;
 }
 
 export function getCartCouponAvailability(
@@ -19,7 +19,7 @@ export function getCartCouponAvailability(
 	context: CartCouponAvailabilityContext,
 ): CartCouponAvailability {
 	const now = context.now ?? Date.now();
-	const threshold = Number(coupon.thresholdAmount ?? coupon.min_spend ?? 0);
+	const threshold = coupon.thresholdAmountExact;
 
 	if (coupon.claimRequired === true && coupon.claimed === false) {
 		return { usable: false, reason: "需先到領券中心領取" };
@@ -33,17 +33,14 @@ export function getCartCouponAvailability(
 		return { usable: false, reason: "優惠券已逾期" };
 	}
 
-	if (Number.isFinite(threshold) && threshold > context.orderAmount) {
+	if (threshold > context.orderAmount) {
 		return {
 			usable: false,
 			reason: `再購買 ${ntFormat(threshold - context.orderAmount)} 即可使用`,
 		};
 	}
 
-	if (
-		!Number.isFinite(coupon.estimatedDiscount) ||
-		coupon.estimatedDiscount <= 0
-	) {
+	if (coupon.estimatedDiscount <= BigInt(0)) {
 		return { usable: false, reason: "本次訂單不適用" };
 	}
 
