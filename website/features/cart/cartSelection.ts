@@ -2,13 +2,26 @@ import type { CartLine, CartStoreGroup } from "@/lib/cart";
 
 export type CartSelection = Record<string, boolean>;
 
-export function cartSellerKeyOf(group: Pick<CartStoreGroup, "store">): string {
-	return group.store?.id ?? "unknown";
+export function cartSellerKeyOf(
+	group: Pick<CartStoreGroup, "store">,
+	groupIndex = 0,
+): string {
+	return group.store?.id || `missing-store:${groupIndex}`;
+}
+
+export function cartStoreIdForGroup(
+	group: Pick<CartStoreGroup, "store"> | null,
+): string | null {
+	return group?.store?.id || null;
 }
 
 function rowsOf(groups: CartStoreGroup[]) {
-	return groups.flatMap((group) =>
-		group.lines.map((line) => ({ group, line })),
+	return groups.flatMap((group, groupIndex) =>
+		group.lines.map((line) => ({
+			group,
+			groupKey: cartSellerKeyOf(group, groupIndex),
+			line,
+		})),
 	);
 }
 
@@ -19,11 +32,9 @@ export function selectCartSeller(
 	next: boolean,
 ): CartSelection {
 	return Object.fromEntries(
-		rowsOf(groups).map(({ group, line }) => [
+		rowsOf(groups).map(({ groupKey, line }) => [
 			line.skuId,
-			cartSellerKeyOf(group) === sellerKey
-				? next
-				: !next && !!previous[line.skuId],
+			groupKey === sellerKey ? next : !next && !!previous[line.skuId],
 		]),
 	);
 }
@@ -36,14 +47,13 @@ export function selectCartItem(
 ): CartSelection {
 	const target = rowsOf(groups).find(({ line }) => line.skuId === item.skuId);
 	if (!target) return previous;
-	const sellerKey = cartSellerKeyOf(target.group);
+	const sellerKey = target.groupKey;
 	return Object.fromEntries(
-		rowsOf(groups).map(({ group, line }) => [
+		rowsOf(groups).map(({ groupKey, line }) => [
 			line.skuId,
 			line.skuId === item.skuId
 				? next
-				: !!previous[line.skuId] &&
-					(!next || cartSellerKeyOf(group) === sellerKey),
+				: !!previous[line.skuId] && (!next || groupKey === sellerKey),
 		]),
 	);
 }
@@ -63,16 +73,16 @@ export function reconcileCartSelection(
 			? rows.find(purchasable)
 			: undefined;
 	const sellerKey = retained
-		? cartSellerKeyOf(retained.group)
+		? retained.groupKey
 		: defaultItem
-			? cartSellerKeyOf(defaultItem.group)
+			? defaultItem.groupKey
 			: null;
 
 	return Object.fromEntries(
-		rows.map(({ group, line }) => [
+		rows.map(({ groupKey, line }) => [
 			line.skuId,
 			!line.unavailability &&
-				cartSellerKeyOf(group) === sellerKey &&
+				groupKey === sellerKey &&
 				(!!defaultItem || !!previous[line.skuId]),
 		]),
 	);

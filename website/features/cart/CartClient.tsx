@@ -8,7 +8,12 @@ import Link from "@/components/shared/Link";
 import ZoneUnavailable from "@/components/shared/ZoneUnavailable";
 import Button from "@/components/ui/Button";
 import {
+	cartLineQuantityLimit,
+	clampCartLineQuantity,
+} from "@/features/cart/cartQuantity";
+import {
 	cartSellerKeyOf,
+	cartStoreIdForGroup,
 	reconcileCartSelection,
 	selectCartItem,
 	selectCartSeller,
@@ -189,21 +194,24 @@ export default function CartClient() {
 		if (!sameSelection(prev, next)) setSelected(next);
 	}, [cart.groups, cart.items.length, cart.loading, mounted, setSelected]);
 
-	const activeGroup = React.useMemo(
+	const activeGroupIndex = React.useMemo(
 		() =>
-			cart.groups.find((group) =>
+			cart.groups.findIndex((group) =>
 				group.lines.some((line) => selected[line.skuId]),
-			) ?? null,
+			),
 		[cart.groups, selected],
 	);
+	const activeGroup =
+		activeGroupIndex < 0 ? null : cart.groups[activeGroupIndex];
 	const activeSellerKey = React.useMemo<string | null>(() => {
-		return activeGroup ? cartSellerKeyOf(activeGroup) : null;
-	}, [activeGroup]);
+		return activeGroup ? cartSellerKeyOf(activeGroup, activeGroupIndex) : null;
+	}, [activeGroup, activeGroupIndex]);
 
 	const selectedItems = React.useMemo(
 		() =>
-			cart.groups.flatMap((group) =>
-				activeSellerKey !== null && cartSellerKeyOf(group) !== activeSellerKey
+			cart.groups.flatMap((group, groupIndex) =>
+				activeSellerKey !== null &&
+				cartSellerKeyOf(group, groupIndex) !== activeSellerKey
 					? []
 					: group.lines.filter((line) => selected[line.skuId]),
 			),
@@ -330,7 +338,7 @@ export default function CartClient() {
 	}, [validation.errorCode, cart.refresh]);
 
 	const cartCoupons = useCartCoupons({
-		storeId: activeSellerKey,
+		storeId: cartStoreIdForGroup(activeGroup),
 		orderAmount: couponOrderAmount,
 		selectedCoupon: coupon,
 		onUnusable: clearCoupon,
@@ -382,10 +390,11 @@ export default function CartClient() {
 
 	const toggleItem = (item: CartLine, next: boolean) => {
 		if (selectionIsBusy()) return;
-		const group = cart.groups.find((candidate) =>
+		const groupIndex = cart.groups.findIndex((candidate) =>
 			candidate.lines.some((line) => line.skuId === item.skuId),
 		);
-		if (next && group && activeSellerKey !== cartSellerKeyOf(group))
+		const group = groupIndex < 0 ? undefined : cart.groups[groupIndex];
+		if (next && group && activeSellerKey !== cartSellerKeyOf(group, groupIndex))
 			clearCoupon();
 		setSelected((prev) => selectCartItem(cart.groups, prev, item, next));
 	};
@@ -406,9 +415,9 @@ export default function CartClient() {
 		if (!item) return;
 		const parsed = Math.floor(Number(raw));
 		if (raw.trim() === "" || !Number.isFinite(parsed) || parsed < 1) return;
-		const max = item.availableQuantity;
+		const max = cartLineQuantityLimit(item.availableQuantity);
 		if (max < 1) return;
-		const clamped = Math.min(parsed, Math.min(999, max));
+		const clamped = clampCartLineQuantity(parsed, item.availableQuantity);
 		if (clamped !== item.quantity) await cart.updateQty(id, clamped);
 		if (clamped < parsed) {
 			emitCartToast({
@@ -420,11 +429,13 @@ export default function CartClient() {
 	};
 
 	const directUpdateQty = async (item: CartLine, n: number) => {
-		const max = item.availableQuantity;
-		const clamped = Math.max(0, Math.min(max, n));
+		const clamped = clampCartLineQuantity(n, item.availableQuantity);
 		if (clamped === 0) {
 			if (!window.confirm(`確定要從購物車移除「${item.title}」？`)) return;
-			trackRemoveFromCart(item);
+			const group = cart.groups.find((candidate) =>
+				candidate.lines.some((line) => line.skuId === item.skuId),
+			);
+			trackRemoveFromCart(item, group?.store?.name);
 			await cart.remove(item.skuId);
 			return;
 		}
@@ -815,8 +826,8 @@ export default function CartClient() {
 					<div className="flex flex-col gap-5">
 						<CartRowOperationContext.Provider value={rowOperationCoordinator}>
 							<div className="flex flex-col gap-4">
-								{cart.groups.map((group) => {
-									const groupKey = cartSellerKeyOf(group);
+								{cart.groups.map((group, groupIndex) => {
+									const groupKey = cartSellerKeyOf(group, groupIndex);
 									const isLocked =
 										activeSellerKey != null && activeSellerKey !== groupKey;
 									return (
@@ -841,7 +852,7 @@ export default function CartClient() {
 														`確定要從購物車移除「${item.title}」？`,
 													)
 												) {
-													trackRemoveFromCart(item);
+													trackRemoveFromCart(item, group.store?.name);
 													await cart.remove(item.skuId);
 												}
 											}}

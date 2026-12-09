@@ -50,6 +50,21 @@ function availableCoupon(estimatedDiscount: bigint) {
 }
 
 describe("useCartCoupons checkout refresh", () => {
+	it("does not list vouchers when a selected group has no store card", async () => {
+		const { result } = renderHook(
+			() =>
+				useCartCoupons({
+					storeId: null,
+					orderAmount: BigInt(500),
+				}),
+			{ wrapper: queryWrapper() },
+		);
+
+		await act(async () => {});
+		expect(mocks.fetchAvailableCoupons).not.toHaveBeenCalled();
+		expect(result.current.coupons).toEqual([]);
+	});
+
 	it("debounces checkout changes, uses the latest server estimate, and clears an unusable coupon", async () => {
 		vi.useFakeTimers();
 		const onUnusable = vi.fn();

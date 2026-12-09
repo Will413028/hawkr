@@ -87,6 +87,20 @@ export function trackViewCart(groups: CartStoreGroup[]): void {
 	track("view_cart", { currency: CURRENCY, value: sumValue(items), items });
 }
 
+function cartItemsWithSellerName(
+	cartItems: CartLine[],
+	groups: CartStoreGroup[],
+): GA4Item[] {
+	const sellerNames = new Map(
+		groups.flatMap((group) =>
+			group.lines.map((line) => [line.skuId, group.store?.name] as const),
+		),
+	);
+	return cartItems.map((item) =>
+		cartItemToGA4(item, sellerNames.get(item.skuId)),
+	);
+}
+
 export function trackAddToWishlist(args: {
 	productId: string | number;
 	productName?: string;
@@ -108,25 +122,27 @@ export function trackAddToWishlist(args: {
 export function trackBeginCheckout(
 	cartItems: CartLine[],
 	ctx: { value: number; coupon?: string },
+	groups: CartStoreGroup[],
 ): void {
 	track("begin_checkout", {
 		currency: CURRENCY,
 		value: ctx.value,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map((item) => cartItemToGA4(item)),
+		items: cartItemsWithSellerName(cartItems, groups),
 	});
 }
 
 export function trackAddPaymentInfo(
 	cartItems: CartLine[],
 	ctx: { value: number; paymentType: string; coupon?: string },
+	groups: CartStoreGroup[],
 ): void {
 	track("add_payment_info", {
 		currency: CURRENCY,
 		value: ctx.value,
 		payment_type: ctx.paymentType,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map((item) => cartItemToGA4(item)),
+		items: cartItemsWithSellerName(cartItems, groups),
 	});
 }
 

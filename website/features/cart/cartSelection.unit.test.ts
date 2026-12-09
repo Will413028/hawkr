@@ -7,6 +7,8 @@ import {
 import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { describe, expect, it } from "vitest";
 import {
+	cartSellerKeyOf,
+	cartStoreIdForGroup,
 	reconcileCartSelection,
 	selectCartItem,
 	selectCartSeller,
@@ -29,6 +31,8 @@ const shop = create(CartStoreGroupSchema, {
 	store: create(StoreCardSchema, { id: "b", name: "漁場" }),
 	lines: [line("b1")],
 });
+const cardlessA = create(CartStoreGroupSchema, { lines: [line("cardless-a")] });
+const cardlessB = create(CartStoreGroupSchema, { lines: [line("cardless-b")] });
 const groups = [farm, shop];
 
 describe("cart store selection", () => {
@@ -100,5 +104,30 @@ describe("cart store selection", () => {
 			a2: false,
 			b1: true,
 		});
+	});
+
+	it("keeps two groups without store cards independent and gives neither a voucher store id", () => {
+		const cardlessGroups = [cardlessA, cardlessB];
+		const firstKey = cartSellerKeyOf(cardlessA, 0);
+		const secondKey = cartSellerKeyOf(cardlessB, 1);
+
+		expect(firstKey).not.toBe(secondKey);
+		expect(selectCartSeller(cardlessGroups, {}, firstKey, true)).toEqual({
+			"cardless-a": true,
+			"cardless-b": false,
+		});
+		expect(
+			selectCartItem(
+				cardlessGroups,
+				{ "cardless-a": true },
+				line("cardless-b"),
+				true,
+			),
+		).toEqual({
+			"cardless-a": false,
+			"cardless-b": true,
+		});
+		expect(cartStoreIdForGroup(cardlessA)).toBeNull();
+		expect(cartStoreIdForGroup(cardlessB)).toBeNull();
 	});
 });

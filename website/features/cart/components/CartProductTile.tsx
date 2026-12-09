@@ -1,9 +1,11 @@
 "use client";
 
+import { CartLineUnavailableReason } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
+import { cartLineQuantityLimit } from "@/features/cart/cartQuantity";
 import type { CartLine } from "@/lib/cart";
 import { imageUri } from "@/lib/media/image";
 
@@ -88,6 +90,10 @@ export function CartProductTile({
 	const unavailableMessage = item.unavailability?.message?.message;
 	const stock = item.availableQuantity;
 	const stockLow = stock > 0 && stock <= 5;
+	const reason = item.unavailability?.reason;
+	const quantityUnavailable =
+		reason === CartLineUnavailableReason.NOT_PURCHASABLE ||
+		reason === CartLineUnavailableReason.OUT_OF_STOCK;
 	const lineTotal =
 		item.price === undefined ? undefined : item.price * BigInt(item.quantity);
 	const onSale =
@@ -95,10 +101,10 @@ export function CartProductTile({
 		item.compareAtPrice !== undefined &&
 		item.compareAtPrice > item.price;
 	const qtyDraft = editingValue ?? String(item.quantity);
-	const max = stock;
-	const atMax = item.quantity >= stock;
+	const max = cartLineQuantityLimit(stock);
+	const atMax = item.quantity >= max;
 	const inputDisabled =
-		isUnavailable || operationBlocked || pendingAction != null;
+		quantityUnavailable || operationBlocked || pendingAction != null;
 	const checkboxDisabled =
 		isLocked ||
 		operationBlocked ||

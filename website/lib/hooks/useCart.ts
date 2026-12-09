@@ -21,7 +21,7 @@ import type { QueryIdentity } from "@/lib/query/keys";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-const EMPTY_SKU_IDS: readonly string[] = [];
+export const EMPTY_SKU_IDS: readonly string[] = [];
 
 export interface MutationOutcome {
 	ok: boolean;
@@ -51,26 +51,34 @@ function queryKeyForCart(
 	return [...queryKeys.checkout.cart(identity), [...selectedSkuIds]] as const;
 }
 
-export function useCart(selectedSkuIds: readonly string[] = []): UseCartResult {
+export function useCart(
+	selectedSkuIds: readonly string[] = EMPTY_SKU_IDS,
+): UseCartResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
 	const queryClient = useQueryClient();
 	const defaults = useDefaultErrorText();
+	const selectedKeyContent = JSON.stringify(
+		[...new Set(selectedSkuIds)].sort(),
+	);
 	const selectedKey = React.useMemo(
-		() => [...new Set(selectedSkuIds)].sort(),
-		[selectedSkuIds],
+		() => JSON.parse(selectedKeyContent) as string[],
+		[selectedKeyContent],
 	);
 	const cartKey = React.useMemo(
 		() => queryKeyForCart(identity, selectedKey),
 		[identity, selectedKey],
 	);
 	const fetchSelection = React.useCallback(
-		(selectedSkuIds: readonly string[]) =>
-			queryClient.fetchQuery({
-				queryKey: queryKeyForCart(identity, selectedSkuIds),
+		async (selectedSkuIds: readonly string[]) => {
+			const queryKey = queryKeyForCart(identity, selectedSkuIds);
+			await queryClient.cancelQueries({ queryKey, exact: true });
+			return queryClient.fetchQuery({
+				queryKey,
 				queryFn: () => loadCart(selectedSkuIds),
 				staleTime: 0,
-			}),
+			});
+		},
 		[identity, queryClient],
 	);
 	const [mutationError, setMutationError] = React.useState<string | null>(null);
@@ -93,10 +101,7 @@ export function useCart(selectedSkuIds: readonly string[] = []): UseCartResult {
 	const loading = accountQueryPending(status, cartQuery.isPending);
 	const refreshing = cartQuery.isFetching;
 	const selectionPreviewReady =
-		!cartQuery.isPlaceholderData &&
-		!cartQuery.isFetching &&
-		!cartQuery.error &&
-		!mutationError;
+		!cartQuery.isPlaceholderData && !cartQuery.isFetching && !cartQuery.error;
 	const error =
 		mutationError ??
 		(cartQuery.error ? actionErrorText(cartQuery.error, defaults) : null);
@@ -163,18 +168,16 @@ export function useCart(selectedSkuIds: readonly string[] = []): UseCartResult {
 			const writtenCart = await call();
 			const removed = new Set(removedSkuIds);
 			const nextSelectedSkuIds = selectedKey.filter((id) => !removed.has(id));
-			const nextCart = nextSelectedSkuIds.length
-				? await fetchSelection(nextSelectedSkuIds)
-				: writtenCart;
-			return { cart: nextCart, selectedSkuIds: nextSelectedSkuIds };
+			return { cart: writtenCart, selectedSkuIds: nextSelectedSkuIds };
 		},
-		onSuccess: ({ cart: nextCart, selectedSkuIds: nextSelectedSkuIds }) => {
-			queryClient.setQueryData(cartKey, nextCart);
-			queryClient.setQueryData(
-				queryKeyForCart(identity, nextSelectedSkuIds),
-				nextCart,
-			);
+		onSuccess: ({ cart: writtenCart, selectedSkuIds: nextSelectedSkuIds }) => {
+			queryClient.setQueryData(cartKey, writtenCart);
+			const nextQueryKey = queryKeyForCart(identity, nextSelectedSkuIds);
+			queryClient.setQueryData(nextQueryKey, writtenCart);
 			setMutationError(null);
+			if (nextSelectedSkuIds.length > 0) {
+				void fetchSelection(nextSelectedSkuIds).catch(() => {});
+			}
 		},
 	});
 

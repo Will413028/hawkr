@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	CartLineSchema,
 	CartLineUnavailabilitySchema,
+	CartLineUnavailableReason,
 	CartStoreGroupSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import {
@@ -84,7 +85,9 @@ const unavailable: CartLine = line({
 	title: "預覽商品・本週限定蔬菜箱",
 	quantity: 1,
 	availableQuantity: 0,
-	unavailability: create(CartLineUnavailabilitySchema, {}),
+	unavailability: create(CartLineUnavailabilitySchema, {
+		reason: CartLineUnavailableReason.OUT_OF_STOCK,
+	}),
 });
 
 const previewSellers = [

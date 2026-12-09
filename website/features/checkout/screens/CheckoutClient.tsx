@@ -36,7 +36,7 @@ import {
 } from "@/lib/checkout/repo";
 import { getEnv } from "@/lib/config/env";
 import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
-import { useCart } from "@/lib/hooks/useCart";
+import { EMPTY_SKU_IDS, useCart } from "@/lib/hooks/useCart";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { imageUri } from "@/lib/media/image";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
@@ -125,10 +125,14 @@ function CheckoutNotice({
 	message,
 	link = true,
 	busy = false,
+	onRetry,
+	retryLabel,
 }: {
 	message: string;
 	link?: boolean;
 	busy?: boolean;
+	onRetry?: () => void;
+	retryLabel?: string;
 }) {
 	return (
 		<section
@@ -145,6 +149,11 @@ function CheckoutNotice({
 					回購物車
 				</Link>
 			)}
+			{onRetry ? (
+				<Button type="button" variant="bordered" size="sm" onClick={onRetry}>
+					{retryLabel}
+				</Button>
+			) : null}
 		</section>
 	);
 }
@@ -168,6 +177,7 @@ function cartItemsToCheckoutItems(items: CartLine[]): CheckoutItemInput[] {
 
 export default function CheckoutClient() {
 	const t = useTranslations("order.checkout");
+	const retryText = useTranslations("account.blocked");
 	const router = useObservedRouter("checkout");
 	useZoneIdentity();
 	const queryClient = useQueryClient();
@@ -175,7 +185,7 @@ export default function CheckoutClient() {
 
 	const [draftLoaded, setDraftLoaded] = React.useState(false);
 	const [draft, setDraft] = React.useState<CheckoutDraft | null>(null);
-	const cart = useCart(draft?.selectedSkuIds ?? []);
+	const cart = useCart(draft?.selectedSkuIds ?? EMPTY_SKU_IDS);
 
 	const [invoiceSheetOpen, setInvoiceSheetOpen] = React.useState(false);
 	const [invoiceSelection, setInvoiceSelection] = React.useState<
@@ -338,6 +348,8 @@ export default function CheckoutClient() {
 		setPreviewError(null);
 		if (
 			!draft ||
+			!cart.selectionPreviewReady ||
+			cart.error ||
 			selectedItems.length === 0 ||
 			hasInvalidCartItems ||
 			!hasRequiredRecipient
@@ -364,10 +376,14 @@ export default function CheckoutClient() {
 				setPreview(result);
 				if (!beginCheckoutFiredRef.current) {
 					beginCheckoutFiredRef.current = true;
-					trackBeginCheckout(selectedItems, {
-						value: Number(result.totalPayAmount) || 0,
-						coupon: draft.coupon?.title,
-					});
+					trackBeginCheckout(
+						selectedItems,
+						{
+							value: Number(result.totalPayAmount) || 0,
+							coupon: draft.coupon?.title,
+						},
+						cart.groups,
+					);
 				}
 			})
 			.catch((e) => {
@@ -386,6 +402,9 @@ export default function CheckoutClient() {
 		};
 	}, [
 		checkoutItems,
+		cart.error,
+		cart.groups,
+		cart.selectionPreviewReady,
 		draft,
 		hasInvalidCartItems,
 		hasRequiredRecipient,
@@ -396,12 +415,19 @@ export default function CheckoutClient() {
 		setPreviewLoading,
 	]);
 
-	if (
-		!draftLoaded ||
-		!cart.selectionPreviewReady ||
-		(cart.loading && cart.items.length === 0)
-	) {
+	if (!draftLoaded || (cart.loading && cart.items.length === 0)) {
 		return <CheckoutNotice message="正在讀取結帳資料…" link={false} busy />;
+	}
+
+	if (cart.error && cart.items.length === 0) {
+		return (
+			<CheckoutNotice
+				message={cart.error}
+				link={false}
+				onRetry={() => void cart.refresh()}
+				retryLabel={retryText("retry")}
+			/>
+		);
 	}
 
 	if (!draft) {
@@ -433,6 +459,8 @@ export default function CheckoutClient() {
 	const isZeroPayment = grandTotal === BigInt(0);
 
 	const canCheckout =
+		cart.selectionPreviewReady &&
+		!cart.error &&
 		!hasInvalidCartItems &&
 		!previewLoading &&
 		!submitting &&
@@ -607,11 +635,15 @@ export default function CheckoutClient() {
 			if (!orderNo) throw new Error("後端未回傳訂單編號");
 			setOrderConfirmed(true);
 			clearCheckoutDraft();
-			trackAddPaymentInfo(selectedItems, {
-				value: Number(confirm.totalPayAmount) || 0,
-				paymentType: "stripe",
-				coupon: draft.coupon?.title,
-			});
+			trackAddPaymentInfo(
+				selectedItems,
+				{
+					value: Number(confirm.totalPayAmount) || 0,
+					paymentType: "stripe",
+					coupon: draft.coupon?.title,
+				},
+				cart.groups,
+			);
 			void cart.refresh();
 			setPendingPurchase(confirm.orderNos);
 			router.push(
@@ -672,6 +704,24 @@ export default function CheckoutClient() {
 				</p>
 				<h1>結帳</h1>
 			</header>
+			{cart.error ? (
+				<div
+					className="p-3 rounded-hkui-md bg-danger-50 border border-danger-100 flex flex-col gap-2"
+					role="alert"
+				>
+					<p className="hkui-login__hint hkui-login__hint--error">
+						{cart.error}
+					</p>
+					<Button
+						type="button"
+						variant="bordered"
+						size="sm"
+						onClick={() => void cart.refresh()}
+					>
+						{retryText("retry")}
+					</Button>
+				</div>
+			) : null}
 
 			<div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 items-start">
 				<div className="flex flex-col gap-6">
