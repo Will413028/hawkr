@@ -329,6 +329,7 @@ type ProductFilter struct {
 	HashtagMatch HashtagMatch `protobuf:"varint,5,opt,name=hashtag_match,json=hashtagMatch,proto3,enum=hawkr.catalog.v1alpha1.HashtagMatch" json:"hashtag_match,omitempty"`
 	// 只看這些店家的商品；店家不可曝光的照樣排除。
 	StoreIds      []string `protobuf:"bytes,6,rep,name=store_ids,json=storeIds,proto3" json:"store_ids,omitempty"`
+	OnSale        bool     `protobuf:"varint,7,opt,name=on_sale,json=onSale,proto3" json:"on_sale,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -405,6 +406,13 @@ func (x *ProductFilter) GetStoreIds() []string {
 	return nil
 }
 
+func (x *ProductFilter) GetOnSale() bool {
+	if x != nil {
+		return x.OnSale
+	}
+	return false
+}
+
 type ListProductsRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Filter *ProductFilter         `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
@@ -414,6 +422,7 @@ type ListProductsRequest struct {
 	PageSize int32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// page_token 與 filter、sort 綁定，其中任何一個與取得 token 時不同回 invalid_argument。
 	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	CollectionId  string `protobuf:"bytes,5,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -472,6 +481,13 @@ func (x *ListProductsRequest) GetPageSize() int32 {
 func (x *ListProductsRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListProductsRequest) GetCollectionId() string {
+	if x != nil {
+		return x.CollectionId
 	}
 	return ""
 }
@@ -4846,7 +4862,7 @@ var File_hawkr_catalog_v1alpha1_catalog_proto protoreflect.FileDescriptor
 
 const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/hawkr/common/v1alpha1/delegated_operation.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xae\x02\n" +
+	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/hawkr/common/v1alpha1/delegated_operation.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xc7\x02\n" +
 	"\rProductFilter\x12)\n" +
 	"\fcategory_ids\x18\x01 \x03(\tB\x06\x92\xb5\x18\x02\b\x14R\vcategoryIds\x12 \n" +
 	"\tprice_min\x18\x02 \x01(\x03H\x00R\bpriceMin\x88\x01\x01\x12 \n" +
@@ -4854,17 +4870,19 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\bhashtags\x18\x04 \x03(\tB\x06\x92\xb5\x18\x02\b\n" +
 	"R\bhashtags\x12I\n" +
 	"\rhashtag_match\x18\x05 \x01(\x0e2$.hawkr.catalog.v1alpha1.HashtagMatchR\fhashtagMatch\x12#\n" +
-	"\tstore_ids\x18\x06 \x03(\tB\x06\x92\xb5\x18\x02\b2R\bstoreIdsB\f\n" +
+	"\tstore_ids\x18\x06 \x03(\tB\x06\x92\xb5\x18\x02\b2R\bstoreIds\x12\x17\n" +
+	"\aon_sale\x18\a \x01(\bR\x06onSaleB\f\n" +
 	"\n" +
 	"_price_minB\f\n" +
 	"\n" +
-	"_price_max\"\xc9\x01\n" +
+	"_price_max\"\xee\x01\n" +
 	"\x13ListProductsRequest\x12=\n" +
 	"\x06filter\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.ProductFilterR\x06filter\x127\n" +
 	"\x04sort\x18\x02 \x01(\x0e2#.hawkr.catalog.v1alpha1.ProductSortR\x04sort\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"\x82\x01\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x12#\n" +
+	"\rcollection_id\x18\x05 \x01(\tR\fcollectionId\"\x82\x01\n" +
 	"\x14ListProductsResponse\x12B\n" +
 	"\bproducts\x18\x01 \x03(\v2&.hawkr.catalog.v1alpha1.ProductSummaryR\bproducts\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xec\x01\n" +

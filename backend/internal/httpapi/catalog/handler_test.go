@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
@@ -36,17 +38,23 @@ const (
 var fixedNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
 type fakeModule struct {
-	stores   []int64
-	uploader []int64
-	at       []time.Time
-	filters  []catalog.PublicFilter
-	sorts    []catalog.ProductSort
-	sizes    []int32
-	versions []int64
-	keys     []string
-	deltas   []int32
-	calls    []string
-	queries  []string
+	collIn      catalog.CollectionInput
+	collID      uuid.UUID
+	collAfter   *catalog.CollectionCursor
+	collPage    catalog.ProductPage
+	collVersion int64
+	collection  catalog.Collection
+	stores      []int64
+	uploader    []int64
+	at          []time.Time
+	filters     []catalog.PublicFilter
+	sorts       []catalog.ProductSort
+	sizes       []int32
+	versions    []int64
+	keys        []string
+	deltas      []int32
+	calls       []string
+	queries     []string
 
 	product  catalog.Product
 	sku      catalog.SkuState
@@ -942,4 +950,33 @@ func TestSearchProductsReportsACappedTotalOverTheSameFilter(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f *fakeModule) ListCollectionProducts(_ context.Context, _ time.Time, id uuid.UUID, after *catalog.CollectionCursor, _ int32) (catalog.ProductPage, int64, error) {
+	f.collID, f.collAfter = id, after
+	return f.collPage, f.collVersion, f.err
+}
+
+func (f *fakeModule) AdminCreateCollection(_ context.Context, _ adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error) {
+	f.collIn = in
+	return f.collection, f.err
+}
+
+func (f *fakeModule) AdminUpdateCollection(_ context.Context, _ adminaudit.Actor, id uuid.UUID, _ int64, in catalog.CollectionInput) (catalog.Collection, error) {
+	f.collID, f.collIn = id, in
+	return f.collection, f.err
+}
+
+func (f *fakeModule) AdminDeleteCollection(_ context.Context, _ adminaudit.Actor, id uuid.UUID, _ int64) error {
+	f.collID = id
+	return f.err
+}
+
+func (f *fakeModule) AdminGetCollection(_ context.Context, id uuid.UUID) (catalog.Collection, error) {
+	f.collID = id
+	return f.collection, f.err
+}
+
+func (f *fakeModule) AdminListCollections(context.Context, *catalog.ListCursor, int32) (catalog.CollectionPage, error) {
+	return catalog.CollectionPage{Items: []catalog.Collection{f.collection}}, f.err
 }

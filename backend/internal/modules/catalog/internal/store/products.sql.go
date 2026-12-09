@@ -46,8 +46,9 @@ FROM (
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
               >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
       AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-      AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
-    LIMIT $9
+      AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+      AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+    LIMIT $10
 ) t
 `
 
@@ -59,6 +60,7 @@ type CountPublicProductsParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	CountLimit   int32
 }
@@ -72,6 +74,7 @@ func (q *Queries) CountPublicProducts(ctx context.Context, arg CountPublicProduc
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.CountLimit,
 	)
@@ -759,10 +762,11 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
           >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
   AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
-  AND ($9::bigint IS NULL OR (p.first_published_at, p.id) < ('epoch'::timestamptz + interval '1 microsecond' * $9::bigint, $10::uuid))
+  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+  AND ($10::bigint IS NULL OR (p.first_published_at, p.id) < ('epoch'::timestamptz + interval '1 microsecond' * $10::bigint, $11::uuid))
 ORDER BY p.first_published_at DESC, p.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListPublicProductsLatestParams struct {
@@ -773,6 +777,7 @@ type ListPublicProductsLatestParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	AfterKey     *int64
 	AfterID      *uuid.UUID
@@ -812,6 +817,7 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.AfterKey,
 		arg.AfterID,
@@ -880,10 +886,11 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
           >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
   AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
-  AND ($9::bigint IS NULL OR (-p.min_price, p.id) < ($9::bigint, $10::uuid))
+  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+  AND ($10::bigint IS NULL OR (-p.min_price, p.id) < ($10::bigint, $11::uuid))
 ORDER BY -p.min_price DESC, p.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListPublicProductsPriceAscParams struct {
@@ -894,6 +901,7 @@ type ListPublicProductsPriceAscParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	AfterKey     *int64
 	AfterID      *uuid.UUID
@@ -933,6 +941,7 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.AfterKey,
 		arg.AfterID,
@@ -1001,10 +1010,11 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
           >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
   AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
-  AND ($9::bigint IS NULL OR (p.max_price, p.id) < ($9::bigint, $10::uuid))
+  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+  AND ($10::bigint IS NULL OR (p.max_price, p.id) < ($10::bigint, $11::uuid))
 ORDER BY p.max_price DESC, p.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListPublicProductsPriceDescParams struct {
@@ -1015,6 +1025,7 @@ type ListPublicProductsPriceDescParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	AfterKey     *int64
 	AfterID      *uuid.UUID
@@ -1054,6 +1065,7 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.AfterKey,
 		arg.AfterID,
@@ -1122,10 +1134,11 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
           >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
   AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
-  AND ($9::bigint IS NULL OR (round(p.rating_average * 1000)::bigint, p.id) < ($9::bigint, $10::uuid))
+  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+  AND ($10::bigint IS NULL OR (round(p.rating_average * 1000)::bigint, p.id) < ($10::bigint, $11::uuid))
 ORDER BY round(p.rating_average * 1000)::bigint DESC, p.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListPublicProductsRatingParams struct {
@@ -1136,6 +1149,7 @@ type ListPublicProductsRatingParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	AfterKey     *int64
 	AfterID      *uuid.UUID
@@ -1175,6 +1189,7 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.AfterKey,
 		arg.AfterID,
@@ -1245,11 +1260,12 @@ FROM (
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
               >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
       AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
-      AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+      AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+      AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
 ) t
-WHERE $10::bigint IS NULL OR (t.sort_key, t.id) < ($10::bigint, $11::uuid)
+WHERE $11::bigint IS NULL OR (t.sort_key, t.id) < ($11::bigint, $12::uuid)
 ORDER BY t.sort_key DESC, t.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListPublicProductsRelevanceParams struct {
@@ -1261,6 +1277,7 @@ type ListPublicProductsRelevanceParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	AfterKey     *int64
 	AfterID      *uuid.UUID
@@ -1301,6 +1318,7 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.AfterKey,
 		arg.AfterID,
@@ -1369,10 +1387,11 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
           >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
   AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND ($8::text = '' OR p.searchable_text ILIKE $8::text)
-  AND ($9::bigint IS NULL OR (p.sales_count, p.id) < ($9::bigint, $10::uuid))
+  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
+  AND ($10::bigint IS NULL OR (p.sales_count, p.id) < ($10::bigint, $11::uuid))
 ORDER BY p.sales_count DESC, p.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListPublicProductsSalesParams struct {
@@ -1383,6 +1402,7 @@ type ListPublicProductsSalesParams struct {
 	Hashtags     []string
 	HashtagAll   bool
 	StoreIds     []int64
+	OnSale       bool
 	QueryPattern string
 	AfterKey     *int64
 	AfterID      *uuid.UUID
@@ -1422,6 +1442,7 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
+		arg.OnSale,
 		arg.QueryPattern,
 		arg.AfterKey,
 		arg.AfterID,

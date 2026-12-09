@@ -64,6 +64,11 @@ var (
 	sellerListPaths = rpc.FieldPaths{"Status": "filter.status", "StockStatus": "filter.stock_status"}
 	publicListPaths = rpc.FieldPaths{"Sort": "sort", "Hashtags": "filter.hashtags"}
 	noPaths         = rpc.FieldPaths{}
+	collectionPaths = rpc.FieldPaths{
+		"Kind": "collection.kind", "Name": "collection.name", "Rule": "collection.rule_filter", "Sort": "collection.rule_sort",
+		"ProductIDs": "collection.product_ids", "CategoryIDs": "collection.rule_filter.category_ids", "Hashtags": "collection.rule_filter.hashtags",
+		"StoreIDs": "collection.rule_filter.store_ids", "Price": "collection.rule_filter.price_min", "Etag": "etag",
+	}
 )
 
 func merge(a, b rpc.FieldPaths) rpc.FieldPaths {
@@ -110,6 +115,12 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{field}, "%s", fieldLabel(field)+text), paths)
 	case errors.Is(err, catalog.ErrProductNotFound):
 		return apperr.NotFound("找不到這個商品")
+	case errors.Is(err, catalog.ErrCollectionNotFound):
+		return apperr.NotFound("找不到這個商品集合")
+	case errors.Is(err, catalog.ErrCollectionVersionConflict):
+		return apperr.VersionConflict("商品集合已經被修改，請重新讀取後再送出")
+	case errors.Is(err, catalog.ErrCollectionCursorStale):
+		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"PageToken"}, "商品集合已經變更，請從第一頁重新讀取"), rpc.FieldPaths{"PageToken": "page_token"})
 	case errors.Is(err, catalog.ErrEvidenceSnapshotNotFound):
 		return apperr.NotFound("找不到商品證據快照")
 	case errors.Is(err, catalog.ErrSkuNotFound):
@@ -180,6 +191,20 @@ func fieldLabel(field string) string {
 		return "狀態"
 	case "Sort":
 		return "排序"
+	case "Name":
+		return "集合名稱"
+	case "Kind":
+		return "集合種類"
+	case "Rule":
+		return "集合規則"
+	case "ProductIDs":
+		return "集合商品"
+	case "CategoryIDs":
+		return "分類"
+	case "StoreIDs":
+		return "店家"
+	case "Price":
+		return "價格區間"
 	}
 	return "欄位"
 }

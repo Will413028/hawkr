@@ -30,6 +30,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type CollectionKind int32
+
+const (
+	CollectionKind_COLLECTION_KIND_UNSPECIFIED CollectionKind = 0
+	CollectionKind_COLLECTION_KIND_RULE        CollectionKind = 1
+	CollectionKind_COLLECTION_KIND_MANUAL      CollectionKind = 2
+)
+
+// Enum value maps for CollectionKind.
+var (
+	CollectionKind_name = map[int32]string{
+		0: "COLLECTION_KIND_UNSPECIFIED",
+		1: "COLLECTION_KIND_RULE",
+		2: "COLLECTION_KIND_MANUAL",
+	}
+	CollectionKind_value = map[string]int32{
+		"COLLECTION_KIND_UNSPECIFIED": 0,
+		"COLLECTION_KIND_RULE":        1,
+		"COLLECTION_KIND_MANUAL":      2,
+	}
+)
+
+func (x CollectionKind) Enum() *CollectionKind {
+	p := new(CollectionKind)
+	*p = x
+	return p
+}
+
+func (x CollectionKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CollectionKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes[0].Descriptor()
+}
+
+func (CollectionKind) Type() protoreflect.EnumType {
+	return &file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes[0]
+}
+
+func (x CollectionKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CollectionKind.Descriptor instead.
+func (CollectionKind) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{0}
+}
+
 type ListProductsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 關鍵字，比對標題、描述、標籤、分類與選項；去頭尾空白後空的是不篩選。
@@ -1027,6 +1076,662 @@ func (x *Product) GetUpdateTime() *timestamppb.Timestamp {
 	return nil
 }
 
+type CollectionInput struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Kind          CollectionKind          `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.admin.catalog.v1alpha1.CollectionKind" json:"kind,omitempty"`
+	Name          string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	RuleFilter    *v1alpha1.ProductFilter `protobuf:"bytes,3,opt,name=rule_filter,json=ruleFilter,proto3" json:"rule_filter,omitempty"`
+	RuleSort      v1alpha1.ProductSort    `protobuf:"varint,4,opt,name=rule_sort,json=ruleSort,proto3,enum=hawkr.catalog.v1alpha1.ProductSort" json:"rule_sort,omitempty"`
+	ProductIds    []string                `protobuf:"bytes,5,rep,name=product_ids,json=productIds,proto3" json:"product_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CollectionInput) Reset() {
+	*x = CollectionInput{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CollectionInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CollectionInput) ProtoMessage() {}
+
+func (x *CollectionInput) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CollectionInput.ProtoReflect.Descriptor instead.
+func (*CollectionInput) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CollectionInput) GetKind() CollectionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CollectionKind_COLLECTION_KIND_UNSPECIFIED
+}
+
+func (x *CollectionInput) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CollectionInput) GetRuleFilter() *v1alpha1.ProductFilter {
+	if x != nil {
+		return x.RuleFilter
+	}
+	return nil
+}
+
+func (x *CollectionInput) GetRuleSort() v1alpha1.ProductSort {
+	if x != nil {
+		return x.RuleSort
+	}
+	return v1alpha1.ProductSort(0)
+}
+
+func (x *CollectionInput) GetProductIds() []string {
+	if x != nil {
+		return x.ProductIds
+	}
+	return nil
+}
+
+type Collection struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Id            string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind          CollectionKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=hawkr.admin.catalog.v1alpha1.CollectionKind" json:"kind,omitempty"`
+	Name          string                  `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	RuleFilter    *v1alpha1.ProductFilter `protobuf:"bytes,4,opt,name=rule_filter,json=ruleFilter,proto3" json:"rule_filter,omitempty"`
+	RuleSort      v1alpha1.ProductSort    `protobuf:"varint,5,opt,name=rule_sort,json=ruleSort,proto3,enum=hawkr.catalog.v1alpha1.ProductSort" json:"rule_sort,omitempty"`
+	ProductIds    []string                `protobuf:"bytes,6,rep,name=product_ids,json=productIds,proto3" json:"product_ids,omitempty"`
+	Etag          string                  `protobuf:"bytes,7,opt,name=etag,proto3" json:"etag,omitempty"`
+	CreateTime    *timestamppb.Timestamp  `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime    *timestamppb.Timestamp  `protobuf:"bytes,9,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Collection) Reset() {
+	*x = Collection{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Collection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Collection) ProtoMessage() {}
+
+func (x *Collection) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Collection.ProtoReflect.Descriptor instead.
+func (*Collection) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *Collection) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Collection) GetKind() CollectionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CollectionKind_COLLECTION_KIND_UNSPECIFIED
+}
+
+func (x *Collection) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Collection) GetRuleFilter() *v1alpha1.ProductFilter {
+	if x != nil {
+		return x.RuleFilter
+	}
+	return nil
+}
+
+func (x *Collection) GetRuleSort() v1alpha1.ProductSort {
+	if x != nil {
+		return x.RuleSort
+	}
+	return v1alpha1.ProductSort(0)
+}
+
+func (x *Collection) GetProductIds() []string {
+	if x != nil {
+		return x.ProductIds
+	}
+	return nil
+}
+
+func (x *Collection) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+func (x *Collection) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *Collection) GetUpdateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdateTime
+	}
+	return nil
+}
+
+type ListCollectionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCollectionsRequest) Reset() {
+	*x = ListCollectionsRequest{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCollectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCollectionsRequest) ProtoMessage() {}
+
+func (x *ListCollectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCollectionsRequest.ProtoReflect.Descriptor instead.
+func (*ListCollectionsRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListCollectionsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListCollectionsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListCollectionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Collections   []*Collection          `protobuf:"bytes,1,rep,name=collections,proto3" json:"collections,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCollectionsResponse) Reset() {
+	*x = ListCollectionsResponse{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCollectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCollectionsResponse) ProtoMessage() {}
+
+func (x *ListCollectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCollectionsResponse.ProtoReflect.Descriptor instead.
+func (*ListCollectionsResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListCollectionsResponse) GetCollections() []*Collection {
+	if x != nil {
+		return x.Collections
+	}
+	return nil
+}
+
+func (x *ListCollectionsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type GetCollectionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CollectionId  string                 `protobuf:"bytes,1,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCollectionRequest) Reset() {
+	*x = GetCollectionRequest{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCollectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCollectionRequest) ProtoMessage() {}
+
+func (x *GetCollectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCollectionRequest.ProtoReflect.Descriptor instead.
+func (*GetCollectionRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetCollectionRequest) GetCollectionId() string {
+	if x != nil {
+		return x.CollectionId
+	}
+	return ""
+}
+
+type GetCollectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Collection    *Collection            `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCollectionResponse) Reset() {
+	*x = GetCollectionResponse{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCollectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCollectionResponse) ProtoMessage() {}
+
+func (x *GetCollectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCollectionResponse.ProtoReflect.Descriptor instead.
+func (*GetCollectionResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetCollectionResponse) GetCollection() *Collection {
+	if x != nil {
+		return x.Collection
+	}
+	return nil
+}
+
+type CreateCollectionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Collection    *CollectionInput       `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCollectionRequest) Reset() {
+	*x = CreateCollectionRequest{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCollectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCollectionRequest) ProtoMessage() {}
+
+func (x *CreateCollectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCollectionRequest.ProtoReflect.Descriptor instead.
+func (*CreateCollectionRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CreateCollectionRequest) GetCollection() *CollectionInput {
+	if x != nil {
+		return x.Collection
+	}
+	return nil
+}
+
+type CreateCollectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Collection    *Collection            `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCollectionResponse) Reset() {
+	*x = CreateCollectionResponse{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCollectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCollectionResponse) ProtoMessage() {}
+
+func (x *CreateCollectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCollectionResponse.ProtoReflect.Descriptor instead.
+func (*CreateCollectionResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CreateCollectionResponse) GetCollection() *Collection {
+	if x != nil {
+		return x.Collection
+	}
+	return nil
+}
+
+type UpdateCollectionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CollectionId  string                 `protobuf:"bytes,1,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
+	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
+	Collection    *CollectionInput       `protobuf:"bytes,3,opt,name=collection,proto3" json:"collection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateCollectionRequest) Reset() {
+	*x = UpdateCollectionRequest{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateCollectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateCollectionRequest) ProtoMessage() {}
+
+func (x *UpdateCollectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateCollectionRequest.ProtoReflect.Descriptor instead.
+func (*UpdateCollectionRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UpdateCollectionRequest) GetCollectionId() string {
+	if x != nil {
+		return x.CollectionId
+	}
+	return ""
+}
+
+func (x *UpdateCollectionRequest) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+func (x *UpdateCollectionRequest) GetCollection() *CollectionInput {
+	if x != nil {
+		return x.Collection
+	}
+	return nil
+}
+
+type UpdateCollectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Collection    *Collection            `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateCollectionResponse) Reset() {
+	*x = UpdateCollectionResponse{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateCollectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateCollectionResponse) ProtoMessage() {}
+
+func (x *UpdateCollectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateCollectionResponse.ProtoReflect.Descriptor instead.
+func (*UpdateCollectionResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *UpdateCollectionResponse) GetCollection() *Collection {
+	if x != nil {
+		return x.Collection
+	}
+	return nil
+}
+
+type DeleteCollectionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CollectionId  string                 `protobuf:"bytes,1,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
+	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCollectionRequest) Reset() {
+	*x = DeleteCollectionRequest{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCollectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCollectionRequest) ProtoMessage() {}
+
+func (x *DeleteCollectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCollectionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteCollectionRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *DeleteCollectionRequest) GetCollectionId() string {
+	if x != nil {
+		return x.CollectionId
+	}
+	return ""
+}
+
+func (x *DeleteCollectionRequest) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+type DeleteCollectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCollectionResponse) Reset() {
+	*x = DeleteCollectionResponse{}
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCollectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCollectionResponse) ProtoMessage() {}
+
+func (x *DeleteCollectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCollectionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteCollectionResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{23}
+}
+
 var File_hawkr_admin_catalog_v1alpha1_catalog_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc = "" +
@@ -1127,12 +1832,79 @@ const file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTimeB\x11\n" +
-	"\x0f_rating_average2\x99\x03\n" +
+	"\x0f_rating_average\"\xaa\x02\n" +
+	"\x0fCollectionInput\x12E\n" +
+	"\x04kind\x18\x01 \x01(\x0e2,.hawkr.admin.catalog.v1alpha1.CollectionKindB\x03\xe0A\x02R\x04kind\x12\x1d\n" +
+	"\x04name\x18\x02 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10dR\x04name\x12F\n" +
+	"\vrule_filter\x18\x03 \x01(\v2%.hawkr.catalog.v1alpha1.ProductFilterR\n" +
+	"ruleFilter\x12@\n" +
+	"\trule_sort\x18\x04 \x01(\x0e2#.hawkr.catalog.v1alpha1.ProductSortR\bruleSort\x12'\n" +
+	"\vproduct_ids\x18\x05 \x03(\tB\x06\x92\xb5\x18\x02\bdR\n" +
+	"productIds\"\xbf\x03\n" +
+	"\n" +
+	"Collection\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12@\n" +
+	"\x04kind\x18\x02 \x01(\x0e2,.hawkr.admin.catalog.v1alpha1.CollectionKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12F\n" +
+	"\vrule_filter\x18\x04 \x01(\v2%.hawkr.catalog.v1alpha1.ProductFilterR\n" +
+	"ruleFilter\x12@\n" +
+	"\trule_sort\x18\x05 \x01(\x0e2#.hawkr.catalog.v1alpha1.ProductSortR\bruleSort\x12\x1f\n" +
+	"\vproduct_ids\x18\x06 \x03(\tR\n" +
+	"productIds\x12\x17\n" +
+	"\x04etag\x18\a \x01(\tB\x03\xe0A\x03R\x04etag\x12@\n" +
+	"\vcreate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"createTime\x12@\n" +
+	"\vupdate_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"updateTime\"T\n" +
+	"\x16ListCollectionsRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\x8d\x01\n" +
+	"\x17ListCollectionsResponse\x12J\n" +
+	"\vcollections\x18\x01 \x03(\v2(.hawkr.admin.catalog.v1alpha1.CollectionR\vcollections\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"@\n" +
+	"\x14GetCollectionRequest\x12(\n" +
+	"\rcollection_id\x18\x01 \x01(\tB\x03\xe0A\x02R\fcollectionId\"a\n" +
+	"\x15GetCollectionResponse\x12H\n" +
+	"\n" +
+	"collection\x18\x01 \x01(\v2(.hawkr.admin.catalog.v1alpha1.CollectionR\n" +
+	"collection\"m\n" +
+	"\x17CreateCollectionRequest\x12R\n" +
+	"\n" +
+	"collection\x18\x01 \x01(\v2-.hawkr.admin.catalog.v1alpha1.CollectionInputB\x03\xe0A\x02R\n" +
+	"collection\"d\n" +
+	"\x18CreateCollectionResponse\x12H\n" +
+	"\n" +
+	"collection\x18\x01 \x01(\v2(.hawkr.admin.catalog.v1alpha1.CollectionR\n" +
+	"collection\"\xb0\x01\n" +
+	"\x17UpdateCollectionRequest\x12(\n" +
+	"\rcollection_id\x18\x01 \x01(\tB\x03\xe0A\x02R\fcollectionId\x12\x17\n" +
+	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12R\n" +
+	"\n" +
+	"collection\x18\x03 \x01(\v2-.hawkr.admin.catalog.v1alpha1.CollectionInputB\x03\xe0A\x02R\n" +
+	"collection\"d\n" +
+	"\x18UpdateCollectionResponse\x12H\n" +
+	"\n" +
+	"collection\x18\x01 \x01(\v2(.hawkr.admin.catalog.v1alpha1.CollectionR\n" +
+	"collection\"\\\n" +
+	"\x17DeleteCollectionRequest\x12(\n" +
+	"\rcollection_id\x18\x01 \x01(\tB\x03\xe0A\x02R\fcollectionId\x12\x17\n" +
+	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\"\x1a\n" +
+	"\x18DeleteCollectionResponse*g\n" +
+	"\x0eCollectionKind\x12\x1f\n" +
+	"\x1bCOLLECTION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14COLLECTION_KIND_RULE\x10\x01\x12\x1a\n" +
+	"\x16COLLECTION_KIND_MANUAL\x10\x022\xb4\b\n" +
 	"\x13CatalogAdminService\x12z\n" +
 	"\fListProducts\x121.hawkr.admin.catalog.v1alpha1.ListProductsRequest\x1a2.hawkr.admin.catalog.v1alpha1.ListProductsResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\n" +
 	"GetProduct\x12/.hawkr.admin.catalog.v1alpha1.GetProductRequest\x1a0.hawkr.admin.catalog.v1alpha1.GetProductResponse\"\x03\x90\x02\x01\x12\x8f\x01\n" +
-	"\x13GetEvidenceSnapshot\x128.hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest\x1a9.hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse\"\x03\x90\x02\x01B\xaa\x02\n" +
+	"\x13GetEvidenceSnapshot\x128.hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest\x1a9.hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse\"\x03\x90\x02\x01\x12\x83\x01\n" +
+	"\x0fListCollections\x124.hawkr.admin.catalog.v1alpha1.ListCollectionsRequest\x1a5.hawkr.admin.catalog.v1alpha1.ListCollectionsResponse\"\x03\x90\x02\x01\x12}\n" +
+	"\rGetCollection\x122.hawkr.admin.catalog.v1alpha1.GetCollectionRequest\x1a3.hawkr.admin.catalog.v1alpha1.GetCollectionResponse\"\x03\x90\x02\x01\x12\x81\x01\n" +
+	"\x10CreateCollection\x125.hawkr.admin.catalog.v1alpha1.CreateCollectionRequest\x1a6.hawkr.admin.catalog.v1alpha1.CreateCollectionResponse\x12\x86\x01\n" +
+	"\x10UpdateCollection\x125.hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest\x1a6.hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse\"\x03\x90\x02\x02\x12\x86\x01\n" +
+	"\x10DeleteCollection\x125.hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest\x1a6.hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse\"\x03\x90\x02\x02B\xaa\x02\n" +
 	" com.hawkr.admin.catalog.v1alpha1B\fCatalogProtoP\x01Zegithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1;catalogv1alpha1\xa2\x02\x03HAC\xaa\x02\x1cHawkr.Admin.Catalog.V1alpha1\xca\x02\x1cHawkr\\Admin\\Catalog\\V1alpha1\xe2\x02(Hawkr\\Admin\\Catalog\\V1alpha1\\GPBMetadata\xea\x02\x1fHawkr::Admin::Catalog::V1alpha1b\x06proto3"
 
 var (
@@ -1147,68 +1919,108 @@ func file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDescData
 }
 
-var file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_hawkr_admin_catalog_v1alpha1_catalog_proto_goTypes = []any{
-	(*ListProductsRequest)(nil),              // 0: hawkr.admin.catalog.v1alpha1.ListProductsRequest
-	(*ListProductsResponse)(nil),             // 1: hawkr.admin.catalog.v1alpha1.ListProductsResponse
-	(*GetProductRequest)(nil),                // 2: hawkr.admin.catalog.v1alpha1.GetProductRequest
-	(*GetProductResponse)(nil),               // 3: hawkr.admin.catalog.v1alpha1.GetProductResponse
-	(*GetEvidenceSnapshotRequest)(nil),       // 4: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
-	(*GetEvidenceSnapshotResponse)(nil),      // 5: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
-	(*EvidenceSnapshot)(nil),                 // 6: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
-	(*EvidenceImage)(nil),                    // 7: hawkr.admin.catalog.v1alpha1.EvidenceImage
-	(*EvidenceBlock)(nil),                    // 8: hawkr.admin.catalog.v1alpha1.EvidenceBlock
-	(*EvidenceSku)(nil),                      // 9: hawkr.admin.catalog.v1alpha1.EvidenceSku
-	(*ProductSummary)(nil),                   // 10: hawkr.admin.catalog.v1alpha1.ProductSummary
-	(*Product)(nil),                          // 11: hawkr.admin.catalog.v1alpha1.Product
-	(*timestamppb.Timestamp)(nil),            // 12: google.protobuf.Timestamp
-	(*v1alpha1.OptionAxis)(nil),              // 13: hawkr.catalog.v1alpha1.OptionAxis
-	(*v1alpha1.ProductHashtag)(nil),          // 14: hawkr.catalog.v1alpha1.ProductHashtag
-	(*v1alpha1.BulletList)(nil),              // 15: hawkr.catalog.v1alpha1.BulletList
-	(*v1alpha1.Table)(nil),                   // 16: hawkr.catalog.v1alpha1.Table
-	(v1alpha1.ProductStatus)(0),              // 17: hawkr.catalog.v1alpha1.ProductStatus
-	(*v1alpha11.Image)(nil),                  // 18: hawkr.common.v1alpha1.Image
-	(*v1alpha1.ProductImage)(nil),            // 19: hawkr.catalog.v1alpha1.ProductImage
-	(*v1alpha1.ProductDescriptionBlock)(nil), // 20: hawkr.catalog.v1alpha1.ProductDescriptionBlock
-	(*v1alpha1.Sku)(nil),                     // 21: hawkr.catalog.v1alpha1.Sku
+	(CollectionKind)(0),                      // 0: hawkr.admin.catalog.v1alpha1.CollectionKind
+	(*ListProductsRequest)(nil),              // 1: hawkr.admin.catalog.v1alpha1.ListProductsRequest
+	(*ListProductsResponse)(nil),             // 2: hawkr.admin.catalog.v1alpha1.ListProductsResponse
+	(*GetProductRequest)(nil),                // 3: hawkr.admin.catalog.v1alpha1.GetProductRequest
+	(*GetProductResponse)(nil),               // 4: hawkr.admin.catalog.v1alpha1.GetProductResponse
+	(*GetEvidenceSnapshotRequest)(nil),       // 5: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
+	(*GetEvidenceSnapshotResponse)(nil),      // 6: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
+	(*EvidenceSnapshot)(nil),                 // 7: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
+	(*EvidenceImage)(nil),                    // 8: hawkr.admin.catalog.v1alpha1.EvidenceImage
+	(*EvidenceBlock)(nil),                    // 9: hawkr.admin.catalog.v1alpha1.EvidenceBlock
+	(*EvidenceSku)(nil),                      // 10: hawkr.admin.catalog.v1alpha1.EvidenceSku
+	(*ProductSummary)(nil),                   // 11: hawkr.admin.catalog.v1alpha1.ProductSummary
+	(*Product)(nil),                          // 12: hawkr.admin.catalog.v1alpha1.Product
+	(*CollectionInput)(nil),                  // 13: hawkr.admin.catalog.v1alpha1.CollectionInput
+	(*Collection)(nil),                       // 14: hawkr.admin.catalog.v1alpha1.Collection
+	(*ListCollectionsRequest)(nil),           // 15: hawkr.admin.catalog.v1alpha1.ListCollectionsRequest
+	(*ListCollectionsResponse)(nil),          // 16: hawkr.admin.catalog.v1alpha1.ListCollectionsResponse
+	(*GetCollectionRequest)(nil),             // 17: hawkr.admin.catalog.v1alpha1.GetCollectionRequest
+	(*GetCollectionResponse)(nil),            // 18: hawkr.admin.catalog.v1alpha1.GetCollectionResponse
+	(*CreateCollectionRequest)(nil),          // 19: hawkr.admin.catalog.v1alpha1.CreateCollectionRequest
+	(*CreateCollectionResponse)(nil),         // 20: hawkr.admin.catalog.v1alpha1.CreateCollectionResponse
+	(*UpdateCollectionRequest)(nil),          // 21: hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest
+	(*UpdateCollectionResponse)(nil),         // 22: hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse
+	(*DeleteCollectionRequest)(nil),          // 23: hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest
+	(*DeleteCollectionResponse)(nil),         // 24: hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse
+	(*timestamppb.Timestamp)(nil),            // 25: google.protobuf.Timestamp
+	(*v1alpha1.OptionAxis)(nil),              // 26: hawkr.catalog.v1alpha1.OptionAxis
+	(*v1alpha1.ProductHashtag)(nil),          // 27: hawkr.catalog.v1alpha1.ProductHashtag
+	(*v1alpha1.BulletList)(nil),              // 28: hawkr.catalog.v1alpha1.BulletList
+	(*v1alpha1.Table)(nil),                   // 29: hawkr.catalog.v1alpha1.Table
+	(v1alpha1.ProductStatus)(0),              // 30: hawkr.catalog.v1alpha1.ProductStatus
+	(*v1alpha11.Image)(nil),                  // 31: hawkr.common.v1alpha1.Image
+	(*v1alpha1.ProductImage)(nil),            // 32: hawkr.catalog.v1alpha1.ProductImage
+	(*v1alpha1.ProductDescriptionBlock)(nil), // 33: hawkr.catalog.v1alpha1.ProductDescriptionBlock
+	(*v1alpha1.Sku)(nil),                     // 34: hawkr.catalog.v1alpha1.Sku
+	(*v1alpha1.ProductFilter)(nil),           // 35: hawkr.catalog.v1alpha1.ProductFilter
+	(v1alpha1.ProductSort)(0),                // 36: hawkr.catalog.v1alpha1.ProductSort
 }
 var file_hawkr_admin_catalog_v1alpha1_catalog_proto_depIdxs = []int32{
-	10, // 0: hawkr.admin.catalog.v1alpha1.ListProductsResponse.products:type_name -> hawkr.admin.catalog.v1alpha1.ProductSummary
-	11, // 1: hawkr.admin.catalog.v1alpha1.GetProductResponse.product:type_name -> hawkr.admin.catalog.v1alpha1.Product
-	6,  // 2: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse.snapshot:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
-	12, // 3: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.captured_at:type_name -> google.protobuf.Timestamp
-	7,  // 4: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.gallery:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
-	8,  // 5: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.description:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceBlock
-	13, // 6: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
-	9,  // 7: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.skus:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSku
-	14, // 8: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
-	7,  // 9: hawkr.admin.catalog.v1alpha1.EvidenceBlock.image:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
-	15, // 10: hawkr.admin.catalog.v1alpha1.EvidenceBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
-	16, // 11: hawkr.admin.catalog.v1alpha1.EvidenceBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
-	17, // 12: hawkr.admin.catalog.v1alpha1.ProductSummary.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	18, // 13: hawkr.admin.catalog.v1alpha1.ProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	12, // 14: hawkr.admin.catalog.v1alpha1.ProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
-	12, // 15: hawkr.admin.catalog.v1alpha1.ProductSummary.create_time:type_name -> google.protobuf.Timestamp
-	17, // 16: hawkr.admin.catalog.v1alpha1.Product.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	12, // 17: hawkr.admin.catalog.v1alpha1.Product.first_publish_time:type_name -> google.protobuf.Timestamp
-	19, // 18: hawkr.admin.catalog.v1alpha1.Product.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
-	20, // 19: hawkr.admin.catalog.v1alpha1.Product.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
-	13, // 20: hawkr.admin.catalog.v1alpha1.Product.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
-	21, // 21: hawkr.admin.catalog.v1alpha1.Product.skus:type_name -> hawkr.catalog.v1alpha1.Sku
-	14, // 22: hawkr.admin.catalog.v1alpha1.Product.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
-	12, // 23: hawkr.admin.catalog.v1alpha1.Product.create_time:type_name -> google.protobuf.Timestamp
-	12, // 24: hawkr.admin.catalog.v1alpha1.Product.update_time:type_name -> google.protobuf.Timestamp
-	0,  // 25: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:input_type -> hawkr.admin.catalog.v1alpha1.ListProductsRequest
-	2,  // 26: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:input_type -> hawkr.admin.catalog.v1alpha1.GetProductRequest
-	4,  // 27: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:input_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
-	1,  // 28: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:output_type -> hawkr.admin.catalog.v1alpha1.ListProductsResponse
-	3,  // 29: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:output_type -> hawkr.admin.catalog.v1alpha1.GetProductResponse
-	5,  // 30: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:output_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
-	28, // [28:31] is the sub-list for method output_type
-	25, // [25:28] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	11, // 0: hawkr.admin.catalog.v1alpha1.ListProductsResponse.products:type_name -> hawkr.admin.catalog.v1alpha1.ProductSummary
+	12, // 1: hawkr.admin.catalog.v1alpha1.GetProductResponse.product:type_name -> hawkr.admin.catalog.v1alpha1.Product
+	7,  // 2: hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse.snapshot:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
+	25, // 3: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.captured_at:type_name -> google.protobuf.Timestamp
+	8,  // 4: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.gallery:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	9,  // 5: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.description:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceBlock
+	26, // 6: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
+	10, // 7: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.skus:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceSku
+	27, // 8: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
+	8,  // 9: hawkr.admin.catalog.v1alpha1.EvidenceBlock.image:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	28, // 10: hawkr.admin.catalog.v1alpha1.EvidenceBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
+	29, // 11: hawkr.admin.catalog.v1alpha1.EvidenceBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
+	30, // 12: hawkr.admin.catalog.v1alpha1.ProductSummary.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	31, // 13: hawkr.admin.catalog.v1alpha1.ProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	25, // 14: hawkr.admin.catalog.v1alpha1.ProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
+	25, // 15: hawkr.admin.catalog.v1alpha1.ProductSummary.create_time:type_name -> google.protobuf.Timestamp
+	30, // 16: hawkr.admin.catalog.v1alpha1.Product.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	25, // 17: hawkr.admin.catalog.v1alpha1.Product.first_publish_time:type_name -> google.protobuf.Timestamp
+	32, // 18: hawkr.admin.catalog.v1alpha1.Product.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
+	33, // 19: hawkr.admin.catalog.v1alpha1.Product.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
+	26, // 20: hawkr.admin.catalog.v1alpha1.Product.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
+	34, // 21: hawkr.admin.catalog.v1alpha1.Product.skus:type_name -> hawkr.catalog.v1alpha1.Sku
+	27, // 22: hawkr.admin.catalog.v1alpha1.Product.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
+	25, // 23: hawkr.admin.catalog.v1alpha1.Product.create_time:type_name -> google.protobuf.Timestamp
+	25, // 24: hawkr.admin.catalog.v1alpha1.Product.update_time:type_name -> google.protobuf.Timestamp
+	0,  // 25: hawkr.admin.catalog.v1alpha1.CollectionInput.kind:type_name -> hawkr.admin.catalog.v1alpha1.CollectionKind
+	35, // 26: hawkr.admin.catalog.v1alpha1.CollectionInput.rule_filter:type_name -> hawkr.catalog.v1alpha1.ProductFilter
+	36, // 27: hawkr.admin.catalog.v1alpha1.CollectionInput.rule_sort:type_name -> hawkr.catalog.v1alpha1.ProductSort
+	0,  // 28: hawkr.admin.catalog.v1alpha1.Collection.kind:type_name -> hawkr.admin.catalog.v1alpha1.CollectionKind
+	35, // 29: hawkr.admin.catalog.v1alpha1.Collection.rule_filter:type_name -> hawkr.catalog.v1alpha1.ProductFilter
+	36, // 30: hawkr.admin.catalog.v1alpha1.Collection.rule_sort:type_name -> hawkr.catalog.v1alpha1.ProductSort
+	25, // 31: hawkr.admin.catalog.v1alpha1.Collection.create_time:type_name -> google.protobuf.Timestamp
+	25, // 32: hawkr.admin.catalog.v1alpha1.Collection.update_time:type_name -> google.protobuf.Timestamp
+	14, // 33: hawkr.admin.catalog.v1alpha1.ListCollectionsResponse.collections:type_name -> hawkr.admin.catalog.v1alpha1.Collection
+	14, // 34: hawkr.admin.catalog.v1alpha1.GetCollectionResponse.collection:type_name -> hawkr.admin.catalog.v1alpha1.Collection
+	13, // 35: hawkr.admin.catalog.v1alpha1.CreateCollectionRequest.collection:type_name -> hawkr.admin.catalog.v1alpha1.CollectionInput
+	14, // 36: hawkr.admin.catalog.v1alpha1.CreateCollectionResponse.collection:type_name -> hawkr.admin.catalog.v1alpha1.Collection
+	13, // 37: hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest.collection:type_name -> hawkr.admin.catalog.v1alpha1.CollectionInput
+	14, // 38: hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse.collection:type_name -> hawkr.admin.catalog.v1alpha1.Collection
+	1,  // 39: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:input_type -> hawkr.admin.catalog.v1alpha1.ListProductsRequest
+	3,  // 40: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:input_type -> hawkr.admin.catalog.v1alpha1.GetProductRequest
+	5,  // 41: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:input_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
+	15, // 42: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListCollections:input_type -> hawkr.admin.catalog.v1alpha1.ListCollectionsRequest
+	17, // 43: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetCollection:input_type -> hawkr.admin.catalog.v1alpha1.GetCollectionRequest
+	19, // 44: hawkr.admin.catalog.v1alpha1.CatalogAdminService.CreateCollection:input_type -> hawkr.admin.catalog.v1alpha1.CreateCollectionRequest
+	21, // 45: hawkr.admin.catalog.v1alpha1.CatalogAdminService.UpdateCollection:input_type -> hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest
+	23, // 46: hawkr.admin.catalog.v1alpha1.CatalogAdminService.DeleteCollection:input_type -> hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest
+	2,  // 47: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts:output_type -> hawkr.admin.catalog.v1alpha1.ListProductsResponse
+	4,  // 48: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct:output_type -> hawkr.admin.catalog.v1alpha1.GetProductResponse
+	6,  // 49: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot:output_type -> hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
+	16, // 50: hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListCollections:output_type -> hawkr.admin.catalog.v1alpha1.ListCollectionsResponse
+	18, // 51: hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetCollection:output_type -> hawkr.admin.catalog.v1alpha1.GetCollectionResponse
+	20, // 52: hawkr.admin.catalog.v1alpha1.CatalogAdminService.CreateCollection:output_type -> hawkr.admin.catalog.v1alpha1.CreateCollectionResponse
+	22, // 53: hawkr.admin.catalog.v1alpha1.CatalogAdminService.UpdateCollection:output_type -> hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse
+	24, // 54: hawkr.admin.catalog.v1alpha1.CatalogAdminService.DeleteCollection:output_type -> hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse
+	47, // [47:55] is the sub-list for method output_type
+	39, // [39:47] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_catalog_v1alpha1_catalog_proto_init() }
@@ -1229,13 +2041,14 @@ func file_hawkr_admin_catalog_v1alpha1_catalog_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc), len(file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   12,
+			NumEnums:      1,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_hawkr_admin_catalog_v1alpha1_catalog_proto_goTypes,
 		DependencyIndexes: file_hawkr_admin_catalog_v1alpha1_catalog_proto_depIdxs,
+		EnumInfos:         file_hawkr_admin_catalog_v1alpha1_catalog_proto_enumTypes,
 		MessageInfos:      file_hawkr_admin_catalog_v1alpha1_catalog_proto_msgTypes,
 	}.Build()
 	File_hawkr_admin_catalog_v1alpha1_catalog_proto = out.File

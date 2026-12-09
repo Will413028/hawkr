@@ -350,7 +350,7 @@ func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFi
 	}
 	params := store.ListPublicProductsLatestParams{
 		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
-		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), QueryPattern: likePattern(f.Query),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		AfterKey: akey, AfterID: aid, RowLimit: size + 1,
 	}
 	q := s.q(ctx)
@@ -389,7 +389,7 @@ func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFi
 	case model.SortRelevance:
 		rows, err := q.ListPublicProductsRelevance(ctx, store.ListPublicProductsRelevanceParams{
 			Query: trimtext.Trim(f.Query), At: params.At, CategoryIds: params.CategoryIds, PriceMin: params.PriceMin, PriceMax: params.PriceMax,
-			Hashtags: params.Hashtags, HashtagAll: params.HashtagAll, StoreIds: params.StoreIds, QueryPattern: params.QueryPattern,
+			Hashtags: params.Hashtags, HashtagAll: params.HashtagAll, StoreIds: params.StoreIds, OnSale: params.OnSale, QueryPattern: params.QueryPattern,
 			AfterKey: params.AfterKey, AfterID: params.AfterID, RowLimit: params.RowLimit,
 		})
 		if err != nil {
@@ -420,7 +420,7 @@ func (s *Service) CountPublic(ctx context.Context, at time.Time, f model.PublicF
 	}
 	n, err := s.q(ctx).CountPublicProducts(ctx, store.CountPublicProductsParams{
 		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
-		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), QueryPattern: likePattern(f.Query),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		CountLimit: limit + 1,
 	})
 	if err != nil {
@@ -500,4 +500,33 @@ func clamp(n, def, upper int32) int32 {
 		return upper
 	}
 	return n
+}
+
+func (s *Service) ListPublicManual(ctx context.Context, at time.Time, collectionID uuid.UUID, after *model.ListCursor, size int32) (model.ProductPage, error) {
+	size = pageSize(size)
+	var akey *int64
+	if after != nil {
+		akey = &after.Key
+	}
+	rows, err := s.q(ctx).ListPublicCollectionProducts(ctx, store.ListPublicCollectionProductsParams{At: at, CollectionID: collectionID, AfterKey: akey, RowLimit: size + 1})
+	if err != nil {
+		return model.ProductPage{}, err
+	}
+	return finishPage(convertRows(rows, func(r store.ListPublicCollectionProductsRow) summaryRow { return summaryRow(r) }), size), nil
+}
+
+func (s *Service) CheckPublicFilter(f model.PublicFilter, sort model.ProductSort) (model.PublicFilter, error) {
+	switch sort {
+	case model.SortLatest, model.SortPriceAsc, model.SortPriceDesc, model.SortSales, model.SortRating:
+	case model.SortRelevance:
+		return model.PublicFilter{}, model.Invalid("Sort", model.ReasonInvalid)
+	default:
+		return model.PublicFilter{}, model.Invalid("Sort", model.ReasonUnknown)
+	}
+	names, err := filterHashtags(f.Hashtags)
+	if err != nil {
+		return model.PublicFilter{}, err
+	}
+	f.Hashtags = names
+	return f, nil
 }

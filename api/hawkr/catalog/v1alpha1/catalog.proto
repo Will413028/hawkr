@@ -210,6 +210,7 @@ message ProductFilter {
   HashtagMatch hashtag_match = 5;
   // 只看這些店家的商品；店家不可曝光的照樣排除。
   repeated string store_ids = 6 [(hawkr.common.v1alpha1.limits).max_items = 50];
+  bool on_sale = 7;
 }
 
 message ListProductsRequest {
@@ -220,6 +221,7 @@ message ListProductsRequest {
   int32 page_size = 3;
   // page_token 與 filter、sort 綁定，其中任何一個與取得 token 時不同回 invalid_argument。
   string page_token = 4;
+  string collection_id = 5;
 }
 
 message ListProductsResponse {

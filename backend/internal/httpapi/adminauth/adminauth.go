@@ -63,6 +63,11 @@ var declarations = map[string]declaration{
 	catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure:        requires(adminperm.CatalogProductsList, auditReadOnly),
 	catalogv1alpha1connect.CatalogAdminServiceGetProductProcedure:          requires(adminperm.CatalogProductsGet, auditReadOnly),
 	catalogv1alpha1connect.CatalogAdminServiceGetEvidenceSnapshotProcedure: requires(adminperm.CatalogEvidenceSnapshotsGet, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceListCollectionsProcedure:     requires(adminperm.CatalogCollectionsList, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceGetCollectionProcedure:       requires(adminperm.CatalogCollectionsGet, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure:    requires(adminperm.CatalogCollectionsCreate, auditAudited),
+	catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure:    requires(adminperm.CatalogCollectionsUpdate, auditAudited),
+	catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure:    requires(adminperm.CatalogCollectionsDelete, auditAudited),
 
 	contentv1alpha1connect.ContentAdminServiceListBannersProcedure:          requires(adminperm.ContentBannersList, auditReadOnly),
 	contentv1alpha1connect.ContentAdminServiceGetBannerProcedure:            requires(adminperm.ContentBannersGet, auditReadOnly),

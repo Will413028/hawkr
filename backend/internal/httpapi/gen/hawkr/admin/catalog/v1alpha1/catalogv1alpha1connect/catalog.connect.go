@@ -46,6 +46,21 @@ const (
 	// CatalogAdminServiceGetEvidenceSnapshotProcedure is the fully-qualified name of the
 	// CatalogAdminService's GetEvidenceSnapshot RPC.
 	CatalogAdminServiceGetEvidenceSnapshotProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot"
+	// CatalogAdminServiceListCollectionsProcedure is the fully-qualified name of the
+	// CatalogAdminService's ListCollections RPC.
+	CatalogAdminServiceListCollectionsProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/ListCollections"
+	// CatalogAdminServiceGetCollectionProcedure is the fully-qualified name of the
+	// CatalogAdminService's GetCollection RPC.
+	CatalogAdminServiceGetCollectionProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetCollection"
+	// CatalogAdminServiceCreateCollectionProcedure is the fully-qualified name of the
+	// CatalogAdminService's CreateCollection RPC.
+	CatalogAdminServiceCreateCollectionProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/CreateCollection"
+	// CatalogAdminServiceUpdateCollectionProcedure is the fully-qualified name of the
+	// CatalogAdminService's UpdateCollection RPC.
+	CatalogAdminServiceUpdateCollectionProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/UpdateCollection"
+	// CatalogAdminServiceDeleteCollectionProcedure is the fully-qualified name of the
+	// CatalogAdminService's DeleteCollection RPC.
+	CatalogAdminServiceDeleteCollectionProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/DeleteCollection"
 )
 
 // CatalogAdminServiceClient is a client for the hawkr.admin.catalog.v1alpha1.CatalogAdminService
@@ -56,6 +71,11 @@ type CatalogAdminServiceClient interface {
 	// GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
 	GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error)
 	GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error)
+	ListCollections(context.Context, *connect.Request[v1alpha1.ListCollectionsRequest]) (*connect.Response[v1alpha1.ListCollectionsResponse], error)
+	GetCollection(context.Context, *connect.Request[v1alpha1.GetCollectionRequest]) (*connect.Response[v1alpha1.GetCollectionResponse], error)
+	CreateCollection(context.Context, *connect.Request[v1alpha1.CreateCollectionRequest]) (*connect.Response[v1alpha1.CreateCollectionResponse], error)
+	UpdateCollection(context.Context, *connect.Request[v1alpha1.UpdateCollectionRequest]) (*connect.Response[v1alpha1.UpdateCollectionResponse], error)
+	DeleteCollection(context.Context, *connect.Request[v1alpha1.DeleteCollectionRequest]) (*connect.Response[v1alpha1.DeleteCollectionResponse], error)
 }
 
 // NewCatalogAdminServiceClient constructs a client for the
@@ -91,6 +111,40 @@ func NewCatalogAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listCollections: connect.NewClient[v1alpha1.ListCollectionsRequest, v1alpha1.ListCollectionsResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceListCollectionsProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("ListCollections")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getCollection: connect.NewClient[v1alpha1.GetCollectionRequest, v1alpha1.GetCollectionResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceGetCollectionProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("GetCollection")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createCollection: connect.NewClient[v1alpha1.CreateCollectionRequest, v1alpha1.CreateCollectionResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceCreateCollectionProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("CreateCollection")),
+			connect.WithClientOptions(opts...),
+		),
+		updateCollection: connect.NewClient[v1alpha1.UpdateCollectionRequest, v1alpha1.UpdateCollectionResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceUpdateCollectionProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("UpdateCollection")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		deleteCollection: connect.NewClient[v1alpha1.DeleteCollectionRequest, v1alpha1.DeleteCollectionResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceDeleteCollectionProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("DeleteCollection")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -99,6 +153,11 @@ type catalogAdminServiceClient struct {
 	listProducts        *connect.Client[v1alpha1.ListProductsRequest, v1alpha1.ListProductsResponse]
 	getProduct          *connect.Client[v1alpha1.GetProductRequest, v1alpha1.GetProductResponse]
 	getEvidenceSnapshot *connect.Client[v1alpha1.GetEvidenceSnapshotRequest, v1alpha1.GetEvidenceSnapshotResponse]
+	listCollections     *connect.Client[v1alpha1.ListCollectionsRequest, v1alpha1.ListCollectionsResponse]
+	getCollection       *connect.Client[v1alpha1.GetCollectionRequest, v1alpha1.GetCollectionResponse]
+	createCollection    *connect.Client[v1alpha1.CreateCollectionRequest, v1alpha1.CreateCollectionResponse]
+	updateCollection    *connect.Client[v1alpha1.UpdateCollectionRequest, v1alpha1.UpdateCollectionResponse]
+	deleteCollection    *connect.Client[v1alpha1.DeleteCollectionRequest, v1alpha1.DeleteCollectionResponse]
 }
 
 // ListProducts calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts.
@@ -116,6 +175,31 @@ func (c *catalogAdminServiceClient) GetEvidenceSnapshot(ctx context.Context, req
 	return c.getEvidenceSnapshot.CallUnary(ctx, req)
 }
 
+// ListCollections calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListCollections.
+func (c *catalogAdminServiceClient) ListCollections(ctx context.Context, req *connect.Request[v1alpha1.ListCollectionsRequest]) (*connect.Response[v1alpha1.ListCollectionsResponse], error) {
+	return c.listCollections.CallUnary(ctx, req)
+}
+
+// GetCollection calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetCollection.
+func (c *catalogAdminServiceClient) GetCollection(ctx context.Context, req *connect.Request[v1alpha1.GetCollectionRequest]) (*connect.Response[v1alpha1.GetCollectionResponse], error) {
+	return c.getCollection.CallUnary(ctx, req)
+}
+
+// CreateCollection calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.CreateCollection.
+func (c *catalogAdminServiceClient) CreateCollection(ctx context.Context, req *connect.Request[v1alpha1.CreateCollectionRequest]) (*connect.Response[v1alpha1.CreateCollectionResponse], error) {
+	return c.createCollection.CallUnary(ctx, req)
+}
+
+// UpdateCollection calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.UpdateCollection.
+func (c *catalogAdminServiceClient) UpdateCollection(ctx context.Context, req *connect.Request[v1alpha1.UpdateCollectionRequest]) (*connect.Response[v1alpha1.UpdateCollectionResponse], error) {
+	return c.updateCollection.CallUnary(ctx, req)
+}
+
+// DeleteCollection calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.DeleteCollection.
+func (c *catalogAdminServiceClient) DeleteCollection(ctx context.Context, req *connect.Request[v1alpha1.DeleteCollectionRequest]) (*connect.Response[v1alpha1.DeleteCollectionResponse], error) {
+	return c.deleteCollection.CallUnary(ctx, req)
+}
+
 // CatalogAdminServiceHandler is an implementation of the
 // hawkr.admin.catalog.v1alpha1.CatalogAdminService service.
 type CatalogAdminServiceHandler interface {
@@ -124,6 +208,11 @@ type CatalogAdminServiceHandler interface {
 	// GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
 	GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error)
 	GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error)
+	ListCollections(context.Context, *connect.Request[v1alpha1.ListCollectionsRequest]) (*connect.Response[v1alpha1.ListCollectionsResponse], error)
+	GetCollection(context.Context, *connect.Request[v1alpha1.GetCollectionRequest]) (*connect.Response[v1alpha1.GetCollectionResponse], error)
+	CreateCollection(context.Context, *connect.Request[v1alpha1.CreateCollectionRequest]) (*connect.Response[v1alpha1.CreateCollectionResponse], error)
+	UpdateCollection(context.Context, *connect.Request[v1alpha1.UpdateCollectionRequest]) (*connect.Response[v1alpha1.UpdateCollectionResponse], error)
+	DeleteCollection(context.Context, *connect.Request[v1alpha1.DeleteCollectionRequest]) (*connect.Response[v1alpha1.DeleteCollectionResponse], error)
 }
 
 // NewCatalogAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -154,6 +243,40 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogAdminServiceListCollectionsHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceListCollectionsProcedure,
+		svc.ListCollections,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("ListCollections")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogAdminServiceGetCollectionHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceGetCollectionProcedure,
+		svc.GetCollection,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("GetCollection")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogAdminServiceCreateCollectionHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceCreateCollectionProcedure,
+		svc.CreateCollection,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("CreateCollection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogAdminServiceUpdateCollectionHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceUpdateCollectionProcedure,
+		svc.UpdateCollection,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("UpdateCollection")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogAdminServiceDeleteCollectionHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceDeleteCollectionProcedure,
+		svc.DeleteCollection,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("DeleteCollection")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogAdminServiceListProductsProcedure:
@@ -162,6 +285,16 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 			catalogAdminServiceGetProductHandler.ServeHTTP(w, r)
 		case CatalogAdminServiceGetEvidenceSnapshotProcedure:
 			catalogAdminServiceGetEvidenceSnapshotHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceListCollectionsProcedure:
+			catalogAdminServiceListCollectionsHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceGetCollectionProcedure:
+			catalogAdminServiceGetCollectionHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceCreateCollectionProcedure:
+			catalogAdminServiceCreateCollectionHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceUpdateCollectionProcedure:
+			catalogAdminServiceUpdateCollectionHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceDeleteCollectionProcedure:
+			catalogAdminServiceDeleteCollectionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -181,4 +314,24 @@ func (UnimplementedCatalogAdminServiceHandler) GetProduct(context.Context, *conn
 
 func (UnimplementedCatalogAdminServiceHandler) GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) ListCollections(context.Context, *connect.Request[v1alpha1.ListCollectionsRequest]) (*connect.Response[v1alpha1.ListCollectionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListCollections is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) GetCollection(context.Context, *connect.Request[v1alpha1.GetCollectionRequest]) (*connect.Response[v1alpha1.GetCollectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetCollection is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) CreateCollection(context.Context, *connect.Request[v1alpha1.CreateCollectionRequest]) (*connect.Response[v1alpha1.CreateCollectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.CreateCollection is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) UpdateCollection(context.Context, *connect.Request[v1alpha1.UpdateCollectionRequest]) (*connect.Response[v1alpha1.UpdateCollectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.UpdateCollection is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) DeleteCollection(context.Context, *connect.Request[v1alpha1.DeleteCollectionRequest]) (*connect.Response[v1alpha1.DeleteCollectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.DeleteCollection is not implemented"))
 }

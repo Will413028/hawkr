@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"strconv"
 	"strings"
 	"uuid"
 
@@ -112,9 +113,10 @@ func publicFilter(in *pb.ProductFilter) (catalog.PublicFilter, []string, error) 
 	f.PriceMin, f.PriceMax = in.PriceMin, in.PriceMax
 	f.Hashtags = in.GetHashtags()
 	f.HashtagAll = in.GetHashtagMatch() == pb.HashtagMatch_HASHTAG_MATCH_ALL
+	f.OnSale = in.GetOnSale()
 	scope := []string{
 		strings.Join(in.GetCategoryIds(), ","), optInt(in.PriceMin), optInt(in.PriceMax),
-		strings.Join(in.GetHashtags(), ","), in.GetHashtagMatch().String(), strings.Join(in.GetStoreIds(), ","),
+		strings.Join(in.GetHashtags(), ","), in.GetHashtagMatch().String(), strings.Join(in.GetStoreIds(), ","), strconv.FormatBool(in.GetOnSale()),
 	}
 	return f, scope, nil
 }

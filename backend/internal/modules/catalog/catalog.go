@@ -9,6 +9,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/collection"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/counter"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
@@ -20,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -126,6 +128,12 @@ type (
 	BatchNotPublishedError    = model.BatchNotPublishedError
 
 	RestockNotifier = model.RestockNotifier
+
+	CollectionKind   = model.CollectionKind
+	CollectionInput  = model.CollectionInput
+	Collection       = model.Collection
+	CollectionPage   = model.CollectionPage
+	CollectionCursor = model.CollectionCursor
 )
 
 type FingerprintReader interface {
@@ -168,6 +176,15 @@ const (
 	BlockImage     = model.BlockImage
 	BlockList      = model.BlockList
 	BlockTable     = model.BlockTable
+
+	CollectionRule   = model.CollectionRule
+	CollectionManual = model.CollectionManual
+
+	MaxCollectionNameRunes   = model.MaxCollectionNameRunes
+	MaxCollectionProducts    = model.MaxCollectionProducts
+	MaxCollectionCategoryIDs = model.MaxCollectionCategoryIDs
+	MaxCollectionHashtags    = model.MaxCollectionHashtags
+	MaxCollectionStoreIDs    = model.MaxCollectionStoreIDs
 )
 
 var (
@@ -192,6 +209,10 @@ var (
 	ErrVersionConflict = model.ErrVersionConflict
 	ErrCreateReplayed  = model.ErrCreateReplayed
 	ErrNotPublished    = model.ErrNotPublished
+
+	ErrCollectionNotFound        = model.ErrCollectionNotFound
+	ErrCollectionVersionConflict = model.ErrCollectionVersionConflict
+	ErrCollectionCursorStale     = model.ErrCollectionCursorStale
 )
 
 const (
@@ -241,14 +262,15 @@ type Deps struct {
 }
 
 type Module struct {
-	stock    *stock.Service
-	taxonomy *taxonomy.Service
-	product  *product.Service
-	counter  *counter.Service
-	restock  *restock.Service
-	evidence *evidence.Service
-	screen   *screen.Service
-	jobs     jobs.Enqueuer
+	collection *collection.Service
+	stock      *stock.Service
+	taxonomy   *taxonomy.Service
+	product    *product.Service
+	counter    *counter.Service
+	restock    *restock.Service
+	evidence   *evidence.Service
+	screen     *screen.Service
+	jobs       jobs.Enqueuer
 }
 
 func New(d Deps) *Module {
@@ -278,15 +300,17 @@ func New(d Deps) *Module {
 	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: sc.Enqueue})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
 	sc.Bind(products, ev.FreezeScreened)
+	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
-		stock:    stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs}),
-		taxonomy: taxonomy.New(taxonomy.Deps{DB: d.DB}),
-		product:  products,
-		counter:  counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
-		restock:  rs,
-		evidence: ev,
-		screen:   sc,
-		jobs:     d.Jobs,
+		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
+		stock:      stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs}),
+		taxonomy:   tax,
+		product:    products,
+		counter:    counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
+		restock:    rs,
+		evidence:   ev,
+		screen:     sc,
+		jobs:       d.Jobs,
 	}
 }
 
@@ -530,4 +554,28 @@ func (m *Module) SuggestHashtags(ctx context.Context, at time.Time, query string
 
 func (m *Module) TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]HashtagCount, error) {
 	return m.product.TrendingHashtags(ctx, at, limit)
+}
+
+func (m *Module) AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in CollectionInput) (Collection, error) {
+	return m.collection.Create(ctx, actor, in)
+}
+
+func (m *Module) AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in CollectionInput) (Collection, error) {
+	return m.collection.Update(ctx, actor, id, version, in)
+}
+
+func (m *Module) AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error {
+	return m.collection.Delete(ctx, actor, id, version)
+}
+
+func (m *Module) AdminGetCollection(ctx context.Context, id uuid.UUID) (Collection, error) {
+	return m.collection.Get(ctx, id)
+}
+
+func (m *Module) AdminListCollections(ctx context.Context, after *ListCursor, size int32) (CollectionPage, error) {
+	return m.collection.List(ctx, after, size)
+}
+
+func (m *Module) ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size int32) (ProductPage, int64, error) {
+	return m.collection.ListProducts(ctx, at, id, after, size)
 }

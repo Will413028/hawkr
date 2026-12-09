@@ -14,13 +14,15 @@ import (
 const searchTotalCap int32 = 1000
 
 var (
-	maxFilterCategories = limitOf(&pb.ProductFilter{}, "category_ids").GetMaxItems()
-	maxFilterHashtags   = limitOf(&pb.ProductFilter{}, "hashtags").GetMaxItems()
-	maxFilterStores     = limitOf(&pb.ProductFilter{}, "store_ids").GetMaxItems()
-	maxSearchRunes      = limitOf(&pb.SearchProductsRequest{}, "query").GetMaxRunes()
-	maxSuggestRunes     = limitOf(&pb.SuggestProductNamesRequest{}, "query").GetMaxRunes()
-	maxMyQueryRunes     = limitOf(&pb.MyProductFilter{}, "query").GetMaxRunes()
-	maxAdminQueryRunes  = limitOf(&adminpb.ListProductsRequest{}, "query").GetMaxRunes()
+	maxFilterCategories   = limitOf(&pb.ProductFilter{}, "category_ids").GetMaxItems()
+	maxFilterHashtags     = limitOf(&pb.ProductFilter{}, "hashtags").GetMaxItems()
+	maxFilterStores       = limitOf(&pb.ProductFilter{}, "store_ids").GetMaxItems()
+	maxSearchRunes        = limitOf(&pb.SearchProductsRequest{}, "query").GetMaxRunes()
+	maxSuggestRunes       = limitOf(&pb.SuggestProductNamesRequest{}, "query").GetMaxRunes()
+	maxMyQueryRunes       = limitOf(&pb.MyProductFilter{}, "query").GetMaxRunes()
+	maxAdminQueryRunes    = limitOf(&adminpb.ListProductsRequest{}, "query").GetMaxRunes()
+	maxCollectionName     = limitOf(&adminpb.CollectionInput{}, "name").GetMaxRunes()
+	maxCollectionProducts = limitOf(&adminpb.CollectionInput{}, "product_ids").GetMaxItems()
 )
 
 func limitOf(m proto.Message, field string) *commonpb.Limits {

@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
+	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
@@ -66,8 +67,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 118 {
-		t.Fatalf("declarations=%d methods=%d，預期 118", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 123 {
+		t.Fatalf("declarations=%d methods=%d，預期 123", got, want)
 	}
 
 	for procedure := range declarations {
@@ -335,6 +336,9 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 	}
 	wantAudited := []string{
 		bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure,
+		catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure,
+		catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure,
+		catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure,
 		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure,
 		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure,
 		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure,

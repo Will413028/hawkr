@@ -215,3 +215,39 @@ CREATE TABLE catalog.evidence_snapshots (
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
     UNIQUE (capture_id, content_kind, content_id, content_sha256)
 );
+
+CREATE TABLE catalog.product_collections (
+    id           UUID        PRIMARY KEY,
+    kind         TEXT        NOT NULL,
+    name         TEXT        NOT NULL,
+    category_ids UUID[]      NOT NULL DEFAULT '{}',
+    price_min    BIGINT,
+    price_max    BIGINT,
+    hashtags     TEXT[]      NOT NULL DEFAULT '{}',
+    hashtag_all  BOOLEAN     NOT NULL DEFAULT false,
+    store_ids    BIGINT[]    NOT NULL DEFAULT '{}',
+    on_sale      BOOLEAN     NOT NULL DEFAULT false,
+    sort         TEXT,
+    version      BIGINT      NOT NULL DEFAULT 1,
+    created_at   TIMESTAMPTZ NOT NULL,
+    updated_at   TIMESTAMPTZ NOT NULL,
+    CONSTRAINT product_collections_kind_check CHECK (kind IN ('RULE', 'MANUAL')),
+    CONSTRAINT product_collections_name_check CHECK (char_length(name) BETWEEN 1 AND 100),
+    CONSTRAINT product_collections_price_check CHECK ((price_min IS NULL OR price_min >= 0) AND (price_max IS NULL OR price_max >= 0) AND (price_min IS NULL OR price_max IS NULL OR price_min <= price_max)),
+    CONSTRAINT product_collections_rule_check CHECK (
+        (kind = 'RULE' AND sort IN ('LATEST', 'PRICE_ASC', 'PRICE_DESC', 'SALES', 'RATING'))
+        OR (kind = 'MANUAL' AND sort IS NULL AND cardinality(category_ids) = 0 AND price_min IS NULL AND price_max IS NULL
+            AND cardinality(hashtags) = 0 AND NOT hashtag_all AND cardinality(store_ids) = 0 AND NOT on_sale)),
+    CONSTRAINT product_collections_version_check CHECK (version >= 1)
+);
+
+CREATE TABLE catalog.product_collection_items (
+    collection_id UUID    NOT NULL REFERENCES catalog.product_collections (id) ON DELETE CASCADE,
+    product_id    UUID    NOT NULL REFERENCES catalog.products (id),
+    position      INTEGER NOT NULL,
+    PRIMARY KEY (collection_id, product_id),
+    CONSTRAINT product_collection_items_position_key UNIQUE (collection_id, position),
+    CONSTRAINT product_collection_items_position_check CHECK (position >= 0)
+);
+
+CREATE INDEX product_collection_items_product_idx ON catalog.product_collection_items (product_id);

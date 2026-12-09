@@ -99,6 +99,7 @@ type PublicFilter struct {
 	Hashtags    []string
 	HashtagAll  bool
 	StoreIDs    []int64
+	OnSale      bool
 
 	Query string
 }

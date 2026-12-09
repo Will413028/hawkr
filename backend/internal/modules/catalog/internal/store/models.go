@@ -56,6 +56,29 @@ type CatalogProduct struct {
 	UpdatedAt         time.Time
 }
 
+type CatalogProductCollection struct {
+	ID          uuid.UUID
+	Kind        string
+	Name        string
+	CategoryIds []uuid.UUID
+	PriceMin    *int64
+	PriceMax    *int64
+	Hashtags    []string
+	HashtagAll  bool
+	StoreIds    []int64
+	OnSale      bool
+	Sort        *string
+	Version     int64
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type CatalogProductCollectionItem struct {
+	CollectionID uuid.UUID
+	ProductID    uuid.UUID
+	Position     int32
+}
+
 type CatalogProductHashtag struct {
 	ProductID   uuid.UUID
 	Name        string

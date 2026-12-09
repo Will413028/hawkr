@@ -177,7 +177,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 			{"store", []int64{storeIDs[100]}, []string{m.index, "products_store_idx"}},
 		} {
 			sql, args := catalogStatement(t, "products.sql", "ListPublicProducts"+m.name, map[string]any{
-				"query": m.query, "at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "hashtags": []string{}, "hashtag_all": false,
+				"query": m.query, "at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "hashtags": []string{}, "hashtag_all": false, "on_sale": false,
 				"store_ids": shape.stores, "query_pattern": pattern, "after_key": nil, "after_id": nil, "row_limit": int32(20),
 			})
 			cases["ListPublicProducts"+m.name+"/"+shape.label] = planCase{sql, args, []string{"products"}, shape.want}

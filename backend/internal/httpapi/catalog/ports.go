@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
@@ -19,6 +20,7 @@ type PublicModule interface {
 	SuggestHashtags(ctx context.Context, at time.Time, query string, contains bool, limit int32) ([]catalog.HashtagCount, error)
 	TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]catalog.HashtagCount, error)
 	Categories(ctx context.Context) ([]catalog.Category, error)
+	ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *catalog.CollectionCursor, size int32) (catalog.ProductPage, int64, error)
 }
 
 type SellerModule interface {
@@ -38,6 +40,11 @@ type AdminModule interface {
 	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
 	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
 	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
+	AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error)
+	AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in catalog.CollectionInput) (catalog.Collection, error)
+	AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error
+	AdminGetCollection(ctx context.Context, id uuid.UUID) (catalog.Collection, error)
+	AdminListCollections(ctx context.Context, after *catalog.ListCursor, size int32) (catalog.CollectionPage, error)
 }
 
 type StoreSource interface {
