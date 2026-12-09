@@ -170,6 +170,42 @@
    "new": "\tif false {\n",
    "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
    "why": "未設定運費顯示成免運 0（D10）。"
+  },
+  {
+   "id": "scenario-add-not-summed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\ttotal := existing + quantity\n",
+   "new": "\t\ttotal := quantity\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "加入改成覆寫：情境「adding the same sku again sums the quantity」要紅。"
+  },
+  {
+   "id": "scenario-subtotal-ignores-selection",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/assemble.go",
+   "old": "\t\tif chosen[l.SkuID] && v.Purchase.Status == catalog.PurchaseOK {\n",
+   "new": "\t\tif v.Purchase.Status == catalog.PurchaseOK {\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "小計不看勾選：情境「only selected purchasable lines count toward the subtotal」要紅。"
+  },
+  {
+   "id": "scenario-insufficient-stock-drops-available",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "WithMetadata(\"availableQuantity\", strconv.Itoa(int(p.Available)))",
+   "new": "WithMetadata(\"availableQuantity\", \"0\")",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "庫存不足不帶可買件數：情境「adding more than the stock is rejected with the available quantity」要紅。"
+  },
+  {
+   "id": "scenario-own-store-check-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif slices.Contains(own, storeID) {\n",
+   "new": "\tif false && slices.Contains(own, storeID) {\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "拿掉自己店的檢查：情境「sellers cannot add their own store's products」要紅。"
   }
  ]
 }
