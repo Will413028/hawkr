@@ -176,7 +176,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
    "old": "\t\ttotal := existing + quantity\n",
-   "new": "\t\ttotal := quantity\n",
+   "new": "\t\ttotal := quantity + 0*existing\n",
    "test": "internal/httpapi/cart/characterization ^TestMonolith$",
    "why": "加入改成覆寫：情境「adding the same sku again sums the quantity」要紅。"
   },
@@ -194,7 +194,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
    "old": "WithMetadata(\"availableQuantity\", strconv.Itoa(int(p.Available)))",
-   "new": "WithMetadata(\"availableQuantity\", \"0\")",
+   "new": "WithMetadata(\"availableQuantity\", strconv.Itoa(0*int(p.Available)))",
    "test": "internal/httpapi/cart/characterization ^TestMonolith$",
    "why": "庫存不足不帶可買件數：情境「adding more than the stock is rejected with the available quantity」要紅。"
   },
