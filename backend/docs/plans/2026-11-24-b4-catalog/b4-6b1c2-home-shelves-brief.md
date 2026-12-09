@@ -39,3 +39,19 @@ Shopify：商品集合（collection）分規則集合（smart collection，條�
 ## 範圍外
 
 生鮮時期的其他殘留（admin 商品頁、Banner 編輯器、`dev_seed.go`、assistant 文案與測試資料、seller 測試假資料；搜尋：`rg -l "生鮮|產地|蔬菜|水果|海鮮|肉品|肉類|蛋奶|農產|小農|冷凍|冷藏|溫層" website admin/src backend/internal -g '!*.gen.*'`）另列待辦，不併入本階段。
+
+## 初版首頁區塊（seed，已決 2026-12-09 Will 同意草稿）
+
+| # | 種類 | 集合 | 標題 zh-TW / en | 介紹 zh-TW / en |
+|---|---|---|---|---|
+| 1 | 人工集合 | 編輯推薦（空集合時不顯示） | 編輯推薦 / Editor's picks | 這週我們挑的好物 / Handpicked this week |
+| 2 | 規則集合 | 全部可曝光商品，最新排序 | 新上架 / New arrivals | 剛上架的商品 / Just landed |
+| 3 | 規則集合 | `on_sale`，銷量排序 | 限時優惠 / On sale | 有折扣的商品，售完為止 / Discounted while stocks last |
+| 4 | 推薦店家 | 既有推薦店家排序 | 推薦店家 / Featured shops | 值得逛逛的店家 / Shops worth a visit |
+| 5 | 規則集合 | 分類：女裝男裝＋鞋包配件 | 穿搭選品 / Fashion | 上衣、鞋包一次逛 / Tops, shoes and bags |
+| 6 | 規則集合 | 分類：3C 電子 | 3C 新品 / Tech | 手機、耳機與周邊 / Phones, audio and accessories |
+| 7 | 規則集合 | 分類：居家生活＋廚房餐具 | 居家好物 / Home & kitchen | 讓家裡更好住 / For a better home |
+| 8 | 規則集合 | 分類：運動戶外 | 運動戶外 / Sports & outdoors | 動起來需要的裝備 / Gear to get moving |
+| 9 | 貼文 | 公開貼文 | 店家動態 / From the shops | 店家的最新消息 / Latest from sellers |
+
+多分類區塊用 `ProductFilter.category_ids`（多值為 OR）。
