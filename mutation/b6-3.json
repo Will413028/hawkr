@@ -206,6 +206,24 @@
    "new": "\tif false && slices.Contains(own, storeID) {\n",
    "test": "internal/httpapi/cart/characterization ^TestMonolith$",
    "why": "拿掉自己店的檢查：情境「sellers cannot add their own store's products」要紅。"
+  },
+  {
+   "id": "scenario-line-insufficient-as-not-purchasable",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tcase catalog.PurchaseInsufficientStock:\n",
+   "new": "\tcase catalog.Purchase{}.Status:\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "列的不足顯示成買不到：情境「lines show why they cannot be checked out」要紅。"
+  },
+  {
+   "id": "scenario-line-quantity-cap-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif total > model.MaxLineQuantity {\n",
+   "new": "\t\tif false {\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "拿掉單列 99 件上限：情境「a line holds at most 99 units」要紅。"
   }
  ]
 }

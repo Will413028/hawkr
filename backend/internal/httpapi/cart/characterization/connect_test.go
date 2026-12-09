@@ -116,8 +116,12 @@ func (d *connectDriver) SetStock(ctx context.Context, seller ch.Caller, sku Sku,
 	if err != nil {
 		return err
 	}
+	skus := cur.Msg.GetProduct().GetSkus()
+	if len(skus) != 1 {
+		return fmt.Errorf("商品有 %d 個規格，預期 1 個", len(skus))
+	}
 	_, err = d.sellers[seller].SetStock(ctx, connect.NewRequest(&catalogpb.SetStockRequest{
-		SkuId: sku.SkuID, Quantity: quantity, ExpectedQuantity: cur.Msg.GetProduct().GetSkus()[0].GetStockQty(), RequestId: uuid.NewV4().String(),
+		SkuId: sku.SkuID, Quantity: quantity, ExpectedQuantity: skus[0].GetStockQty(), RequestId: uuid.NewV4().String(),
 	}))
 	return err
 }

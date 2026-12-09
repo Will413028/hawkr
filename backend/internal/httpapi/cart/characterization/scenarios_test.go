@@ -129,8 +129,8 @@ var scenarios = []ch.Scenario[Driver]{
 		if len(first.Lines) != 2 || first.Lines[0].SkuID != a.SkuID || first.Lines[1].SkuID != b.SkuID {
 			t.Errorf("組內順序 %+v，預期依加入時間", first.Lines)
 		}
-		if first.SelectedSubtotal != 200 || !first.HasFeePreview {
-			t.Errorf("勾選小計 %d、運費預覽 %v，預期 200 且有預覽", first.SelectedSubtotal, first.HasFeePreview)
+		if first.SelectedSubtotal != 200 || !first.HasFeePreview || first.FeeNotConfigured {
+			t.Errorf("勾選小計 %d、運費預覽 %v、未設定 %v，預期 200 且有金額預覽（測試店家設好了運費）", first.SelectedSubtotal, first.HasFeePreview, first.FeeNotConfigured)
 		}
 		if second := c.Groups[1]; second.SelectedSubtotal != 0 || second.HasFeePreview {
 			t.Errorf("沒勾選的組 %+v，預期小計 0、沒有運費預覽", second)
@@ -147,6 +147,17 @@ var scenarios = []ch.Scenario[Driver]{
 		wantStock(t, err, 3)
 		if l := lineOf(t, ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer))), s.SkuID); l.Quantity != 2 {
 			t.Errorf("被拒後 %d 件，預期仍是 2", l.Quantity)
+		}
+	}},
+	{Name: "a line holds at most 99 units", Run: func(ctx context.Context, t ch.T, d Driver) {
+		s := listed(ctx, t, d, ch.Seller, 10, 200)
+		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 50)))
+		_, err := d.Add(ctx, ch.Buyer, s.SkuID, 50)
+		ch.WantKind(t, err, ErrRejected)
+		_, err = d.Update(ctx, ch.Buyer, s.SkuID, 100)
+		ch.WantKind(t, err, ch.ErrInvalid)
+		if l := lineOf(t, ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer))), s.SkuID); l.Quantity != 50 {
+			t.Errorf("被拒後 %d 件，預期仍是 50", l.Quantity)
 		}
 	}},
 	{Name: "out of stock sku is rejected with zero available (D4)", Run: func(ctx context.Context, t ch.T, d Driver) {
