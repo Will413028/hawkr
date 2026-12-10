@@ -3,7 +3,10 @@
 import { create } from "@bufbuild/protobuf";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
+	type CartLine,
 	CartLineSchema,
+	CartLineUnavailabilitySchema,
+	CartLineUnavailableReason,
 	CartSchema,
 	CartStoreGroupSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
@@ -131,21 +134,32 @@ import { useCartUiStore } from "@/features/cart/cartUiStore";
 import { messagesFor } from "@/lib/intl/config";
 import CartClient from "./CartClient";
 
-function installCart(quantity: number, maxQuantity: number) {
+function installCart(
+	quantity: number,
+	maxQuantity: number,
+	options: {
+		availableQuantity?: number;
+		maxQuantityMessage?: string;
+		unavailability?: CartLine["unavailability"];
+	} = {},
+) {
 	const item = create(CartLineSchema, {
 		skuId: "sku-quantity",
 		productId: "product-quantity",
 		title: "上限測試商品",
 		quantity,
-		availableQuantity: 50,
+		availableQuantity: options.availableQuantity ?? 50,
 		maxQuantity,
 		maxQuantityMessage:
 			maxQuantity > 0
 				? create(LocalizedMessageSchema, {
 						locale: "zh-TW",
-						message: "同一個規格在購物車裡最多 7 件",
+						message:
+							options.maxQuantityMessage ??
+							`同一個規格在購物車裡最多 ${maxQuantity} 件`,
 					})
 				: undefined,
+		unavailability: options.unavailability,
 	});
 	const group = create(CartStoreGroupSchema, {
 		store: create(StoreCardSchema, { id: "store-quantity", name: "測試店家" }),
@@ -215,6 +229,11 @@ describe("CartClient quantity limits", () => {
 		const quantity = await screen.findByRole("spinbutton", {
 			name: "上限測試商品 數量",
 		});
+		const hintId = quantity.getAttribute("aria-describedby");
+		expect(hintId).not.toBeNull();
+		const hint = screen.getByRole("status");
+		expect(hint.textContent).toBe("");
+		expect(hint.id).toBe(hintId);
 		fireEvent.change(quantity, { target: { value: "200" } });
 		fireEvent.blur(quantity);
 		await waitFor(() =>
@@ -225,12 +244,9 @@ describe("CartClient quantity limits", () => {
 			name: "增加 上限測試商品 數量",
 		});
 		expect((increment as HTMLButtonElement).disabled).toBe(true);
-		const hint = screen.getByRole("status");
 		expect(hint.textContent).toContain("同一個規格在購物車裡最多 7 件");
 		expect(hint.className).toContain("cart-type-support");
 		expect(hint.className).not.toContain("cart-tile__badge");
-		const hintId = quantity.getAttribute("aria-describedby");
-		expect(hintId).not.toBeNull();
 		expect(document.getElementById(hintId ?? "")?.textContent).toContain(
 			"同一個規格在購物車裡最多 7 件",
 		);
@@ -238,19 +254,42 @@ describe("CartClient quantity limits", () => {
 	});
 
 	it("clamps the stepper through directUpdateQty to the server maximum", async () => {
+		const stockMessage = "這個商品規格目前只剩 3 件";
+		const item = installCart(10, 3, {
+			availableQuantity: 3,
+			maxQuantityMessage: stockMessage,
+			unavailability: create(CartLineUnavailabilitySchema, {
+				reason: CartLineUnavailableReason.INSUFFICIENT_STOCK,
+				message: create(LocalizedMessageSchema, {
+					locale: "zh-TW",
+					message: stockMessage,
+				}),
+			}),
+		});
+		renderCart();
+		const decrement = await screen.findByRole("button", {
+			name: "減少 上限測試商品 數量",
+		});
+		fireEvent.click(decrement);
+		await waitFor(() =>
+			expect(state.updateQty).toHaveBeenCalledWith("sku-quantity", 3),
+		);
+		await waitFor(() => expect(item.quantity).toBe(3));
+		expect(screen.getByText(stockMessage)).toBeTruthy();
+		expect(screen.getAllByText(stockMessage)).toHaveLength(1);
+		expect(screen.getByRole("status").textContent).toBe("");
+	});
+
+	it("keeps the live region available without a max message", async () => {
 		const item = installCart(6, 7);
 		renderCart();
-		const increment = await screen.findByRole("button", {
-			name: "增加 上限測試商品 數量",
+		const quantity = await screen.findByRole("spinbutton", {
+			name: "上限測試商品 數量",
 		});
-		fireEvent.click(increment);
-		await waitFor(() =>
-			expect(state.updateQty).toHaveBeenCalledWith("sku-quantity", 7),
-		);
-		await waitFor(() => expect(item.quantity).toBe(7));
-		await waitFor(() =>
-			expect((increment as HTMLButtonElement).disabled).toBe(true),
-		);
+		const status = screen.getByRole("status");
+		expect(status.textContent).toBe("");
+		expect(quantity.getAttribute("aria-describedby")).toBe(status.id);
+		expect(item.quantity).toBe(6);
 	});
 
 	it("disables all quantity controls at zero so no remove confirmation can run", async () => {
@@ -260,6 +299,9 @@ describe("CartClient quantity limits", () => {
 		const quantity = await screen.findByRole("spinbutton", {
 			name: "上限測試商品 數量",
 		});
+		const status = screen.getByRole("status");
+		expect(status.textContent).toBe("");
+		expect(quantity.getAttribute("aria-describedby")).toBe(status.id);
 		const decrement = screen.getByRole("button", {
 			name: "減少 上限測試商品 數量",
 		}) as HTMLButtonElement;

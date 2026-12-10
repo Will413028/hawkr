@@ -104,7 +104,8 @@ export function CartProductTile({
 	const qtyDraft = editingValue ?? String(item.quantity);
 	const atMax = item.quantity >= max;
 	const quantityHintId = React.useId();
-	const quantityHint = atMax ? item.maxQuantityMessage?.message : undefined;
+	const quantityHint =
+		atMax && !isUnavailable ? item.maxQuantityMessage?.message : undefined;
 	const inputDisabled =
 		quantityUnavailable || operationBlocked || pendingAction != null;
 	const checkboxDisabled =
@@ -158,15 +159,13 @@ export function CartProductTile({
 					{item.skuName ? (
 						<small className="cart-tile__spec">規格 : {item.skuName}</small>
 					) : null}
-					{quantityHint ? (
-						<small
-							id={quantityHintId}
-							className="cart-type-support text-hk-muted"
-							role="status"
-						>
-							{quantityHint}
-						</small>
-					) : null}
+					<small
+						id={quantityHintId}
+						className="cart-type-support text-hk-muted"
+						role="status"
+					>
+						{quantityHint}
+					</small>
 				</div>
 
 				<div className="cart-tile__meta">
@@ -234,7 +233,7 @@ export function CartProductTile({
 					}}
 					disabled={inputDisabled}
 					aria-label={`${item.title} 數量`}
-					aria-describedby={quantityHint ? quantityHintId : undefined}
+					aria-describedby={quantityHintId}
 					aria-busy={pendingAction === "commit-quantity" || undefined}
 				/>
 				<Button

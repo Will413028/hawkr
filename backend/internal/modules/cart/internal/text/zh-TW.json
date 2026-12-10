@@ -7,7 +7,7 @@
           "type": "integer"
         }
       },
-      "description": "規格有庫存但少於要求的數量。"
+      "description": "加入購物車時庫存少於要求數量，或顯示庫存限制可購買件數的提示。"
     },
     "cart.line_limit_reached": {
       "message": "購物車最多放 {max} 種規格，請先移除一些再加入",
@@ -50,7 +50,7 @@
           "type": "integer"
         }
       },
-      "description": "加入購物車後，同一個規格的數量加總會超過單列上限。"
+      "description": "加入購物車後，同一個規格的數量加總會超過單列上限，或顯示單列上限提示。"
     },
     "cart.sku_ids_invalid": {
       "message": "請指定 1 到 {max} 個商品規格",

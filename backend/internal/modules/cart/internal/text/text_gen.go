@@ -16,7 +16,7 @@ type CartInsufficientStockArgs struct {
 func CartInsufficientStock(l uitext.Locale, a CartInsufficientStockArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Only " + strconv.Itoa(a.Available) + " of this item are left", Locale: uitext.EN}
+		return uitext.Message{Text: "Only " + strconv.Itoa(a.Available) + " left in stock", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個商品規格目前只剩 " + strconv.Itoa(a.Available) + " 件", Locale: uitext.ZhTW}
 }

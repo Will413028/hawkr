@@ -1,7 +1,7 @@
 {
   "default": {
     "cart.insufficient_stock": {
-      "message": "Only {available} of this item are left"
+      "message": "Only {available} left in stock"
     },
     "cart.line_limit_reached": {
       "message": "Your cart can hold at most {max} items. Remove some before adding more."
