@@ -3,6 +3,7 @@ package cart
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -114,7 +115,7 @@ func sampleCart() cart.Cart {
 			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3), MaxQuantity: 1},
 		}},
 		{StoreID: 8, ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
-		{StoreID: 0, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.SkuSnapshot{}.Purchase(1)}}},
+		{StoreID: 9, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.Purchase{Status: catalog.PurchaseNotPurchasable}}}},
 	}}
 }
 
@@ -128,8 +129,8 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 	if len(m.buyers) != 1 || m.buyers[0] != 50 || len(m.selected) != 1 || m.selected[0] != skuA {
 		t.Fatalf("buyers=%v selected=%v", m.buyers, m.selected)
 	}
-	if len(cards.asked) != 1 || len(cards.asked[0]) != 2 || cards.asked[0][0] != 7 || cards.asked[0][1] != 8 {
-		t.Fatalf("店家卡片只查真的店家：%v", cards.asked)
+	if len(cards.asked) != 1 || !slices.Equal(cards.asked[0], []int64{7, 8, 9}) {
+		t.Fatalf("每一組的店家都查卡片：%v", cards.asked)
 	}
 }
 
@@ -167,14 +168,14 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 	}
 	gone := c.GetGroups()[2]
 	if gone.Store != nil || gone.ShippingFeePreview != nil {
-		t.Fatalf("規格已不存在的組=%v", gone)
+		t.Fatalf("已刪規格所在、讀不到卡片的店=%v", gone)
 	}
 	l := gone.GetLines()[0]
 	if l.GetProductId() != "" || l.GetTitle() != "" || l.Price != nil || l.GetAvailableQuantity() != 0 ||
 		l.GetMaxQuantity() != 0 || l.MaxQuantityMessage != nil ||
 		l.GetUnavailability().GetReason() != pb.CartLineUnavailableReason_CART_LINE_UNAVAILABLE_REASON_NOT_PURCHASABLE ||
 		l.GetUnavailability().GetMessage().GetMessage() != "這件商品目前無法購買" {
-		t.Fatalf("規格已不存在的列=%v", l)
+		t.Fatalf("已刪規格的列=%v", l)
 	}
 }
 

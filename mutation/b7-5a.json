@@ -148,8 +148,8 @@
       "id": "worker-review-module-wiring-missing",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "Coupon: couponModule, CRM: crmModule, Review: reviewModule,",
-      "new": "Coupon: couponModule, CRM: crmModule,",
+      "old": "Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,",
+      "new": "Coupon: couponModule, CRM: crmModule, Cart: cartModule,",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 production worker builder 傳給 assembly 的 Review 後，必填依賴檢查與 app builder 行為測試應失敗。"
     },

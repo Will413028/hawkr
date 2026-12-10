@@ -43,6 +43,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -601,6 +602,7 @@ type workerAssemblyDeps struct {
 	Orders            procurement.OrderCreator
 	Coupon            *coupon.Module
 	CRM               *crm.Module
+	Cart              *cart.Module
 	Review            *review.Module
 	Jobs              jobs.Enqueuer
 	RabbitURL         string
@@ -661,6 +663,9 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.CRM == nil {
 		return errors.New("app: missing required worker dependency CRM")
+	}
+	if deps.Cart == nil {
+		return errors.New("app: missing required worker dependency Cart")
 	}
 	if deps.Review == nil {
 		return errors.New("app: missing required worker dependency Review")
@@ -787,6 +792,8 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registerProcurementWorkers(registry, procurementModule)
 	registry.addWorkers(deps.CRM.AddWorkers)
 	registry.addPeriodic(deps.CRM.PeriodicJobs())
+	registry.addWorkers(deps.Cart.AddWorkers)
+	registry.addPeriodic(deps.Cart.PeriodicJobs())
 	registerCouponWorkers(registry, deps.Coupon)
 	registry.addWorkers(deps.BuyerConsumer.AddWorkers)
 	registerCRMConsumer(registry, deps.CRMConsumer)
@@ -1017,7 +1024,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Events: eventWiring,
 		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
 		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule, Orders: procurementOrders{orders},
-		Coupon: couponModule, CRM: crmModule, Review: reviewModule,
+		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
 		Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
 		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer,

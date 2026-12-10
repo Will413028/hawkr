@@ -31,14 +31,15 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 	for _, l := range lines {
 		v := model.LineView{Line: l}
 		snap, ok := snaps[l.SkuID]
-		if !ok || snap.Deleted {
-			snap = catalog.SkuSnapshot{}
-			ok = false
+		if !ok {
+			return model.Cart{}, missingSku(l.SkuID)
 		}
-		if ok {
+		if snap.Deleted {
+			v.Purchase = catalog.Purchase{Status: catalog.PurchaseNotPurchasable}
+		} else {
 			v.Sku = &snap
+			v.Purchase = snap.Purchase(l.Quantity)
 		}
-		v.Purchase = snap.Purchase(l.Quantity)
 		v.MaxQuantity, v.MaxQuantityMessage = quantityLimit(uitext.LocaleFrom(ctx), v.Purchase)
 		i, seen := index[snap.StoreID]
 		if !seen {

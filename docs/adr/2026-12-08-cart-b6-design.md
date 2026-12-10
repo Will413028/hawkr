@@ -59,3 +59,8 @@ D2 的「訂單在同一個 transaction 扣庫存、建單、刪已買列」不�
 - 業界基線：commercetools 從購物車建單時帶購物車版本，不符就拒絕；Shopify、Saleor 從結帳物件建單。這裡用請求帶確認內容，是它們的輕量版；B8 若決定先確認付款再建單，改成伺服器端的結帳紀錄（觸發條件寫在單體計畫 B8）。
 - 不選：結帳時加鎖重讀購物車（訂單件數可能不是買家確認的，也沒防價格變動）；購物車版本號（改別家店的列也會讓結帳失敗，還要新增表）。
 
+
+## 修訂：購物車的保存期限與跨模組參照（2026-12-11，Will，B6-6 設計審查）
+
+- **D18 保存期限**：整台購物車最後一次修改滿 90 天就刪除，由 cart 的每日 River job `cart.expire` 做；`updated_at` 是它的依據。業界基線（2026-12-11 查官方文件）：commercetools 每台 cart 的 `deleteDaysAfterLastModification` 預設 90 天，登入顧客也一樣；Saleor 依最後變更刪除未完成的 checkout，有使用者的 90 天、匿名 30 天；Shopify Storefront 的 cart 建立後 30 天內過期。原設計沿用 Java「登入者的列永久保存」，`updated_at` 沒有讀取者。不選：刪掉 `updated_at`、不設過期（偏離三家，已下架的規格長期佔住 100 列上限，個資沒有期限）。期限以整台為單位：commercetools 與 Saleor 都掛在 cart 上，不是單列。
+- **D19 跨模組參照**：catalog 的商品與規格只軟刪，由 arch 測試 `TestCatalogNeverHardDeletesProductsOrSkus` 守；cart 讀到查不到的規格就回內部錯誤，已軟刪的規格留在原店家的組、算不能買。原設計把查不到與已刪的規格都歸到店家 ID 0 的組，同一個 ID 兼「沒有店家」，handler 與自己店檢查都要對 0 特判。之後 catalog 若要硬刪，照 `buyer.BuyerDeleted` 的模式發刪除事件、cart 在同一個 transaction 刪列，並調整守門。不選：讀取時自動刪除查不到的列（掩蓋資料錯誤，讀取路徑帶寫入）。

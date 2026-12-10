@@ -51,7 +51,7 @@
    "file": "backend/internal/modules/cart/internal/line/assemble.go",
    "old": "\t\treturn model.ShippingFeePreview{}, nil\n",
    "new": "\t\treturn model.ShippingFeePreview{Configured: true}, nil\n",
-   "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+   "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore$",
    "why": "未設定運費顯示成 0 元運費（D10）。"
   },
   {
@@ -67,8 +67,8 @@
    "id": "delete-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\t_, err := q.DeleteLines(",
-   "new": "\tq := s.q(ctx)\n\t_, err := q.DeleteLines(",
+   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tn, err := q.DeleteLines(",
+   "new": "\tq := s.q(ctx)\n\tn, err := q.DeleteLines(",
    "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
    "why": "刪列不拿買家鎖：剛結帳刪掉的列會被並發的加入以舊數量寫回。"
   },
@@ -103,8 +103,8 @@
    "id": "purchased-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tif err := q.DeletePurchasedLines(",
-   "new": "\tq := s.q(ctx)\n\tif err := q.DeletePurchasedLines(",
+   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tnow := s.d.Now().UTC()\n\tdeleted, err := q.DeletePurchasedLines(",
+   "new": "\tq := s.q(ctx)\n\tnow := s.d.Now().UTC()\n\tdeleted, err := q.DeletePurchasedLines(",
    "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
    "why": "扣件數不拿買家鎖：並發的加入會以舊數量把已買的件數寫回。"
   },
@@ -152,15 +152,6 @@
    "new": "",
    "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
    "why": "能買的列也帶不能買的原因。"
-  },
-  {
-   "id": "handler-store-zero-card-lookup",
-   "stack": "go",
-   "file": "backend/internal/httpapi/cart/app.go",
-   "old": "\t\tif g.StoreID > 0 {\n",
-   "new": "\t\tif g.StoreID >= 0 {\n",
-   "test": "internal/httpapi/cart ^TestGetCartUsesTheCallersBuyerAndPassesTheSelection$",
-   "why": "已不存在的規格的組拿店家 ID 0 去查卡片。"
   },
   {
    "id": "handler-not-configured-as-zero",

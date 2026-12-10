@@ -23,7 +23,7 @@ func (q *Queries) CountLines(ctx context.Context, buyerID int64) (int32, error) 
 	return column_1, err
 }
 
-const decrementPurchasedLines = `-- name: DecrementPurchasedLines :exec
+const decrementPurchasedLines = `-- name: DecrementPurchasedLines :execrows
 UPDATE cart.cart_lines AS c
 SET quantity = c.quantity - p.quantity, updated_at = $1
 FROM (SELECT unnest($3::uuid[]) AS sku_id, unnest($4::integer[]) AS quantity) AS p
@@ -37,14 +37,17 @@ type DecrementPurchasedLinesParams struct {
 	Quantities []int32
 }
 
-func (q *Queries) DecrementPurchasedLines(ctx context.Context, arg DecrementPurchasedLinesParams) error {
-	_, err := q.db.Exec(ctx, decrementPurchasedLines,
+func (q *Queries) DecrementPurchasedLines(ctx context.Context, arg DecrementPurchasedLinesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decrementPurchasedLines,
 		arg.Now,
 		arg.BuyerID,
 		arg.SkuIds,
 		arg.Quantities,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteBuyerLines = `-- name: DeleteBuyerLines :execrows
@@ -53,6 +56,25 @@ DELETE FROM cart.cart_lines WHERE buyer_id = $1
 
 func (q *Queries) DeleteBuyerLines(ctx context.Context, buyerID int64) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteBuyerLines, buyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteExpiredBuyerLines = `-- name: DeleteExpiredBuyerLines :execrows
+DELETE FROM cart.cart_lines AS c
+WHERE c.buyer_id = $1::bigint
+  AND NOT EXISTS (SELECT 1 FROM cart.cart_lines AS r WHERE r.buyer_id = $1::bigint AND r.updated_at >= $2::timestamptz)
+`
+
+type DeleteExpiredBuyerLinesParams struct {
+	BuyerID int64
+	Cutoff  time.Time
+}
+
+func (q *Queries) DeleteExpiredBuyerLines(ctx context.Context, arg DeleteExpiredBuyerLinesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredBuyerLines, arg.BuyerID, arg.Cutoff)
 	if err != nil {
 		return 0, err
 	}
@@ -76,7 +98,7 @@ func (q *Queries) DeleteLines(ctx context.Context, arg DeleteLinesParams) (int64
 	return result.RowsAffected(), nil
 }
 
-const deletePurchasedLines = `-- name: DeletePurchasedLines :exec
+const deletePurchasedLines = `-- name: DeletePurchasedLines :execrows
 DELETE FROM cart.cart_lines AS c
 USING (SELECT unnest($1::uuid[]) AS sku_id, unnest($2::integer[]) AS quantity) AS p
 WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id AND c.quantity <= p.quantity
@@ -88,9 +110,12 @@ type DeletePurchasedLinesParams struct {
 	BuyerID    int64
 }
 
-func (q *Queries) DeletePurchasedLines(ctx context.Context, arg DeletePurchasedLinesParams) error {
-	_, err := q.db.Exec(ctx, deletePurchasedLines, arg.SkuIds, arg.Quantities, arg.BuyerID)
-	return err
+func (q *Queries) DeletePurchasedLines(ctx context.Context, arg DeletePurchasedLinesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePurchasedLines, arg.SkuIds, arg.Quantities, arg.BuyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const lineQuantity = `-- name: LineQuantity :one
@@ -107,6 +132,42 @@ func (q *Queries) LineQuantity(ctx context.Context, arg LineQuantityParams) (int
 	var quantity int32
 	err := row.Scan(&quantity)
 	return quantity, err
+}
+
+const listExpiredBuyers = `-- name: ListExpiredBuyers :many
+SELECT buyer_id
+FROM cart.cart_lines
+WHERE buyer_id > $1
+GROUP BY buyer_id
+HAVING max(updated_at) < $2
+ORDER BY buyer_id
+LIMIT $3
+`
+
+type ListExpiredBuyersParams struct {
+	AfterBuyerID int64
+	Cutoff       time.Time
+	MaxRows      int32
+}
+
+func (q *Queries) ListExpiredBuyers(ctx context.Context, arg ListExpiredBuyersParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listExpiredBuyers, arg.AfterBuyerID, arg.Cutoff, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLines = `-- name: ListLines :many
@@ -148,6 +209,20 @@ SELECT pg_advisory_xact_lock(hashtextextended('cart.lines:' || $1::bigint, 0))
 
 func (q *Queries) LockBuyerCart(ctx context.Context, buyerID int64) error {
 	_, err := q.db.Exec(ctx, lockBuyerCart, buyerID)
+	return err
+}
+
+const touchBuyerLines = `-- name: TouchBuyerLines :exec
+UPDATE cart.cart_lines SET updated_at = $1 WHERE buyer_id = $2
+`
+
+type TouchBuyerLinesParams struct {
+	Now     time.Time
+	BuyerID int64
+}
+
+func (q *Queries) TouchBuyerLines(ctx context.Context, arg TouchBuyerLinesParams) error {
+	_, err := q.db.Exec(ctx, touchBuyerLines, arg.Now, arg.BuyerID)
 	return err
 }
 

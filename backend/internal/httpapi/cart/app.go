@@ -158,9 +158,7 @@ func (h *App) RemoveCartItems(ctx context.Context, req *connect.Request[pb.Remov
 func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 	var storeIDs []int64
 	for _, g := range c.Groups {
-		if g.StoreID > 0 {
-			storeIDs = append(storeIDs, g.StoreID)
-		}
+		storeIDs = append(storeIDs, g.StoreID)
 	}
 	cards, err := h.storeCards(ctx, storeIDs)
 	if err != nil {
