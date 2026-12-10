@@ -173,10 +173,13 @@ function SellerSelectionPreview() {
 	const [notice, setNotice] = useState("");
 	const items = groups.flatMap((group) => group.lines);
 	const activeItem = items.find((item) => selected[item.skuId]);
-	const activeGroup = groups.find((group) =>
+	const activeGroupIndex = groups.findIndex((group) =>
 		group.lines.some((item) => item.skuId === activeItem?.skuId),
 	);
-	const activeSeller = activeGroup ? cartSellerKeyOf(activeGroup) : null;
+	const activeSeller =
+		activeGroupIndex < 0
+			? null
+			: cartSellerKeyOf(groups[activeGroupIndex], activeGroupIndex);
 	function removeItems(ids: string[], message: string) {
 		const removed = new Set(ids);
 		setGroups((current) =>
@@ -215,15 +218,17 @@ function SellerSelectionPreview() {
 	return (
 		<QueryClientProvider client={queryClient}>
 			<div className="catalog-stack" style={{ maxWidth: 1000 }}>
-				{groups.map((sourceGroup) => {
+				{groups.map((sourceGroup, groupIndex) => {
 					const group = previewGroup(
 						previewSellers.find(
-							(seller) => seller.sellerStoreId === cartSellerKeyOf(sourceGroup),
+							(seller) =>
+								seller.sellerStoreId ===
+								cartSellerKeyOf(sourceGroup, groupIndex),
 						) ?? previewSellers[0],
 						sourceGroup.lines,
 						selected,
 					);
-					const groupKey = cartSellerKeyOf(group);
+					const groupKey = cartSellerKeyOf(group, groupIndex);
 					return (
 						<SellerGroupCard
 							key={groupKey}

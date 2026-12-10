@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { create } from "@bufbuild/protobuf";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
@@ -8,9 +10,10 @@ import {
 	CartStoreGroupSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const repository = vi.hoisted(() => ({
 	addCartItem: vi.fn(),
@@ -69,6 +72,8 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	repository.addCartItem.mockResolvedValue(create(CartSchema, {}));
 });
+
+afterEach(cleanup);
 
 describe("cart Connect contract", () => {
 	it("sends the resolved SKU in the AddCartItem request", async () => {
@@ -215,17 +220,60 @@ describe("cart Connect contract", () => {
 		);
 		const input =
 			insufficientHtml.match(/<input\b[^>]*type="number"[^>]*>/)?.[0] ?? "";
-		const decrement =
-			insufficientHtml.match(
-				/<button\b[^>]*aria-label="減少 不足庫存商品 數量"[^>]*>/,
-			)?.[0] ?? "";
 		const increment =
 			insufficientHtml.match(
 				/<button\b[^>]*aria-label="增加 不足庫存商品 數量"[^>]*>/,
 			)?.[0] ?? "";
 		expect(input).toContain('max="3"');
 		expect(input).not.toContain("disabled");
-		expect(decrement).not.toContain("disabled");
 		expect(increment).toContain("disabled");
+		render(
+			React.createElement(CartProductTile, {
+				item: insufficientItem,
+				isChecked: false,
+				onCheck: () => {},
+				onChangeQty: () => {},
+				onCommitQty: () => {},
+				onIncrement: () => {},
+				onDecrement: () => {},
+				onSaveForLater: () => {},
+				onRemove: () => {},
+			}),
+		);
+		const decrement = screen.getByRole("button", {
+			name: "減少 不足庫存商品 數量",
+		});
+		expect(decrement).toBeTruthy();
+		expect((decrement as HTMLButtonElement).disabled).toBe(false);
+	});
+
+	it("disables quantity edits for unavailable reasons outside the allowed list", () => {
+		const item = create(CartLineSchema, {
+			skuId: "sku-3",
+			productId: "product-3",
+			title: "未知原因商品",
+			quantity: 1,
+			availableQuantity: 3,
+			unavailability: create(CartLineUnavailabilitySchema, {
+				reason: CartLineUnavailableReason.UNSPECIFIED,
+			}),
+		});
+		render(
+			React.createElement(CartProductTile, {
+				item,
+				isChecked: false,
+				onCheck: () => {},
+				onChangeQty: () => {},
+				onCommitQty: () => {},
+				onIncrement: () => {},
+				onDecrement: () => {},
+				onSaveForLater: () => {},
+				onRemove: () => {},
+			}),
+		);
+		const quantity = screen.getByRole("spinbutton", {
+			name: "未知原因商品 數量",
+		}) as HTMLInputElement;
+		expect(quantity.disabled).toBe(true);
 	});
 });

@@ -177,7 +177,7 @@ function cartItemsToCheckoutItems(items: CartLine[]): CheckoutItemInput[] {
 
 export default function CheckoutClient() {
 	const t = useTranslations("order.checkout");
-	const retryText = useTranslations("account.blocked");
+	const commonText = useTranslations("common");
 	const router = useObservedRouter("checkout");
 	useZoneIdentity();
 	const queryClient = useQueryClient();
@@ -204,6 +204,7 @@ export default function CheckoutClient() {
 		previewError,
 		previewNonce,
 	} = transient;
+	const [previewAttemptEpoch, setPreviewAttemptEpoch] = React.useState(0);
 	const error = transient.error.message;
 	const errorAction = transient.error.action;
 	const setSubmitting = React.useCallback(
@@ -257,7 +258,6 @@ export default function CheckoutClient() {
 	const beginCheckoutFiredRef = React.useRef(false);
 	const resetAttemptRefs = React.useCallback(() => {
 		submittingRef.current = false;
-		previewRequestedRef.current = null;
 		beginCheckoutFiredRef.current = false;
 	}, []);
 
@@ -280,6 +280,7 @@ export default function CheckoutClient() {
 	useBFCacheReset(() => {
 		attemptIdRef.current = null;
 		dispatchTransient({ type: "NEW_ATTEMPT" });
+		setPreviewAttemptEpoch((current) => current + 1);
 		resetAttemptRefs();
 	});
 
@@ -341,75 +342,94 @@ export default function CheckoutClient() {
 			draft.deliveryTemp,
 			draft.coupon?.templateId ?? "",
 			previewNonce,
+			previewAttemptEpoch,
 		].join(":");
-	}, [draft, selectedItems, previewNonce]);
+	}, [draft, selectedItems, previewNonce, previewAttemptEpoch]);
+	const latestPreviewTokenRef = React.useRef(previewToken);
+	latestPreviewTokenRef.current = previewToken;
+	const previewContextRef = React.useRef({
+		draft,
+		selectedItems,
+		checkoutItems,
+		cartGroups: cart.groups,
+		hasInvalidCartItems,
+		hasRequiredRecipient,
+	});
+	previewContextRef.current = {
+		draft,
+		selectedItems,
+		checkoutItems,
+		cartGroups: cart.groups,
+		hasInvalidCartItems,
+		hasRequiredRecipient,
+	};
+	const effectPreviewTokenRef = React.useRef<string | null>(null);
 
 	React.useEffect(() => {
-		setPreviewError(null);
+		if (effectPreviewTokenRef.current !== previewToken) {
+			effectPreviewTokenRef.current = previewToken;
+			previewRequestedRef.current = null;
+			setPreview(null);
+			setPreviewError(null);
+			setPreviewLoading(false);
+		}
+		const context = previewContextRef.current;
 		if (
-			!draft ||
+			!context.draft ||
 			!cart.selectionPreviewReady ||
 			cart.error ||
-			selectedItems.length === 0 ||
-			hasInvalidCartItems ||
-			!hasRequiredRecipient
+			context.selectedItems.length === 0 ||
+			context.hasInvalidCartItems ||
+			!context.hasRequiredRecipient
 		) {
-			setPreviewLoading(false);
+			if (previewRequestedRef.current !== previewToken) {
+				setPreviewLoading(false);
+			}
 			return;
 		}
 		if (previewRequestedRef.current === previewToken) return;
 
-		let cancelled = false;
+		const previewDraft = context.draft;
 		previewRequestedRef.current = previewToken;
-		setPreview(null);
+		setPreviewError(null);
 		setPreviewLoading(true);
 		const previewBody = {
-			items: checkoutItems,
-			deliveryTemp: draft.deliveryTemp,
-			...(draft.coupon?.templateId
-				? { couponTemplateId: draft.coupon.templateId }
+			items: context.checkoutItems,
+			deliveryTemp: previewDraft.deliveryTemp,
+			...(previewDraft.coupon?.templateId
+				? { couponTemplateId: previewDraft.coupon.templateId }
 				: {}),
 		};
 		void previewCheckout(previewBody)
 			.then((result) => {
-				if (cancelled) return;
+				if (latestPreviewTokenRef.current !== previewToken) return;
 				setPreview(result);
 				if (!beginCheckoutFiredRef.current) {
 					beginCheckoutFiredRef.current = true;
 					trackBeginCheckout(
-						selectedItems,
+						context.selectedItems,
 						{
 							value: Number(result.totalPayAmount) || 0,
-							coupon: draft.coupon?.title,
+							coupon: previewDraft.coupon?.title,
 						},
-						cart.groups,
+						context.cartGroups,
 					);
 				}
 			})
 			.catch((e) => {
-				if (!cancelled) {
+				if (latestPreviewTokenRef.current === previewToken) {
 					setPreviewError(e instanceof Error ? e.message : "結帳預覽失敗");
 				}
 			})
 			.finally(() => {
-				if (!cancelled) setPreviewLoading(false);
+				if (latestPreviewTokenRef.current === previewToken) {
+					setPreviewLoading(false);
+				}
 			});
-		return () => {
-			cancelled = true;
-			if (previewRequestedRef.current === previewToken) {
-				previewRequestedRef.current = null;
-			}
-		};
 	}, [
-		checkoutItems,
 		cart.error,
-		cart.groups,
 		cart.selectionPreviewReady,
-		draft,
-		hasInvalidCartItems,
-		hasRequiredRecipient,
 		previewToken,
-		selectedItems,
 		setPreview,
 		setPreviewError,
 		setPreviewLoading,
@@ -425,7 +445,7 @@ export default function CheckoutClient() {
 				message={cart.error}
 				link={false}
 				onRetry={() => void cart.refresh()}
-				retryLabel={retryText("retry")}
+				retryLabel={commonText("retry")}
 			/>
 		);
 	}
@@ -447,6 +467,8 @@ export default function CheckoutClient() {
 	}
 
 	const previewTotal = validPreviewTotal(preview);
+	const previewValuesReady = cart.selectionPreviewReady && preview !== null;
+	const previewCalculatingText = "計算中";
 	const previewSubtotal = preview?.subtotal ?? itemsSubtotal;
 	const previewShippingFee =
 		preview?.shippingFee != null && preview.shippingFee >= BigInt(0)
@@ -471,7 +493,6 @@ export default function CheckoutClient() {
 	const retryPreview = () => {
 		setPreview(null);
 		setPreviewError(null);
-		previewRequestedRef.current = null;
 		dispatchTransient({ type: "INCREMENT_PREVIEW_NONCE" });
 	};
 
@@ -718,7 +739,7 @@ export default function CheckoutClient() {
 						size="sm"
 						onClick={() => void cart.refresh()}
 					>
-						{retryText("retry")}
+						{commonText("retry")}
 					</Button>
 				</div>
 			) : null}
@@ -873,14 +894,16 @@ export default function CheckoutClient() {
 								商品小計
 							</dt>
 							<dd className="m-0 text-sm font-extrabold text-foreground">
-								{money(previewSubtotal)}
+								{previewValuesReady
+									? money(previewSubtotal)
+									: previewCalculatingText}
 							</dd>
 						</div>
 						<div className="flex justify-between items-center">
 							<dt className="text-xs font-bold text-foreground-soft">運費</dt>
 							<dd className="m-0 text-sm font-extrabold text-foreground">
-								{previewLoading
-									? "計算中"
+								{!previewValuesReady
+									? previewCalculatingText
 									: previewShippingFee === BigInt(0)
 										? "免運"
 										: money(previewShippingFee)}
@@ -902,7 +925,7 @@ export default function CheckoutClient() {
 							</dt>
 							<dd className="m-0 text-xl font-black text-hk-accent">
 								{previewLoading || grandTotal == null
-									? "計算中"
+									? previewCalculatingText
 									: money(grandTotal)}
 							</dd>
 						</div>

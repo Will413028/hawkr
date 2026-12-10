@@ -4,7 +4,7 @@ export type CartSelection = Record<string, boolean>;
 
 export function cartSellerKeyOf(
 	group: Pick<CartStoreGroup, "store">,
-	groupIndex = 0,
+	groupIndex: number,
 ): string {
 	return group.store?.id || `missing-store:${groupIndex}`;
 }

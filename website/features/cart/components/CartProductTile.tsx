@@ -92,8 +92,8 @@ export function CartProductTile({
 	const stockLow = stock > 0 && stock <= 5;
 	const reason = item.unavailability?.reason;
 	const quantityUnavailable =
-		reason === CartLineUnavailableReason.NOT_PURCHASABLE ||
-		reason === CartLineUnavailableReason.OUT_OF_STOCK;
+		item.unavailability != null &&
+		reason !== CartLineUnavailableReason.INSUFFICIENT_STOCK;
 	const lineTotal =
 		item.price === undefined ? undefined : item.price * BigInt(item.quantity);
 	const onSale =

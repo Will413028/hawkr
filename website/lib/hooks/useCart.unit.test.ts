@@ -66,6 +66,29 @@ function cart(title: string) {
 	});
 }
 
+function cartWithLines(
+	lines: Array<{ skuId: string; title: string }>,
+	selectedSubtotal: bigint,
+) {
+	return create(CartSchema, {
+		totalQuantity: lines.length,
+		groups: [
+			create(CartStoreGroupSchema, {
+				selectedSubtotal,
+				lines: lines.map(({ skuId, title }) =>
+					create(CartLineSchema, {
+						skuId,
+						productId: `product-${skuId}`,
+						title,
+						quantity: 1,
+						availableQuantity: 5,
+					}),
+				),
+			}),
+		],
+	});
+}
+
 function queryWrapper() {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false, gcTime: Infinity } },
@@ -137,7 +160,6 @@ describe("useCart write and preview behavior", () => {
 
 		expect(outcome?.ok).toBe(true);
 		expect(cartRepo.removeFromCart).toHaveBeenCalledTimes(1);
-		expect(result.current.items[0]?.title).toBe("write-response");
 	});
 
 	it("returns success and exposes a failed preview read after a quantity write", async () => {
@@ -160,9 +182,95 @@ describe("useCart write and preview behavior", () => {
 
 		expect(outcome?.ok).toBe(true);
 		expect(cartRepo.setCartQuantity).toHaveBeenCalledTimes(1);
-		expect(result.current.items[0]?.title).toBe("write-response");
 		await waitFor(() => expect(result.current.error).toBe("preview failed"));
 		expect(result.current.selectionPreviewReady).toBe(false);
+	});
+
+	it("does not expose an empty-selection subtotal as ready when removing one selected line", async () => {
+		const initialCart = cartWithLines(
+			[
+				{ skuId: "sku-a", title: "A" },
+				{ skuId: "sku-b", title: "B" },
+			],
+			BigInt(300),
+		);
+		const selectedCart = cartWithLines(
+			[{ skuId: "sku-b", title: "B" }],
+			BigInt(200),
+		);
+		const writtenCart = cartWithLines(
+			[{ skuId: "sku-b", title: "B" }],
+			BigInt(0),
+		);
+		let resolveNextSelection!: (
+			value: ReturnType<typeof cartWithLines>,
+		) => void;
+		const nextSelectionRead = new Promise<ReturnType<typeof cartWithLines>>(
+			(resolve) => {
+				resolveNextSelection = resolve;
+			},
+		);
+		cartRepo.loadCart
+			.mockResolvedValueOnce(initialCart)
+			.mockImplementation((selectedSkuIds: readonly string[]) =>
+				selectedSkuIds.includes("sku-a")
+					? Promise.resolve(selectedCart)
+					: nextSelectionRead,
+			);
+		cartRepo.removeFromCart.mockResolvedValue(writtenCart);
+		const { Wrapper, client } = queryWrapper();
+		const observations: Array<{ ready: boolean; subtotal: bigint }> = [];
+		const hook = renderHook(
+			({ skuIds }: { skuIds: string[] }) => {
+				const value = useCart(skuIds);
+				observations.push({
+					ready: value.selectionPreviewReady,
+					subtotal: value.groups.reduce(
+						(sum, group) => sum + group.selectedSubtotal,
+						BigInt(0),
+					),
+				});
+				return value;
+			},
+			{
+				initialProps: { skuIds: ["sku-a", "sku-b"] },
+				wrapper: Wrapper,
+			},
+		);
+		await waitFor(() =>
+			expect(hook.result.current.selectionPreviewReady).toBe(true),
+		);
+
+		await act(async () => {
+			await hook.result.current.remove("sku-a");
+		});
+		await waitFor(() =>
+			expect(hook.result.current.items.map((item) => item.skuId)).toEqual([
+				"sku-b",
+			]),
+		);
+		expect(hook.result.current.selectionPreviewReady).toBe(false);
+		hook.rerender({ skuIds: ["sku-b"] });
+		expect(hook.result.current.selectionPreviewReady).toBe(false);
+		await act(async () => {
+			resolveNextSelection(selectedCart);
+		});
+		await waitFor(() =>
+			expect(hook.result.current.selectionPreviewReady).toBe(true),
+		);
+
+		expect(
+			observations.some(
+				({ ready, subtotal }) => ready && subtotal === BigInt(0),
+			),
+		).toBe(false);
+		expect(hook.result.current.groups[0]?.selectedSubtotal).toBe(BigInt(200));
+		expect(
+			client
+				.getQueryCache()
+				.getAll()
+				.some((query) => query.state.data === writtenCart),
+		).toBe(false);
 	});
 
 	it("keeps a ready preview after a rejected write", async () => {

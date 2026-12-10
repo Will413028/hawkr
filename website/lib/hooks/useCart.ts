@@ -82,6 +82,7 @@ export function useCart(
 		[identity, queryClient],
 	);
 	const [mutationError, setMutationError] = React.useState<string | null>(null);
+	const [selectionReadPending, setSelectionReadPending] = React.useState(false);
 	const cartQuery = useQuery({
 		queryKey: cartKey,
 		queryFn: accountQueryFn(status, () => loadCart(selectedKey)),
@@ -101,7 +102,10 @@ export function useCart(
 	const loading = accountQueryPending(status, cartQuery.isPending);
 	const refreshing = cartQuery.isFetching;
 	const selectionPreviewReady =
-		!cartQuery.isPlaceholderData && !cartQuery.isFetching && !cartQuery.error;
+		!selectionReadPending &&
+		!cartQuery.isPlaceholderData &&
+		!cartQuery.isFetching &&
+		!cartQuery.error;
 	const error =
 		mutationError ??
 		(cartQuery.error ? actionErrorText(cartQuery.error, defaults) : null);
@@ -110,6 +114,7 @@ export function useCart(
 	const refresh = React.useCallback(async () => {
 		setMutationError(null);
 		await cartQuery.refetch();
+		setSelectionReadPending(false);
 	}, [cartQuery.refetch]);
 
 	React.useEffect(() => {
@@ -171,12 +176,20 @@ export function useCart(
 			return { cart: writtenCart, selectedSkuIds: nextSelectedSkuIds };
 		},
 		onSuccess: ({ cart: writtenCart, selectedSkuIds: nextSelectedSkuIds }) => {
-			queryClient.setQueryData(cartKey, writtenCart);
 			const nextQueryKey = queryKeyForCart(identity, nextSelectedSkuIds);
-			queryClient.setQueryData(nextQueryKey, writtenCart);
+			const isEmptySelection = nextSelectedSkuIds.length === 0;
+			if (isEmptySelection) {
+				queryClient.setQueryData(nextQueryKey, writtenCart);
+			}
 			setMutationError(null);
-			if (nextSelectedSkuIds.length > 0) {
-				void fetchSelection(nextSelectedSkuIds).catch(() => {});
+			setSelectionReadPending(nextSelectedSkuIds.length > 0);
+			if (nextSelectedSkuIds.length !== selectedKey.length) {
+				void queryClient.invalidateQueries({ queryKey: cartKey, exact: true });
+			}
+			if (!isEmptySelection) {
+				void fetchSelection(nextSelectedSkuIds)
+					.then(() => setSelectionReadPending(false))
+					.catch(() => {});
 			}
 		},
 	});
