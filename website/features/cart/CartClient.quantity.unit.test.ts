@@ -231,7 +231,8 @@ describe("CartClient quantity limits", () => {
 		});
 		const hintId = quantity.getAttribute("aria-describedby");
 		expect(hintId).not.toBeNull();
-		const hint = screen.getByRole("status");
+		const hint = document.getElementById(hintId ?? "");
+		if (!hint) throw new Error("quantity hint was not rendered");
 		expect(hint.textContent).toBe("");
 		expect(hint.id).toBe(hintId);
 		fireEvent.change(quantity, { target: { value: "200" } });
@@ -271,13 +272,19 @@ describe("CartClient quantity limits", () => {
 			name: "減少 上限測試商品 數量",
 		});
 		fireEvent.click(decrement);
+		const quantity = await screen.findByRole("spinbutton", {
+			name: "上限測試商品 數量",
+		});
 		await waitFor(() =>
 			expect(state.updateQty).toHaveBeenCalledWith("sku-quantity", 3),
 		);
 		await waitFor(() => expect(item.quantity).toBe(3));
 		expect(screen.getByText(stockMessage)).toBeTruthy();
 		expect(screen.getAllByText(stockMessage)).toHaveLength(1);
-		expect(screen.getByRole("status").textContent).toBe("");
+		expect(
+			document.getElementById(quantity.getAttribute("aria-describedby") ?? "")
+				?.textContent,
+		).toBe("");
 	});
 
 	it("keeps the live region available without a max message", async () => {
@@ -286,7 +293,10 @@ describe("CartClient quantity limits", () => {
 		const quantity = await screen.findByRole("spinbutton", {
 			name: "上限測試商品 數量",
 		});
-		const status = screen.getByRole("status");
+		const status = document.getElementById(
+			quantity.getAttribute("aria-describedby") ?? "",
+		);
+		if (!status) throw new Error("quantity hint was not rendered");
 		expect(status.textContent).toBe("");
 		expect(quantity.getAttribute("aria-describedby")).toBe(status.id);
 		expect(item.quantity).toBe(6);
@@ -299,7 +309,10 @@ describe("CartClient quantity limits", () => {
 		const quantity = await screen.findByRole("spinbutton", {
 			name: "上限測試商品 數量",
 		});
-		const status = screen.getByRole("status");
+		const status = document.getElementById(
+			quantity.getAttribute("aria-describedby") ?? "",
+		);
+		if (!status) throw new Error("quantity hint was not rendered");
 		expect(status.textContent).toBe("");
 		expect(quantity.getAttribute("aria-describedby")).toBe(status.id);
 		const decrement = screen.getByRole("button", {

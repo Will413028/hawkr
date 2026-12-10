@@ -282,7 +282,7 @@ function SellerSelectionPreview() {
 						/>
 					);
 				})}
-				<p role="status" className="cart-type-support">
+				<p role="status" aria-label="購物車通知" className="cart-type-support">
 					{notice}
 				</p>
 			</div>
@@ -706,7 +706,7 @@ async function playSellerSelection(container: HTMLElement) {
 			.element(first.getByRole("checkbox", { name: `選擇 ${item.title}` }))
 			.toBeInTheDocument();
 	await expectTextContains(
-		() => canvas.getByRole("status"),
+		() => canvas.getByRole("status", { name: "購物車通知" }),
 		`已移除 ${sellerProducts[3].title}`,
 	);
 	await userEvent.click(
@@ -906,7 +906,7 @@ describe("Cart products", () => {
 		await userEvent.click(canvas.getByRole("button", { name: "移除" }));
 		await expectAbsent(() => canvas.queryByRole("spinbutton"));
 		await expectTextContains(
-			() => canvas.getByRole("status"),
+			() => canvas.getByRole("status", { name: "購物車通知" }),
 			`已移除 ${unavailable.title}`,
 		);
 	});
@@ -994,7 +994,7 @@ describe("Cart coupon sheet", () => {
 		);
 		await expectAbsent(() => screen.queryByRole("dialog"));
 		await expectTextContains(
-			() => canvas.getByRole("status"),
+			() => canvas.getByRole("status", { name: "購物車通知" }),
 			"已選擇：預覽優惠券・訂單折抵",
 		);
 		await userEvent.click(
