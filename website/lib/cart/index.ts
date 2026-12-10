@@ -6,7 +6,6 @@ import {
 	fetchCart,
 } from "./repo";
 
-export { resolveProductSkuInput } from "./resolve";
 export type { Cart, CartLine, CartStoreGroup } from "./types";
 
 export interface CartInput {

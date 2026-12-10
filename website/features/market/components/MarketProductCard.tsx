@@ -12,6 +12,7 @@ import Link from "@/components/shared/Link";
 import RestockNotifyButton from "@/components/shared/RestockNotifyButton";
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
 import { trackSelectItem } from "@/lib/analytics/events";
+import type { ResolvedCartInput } from "@/lib/cart";
 import { ProductAvailability } from "@/lib/catalog/public";
 import { useUiText } from "@/lib/i18n/ui-text";
 import { resolveCdnUrl } from "@/lib/media/cdn";
@@ -67,18 +68,6 @@ function MarketProductCard({
 			: catalogProductAvailability(product.availability);
 	const availabilityLabel = availabilityMessage ? ut(availabilityMessage) : "";
 	const soldOut = availabilityLabel !== "";
-	const cartItem = {
-		id: product.id,
-		productId: product.id,
-		...(product.singleSkuId ? { skuId: product.singleSkuId } : {}),
-		name: product.name,
-		price: product.price,
-		image: product.image,
-		sellerName: product.sellerName,
-		href: product.href,
-		quantity: 1,
-	};
-
 	return (
 		<article
 			className="market-product-card relative isolate overflow-hidden border border-hk-border-soft rounded-hk-xl bg-hk-surface-card text-inherit no-underline shadow-hk-card max-[840px]:rounded-hk-lg dark:bg-white/4 dark:backdrop-blur-md dark:saturate-[1.2] dark:border-[rgba(245,222,165,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_28px_rgba(0,0,0,0.32)]"
@@ -217,7 +206,19 @@ function MarketProductCard({
 					) : product.singleSkuId && !soldOut ? (
 						<AddToCartButton
 							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1`}
-							item={cartItem}
+							item={
+								{
+									id: product.id,
+									productId: product.id,
+									skuId: product.singleSkuId,
+									name: product.name,
+									price: product.price,
+									image: product.image,
+									sellerName: product.sellerName,
+									href: product.href,
+									quantity: 1,
+								} satisfies ResolvedCartInput
+							}
 							disabled={previewMode}
 							addedLabel={
 								<span className="inline-flex animate-hk-fade-in items-center justify-center">

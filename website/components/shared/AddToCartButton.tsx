@@ -7,14 +7,14 @@ import { emitCartToast } from "@/components/shared/CartSnackbar";
 import Button from "@/components/ui/Button";
 import { trackAddToCart } from "@/lib/analytics/events";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
-import { addToCart, type CartInput, resolveProductSkuInput } from "@/lib/cart";
+import { addToCart, type ResolvedCartInput } from "@/lib/cart";
 import { flyToCart } from "@/lib/cart/flyToCart";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 interface AddToCartButtonProps {
-	item: CartInput;
+	item: ResolvedCartInput;
 	className?: string;
 	children?: React.ReactNode;
 	addedLabel?: React.ReactNode;
@@ -91,13 +91,12 @@ export default function AddToCartButton({
 			pendingTimerRef.current = null;
 		}, PENDING_VISIBLE_AFTER_MS);
 		try {
-			const resolvedItem = await resolveProductSkuInput(item);
-			await addToCart(resolvedItem);
-			const quantity = Math.max(1, Number(resolvedItem.quantity || 1));
-			trackAddToCart(resolvedItem, quantity);
+			await addToCart(item);
+			const quantity = Math.max(1, Number(item.quantity || 1));
+			trackAddToCart(item, quantity);
 			setAdded(true);
 			flyToCart(buttonRef.current, quantity);
-			emitCartToast({ message: `已加入購物車：${resolvedItem.name}` });
+			emitCartToast({ message: `已加入購物車：${item.name}` });
 			onAdded?.();
 			if (addedTimerRef.current != null)
 				window.clearTimeout(addedTimerRef.current);
