@@ -357,7 +357,7 @@ function CouponPreview() {
 			<Button size="lg" onClick={() => setOpen(true)}>
 				選擇預覽優惠券
 			</Button>
-			<p role="status" className="catalog-note">
+			<p role="status" aria-label="優惠券選擇" className="catalog-note">
 				{selected ? `已選擇：${selected.name}` : "尚未選擇優惠券"}
 			</p>
 			<CouponSelectionSheet
@@ -438,7 +438,7 @@ function ProductRows({ items = products }: { items?: CartLine[] }) {
 					/>
 				))}
 			</ul>
-			<p role="status" className="catalog-note">
+			<p role="status" aria-label="購物車通知" className="catalog-note">
 				{notice}
 			</p>
 		</div>
@@ -994,7 +994,7 @@ describe("Cart coupon sheet", () => {
 		);
 		await expectAbsent(() => screen.queryByRole("dialog"));
 		await expectTextContains(
-			() => canvas.getByRole("status", { name: "購物車通知" }),
+			() => canvas.getByRole("status", { name: "優惠券選擇" }),
 			"已選擇：預覽優惠券・訂單折抵",
 		);
 		await userEvent.click(
