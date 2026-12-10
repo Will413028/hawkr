@@ -5,26 +5,9 @@ import {
 	setCartItemQuantity as callSetQuantity,
 	fetchCart,
 } from "./repo";
+import type { CartLine, CartStoreGroup } from "./types";
 
 export type { Cart, CartLine, CartStoreGroup } from "./types";
-
-export interface CartInput {
-	id: string;
-	skuId?: string;
-	productId?: string | number;
-	name: string;
-	price?: string | number;
-	image?: string;
-	unit?: string;
-	href?: string;
-	status?: string;
-	sellerName?: string;
-	sellerStoreId?: string;
-	sellerLogoUrl?: string;
-	quantity?: number;
-}
-
-export type ResolvedCartInput = CartInput & { skuId: string };
 
 export const CART_UPDATED_EVENT = "hawkr:cart-updated";
 
@@ -39,10 +22,24 @@ export async function loadCart(
 	return fetchCart(selectedSkuIds);
 }
 
-export async function addToCart(input: ResolvedCartInput): Promise<Cart> {
+export function findCartLineInCart(
+	cart: Cart,
+	skuId: string,
+): { line: CartLine; group: CartStoreGroup } | undefined {
+	for (const group of cart.groups) {
+		const line = group.lines.find((item) => item.skuId === skuId);
+		if (line) return { line, group };
+	}
+	return undefined;
+}
+
+export async function addToCart(
+	skuId: string,
+	quantity: number,
+): Promise<Cart> {
 	const cart = await callAdd({
-		skuId: input.skuId,
-		quantity: Math.max(1, Number(input.quantity || 1)),
+		skuId,
+		quantity: Math.max(1, Number(quantity || 1)),
 	});
 	broadcastCartChanged(cart);
 	return cart;

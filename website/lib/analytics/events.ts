@@ -1,10 +1,9 @@
-import type { CartInput, CartLine, CartStoreGroup } from "@/lib/cart";
+import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
 import type { Order } from "@/lib/orders/types";
 import { setUserProperties, track } from "./gtag";
 import {
 	cartGroupsToGA4,
-	cartInputToGA4,
 	cartItemToGA4,
 	marketItemToGA4,
 	numericAmount,
@@ -60,8 +59,12 @@ export function trackViewItem(item: GA4Item): void {
 	});
 }
 
-export function trackAddToCart(input: CartInput, quantity: number): void {
-	const item = cartInputToGA4(input, quantity);
+export function trackAddToCart(
+	line: CartLine,
+	sellerName: string | undefined,
+	quantity: number,
+): void {
+	const item = { ...cartItemToGA4(line, sellerName), quantity };
 	track("add_to_cart", {
 		currency: CURRENCY,
 		value: (item.price ?? 0) * quantity,

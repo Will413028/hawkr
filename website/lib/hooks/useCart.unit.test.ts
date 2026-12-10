@@ -131,12 +131,7 @@ describe("useCart write and preview behavior", () => {
 		let outcome: Awaited<ReturnType<typeof result.current.add>> | undefined;
 		let mutation!: Promise<Awaited<ReturnType<typeof result.current.add>>>;
 		act(() => {
-			mutation = result.current.add({
-				id: "sku-1",
-				skuId: "sku-1",
-				name: "Product",
-				quantity: 1,
-			});
+			mutation = result.current.add("sku-1", 1);
 		});
 		await waitFor(() => expect(cartRepo.addToCart).toHaveBeenCalledTimes(1));
 		await act(async () => {
@@ -295,12 +290,7 @@ describe("useCart write and preview behavior", () => {
 		);
 
 		await act(async () => {
-			await result.current.add({
-				id: "sku-2",
-				skuId: "sku-2",
-				name: "Product",
-				quantity: 1,
-			});
+			await result.current.add("sku-2", 1);
 		});
 
 		expect(result.current.error).toBe("write failed");

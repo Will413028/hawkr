@@ -317,15 +317,7 @@ export default function ProductDetailLayout({
 						<p className="text-sm text-hk-body leading-[1.6] m-0">{summary}</p>
 
 						<ProductPurchaseBox
-							item={{
-								id: productId,
-								name: productName,
-								image: imageUri(view.images[0], "card"),
-								sellerName: sellerNameForCart,
-								href: previewMode
-									? `#preview-${productId}`
-									: `/products/${productId}`,
-							}}
+							item={{ id: productId }}
 							skus={skus}
 							previewMode={previewMode}
 							{...(categoryTrail.length > 0

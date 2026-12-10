@@ -480,20 +480,7 @@ export default function CartClient() {
 			[item.id]: true,
 		}));
 		try {
-			const outcome = await cart.add({
-				id: item.id,
-				skuId: item.skuId,
-				productId: item.productId,
-				name: item.name,
-				price: item.price,
-				image: item.image,
-				unit: item.unit,
-				href: item.href,
-				sellerName: item.sellerName,
-				sellerStoreId: item.sellerStoreId,
-				sellerLogoUrl: item.sellerLogoUrl,
-				quantity: item.quantity,
-			});
+			const outcome = await cart.add(item.skuId, item.quantity);
 			if (outcome.ok) {
 				removeSavedItem(item.id);
 				setSaved(getSavedItems());

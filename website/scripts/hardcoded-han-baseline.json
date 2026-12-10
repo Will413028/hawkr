@@ -418,7 +418,6 @@
 	"components/shared/AddToCartButton.tsx": {
 		"加入中…": 1,
 		"加入購物車": 1,
-		"加入購物車：${}": 1,
 		"已加入": 1,
 		"已加入購物車：${}": 1,
 		"登入 / 註冊": 1,
@@ -3597,7 +3596,7 @@
 		"關閉": 1
 	},
 	"features/product/components/ProductPurchaseBox.tsx": {
-		"件": 2,
+		"件": 1,
 		"加入購物車": 1,
 		"取消補貨通知中…": 2,
 		"取消補貨通知失敗，請稍後再試": 1,

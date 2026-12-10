@@ -4,8 +4,8 @@
 			"id": "add-cart-product-id-as-sku",
 			"stack": "website",
 			"file": "website/lib/cart/index.ts",
-			"old": "skuId: input.skuId,",
-			"new": "skuId: String(input.productId ?? \"\"),",
+			"old": "skuId,\n\t\tquantity:",
+			"new": "skuId: \"product-7\",\n\t\tquantity:",
 			"test": "features/cart/cartConnectContract.unit.test.ts sends the resolved SKU in the AddCartItem request",
 			"why": "用商品 ID 代替已解析的 SKU ID，加入請求會指向錯誤規格。"
 		},
