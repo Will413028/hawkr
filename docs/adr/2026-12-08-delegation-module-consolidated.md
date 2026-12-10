@@ -8,6 +8,7 @@
 | 決定者 | Will（原決策 2026-09-27；修訂 2026-09-28、2026-11-15、2026-11-16（A7-D22、A7-D25、A7-D26、A7-D27）、2026-12-08（B4-6a2）） |
 | 影響範圍 | `backend/internal/modules/delegation`、`backend/internal/httpapi/delegation`、資源模組的 `<模組>DelegatedService`（`httpapi/social`、`httpapi/catalog`）、`backend/internal/platform/delegatedactor`、`backend/internal/platform/events`、`internal/arch` 的依賴表 |
 | 取代 | `2026-09-27-delegation-module.md` |
+| 部分被取代 | 「代行 Connect」段的 `<模組>DelegatedService` 一項：`2026-12-10-delegated-access-same-resource-service.md` |
 
 > 本檔整合舊檔至今有效的決定；各段的原始方案比較、量到的事實與歷史脈絡見舊檔與本檔「重送回應」段。
 
@@ -35,7 +36,7 @@
 
 ### 代行 Connect（A7-D25、A7-D26、A7-D27）
 
-- 資源模組擁有 service：`hawkr.<模組>.v1alpha1.<模組>DelegatedService`（`SocialDelegatedService`、`CatalogDelegatedService`）；delegation 只提供共用的 interceptor（`httpapi/delegation`）與稽核元件，不含資源專屬程式。
+- 〔2026-12-10 由 `2026-12-10-delegated-access-same-resource-service.md` 取代：代行與店主共用同一支資源 service〕資源模組擁有 service：`hawkr.<模組>.v1alpha1.<模組>DelegatedService`（`SocialDelegatedService`、`CatalogDelegatedService`）；delegation 只提供共用的 interceptor（`httpapi/delegation`）與稽核元件，不含資源專屬程式。
 - interceptor 讀 `X-HK-Operation-Session`，`ResolveDelegation` 唯讀解析（解析不到回 `UNAUTHENTICATED`、只記安全 log），`AuthorizeDelegated` 授權（拒絕寫 FAILED），成功處理後才 `TouchDelegation` 順延閒置。宣告表與 service 方法一一對應，缺漏或多出不能啟動；目標店家只來自 session。
 - `DelegatedWrite(ctx, caller, write, do)` 不開 transaction：(1) 以 `(session_id, request_id)` 偵測重送；(2) 檢查 session 此刻還能用並有能力；(3) 檢查店家此刻可代行；(4) 把代行者 `platform/delegatedactor.Actor` 當寫入方法的明確參數交給資源模組。
 - 資源模組在自己的 transaction 內為每個成功的寫入發一般領域事件（店主寫入 Actor 是 nil），帶代行者時以 `PublishRequired(…, delegatedactor.AuditHandler)` 發布。delegation 在同一個 transaction 內核對店家與代行者、以 transaction 內讀到的 session 再檢查一次、確認店家可代行，寫一列單段 `SUCCEEDED` 稽核；任何一步失敗整個 rollback，所以「有 SUCCEEDED 稽核」等於「寫入成功」。能力與動作只有一個來源（`PostWriteFor` 等），訂閱者與宣告表都由它而來。
