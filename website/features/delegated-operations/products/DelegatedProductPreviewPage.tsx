@@ -139,7 +139,6 @@ export default function DelegatedProductPreviewPage({
 		seller,
 		sellerStats: null,
 		reviewsResult: null,
-		descriptionImageDimEntries: [],
 	});
 	const statusLabel =
 		detail.statusLabel || PRODUCT_STATUS_LABEL[detail.status] || detail.status;

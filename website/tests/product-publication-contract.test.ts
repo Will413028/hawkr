@@ -1,33 +1,42 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { derivePurchaseAvailability } from "../lib/products/publication";
 
-test("temporarily unavailable products disable buying without offering restock", () => {
+test("an out-of-stock SKU disables buying and offers restock", () => {
 	assert.deepEqual(
-		derivePurchaseAvailability({
-			publicationState: "4013",
-			purchasable: false,
-			stock: 9,
-		}),
+		derivePurchaseAvailability(ProductAvailability.OUT_OF_STOCK),
 		{
-			unavailable: true,
-			canSubscribeRestock: false,
-			label: "暫不可購買",
+			purchasable: false,
+			canSubscribeRestock: true,
+			discontinued: false,
 		},
 	);
 });
 
-test("public products with zero stock retain the restock flow", () => {
+test("a discontinued SKU disables buying without offering restock", () => {
 	assert.deepEqual(
-		derivePurchaseAvailability({
-			publicationState: "4012",
-			purchasable: true,
-			stock: 0,
-		}),
+		derivePurchaseAvailability(ProductAvailability.DISCONTINUED),
 		{
-			unavailable: true,
-			canSubscribeRestock: true,
-			label: "已售完",
+			purchasable: false,
+			canSubscribeRestock: false,
+			discontinued: true,
 		},
 	);
+});
+
+test("an in-stock SKU is purchasable", () => {
+	assert.deepEqual(derivePurchaseAvailability(ProductAvailability.IN_STOCK), {
+		purchasable: true,
+		canSubscribeRestock: false,
+		discontinued: false,
+	});
+});
+
+test("a missing or unspecified availability is never purchasable nor restockable", () => {
+	for (const value of [undefined, ProductAvailability.UNSPECIFIED]) {
+		const got = derivePurchaseAvailability(value);
+		assert.equal(got.purchasable, false);
+		assert.equal(got.canSubscribeRestock, false);
+	}
 });

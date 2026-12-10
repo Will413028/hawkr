@@ -116,7 +116,6 @@ const PRIVATE_PATHS = [
 	"/quote-confirm",
 	"/seller/onboarding",
 	"/api/health",
-	"/api/public/tab-bootstrap/v1/home",
 	"/api/v1/app/orders",
 	"/api/revalidate",
 	"/sentinel",

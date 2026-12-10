@@ -5,12 +5,16 @@ import Link from "@/components/shared/Link";
 import { ProductGridSkeleton } from "@/components/shared/RouteLoadingSkeleton";
 import { Button } from "@/components/ui";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
-import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
 import AssistantEntryLink from "@/features/procurement-assistant/AssistantEntryLink";
 import { HAWKR_AGENT_ENABLED } from "@/features/procurement-assistant/availability";
-import { getProductPriceDisplay } from "@/lib/products/pricing";
-import { parseRating, parseReviewCount } from "@/lib/products/rating";
-import { type SearchProductHit, searchProducts } from "@/lib/search/repo";
+import {
+	type ProductSearchPage,
+	ProductSort,
+	searchProducts,
+} from "@/lib/catalog/public";
+import { activeLocale } from "@/lib/intl/active-locale";
+import { productCardToItem } from "@/lib/market/productItem";
+import { clampSearchQuery } from "@/lib/search/bff";
 
 const sortOptions: Array<{ value: string; label: string }> = [
 	{ value: "推薦", label: "推薦" },
@@ -20,35 +24,21 @@ const sortOptions: Array<{ value: string; label: string }> = [
 	{ value: "價格高到低", label: "價格高到低" },
 ];
 
-function mapSort(label: string): { sortBy?: string; sortOrder?: string } {
+const PAGE_SIZE = 16;
+
+function searchSortOf(label: string): ProductSort {
 	switch (label) {
 		case "最新上架":
-			return { sortBy: "created_at", sortOrder: "desc" };
+			return ProductSort.LATEST;
 		case "銷量最高":
-			return { sortBy: "sales", sortOrder: "desc" };
+			return ProductSort.SALES;
 		case "價格低到高":
-			return { sortBy: "price", sortOrder: "asc" };
+			return ProductSort.PRICE_ASC;
 		case "價格高到低":
-			return { sortBy: "price", sortOrder: "desc" };
+			return ProductSort.PRICE_DESC;
 		default:
-			return {};
+			return ProductSort.RELEVANCE;
 	}
-}
-
-interface SearchProductCard extends SearchProductHit {
-	sellerName?: string;
-	hashtags?: Array<string | { name?: string }>;
-	created_at?: string | number;
-	reviews_count?: string | number;
-	reviewCount?: string | number;
-	listPriceMin?: string;
-	listPriceMax?: string;
-	list_price_min?: string;
-	list_price_max?: string;
-	salePriceMin?: string;
-	salePriceMax?: string;
-	sale_price_min?: string;
-	sale_price_max?: string;
 }
 
 function buildSearchSortHref(query: string, sort: string): string {
@@ -59,29 +49,6 @@ function buildSearchSortHref(query: string, sort: string): string {
 	return qs ? `/search?${qs}` : "/search";
 }
 
-function normaliseHashtags(
-	raw: SearchProductCard["hashtags"],
-	limit = 2,
-): string[] {
-	if (!Array.isArray(raw)) return [];
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const tag of raw) {
-		const name = typeof tag === "string" ? tag : (tag?.name ?? "");
-		const trimmed = name.trim();
-		if (!trimmed || seen.has(trimmed)) continue;
-		seen.add(trimmed);
-		out.push(trimmed);
-		if (out.length >= limit) break;
-	}
-	return out;
-}
-
-interface SearchProductsData {
-	total: number;
-	records: SearchProductCard[];
-}
-
 export default function SearchResultsClient({
 	query,
 	sort,
@@ -90,20 +57,17 @@ export default function SearchResultsClient({
 	sort: string;
 }) {
 	const { data, isPending, isError, isFetching, isPlaceholderData, refetch } =
-		useQuery<SearchProductsData>({
-			queryKey: ["search", "products", query, sort],
-			queryFn: ({ signal }) => {
-				const sortPayload = mapSort(sort);
-				return searchProducts({
-					q: query,
-					page: 1,
-					pageSize: 16,
-					sortBy: sortPayload.sortBy,
-					sortOrder: sortPayload.sortOrder,
-					signal,
-					strict: true,
-				});
-			},
+		useQuery<ProductSearchPage>({
+			queryKey: ["search", "products", query, sort, activeLocale()],
+			queryFn: ({ signal }) =>
+				searchProducts(
+					{
+						query: clampSearchQuery(query),
+						sort: searchSortOf(sort),
+						pageSize: PAGE_SIZE,
+					},
+					{ signal },
+				),
 			placeholderData: (previous, previousQuery) =>
 				previousQuery?.queryKey[2] === query ? previous : undefined,
 			staleTime: 30_000,
@@ -112,7 +76,8 @@ export default function SearchResultsClient({
 		});
 
 	const total = data?.total ?? 0;
-	const products = data?.records ?? [];
+	const totalIsLowerBound = data?.totalIsLowerBound ?? false;
+	const products = data?.items ?? [];
 	const initialError = isError && data === undefined;
 	const refreshError = isError && data !== undefined;
 	const showEmpty =
@@ -147,6 +112,7 @@ export default function SearchResultsClient({
 							找到{" "}
 							<strong className="text-[var(--ink-heading)] font-bold">
 								{total}
+								{totalIsLowerBound ? "+" : ""}
 							</strong>{" "}
 							件商品
 						</>
@@ -199,49 +165,11 @@ export default function SearchResultsClient({
 				</div>
 			) : products.length > 0 ? (
 				<div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5 max-[680px]:grid-cols-2 max-[680px]:gap-3">
-					{products.slice(0, 16).map((product, index) => {
-						const id = String(product.id || index);
-						const image = product.imageKey || product.imageKeys?.[0] || "";
-						const sellerName = product.sellerName || product.seller?.name || "";
-						const sellerAvatar = product.seller?.logoUrl?.trim() || "";
-						const sellerId =
-							String(product.storeId ?? product.seller?.storeId ?? "") ||
-							undefined;
-						const origin =
-							product.seller?.city ||
-							(product.origin && product.origin !== sellerName
-								? product.origin
-								: "") ||
-							"產地直送";
-						const rating = parseRating(product.rating);
-						const reviews = parseReviewCount(
-							product.reviewCount ?? product.reviews_count,
-						);
-						const priceDisplay = getProductPriceDisplay(product);
-						const hashtagList = normaliseHashtags(product.hashtags, 2);
-						const item: MarketProductItem = {
-							id,
-							name: product.name || "Hawkr 市集商品",
-							image,
-							sellerName,
-							sellerAvatar,
-							sellerId,
-							origin,
-							price: priceDisplay.effectiveText || "價格未定",
-							originalPrice: priceDisplay.originalText || undefined,
-							isOnSale: priceDisplay.isOnSale,
-							hashtags: hashtagList,
-							unit: "份",
-							rating,
-							reviews,
-							href: `/products/${id}`,
-							priceValue: 0,
-							createdAt: 0,
-							salesCount: 0,
-						};
+					{products.map((card, index) => {
+						const item = productCardToItem(card);
 						return (
 							<MarketProductCard
-								key={`product-${id}`}
+								key={item.id}
 								product={item}
 								priority={index === 0}
 								imageLoading={index < 4 ? "eager" : "lazy"}

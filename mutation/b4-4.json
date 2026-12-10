@@ -148,8 +148,8 @@
    "id": "restock-subscribe-accepted-while-in-stock",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/buyer/lists.go",
-   "old": "\tif sku.InStock {\n",
-   "new": "\tif false && sku.InStock {\n",
+   "old": "\tif sku.Availability == catalog.AvailabilityInStock {\n",
+   "new": "\tif false {\n",
    "test": "internal/httpapi/buyer ^TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock$",
    "why": "有貨的規格仍接受補貨訂閱：RESTOCK_SKU_IN_STOCK 的拒絕測試要紅。"
   },
@@ -157,8 +157,8 @@
    "id": "buyer-skus-reports-sold-out-as-in-stock",
    "stack": "go-integration",
    "file": "backend/internal/app/buyer_ports.go",
-   "old": "InStock: snapshot.Purchase(1).Status == catalog.PurchaseOK",
-   "new": "InStock: snapshot.Active",
+   "old": "availability = catalog.AvailabilityOutOfStock",
+   "new": "availability = catalog.AvailabilityInStock",
    "test": "internal/app ^TestBuyerSkusReportsStockFromTheCatalogSnapshot$",
    "why": "規格有貨的判斷不看 catalog 的可買（庫存與店家可曝光）：缺貨的規格被當成有貨，缺貨規格的測試要紅。"
   },

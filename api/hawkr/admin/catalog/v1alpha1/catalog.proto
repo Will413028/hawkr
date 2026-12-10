@@ -27,6 +27,24 @@ service CatalogAdminService {
   rpc GetEvidenceSnapshot(GetEvidenceSnapshotRequest) returns (GetEvidenceSnapshotResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetCollection(GetCollectionRequest) returns (GetCollectionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc CreateCollection(CreateCollectionRequest) returns (CreateCollectionResponse);
+
+  rpc UpdateCollection(UpdateCollectionRequest) returns (UpdateCollectionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc DeleteCollection(DeleteCollectionRequest) returns (DeleteCollectionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message ListProductsRequest {
@@ -137,3 +155,75 @@ message Product {
   google.protobuf.Timestamp create_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
+
+enum CollectionKind {
+  COLLECTION_KIND_UNSPECIFIED = 0;
+  COLLECTION_KIND_RULE = 1;
+  COLLECTION_KIND_MANUAL = 2;
+}
+
+message CollectionInput {
+  CollectionKind kind = 1 [(google.api.field_behavior) = REQUIRED];
+  string name = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 100
+  ];
+  hawkr.catalog.v1alpha1.ProductFilter rule_filter = 3;
+  hawkr.catalog.v1alpha1.ProductSort rule_sort = 4;
+  repeated string product_ids = 5 [(hawkr.common.v1alpha1.limits).max_items = 100];
+}
+
+message Collection {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  CollectionKind kind = 2;
+  string name = 3;
+  hawkr.catalog.v1alpha1.ProductFilter rule_filter = 4;
+  hawkr.catalog.v1alpha1.ProductSort rule_sort = 5;
+  repeated string product_ids = 6;
+  string etag = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListCollectionsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListCollectionsResponse {
+  repeated Collection collections = 1;
+  string next_page_token = 2;
+}
+
+message GetCollectionRequest {
+  string collection_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetCollectionResponse {
+  Collection collection = 1;
+}
+
+message CreateCollectionRequest {
+  CollectionInput collection = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message CreateCollectionResponse {
+  Collection collection = 1;
+}
+
+message UpdateCollectionRequest {
+  string collection_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+  CollectionInput collection = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateCollectionResponse {
+  Collection collection = 1;
+}
+
+message DeleteCollectionRequest {
+  string collection_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message DeleteCollectionResponse {}

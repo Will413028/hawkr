@@ -1,3 +1,6 @@
+import { catalogProductSort } from "@hawkr/ui-text/keys";
+import { ProductAvailability, ProductSort } from "@/lib/catalog/public";
+import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	getProductPriceDisplay,
 	type PriceFields,
@@ -87,10 +90,6 @@ export function readSellerStoreCode(
 	return raw || undefined;
 }
 
-export function readDisplayOrigin(product: ProductRecord): string {
-	return product?.origin || "";
-}
-
 export function readPriceMin(product: ProductRecord): number | undefined {
 	const raw = product.priceMin;
 	if (raw === undefined || raw === null) return undefined;
@@ -140,23 +139,21 @@ export function mapProduct(
 		sellerAvatar: product?.seller?.logoUrl?.trim() || "",
 		sellerId: readSellerId(product),
 		sellerStoreCode: readSellerStoreCode(product),
-		origin: readDisplayOrigin(product),
 		price: priceDisplay.effectiveText || "",
 		originalPrice: priceDisplay.originalText,
 		isOnSale: priceDisplay.isOnSale,
-		hashtags: normaliseHashtags(product?.hashtags),
 		...readCategory(product),
-		unit: product?.skuNames?.[0] || product?.unit || "",
 		rating: parseRating(product?.rating),
 		reviews: parseReviewCount(product?.reviewCount),
 		href: `/products/${id}`,
 		priceValue,
-		createdAt: readNumeric(product.createdAt),
 		salesCount: readNumeric(product.salesCount),
-		stock: readStock(product),
+		availability:
+			(readStock(product) ?? 1) > 0
+				? ProductAvailability.IN_STOCK
+				: ProductAvailability.OUT_OF_STOCK,
 		isFavorited: Boolean(product?.isFavorited),
 		favoriteCount: readFavoriteCount(product),
-		isRestockSubscribed: Boolean(product?.isRestockSubscribed),
 	};
 }
 
@@ -227,31 +224,32 @@ export function normaliseCategorySelections(
 	return out;
 }
 
-export function mapSort(sort: string) {
-	switch (sort) {
-		case "最新上架":
-			return "LATEST";
-		case "銷量最高":
-			return "SALES";
-		case "價格低到高":
-			return "PRICE_ASC";
-		case "價格高到低":
-			return "PRICE_DESC";
-		case "評分最高":
-			return "RATING";
-		default:
-			return undefined;
-	}
+export function mapSort(sort: string): ProductSort | undefined {
+	const text = uiTextFor("zh-TW");
+	const options = [
+		ProductSort.LATEST,
+		ProductSort.SALES,
+		ProductSort.PRICE_ASC,
+		ProductSort.PRICE_DESC,
+		ProductSort.RATING,
+	];
+	return options.find((value) => {
+		const message = catalogProductSort(value);
+		return message !== undefined && text(message) === sort;
+	});
 }
 
 export interface MarketFetchParams {
 	keyword: string;
-	categoryId?: string;
-	sort?: string;
+	categoryIds?: string[];
+	sort?: ProductSort;
 	priceMin?: number;
 	priceMax?: number;
 	hashtags?: string[];
-
-	followedProductOnly?: boolean;
-	followedSellerOnly?: boolean;
+	followedStores?: boolean;
 }
+
+export const FOLLOW_FETCH_PARAMS: MarketFetchParams = {
+	keyword: "",
+	followedStores: true,
+};

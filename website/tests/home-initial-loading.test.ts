@@ -16,7 +16,10 @@ const initialRouteReadyPath = new URL(
 	"../lib/loading/initial-route-ready.ts",
 	import.meta.url,
 );
-const homePagePath = new URL("../features/home/HomePage.tsx", import.meta.url);
+const homeBlocksPath = new URL(
+	"../features/home/components/HomeBlocks.tsx",
+	import.meta.url,
+);
 const rootLayoutPath = new URL(
 	"../components/shared/RootDocument.tsx",
 	import.meta.url,
@@ -31,10 +34,10 @@ const loaderStylesPath = new URL(
 );
 
 test("home splash waits for the browser home-content marker", async () => {
-	const [loaderSource, routeReadySource, homeSource] = await Promise.all([
+	const [loaderSource, routeReadySource, homeBlocksSource] = await Promise.all([
 		readFile(initialPageLoaderPath, "utf8"),
 		readFile(initialRouteReadyPath, "utf8"),
-		readFile(homePagePath, "utf8"),
+		readFile(homeBlocksPath, "utf8"),
 	]);
 
 	assert.match(loaderSource, /routeContentReadySelectors/);
@@ -55,7 +58,7 @@ test("home splash waits for the browser home-content marker", async () => {
 	assert.match(routeReadySource, /HOME_CONTENT_READY_SELECTOR/);
 	assert.match(routeReadySource, /data-hk-tab-content-ready="feed"/);
 	assert.match(routeReadySource, /data-hk-tab-content-ready="market"/);
-	assert.match(homeSource, /data-hk-initial-content-ready="home"/);
+	assert.match(homeBlocksSource, /data-hk-initial-content-ready="home"/);
 });
 
 test("splash releases its content gate when the route changes under it", async () => {
@@ -172,21 +175,18 @@ test("layout and CSS keep independent loader hard-stop paths wired", async () =>
 	assert.match(floatingNavigationStyles, /--floating-nav-top-gap, 16px/);
 });
 
-test("home keeps the initial loader as the only pending surface", async () => {
-	const homeSource = await readFile(homePagePath, "utf8");
+test("home streams existing skeletons from server section boundaries", async () => {
+	const [homeSource, homeBlocksSource] = await Promise.all([
+		readFile(new URL("../features/home/HomePage.tsx", import.meta.url), "utf8"),
+		readFile(homeBlocksPath, "utf8"),
+	]);
 
-	assert.match(homeSource, /^"use client";/);
-	assert.match(
-		homeSource,
-		/if \(!homeQuery\.data\) \{[\s\S]*?if \(homeQuery\.isError\) \{[\s\S]*?<ErrorState[\s\S]*?\}[\s\S]*?return null;\s*\}/,
-	);
-	assert.doesNotMatch(homeSource, /HomeContentFallback/);
-	assert.doesNotMatch(homeSource, /HomeShelfSkeleton/);
-	assert.doesNotMatch(homeSource, /from "next\/server"/);
-	assert.doesNotMatch(homeSource, /await connection\(/);
-	assert.match(homeSource, /<Suspense fallback=\{null\}>\s*<HomeContent\b/);
-	assert.equal(homeSource.match(/<Suspense/g)?.length, 1);
-	assert.doesNotMatch(homeSource, /RouteLoadingSkeleton/);
+	assert.doesNotMatch(homeSource, /^"use client";/);
+	assert.doesNotMatch(homeSource, /useQuery|initialData|EMPTY_HOME_BOOTSTRAP/);
+	assert.match(homeSource, /<Suspense fallback=\{<HomeSkeleton \/>\}>/);
+	assert.match(homeSource, /<HomeSectionErrorBoundary terminalOnError>/);
+	assert.match(homeBlocksSource, /readHomeBlocks\(locale\)/);
+	assert.match(homeBlocksSource, /<Suspense fallback=\{<HomeSkeleton \/>\}>/);
 });
 
 test("the English auth entry skips the document splash too", () => {

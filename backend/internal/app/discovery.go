@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
+	"uuid"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
@@ -11,14 +13,26 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func newDiscovery(d *db.DB, orders *orderservice.Client, products *catalog.Module, reviews storeRatings, sellers *seller.Module, log *slog.Logger) *discovery.Module {
+func newDiscovery(d *db.DB, orders *orderservice.Client, products *catalog.Module, reviews storeRatings, sellers *seller.Module, audit *adminaudit.Log, log *slog.Logger) *discovery.Module {
 	return discovery.New(discovery.Deps{
 		DB: d, Orders: discoveryOrders{orders}, Products: products, Reviews: discoveryReviews{reviews}, Stores: sellers,
+		Collections: discoveryCollections{client: products}, Audit: audit,
 		Now: time.Now, Logger: log,
 	})
+}
+
+type discoveryCollections struct{ client *catalog.Module }
+
+func (c discoveryCollections) CollectionExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	_, err := c.client.AdminGetCollection(ctx, id)
+	if errors.Is(err, catalog.ErrCollectionNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 type discoveryOrders struct{ client *orderservice.Client }

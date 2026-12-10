@@ -31,6 +31,10 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 	for _, l := range lines {
 		v := model.LineView{Line: l}
 		snap, ok := snaps[l.SkuID]
+		if !ok || snap.Deleted {
+			snap = catalog.SkuSnapshot{}
+			ok = false
+		}
 		if ok {
 			v.Sku = &snap
 		}

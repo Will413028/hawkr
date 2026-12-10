@@ -24,7 +24,18 @@ function delegatedPrefix(id: DelegatedIdentity) {
 
 export const queryKeys = {
 	home: {
-		snapshot: () => ["home", "snapshot"] as const,
+		collection: (
+			locale: string,
+			collectionId: string,
+			firstPageFingerprint: string,
+		) =>
+			[
+				"home",
+				"collection",
+				locale,
+				collectionId,
+				firstPageFingerprint,
+			] as const,
 	},
 	navbar: {
 		megaMenu: () => ["navbar", "mega-menu"] as const,

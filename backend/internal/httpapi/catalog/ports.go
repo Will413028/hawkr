@@ -8,16 +8,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
 type PublicModule interface {
 	PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (catalog.Product, error)
 	ListPublicProducts(ctx context.Context, at time.Time, f catalog.PublicFilter, sort catalog.ProductSort, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
+	CountPublicProducts(ctx context.Context, at time.Time, f catalog.PublicFilter, limit int32) (catalog.CappedCount, error)
 	SuggestProductNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error)
 	SuggestHashtags(ctx context.Context, at time.Time, query string, contains bool, limit int32) ([]catalog.HashtagCount, error)
 	TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]catalog.HashtagCount, error)
 	Categories(ctx context.Context) ([]catalog.Category, error)
+	ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *catalog.CollectionCursor, size int32) (catalog.ProductPage, int64, error)
 }
 
 type SellerModule interface {
@@ -37,6 +40,11 @@ type AdminModule interface {
 	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
 	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
 	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
+	AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error)
+	AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in catalog.CollectionInput) (catalog.Collection, error)
+	AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error
+	AdminGetCollection(ctx context.Context, id uuid.UUID) (catalog.Collection, error)
+	AdminListCollections(ctx context.Context, after *catalog.ListCursor, size int32) (catalog.CollectionPage, error)
 }
 
 type StoreSource interface {

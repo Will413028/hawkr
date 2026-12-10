@@ -1,95 +1,79 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import Button from "@/components/ui/Button";
 import StorefrontProductGrid from "@/features/sellers/storefront/StorefrontProductGrid";
-import { fetchProducts, fetchSellerProducts } from "@/lib/api/index";
-import { useUrlPageParam } from "@/lib/hooks/useUrlPageParam";
-import { mapProduct, type ProductRecord } from "@/lib/market/listFilters";
+import { listProducts, type ProductCardPage } from "@/lib/catalog/public";
+import { useLoadMoreList } from "@/lib/hooks/useLoadMoreList";
+import { productCardToItem } from "@/lib/market/productItem";
 
 const PAGE_SIZE = 12;
 
 interface SellerProductsClientProps {
 	sellerId: string;
-
-	initialProducts: ProductRecord[];
-	initialTotalPages: number;
-}
-
-async function fetchStorefrontPage(
-	sellerId: string,
-	page: number,
-	signal: AbortSignal,
-): Promise<{ records: ProductRecord[]; totalPages: number }> {
-	const envelope = (await fetchProducts(
-		"",
-		page,
-		PAGE_SIZE,
-		undefined,
-		undefined,
-		{ sellerStoreIds: [sellerId], signal },
-	)) as {
-		data?: { records?: ProductRecord[]; total?: number; totalPages?: number };
-	};
-	const data = envelope?.data;
-	let records = (data?.records ?? []) as ProductRecord[];
-	const total = Number(data?.total ?? 0) || 0;
-	let totalPages =
-		Number(data?.totalPages ?? 0) || Math.ceil(total / PAGE_SIZE) || 0;
-	if (!records.length) {
-		const fallback = await fetchSellerProducts(sellerId, page, PAGE_SIZE);
-		if (fallback.records.length) {
-			records = fallback.records as ProductRecord[];
-			totalPages = fallback.totalPages || totalPages;
-		}
-	}
-	return { records, totalPages };
+	initial: ProductCardPage;
+	unavailable: boolean;
 }
 
 export default function SellerProductsClient({
 	sellerId,
-	initialProducts,
-	initialTotalPages,
+	initial,
+	unavailable,
 }: SellerProductsClientProps) {
-	const [currentPage, setPage] = useUrlPageParam();
-
-	const [products, setProducts] = React.useState(initialProducts);
-	const [totalPages, setTotalPages] = React.useState(initialTotalPages);
-
-	React.useEffect(() => {
-		if (currentPage <= 1) {
-			setProducts(initialProducts);
-			setTotalPages(initialTotalPages);
-			return;
-		}
-		const controller = new AbortController();
-		let active = true;
-		fetchStorefrontPage(sellerId, currentPage, controller.signal)
-			.then((data) => {
-				if (!active) return;
-				setProducts(data.records);
-				if (data.totalPages) setTotalPages(data.totalPages);
-			})
-			.catch(() => {});
-		return () => {
-			active = false;
-			controller.abort();
-		};
-	}, [sellerId, currentPage, initialProducts, initialTotalPages]);
-
-	const items = React.useMemo(
-		() => products.map((product, index) => mapProduct(product, index)),
-		[products],
+	const t = useTranslations("seller.storefront");
+	const fetchPage = React.useCallback(
+		(pageToken: string, signal: AbortSignal) =>
+			listProducts(
+				{ filter: { storeIds: [sellerId] }, pageSize: PAGE_SIZE, pageToken },
+				{ signal },
+			),
+		[sellerId],
 	);
+	const { items, hasMore, loading, error, restored, loadMore, restart } =
+		useLoadMoreList({ initial, fetchPage });
+	const cards = React.useMemo(() => items.map(productCardToItem), [items]);
+	const alert =
+		unavailable || error ? (
+			<p role="alert" className="mt-4 text-center text-hk-muted">
+				{t("unavailable")}
+			</p>
+		) : null;
 
 	return (
 		<>
 			<span data-hk-page-content-ready="seller-storefront" hidden />
-			<StorefrontProductGrid
-				items={items}
-				currentPage={currentPage}
-				totalPages={totalPages}
-				onPageChange={setPage}
-			/>
+			{restored ? (
+				<div className="flex justify-center mb-4">
+					<Button variant="bordered" onClick={restart}>
+						{t("fromStart")}
+					</Button>
+				</div>
+			) : null}
+			{unavailable && cards.length === 0 ? (
+				alert
+			) : (
+				<StorefrontProductGrid
+					items={cards}
+					footer={
+						<>
+							{alert}
+							{hasMore ? (
+								<div className="flex justify-center mt-6">
+									<Button
+										variant="bordered"
+										isLoading={loading}
+										loadingLabel={t("loadingMore")}
+										onClick={() => void loadMore()}
+									>
+										{t("loadMore")}
+									</Button>
+								</div>
+							) : null}
+						</>
+					}
+				/>
+			)}
 		</>
 	);
 }

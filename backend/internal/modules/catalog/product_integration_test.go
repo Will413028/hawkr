@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"slices"
 	"strings"
 	"sync"
@@ -53,6 +54,7 @@ func newProductFixture(t *testing.T) *productFixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "catalog", Dir: Migrations()},
 	))
 	f := &productFixture{t: t, d: d, ct: context.Background(), media: media.NewFake(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}

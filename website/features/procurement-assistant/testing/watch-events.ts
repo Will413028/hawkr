@@ -8,7 +8,7 @@ import {
 	RunStatus,
 	SlotKey,
 	SubmitTurnResponseSchema,
-	TurnResultSchema,
+	type TurnResultSchema,
 	type WatchRunResponse,
 	WatchRunResponseSchema,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";

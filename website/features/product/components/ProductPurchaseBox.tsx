@@ -1,18 +1,26 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import {
+	catalogProductAvailability,
+	catalogProductDiscontinuedNotice,
+} from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AddToCartButton from "@/components/shared/AddToCartButton";
 import AppIcon from "@/components/shared/AppIcon";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import { emitCartToast } from "@/components/shared/CartSnackbar";
+import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
+import type { DetailSku } from "@/features/product/detailView";
 import { useAuth } from "@/lib/auth/context";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
 import { addToCart, type CartInput, type ResolvedCartInput } from "@/lib/cart";
+import { ProductAvailability } from "@/lib/catalog/public";
 import { formatUnitLabel } from "@/lib/codemeta/enums";
 import { actionErrorText } from "@/lib/connect/error-text";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { usePathname } from "@/lib/intl/navigation";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { derivePurchaseAvailability } from "@/lib/products/publication";
@@ -23,18 +31,7 @@ import {
 } from "@/lib/restock-subscriptions/repo";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
-export interface PurchaseBoxSku {
-	id: string;
-	name: string;
-
-	price: number;
-
-	listPrice?: number;
-
-	unit?: string;
-
-	stock?: number;
-}
+export type PurchaseBoxSku = DetailSku;
 
 interface ProductPurchaseBoxProps {
 	item: Omit<CartInput, "quantity" | "price" | "unit">;
@@ -49,10 +46,9 @@ interface ProductPurchaseBoxProps {
 
 	initialRestockSubscribed?: boolean;
 
-	purchasable?: boolean;
-	publicationState?: string;
-
 	previewMode?: boolean;
+
+	similarHref?: string;
 }
 
 const CURRENCY = "NT$";
@@ -72,10 +68,12 @@ export default function ProductPurchaseBox({
 	promoText,
 	freeShippingNote,
 	initialRestockSubscribed = false,
-	purchasable = true,
-	publicationState,
+
 	previewMode = false,
+	similarHref,
 }: ProductPurchaseBoxProps) {
+	const ut = useUiText();
+	const t = useTranslations("product.detail");
 	const router = useObservedRouter("product_purchase_box");
 	const errorDefaults = useDefaultErrorText();
 	const { status } = useAuth();
@@ -112,13 +110,14 @@ export default function ProductPurchaseBox({
 	const [restockOn, setRestockOn] = React.useState(initialRestockSubscribed);
 	const [restockPending, setRestockPending] = React.useState(false);
 	const restockPendingRef = React.useRef(false);
-	const selectedStock = selected?.stock;
-	const purchaseAvailability = derivePurchaseAvailability({
-		publicationState,
-		purchasable,
-		stock: selectedStock,
-	});
-	const outOfStock = purchaseAvailability.unavailable;
+	const purchaseAvailability = derivePurchaseAvailability(
+		selected?.availability,
+	);
+	const outOfStock = !purchaseAvailability.purchasable;
+	const unavailableMessage = purchaseAvailability.discontinued
+		? catalogProductDiscontinuedNotice()
+		: catalogProductAvailability(ProductAvailability.OUT_OF_STOCK);
+	const unavailableLabel = unavailableMessage ? ut(unavailableMessage) : "";
 
 	React.useEffect(() => {
 		setRestockOn(initialRestockSubscribed);
@@ -205,7 +204,7 @@ export default function ProductPurchaseBox({
 		productId: item.id,
 		skuId: selected.id,
 		price: String(unitPrice),
-		unit: formatUnitLabel(selected.unit || unit),
+		unit: selected.name || formatUnitLabel(unit),
 		quantity,
 	};
 
@@ -416,8 +415,18 @@ export default function ProductPurchaseBox({
 							disabled
 							className={`inline-flex items-center justify-center gap-2.5 min-h-[64px] px-7 rounded-full border-0 text-[1.0625rem] font-bold tracking-[0.5px] cursor-not-allowed max-sm:min-h-[56px] bg-hk-ink-200 text-[#8b8b75] dark:bg-white/8 dark:text-hk-ink-100/45 ${purchaseAvailability.canSubscribeRestock && !previewMode ? "" : "col-span-2 max-sm:col-span-1"}`}
 						>
-							{purchaseAvailability.label}
+							{unavailableLabel}
 						</button>
+						{purchaseAvailability.discontinued &&
+						similarHref &&
+						!previewMode ? (
+							<Link
+								href={similarHref}
+								className="col-span-2 max-sm:col-span-1 text-center font-bold text-hk-primary no-underline hover:underline"
+							>
+								{t("similarProducts")}
+							</Link>
+						) : null}
 					</>
 				) : (
 					<>

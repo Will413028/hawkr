@@ -24,6 +24,25 @@ func (s ProductStatus) Valid() bool {
 	return s == StatusDraft || s == StatusActive || s == StatusArchived
 }
 
+type Availability string
+
+const (
+	AvailabilityInStock      Availability = "IN_STOCK"
+	AvailabilityOutOfStock   Availability = "OUT_OF_STOCK"
+	AvailabilityDiscontinued Availability = "DISCONTINUED"
+)
+
+func AvailabilityOf(status ProductStatus, inStock bool) Availability {
+	switch {
+	case status != StatusActive:
+		return AvailabilityDiscontinued
+	case inStock:
+		return AvailabilityInStock
+	default:
+		return AvailabilityOutOfStock
+	}
+}
+
 const MaxListPageSize int32 = 100
 
 var (
@@ -80,6 +99,7 @@ type PublicFilter struct {
 	Hashtags    []string
 	HashtagAll  bool
 	StoreIDs    []int64
+	OnSale      bool
 
 	Query string
 }
@@ -203,8 +223,8 @@ type Sku struct {
 }
 
 type SkuState struct {
-	Sku      Sku
-	Sellable bool
+	Sku          Sku
+	Availability Availability
 }
 
 type Hashtag struct{ Name, Display string }
@@ -267,6 +287,9 @@ type ProductSummary struct {
 	SingleSkuID       *uuid.UUID
 	LowStockThreshold *int32
 	Version           int64
+
+	CompareAtMinPrice *int64
+	CompareAtMaxPrice *int64
 }
 
 type ProductCard struct {
@@ -282,6 +305,11 @@ type ListCursor struct {
 type ProductPage struct {
 	Items []ProductSummary
 	Next  *ListCursor
+}
+
+type CappedCount struct {
+	Size       int32
+	LowerBound bool
 }
 
 type HashtagCount struct {

@@ -11,6 +11,7 @@ var publicViewerDependent = map[string]bool{
 	"/hawkr.identity.v1alpha1.IdentityPublicService/ExchangeIdToken":    false,
 
 	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers": false,
+	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks":            false,
 
 	"/hawkr.social.v1alpha1.SocialPublicService/GetPost":              true,
 	"/hawkr.social.v1alpha1.SocialPublicService/ListPosts":            true,

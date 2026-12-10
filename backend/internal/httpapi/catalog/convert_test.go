@@ -50,6 +50,7 @@ func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSumma
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
 		CreatedAt: first.Add(-time.Hour), TotalStock: stock, SingleSkuID: &sku, LowStockThreshold: &low, Version: 13,
+		CompareAtMinPrice: new(int64(130)), CompareAtMaxPrice: new(int64(150)),
 	}
 }
 
@@ -163,16 +164,16 @@ func TestAvailabilityFollowsStatusAndStock(t *testing.T) {
 	t.Parallel()
 	p := newPresenterForTest(t)
 	ctx := context.Background()
-	avail, unavail := pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE, pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE
+	avail, soldOutA, gone := pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK, pb.ProductAvailability_PRODUCT_AVAILABILITY_OUT_OF_STOCK, pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED
 	for _, c := range []struct {
 		status catalog.ProductStatus
 		want   pb.ProductAvailability
 		sku0   pb.ProductAvailability
 		sku1   pb.ProductAvailability
 	}{
-		{catalog.StatusActive, avail, avail, unavail},
-		{catalog.StatusArchived, unavail, unavail, unavail},
-		{catalog.StatusDraft, unavail, unavail, unavail},
+		{catalog.StatusActive, avail, avail, soldOutA},
+		{catalog.StatusArchived, gone, gone, gone},
+		{catalog.StatusDraft, gone, gone, gone},
 	} {
 		got, err := p.Product(ctx, fullProduct(c.status))
 		if err != nil {
@@ -188,13 +189,13 @@ func TestAvailabilityFollowsStatusAndStock(t *testing.T) {
 	soldOut := fullProduct(catalog.StatusActive)
 	soldOut.Skus[0].StockQty = 0
 	got, err := p.Product(ctx, soldOut)
-	if err != nil || got.GetAvailability() != unavail {
+	if err != nil || got.GetAvailability() != soldOutA {
 		t.Fatalf("售完的商品 = %v, %v", got.GetAvailability(), err)
 	}
 	rows, err := p.Summaries(ctx, []catalog.ProductSummary{
 		fullSummary(catalog.StatusActive, 5), fullSummary(catalog.StatusActive, 0), fullSummary(catalog.StatusArchived, 5),
 	})
-	if err != nil || rows[0].GetAvailability() != avail || rows[1].GetAvailability() != unavail || rows[2].GetAvailability() != unavail {
+	if err != nil || rows[0].GetAvailability() != avail || rows[1].GetAvailability() != soldOutA || rows[2].GetAvailability() != gone {
 		t.Fatalf("列表的可購買性 = %v, %v", rows, err)
 	}
 }
@@ -236,11 +237,11 @@ func TestSellerProductMapsEveryField(t *testing.T) {
 func TestSellerSkuAfterStockChange(t *testing.T) {
 	t.Parallel()
 	sku := catalog.Sku{ID: uuid.UUID{3}, Option1: "S", Price: 120, StockQty: 4}
-	got := sellerSku(catalog.SkuState{Sku: sku, Sellable: true})
-	if got.GetId() != sku.ID.String() || got.GetOption1() != "S" || got.GetPrice() != 120 || got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE {
+	got := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityInStock})
+	if got.GetId() != sku.ID.String() || got.GetOption1() != "S" || got.GetPrice() != 120 || got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("sku = %v", got)
 	}
-	if got := sellerSku(catalog.SkuState{Sku: sku}); got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE {
+	if got := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityDiscontinued}); got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
 		t.Fatalf("不可購買的 SKU = %v", got)
 	}
 }

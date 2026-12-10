@@ -1,4 +1,6 @@
-h1:k2a6pl2rOxDYHcr8ZD85//DJUKGIsAlWOn5fpwa/opI=
+h1:ywAyBQja7Qfv7NAyqHdlhVGX3eKzreNW+OjDtrQHdeE=
 20261002232811_discovery_schema.sql h1:BgjtWvoGFr5Fs35hQ4M6/lM7eZXl4rUUOAkK04abdqQ=
 20261003024956_discovery_ranking.sql h1:EdqxkYWAQgpQrOXJTt8AjZlnF3v0JEp1k+VTOtTc0/w=
 20261003115749_discovery_published_at.sql h1:ZjpQVxg/jzog/lYx3LfUuwN3B9fjWkPW1Qa116OnRFs=
+20261209171906_home_blocks.sql h1:EirsNEI/VDZgZPjk+ZW1K8HQZpbWlJp6m3GAUo4S/Dk=
+20261209180000_home_blocks_seed.sql h1:aIcZ5i3Rwmi4eq8rOyV6zV2C5+x9FZsrRoI+a8wSpNE=

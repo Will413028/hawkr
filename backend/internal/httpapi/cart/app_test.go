@@ -105,8 +105,8 @@ var (
 
 func sampleCart() cart.Cart {
 	compare := int64(150)
-	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, StockQty: 5, Active: true}
-	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, StockQty: 1, Active: true}
+	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, StockQty: 5, Status: catalog.StatusActive, Active: true}
+	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, StockQty: 1, Status: catalog.StatusActive, Active: true}
 	aMessage := cart.TextInsufficientStock(uitext.ZhTW, 5)
 	return cart.Cart{TotalQuantity: 6, Groups: []cart.StoreGroup{
 		{StoreID: 7, SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{Configured: true, Fee: 60}, Lines: []cart.LineView{
@@ -179,7 +179,7 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 }
 
 func TestOutOfStockLineHasItsOwnReason(t *testing.T) {
-	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Active: true}
+	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Status: catalog.StatusActive, Active: true}
 	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: 7, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
 	res, err := newTestApp(t, m, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {

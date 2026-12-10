@@ -4,62 +4,26 @@ import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
 import ChatPeerAvatar from "@/features/messages/components/ChatPeerAvatar";
-import { fetchSellerProducts } from "@/lib/api";
-import { resolveCdnUrl } from "@/lib/media/cdn";
+import { listProducts, type ProductCard } from "@/lib/catalog/public";
+import { formatPriceRange } from "@/lib/products/pricing";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
-
-interface ProductLite {
-	id: string;
-	name: string;
-	price: string;
-	imageUrl: string;
-}
-
-function pickString(raw: Record<string, unknown>, keys: string[]): string {
-	for (const key of keys) {
-		const value = raw[key];
-		if (typeof value === "string" && value.trim()) return value.trim();
-		if (typeof value === "number" && Number.isFinite(value)) {
-			return String(value);
-		}
-	}
-	return "";
-}
-
-function normalizeProduct(raw: Record<string, unknown>): ProductLite {
-	return {
-		id: pickString(raw, ["id", "productId", "product_id"]),
-		name: pickString(raw, ["name", "productName", "product_name"]),
-		price: pickString(raw, [
-			"priceMin",
-			"price_min",
-			"price",
-			"unitPrice",
-			"unit_price",
-		]),
-		imageUrl: pickString(raw, ["imageUrl", "image", "cover", "thumb"]),
-	};
-}
 
 export default function ChatContextPanel({ sellerId }: { sellerId: string }) {
 	const { views } = useStoreCardViews(sellerId ? [sellerId] : []);
 	const seller = views.get(String(sellerId));
-	const [products, setProducts] = React.useState<ProductLite[]>([]);
+	const [products, setProducts] = React.useState<ProductCard[]>([]);
 
 	React.useEffect(() => {
+		setProducts([]);
 		if (!sellerId) return;
-		let cancelled = false;
-		void (async () => {
-			const catalog = await fetchSellerProducts(sellerId, 1, 3).catch(
-				() => null,
-			);
-			if (cancelled) return;
-			const records = (catalog?.records ?? []) as Record<string, unknown>[];
-			setProducts(records.map(normalizeProduct).filter((p) => p.id && p.name));
-		})();
-		return () => {
-			cancelled = true;
-		};
+		const controller = new AbortController();
+		listProducts(
+			{ filter: { storeIds: [sellerId] }, pageSize: 3 },
+			{ signal: controller.signal },
+		)
+			.then((page) => setProducts(page.items))
+			.catch(() => {});
+		return () => controller.abort();
 	}, [sellerId]);
 
 	if (!seller) return null;
@@ -97,7 +61,7 @@ export default function ChatContextPanel({ sellerId }: { sellerId: string }) {
 									className="chat-context__product"
 								>
 									<AppImage
-										src={resolveCdnUrl(p.imageUrl)}
+										src={p.coverUrl}
 										alt=""
 										width={52}
 										height={52}
@@ -106,12 +70,15 @@ export default function ChatContextPanel({ sellerId }: { sellerId: string }) {
 										className="chat-context__thumb"
 									/>
 									<span className="chat-context__product-meta">
-										<span className="chat-context__product-name">{p.name}</span>
-										{p.price ? (
-											<span className="chat-context__product-price">
-												NT$ {p.price}
-											</span>
-										) : null}
+										<span className="chat-context__product-name">
+											{p.title}
+										</span>
+										<span className="chat-context__product-price">
+											{formatPriceRange(
+												p.minPrice,
+												p.maxPrice > p.minPrice ? p.maxPrice : undefined,
+											)}
+										</span>
 									</span>
 								</Link>
 							</li>

@@ -34,11 +34,18 @@ func (q *Queries) DecrementProductFavorites(ctx context.Context, arg DecrementPr
 const getProductCards = `-- name: GetProductCards :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       COALESCE((SELECT LEAST(sum(k.stock_qty), 2147483647) FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), 0)::integer AS total_stock,
-       ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        0::bigint AS sort_key,
        EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status IN ('ACTIVE', 'ARCHIVED') AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)) AS visible
 FROM catalog.products p
+CROSS JOIN LATERAL (
+    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
+           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
+           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
+    FROM catalog.product_skus k
+    WHERE k.product_id = p.id AND k.deleted_at IS NULL
+) AS s
 WHERE p.id = ANY($2::uuid[]) AND p.deleted_at IS NULL
   AND ($3::boolean
        OR EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)))
@@ -69,7 +76,9 @@ type GetProductCardsRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
-	SkuIdsHead        []uuid.UUID
+	CompareAtMinPrice int64
+	CompareAtMaxPrice int64
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 	Visible           bool
 }
@@ -101,7 +110,9 @@ func (q *Queries) GetProductCards(ctx context.Context, arg GetProductCardsParams
 			&i.CreatedAt,
 			&i.CoverKey,
 			&i.TotalStock,
-			&i.SkuIdsHead,
+			&i.CompareAtMinPrice,
+			&i.CompareAtMaxPrice,
+			&i.SingleSkuID,
 			&i.SortKey,
 			&i.Visible,
 		); err != nil {

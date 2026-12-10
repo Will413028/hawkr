@@ -90,28 +90,28 @@ func (ProductStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{0}
 }
 
-// ProductAvailability 是公開訊息裡商品或 SKU 現在能不能買。公開訊息只帶它，不帶賣家的狀態。
 type ProductAvailability int32
 
 const (
-	ProductAvailability_PRODUCT_AVAILABILITY_UNSPECIFIED ProductAvailability = 0
-	// 可購買：上架中（ACTIVE）而且有庫存。
-	ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE ProductAvailability = 1
-	// 不可購買：已下架（ARCHIVED）或沒有庫存。client 以它決定能不能加入購物車，不自己由庫存推導。
-	ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE ProductAvailability = 2
+	ProductAvailability_PRODUCT_AVAILABILITY_UNSPECIFIED  ProductAvailability = 0
+	ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK     ProductAvailability = 1
+	ProductAvailability_PRODUCT_AVAILABILITY_OUT_OF_STOCK ProductAvailability = 2
+	ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED ProductAvailability = 3
 )
 
 // Enum value maps for ProductAvailability.
 var (
 	ProductAvailability_name = map[int32]string{
 		0: "PRODUCT_AVAILABILITY_UNSPECIFIED",
-		1: "PRODUCT_AVAILABILITY_AVAILABLE",
-		2: "PRODUCT_AVAILABILITY_UNAVAILABLE",
+		1: "PRODUCT_AVAILABILITY_IN_STOCK",
+		2: "PRODUCT_AVAILABILITY_OUT_OF_STOCK",
+		3: "PRODUCT_AVAILABILITY_DISCONTINUED",
 	}
 	ProductAvailability_value = map[string]int32{
-		"PRODUCT_AVAILABILITY_UNSPECIFIED": 0,
-		"PRODUCT_AVAILABILITY_AVAILABLE":   1,
-		"PRODUCT_AVAILABILITY_UNAVAILABLE": 2,
+		"PRODUCT_AVAILABILITY_UNSPECIFIED":  0,
+		"PRODUCT_AVAILABILITY_IN_STOCK":     1,
+		"PRODUCT_AVAILABILITY_OUT_OF_STOCK": 2,
+		"PRODUCT_AVAILABILITY_DISCONTINUED": 3,
 	}
 )
 
@@ -329,6 +329,7 @@ type ProductFilter struct {
 	HashtagMatch HashtagMatch `protobuf:"varint,5,opt,name=hashtag_match,json=hashtagMatch,proto3,enum=hawkr.catalog.v1alpha1.HashtagMatch" json:"hashtag_match,omitempty"`
 	// 只看這些店家的商品；店家不可曝光的照樣排除。
 	StoreIds      []string `protobuf:"bytes,6,rep,name=store_ids,json=storeIds,proto3" json:"store_ids,omitempty"`
+	OnSale        bool     `protobuf:"varint,7,opt,name=on_sale,json=onSale,proto3" json:"on_sale,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -405,6 +406,13 @@ func (x *ProductFilter) GetStoreIds() []string {
 	return nil
 }
 
+func (x *ProductFilter) GetOnSale() bool {
+	if x != nil {
+		return x.OnSale
+	}
+	return false
+}
+
 type ListProductsRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Filter *ProductFilter         `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
@@ -414,6 +422,7 @@ type ListProductsRequest struct {
 	PageSize int32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// page_token 與 filter、sort 綁定，其中任何一個與取得 token 時不同回 invalid_argument。
 	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	CollectionId  string `protobuf:"bytes,5,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -472,6 +481,13 @@ func (x *ListProductsRequest) GetPageSize() int32 {
 func (x *ListProductsRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListProductsRequest) GetCollectionId() string {
+	if x != nil {
+		return x.CollectionId
 	}
 	return ""
 }
@@ -612,8 +628,12 @@ type SearchProductsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Products      []*ProductSummary      `protobuf:"bytes,1,rep,name=products,proto3" json:"products,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// 符合 query 與 filter 的商品數，最多計到 1000；超過時是 1000，total_size_is_lower_bound 為 true。每一頁都回。
+	TotalSize int32 `protobuf:"varint,3,opt,name=total_size,json=totalSize,proto3" json:"total_size,omitempty"`
+	// total_size 只是下限（實際筆數更多）。
+	TotalSizeIsLowerBound bool `protobuf:"varint,4,opt,name=total_size_is_lower_bound,json=totalSizeIsLowerBound,proto3" json:"total_size_is_lower_bound,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *SearchProductsResponse) Reset() {
@@ -658,6 +678,20 @@ func (x *SearchProductsResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *SearchProductsResponse) GetTotalSize() int32 {
+	if x != nil {
+		return x.TotalSize
+	}
+	return 0
+}
+
+func (x *SearchProductsResponse) GetTotalSizeIsLowerBound() bool {
+	if x != nil {
+		return x.TotalSizeIsLowerBound
+	}
+	return false
 }
 
 type SuggestProductNamesRequest struct {
@@ -2482,8 +2516,7 @@ type Sku struct {
 	// 原價（劃線價）；沒有設不設。
 	CompareAtPrice *int64 `protobuf:"varint,5,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
 	// 現在的庫存，不為負。
-	StockQty int32 `protobuf:"varint,6,opt,name=stock_qty,json=stockQty,proto3" json:"stock_qty,omitempty"`
-	// 這個 SKU 現在能不能買：商品上架中（ACTIVE）而且庫存大於 0。
+	StockQty      int32               `protobuf:"varint,6,opt,name=stock_qty,json=stockQty,proto3" json:"stock_qty,omitempty"`
 	Availability  ProductAvailability `protobuf:"varint,7,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2628,10 +2661,9 @@ type Product struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 賣這個商品的店家；店家卡片讀不到時不設。
-	Store      *v1alpha1.StoreCard `protobuf:"bytes,2,opt,name=store,proto3" json:"store,omitempty"`
-	CategoryId string              `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
-	Title      string              `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	// 商品現在能不能買：上架中而且至少一個 SKU 有庫存。已下架（ARCHIVED）的商品是不可購買。
+	Store        *v1alpha1.StoreCard `protobuf:"bytes,2,opt,name=store,proto3" json:"store,omitempty"`
+	CategoryId   string              `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	Title        string              `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	Availability ProductAvailability `protobuf:"varint,5,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
 	// 第一次上架的時間。
 	FirstPublishTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
@@ -2810,19 +2842,20 @@ type ProductSummary struct {
 	CategoryId string              `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
 	Title      string              `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// 主圖庫的第一張；沒有圖不設。
-	CoverImage       *v1alpha1.Image        `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
-	Availability     ProductAvailability    `protobuf:"varint,6,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
-	FirstPublishTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
-	MinPrice         int64                  `protobuf:"varint,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice         int64                  `protobuf:"varint,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
-	SalesCount       int32                  `protobuf:"varint,10,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
-	FavoriteCount    int32                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
-	RatingAverage    *float32               `protobuf:"fixed32,12,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
-	ReviewCount      int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
-	// 商品只有一個規格時是那個規格的 ID；有多個規格時不設，client 先讓使用者選規格。能不能買看 availability，這個欄位只識別規格。
-	SingleSkuId   *string `protobuf:"bytes,14,opt,name=single_sku_id,json=singleSkuId,proto3,oneof" json:"single_sku_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CoverImage        *v1alpha1.Image        `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
+	Availability      ProductAvailability    `protobuf:"varint,6,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
+	FirstPublishTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
+	MinPrice          int64                  `protobuf:"varint,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice          int64                  `protobuf:"varint,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	SalesCount        int32                  `protobuf:"varint,10,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
+	FavoriteCount     int32                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
+	RatingAverage     *float32               `protobuf:"fixed32,12,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
+	ReviewCount       int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
+	SingleSkuId       *string                `protobuf:"bytes,14,opt,name=single_sku_id,json=singleSkuId,proto3,oneof" json:"single_sku_id,omitempty"`
+	CompareAtMinPrice *int64                 `protobuf:"varint,15,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3,oneof" json:"compare_at_min_price,omitempty"`
+	CompareAtMaxPrice *int64                 `protobuf:"varint,16,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3,oneof" json:"compare_at_max_price,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProductSummary) Reset() {
@@ -2951,6 +2984,20 @@ func (x *ProductSummary) GetSingleSkuId() string {
 		return *x.SingleSkuId
 	}
 	return ""
+}
+
+func (x *ProductSummary) GetCompareAtMinPrice() int64 {
+	if x != nil && x.CompareAtMinPrice != nil {
+		return *x.CompareAtMinPrice
+	}
+	return 0
+}
+
+func (x *ProductSummary) GetCompareAtMaxPrice() int64 {
+	if x != nil && x.CompareAtMaxPrice != nil {
+		return *x.CompareAtMaxPrice
+	}
+	return 0
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
@@ -3172,10 +3219,13 @@ type SellerProductSummary struct {
 	TotalStock        int32  `protobuf:"varint,13,opt,name=total_stock,json=totalStock,proto3" json:"total_stock,omitempty"`
 	LowStockThreshold *int32 `protobuf:"varint,14,opt,name=low_stock_threshold,json=lowStockThreshold,proto3,oneof" json:"low_stock_threshold,omitempty"`
 	// 列表上的上下架動作用它當版本。
-	Etag          string                 `protobuf:"bytes,15,opt,name=etag,proto3" json:"etag,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Etag       string                 `protobuf:"bytes,15,opt,name=etag,proto3" json:"etag,omitempty"`
+	CreateTime *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
+	CompareAtMinPrice *int64 `protobuf:"varint,17,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3,oneof" json:"compare_at_min_price,omitempty"`
+	CompareAtMaxPrice *int64 `protobuf:"varint,18,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3,oneof" json:"compare_at_max_price,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SellerProductSummary) Reset() {
@@ -3318,6 +3368,20 @@ func (x *SellerProductSummary) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *SellerProductSummary) GetCompareAtMinPrice() int64 {
+	if x != nil && x.CompareAtMinPrice != nil {
+		return *x.CompareAtMinPrice
+	}
+	return 0
+}
+
+func (x *SellerProductSummary) GetCompareAtMaxPrice() int64 {
+	if x != nil && x.CompareAtMaxPrice != nil {
+		return *x.CompareAtMaxPrice
+	}
+	return 0
 }
 
 // ProductInput 是商品的完整可寫內容。修改是整體取代：沒有帶的圖片、選項軸與 SKU 組合會被移除。
@@ -4796,7 +4860,7 @@ var File_hawkr_catalog_v1alpha1_catalog_proto protoreflect.FileDescriptor
 
 const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/hawkr/common/v1alpha1/delegated_operation.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xae\x02\n" +
+	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/hawkr/common/v1alpha1/delegated_operation.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xc7\x02\n" +
 	"\rProductFilter\x12)\n" +
 	"\fcategory_ids\x18\x01 \x03(\tB\x06\x92\xb5\x18\x02\b\x14R\vcategoryIds\x12 \n" +
 	"\tprice_min\x18\x02 \x01(\x03H\x00R\bpriceMin\x88\x01\x01\x12 \n" +
@@ -4804,17 +4868,19 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\bhashtags\x18\x04 \x03(\tB\x06\x92\xb5\x18\x02\b\n" +
 	"R\bhashtags\x12I\n" +
 	"\rhashtag_match\x18\x05 \x01(\x0e2$.hawkr.catalog.v1alpha1.HashtagMatchR\fhashtagMatch\x12#\n" +
-	"\tstore_ids\x18\x06 \x03(\tB\x06\x92\xb5\x18\x02\b2R\bstoreIdsB\f\n" +
+	"\tstore_ids\x18\x06 \x03(\tB\x06\x92\xb5\x18\x02\b2R\bstoreIds\x12\x17\n" +
+	"\aon_sale\x18\a \x01(\bR\x06onSaleB\f\n" +
 	"\n" +
 	"_price_minB\f\n" +
 	"\n" +
-	"_price_max\"\xc9\x01\n" +
+	"_price_max\"\xee\x01\n" +
 	"\x13ListProductsRequest\x12=\n" +
 	"\x06filter\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.ProductFilterR\x06filter\x127\n" +
 	"\x04sort\x18\x02 \x01(\x0e2#.hawkr.catalog.v1alpha1.ProductSortR\x04sort\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"\x82\x01\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x12#\n" +
+	"\rcollection_id\x18\x05 \x01(\tR\fcollectionId\"\x82\x01\n" +
 	"\x14ListProductsResponse\x12B\n" +
 	"\bproducts\x18\x01 \x03(\v2&.hawkr.catalog.v1alpha1.ProductSummaryR\bproducts\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xec\x01\n" +
@@ -4824,10 +4890,13 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x04sort\x18\x03 \x01(\x0e2#.hawkr.catalog.v1alpha1.ProductSortR\x04sort\x12\x1b\n" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x05 \x01(\tR\tpageToken\"\x84\x01\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"\xe7\x01\n" +
 	"\x16SearchProductsResponse\x12B\n" +
 	"\bproducts\x18\x01 \x03(\v2&.hawkr.catalog.v1alpha1.ProductSummaryR\bproducts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"^\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\"\n" +
+	"\n" +
+	"total_size\x18\x03 \x01(\x05B\x03\xe0A\x03R\ttotalSize\x12=\n" +
+	"\x19total_size_is_lower_bound\x18\x04 \x01(\bB\x03\xe0A\x03R\x15totalSizeIsLowerBound\"^\n" +
 	"\x1aSuggestProductNamesRequest\x12\x1f\n" +
 	"\x05query\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10dR\x05query\x12\x1f\n" +
 	"\vmax_results\x18\x02 \x01(\x05R\n" +
@@ -4974,7 +5043,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x04axes\x18\x0f \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x124\n" +
 	"\x04skus\x18\x10 \x03(\v2\x1b.hawkr.catalog.v1alpha1.SkuB\x03\xe0A\x03R\x04skus\x12G\n" +
 	"\bhashtags\x18\x11 \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtagsB\x11\n" +
-	"\x0f_rating_average\"\xce\x05\n" +
+	"\x0f_rating_average\"\xf6\x06\n" +
 	"\x0eProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12;\n" +
 	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12$\n" +
@@ -4993,9 +5062,13 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x0efavorite_count\x18\v \x01(\x05B\x03\xe0A\x03R\rfavoriteCount\x12/\n" +
 	"\x0erating_average\x18\f \x01(\x02B\x03\xe0A\x03H\x00R\rratingAverage\x88\x01\x01\x12&\n" +
 	"\freview_count\x18\r \x01(\x05B\x03\xe0A\x03R\vreviewCount\x12,\n" +
-	"\rsingle_sku_id\x18\x0e \x01(\tB\x03\xe0A\x03H\x01R\vsingleSkuId\x88\x01\x01B\x11\n" +
+	"\rsingle_sku_id\x18\x0e \x01(\tB\x03\xe0A\x03H\x01R\vsingleSkuId\x88\x01\x01\x129\n" +
+	"\x14compare_at_min_price\x18\x0f \x01(\x03B\x03\xe0A\x03H\x02R\x11compareAtMinPrice\x88\x01\x01\x129\n" +
+	"\x14compare_at_max_price\x18\x10 \x01(\x03B\x03\xe0A\x03H\x03R\x11compareAtMaxPrice\x88\x01\x01B\x11\n" +
 	"\x0f_rating_averageB\x10\n" +
-	"\x0e_single_sku_id\"\xc2\b\n" +
+	"\x0e_single_sku_idB\x17\n" +
+	"\x15_compare_at_min_priceB\x17\n" +
+	"\x15_compare_at_max_price\"\xc2\b\n" +
 	"\rSellerProduct\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
@@ -5023,7 +5096,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vupdate_time\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTimeB\x11\n" +
 	"\x0f_rating_averageB\x16\n" +
-	"\x14_low_stock_threshold\"\x98\x06\n" +
+	"\x14_low_stock_threshold\"\xc0\a\n" +
 	"\x14SellerProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
@@ -5046,9 +5119,13 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x13low_stock_threshold\x18\x0e \x01(\x05B\x03\xe0A\x03H\x01R\x11lowStockThreshold\x88\x01\x01\x12\x17\n" +
 	"\x04etag\x18\x0f \x01(\tB\x03\xe0A\x03R\x04etag\x12@\n" +
 	"\vcreate_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTimeB\x11\n" +
+	"createTime\x129\n" +
+	"\x14compare_at_min_price\x18\x11 \x01(\x03B\x03\xe0A\x03H\x02R\x11compareAtMinPrice\x88\x01\x01\x129\n" +
+	"\x14compare_at_max_price\x18\x12 \x01(\x03B\x03\xe0A\x03H\x03R\x11compareAtMaxPrice\x88\x01\x01B\x11\n" +
 	"\x0f_rating_averageB\x16\n" +
-	"\x14_low_stock_threshold\"\xee\x03\n" +
+	"\x14_low_stock_thresholdB\x17\n" +
+	"\x15_compare_at_min_priceB\x17\n" +
+	"\x15_compare_at_max_price\"\xee\x03\n" +
 	"\fProductInput\x12\x1f\n" +
 	"\x05title\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10dR\x05title\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x02R\n" +
@@ -5161,11 +5238,12 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x1aPRODUCT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PRODUCT_STATUS_DRAFT\x10\x01\x12\x19\n" +
 	"\x15PRODUCT_STATUS_ACTIVE\x10\x02\x12\x1b\n" +
-	"\x17PRODUCT_STATUS_ARCHIVED\x10\x03*\x85\x01\n" +
+	"\x17PRODUCT_STATUS_ARCHIVED\x10\x03*\xac\x01\n" +
 	"\x13ProductAvailability\x12$\n" +
-	" PRODUCT_AVAILABILITY_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1ePRODUCT_AVAILABILITY_AVAILABLE\x10\x01\x12$\n" +
-	" PRODUCT_AVAILABILITY_UNAVAILABLE\x10\x02*`\n" +
+	" PRODUCT_AVAILABILITY_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dPRODUCT_AVAILABILITY_IN_STOCK\x10\x01\x12%\n" +
+	"!PRODUCT_AVAILABILITY_OUT_OF_STOCK\x10\x02\x12%\n" +
+	"!PRODUCT_AVAILABILITY_DISCONTINUED\x10\x03*`\n" +
 	"\vStockStatus\x12\x1c\n" +
 	"\x18STOCK_STATUS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10STOCK_STATUS_LOW\x10\x01\x12\x1d\n" +

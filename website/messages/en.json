@@ -46,6 +46,18 @@
 			"title": "Product reviews",
 			"body": "Reviews could not be loaded right now. Please try again later.",
 			"reload": "Reload"
+		},
+		"detail": {
+			"skuDefault": "Default",
+			"skuIndexed": "Option {n}",
+			"uncategorized": "Uncategorized",
+			"similarProducts": "See similar items"
+		},
+		"card": {
+			"addToCart": "Add to cart: {name}",
+			"chooseVariant": "Choose options",
+			"chooseVariantLabel": "Choose options: {name}",
+			"previewLabel": "Preview: {name}"
 		}
 	},
 	"seller": {
@@ -119,6 +131,12 @@
 				"description": "This page did not load. Your account data is safe. Try again, or go back to platform inquiries.",
 				"home": "Back to platform inquiries"
 			}
+		},
+		"storefront": {
+			"loadMore": "Load more",
+			"loadingMore": "Loading more products…",
+			"unavailable": "Products are unavailable right now. Please try again later.",
+			"fromStart": "Back to the first products"
 		}
 	},
 	"order": {
@@ -300,5 +318,17 @@
 		"orderNo": "Order number",
 		"succeeded": "Payment received. Taking you to your order.",
 		"title": "Payment"
+	},
+	"market": {
+		"follow": {
+			"guestTitle": "Log in to see new items from stores you follow",
+			"guestDescription": "Follow stores you like and their new listings appear here, newest first.",
+			"guestAction": "Log in / Sign up",
+			"switchRoleTitle": "Switch to your buyer account to see this",
+			"switchRoleDescription": "New items from followed stores are available on buyer accounts.",
+			"errorTitle": "Couldn't load items from stores you follow",
+			"errorDescription": "Please try again in a moment.",
+			"retry": "Try again"
+		}
 	}
 }

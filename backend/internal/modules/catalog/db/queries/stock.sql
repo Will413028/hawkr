@@ -72,6 +72,6 @@ SELECT EXISTS (
 
 -- name: GetOwnSkuState :one
 SELECT s.id, s.option1_value, s.option2_value, s.price, s.compare_at_price, s.stock_qty,
-       (s.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'ACTIVE' AND s.stock_qty > 0)::boolean AS sellable
+       p.status, (s.deleted_at IS NULL AND p.deleted_at IS NULL)::boolean AS live
 FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
 WHERE s.id = sqlc.arg(id) AND p.store_id = sqlc.arg(store_id);

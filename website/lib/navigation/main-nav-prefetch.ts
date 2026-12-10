@@ -1,4 +1,3 @@
-import { preloadHomeTabBootstrap } from "@/lib/api/tab-bootstrap";
 import { whenDocumentSettled } from "@/lib/hydration/document-settled";
 import { stripLocale } from "@/lib/intl/paths";
 import type { useRouter } from "@/lib/intl/use-router";
@@ -118,10 +117,6 @@ function warmRoute(
 	warmedRoutes.set(href, {
 		expiresAt: now + PREFETCH_DEDUPE_TTL_MS,
 	});
-
-	if (href === "/" && intent !== "idle") {
-		void preloadHomeTabBootstrap().catch(() => undefined);
-	}
 
 	try {
 		if (href === "/") {

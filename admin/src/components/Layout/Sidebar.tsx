@@ -95,6 +95,11 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 			{ href: "/admin/members", label: "買家管理", icon: "group" },
 			{ href: "/admin/products", label: "商品管理", icon: "nutrition" },
 			{
+				href: "/admin/collections",
+				label: "商品集合",
+				icon: "inventory_2",
+			},
+			{
 				href: "/admin/category-audit",
 				label: "分類審核",
 				icon: "library_add_check",
@@ -161,6 +166,11 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 		section: "行銷 / 營運",
 		items: [
 			{ href: "/admin/banners", label: "管理 Banner", icon: "image" },
+			{
+				href: "/admin/home-layout",
+				label: "首頁版面",
+				icon: "grid_view",
+			},
 			{
 				href: "/admin/announcements",
 				label: "系統公告",

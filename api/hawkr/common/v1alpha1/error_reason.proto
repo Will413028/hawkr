@@ -173,9 +173,7 @@ enum ErrorReason {
   SHIPPING_FEE_NOT_CONFIGURED = 55;
   // 內容有待處理的重刊比對待審，暫時不能上架或發佈（搭配 failed_precondition）：SellerCatalogAppService.SetProductStatus、CatalogDelegatedService.PublishStoreProduct。
   CONTENT_MATCH_REVIEW_PENDING = 56;
-  // 規格的庫存少於要求的數量（搭配 failed_precondition）：購物車的加入與改數量（B6-3 的 cart 契約）。metadata 的 availableQuantity 是現在能買的件數
-  // （0 表示缺貨）；client 重讀購物車，availableQuantity 大於 0 時提示改成可買的件數。
   INSUFFICIENT_STOCK = 57;
-  // 購物車已有 100 列，不能再加入新的規格（搭配 failed_precondition）：購物車的加入（B6-3 的 cart 契約）。client 提示先移除一些商品。
   CART_LINE_LIMIT_REACHED = 58;
+  RESTOCK_PRODUCT_DISCONTINUED = 59;
 }

@@ -1,10 +1,16 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import * as Sentry from "@sentry/nextjs";
 import { cacheLife, cacheTag } from "next/cache";
+import {
+	getProduct,
+	listCategories,
+	listProducts,
+	ProductSort,
+	trendingHashtags,
+} from "@/lib/catalog/public";
 import { getEnv } from "@/lib/config/env";
 import { fetchRecommendedStores } from "@/lib/discovery/recommended";
-import { defaultLocale } from "@/lib/intl/locales";
-import type { ProductRecord } from "@/lib/market/listFilters";
+import { type AppLocale, defaultLocale } from "@/lib/intl/locales";
 import {
 	fetchPostsPage,
 	fetchTrendingPosts,
@@ -18,17 +24,9 @@ import {
 	type ReviewPage,
 	type ReviewStats,
 } from "@/lib/reviews/repo";
-import { fetchPopularHashtags } from "@/lib/search/repo";
 import { fetchAllStoresForSitemap } from "@/lib/seller/list-stores";
 import { fetchPublicStore } from "@/lib/seller/public-store";
 import { PUBLIC_CACHE_TAGS, productTag, sellerTag } from "@/lib/seo/tags";
-import {
-	fetchCategoryTree,
-	fetchHotProducts,
-	fetchProducts,
-	fetchPublicProduct,
-	fetchSellerProducts,
-} from "./index";
 import { prerenderSafe } from "./prerender";
 
 export const CACHE_TTL = {
@@ -45,8 +43,9 @@ export const CACHE_TTL = {
 
 type CacheMissMeta = { key?: string[]; endpoint?: string };
 
-function upstreamSignal(): AbortSignal {
-	return AbortSignal.timeout(getEnv().apiTimeoutMs);
+export function upstreamSignal(timeoutMs?: number): AbortSignal {
+	const callerBudget = getEnv().apiTimeoutMs;
+	return AbortSignal.timeout(Math.min(timeoutMs ?? callerBudget, callerBudget));
 }
 
 export function applyCacheTier(tier: keyof typeof CACHE_TTL): void {
@@ -113,22 +112,26 @@ export async function timedFetch<T>(
 	);
 }
 
-export async function getCachedProduct(id: string) {
-	return settled(await readProduct(id));
+export async function getCachedProduct(id: string, locale: AppLocale) {
+	return settled(await readProduct(id, locale));
 }
 
 export async function getCachedSellerReviewStats(id: string) {
 	return settled(await readSellerReviewStats(id));
 }
 
-async function readProduct(id: string) {
+async function readProduct(id: string, locale: AppLocale) {
 	"use cache";
 	cacheTag(productTag(id));
 	applyCacheTier("COMMERCE_LIVE");
-	return fillFetch("product", () => fetchPublicProduct(id), {
-		key: ["product", id],
-		endpoint: "/public/products/{id}",
-	});
+	return fillFetch(
+		"product",
+		() => getProduct(id, { locale, signal: upstreamSignal() }),
+		{
+			key: ["product", id, locale],
+			endpoint: "CatalogPublicService/GetProduct",
+		},
+	);
 }
 
 async function readStore(storeCode: string) {
@@ -245,103 +248,83 @@ export function getCachedProductReviews(id: string, pageSize = 10) {
 	return readProductReviews(id, pageSize).then(settled);
 }
 
-async function readSellerProducts(id: string, page: number, pageSize: number) {
-	"use cache";
-	cacheTag(sellerTag(id), PUBLIC_CACHE_TAGS.products);
-	applyCacheTier("COMMERCE_LIVE");
-	return fillFetch(
-		"seller-products",
-		() => fetchSellerProducts(id, page, pageSize, true),
-		{
-			key: ["seller-products", id, String(page), String(pageSize)],
-			endpoint: "/public/sellers/{id}/products",
-		},
-	);
-}
-
-export function getCachedSellerProducts(id: string, page = 1, pageSize = 12) {
-	return readSellerProducts(id, page, pageSize).then(settled);
-}
-
-async function readHotProducts(limit: number) {
+async function readHotProducts(limit: number, locale: AppLocale) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.products);
 	applyCacheTier("COMMERCE_LIVE");
 	return fillFetch(
 		"hot-products",
-		() => fetchHotProducts(limit, { strict: true }),
+		async () =>
+			(
+				await listProducts(
+					{ sort: ProductSort.SALES, pageSize: limit },
+					{ locale, signal: upstreamSignal() },
+				)
+			).items,
 		{
-			key: ["hot-products", String(limit)],
-			endpoint: "/public/products?sort=SALES",
+			key: ["hot-products", String(limit), locale],
+			endpoint: "CatalogPublicService/ListProducts",
 		},
 	);
 }
 
-export function getCachedHotProducts(limit = 8) {
-	return readHotProducts(limit).then(settled);
+export function getCachedHotProducts(limit: number, locale: AppLocale) {
+	return readHotProducts(limit, locale).then(settled);
 }
 
-async function readProductsFirstPage(pageSize: number) {
+async function readMarketFirstPage(pageSize: number, locale: AppLocale) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.products);
 	applyCacheTier("COMMERCE_LIVE");
 	return fillFetch(
-		"products-first-page",
-		() =>
-			fetchProducts("", 1, pageSize, undefined, undefined, {
-				strict: true,
-			}),
+		"market-first-page",
+		() => listProducts({ pageSize }, { locale, signal: upstreamSignal() }),
 		{
-			key: ["products-first-page", String(pageSize)],
-			endpoint: "/public/products",
+			key: ["market-first-page", String(pageSize), locale],
+			endpoint: "CatalogPublicService/ListProducts",
 		},
 	);
 }
 
-export function getCachedProductsFirstPage(pageSize = 100) {
-	return readProductsFirstPage(pageSize).then(settled);
+export function getCachedMarketFirstPage(pageSize: number, locale: AppLocale) {
+	return readMarketFirstPage(pageSize, locale).then(settled);
 }
 
-async function readStrictProductsPage(page: number, pageSize: number) {
-	"use cache";
-	cacheTag(PUBLIC_CACHE_TAGS.products);
-	applyCacheTier("COMMERCE_LIVE");
-	return fillFetch(
-		`products-page-${page}`,
-		() =>
-			fetchProducts("", page, pageSize, undefined, undefined, {
-				strict: true,
-			}),
-		{
-			key: ["products-strict-page", String(page), String(pageSize)],
-			endpoint: "/public/products",
-		},
-	);
-}
-
-export function getCachedStrictProductsPage(page = 1, pageSize = 24) {
-	return readStrictProductsPage(page, pageSize).then(settled);
-}
-
-async function readRecommendedSellers(limit: number) {
+async function readRecommendedSellers(
+	limit: number,
+	locale: AppLocale,
+	timeoutMs?: number,
+) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.sellers);
 	applyCacheTier("DISCOVERY");
 	return fillFetch(
 		"recommended-sellers",
-		() => fetchRecommendedStores(limit, { locale: defaultLocale }),
+		() =>
+			fetchRecommendedStores(limit, {
+				locale,
+				signal: upstreamSignal(timeoutMs),
+			}),
 		{
-			key: ["recommended-sellers", String(limit)],
+			key: ["recommended-sellers", String(limit), locale],
 			endpoint: "DiscoveryPublicService/SuggestRecommendedSellers",
 		},
 	);
 }
 
-export function getCachedRecommendedSellers(limit = 8) {
-	return readRecommendedSellers(limit).then(settled);
+export function getCachedRecommendedSellers(
+	limit = 8,
+	locale: AppLocale = defaultLocale,
+	timeoutMs?: number,
+) {
+	return readRecommendedSellers(limit, locale, timeoutMs).then(settled);
 }
 
-async function readPublicPosts(pageSize: number) {
+async function readPublicPosts(
+	pageSize: number,
+	locale: AppLocale,
+	timeoutMs?: number,
+) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.posts);
 	applyCacheTier("COMMERCE_LIVE");
@@ -351,18 +334,22 @@ async function readPublicPosts(pageSize: number) {
 			fetchPostsPage({
 				pageSize,
 				strict: true,
-				signal: upstreamSignal(),
-				locale: defaultLocale,
+				signal: upstreamSignal(timeoutMs),
+				locale,
 			}),
 		{
-			key: ["public-posts", String(pageSize)],
+			key: ["public-posts", String(pageSize), locale],
 			endpoint: "SocialPublicService/ListPosts",
 		},
 	);
 }
 
-export function getCachedPublicPosts(pageSize = 8) {
-	return readPublicPosts(pageSize).then(settled);
+export function getCachedPublicPosts(
+	pageSize = 8,
+	locale: AppLocale = defaultLocale,
+	timeoutMs?: number,
+) {
+	return readPublicPosts(pageSize, locale, timeoutMs).then(settled);
 }
 
 async function readStorePosts(storeId: string, pageSize: number) {
@@ -413,36 +400,43 @@ export function getCachedTrendingPosts(count = 5) {
 	return readTrendingPosts(count).then(settled);
 }
 
-async function readCategoryTree() {
+async function readCategoryTree(locale: AppLocale, timeoutMs?: number) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.categories);
 	applyCacheTier("TAXONOMY");
-	return fillFetch("category-tree", () => fetchCategoryTree(true), {
-		key: ["category-tree"],
-		endpoint: "/public/categories/tree",
-	});
+	return fillFetch(
+		"category-tree",
+		() => listCategories({ locale, signal: upstreamSignal(timeoutMs) }),
+		{
+			key: ["category-tree", locale],
+			endpoint: "CatalogPublicService/ListCategories",
+		},
+	);
 }
 
-export async function getCachedCategoryTree() {
-	return settled(await readCategoryTree());
+export async function getCachedCategoryTree(
+	locale: AppLocale,
+	timeoutMs?: number,
+) {
+	return settled(await readCategoryTree(locale, timeoutMs));
 }
 
-async function readPopularHashtags(limit: number) {
+async function readPopularHashtags(limit: number, locale: AppLocale) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.hashtags);
 	applyCacheTier("DISCOVERY");
 	return fillFetch(
 		"popular-hashtags",
-		() => fetchPopularHashtags({ limit, strict: true }),
+		() => trendingHashtags(limit, { locale, signal: upstreamSignal() }),
 		{
-			key: ["popular-hashtags", String(limit)],
-			endpoint: "/public/hashtags/popular",
+			key: ["popular-hashtags", String(limit), locale],
+			endpoint: "CatalogPublicService/SuggestTrendingHashtags",
 		},
 	);
 }
 
-export function getCachedPopularHashtags(limit = 8) {
-	return readPopularHashtags(limit).then(settled);
+export function getCachedPopularHashtags(limit: number, locale: AppLocale) {
+	return readPopularHashtags(limit, locale).then(settled);
 }
 
 async function readTrendingPostTags(limit: number) {
@@ -492,50 +486,32 @@ async function readSellerReviews(id: string) {
 	);
 }
 
-type StorefrontProducts = {
-	records: ProductRecord[];
-	total: number;
-	totalPages: number;
-};
-
-async function readSellerStorefrontProducts(
-	id: string,
-	page: number,
+async function readStoreProducts(
+	storeId: string,
 	pageSize: number,
-): Promise<StorefrontProducts | BuildReadFailed> {
+	locale: AppLocale,
+) {
 	"use cache";
-	cacheTag(sellerTag(id), PUBLIC_CACHE_TAGS.products);
+	cacheTag(sellerTag(storeId), PUBLIC_CACHE_TAGS.products);
 	applyCacheTier("COMMERCE_LIVE");
-	const json = await fillFetch(
-		"seller-storefront-products",
+	return fillFetch(
+		"store-products",
 		() =>
-			fetchProducts("", page, pageSize, undefined, undefined, {
-				sellerStoreIds: [id],
-				strict: true,
-			}),
+			listProducts(
+				{ filter: { storeIds: [storeId] }, pageSize },
+				{ locale, signal: upstreamSignal() },
+			),
 		{
-			key: ["seller-storefront-products", id, String(page), String(pageSize)],
-			endpoint: "/public/products",
+			key: ["store-products", storeId, String(pageSize), locale],
+			endpoint: "CatalogPublicService/ListProducts",
 		},
 	);
-	if (isBuildReadFailed(json)) return json;
-	const data = (
-		json as {
-			data?: { records?: unknown[]; total?: number; totalPages?: number };
-		} | null
-	)?.data;
-	const records = (data?.records ?? []) as ProductRecord[];
-	const total = Number(data?.total ?? 0) || 0;
-	const totalPages =
-		Number(data?.totalPages ?? 0) || Math.ceil(total / pageSize) || 0;
-	return { records, total, totalPages };
 }
 
-export async function getCachedSellerStorefrontProducts(
-	id: string,
-	page = 1,
-	pageSize = 12,
-): Promise<StorefrontProducts> {
-	if (!/^\d+$/.test(id)) return { records: [], total: 0, totalPages: 0 };
-	return settled(await readSellerStorefrontProducts(id, page, pageSize));
+export function getCachedStoreProducts(
+	storeId: string,
+	pageSize: number,
+	locale: AppLocale,
+) {
+	return readStoreProducts(storeId, pageSize, locale).then(settled);
 }

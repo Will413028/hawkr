@@ -1,4 +1,4 @@
-import type { PopularHashtagHit } from "@/lib/search/repo";
+import type { HashtagStat } from "@/lib/catalog/public";
 
 export const POPULAR_HASHTAG_LIMIT = 12;
 
@@ -13,7 +13,7 @@ function cleanName(value: string) {
 }
 
 export function buildPopularSearchItems(
-	popularHashtags?: PopularHashtagHit[] | null,
+	popularHashtags?: HashtagStat[] | null,
 ): PopularSearchItem[] {
 	const seen = new Set<string>();
 	const liveItems = (popularHashtags ?? []).flatMap((tag) => {

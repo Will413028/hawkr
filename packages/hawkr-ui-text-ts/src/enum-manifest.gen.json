@@ -1,6 +1,13 @@
 {
   "enums": [
     {
+      "name": "hawkr.admin.catalog.v1alpha1.CollectionKind",
+      "tsName": "CollectionKind",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.moderation.v1alpha1.CaseAction",
       "tsName": "CaseAction",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
@@ -312,21 +319,21 @@
       "name": "hawkr.catalog.v1alpha1.HashtagMatch",
       "tsName": "HashtagMatch",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.catalog.v1alpha1.ProductAvailability",
       "tsName": "ProductAvailability",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.catalog.v1alpha1.ProductSort",
       "tsName": "ProductSort",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
@@ -431,6 +438,13 @@
       "name": "hawkr.crm.v1alpha1.CustomerType",
       "tsName": "CustomerType",
       "tsModule": "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.discovery.v1alpha1.HomeBlockKind",
+      "tsName": "HomeBlockKind",
+      "tsModule": "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb",
       "inCatalog": true,
       "serverOwned": false
     },

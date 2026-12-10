@@ -86,9 +86,13 @@ func (s *Service) OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (m
 	if err != nil {
 		return model.SkuState{}, err
 	}
+	status := model.ProductStatus(r.Status)
+	if !r.Live {
+		status = model.StatusArchived
+	}
 	return model.SkuState{
-		Sku:      model.Sku{ID: r.ID, Option1: deref(r.Option1Value), Option2: deref(r.Option2Value), Price: r.Price, CompareAtPrice: r.CompareAtPrice, StockQty: r.StockQty},
-		Sellable: r.Sellable,
+		Sku:          model.Sku{ID: r.ID, Option1: deref(r.Option1Value), Option2: deref(r.Option2Value), Price: r.Price, CompareAtPrice: r.CompareAtPrice, StockQty: r.StockQty},
+		Availability: model.AvailabilityOf(status, r.StockQty > 0),
 	}, nil
 }
 
@@ -204,7 +208,9 @@ type summaryRow struct {
 	CreatedAt         time.Time
 	CoverKey          string
 	TotalStock        int32
-	SkuIdsHead        []uuid.UUID
+	CompareAtMinPrice int64
+	CompareAtMaxPrice int64
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -212,16 +218,24 @@ func (r summaryRow) summary() model.ProductSummary {
 	return model.ProductSummary{
 		ID: r.ID, StoreID: r.StoreID, CategoryID: r.CategoryID, Title: r.Title, Status: model.ProductStatus(r.Status), FirstPublishedAt: r.FirstPublishedAt,
 		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
-		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock, SingleSkuID: singleSku(r.SkuIdsHead),
-		LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
+		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock,
+		CompareAtMinPrice: positive(r.CompareAtMinPrice), CompareAtMaxPrice: positive(r.CompareAtMaxPrice),
+		SingleSkuID: present(r.SingleSkuID), LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
 	}
 }
 
-func singleSku(head []uuid.UUID) *uuid.UUID {
-	if len(head) != 1 {
+func positive(v int64) *int64 {
+	if v <= 0 {
 		return nil
 	}
-	return &head[0]
+	return &v
+}
+
+func present(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
 }
 
 func finishPage(rows []summaryRow, size int32) model.ProductPage {
@@ -337,7 +351,7 @@ func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFi
 	}
 	params := store.ListPublicProductsLatestParams{
 		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
-		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), QueryPattern: likePattern(f.Query),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
 		AfterKey: akey, AfterID: aid, RowLimit: size + 1,
 	}
 	q := s.q(ctx)
@@ -376,7 +390,7 @@ func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFi
 	case model.SortRelevance:
 		rows, err := q.ListPublicProductsRelevance(ctx, store.ListPublicProductsRelevanceParams{
 			Query: trimtext.Trim(f.Query), At: params.At, CategoryIds: params.CategoryIds, PriceMin: params.PriceMin, PriceMax: params.PriceMax,
-			Hashtags: params.Hashtags, HashtagAll: params.HashtagAll, StoreIds: params.StoreIds, QueryPattern: params.QueryPattern,
+			Hashtags: params.Hashtags, HashtagAll: params.HashtagAll, StoreIds: params.StoreIds, OnSale: params.OnSale, QueryPattern: params.QueryPattern,
 			AfterKey: params.AfterKey, AfterID: params.AfterID, RowLimit: params.RowLimit,
 		})
 		if err != nil {
@@ -395,6 +409,28 @@ func convertRows[R any](rows []R, conv func(R) summaryRow) []summaryRow {
 		out[i] = conv(r)
 	}
 	return out
+}
+
+func (s *Service) CountPublic(ctx context.Context, at time.Time, f model.PublicFilter, limit int32) (model.CappedCount, error) {
+	if limit <= 0 {
+		return model.CappedCount{}, model.Invalid("Limit", model.ReasonInvalid)
+	}
+	names, err := filterHashtags(f.Hashtags)
+	if err != nil {
+		return model.CappedCount{}, err
+	}
+	n, err := s.q(ctx).CountPublicProducts(ctx, store.CountPublicProductsParams{
+		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
+		CountLimit: limit + 1,
+	})
+	if err != nil {
+		return model.CappedCount{}, err
+	}
+	if n > limit {
+		return model.CappedCount{Size: limit, LowerBound: true}, nil
+	}
+	return model.CappedCount{Size: n}, nil
 }
 
 func nonNil[T any](s []T) []T {
@@ -465,4 +501,33 @@ func clamp(n, def, upper int32) int32 {
 		return upper
 	}
 	return n
+}
+
+func (s *Service) ListPublicManual(ctx context.Context, at time.Time, collectionID uuid.UUID, after *model.ListCursor, size int32) (model.ProductPage, error) {
+	size = pageSize(size)
+	var akey *int64
+	if after != nil {
+		akey = &after.Key
+	}
+	rows, err := s.q(ctx).ListPublicCollectionProducts(ctx, store.ListPublicCollectionProductsParams{At: at, CollectionID: collectionID, AfterKey: akey, RowLimit: size + 1})
+	if err != nil {
+		return model.ProductPage{}, err
+	}
+	return finishPage(convertRows(rows, func(r store.ListPublicCollectionProductsRow) summaryRow { return summaryRow(r) }), size), nil
+}
+
+func (s *Service) CheckPublicFilter(f model.PublicFilter, sort model.ProductSort) (model.PublicFilter, error) {
+	switch sort {
+	case model.SortLatest, model.SortPriceAsc, model.SortPriceDesc, model.SortSales, model.SortRating:
+	case model.SortRelevance:
+		return model.PublicFilter{}, model.Invalid("Sort", model.ReasonInvalid)
+	default:
+		return model.PublicFilter{}, model.Invalid("Sort", model.ReasonUnknown)
+	}
+	names, err := filterHashtags(f.Hashtags)
+	if err != nil {
+		return model.PublicFilter{}, err
+	}
+	f.Hashtags = names
+	return f, nil
 }

@@ -69,10 +69,11 @@ test("PDP gallery prioritizes reusable previews and nearby detail while other de
 		/loading=\{first \? undefined : nearby \? "eager" : "lazy"\}/,
 	);
 	assert.match(galleryMain, /fetchPriority=\{active \? "high" : "low"\}/);
-	assert.match(galleryMain, /src=\{image\}/);
+	assert.match(galleryMain, /image=\{image\}/);
+	assert.match(galleryMain, /preset=\{previewPreset\}/);
 	assert.match(
-		galleryMain,
-		/preset=\{postCardPresetForMedia\(image, "card"\)\}/,
+		gallery,
+		/previewPreset = postCardPresetForMedia\(image\.uriTemplate, "card"\)/,
 	);
 	assert.doesNotMatch(galleryMain, /\bpreload=/);
 
@@ -83,17 +84,14 @@ test("PDP gallery prioritizes reusable previews and nearby detail while other de
 	assert.match(galleryDetail, /fetchPriority=\{active \? "high" : "low"\}/);
 	assert.doesNotMatch(galleryDetail, /\bpriority(?:=|\s)|\bpreload=/);
 
-	const galleryThumb = imageOpeningTag(galleryPath, "src={thumb}");
+	const galleryThumb = imageOpeningTag(galleryPath, "image={thumb}");
 	assert.match(
 		galleryThumb,
-		/preset=\{postCardPresetForMedia\(thumb, "card"\)\}/,
+		/preset=\{postCardPresetForMedia\(thumb\.uriTemplate, "card"\)\}/,
 	);
 	assert.match(galleryThumb, /loading="lazy"/);
 	assert.match(galleryThumb, /fetchPriority="low"/);
-	assertEager(
-		"features/product/ProductDetailLayout.tsx",
-		"src={resolveCdnUrl(rawSrc)}",
-	);
+	assertEager("features/product/ProductDetailLayout.tsx", "src={src}");
 	assertEager(
 		"features/product/components/ProductReviewsSection.tsx",
 		"src={textOrEmpty(review.avatar)}",

@@ -1987,10 +1987,7 @@
 		"領券中心": 1
 	},
 	"features/cart/CartPage.tsx": {
-		"份": 1,
-		"價格未定": 1,
 		"挑完購物車，再看看熱銷商品": 1,
-		"推薦商品": 1,
 		"檢視已加入購物車的商品、調整數量、套用優惠碼，並選擇配送方式準備結帳。": 1,
 		"購物車": 1,
 		"購物車商品推薦": 1,
@@ -2364,36 +2361,13 @@
 		"臺": 1
 	},
 	"features/home/HomePage.tsx": {
-		"/market/products?sort=最新上架": 1,
-		"Hawkr — 在地小農與職人的生鮮市集": 1,
-		"優惠專區": 1,
-		"新品上市": 1,
-		"產地專區": 1,
-		"逛逛市集": 1
+		"Hawkr — 在地小農與職人的生鮮市集": 1
 	},
 	"features/home/components/HomeCompactCategoryNav.tsx": {
-		"/market/products?categories=加工食品": 1,
-		"/market/products?categories=水果": 1,
-		"/market/products?categories=海鮮": 1,
-		"/market/products?categories=穀物": 1,
-		"/market/products?categories=肉類": 1,
-		"/market/products?categories=花卉": 1,
-		"/market/products?categories=蔬菜": 1,
-		"/market/products?categories=蛋奶": 1,
-		"/market/products?categories=香料": 1,
 		"/market/products?sort=最新上架": 1,
 		"分類捷徑": 1,
-		"加工食品": 1,
 		"本週新品": 1,
-		"水果": 1,
-		"海鮮": 1,
-		"特惠商品": 1,
-		"穀物": 1,
-		"肉類": 1,
-		"花卉": 1,
-		"蔬菜": 1,
-		"蛋奶": 1,
-		"香料": 1
+		"特惠商品": 1
 	},
 	"features/home/components/HomeCompactMarketStage.tsx": {
 		"上一則": 1,
@@ -2402,7 +2376,7 @@
 		"下一頁": 1,
 		"小編推薦": 2,
 		"查看全部": 1,
-		"產地大小事": 2,
+		"產地大小事": 1,
 		"登入 / 註冊": 1,
 		"登入 Hawkr 後，就能幫喜歡的內容按讚、收藏，並追蹤商家的最新動態。": 1,
 		"登入後即可按讚": 1,
@@ -2440,7 +2414,6 @@
 	"features/home/components/HomeCompactSearchExperience.tsx": {
 		"Hawkr 市集商品": 2,
 		"件結果": 1,
-		"價格未定": 1,
 		"共": 1,
 		"商品結果暫時載入失敗": 1,
 		"商品結果更新失敗，先顯示上次結果。": 1,
@@ -2513,52 +2486,6 @@
 	"features/home/components/popularSearch.ts": {
 		"搜尋${}...": 1,
 		"搜尋新鮮食材...": 1
-	},
-	"features/home/homeSnapshot.ts": {
-		"一週早餐不用想": 1,
-		"今晚的青菜": 1,
-		"份": 1,
-		"價格未定": 1,
-		"先補起來": 1,
-		"冷凍海鮮 · SEAFOOD": 1,
-		"冷藏冷凍都備好": 1,
-		"加工食品": 1,
-		"地方職人的醬料、果乾、熟食與常備菜，讓餐桌多一點變化。": 1,
-		"安心肉品 · MEAT": 1,
-		"家常肉品": 1,
-		"常備菜一次收": 1,
-		"早餐補給 · BREAKFAST": 1,
-		"晚餐很好配": 1,
-		"果園直送": 1,
-		"水果": 1,
-		"水產到貨": 1,
-		"海鮮": 1,
-		"火鍋烤肉": 1,
-		"熟度剛好": 1,
-		"當季水果 · FRUIT": 1,
-		"看加工食品": 1,
-		"看水果": 1,
-		"看海鮮": 1,
-		"看聚餐食材": 1,
-		"看肉品": 1,
-		"看蔬菜": 1,
-		"看蛋奶": 1,
-		"聚餐": 1,
-		"聚餐食材先備齊": 1,
-		"職人加工 · PANTRY": 1,
-		"肉類": 1,
-		"芒果、荔枝、香蕉與季節禮盒，先看這週最甜的批次。": 1,
-		"葉菜、菇類、根莖和辛香料，適合每天打開冰箱就能煮。": 1,
-		"葉菜根莖 · VEGETABLES": 1,
-		"蔬菜": 1,
-		"蛋奶": 1,
-		"蛋奶麵包": 1,
-		"週末餐桌 · WEEKEND TABLE": 1,
-		"適合多人共享的肉品、海鮮、蔬菜和湯底，週末不用臨時找。": 1,
-		"醬料點心": 1,
-		"雞肉、豬肉、牛肉與料理包，從平日晚餐到週末聚餐都能接住。": 1,
-		"雞蛋、鮮奶、蜂蜜與常備食材，讓早晨更快開始。": 1,
-		"魚片、白蝦、文蛤和海味熟食，冷凍庫需要的安心庫存。": 1
 	},
 	"features/invoices/checkout/CheckoutInvoiceSection.tsx": {
 		"不使用載具（寄送至電子信箱）": 1,
@@ -2891,24 +2818,15 @@
 	"features/market/components/MarketProductCard.tsx": {
 		"${}萬": 1,
 		"★ ${}｜${} 則評價": 1,
-		"剩餘 ${} 件": 1,
 		"加入購物車": 1,
-		"加入購物車：${}，數量 ${}": 1,
-		"增加 ${} 購買數量": 1,
 		"尚無評價": 1,
 		"已加入購物車": 1,
 		"已售出 ${}": 1,
-		"已售完": 2,
 		"查看商品：": 1,
 		"查看商品：${}": 1,
-		"標籤": 1,
-		"減少 ${} 購買數量": 1,
-		"請先選擇 ${} 購買數量": 1,
-		"購買數量": 1,
 		"預覽": 1,
 		"預覽模式": 1,
-		"預覽模式：${}": 1,
-		"（已售完）": 1
+		"預覽模式：${}": 1
 	},
 	"features/market/components/MarketProductsList.tsx": {
 		"Hawkr 市集": 1,
@@ -3644,12 +3562,10 @@
 	"features/product/ProductDetailLayout.tsx": {
 		"Hawkr 選品": 1,
 		"則評價)": 1,
-		"台灣": 2,
 		"商品分類 /": 1,
 		"商品路徑": 1,
 		"尚無評價": 1,
 		"查看 ${} 則商品評價": 1,
-		"產地：": 1,
 		"詳細說明": 1
 	},
 	"features/product/ProductUnavailableView.tsx": {
@@ -3726,13 +3642,7 @@
 		"查看 ${} 的店家頁": 1
 	},
 	"features/product/deriveDetailLayoutProps.ts": {
-		"件": 1,
-		"宅配": 1,
-		"店到店": 1,
-		"未分類": 1,
-		"滿 NT$ ${} 免運": 1,
 		"規格 ${}": 1,
-		"賣家負擔運費": 1,
 		"預設": 1
 	},
 	"features/search/SearchClient.tsx": {
@@ -3749,14 +3659,9 @@
 		"看看大家最近在分享什麼": 1
 	},
 	"features/search/components/RecommendedProductRail.tsx": {
-		"Hawkr 市集商品": 1,
-		"Hawkr 選品": 1,
-		"份": 1,
-		"價格未定": 1,
 		"推薦給你的商品": 1,
 		"推薦給您": 1,
 		"本週精選": 1,
-		"產地直送": 1,
 		"看市集 →": 1
 	},
 	"features/search/components/SearchForm.tsx": {
@@ -3773,13 +3678,10 @@
 	"features/search/components/SearchResultsClient.tsx": {
 		" 正在更新排序…": 1,
 		" 正在更新搜尋結果…": 1,
-		"Hawkr 市集商品": 1,
 		"」的商品，試試別的關鍵字或熱門搜尋。": 1,
 		"件商品": 1,
-		"份": 1,
 		"你的搜尋文字已保留，重新載入不會改變條件。": 1,
 		"價格低到高": 3,
-		"價格未定": 1,
 		"價格高到低": 3,
 		"找到": 1,
 		"排序": 1,
@@ -3791,7 +3693,6 @@
 		"最新上架": 3,
 		"正在搜尋商品…": 1,
 		"沒有找到「": 1,
-		"產地直送": 1,
 		"的結果暫時無法載入": 1,
 		"重新載入搜尋結果": 2,
 		"銷量最高": 3
@@ -6732,7 +6633,6 @@
 	"features/sellers/card/SellerCardProductRail.tsx": {
 		"上架的商品": 1,
 		"商品暫時無法載入。": 1,
-		"已售完": 1,
 		"本店商品": 1,
 		"查看下一批商品": 1,
 		"查看前一批商品": 1,
@@ -7980,27 +7880,22 @@
 	"lib/market/deriveListView.ts": {
 		"不限": 1,
 		"價格": 1,
-		"價格低到高": 2,
-		"價格高到低": 2,
+		"價格低到高": 1,
+		"價格高到低": 1,
 		"分類": 1,
-		"推薦": 5,
-		"最新上架": 2,
+		"推薦": 4,
+		"最新上架": 1,
 		"移除價格範圍": 1,
 		"移除分類 ${}": 1,
 		"移除標籤 ${}": 1,
 		"移除關鍵字 ${}": 1,
-		"評分最高": 2,
-		"銷量最高": 2,
+		"評分最高": 1,
+		"銷量最高": 1,
 		"關鍵字": 1
 	},
 	"lib/market/listFilters.ts": {
 		"Hawkr 選品": 1,
-		"價格低到高": 1,
-		"價格高到低": 1,
-		"最新上架": 1,
-		"未命名商品": 1,
-		"評分最高": 1,
-		"銷量最高": 1
+		"未命名商品": 1
 	},
 	"lib/media/avatar-logo.ts": {
 		"Alpha 像素尺寸不正確": 1,
@@ -8124,10 +8019,6 @@
 	"lib/posts/repo.ts": {
 		"Hawkr 選品": 2,
 		"fetchPostsPage: storeId 與 tag 不能同時設": 1
-	},
-	"lib/products/publication.ts": {
-		"已售完": 2,
-		"暫不可購買": 2
 	},
 	"lib/products/rating.ts": {
 		"尚無買家評價": 1,
@@ -8679,7 +8570,6 @@
 	},
 	"lib/seo/product-summary.ts": {
 		"分類 ${}": 1,
-		"產地 ${}": 1,
 		"由 ${} 供應": 1
 	},
 	"lib/seo/store-summary.ts": {

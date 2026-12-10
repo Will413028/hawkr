@@ -204,7 +204,7 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	}
 	setReq := &pb.SetStockRequest{SkuId: sku, Quantity: 8, ExpectedQuantity: 5, RequestId: uuid.NewV4().String()}
 	set, err := e.seller(acctA).SetStock(ctx, connect.NewRequest(setReq))
-	if err != nil || set.Msg.GetSku().GetStockQty() != 8 || set.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE {
+	if err != nil || set.Msg.GetSku().GetStockQty() != 8 || set.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("A 設定庫存 = %v, %v", set, err)
 	}
 	again, err := e.seller(acctA).SetStock(ctx, connect.NewRequest(setReq))
@@ -330,7 +330,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 		return r.Msg.GetProduct(), nil
 	}
 	got, err := get(p.ID)
-	if err != nil || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_AVAILABLE {
+	if err != nil || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("ACTIVE = %v, %v", got, err)
 	}
 	e.w.SetStatus(store, p.ID, catalog.StatusArchived)
@@ -338,7 +338,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("下架的商品頁要讀得到：%v", err)
 	}
-	if got.GetTitle() != "香蕉" || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE || got.GetSkus()[0].GetStockQty() != 4 {
+	if got.GetTitle() != "香蕉" || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED || got.GetSkus()[0].GetStockQty() != 4 {
 		t.Fatalf("ARCHIVED 的商品頁 = %v", got)
 	}
 	l, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{}))
@@ -495,10 +495,46 @@ func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, err := s.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: rid}))
-	if err != nil || again.Msg.GetSku().GetStockQty() != 7 || again.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_UNAVAILABLE {
+	if err != nil || again.Msg.GetSku().GetStockQty() != 7 || again.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
 		t.Fatalf("商品刪除後重送同一個 request_id 要回已生效的結果：%v, %v", again, err)
 	}
 	_, otherAcct := e.w.Store()
 	_, err = e.seller(otherAcct).AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 1, RequestId: uuid.NewV4().String()}))
 	wantCode(t, err, connect.CodeNotFound)
+}
+
+func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	store, acct := e.w.Store()
+	single := e.w.Input("單規格", 3)
+	single.Skus[0].CompareAtPrice = new(int64(150))
+	one := e.w.Active(store, acct, single)
+	multi := e.w.Input("多規格", 3)
+	multi.Axes = []catalog.Axis{{Name: "重量", Values: []string{"小", "中", "大"}}}
+	multi.Skus = []catalog.SkuInput{
+		{Option1: "小", Price: 100, CompareAtPrice: new(int64(180)), StockQty: 1},
+		{Option1: "中", Price: 200, StockQty: 1},
+		{Option1: "大", Price: 300, CompareAtPrice: new(int64(420)), StockQty: 1},
+	}
+	many := e.w.Active(store, acct, multi)
+	plain := e.w.Active(store, acct, e.w.Input("無劃線", 3))
+	r, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(store, 10)}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*pb.ProductSummary{}
+	for _, p := range r.Msg.GetProducts() {
+		got[p.GetId()] = p
+	}
+	if p := got[one.ID.String()]; p.GetSingleSkuId() != one.Skus[0].ID.String() || p.GetCompareAtMinPrice() != 150 || p.GetCompareAtMaxPrice() != 150 {
+		t.Fatalf("單規格卡片：%v", p)
+	}
+	if p := got[many.ID.String()]; p.SingleSkuId != nil || p.GetCompareAtMinPrice() != 180 || p.GetCompareAtMaxPrice() != 420 {
+		t.Fatalf("多規格卡片：%v", p)
+	}
+	if p := got[plain.ID.String()]; p.CompareAtMinPrice != nil || p.CompareAtMaxPrice != nil || p.SingleSkuId == nil {
+		t.Fatalf("沒有劃線價的卡片：%v", p)
+	}
 }

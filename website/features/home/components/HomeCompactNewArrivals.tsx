@@ -1,23 +1,41 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Link from "@/components/shared/Link";
+import Button from "@/components/ui/Button";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
+
+const SEE_ALL_LABEL = "查看全部";
 
 type HomeCompactNewArrivalsProps = {
 	products: MarketProductItem[];
 	title?: string;
+	intro?: string;
 	href?: string;
 	ariaLabel?: string;
+	hasMore?: boolean;
+	loadingMore?: boolean;
+	loadMoreError?: boolean;
+	onRetryLoadMore?: () => void;
+	onLoadMore?: () => void;
 };
 
 export default function HomeCompactNewArrivals({
 	products,
 	title = "新品上市",
+	intro,
 	href = "/market/products?sort=最新上架",
 	ariaLabel,
+	hasMore = false,
+	loadingMore = false,
+	loadMoreError = false,
+	onRetryLoadMore,
+	onLoadMore,
 }: HomeCompactNewArrivalsProps) {
+	const t = useTranslations("market.follow");
 	const railRef = React.useRef<HTMLDivElement | null>(null);
 	const listContext = React.useMemo(
 		() => ({ listId: "home_new_arrivals", listName: title }),
@@ -29,7 +47,7 @@ export default function HomeCompactNewArrivals({
 		startX: 0,
 		startScroll: 0,
 	});
-	if (products.length === 0) return null;
+	if (products.length === 0 && !intro) return null;
 
 	const scroll = (dir: -1 | 1) => {
 		const rail = railRef.current;
@@ -91,13 +109,29 @@ export default function HomeCompactNewArrivals({
 					<h2 className="m-0 text-[1.625rem] font-black leading-tight text-hk-heading">
 						{title}
 					</h2>
-					<Link
-						href={href}
-						className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading no-underline transition-colors hover:bg-hk-primary hover:text-hk-inverse"
-					>
-						查看全部
-					</Link>
+					{onLoadMore ? (
+						hasMore ? (
+							<button
+								type="button"
+								disabled={loadingMore}
+								onClick={onLoadMore}
+								className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading transition-colors hover:bg-hk-primary hover:text-hk-inverse disabled:opacity-60"
+							>
+								{SEE_ALL_LABEL}
+							</button>
+						) : null
+					) : (
+						<Link
+							href={href}
+							className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading no-underline transition-colors hover:bg-hk-primary hover:text-hk-inverse"
+						>
+							{SEE_ALL_LABEL}
+						</Link>
+					)}
 				</header>
+				{intro ? (
+					<p className="mb-3 px-1 text-sm text-hk-muted">{intro}</p>
+				) : null}
 				<div className="relative">
 					<button
 						type="button"
@@ -137,6 +171,20 @@ export default function HomeCompactNewArrivals({
 						›
 					</button>
 				</div>
+				{loadMoreError ? (
+					<div className="mt-3 flex flex-col items-center gap-[var(--hkui-space-4)]">
+						<EmptyStatePanel
+							className="min-h-0 bg-transparent! border-transparent!"
+							icon="box"
+							title={t("errorTitle")}
+							description={t("errorDescription")}
+							iconSize={64}
+						/>
+						<Button variant="bordered" onClick={onRetryLoadMore}>
+							{t("retry")}
+						</Button>
+					</div>
+				) : null}
 			</div>
 		</section>
 	);

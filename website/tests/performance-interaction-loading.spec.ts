@@ -8,6 +8,7 @@ import {
 	test,
 } from "@playwright/test";
 import {
+	catalogPublicMethod,
 	connectRequestMessage,
 	mockGuestSession,
 	socialMethod,
@@ -94,14 +95,6 @@ function requestedAny(requested: Set<string>, candidates: string[]): boolean {
 	);
 }
 
-function gatewayData(route: Route, data: unknown) {
-	return route.fulfill({
-		status: 200,
-		contentType: "application/json",
-		body: JSON.stringify({ code: 0, data }),
-	});
-}
-
 function rawData(route: Route, data: unknown) {
 	return route.fulfill({
 		status: 200,
@@ -128,17 +121,19 @@ async function installInteractionFixtures(
 	};
 
 	await mockGuestSession(page);
-	await page.route(/\/api\/v1\/public\/categories\/tree(?:\?|$)/, (route) => {
+	await page.route(catalogPublicMethod("ListCategories"), (route) => {
 		note("menuCategories", route);
-		return gatewayData(route, [{ id: "12", name: "葉菜類", children: [] }]);
+		return rawData(route, {
+			categories: [{ id: "12", name: "葉菜類", children: [] }],
+		});
 	});
-	await page.route(/\/api\/v1\/public\/hashtags\/popular(?:\?|$)/, (route) => {
-		const limit = new URL(route.request().url()).searchParams.get("limit");
-		if (limit === "5") note("menuHashtags", route);
-		else if (limit === "12") note("searchHashtags", route);
+	await page.route(catalogPublicMethod("SuggestTrendingHashtags"), (route) => {
+		const limit = connectRequestMessage(route).maxResults;
+		if (limit === 5) note("menuHashtags", route);
+		else if (limit === 12) note("searchHashtags", route);
 		else return route.fallback();
-		return gatewayData(route, {
-			records: [{ hashtag: "當季", count: "3" }],
+		return rawData(route, {
+			hashtags: [{ name: "當季", display: "當季", productCount: "3" }],
 		});
 	});
 	await page.route(
@@ -170,14 +165,28 @@ async function installInteractionFixtures(
 	await page.route(/\/api\/public\/search\/suggest(?:\?|$)/, (route) => {
 		note("searchSuggest", route);
 		return rawData(route, {
-			suggestions: [{ keyword: "小白菜", category: "葉菜類" }],
+			suggestions: ["小白菜"],
 		});
 	});
 	await page.route(/\/api\/public\/search\/products(?:\?|$)/, (route) => {
 		note("searchProducts", route);
 		return rawData(route, {
-			records: [{ id: "1001", name: "小白菜", price: "45" }],
+			items: [
+				{
+					id: "1001",
+					title: "小白菜",
+					categoryId: "12",
+					coverUrl: "",
+					minPrice: 45,
+					maxPrice: 45,
+					availability: 1,
+					salesCount: 0,
+					favoriteCount: 0,
+					reviewCount: 0,
+				},
+			],
 			total: 1,
+			totalIsLowerBound: false,
 		});
 	});
 

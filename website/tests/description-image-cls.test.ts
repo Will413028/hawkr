@@ -10,11 +10,11 @@ function source(relativePath: string): string {
 
 function descriptionFallbackTag(): string {
 	const text = source(LAYOUT);
-	const marker = text.indexOf("const dims = descriptionImageDims.get(block)");
+	const marker = text.indexOf('case "image": {');
 	assert.notEqual(
 		marker,
 		-1,
-		`${LAYOUT} must keep the description-image fallback branch`,
+		`${LAYOUT} must keep the description-image branch`,
 	);
 	const start = text.indexOf("<img", marker);
 	const end = text.indexOf("/>", start);

@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 實作在 `internal/modules/catalog`，自己的 `catalog` schema 與 migration，登記在 `internal/app/modules.go` 的 `modules()`。不依賴 fulfillment（D10：運費與配送方式歸 seller 的運費設定，B3）。
-- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListAdminProducts`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`Purchasability`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`、`SuggestedSafetyStock`。
+- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListCollectionProducts`、`ListAdminProducts`、`AdminCreateCollection`／`AdminUpdateCollection`／`AdminDeleteCollection`／`AdminGetCollection`／`AdminListCollections`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`Purchasability`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`、`SuggestedSafetyStock`。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 2. 資料
@@ -21,6 +21,7 @@
 | `product_hashtags` | 商品的 hashtag 值集合 |
 | `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
 | `restock_queue`、`restock_purge_queue` | 補貨通知與清訂閱的佇列（D26）：`sku_id` 主鍵，`due_at`、`requested_at`、`claimed_until`（租約）、`attempts`、`last_error`、`failed_at` |
+| `product_collections`、`product_collection_items` | 商品集合（D66）：`kind` 是 `RULE`（篩選欄位 `category_ids`、`price_min`／`price_max`、`hashtags`＋`hashtag_all`、`store_ids`、`on_sale` 與 `sort`）或 `MANUAL`（篩選欄位全空、`sort` 為 NULL，CHECK 強制），`version` 是 etag；人工集合的商品以 `position`（0 起、集合內唯一）排序，刪集合連帶刪項目。初版 7 個集合由 migration seed（固定 UUID `01a21100-0000-7000-8000-00000000000N`） |
 | `evidence_snapshots` | `capture_id`、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(capture_id, content_kind, content_id, content_sha256)`，建立後不可改內容 |
 
 ## 3. 庫存
@@ -57,13 +58,16 @@
 
 ## 6. 讀取與列表
 
-- `Product`（賣家，任何狀態、沒刪除）、`PublicProduct`（ACTIVE 或 ARCHIVED、沒刪除、店家在 `at` 可曝光；草稿回 `ErrProductNotFound`，下架的商品頁保留，呼叫端以 `Status` 決定 `availability`，D24 Q10）與 `AdminProduct`（任何店家、任何狀態、沒刪除）回完整內容：描述區塊、圖庫、選項軸、SKU、hashtag、`LowStockThreshold`、`Version`。
+- `Product`（賣家，任何狀態、沒刪除）、`PublicProduct`（ACTIVE 或 ARCHIVED、沒刪除、店家在 `at` 可曝光；草稿回 `ErrProductNotFound`，下架的商品頁保留，D24 Q10）與 `AdminProduct`（任何店家、任何狀態、沒刪除）回完整內容：描述區塊、圖庫、選項軸、SKU、hashtag、`LowStockThreshold`、`Version`。
+- 供貨狀態（D70，ADR `docs/adr/2026-12-09-public-product-availability-states.md`）：`AvailabilityOf(status, inStock)` 是唯一規則，公開商品、卡片、SKU、收藏卡片、補貨訂閱與賣家 SKU 回應都用它。商品不是 `ACTIVE`（下架、草稿、已刪的 SKU）是 `DISCONTINUED`；`ACTIVE` 時 SKU 庫存大於 0、商品至少一個 SKU 庫存大於 0 是 `IN_STOCK`，否則 `OUT_OF_STOCK`。對外是 `ProductAvailability` 的同名值，client 只依它分支，不由庫存推導。
 - 版本與 etag（D24 Q5）：`Product.Version` 起始為 1，只在賣家可編輯的內容（`UpdateProduct`）與狀態（`SetProductStatus` 實際改變狀態）改變時加一；庫存調整與設定、扣減與歸還、銷量、收藏數、評分、價格區間重算都不加。`UpdateProduct` 與 `SetProductStatus` 的 `version` 必填（`< 1` 回 `*InvalidInputError`），在鎖住商品列之後比對，不符回 `ErrVersionConflict`；`DeleteProduct` 的 `version` 選填（0 不比對）。對外 etag 是 `Etag(version)`，`ParseEtag` 還原。
 - 建立的冪等（D24 Q4）：`CreateProduct(…, requestID, in)`；`(store_id, request_id)` 唯一，`request_hash` 是原始輸入（含新圖 token）的雜湊。同鍵同內容回第一次建立的商品目前的樣子（不再 Confirm 新圖），不同內容回 `ErrIdempotencyKeyReused`，已刪除的回 `ErrProductNotFound`。同鍵併發：`INSERT … ON CONFLICT DO NOTHING` 回 0 列的請求整筆回滾（新圖的 Confirm 也不留），在 transaction 外讀回先到的那筆、比對雜湊。帶新圖 token 的併發重送，後到者可能先在 `Confirm` 失敗（token 已被先到者用掉）而不是走重送路徑。
 - 賣家清單與計數（Q6a、Q11）：`ListSellerProducts(storeID, SellerFilter{Status, StockStatus, Query}, after, size)` 與 `CountSellerProducts` 共用篩選。`Query` 以 `searchable_text ILIKE %query%` 比對（`%`、`_`、`\` 跳脫）；`StockStatus` 的 `LOW`、`OUT_OF_STOCK` 只比對 ACTIVE 的商品：`LOW` 是至少一個沒刪除的 SKU 庫存大於 0 且小於或等於商品的門檻（`low_stock_threshold`，沒設用 `DefaultLowStockThreshold` = 5），`OUT_OF_STOCK` 是至少一個 SKU 庫存為 0，兩者各自獨立。門檻範圍 0–9999（0 表示只有售完才提醒）。
 - 建議安全庫存（Q6b）：`SuggestedSafetyStock(weeklySales)`：最近 8 週每週銷量（舊到新，缺的週算 0）；沒有銷量是 10，否則 `max(5, ceil(平均週銷量 × 2))`。銷量的來源是訂單，不在 catalog；這個函式只做規則，由呼叫端提供銷量（B4-3b）。
 - `ListPublicProducts(at, PublicFilter, sort, after, size)`：只含買家看得到的商品（標準可見性條件：ACTIVE、沒刪除、店家在 `at` 可曝光（`seller.pub_exposable_stores(at)`）、沒有生效中的 `PRODUCT` 下架措施（`seller.pub_content_takedowns()`）、沒有 `OPEN` 的重刊比對待審（`seller.pub_open_match_reviews()`）；條件文字只定義在 `internal/arch` 的 `CatalogVisibilityPredicate`，內嵌於每支買家面 query、由 arch lint 逐字強制；不用 DB 函式（單體規則 2、6）；單筆頁用含 ARCHIVED 的 viewable 版本）；`at` 是請求的 clock。購物車與結帳快照的 `Active`、`Purchasability` 與 `DeductStock` 用同一個定義，不可見的商品扣庫存回 `ErrProductNotPurchasable`（`PRODUCT_NOT_PURCHASABLE`）；`ProductCards` 回 `Visible`，已下架的商品直接連結仍可瀏覽（`Visible` 真、`available` 假），被措施下架、有 `OPEN` 重刊比對待審、店家不可曝光或商品沒有上架過的卡片 `Visible` 為假、買家 API 只回 id 與 `visible`，client 顯示「已無法瀏覽」且不可點；已刪除的商品只回 id 與 `deleted`。`PRODUCT_NOT_PURCHASABLE` 搭配 failed_precondition，涵蓋商品沒上架、被平台下架、有 `OPEN` 重刊比對待審與店家不可曝光（含停權），client 提示商品已無法購買並請買家從購物車移除。篩選：分類（頂層展開成它底下的葉節點）、價格區間（與 [min_price, max_price] 有交集）、hashtag（ANY／ALL）、店家、關鍵字（`searchable_text ILIKE`，GIN trigram 索引）。排序 `LATEST`（預設）、`PRICE_ASC`、`PRICE_DESC`、`SALES`、`RATING`、`RELEVANCE`（`word_similarity`，要有關鍵字）。`ListPublicProductsOfStores(at, storeIDs, …)` 是指定店家的最新上架，`storeIDs` 為空回空頁（供 buyer 的追蹤中動態）。`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags` 只算可見商品。
-- `ListAdminProducts(AdminFilter{StoreID, Query}, after, size)`：全站沒刪除的商品，最新建立在前，回傳符合篩選的總數（每頁相同）。
+- 特價（`PublicFilter.OnSale`，對外 `ProductFilter.on_sale`，D66）：至少一個沒刪除的 SKU 有 `compare_at_price`。`skus_compare_at_check` 保證劃線價存在時高於售價，所以不需要比較價格，也不需要衍生欄位；條件套在每支公開列表與 `CountPublicProducts`，不帶時不篩選。
+- 商品集合（D66，B4-6b1e1a）：`ListCollectionProducts(at, id, after *CollectionCursor, size)` 回集合的公開商品與集合目前的 `version`。規則集合把存下的篩選與排序交給 `ListPublicProducts`，結果與帶同樣篩選的公開列表相同；人工集合依 `position` 列出、略過買家看不到的商品（同一份 visible 條件），keyset 的 `Key` 是 `position`。`CollectionCursor.Version` 與集合目前版本不同回 `ErrCollectionCursorStale`（集合改過之後舊 token 失效），找不到回 `ErrCollectionNotFound`。對外是公開 `ListProducts` 帶 `collection_id`：與 `filter`、`sort` 互斥（帶了回 invalid_argument），`page_token` 綁定集合 ID 與版本，過期回 invalid_argument（`page_token`），不存在回 not_found。
+- 集合的後台寫入（`CatalogAdminService` 的 `CreateCollection`、`UpdateCollection`、`DeleteCollection`；權限 `catalog.collections.create`／`update`／`delete`，讀取 `catalog.collections.list`／`get`）：名稱去頭尾空白後 1–100 字；規則集合的排序不指定是 `LATEST`、不接受 `RELEVANCE`，分類必須存在（可給頂層），價格下限不大於上限，hashtag 依 `platform/hashtag` 正規化後存名稱，分類至多 20、hashtag 至多 10、店家至多 50；人工集合不得帶規則、商品至多 100、不重複且必須存在且沒刪除（可以是草稿或下架，讀取時才判斷可見）。`kind` 建立後不能改。修改與刪除必帶 etag，在鎖住集合列之後比對，不符回 `ErrCollectionVersionConflict`（aborted）；修改整體取代規則與商品清單。`AdminGetCollection` 回人工集合的商品（依位置，略過已刪除的商品，草稿與下架仍列出）；`AdminListCollections` 只回集合本身，`ProductIDs` 為空，商品清單用單筆讀取。每次寫入在同一個 transaction 寫一列 `adminaudit`（`target_type = catalog_collection`，detail 記操作、種類、名稱、版本與商品 ID），稽核失敗整筆回滾。- `ListAdminProducts(AdminFilter{StoreID, Query}, after, size)`：全站沒刪除的商品，最新建立在前，回傳符合篩選的總數（每頁相同）。
 - 分頁是 keyset（`ListCursor{Key, ID}`）：賣家與後台的 `Key` 是建立時間的微秒數，公開列表依排序決定（`LATEST` 是首次上架的微秒數，價格低到高取負值，評分乘 1000 取整，相關度乘 10^6 取整），同鍵依 ID 遞減；頁大小預設與上限 100。游標的編碼與跟請求參數的綁定在對外層（B4-3b）。列帶主圖庫第一張的 object key、沒刪除 SKU 的庫存總和（上限 int32）。
 - 公開排序依排序拆成各自的 query，各有對應的索引（§10）；`searchable_text` 的 ILIKE 有 GIN 索引。
 - 生效中的商品限制措施依 `seller.pub_content_takedowns()` 排除於可見性之外，不寫入 `products.status`；賣家措施期間不能重新切成 `ACTIVE`（B4-5c）。
@@ -83,6 +87,7 @@
 ## 8. 給別的模組與轉接層的批次讀取與收藏數（B4-4a）
 
 - `ProductCards(at, ids, includeInactive)`：沒刪除的商品的卡片（`ProductSummary`）；`includeInactive` 為假只回 ACTIVE 且店家在 `at` 可曝光的，為真任何狀態（含草稿、下架、店家不可曝光）都回，直接連結仍可瀏覽。缺席的 ID 是不存在或已刪除。
+- `ProductSummary.SingleSkuID`（`single_sku_id`）只在商品有一個未刪除 SKU 時帶該 SKU ID，否則為空。
 - `ProductStoreIDs(ids)`：沒刪除的商品所屬店家，任何狀態、不看曝光。
 - `StoresWithPublicProducts(at)`：至少有一件 ACTIVE 且沒刪除的商品、店家在 `at` 可曝光的店家 ID，升序（沒有時是空切片）。
 - `CheckoutSnapshot(skuIDs)`、`SkuCartInfo(skuIDs)`（D20，不版本化）：同一句查詢回 `SkuSnapshot`：SKU 與商品此刻的標題、選項值（以 ` / ` 串接，預設 SKU 為空）、主圖 key、售價、原價（有才有值）、庫存、商品狀態。不過濾狀態與刪除（訂單與購物車仍指向已下架、已刪除的 SKU），`Active` 是商品符合標準可見性條件且 SKU 沒刪除；不看庫存。缺席的 SKU 是不存在。配送方式、重量與尺寸不在 catalog（D10），快照不帶。
@@ -111,6 +116,6 @@
 
 ## 11. 內部結構
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `internal/app` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。

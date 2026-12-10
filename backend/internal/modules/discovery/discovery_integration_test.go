@@ -7,13 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -26,7 +29,10 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 func setup(t *testing.T) *db.DB {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "discovery", Dir: Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: "discovery", Dir: Migrations()},
+	))
 	return d
 }
 
@@ -149,13 +155,22 @@ func (f *fakes) suspend(ids ...int64) {
 }
 
 type fixture struct {
-	d      *db.DB
-	module *Module
-	f      *fakes
-	logs   *logCapture
+	d           *db.DB
+	module      *Module
+	f           *fakes
+	collections *collectionReader
+	logs        *logCapture
 
 	clockMu sync.Mutex
 	now     time.Time
+}
+
+type collectionReader struct {
+	exists map[uuid.UUID]bool
+}
+
+func (c *collectionReader) CollectionExists(_ context.Context, id uuid.UUID) (bool, error) {
+	return c.exists[id], nil
 }
 
 type logCapture struct {
@@ -207,9 +222,11 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	d := setup(t)
 	f := newFakes()
-	x := &fixture{d: d, f: f, logs: &logCapture{}, now: clock}
+	collections := &collectionReader{exists: map[uuid.UUID]bool{}}
+	x := &fixture{d: d, f: f, collections: collections, logs: &logCapture{}, now: clock}
 	x.module = New(Deps{
 		DB: d, Orders: f, Products: f, Reviews: f, Stores: f,
+		Collections: collections, Audit: adminaudit.New(d, x.clock),
 		Now: x.clock, Logger: slog.New(x.logs),
 	})
 	return x
@@ -570,6 +587,16 @@ func TestSchemaChecksComponentsAndFiniteScoreButNotTheFormulaWeights(t *testing.
 		if err := x.insertScore(int64(10+i), ok, "0", 0, "NULL"); err != nil {
 			t.Fatalf("finite score %s rejected: %v", ok, err)
 		}
+	}
+}
+
+func TestSchemaUsesExplicitRangeComparisons(t *testing.T) {
+	schema, err := os.ReadFile("db/schema.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.ToUpper(string(schema)), " BETWEEN ") {
+		t.Fatal("range checks must use explicit lower and upper comparisons")
 	}
 }
 

@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 143 份 ADR：現行有效 108 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 144 份 ADR：現行有效 109 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -86,6 +86,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-09 | [公開商品的供貨狀態：有貨、暫時缺貨、已停售三值，由伺服器決定](2026-12-09-public-product-availability-states.md) |  |
 | 2026-11-24 | [catalog 模組從零設計：庫存、商品模型、分類與邊界](2026-11-24-catalog-from-scratch-design.md) |  |
 | 2026-11-22 | [media 上傳：公開圖片預簽直傳暫存區後非同步處理，機敏檔經單體串流加密，暫存憑證是不透明 token](2026-11-22-media-upload-channels.md) |  |
 | 2026-11-22 | [機敏檔用分塊 AEAD（STREAM）加信封加密，以串流讀取](2026-11-22-media-secure-stream-aead.md) |  |

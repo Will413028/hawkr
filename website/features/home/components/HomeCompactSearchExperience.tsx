@@ -11,11 +11,11 @@ import {
 } from "@/features/home/components/popularSearch";
 import AssistantEntryLink from "@/features/procurement-assistant/AssistantEntryLink";
 import { HAWKR_AGENT_ENABLED } from "@/features/procurement-assistant/availability";
-import { resolveCdnUrl } from "@/lib/media/cdn";
-import { getProductPriceDisplay } from "@/lib/products/pricing";
+import { type ProductCard, trendingHashtags } from "@/lib/catalog/public";
+import { activeLocale } from "@/lib/intl/active-locale";
+import { formatPriceRange } from "@/lib/products/pricing";
 import { queryKeys } from "@/lib/query/keys";
-import type { SearchProductHit } from "@/lib/search/repo";
-import { fetchPopularHashtags } from "@/lib/search/repo";
+import { storeLocation } from "@/lib/seller/store-location";
 import { HomeSearchProductSkeleton } from "./HomeSearchSkeletons";
 import { useHomeSearchQueries } from "./useHomeSearchQueries";
 
@@ -28,28 +28,23 @@ export interface HomeCompactSearchPanelCoords {
 	maxHeight: number;
 }
 
-function productTitle(product: SearchProductHit) {
-	return product.name?.trim() || "Hawkr 市集商品";
+function productTitle(product: ProductCard) {
+	return product.title.trim() || "Hawkr 市集商品";
 }
 
-function productImage(product: SearchProductHit) {
-	return product.imageKey || product.imageKeys?.[0] || "";
+function productMeta(product: ProductCard) {
+	const seller = product.store?.name ?? "";
+	const city = product.store
+		? (storeLocation(product.store.townCode)?.city ?? "")
+		: "";
+	return [city, seller].filter(Boolean).join(" · ") || "Hawkr 市集商品";
 }
 
-function productMeta(product: SearchProductHit) {
-	const seller = (product.sellerName || product.seller?.name || "").trim();
-	const origin = (
-		product.seller?.city ||
-		product.origin ||
-		product.categoryName ||
-		""
-	).trim();
-	return [origin, seller].filter(Boolean).join(" · ") || "Hawkr 市集商品";
-}
-
-function productPrice(product: SearchProductHit) {
-	const display = getProductPriceDisplay(product);
-	return display.effectiveText || product.price || "價格未定";
+function productPrice(product: ProductCard) {
+	return formatPriceRange(
+		product.minPrice,
+		product.maxPrice > product.minPrice ? product.maxPrice : undefined,
+	);
 }
 
 interface HomeCompactSearchExperienceProps {
@@ -73,8 +68,10 @@ export default function HomeCompactSearchExperience({
 }: HomeCompactSearchExperienceProps) {
 	const searchQueries = useHomeSearchQueries(open, requestQuery);
 	const suggestions = searchQueries.suggestions.data ?? [];
-	const products = searchQueries.products.data?.records ?? [];
+	const products = searchQueries.products.data?.items ?? [];
 	const productTotal = searchQueries.products.data?.total ?? 0;
+	const productTotalIsLowerBound =
+		searchQueries.products.data?.totalIsLowerBound ?? false;
 	const loadingSuggest = searchQueries.suggestions.isPending;
 	const loadingProducts = searchQueries.products.isPending;
 	const suggestError = searchQueries.suggestions.isError;
@@ -82,8 +79,9 @@ export default function HomeCompactSearchExperience({
 	const popularHashtagsQuery = useQuery({
 		queryKey: queryKeys.productHashtags.popular({
 			limit: POPULAR_HASHTAG_LIMIT,
+			locale: activeLocale(),
 		}),
-		queryFn: () => fetchPopularHashtags({ limit: POPULAR_HASHTAG_LIMIT }),
+		queryFn: () => trendingHashtags(POPULAR_HASHTAG_LIMIT),
 		enabled: open,
 		staleTime: 5 * 60 * 1000,
 		retry: 1,
@@ -218,12 +216,11 @@ export default function HomeCompactSearchExperience({
 							) : (
 								<>
 									<ul className="flex min-h-0 flex-col gap-1 overflow-y-auto pr-1">
-										{products.slice(0, 8).map((product, index) => {
-											const id = String(product.id || index);
-											const image = productImage(product);
+										{products.slice(0, 8).map((product) => {
+											const id = product.id;
 											const price = productPrice(product);
 											return (
-												<li key={`${id}-${product.name}`}>
+												<li key={id}>
 													<button
 														type="button"
 														data-home-search-product
@@ -234,7 +231,7 @@ export default function HomeCompactSearchExperience({
 														}}
 													>
 														<AppImage
-															src={resolveCdnUrl(image)}
+															src={product.coverUrl}
 															alt=""
 															width={80}
 															height={64}
@@ -260,7 +257,8 @@ export default function HomeCompactSearchExperience({
 									</ul>
 									{productTotal > products.length ? (
 										<p className="px-2 text-hk-body text-xs">
-											共 {productTotal.toLocaleString()} 件結果
+											共 {productTotal.toLocaleString()}
+											{productTotalIsLowerBound ? "+" : ""} 件結果
 										</p>
 									) : null}
 								</>
@@ -316,21 +314,16 @@ export default function HomeCompactSearchExperience({
 								) : (
 									<ul className="flex flex-col gap-0.5 overflow-y-auto">
 										{suggestions.map((s) => (
-											<li key={s.keyword}>
+											<li key={s}>
 												<button
 													type="button"
 													className="flex w-full items-center gap-2 rounded-hk-md px-2 py-2 text-left hover:bg-hk-surface-glass-hover"
-													onClick={() => goSearch(s.keyword)}
+													onClick={() => goSearch(s)}
 												>
 													<SearchGlyph />
 													<span className="flex-1 truncate text-hk-body text-sm">
-														{s.keyword}
+														{s}
 													</span>
-													{s.category ? (
-														<span className="text-hk-faint text-xs">
-															{s.category}
-														</span>
-													) : null}
 												</button>
 											</li>
 										))}

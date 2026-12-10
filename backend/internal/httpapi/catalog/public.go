@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -41,6 +42,9 @@ func (h *Public) ListProducts(ctx context.Context, req *connect.Request[pb.ListP
 	}
 	if msg.GetSort() == pb.ProductSort_PRODUCT_SORT_RELEVANCE {
 		return nil, fieldError("sort", "商品列表不接受相關度排序")
+	}
+	if msg.GetCollectionId() != "" {
+		return h.listCollection(ctx, msg)
 	}
 	f, parts, err := publicFilter(msg.GetFilter())
 	if err != nil {
@@ -89,7 +93,12 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	if sort == "" {
 		sort = catalog.SortRelevance
 	}
-	page, err := h.m.ListPublicProducts(ctx, h.now(), f, sort, after, msg.GetPageSize())
+	at := h.now()
+	page, err := h.m.ListPublicProducts(ctx, at, f, sort, after, msg.GetPageSize())
+	if err != nil {
+		return nil, failure(ctx, err, publicListPaths)
+	}
+	total, err := h.m.CountPublicProducts(ctx, at, f, searchTotalCap)
 	if err != nil {
 		return nil, failure(ctx, err, publicListPaths)
 	}
@@ -97,7 +106,12 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.SearchProductsResponse{Products: products, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&pb.SearchProductsResponse{
+		Products:              products,
+		NextPageToken:         nextToken(scope, page.Next),
+		TotalSize:             total.Size,
+		TotalSizeIsLowerBound: total.LowerBound,
+	}), nil
 }
 
 func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[pb.SuggestProductNamesRequest]) (*connect.Response[pb.SuggestProductNamesResponse], error) {
@@ -190,4 +204,47 @@ func hashtagCounts(in []catalog.HashtagCount) []*pb.HashtagCount {
 		out[i] = &pb.HashtagCount{Name: t.Name, Display: t.Display, ProductCount: t.ProductCount}
 	}
 	return out
+}
+
+func (h *Public) listCollection(ctx context.Context, msg *pb.ListProductsRequest) (*connect.Response[pb.ListProductsResponse], error) {
+	if msg.GetFilter() != nil || msg.GetSort() != pb.ProductSort_PRODUCT_SORT_UNSPECIFIED {
+		return nil, fieldError("collection_id", "指定商品集合時不能另帶 filter 或 sort")
+	}
+	id, err := rpc.ParseUUID("collection_id", msg.GetCollectionId())
+	if err != nil {
+		return nil, err
+	}
+	scope := collectionScope(id)
+	after, err := decodeCollectionCursor(scope, msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	products, token, err := h.collectionPage(ctx, id, scope, after, msg.GetPageSize())
+	if err != nil {
+		return nil, failure(ctx, err, noPaths)
+	}
+	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: token}), nil
+}
+
+func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*pb.ProductSummary, string, error) {
+	if size < 0 {
+		return nil, "", fmt.Errorf("negative collection page size: %d", size)
+	}
+	return h.collectionPage(ctx, id, collectionScope(id), nil, size)
+}
+
+func collectionScope(id uuid.UUID) string {
+	return rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListProductsProcedure, "collection", id.String())
+}
+
+func (h *Public) collectionPage(ctx context.Context, id uuid.UUID, scope string, after *catalog.CollectionCursor, size int32) ([]*pb.ProductSummary, string, error) {
+	page, version, err := h.m.ListCollectionProducts(ctx, h.now(), id, after, size)
+	if err != nil {
+		return nil, "", err
+	}
+	products, err := h.p.Summaries(ctx, page.Items)
+	if err != nil {
+		return nil, "", err
+	}
+	return products, collectionToken(scope, version, page.Next), nil
 }

@@ -7,6 +7,7 @@ syntax = "proto3";
 package hawkr.discovery.v1alpha1;
 
 import "hawkr/common/v1alpha1/store_card.proto";
+import "hawkr/catalog/v1alpha1/catalog.proto";
 
 // DiscoveryPublicService 是任何人都能讀的探索資料，不需要登入。
 service DiscoveryPublicService {
@@ -17,6 +18,9 @@ service DiscoveryPublicService {
   // 評價欄位。沒有任何合格的店家時回空清單；排行上的店家若此刻沒有營業中的卡片（資料不一致，或剛好在兩次讀取之間不再可
   // 曝光）會被略過，所以回傳的家數可能少於 max_results。粉絲數來自別的模組：讀取失敗時該欄位不設，不會是 0。
   rpc SuggestRecommendedSellers(SuggestRecommendedSellersRequest) returns (SuggestRecommendedSellersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListHomeBlocks(ListHomeBlocksRequest) returns (ListHomeBlocksResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -37,4 +41,28 @@ message RecommendedSeller {
   // 評價數與平均評分由卡片提供（store.review_count、store.rating_average）；排名用的評價只留在快照內。
   // 粉絲數；0 是確實沒有粉絲，讀取失敗時不設。
   optional int32 follower_count = 2;
+}
+
+enum HomeBlockKind {
+  HOME_BLOCK_KIND_UNSPECIFIED = 0;
+  HOME_BLOCK_KIND_COLLECTION = 1;
+  HOME_BLOCK_KIND_RECOMMENDED_SELLERS = 2;
+  HOME_BLOCK_KIND_POSTS = 3;
+}
+
+message ListHomeBlocksRequest {}
+
+message ListHomeBlocksResponse {
+  repeated HomeBlock blocks = 1;
+  bool partial = 2;
+}
+
+message HomeBlock {
+  int32 position = 1;
+  HomeBlockKind kind = 2;
+  optional string collection_id = 3;
+  string title = 4;
+  string intro = 5;
+  repeated hawkr.catalog.v1alpha1.ProductSummary products = 6;
+  string next_page_token = 7;
 }

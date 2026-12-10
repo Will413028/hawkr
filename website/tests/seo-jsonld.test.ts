@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { __setEnvForTest } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 import {
@@ -8,6 +9,7 @@ import {
 	itemListSchema,
 	organizationSchema,
 	productSchema,
+	schemaAvailability,
 	sellerSchema,
 	webSiteSchema,
 } from "../lib/seo/jsonld";
@@ -334,4 +336,16 @@ test("types without an inLanguage property do not get one", () => {
 			false,
 		);
 	});
+});
+
+test("schemaAvailability maps each catalog availability to its schema.org value", () => {
+	assert.equal(schemaAvailability(ProductAvailability.IN_STOCK), "InStock");
+	assert.equal(
+		schemaAvailability(ProductAvailability.OUT_OF_STOCK),
+		"OutOfStock",
+	);
+	assert.equal(
+		schemaAvailability(ProductAvailability.DISCONTINUED),
+		"Discontinued",
+	);
 });

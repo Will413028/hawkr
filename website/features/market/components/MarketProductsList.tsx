@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Link from "@/components/shared/Link";
@@ -10,9 +11,14 @@ import MarketProductCard from "@/features/market/components/MarketProductCard";
 import { MARKET_PRODUCT_GRID_BREAKPOINTS } from "@/features/market/components/marketProductGridBreakpoints";
 import { trackViewItemList } from "@/lib/analytics/events";
 import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
+import {
+	readLoadMoreUrlToken,
+	writeLoadMoreUrlToken,
+} from "@/lib/hooks/useLoadMoreList";
 import { useMarketProducts } from "@/lib/hooks/useMarketProducts";
 import type { MarketFetchParams } from "@/lib/market/listFilters";
 import {
+	MARKET_LIST_SNAPSHOT_VERSION,
 	type MarketListSnapshot,
 	marketListSnapshotForInitialRender,
 	peekMarketListSnapshot,
@@ -20,6 +26,7 @@ import {
 	takeMarketListSnapshot,
 } from "@/lib/market/listSnapshot";
 import type { MarketProductItem } from "@/lib/market/types";
+import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 export type { MarketProductItem } from "@/lib/market/types";
 
@@ -43,6 +50,7 @@ interface MarketProductsListProps {
 	pageSize: number;
 
 	initialDone: boolean;
+	initialNextPageToken?: string;
 
 	seedInitialData?: boolean;
 
@@ -58,6 +66,7 @@ export default function MarketProductsList({
 	fetchParams,
 	pageSize,
 	initialDone,
+	initialNextPageToken,
 	seedInitialData = true,
 	previewMode = false,
 }: MarketProductsListProps) {
@@ -75,6 +84,21 @@ export default function MarketProductsList({
 						),
 			),
 	);
+	const [originToken, setOriginToken] = React.useState(() =>
+		restored
+			? restored.originToken
+			: hydrationSafeClientRender && !previewMode
+				? readLoadMoreUrlToken()
+				: "",
+	);
+	const fetchKey = JSON.stringify(fetchParams);
+	const originFetchKeyRef = React.useRef(fetchKey);
+	React.useLayoutEffect(() => {
+		if (previewMode || originFetchKeyRef.current === fetchKey) return;
+		originFetchKeyRef.current = fetchKey;
+		writeLoadMoreUrlToken("");
+		setOriginToken("");
+	}, [fetchKey, previewMode]);
 	const snapshotConsumedRef = React.useRef(false);
 	React.useLayoutEffect(() => {
 		if (previewMode || snapshotConsumedRef.current) return;
@@ -82,15 +106,25 @@ export default function MarketProductsList({
 		const snapshot = takeMarketListSnapshot(
 			window.location.pathname + window.location.search,
 		);
-		if (!restored && snapshot) setRestored(snapshot);
+		if (restored) return;
+		if (snapshot) {
+			setRestored(snapshot);
+			setOriginToken(snapshot.originToken);
+			return;
+		}
+		setOriginToken(readLoadMoreUrlToken());
 	}, [previewMode, restored]);
 
 	const {
 		products,
-		page,
+		nextPageToken,
+		originFailed,
 		done,
 		loading,
 		initialLoading,
+		failed,
+		retry,
+		followGate,
 		loadMore,
 		refreshing,
 		hasPendingFresh,
@@ -99,9 +133,12 @@ export default function MarketProductsList({
 	} = useMarketProducts({
 		initialProducts,
 		initialDone,
+		initialNextPageToken,
 		pageSize,
 		fetchParams,
 		restoredSnapshot: restored,
+		originToken,
+		syncUrl: !previewMode,
 		seedInitialData,
 		enableActivationRefresh:
 			!previewMode &&
@@ -135,8 +172,18 @@ export default function MarketProductsList({
 		return () => window.cancelAnimationFrame(raf);
 	}, [restored]);
 
-	const snapshotStateRef = React.useRef({ products, page, done });
-	snapshotStateRef.current = { products, page, done };
+	React.useEffect(() => {
+		if (!originFailed) return;
+		writeLoadMoreUrlToken("");
+		setOriginToken("");
+	}, [originFailed]);
+
+	const snapshotStateRef = React.useRef({
+		products,
+		nextPageToken,
+		originToken,
+	});
+	snapshotStateRef.current = { products, nextPageToken, originToken };
 	React.useEffect(() => {
 		const onClickCapture = (event: MouseEvent) => {
 			if (
@@ -156,13 +203,14 @@ export default function MarketProductsList({
 			const isDetailNav = /^\/(products|sellers)\//.test(href);
 			const isTabNav = href === "/" || href === "/feed" || href === "/search";
 			if (!isDetailNav && !isTabNav) return;
-			const { products, page, done } = snapshotStateRef.current;
+			const { products, nextPageToken, originToken } = snapshotStateRef.current;
 			if (products.length === 0) return;
 			saveMarketListSnapshot({
+				version: MARKET_LIST_SNAPSHOT_VERSION,
 				key: window.location.pathname + window.location.search,
 				products,
-				page,
-				done,
+				nextPageToken,
+				originToken,
 				scrollY: window.scrollY,
 			});
 		};
@@ -171,13 +219,6 @@ export default function MarketProductsList({
 		return () => document.removeEventListener("click", onClickCapture, true);
 	}, [previewMode]);
 
-	React.useEffect(() => {
-		if (previewMode) return;
-		if (page === 0 && !done && !loading) {
-			loadMore();
-		}
-	}, [page, done, loading, loadMore, previewMode]);
-
 	const visibleProducts = products;
 
 	const listContext = React.useMemo(() => {
@@ -185,8 +226,8 @@ export default function MarketProductsList({
 			? "followed_sellers"
 			: fetchParams.keyword
 				? "search"
-				: fetchParams.categoryId
-					? `category_${fetchParams.categoryId}`
+				: fetchParams.categoryIds?.length
+					? `category_${fetchParams.categoryIds.join(",")}`
 					: "market_products";
 		const name = isFollowMode
 			? "追蹤中商家"
@@ -194,7 +235,7 @@ export default function MarketProductsList({
 				? "搜尋結果"
 				: "Hawkr 市集";
 		return { listId: id, listName: name };
-	}, [isFollowMode, fetchParams.keyword, fetchParams.categoryId]);
+	}, [isFollowMode, fetchParams.keyword, fetchParams.categoryIds]);
 
 	const lastTrackedCountRef = React.useRef(0);
 	React.useEffect(() => {
@@ -208,9 +249,30 @@ export default function MarketProductsList({
 		trackViewItemList(fresh, listContext);
 	}, [products, listContext, previewMode]);
 
-	const followPending = isFollowMode && page === 0;
+	const t = useTranslations("market.follow");
+	const loginPayload = React.useMemo(
+		() => ({
+			title: t("guestTitle"),
+			description: t("guestDescription"),
+			actionLabel: t("guestAction"),
+		}),
+		[t],
+	);
+	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
+	const followPending =
+		isFollowMode && (followGate === "checking" || initialLoading);
+	const followBlocked =
+		isFollowMode &&
+		(followGate === "guest" ||
+			followGate === "switchRole" ||
+			followGate === "unavailable" ||
+			failed);
 	const followEmpty =
-		isFollowMode && !loading && page > 0 && visibleProducts.length === 0;
+		isFollowMode &&
+		!followBlocked &&
+		!initialLoading &&
+		!loading &&
+		visibleProducts.length === 0;
 	const initialPending =
 		!isFollowMode &&
 		!previewMode &&
@@ -258,38 +320,75 @@ export default function MarketProductsList({
 							? "商品載入中…"
 							: `共 ${visibleProducts.length} 件商品`}
 				</p>
-				<nav className="market-list-main__sort" aria-label="排序">
-					<span aria-hidden="true">排序：</span>
-					{sortLinks.map((opt) =>
-						previewMode ? (
-							// biome-ignore lint/a11y/useValidAnchor: preview mode no-op
-							<a
-								key={opt.value}
-								href="#"
-								data-active={opt.value === currentSort}
-								aria-disabled="true"
-								onClick={(e) => e.preventDefault()}
-								style={{ cursor: "not-allowed" }}
-							>
-								{opt.label}
-							</a>
-						) : (
-							<Link
-								key={opt.value}
-								href={opt.href}
-								scroll={false}
-								data-active={opt.value === currentSort}
-								aria-current={opt.value === currentSort ? "page" : undefined}
-							>
-								{opt.label}
-							</Link>
-						),
-					)}
-				</nav>
+				{isFollowMode ? null : (
+					<nav className="market-list-main__sort" aria-label="排序">
+						<span aria-hidden="true">排序：</span>
+						{sortLinks.map((opt) =>
+							previewMode ? (
+								// biome-ignore lint/a11y/useValidAnchor: preview mode no-op
+								<a
+									key={opt.value}
+									href="#"
+									data-active={opt.value === currentSort}
+									aria-disabled="true"
+									onClick={(e) => e.preventDefault()}
+									style={{ cursor: "not-allowed" }}
+								>
+									{opt.label}
+								</a>
+							) : (
+								<Link
+									key={opt.value}
+									href={opt.href}
+									scroll={false}
+									data-active={opt.value === currentSort}
+									aria-current={opt.value === currentSort ? "page" : undefined}
+								>
+									{opt.label}
+								</Link>
+							),
+						)}
+					</nav>
+				)}
 			</header>
 
 			{followPending || initialPending ? (
 				<ProductGridSkeleton />
+			) : followBlocked ? (
+				<div className="col-[1/-1] flex flex-col items-center gap-[var(--hkui-space-4)]">
+					<EmptyStatePanel
+						className="min-h-[360px] bg-transparent! border-transparent!"
+						icon="box"
+						title={
+							followGate === "guest"
+								? t("guestTitle")
+								: followGate === "switchRole"
+									? t("switchRoleTitle")
+									: t("errorTitle")
+						}
+						description={
+							followGate === "guest"
+								? t("guestDescription")
+								: followGate === "switchRole"
+									? t("switchRoleDescription")
+									: t("errorDescription")
+						}
+						iconSize={128}
+					/>
+					{followGate === "guest" ? (
+						<Button
+							variant="solid"
+							color="primary"
+							onClick={() => openLoginRequired()}
+						>
+							{t("guestAction")}
+						</Button>
+					) : failed ? (
+						<Button variant="bordered" onClick={() => void retry()}>
+							{t("retry")}
+						</Button>
+					) : null}
+				</div>
 			) : followEmpty ? (
 				<EmptyStatePanel
 					className="col-[1/-1] min-h-[360px] bg-transparent! border-transparent!"

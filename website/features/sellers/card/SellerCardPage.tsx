@@ -3,15 +3,12 @@ import Avatar from "@/components/shared/Avatar";
 import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
-import {
-	getCachedSellerProducts,
-	getCachedSellerStorefrontProducts,
-} from "@/lib/api/cached";
+import { getCachedStoreProducts } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
-import { mapProduct, type ProductRecord } from "@/lib/market/listFilters";
+import type { AppLocale } from "@/lib/intl/locales";
+import { productCardToItem } from "@/lib/market/productItem";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { sellerPath } from "@/lib/seo/urls";
-import { resolveSellerCardProductState } from "./product-state";
 import SellerCardProductRail from "./SellerCardProductRail";
 
 export interface SellerCardSeller {
@@ -32,6 +29,7 @@ export interface SellerCardSeller {
 
 interface SellerCardPageProps {
 	seller: SellerCardSeller;
+	locale: AppLocale;
 }
 
 function sellerLocation(seller: SellerCardSeller): string {
@@ -40,27 +38,23 @@ function sellerLocation(seller: SellerCardSeller): string {
 		.join(" · ");
 }
 
-export default async function SellerCardPage({ seller }: SellerCardPageProps) {
+export default async function SellerCardPage({
+	seller,
+	locale,
+}: SellerCardPageProps) {
 	const rawStoreId = String(seller.storeId ?? "").trim();
 	const storeId = /^[1-9]\d*$/.test(rawStoreId) ? rawStoreId : "";
-	const richProducts = storeId
-		? await getCachedSellerStorefrontProducts(storeId, 1, 8).catch(
+	const page = storeId
+		? await getCachedStoreProducts(storeId, 8, locale).catch(
 				prerenderSafe(null),
 			)
 		: null;
-
-	const leanProducts =
-		storeId && (!richProducts || richProducts.records.length === 0)
-			? await getCachedSellerProducts(storeId, 1, 8).catch(() => null)
-			: undefined;
-	const productState = resolveSellerCardProductState<ProductRecord>(
-		richProducts,
-		leanProducts
-			? { records: leanProducts.records as ProductRecord[] }
-			: leanProducts,
-	);
-
-	const products = productState.records.slice(0, 8).map(mapProduct);
+	const products = (page?.items ?? []).map(productCardToItem);
+	const productStatus = !page
+		? "unavailable"
+		: products.length
+			? "loaded"
+			: "empty";
 	const name = seller.name?.trim() || "商家";
 	const description = seller.description?.trim() || "";
 	const location = sellerLocation(seller);
@@ -155,7 +149,7 @@ export default async function SellerCardPage({ seller }: SellerCardPageProps) {
 				<SellerCardProductRail
 					products={products}
 					sellerName={name}
-					status={productState.status}
+					status={productStatus}
 				/>
 			</article>
 		</div>

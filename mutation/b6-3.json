@@ -224,6 +224,15 @@
    "new": "\t\tif false {\n",
    "test": "internal/httpapi/cart/characterization ^TestMonolith$",
    "why": "拿掉單列 99 件上限：情境「a line holds at most 99 units」要紅。"
+  },
+  {
+   "id": "out-of-stock-accepted-by-cart",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn apperr.FailedPrecondition(\"%s\", text.CartOutOfStock(l)).WithReason(apperr.ReasonInsufficientStock).WithMetadata(\"availableQuantity\", \"0\")",
+   "new": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn nil",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "讓 OUT_OF_STOCK SKU 通過購物車寫入；售完 SKU 必須回 INSUFFICIENT_STOCK 且 availableQuantity 為 0。"
   }
  ]
 }

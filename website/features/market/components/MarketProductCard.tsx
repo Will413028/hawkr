@@ -1,5 +1,7 @@
 "use client";
 
+import { catalogProductAvailability } from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AddToCartButton from "@/components/shared/AddToCartButton";
 import AppIcon from "@/components/shared/AppIcon";
@@ -10,7 +12,8 @@ import Link from "@/components/shared/Link";
 import RestockNotifyButton from "@/components/shared/RestockNotifyButton";
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
 import { trackSelectItem } from "@/lib/analytics/events";
-import { formatUnitLabel } from "@/lib/codemeta/enums";
+import { ProductAvailability } from "@/lib/catalog/public";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { sellerPath } from "@/lib/seo/urls";
 
@@ -34,7 +37,10 @@ function formatCompactCount(value: number): string {
 	return `${wan}萬`;
 }
 
-const LOW_STOCK_THRESHOLD = 10;
+const CART_BUTTON_LAYOUT =
+	"market-product-card__cart-btn relative z-20 inline-flex h-10 items-center justify-center gap-1.5 border-0 rounded-hk-pill px-3.5 text-[0.8125rem] font-extrabold cursor-pointer";
+const CART_BUTTON_TONE =
+	"bg-hk-secondary-soft text-hk-primary-strong transition-colors hover:bg-hk-primary-strong hover:text-hk-cream disabled:pointer-events-auto disabled:cursor-not-allowed disabled:bg-hk-secondary-soft/45 dark:bg-hk-ink-500 dark:text-hk-cream dark:shadow-[inset_0_0_0_1px_rgba(245,222,165,0.18)] dark:hover:bg-hk-ink-400 dark:disabled:bg-white/12 dark:disabled:text-hk-ink-100/45";
 
 function MarketProductCard({
 	product,
@@ -45,38 +51,32 @@ function MarketProductCard({
 	previewMode = false,
 	storefrontPreviewMode = false,
 }: Props) {
+	const t = useTranslations("product.card");
 	const imageSrc = resolveCdnUrl(product.image);
-	const [quantity, setQuantity] = React.useState(0);
 
 	const soldLabel =
 		product.salesCount > 0
 			? `已售出 ${formatCompactCount(product.salesCount)}`
 			: null;
 	const sellerHref = sellerPath(product.sellerStoreCode);
-	const soldOut = product.stock !== undefined && product.stock <= 0;
-	const lowStock =
-		product.stock !== undefined &&
-		product.stock > 0 &&
-		product.stock <= LOW_STOCK_THRESHOLD;
-	const stockLabel =
-		product.stock === undefined
-			? null
-			: soldOut
-				? "已售完"
-				: `剩餘 ${formatCompactCount(product.stock)} 件`;
-
-	const maxQuantity = Math.min(99, product.stock ?? 99);
-	const decreaseQuantity = () => setQuantity((value) => Math.max(0, value - 1));
-	const increaseQuantity = () =>
-		setQuantity((value) => Math.min(maxQuantity, value + 1));
+	const ut = useUiText();
+	const restockable = product.availability === ProductAvailability.OUT_OF_STOCK;
+	const availabilityMessage =
+		product.availability === ProductAvailability.IN_STOCK
+			? undefined
+			: catalogProductAvailability(product.availability);
+	const availabilityLabel = availabilityMessage ? ut(availabilityMessage) : "";
+	const soldOut = availabilityLabel !== "";
 	const cartItem = {
 		id: product.id,
+		productId: product.id,
+		...(product.singleSkuId ? { skuId: product.singleSkuId } : {}),
 		name: product.name,
 		price: product.price,
 		image: product.image,
 		sellerName: product.sellerName,
-		unit: formatUnitLabel(product.unit),
 		href: product.href,
+		quantity: 1,
 	};
 
 	return (
@@ -138,21 +138,6 @@ function MarketProductCard({
 						className="object-cover"
 					/>
 				</div>
-				{product.hashtags.length > 0 ? (
-					<ul
-						className="market-product-card__tags absolute left-[22px] right-[22px] bottom-[22px] flex flex-wrap gap-1 min-h-0 m-0 p-0 list-none rounded-none bg-transparent pointer-events-none max-[840px]:left-2 max-[840px]:right-2 max-[840px]:bottom-2 max-[840px]:gap-[3px]"
-						aria-label="標籤"
-					>
-						{product.hashtags.map((tag) => (
-							<li
-								key={tag}
-								className="market-product-card__tag inline-flex items-center h-[22px] px-[9px] rounded-[11px] border-[0.5px] border-black/22 bg-white/94 text-hk-primary-strong text-[0.6875rem] font-bold tracking-[0.01em] whitespace-nowrap overflow-hidden text-ellipsis max-w-full backdrop-blur-[2px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] max-[840px]:h-[18px] max-[840px]:px-[6px] max-[840px]:text-[0.625rem] max-[840px]:rounded-[9px] dark:bg-[rgb(var(--color-ink-950-rgb)/0.72)] dark:border-[rgba(245,222,165,0.32)] dark:text-hk-cream dark:shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
-							>
-								#{tag}
-							</li>
-						))}
-					</ul>
-				) : null}
 			</div>
 			<div className="market-product-card__body p-[0_16px_16px] max-[840px]:p-[0_8px_10px]">
 				<h2 className="[font-family:var(--font-primary)] m-[12px_0_6px] text-hk-heading text-base leading-[1.45] tracking-normal max-[840px]:m-[8px_0_4px] max-[840px]:text-sm max-[840px]:leading-[1.3] line-clamp-2 min-h-[2.6em] max-[840px]:min-h-[2.6em]">
@@ -193,11 +178,6 @@ function MarketProductCard({
 							<span className="truncate">{product.sellerName}</span>
 						</span>
 					)}
-					{product.origin ? (
-						<span className="shrink-0 whitespace-nowrap">
-							｜{product.origin}
-						</span>
-					) : null}
 				</p>
 				<small className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-hk-muted text-xs max-[840px]:mt-1 max-[840px]:text-[0.6875rem] max-[840px]:leading-[1.35]">
 					<span>
@@ -205,17 +185,13 @@ function MarketProductCard({
 							? `★ ${product.rating.toFixed(1)}｜${product.reviews} 則評價`
 							: "尚無評價"}
 					</span>
-					{soldLabel || stockLabel ? (
+					{soldLabel || soldOut ? (
 						<span className="whitespace-nowrap">
 							{soldLabel}
-							{soldLabel && stockLabel ? "｜" : null}
-							{stockLabel ? (
-								<span
-									className={
-										soldOut || lowStock ? "font-bold text-hk-danger" : undefined
-									}
-								>
-									{stockLabel}
+							{soldLabel && soldOut ? "｜" : null}
+							{soldOut ? (
+								<span className="font-bold text-hk-danger">
+									{availabilityLabel}
 								</span>
 							) : null}
 						</span>
@@ -232,58 +208,17 @@ function MarketProductCard({
 					) : null}
 				</div>
 				<div className="market-product-card__buy-row mt-3 flex items-center gap-2 max-[840px]:mt-1.5">
-					{soldOut && !previewMode ? (
-						<div className="market-product-card__qty m-0 inline-flex h-10 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-hk-pill border border-hk-border-soft bg-hk-surface-glass p-0 text-base font-extrabold text-hk-muted shadow-[inset_0_1px_0_rgb(255_255_255_/_0.28)]">
-							已售完
-						</div>
-					) : (
-						<fieldset
-							className={`market-product-card__qty relative z-20 m-0 inline-grid h-10 min-w-0 flex-1 grid-cols-[1fr_1.6fr_1fr] items-center overflow-hidden rounded-hk-pill border border-hk-border-soft bg-hk-surface-glass p-0 text-hk-heading shadow-[inset_0_1px_0_rgb(255_255_255_/_0.28)] ${
-								soldOut || previewMode ? "cursor-not-allowed opacity-45" : ""
-							}`.trim()}
-							disabled={soldOut || previewMode}
-						>
-							<legend className="sr-only">
-								{product.name} 購買數量{soldOut ? "（已售完）" : ""}
-							</legend>
-							<button
-								type="button"
-								className="grid h-full place-items-center border-0 bg-transparent text-lg font-extrabold text-hk-muted transition-colors hover:bg-hk-surface-glass-hover hover:text-hk-heading disabled:cursor-not-allowed disabled:opacity-40"
-								onClick={decreaseQuantity}
-								disabled={quantity <= 0 || previewMode}
-								aria-label={`減少 ${product.name} 購買數量`}
-							>
-								-
-							</button>
-							<output className="grid h-full place-items-center border-x border-hk-border-soft text-base font-extrabold tabular-nums text-hk-heading">
-								{quantity}
-							</output>
-							<button
-								type="button"
-								className="grid h-full place-items-center border-0 bg-transparent text-lg font-extrabold text-hk-primary transition-colors hover:bg-hk-surface-glass-hover hover:text-hk-heading disabled:cursor-not-allowed disabled:opacity-45"
-								onClick={increaseQuantity}
-								disabled={quantity >= maxQuantity || previewMode}
-								aria-label={`增加 ${product.name} 購買數量`}
-							>
-								+
-							</button>
-						</fieldset>
-					)}
-					{soldOut && !previewMode ? (
+					{restockable && !previewMode ? (
 						<RestockNotifyButton
-							className="market-product-card__cart-btn relative z-20 inline-flex h-10 flex-none items-center justify-center gap-1.5 border-0 rounded-hk-pill px-3.5 text-[0.8125rem] font-extrabold cursor-pointer transition-[background,color,filter] hover:enabled:brightness-105 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-70"
+							className={`${CART_BUTTON_LAYOUT} flex-1 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-70`}
 							href={product.href}
 							productName={product.name}
 						/>
-					) : (
+					) : product.singleSkuId && !soldOut ? (
 						<AddToCartButton
-							className="market-product-card__cart-btn relative z-20 inline-flex h-10 flex-none items-center justify-center gap-1.5 border-0 rounded-hk-pill bg-hk-secondary-soft px-3.5 text-[0.8125rem] font-extrabold text-hk-primary-strong cursor-pointer transition-colors hover:bg-hk-primary-strong hover:text-hk-cream disabled:pointer-events-auto disabled:cursor-not-allowed disabled:bg-hk-secondary-soft/45 dark:bg-hk-ink-500 dark:text-hk-cream dark:shadow-[inset_0_0_0_1px_rgba(245,222,165,0.18)] dark:hover:bg-hk-ink-400 dark:disabled:bg-white/12 dark:disabled:text-hk-ink-100/45"
-							item={{
-								...cartItem,
-								quantity,
-							}}
-							disabled={quantity <= 0 || previewMode}
-							onAdded={() => setQuantity(0)}
+							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1`}
+							item={cartItem}
+							disabled={previewMode}
 							addedLabel={
 								<span className="inline-flex animate-hk-fade-in items-center justify-center">
 									<AppIcon
@@ -297,9 +232,7 @@ function MarketProductCard({
 							ariaLabel={
 								previewMode
 									? `預覽模式：${product.name}`
-									: quantity > 0
-										? `加入購物車：${product.name}，數量 ${quantity}`
-										: `請先選擇 ${product.name} 購買數量`
+									: t("addToCart", { name: product.name })
 							}
 						>
 							<span className="market-product-card__cart-btn-label">
@@ -312,6 +245,27 @@ function MarketProductCard({
 								style={{ color: "var(--icon-accent)" }}
 							/>
 						</AddToCartButton>
+					) : previewMode ? (
+						<button
+							type="button"
+							disabled
+							aria-label={t("previewLabel", { name: product.name })}
+							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1`}
+						>
+							<span className="market-product-card__cart-btn-label">
+								{t("chooseVariant")}
+							</span>
+						</button>
+					) : (
+						<Link
+							href={product.href}
+							aria-label={t("chooseVariantLabel", { name: product.name })}
+							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1 no-underline`}
+						>
+							<span className="market-product-card__cart-btn-label">
+								{t("chooseVariant")}
+							</span>
+						</Link>
 					)}
 				</div>
 			</div>

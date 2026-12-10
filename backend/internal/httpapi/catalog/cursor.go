@@ -48,3 +48,26 @@ func DecodeCursor(scope, token string) (*catalog.ListCursor, error) {
 }
 
 func NextToken(scope string, next *catalog.ListCursor) string { return nextToken(scope, next) }
+
+type collectionCursor struct {
+	Version int64     `json:"v"`
+	Key     int64     `json:"k"`
+	ID      uuid.UUID `json:"i"`
+}
+
+func (c collectionCursor) Valid() bool { return c.Version > 0 && c.ID != (uuid.UUID{}) }
+
+func decodeCollectionCursor(scope, token string) (*catalog.CollectionCursor, error) {
+	c, err := rpc.ValidCursor[collectionCursor](scope, token)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return &catalog.CollectionCursor{Version: c.Version, After: catalog.ListCursor{Key: c.Key, ID: c.ID}}, nil
+}
+
+func collectionToken(scope string, version int64, next *catalog.ListCursor) string {
+	if next == nil {
+		return ""
+	}
+	return rpc.TokenFor(scope, collectionCursor{Version: version, Key: next.Key, ID: next.ID})
+}

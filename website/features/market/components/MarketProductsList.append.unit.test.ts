@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 /** @vitest-environment jsdom */
 
 import {
@@ -12,7 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomeCompactNewArrivals from "@/features/home/components/HomeCompactNewArrivals";
 import { trackSelectItem } from "@/lib/analytics/events";
 import { useMarketProducts } from "@/lib/hooks/useMarketProducts";
+import {
+	MARKET_LIST_SNAPSHOT_VERSION,
+	saveMarketListSnapshot,
+} from "@/lib/market/listSnapshot";
 import type { MarketProductItem } from "@/lib/market/types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import MarketProductsList from "./MarketProductsList";
 
 const { imageRender, imagePolicy } = vi.hoisted(() => ({
@@ -21,6 +27,10 @@ const { imageRender, imagePolicy } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/hooks/useMarketProducts", () => ({
 	useMarketProducts: vi.fn(),
+}));
+const hydration = vi.hoisted(() => ({ clientRender: true }));
+vi.mock("@/lib/hooks/useHydrationSafeClientRender", () => ({
+	useHydrationSafeClientRender: () => hydration.clientRender,
 }));
 vi.mock("@/lib/analytics/events", () => ({
 	trackSelectItem: vi.fn(),
@@ -42,7 +52,7 @@ vi.mock("@/components/shared/AppImage", () => ({
 }));
 vi.mock("@/components/shared/Avatar", () => ({ default: () => null }));
 vi.mock("@/components/shared/EmptyStatePanel", () => ({
-	default: () => null,
+	default: ({ title }: { title: string }) => title,
 }));
 vi.mock("@/components/shared/FavoriteButton", () => ({
 	default: (props: { initialFavorited?: boolean }) =>
@@ -78,18 +88,14 @@ function product(index: number): MarketProductItem {
 		name: `商品 ${index}`,
 		image: "/test.jpg",
 		sellerName: "測試賣家",
-		origin: "苗栗",
 		price: "$100",
 		priceValue: 100,
 		isOnSale: false,
-		hashtags: [],
-		unit: "包",
 		rating: null,
 		reviews: 0,
 		href: `/products/${index}`,
-		createdAt: 0,
 		salesCount: 0,
-		stock: 10,
+		availability: ProductAvailability.IN_STOCK,
 	};
 }
 const fetchParams = { keyword: "" };
@@ -98,6 +104,20 @@ const loadMore = vi.fn();
 let products: MarketProductItem[];
 let loading: boolean;
 let initialLoading: boolean;
+const listState = vi.hoisted(() => ({
+	failed: false,
+	retry: vi.fn(),
+	followGate: "ready" as
+		| "checking"
+		| "guest"
+		| "unavailable"
+		| "switchRole"
+		| "ready",
+}));
+const loginOverlay = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("@/lib/state/use-login-required-overlay", () => ({
+	useLoginRequiredOverlay: () => loginOverlay.open,
+}));
 
 function list() {
 	return React.createElement(MarketProductsList, {
@@ -120,7 +140,11 @@ beforeEach(() => {
 		() =>
 			({
 				products,
-				page: 1,
+				nextPageToken: "t2",
+				originFailed: false,
+				failed: listState.failed,
+				retry: listState.retry,
+				followGate: listState.followGate,
 				done: false,
 				loading,
 				initialLoading,
@@ -162,6 +186,9 @@ beforeEach(() => {
 	});
 });
 afterEach(() => {
+	listState.failed = false;
+	listState.followGate = "ready";
+	hydration.clientRender = true;
 	cleanup();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -169,7 +196,7 @@ afterEach(() => {
 
 describe("product list append render isolation", () => {
 	it("keeps one critical image and a small eager row, while appended cards stay lazy", () => {
-		const view = render(list());
+		const view = render(list(), { wrapper: IntlTestWrapper });
 		const initial = imagePolicy.mock.calls.map(([props]) => props);
 		expect(initial.filter((props) => props.priority)).toHaveLength(1);
 		expect(initial[0]).toMatchObject({ alt: "商品 0", priority: true });
@@ -197,7 +224,9 @@ describe("product list append render isolation", () => {
 	});
 
 	it("renders lower home shelf content with lazy images and no critical preload", () => {
-		render(React.createElement(HomeCompactNewArrivals, { products }));
+		render(React.createElement(HomeCompactNewArrivals, { products }), {
+			wrapper: IntlTestWrapper,
+		});
 		expect(imagePolicy.mock.calls).toHaveLength(24);
 		expect(
 			imagePolicy.mock.calls.every(
@@ -213,7 +242,7 @@ describe("product list append render isolation", () => {
 		products = [];
 		initialLoading = true;
 		loading = true;
-		const view = render(list());
+		const view = render(list(), { wrapper: IntlTestWrapper });
 		expect(screen.getByRole("status", { name: "商品載入中" })).toBeTruthy();
 		expect(
 			view.container.querySelector(".route-loading-skeleton__story-row"),
@@ -230,7 +259,7 @@ describe("product list append render isolation", () => {
 		"keeps %i existing cards idle through loading, append and masonry reflow",
 		(count) => {
 			products = Array.from({ length: count }, (_, index) => product(index));
-			const view = render(list());
+			const view = render(list(), { wrapper: IntlTestWrapper });
 			const cards = Array.from(view.container.querySelectorAll("article"));
 			imageRender.mockClear();
 			loading = true;
@@ -273,16 +302,8 @@ describe("product list append render isolation", () => {
 		},
 	);
 
-	it("still updates quantity locally and refreshed business data on the affected card", () => {
-		const view = render(list());
-		imageRender.mockClear();
-		fireEvent.click(
-			screen.getByRole("button", { name: "增加 商品 0 購買數量" }),
-		);
-		expect(imageRender.mock.calls).toEqual([["商品 0"]]);
-		expect(
-			screen.getByRole("button", { name: "加入購物車：商品 0，數量 1" }),
-		).toBeDefined();
+	it("still updates refreshed business data on the affected card only", () => {
+		const view = render(list(), { wrapper: IntlTestWrapper });
 		imageRender.mockClear();
 		products = products.map((item, index) =>
 			index === 1
@@ -291,9 +312,8 @@ describe("product list append render isolation", () => {
 						name: "更新商品",
 						price: "$80",
 						priceValue: 80,
-						stock: 0,
+						availability: ProductAvailability.OUT_OF_STOCK,
 						isFavorited: true,
-						hashtags: ["新標籤"],
 						href: "/products/updated",
 					}
 				: item,
@@ -301,7 +321,6 @@ describe("product list append render isolation", () => {
 		view.rerender(list());
 		expect(imageRender.mock.calls).toEqual([["更新商品"]]);
 		expect(screen.getByText("$80")).toBeDefined();
-		expect(screen.getByText("#新標籤")).toBeDefined();
 		expect(screen.getByRole("button", { name: "通知補貨" })).toBeDefined();
 		expect(
 			screen
@@ -318,6 +337,7 @@ describe("product list append render isolation", () => {
 	it("keeps home rail context stable on append but updates analytics when its title changes", () => {
 		const view = render(
 			React.createElement(HomeCompactNewArrivals, { products }),
+			{ wrapper: IntlTestWrapper },
 		);
 		imageRender.mockClear();
 		products = [...products, product(24)];
@@ -339,5 +359,150 @@ describe("product list append render isolation", () => {
 			{ listId: "home_new_arrivals", listName: "當季推薦" },
 			0,
 		);
+	});
+});
+
+describe("follow tab", () => {
+	it("hides the sort links on the followed-stores timeline", () => {
+		render(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams: { keyword: "", followedStores: true },
+				sortLinks,
+				currentSort: "推薦",
+				isFollowMode: true,
+				pageSize: 24,
+				initialDone: false,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(screen.queryByRole("navigation", { name: "排序" })).toBeNull();
+	});
+
+	it("shows the sort links on the public list", () => {
+		render(list(), { wrapper: IntlTestWrapper });
+		expect(screen.getByRole("navigation", { name: "排序" })).toBeTruthy();
+	});
+});
+
+describe("list origin token", () => {
+	function lastOptions() {
+		return vi.mocked(useMarketProducts).mock.calls.at(-1)?.[0];
+	}
+
+	it("restores a snapshot from the token its products started at, not the URL token", () => {
+		window.history.replaceState(null, "", "/market/products?after=t2");
+		saveMarketListSnapshot({
+			version: MARKET_LIST_SNAPSHOT_VERSION,
+			key: "/market/products?after=t2",
+			products,
+			nextPageToken: "t3",
+			originToken: "",
+			scrollY: 0,
+		});
+		render(list(), { wrapper: IntlTestWrapper });
+		expect(lastOptions()?.restoredSnapshot?.nextPageToken).toBe("t3");
+		expect(lastOptions()?.originToken).toBe("");
+	});
+
+	it("takes the snapshot's own origin token after a hydration render", () => {
+		hydration.clientRender = false;
+		window.history.replaceState(null, "", "/market/products?after=t2");
+		saveMarketListSnapshot({
+			version: MARKET_LIST_SNAPSHOT_VERSION,
+			key: "/market/products?after=t2",
+			products,
+			nextPageToken: "t3",
+			originToken: "",
+			scrollY: 0,
+		});
+		render(list(), { wrapper: IntlTestWrapper });
+		expect(lastOptions()?.restoredSnapshot?.nextPageToken).toBe("t3");
+		expect(lastOptions()?.originToken).toBe("");
+	});
+
+	it("drops the URL token when the filters change", () => {
+		window.history.replaceState(null, "", "/market/products?after=t2");
+		const view = render(list(), { wrapper: IntlTestWrapper });
+		expect(lastOptions()?.originToken).toBe("t2");
+		window.history.replaceState(
+			null,
+			"",
+			"/market/products?tab=follow&after=t2",
+		);
+		view.rerender(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams: { keyword: "", sort: 2 },
+				sortLinks,
+				currentSort: "推薦",
+				pageSize: 24,
+				initialDone: false,
+			}),
+		);
+		expect(lastOptions()?.originToken).toBe("");
+		expect(new URLSearchParams(window.location.search).get("after")).toBeNull();
+	});
+
+	it("keeps the preview from writing load-more tokens into the page URL", () => {
+		render(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams,
+				sortLinks,
+				currentSort: "推薦",
+				pageSize: 24,
+				initialDone: false,
+				previewMode: true,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+		expect(lastOptions()?.syncUrl).toBe(false);
+	});
+});
+
+describe("follow tab by sign-in state", () => {
+	function renderFollow() {
+		products = [];
+		return render(
+			React.createElement(MarketProductsList, {
+				products,
+				fetchParams: { keyword: "", followedStores: true },
+				sortLinks,
+				currentSort: "推薦",
+				isFollowMode: true,
+				pageSize: 24,
+				initialDone: false,
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+	}
+
+	it("asks a guest to log in instead of claiming there are no followed stores", () => {
+		listState.followGate = "guest";
+		renderFollow();
+		expect(screen.getByText("登入後查看追蹤店家的新品")).toBeTruthy();
+		expect(screen.queryByText("追蹤的商家目前沒有上架的商品")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "登入 / 註冊" }));
+		expect(loginOverlay.open).toHaveBeenCalled();
+	});
+
+	it("asks a seller to switch to the buyer account", () => {
+		listState.followGate = "switchRole";
+		renderFollow();
+		expect(screen.getByText("切換到買家帳號後查看")).toBeTruthy();
+	});
+
+	it("shows a retry state, not the empty state, when the timeline fails", () => {
+		listState.failed = true;
+		renderFollow();
+		expect(screen.queryByText("追蹤的商家目前沒有上架的商品")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		expect(listState.retry).toHaveBeenCalled();
+	});
+
+	it("shows the empty state only for a signed-in buyer with nothing to show", () => {
+		renderFollow();
+		expect(screen.getByText("追蹤的商家目前沒有上架的商品")).toBeTruthy();
 	});
 });

@@ -2,7 +2,6 @@ import type { MarketProductItem } from "@/lib/market/types";
 
 export interface MarketHeadPage {
 	products: MarketProductItem[];
-	page: number;
 	hasMore: boolean;
 }
 
@@ -16,7 +15,7 @@ function withFreshCommerceFields(
 		originalPrice: fresh.originalPrice,
 		isOnSale: fresh.isOnSale,
 		priceValue: fresh.priceValue,
-		stock: fresh.stock,
+		availability: fresh.availability,
 		salesCount: fresh.salesCount,
 		favoriteCount: fresh.favoriteCount,
 		rating: fresh.rating,
@@ -38,14 +37,13 @@ function presentationFingerprint(product: MarketProductItem): string {
 		favoriteCount: _favoriteCount,
 		isFavorited: _isFavorited,
 		isOnSale: _isOnSale,
-		isRestockSubscribed: _isRestockSubscribed,
 		originalPrice: _originalPrice,
 		price: _price,
 		priceValue: _priceValue,
 		rating: _rating,
 		reviews: _reviews,
 		salesCount: _salesCount,
-		stock: _stock,
+		availability: _availability,
 		...presentation
 	} = product;
 	return JSON.stringify(presentation);
@@ -65,10 +63,10 @@ export function marketHeadRequiresReplacement(
 	});
 }
 
-export function preserveMarketBuyerState(
-	freshPages: MarketHeadPage[],
+export function preserveMarketBuyerState<P extends MarketHeadPage>(
+	freshPages: P[],
 	currentPages: MarketHeadPage[],
-): MarketHeadPage[] {
+): P[] {
 	const currentById = new Map(
 		currentPages
 			.flatMap((page) => page.products)
@@ -82,17 +80,16 @@ export function preserveMarketBuyerState(
 			return {
 				...fresh,
 				isFavorited: current.isFavorited,
-				isRestockSubscribed: current.isRestockSubscribed,
 			};
 		}),
 	}));
 }
 
-export function mergeMarketHeadPages(
-	pages: MarketHeadPage[],
+export function mergeMarketHeadPages<P extends MarketHeadPage>(
+	pages: P[],
 	freshProducts: MarketProductItem[],
 	prependNew: boolean,
-): { pages: MarketHeadPage[]; newProducts: MarketProductItem[] } {
+): { pages: P[]; newProducts: MarketProductItem[] } {
 	const existingIds = new Set(
 		pages.flatMap((page) => page.products.map((product) => product.id)),
 	);

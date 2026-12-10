@@ -1,11 +1,14 @@
 import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
 import type { MarketProductItem } from "./types";
 
+export const MARKET_LIST_SNAPSHOT_VERSION = 3;
+
 export interface MarketListSnapshot {
+	version: typeof MARKET_LIST_SNAPSHOT_VERSION;
 	key: string;
 	products: MarketProductItem[];
-	page: number;
-	done: boolean;
+	nextPageToken: string;
+	originToken: string;
 	scrollY: number;
 
 	savedAt?: number;
@@ -20,7 +23,10 @@ function readStoredMarketListSnapshot(key: string): MarketListSnapshot | null {
 		const raw = window.sessionStorage.getItem(STORAGE_KEY);
 		if (!raw) return null;
 		const snapshot = JSON.parse(raw) as MarketListSnapshot;
+		if (snapshot.version !== MARKET_LIST_SNAPSHOT_VERSION) return null;
 		if (snapshot.key !== key) return null;
+		if (typeof snapshot.nextPageToken !== "string") return null;
+		if (typeof snapshot.originToken !== "string") return null;
 		if (Date.now() - (snapshot.savedAt ?? 0) > RESTORE_WINDOW_MS) return null;
 		if (!Array.isArray(snapshot.products) || snapshot.products.length === 0) {
 			return null;

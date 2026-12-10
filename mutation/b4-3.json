@@ -157,8 +157,8 @@
    "id": "public-list-exposure-join-dropped",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
-   "old": "::uuid[] AS sku_ids_head\n    FROM catalog.products AS p\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)",
-   "new": "::uuid[] AS sku_ids_head\n    FROM catalog.products AS p\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND $2::timestamptz IS NOT NULL",
+   "old": "    FROM catalog.products AS p\n    CROSS JOIN LATERAL (\n        SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,\n               COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,\n               COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,\n               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id\n        FROM catalog.product_skus k\n        WHERE k.product_id = p.id AND k.deleted_at IS NULL\n    ) AS s\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)",
+   "new": "    FROM catalog.products AS p\n    CROSS JOIN LATERAL (\n        SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,\n               COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,\n               COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,\n               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id\n        FROM catalog.product_skus k\n        WHERE k.product_id = p.id AND k.deleted_at IS NULL\n    ) AS s\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND $2::timestamptz IS NOT NULL",
    "test": "internal/httpapi/catalog ^TestNonExposableStoreProductsAreInvisibleToThePublic$",
    "why": "搜尋（RELEVANCE）列表內嵌的標準可見性條件不再看店家可不可曝光：不可曝光的店的商品出現在搜尋，停權店測試要紅。"
   },
@@ -184,8 +184,8 @@
    "id": "archived-sku-still-purchasable",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/convert.go",
-   "old": "sellable := active && s.StockQty > 0",
-   "new": "sellable := (active || true) && s.StockQty > 0",
+   "old": "Availability: availability(catalog.AvailabilityOf(p.Status, s.StockQty > 0))",
+   "new": "Availability: availability(catalog.AvailabilityOf(catalog.StatusActive, s.StockQty > 0))",
    "test": "internal/httpapi/catalog ^TestArchivedProductPageIsReadableButNotPurchasable$",
    "why": "可購買性不看商品狀態：下架商品的 SKU 仍標為可購買，下架頁的 availability 斷言要紅。"
   },
@@ -481,8 +481,8 @@
    "id": "stock-readback-excludes-deleted-sku",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-   "old": "AS sellable\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2\n",
-   "new": "AS sellable\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2 AND s.deleted_at IS NULL AND p.deleted_at IS NULL\n",
+   "old": "AS live\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2\n",
+   "new": "AS live\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2 AND s.deleted_at IS NULL AND p.deleted_at IS NULL\n",
    "test": "internal/httpapi/catalog ^TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted$",
    "why": "庫存調整後的讀回排除已刪除的 SKU 與商品：已生效的操作在並行刪除或重送時回 not_found，測試要紅。"
   }

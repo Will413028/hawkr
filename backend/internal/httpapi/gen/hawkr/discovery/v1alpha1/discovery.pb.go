@@ -12,6 +12,7 @@
 package discoveryv1alpha1
 
 import (
+	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -26,6 +27,58 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type HomeBlockKind int32
+
+const (
+	HomeBlockKind_HOME_BLOCK_KIND_UNSPECIFIED         HomeBlockKind = 0
+	HomeBlockKind_HOME_BLOCK_KIND_COLLECTION          HomeBlockKind = 1
+	HomeBlockKind_HOME_BLOCK_KIND_RECOMMENDED_SELLERS HomeBlockKind = 2
+	HomeBlockKind_HOME_BLOCK_KIND_POSTS               HomeBlockKind = 3
+)
+
+// Enum value maps for HomeBlockKind.
+var (
+	HomeBlockKind_name = map[int32]string{
+		0: "HOME_BLOCK_KIND_UNSPECIFIED",
+		1: "HOME_BLOCK_KIND_COLLECTION",
+		2: "HOME_BLOCK_KIND_RECOMMENDED_SELLERS",
+		3: "HOME_BLOCK_KIND_POSTS",
+	}
+	HomeBlockKind_value = map[string]int32{
+		"HOME_BLOCK_KIND_UNSPECIFIED":         0,
+		"HOME_BLOCK_KIND_COLLECTION":          1,
+		"HOME_BLOCK_KIND_RECOMMENDED_SELLERS": 2,
+		"HOME_BLOCK_KIND_POSTS":               3,
+	}
+)
+
+func (x HomeBlockKind) Enum() *HomeBlockKind {
+	p := new(HomeBlockKind)
+	*p = x
+	return p
+}
+
+func (x HomeBlockKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (HomeBlockKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_discovery_v1alpha1_discovery_proto_enumTypes[0].Descriptor()
+}
+
+func (HomeBlockKind) Type() protoreflect.EnumType {
+	return &file_hawkr_discovery_v1alpha1_discovery_proto_enumTypes[0]
+}
+
+func (x HomeBlockKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use HomeBlockKind.Descriptor instead.
+func (HomeBlockKind) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_discovery_v1alpha1_discovery_proto_rawDescGZIP(), []int{0}
+}
 
 type SuggestRecommendedSellersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -172,11 +225,191 @@ func (x *RecommendedSeller) GetFollowerCount() int32 {
 	return 0
 }
 
+type ListHomeBlocksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListHomeBlocksRequest) Reset() {
+	*x = ListHomeBlocksRequest{}
+	mi := &file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListHomeBlocksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListHomeBlocksRequest) ProtoMessage() {}
+
+func (x *ListHomeBlocksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListHomeBlocksRequest.ProtoReflect.Descriptor instead.
+func (*ListHomeBlocksRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_discovery_v1alpha1_discovery_proto_rawDescGZIP(), []int{3}
+}
+
+type ListHomeBlocksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Blocks        []*HomeBlock           `protobuf:"bytes,1,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	Partial       bool                   `protobuf:"varint,2,opt,name=partial,proto3" json:"partial,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListHomeBlocksResponse) Reset() {
+	*x = ListHomeBlocksResponse{}
+	mi := &file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListHomeBlocksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListHomeBlocksResponse) ProtoMessage() {}
+
+func (x *ListHomeBlocksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListHomeBlocksResponse.ProtoReflect.Descriptor instead.
+func (*ListHomeBlocksResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_discovery_v1alpha1_discovery_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListHomeBlocksResponse) GetBlocks() []*HomeBlock {
+	if x != nil {
+		return x.Blocks
+	}
+	return nil
+}
+
+func (x *ListHomeBlocksResponse) GetPartial() bool {
+	if x != nil {
+		return x.Partial
+	}
+	return false
+}
+
+type HomeBlock struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Position      int32                       `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
+	Kind          HomeBlockKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=hawkr.discovery.v1alpha1.HomeBlockKind" json:"kind,omitempty"`
+	CollectionId  *string                     `protobuf:"bytes,3,opt,name=collection_id,json=collectionId,proto3,oneof" json:"collection_id,omitempty"`
+	Title         string                      `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Intro         string                      `protobuf:"bytes,5,opt,name=intro,proto3" json:"intro,omitempty"`
+	Products      []*v1alpha11.ProductSummary `protobuf:"bytes,6,rep,name=products,proto3" json:"products,omitempty"`
+	NextPageToken string                      `protobuf:"bytes,7,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HomeBlock) Reset() {
+	*x = HomeBlock{}
+	mi := &file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HomeBlock) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HomeBlock) ProtoMessage() {}
+
+func (x *HomeBlock) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HomeBlock.ProtoReflect.Descriptor instead.
+func (*HomeBlock) Descriptor() ([]byte, []int) {
+	return file_hawkr_discovery_v1alpha1_discovery_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *HomeBlock) GetPosition() int32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *HomeBlock) GetKind() HomeBlockKind {
+	if x != nil {
+		return x.Kind
+	}
+	return HomeBlockKind_HOME_BLOCK_KIND_UNSPECIFIED
+}
+
+func (x *HomeBlock) GetCollectionId() string {
+	if x != nil && x.CollectionId != nil {
+		return *x.CollectionId
+	}
+	return ""
+}
+
+func (x *HomeBlock) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *HomeBlock) GetIntro() string {
+	if x != nil {
+		return x.Intro
+	}
+	return ""
+}
+
+func (x *HomeBlock) GetProducts() []*v1alpha11.ProductSummary {
+	if x != nil {
+		return x.Products
+	}
+	return nil
+}
+
+func (x *HomeBlock) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_hawkr_discovery_v1alpha1_discovery_proto protoreflect.FileDescriptor
 
 const file_hawkr_discovery_v1alpha1_discovery_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/discovery/v1alpha1/discovery.proto\x12\x18hawkr.discovery.v1alpha1\x1a&hawkr/common/v1alpha1/store_card.proto\"C\n" +
+	"(hawkr/discovery/v1alpha1/discovery.proto\x12\x18hawkr.discovery.v1alpha1\x1a&hawkr/common/v1alpha1/store_card.proto\x1a$hawkr/catalog/v1alpha1/catalog.proto\"C\n" +
 	" SuggestRecommendedSellersRequest\x12\x1f\n" +
 	"\vmax_results\x18\x01 \x01(\x05R\n" +
 	"maxResults\"j\n" +
@@ -185,9 +418,28 @@ const file_hawkr_discovery_v1alpha1_discovery_proto_rawDesc = "" +
 	"\x11RecommendedSeller\x126\n" +
 	"\x05store\x18\x01 \x01(\v2 .hawkr.common.v1alpha1.StoreCardR\x05store\x12*\n" +
 	"\x0efollower_count\x18\x02 \x01(\x05H\x00R\rfollowerCount\x88\x01\x01B\x11\n" +
-	"\x0f_follower_count2\xb4\x01\n" +
+	"\x0f_follower_count\"\x17\n" +
+	"\x15ListHomeBlocksRequest\"o\n" +
+	"\x16ListHomeBlocksResponse\x12;\n" +
+	"\x06blocks\x18\x01 \x03(\v2#.hawkr.discovery.v1alpha1.HomeBlockR\x06blocks\x12\x18\n" +
+	"\apartial\x18\x02 \x01(\bR\apartial\"\xb8\x02\n" +
+	"\tHomeBlock\x12\x1a\n" +
+	"\bposition\x18\x01 \x01(\x05R\bposition\x12;\n" +
+	"\x04kind\x18\x02 \x01(\x0e2'.hawkr.discovery.v1alpha1.HomeBlockKindR\x04kind\x12(\n" +
+	"\rcollection_id\x18\x03 \x01(\tH\x00R\fcollectionId\x88\x01\x01\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x14\n" +
+	"\x05intro\x18\x05 \x01(\tR\x05intro\x12B\n" +
+	"\bproducts\x18\x06 \x03(\v2&.hawkr.catalog.v1alpha1.ProductSummaryR\bproducts\x12&\n" +
+	"\x0fnext_page_token\x18\a \x01(\tR\rnextPageTokenB\x10\n" +
+	"\x0e_collection_id*\x94\x01\n" +
+	"\rHomeBlockKind\x12\x1f\n" +
+	"\x1bHOME_BLOCK_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aHOME_BLOCK_KIND_COLLECTION\x10\x01\x12'\n" +
+	"#HOME_BLOCK_KIND_RECOMMENDED_SELLERS\x10\x02\x12\x19\n" +
+	"\x15HOME_BLOCK_KIND_POSTS\x10\x032\xae\x02\n" +
 	"\x16DiscoveryPublicService\x12\x99\x01\n" +
-	"\x19SuggestRecommendedSellers\x12:.hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest\x1a;.hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse\"\x03\x90\x02\x01B\x95\x02\n" +
+	"\x19SuggestRecommendedSellers\x12:.hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest\x1a;.hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse\"\x03\x90\x02\x01\x12x\n" +
+	"\x0eListHomeBlocks\x12/.hawkr.discovery.v1alpha1.ListHomeBlocksRequest\x1a0.hawkr.discovery.v1alpha1.ListHomeBlocksResponse\"\x03\x90\x02\x01B\x95\x02\n" +
 	"\x1ccom.hawkr.discovery.v1alpha1B\x0eDiscoveryProtoP\x01Zcgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1;discoveryv1alpha1\xa2\x02\x03HDX\xaa\x02\x18Hawkr.Discovery.V1alpha1\xca\x02\x18Hawkr\\Discovery\\V1alpha1\xe2\x02$Hawkr\\Discovery\\V1alpha1\\GPBMetadata\xea\x02\x1aHawkr::Discovery::V1alpha1b\x06proto3"
 
 var (
@@ -202,23 +454,34 @@ func file_hawkr_discovery_v1alpha1_discovery_proto_rawDescGZIP() []byte {
 	return file_hawkr_discovery_v1alpha1_discovery_proto_rawDescData
 }
 
-var file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_hawkr_discovery_v1alpha1_discovery_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_hawkr_discovery_v1alpha1_discovery_proto_goTypes = []any{
-	(*SuggestRecommendedSellersRequest)(nil),  // 0: hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest
-	(*SuggestRecommendedSellersResponse)(nil), // 1: hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse
-	(*RecommendedSeller)(nil),                 // 2: hawkr.discovery.v1alpha1.RecommendedSeller
-	(*v1alpha1.StoreCard)(nil),                // 3: hawkr.common.v1alpha1.StoreCard
+	(HomeBlockKind)(0),                        // 0: hawkr.discovery.v1alpha1.HomeBlockKind
+	(*SuggestRecommendedSellersRequest)(nil),  // 1: hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest
+	(*SuggestRecommendedSellersResponse)(nil), // 2: hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse
+	(*RecommendedSeller)(nil),                 // 3: hawkr.discovery.v1alpha1.RecommendedSeller
+	(*ListHomeBlocksRequest)(nil),             // 4: hawkr.discovery.v1alpha1.ListHomeBlocksRequest
+	(*ListHomeBlocksResponse)(nil),            // 5: hawkr.discovery.v1alpha1.ListHomeBlocksResponse
+	(*HomeBlock)(nil),                         // 6: hawkr.discovery.v1alpha1.HomeBlock
+	(*v1alpha1.StoreCard)(nil),                // 7: hawkr.common.v1alpha1.StoreCard
+	(*v1alpha11.ProductSummary)(nil),          // 8: hawkr.catalog.v1alpha1.ProductSummary
 }
 var file_hawkr_discovery_v1alpha1_discovery_proto_depIdxs = []int32{
-	2, // 0: hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse.sellers:type_name -> hawkr.discovery.v1alpha1.RecommendedSeller
-	3, // 1: hawkr.discovery.v1alpha1.RecommendedSeller.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	0, // 2: hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers:input_type -> hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest
-	1, // 3: hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers:output_type -> hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3, // 0: hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse.sellers:type_name -> hawkr.discovery.v1alpha1.RecommendedSeller
+	7, // 1: hawkr.discovery.v1alpha1.RecommendedSeller.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	6, // 2: hawkr.discovery.v1alpha1.ListHomeBlocksResponse.blocks:type_name -> hawkr.discovery.v1alpha1.HomeBlock
+	0, // 3: hawkr.discovery.v1alpha1.HomeBlock.kind:type_name -> hawkr.discovery.v1alpha1.HomeBlockKind
+	8, // 4: hawkr.discovery.v1alpha1.HomeBlock.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
+	1, // 5: hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers:input_type -> hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest
+	4, // 6: hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks:input_type -> hawkr.discovery.v1alpha1.ListHomeBlocksRequest
+	2, // 7: hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers:output_type -> hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse
+	5, // 8: hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks:output_type -> hawkr.discovery.v1alpha1.ListHomeBlocksResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_discovery_v1alpha1_discovery_proto_init() }
@@ -227,18 +490,20 @@ func file_hawkr_discovery_v1alpha1_discovery_proto_init() {
 		return
 	}
 	file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[2].OneofWrappers = []any{}
+	file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_discovery_v1alpha1_discovery_proto_rawDesc), len(file_hawkr_discovery_v1alpha1_discovery_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   3,
+			NumEnums:      1,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_hawkr_discovery_v1alpha1_discovery_proto_goTypes,
 		DependencyIndexes: file_hawkr_discovery_v1alpha1_discovery_proto_depIdxs,
+		EnumInfos:         file_hawkr_discovery_v1alpha1_discovery_proto_enumTypes,
 		MessageInfos:      file_hawkr_discovery_v1alpha1_discovery_proto_msgTypes,
 	}.Build()
 	File_hawkr_discovery_v1alpha1_discovery_proto = out.File

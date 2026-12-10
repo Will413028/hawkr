@@ -3,62 +3,90 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const pagePath = new URL("../app/[locale]/(public)/page.tsx", import.meta.url);
-const snapshotPath = new URL(
-	"../features/home/homeSnapshot.ts",
+const homePagePath = new URL("../features/home/HomePage.tsx", import.meta.url);
+const homeBlocksComponentPath = new URL(
+	"../features/home/components/HomeBlocks.tsx",
 	import.meta.url,
 );
 const bootstrapServerPath = new URL(
 	"../lib/api/home-bootstrap.server.ts",
 	import.meta.url,
 );
+const homeBlocksPath = new URL(
+	"../lib/discovery/home-blocks.ts",
+	import.meta.url,
+);
+const envConfigPath = new URL("../lib/config/env.ts", import.meta.url);
 
-test("home page is a server component that renders the snapshot into HTML", async () => {
-	const source = await readFile(pagePath, "utf8");
-
-	assert.doesNotMatch(source, /^"use client";/);
-	assert.match(
-		source,
-		/export default async function Page\(\{\s*params,?\s*\}/,
-	);
-	assert.match(source, /await loadHomeRenderBootstrap\(\)/);
-	assert.match(source, /buildHomeSnapshot\(bootstrap\)/);
-	assert.match(source, /<HomePage snapshot=\{snapshot\} \/>/);
-
-	assert.doesNotMatch(source, /export const revalidate\b/);
-	assert.match(source, /export const unstable_dynamicStaleTime = 300/);
-
-	assert.match(source, /itemListSchema\(productUrls\)/);
-	assert.match(
-		source,
-		/homeSnapshotProductIds\(snapshot\)\.map\(\(id\) =>\s*productUrl\(id, locale\)/,
-	);
-	assert.match(source, /productUrls\.length > 0 && <JsonLd/);
-});
-
-test("home page keeps the strict-throw / prerenderSafe freshness contract", async () => {
-	const [page, bootstrap] = await Promise.all([
+test("home failures and partial responses never become bootstrap cache data", async () => {
+	const [page, homePage, bootstrap] = await Promise.all([
 		readFile(pagePath, "utf8"),
+		readFile(homePagePath, "utf8"),
 		readFile(bootstrapServerPath, "utf8"),
 	]);
 
-	assert.match(page, /prerenderSafe\(EMPTY_HOME_BOOTSTRAP\)/);
-
-	assert.match(bootstrap, /import "server-only"/);
-	assert.match(bootstrap, /getCachedHotProducts\(8\)/);
-	assert.match(bootstrap, /getCachedProductsFirstPage\(100\)/);
-	assert.match(bootstrap, /getCachedRecommendedSellers\(24\)/);
-	assert.match(bootstrap, /getCachedPublicPosts\(8\)/);
-	assert.doesNotMatch(bootstrap, /\.catch\(/);
+	assert.doesNotMatch(page, /EMPTY_HOME_BOOTSTRAP|prerenderSafe/);
+	assert.doesNotMatch(
+		bootstrap,
+		/EMPTY_HOME_BOOTSTRAP|cacheFillFailed|cacheFillPartial/,
+	);
+	assert.doesNotMatch(homePage, /useQuery|initialData/);
+	assert.match(bootstrap, /if \(response\.partial\)\s*\{\s*throw new Error/);
+	assert.match(bootstrap, /await connection\(\)[\s\S]*?readCachedHomeBlocks\(/);
+	assert.match(bootstrap, /catch\s*\{[\s\S]*?readFreshHomeBlocks\(/);
 });
 
-test("home snapshot builder stays a pure, client-safe module", async () => {
-	const source = await readFile(snapshotPath, "utf8");
+test("home server sections use independent reads so one rejection cannot hide siblings", async () => {
+	const [blocks, bootstrap] = await Promise.all([
+		readFile(homeBlocksComponentPath, "utf8"),
+		readFile(bootstrapServerPath, "utf8"),
+	]);
 
-	assert.doesNotMatch(source, /^"use client";/);
-	assert.doesNotMatch(source, /from "@\/lib\/api\/cached"/);
-	assert.doesNotMatch(source, /from "next\/cache"/);
-	assert.doesNotMatch(source, /\bfetch\(|window\./);
-	assert.match(source, /export function buildHomeSnapshot\(/);
-	assert.match(source, /export function homeSnapshotProductIds\(/);
-	assert.match(source, /logo_url: store\.logoUrl/);
+	assert.match(blocks, /HomeSellersSection/);
+	assert.match(blocks, /HomePostsSection/);
+	assert.match(blocks, /HomeCollectionSection/);
+	assert.match(
+		blocks,
+		/<HomeSectionErrorBoundary key=\{key\}>[\s\S]*?<Suspense/,
+	);
+	assert.doesNotMatch(bootstrap, /Promise\.all\(/);
+});
+
+test("each home upstream uses a timeout shorter than the caller budget", async () => {
+	const [bootstrap, config] = await Promise.all([
+		readFile(bootstrapServerPath, "utf8"),
+		readFile(envConfigPath, "utf8"),
+	]);
+
+	assert.match(bootstrap, /HOME_SECTION_TIMEOUT_MS\s*=\s*4_000/);
+	assert.match(
+		bootstrap,
+		/AbortSignal\.timeout\([\s\S]*?Math\.min\(HOME_SECTION_TIMEOUT_MS, getEnv\(\)\.apiTimeoutMs\)/,
+	);
+	assert.match(config, /prod:\s*15_000/);
+});
+
+test("home JSON-LD budget was retired", async () => {
+	const config = await readFile(envConfigPath, "utf8");
+	assert.doesNotMatch(
+		config,
+		/HOME_BOOTSTRAP_BUDGET|homeBootstrapBudget|homeSnapshotDeadlineMs/,
+	);
+});
+
+test("home category links carry category IDs and locale", async () => {
+	const [nav, helpers] = await Promise.all([
+		readFile(
+			new URL(
+				"../features/home/components/HomeCompactCategoryNav.tsx",
+				import.meta.url,
+			),
+			"utf8",
+		),
+		readFile(homeBlocksPath, "utf8"),
+	]);
+
+	assert.match(nav, /homeCategoryHref\(String\(category\.id\), locale\)/);
+	assert.match(helpers, /categories=\$\{encodeURIComponent\(categoryId\)\}/);
+	assert.match(helpers, /localizeHref\([\s\S]*?locale/);
 });

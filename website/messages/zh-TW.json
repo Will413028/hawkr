@@ -46,6 +46,18 @@
 			"title": "商品評價",
 			"body": "評價暫時無法載入，請稍後再試。",
 			"reload": "重新載入"
+		},
+		"detail": {
+			"skuDefault": "預設",
+			"skuIndexed": "規格 {n}",
+			"uncategorized": "未分類",
+			"similarProducts": "看看類似商品"
+		},
+		"card": {
+			"addToCart": "加入購物車：{name}",
+			"chooseVariant": "選擇規格",
+			"chooseVariantLabel": "選擇規格：{name}",
+			"previewLabel": "預覽模式：{name}"
 		}
 	},
 	"seller": {
@@ -119,6 +131,12 @@
 				"description": "這個頁面沒有載入成功，你的帳號資料都安全。再試一次，或回到平台詢問。",
 				"home": "回平台詢問"
 			}
+		},
+		"storefront": {
+			"loadMore": "載入更多",
+			"loadingMore": "載入更多商品中…",
+			"unavailable": "商品暫時載入不到，請稍後再試。",
+			"fromStart": "從第一件商品看起"
 		}
 	},
 	"order": {
@@ -300,5 +318,17 @@
 		"orderNo": "訂單編號",
 		"succeeded": "付款成功，正在導向訂單頁。",
 		"title": "付款"
+	},
+	"market": {
+		"follow": {
+			"guestTitle": "登入後查看追蹤店家的新品",
+			"guestDescription": "追蹤喜歡的店家，他們上架的商品會依時間排在這裡。",
+			"guestAction": "登入 / 註冊",
+			"switchRoleTitle": "切換到買家帳號後查看",
+			"switchRoleDescription": "追蹤店家的新品只在買家帳號提供。",
+			"errorTitle": "暫時無法載入追蹤店家的商品",
+			"errorDescription": "請稍後再試一次。",
+			"retry": "重試"
+		}
 	}
 }

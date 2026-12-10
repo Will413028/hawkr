@@ -1,9 +1,11 @@
 "use client";
 
+import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { type MotionValue, motion, useTransform } from "framer-motion";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
-import { buildImageUrl, postCardPresetForMedia } from "@/lib/media/cdn";
+import { postCardPresetForMedia } from "@/lib/media/cdn";
+import { type ImagePreset, imageUri } from "@/lib/media/image";
 import { PRODUCT_GALLERY_SLIDE_GAP_PX } from "@/lib/product/gallery-swipe";
 import { useGalleryCardMotion } from "./useGalleryCardMotion";
 
@@ -13,24 +15,28 @@ import {
 } from "./useGalleryImagePreset";
 
 interface ProductGalleryProps {
-	thumbnails: string[];
+	images: readonly ApiImage[];
 	productName: string;
 
 	tags?: string[];
 }
 
 export default function ProductGallery({
-	thumbnails,
+	images: source,
 	productName,
 	tags,
 }: ProductGalleryProps) {
-	const images = React.useMemo(
-		() =>
-			Array.from(
-				new Set(thumbnails.filter((image) => image.trim().length > 0)),
-			).slice(0, 9),
-		[thumbnails],
-	);
+	const images = React.useMemo(() => {
+		const seen = new Set<string>();
+		return source
+			.filter((image) => {
+				const key = image.uriTemplate.trim();
+				if (!key || seen.has(key)) return false;
+				seen.add(key);
+				return true;
+			})
+			.slice(0, 9);
+	}, [source]);
 	const canSwipe = images.length > 1;
 	const gallerySize = useGalleryImagePreset();
 	const { activeIndex, dragging, position, reducedMotion, select, handlers } =
@@ -66,7 +72,7 @@ export default function ProductGallery({
 					>
 						{images.map((image, index) => (
 							<GalleryCard
-								key={image}
+								key={image.uriTemplate}
 								index={index}
 								position={position}
 								reducedMotion={reducedMotion}
@@ -120,7 +126,7 @@ export default function ProductGallery({
 					{images.map((thumb, index) => {
 						return (
 							<button
-								key={thumb}
+								key={thumb.uriTemplate}
 								type="button"
 								className={`relative w-full aspect-[4/3] rounded-[20px] overflow-hidden border-[3px] cursor-pointer bg-hk-cream p-0 transition-colors duration-200 ease-in-out max-md:rounded-hk-md max-md:border-2 max-sm:rounded-[10px] ${
 									index === activeIndex
@@ -133,8 +139,8 @@ export default function ProductGallery({
 							>
 								<AppImage
 									className="object-cover"
-									src={thumb}
-									preset={postCardPresetForMedia(thumb, "card")}
+									image={thumb}
+									preset={postCardPresetForMedia(thumb.uriTemplate, "card")}
 									alt={`縮圖 ${index + 1}`}
 									fill
 									sizes="(max-width: 768px) 18vw, 104px"
@@ -190,25 +196,23 @@ const GalleryImage = React.memo(function GalleryImage({
 	active,
 	preset,
 }: {
-	image: string;
+	image: ApiImage;
 	alt: string;
 	first: boolean;
 	nearby: boolean;
 	active: boolean;
 	preset: GalleryImagePreset;
 }) {
-	const previewSrc = buildImageUrl(
-		image,
-		postCardPresetForMedia(image, "card"),
-	);
-	const mainPreset = postCardPresetForMedia(image, preset);
-	const mainSrc = buildImageUrl(image, mainPreset);
+	const previewPreset = postCardPresetForMedia(image.uriTemplate, "card");
+	const previewSrc = imageUri(image, previewPreset);
+	const mainPreset = postCardPresetForMedia(image.uriTemplate, preset);
+	const mainSrc = imageUri(image, mainPreset);
 	const needsLargerImage = mainSrc !== previewSrc;
 	return (
 		<>
 			<AppImage
-				src={image}
-				preset={postCardPresetForMedia(image, "card")}
+				image={image}
+				preset={previewPreset}
 				alt={alt}
 				fill
 				className="object-cover"
@@ -237,8 +241,8 @@ function GalleryDetailImage({
 	nearby,
 	active,
 }: {
-	image: string;
-	preset: React.ComponentProps<typeof AppImage>["preset"];
+	image: ApiImage;
+	preset: ImagePreset;
 	nearby: boolean;
 	active: boolean;
 }) {
@@ -247,7 +251,7 @@ function GalleryDetailImage({
 	if (failed) return null;
 	return (
 		<AppImage
-			src={image}
+			image={image}
 			preset={preset}
 			data-gallery-detail
 			alt=""

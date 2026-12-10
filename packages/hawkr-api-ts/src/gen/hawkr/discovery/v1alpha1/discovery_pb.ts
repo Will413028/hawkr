@@ -7,17 +7,19 @@
 // ID 是不透明的字串；過渡期店家的 ID 是十進位整數字串，client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。店家卡片是 hawkr.common.v1alpha1.StoreCard。
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { StoreCard } from "../../common/v1alpha1/store_card_pb";
 import { file_hawkr_common_v1alpha1_store_card } from "../../common/v1alpha1/store_card_pb";
+import type { ProductSummary } from "../../catalog/v1alpha1/catalog_pb";
+import { file_hawkr_catalog_v1alpha1_catalog } from "../../catalog/v1alpha1/catalog_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/discovery/v1alpha1/discovery.proto.
  */
 export const file_hawkr_discovery_v1alpha1_discovery: GenFile = /*@__PURE__*/
-  fileDesc("CihoYXdrci9kaXNjb3ZlcnkvdjFhbHBoYTEvZGlzY292ZXJ5LnByb3RvEhhoYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEiNwogU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QSEwoLbWF4X3Jlc3VsdHMYASABKAUiYQohU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlEjwKB3NlbGxlcnMYASADKAsyKy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuUmVjb21tZW5kZWRTZWxsZXIidAoRUmVjb21tZW5kZWRTZWxsZXISLwoFc3RvcmUYASABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkEhsKDmZvbGxvd2VyX2NvdW50GAIgASgFSACIAQFCEQoPX2ZvbGxvd2VyX2NvdW50MrQBChZEaXNjb3ZlcnlQdWJsaWNTZXJ2aWNlEpkBChlTdWdnZXN0UmVjb21tZW5kZWRTZWxsZXJzEjouaGF3a3IuZGlzY292ZXJ5LnYxYWxwaGExLlN1Z2dlc3RSZWNvbW1lbmRlZFNlbGxlcnNSZXF1ZXN0GjsuaGF3a3IuZGlzY292ZXJ5LnYxYWxwaGExLlN1Z2dlc3RSZWNvbW1lbmRlZFNlbGxlcnNSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_hawkr_common_v1alpha1_store_card]);
+  fileDesc("CihoYXdrci9kaXNjb3ZlcnkvdjFhbHBoYTEvZGlzY292ZXJ5LnByb3RvEhhoYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEiNwogU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QSEwoLbWF4X3Jlc3VsdHMYASABKAUiYQohU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlEjwKB3NlbGxlcnMYASADKAsyKy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuUmVjb21tZW5kZWRTZWxsZXIidAoRUmVjb21tZW5kZWRTZWxsZXISLwoFc3RvcmUYASABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkEhsKDmZvbGxvd2VyX2NvdW50GAIgASgFSACIAQFCEQoPX2ZvbGxvd2VyX2NvdW50IhcKFUxpc3RIb21lQmxvY2tzUmVxdWVzdCJeChZMaXN0SG9tZUJsb2Nrc1Jlc3BvbnNlEjMKBmJsb2NrcxgBIAMoCzIjLmhhd2tyLmRpc2NvdmVyeS52MWFscGhhMS5Ib21lQmxvY2sSDwoHcGFydGlhbBgCIAEoCCLzAQoJSG9tZUJsb2NrEhAKCHBvc2l0aW9uGAEgASgFEjUKBGtpbmQYAiABKA4yJy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuSG9tZUJsb2NrS2luZBIaCg1jb2xsZWN0aW9uX2lkGAMgASgJSACIAQESDQoFdGl0bGUYBCABKAkSDQoFaW50cm8YBSABKAkSOAoIcHJvZHVjdHMYBiADKAsyJi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdW1tYXJ5EhcKD25leHRfcGFnZV90b2tlbhgHIAEoCUIQCg5fY29sbGVjdGlvbl9pZCqUAQoNSG9tZUJsb2NrS2luZBIfChtIT01FX0JMT0NLX0tJTkRfVU5TUEVDSUZJRUQQABIeChpIT01FX0JMT0NLX0tJTkRfQ09MTEVDVElPThABEicKI0hPTUVfQkxPQ0tfS0lORF9SRUNPTU1FTkRFRF9TRUxMRVJTEAISGQoVSE9NRV9CTE9DS19LSU5EX1BPU1RTEAMyrgIKFkRpc2NvdmVyeVB1YmxpY1NlcnZpY2USmQEKGVN1Z2dlc3RSZWNvbW1lbmRlZFNlbGxlcnMSOi5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QaOy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlIgOQAgESeAoOTGlzdEhvbWVCbG9ja3MSLy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuTGlzdEhvbWVCbG9ja3NSZXF1ZXN0GjAuaGF3a3IuZGlzY292ZXJ5LnYxYWxwaGExLkxpc3RIb21lQmxvY2tzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_hawkr_common_v1alpha1_store_card, file_hawkr_catalog_v1alpha1_catalog]);
 
 /**
  * @generated from message hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest
@@ -85,6 +87,119 @@ export const RecommendedSellerSchema: GenMessage<RecommendedSeller> = /*@__PURE_
   messageDesc(file_hawkr_discovery_v1alpha1_discovery, 2);
 
 /**
+ * @generated from message hawkr.discovery.v1alpha1.ListHomeBlocksRequest
+ */
+export type ListHomeBlocksRequest = Message<"hawkr.discovery.v1alpha1.ListHomeBlocksRequest"> & {
+};
+
+/**
+ * Describes the message hawkr.discovery.v1alpha1.ListHomeBlocksRequest.
+ * Use `create(ListHomeBlocksRequestSchema)` to create a new message.
+ */
+export const ListHomeBlocksRequestSchema: GenMessage<ListHomeBlocksRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 3);
+
+/**
+ * @generated from message hawkr.discovery.v1alpha1.ListHomeBlocksResponse
+ */
+export type ListHomeBlocksResponse = Message<"hawkr.discovery.v1alpha1.ListHomeBlocksResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.discovery.v1alpha1.HomeBlock blocks = 1;
+   */
+  blocks: HomeBlock[];
+
+  /**
+   * @generated from field: bool partial = 2;
+   */
+  partial: boolean;
+};
+
+/**
+ * Describes the message hawkr.discovery.v1alpha1.ListHomeBlocksResponse.
+ * Use `create(ListHomeBlocksResponseSchema)` to create a new message.
+ */
+export const ListHomeBlocksResponseSchema: GenMessage<ListHomeBlocksResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 4);
+
+/**
+ * @generated from message hawkr.discovery.v1alpha1.HomeBlock
+ */
+export type HomeBlock = Message<"hawkr.discovery.v1alpha1.HomeBlock"> & {
+  /**
+   * @generated from field: int32 position = 1;
+   */
+  position: number;
+
+  /**
+   * @generated from field: hawkr.discovery.v1alpha1.HomeBlockKind kind = 2;
+   */
+  kind: HomeBlockKind;
+
+  /**
+   * @generated from field: optional string collection_id = 3;
+   */
+  collectionId?: string | undefined;
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string intro = 5;
+   */
+  intro: string;
+
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductSummary products = 6;
+   */
+  products: ProductSummary[];
+
+  /**
+   * @generated from field: string next_page_token = 7;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message hawkr.discovery.v1alpha1.HomeBlock.
+ * Use `create(HomeBlockSchema)` to create a new message.
+ */
+export const HomeBlockSchema: GenMessage<HomeBlock> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 5);
+
+/**
+ * @generated from enum hawkr.discovery.v1alpha1.HomeBlockKind
+ */
+export enum HomeBlockKind {
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_COLLECTION = 1;
+   */
+  COLLECTION = 1,
+
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_RECOMMENDED_SELLERS = 2;
+   */
+  RECOMMENDED_SELLERS = 2,
+
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_POSTS = 3;
+   */
+  POSTS = 3,
+}
+
+/**
+ * Describes the enum hawkr.discovery.v1alpha1.HomeBlockKind.
+ */
+export const HomeBlockKindSchema: GenEnum<HomeBlockKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
+
+/**
  * DiscoveryPublicService 是任何人都能讀的探索資料，不需要登入。
  *
  * @generated from service hawkr.discovery.v1alpha1.DiscoveryPublicService
@@ -104,6 +219,14 @@ export const DiscoveryPublicService: GenService<{
     methodKind: "unary";
     input: typeof SuggestRecommendedSellersRequestSchema;
     output: typeof SuggestRecommendedSellersResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks
+   */
+  listHomeBlocks: {
+    methodKind: "unary";
+    input: typeof ListHomeBlocksRequestSchema;
+    output: typeof ListHomeBlocksResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hawkr_discovery_v1alpha1_discovery, 0);

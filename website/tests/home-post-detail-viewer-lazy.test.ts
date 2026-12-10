@@ -12,26 +12,40 @@ function executable(value: string): string {
 }
 
 test("home keeps its post cards in SSR while the heavy viewer has one async owner", async () => {
-	const [home, stage, card, boundary, loader] = await Promise.all([
-		source("features/home/HomePage.tsx").then(executable),
-		source("features/home/components/HomeCompactMarketStage.tsx").then(
-			executable,
-		),
-		source("features/home/components/HomeStageFeedCard.tsx").then(executable),
-		source("features/home/components/HomePostDetailViewer.tsx").then(
-			executable,
-		),
-		source("features/home/components/HomePostDetailViewerLoader.ts").then(
-			executable,
-		),
-	]);
+	const [home, homeBlocks, homePosts, stage, card, boundary, loader] =
+		await Promise.all([
+			source("features/home/HomePage.tsx").then(executable),
+			source("features/home/components/HomeBlocks.tsx").then(executable),
+			source("features/home/components/HomePostsSection.tsx").then(executable),
+			source("features/home/components/HomeCompactMarketStage.tsx").then(
+				executable,
+			),
+			source("features/home/components/HomeStageFeedCard.tsx").then(executable),
+			source("features/home/components/HomePostDetailViewer.tsx").then(
+				executable,
+			),
+			source("features/home/components/HomePostDetailViewerLoader.ts").then(
+				executable,
+			),
+		]);
 
 	assert.match(
 		home,
+		/import HomeBlocks from "@\/features\/home\/components\/HomeBlocks"/,
+	);
+	assert.match(
+		homeBlocks,
+		/<HomePostsSection block=\{block\} locale=\{locale\} \/>/,
+	);
+	assert.match(
+		homePosts,
 		/import HomeCompactMarketStage from "@\/features\/home\/components\/HomeCompactMarketStage"/,
 	);
-	assert.match(home, /<HomeCompactMarketStage[\s\S]{0,160}posts=\{/);
-	assert.doesNotMatch(home, /dynamic\([\s\S]{0,120}HomeCompactMarketStage/);
+	assert.match(homePosts, /<HomeCompactMarketStage[\s\S]{0,160}posts=\{/);
+	assert.doesNotMatch(
+		homePosts,
+		/dynamic\([\s\S]{0,120}HomeCompactMarketStage/,
+	);
 	assert.match(
 		stage,
 		/import HomeStageFeedCard from "@\/features\/home\/components\/HomeStageFeedCard"/,

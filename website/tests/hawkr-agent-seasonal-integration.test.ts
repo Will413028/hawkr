@@ -7,31 +7,14 @@ function source(path: string): string {
 }
 
 const nav = source("../features/home/components/HomeCompactCategoryNav.tsx");
-const foodIcon = source("../components/shared/FoodCategoryIcon.tsx");
 
-test("homepage renders exactly nine food-category chips with a registry glyph each", () => {
-	const categoryIds = [...nav.matchAll(/categoryId: "([^"]+)"/g)].map(
-		(match) => match[1],
-	);
-	assert.deepEqual(categoryIds, [
-		"vegetables",
-		"fruits",
-		"seafood",
-		"meat",
-		"egg-dairy",
-		"processed",
-		"spices",
-		"grains",
-		"flowers",
-	]);
-	assert.match(nav, /<FoodCategoryIcon categoryId=\{item\.categoryId\} \/>/);
+test("homepage category chips come from the localized category tree and carry IDs", () => {
+	assert.match(nav, /categories: CategoryNode\[\]/);
+	assert.match(nav, /locale: AppLocale/);
+	assert.match(nav, /homeCategoryHref\(String\(category\.id\), locale\)/);
+	assert.match(nav, /<AppIcon name="category" size=\{22\} \/>/);
 	assert.match(nav, /data-seasonal-category=\{item\.categoryId\}/);
-	assert.doesNotMatch(nav, /season=|home-design\/mascots|\.json/);
-	for (const id of categoryIds) {
-		assert.match(foodIcon, new RegExp(`"?${id}"?: "[a-z-]+"`));
-	}
-	assert.match(foodIcon, /aria-hidden="true"/);
-	assert.doesNotMatch(foodIcon, /<img|AppImage|\.webp|\.png/);
+	assert.doesNotMatch(nav, /categories=(蔬菜|水果|海鮮|肉類|蛋奶)/);
 });
 
 test("promo chips use a registry glyph inside their accent frame", () => {

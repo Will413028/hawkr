@@ -27,7 +27,7 @@ test("market crosses the client layout with data, never a server product node", 
 		readFile(clientPath, "utf8"),
 	]);
 
-	assert.match(page, /await loadMarketProductsSection\(\{/);
+	assert.match(page, /await loadMarketLandingSection\(\{/);
 	assert.match(
 		page,
 		/defaultProducts=\{initialProducts\}[\s\S]*defaultInitialDone=\{initialDone\}/,

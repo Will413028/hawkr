@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Pagination from "@/components/shared/Pagination";
 import StorefrontProductGrid from "@/features/sellers/storefront/StorefrontProductGrid";
 import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
 import { useUrlPageParam } from "@/lib/hooks/useUrlPageParam";
@@ -12,10 +13,6 @@ import {
 } from "@/lib/seller/storefront-preview";
 import PreviewReadingControl from "./PreviewReadingControl";
 import { usePreviewStore } from "./PreviewStoreContext";
-
-const wrapPagination = (pagination: React.ReactNode) => (
-	<PreviewReadingControl>{pagination}</PreviewReadingControl>
-);
 
 export const PREVIEW_PRODUCTS_PAGE_SIZE = 12;
 
@@ -54,11 +51,16 @@ export default function PreviewProductsTab() {
 			<span data-hk-page-content-ready="seller-storefront" hidden />
 			<StorefrontProductGrid
 				items={items}
-				currentPage={page}
-				totalPages={Math.ceil(data.total / PREVIEW_PRODUCTS_PAGE_SIZE)}
-				onPageChange={setPage}
 				cardPreview
-				paginationWrapper={wrapPagination}
+				footer={
+					<PreviewReadingControl>
+						<Pagination
+							current={page}
+							total={Math.ceil(data.total / PREVIEW_PRODUCTS_PAGE_SIZE)}
+							onPageChange={setPage}
+						/>
+					</PreviewReadingControl>
+				}
 			/>
 		</>
 	);

@@ -1,8 +1,18 @@
-import type { PurchaseBoxSku } from "@/features/product/components/ProductPurchaseBox";
-import { formatUnitLabel, ShippingMethod } from "@/lib/codemeta/enums";
+import { create } from "@bufbuild/protobuf";
+import {
+	type ProductDescriptionBlock,
+	ProductDescriptionBlockSchema,
+} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import {
+	type Image as ApiImage,
+	ImageSchema,
+} from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ProductAvailability } from "@/lib/catalog/public";
 import { formatTaipeiDate } from "@/lib/date/taipei";
+import { buildImageUrl, type ImagePreset } from "@/lib/media/cdn";
 import { parseRating, parseReviewCount } from "@/lib/products/rating";
 import type { Review } from "@/lib/reviews/repo";
+import type { DetailSku, ProductDetailView } from "./detailView";
 import type { ProductReview } from "./ProductDetailLayout";
 
 export type { ProductReview };
@@ -12,36 +22,15 @@ export interface DeriveInput {
 	seller: unknown;
 	sellerStats: unknown;
 	reviewsResult: { reviews: Review[]; total: number } | null;
-
-	descriptionImageDimEntries: ReadonlyArray<
-		readonly [Record<string, unknown>, { width: number; height: number } | null]
-	>;
 }
 
 export interface DerivedLayoutProps {
-	product: Record<string, unknown>;
+	view: ProductDetailView;
 	seller: unknown;
 	sellerStats: unknown;
-	productSeller: unknown;
 	reviews: ProductReview[];
 	reviewTotal: number;
-	purchasable: boolean;
-	descriptionImageDims: Map<
-		Record<string, unknown>,
-		{ width: number; height: number } | null
-	>;
-	thumbnails: string[];
-	skus: PurchaseBoxSku[];
-	enabledCarriers: ReadonlyArray<{
-		method: string;
-		label: string;
-	}>;
-	shippingNote: string;
-	categoryName: string;
-	categoryTrail: string[];
 	sellerStoreId: string;
-	purchaseUnit: string;
-	descriptionBlocks: Array<Record<string, unknown>>;
 }
 
 export function textOrEmpty(value: unknown): string {
@@ -60,10 +49,6 @@ export function asRecord(value: unknown): Record<string, unknown> {
 		: {};
 }
 
-export function descriptionImageRaw(block: Record<string, unknown>): string {
-	return textOrEmpty(block.imageUrl) || textOrEmpty(block.imageKey);
-}
-
 export function getProductSellerStoreId(product: unknown): string {
 	const productRecord = asRecord(product);
 	const sellerRecord = asRecord(productRecord.seller);
@@ -75,106 +60,177 @@ export function getProductSellerStoreId(product: unknown): string {
 	);
 }
 
-function getProductCategoryName(product: Record<string, unknown>): string {
-	return (
-		textOrEmpty(product.categoryLv3Name) ||
-		textOrEmpty(product.categoryLv2Name) ||
-		textOrEmpty(product.categoryLv1Name) ||
-		textOrEmpty(product.categoryName) ||
-		"未分類"
-	);
+function legacyImage(key: string): ApiImage {
+	return create(ImageSchema, {
+		uriTemplate: buildImageUrl(key, "{preset}" as ImagePreset),
+	});
 }
 
-function getProductCategoryTrail(product: Record<string, unknown>): string[] {
+function categoryTrail(product: Record<string, unknown>) {
 	const trail = [
 		textOrEmpty(product.categoryLv1Name),
 		textOrEmpty(product.categoryLv2Name),
 		textOrEmpty(product.categoryLv3Name),
 	].filter(Boolean);
-	if (trail.length > 0) return trail;
-	const flat = textOrEmpty(product.categoryName);
-	return flat ? [flat] : [];
+	const names =
+		trail.length > 0
+			? trail
+			: [textOrEmpty(product.categoryName)].filter(Boolean);
+	return names.map((name) => ({ id: name, name }));
 }
 
-export const CARRIER_META: ReadonlyArray<{
-	method: string;
-	label: string;
-}> = [
-	{
-		method: ShippingMethod.TAQBIN,
-		label: "宅配",
-	},
-	{
-		method: ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP,
-		label: "店到店",
-	},
-];
+function galleryKeys(product: Record<string, unknown>): string[] {
+	const keys = Array.isArray(product.imageKeys)
+		? (product.imageKeys as unknown[]).map(textOrEmpty).filter(Boolean)
+		: [];
+	if (keys.length > 0) return keys;
+	const single = textOrEmpty(product.imageKey);
+	if (single) return [single];
+	return Array.isArray(product.gallery)
+		? (product.gallery as unknown[])
+				.map((g) => textOrEmpty(asRecord(g).imageKey))
+				.filter(Boolean)
+		: [];
+}
 
-const KNOWN_METHOD_CODES = new Set<string>([
-	ShippingMethod.TAQBIN,
-	ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP,
-]);
-
-function pickMethodCode(rec: Record<string, unknown>): string {
-	const candidates = [
-		rec.shippingMethod,
-		rec.method,
-		rec.methodCode,
-		rec.shippingMethodCode,
-		rec.code,
-		rec.id,
-		rec.type,
-	];
-	for (const v of candidates) {
-		const s = textOrEmpty(v);
-		if (s && KNOWN_METHOD_CODES.has(s)) return s;
+function galleryTags(product: Record<string, unknown>): string[] {
+	for (const raw of [product.hashtags, product.tags]) {
+		if (!Array.isArray(raw)) continue;
+		const tags = raw
+			.map((t) =>
+				typeof t === "string"
+					? t.trim()
+					: textOrEmpty(
+							asRecord(t).name ??
+								asRecord(t).label ??
+								asRecord(t).tag ??
+								asRecord(t).value,
+						),
+			)
+			.filter(Boolean);
+		if (tags.length > 0) return tags;
 	}
-	return "";
+	return [];
 }
 
-function extractEnabledMethods(
-	product: Record<string, unknown>,
-	seller: unknown,
-): Set<string> {
-	const sellerRec = asRecord(seller);
-	const arrayCandidates: unknown[] = [
-		product.shippingMethods,
-		product.shippingTypes,
-		product.allowedShippingMethods,
-		product.deliveryMethods,
-		sellerRec.shippingMethods,
-		sellerRec.shippingOnboardings,
-		sellerRec.enabledShippingMethods,
-	];
+function positive(value: unknown): number {
+	if (value == null || value === "") return 0;
+	const n = typeof value === "number" ? value : Number(value);
+	return Number.isFinite(n) && n > 0 ? n : 0;
+}
 
-	const out = new Set<string>();
-	for (const arr of arrayCandidates) {
-		if (!Array.isArray(arr)) continue;
-		for (const item of arr) {
-			if (typeof item === "string" || typeof item === "number") {
-				const s = String(item);
-				if (KNOWN_METHOD_CODES.has(s)) out.add(s);
-				continue;
-			}
-			const code = pickMethodCode(asRecord(item));
-			if (code) out.add(code);
+function legacySkus(product: Record<string, unknown>): DetailSku[] {
+	const raw = Array.isArray(product.skus) ? (product.skus as unknown[]) : [];
+	const purchasable = product.purchasable !== false;
+	return raw.map((item, i) => {
+		const s = asRecord(item);
+		const regular = positive(s.price);
+		const sale = positive(s.salePrice);
+		const original = positive(s.listPrice ?? s.originalPrice);
+		const onSale = sale > 0 && sale < regular;
+		const price = onSale ? sale : regular;
+		const list = onSale
+			? Math.max(regular, original)
+			: original > regular
+				? original
+				: 0;
+		const stock = Number.parseInt(textOrEmpty(textOrNumber(s.stockQty)), 10);
+		const known = Number.isFinite(stock) && stock >= 0;
+		const name = textOrEmpty(s.skuName);
+		return {
+			id: textOrNumber(s.id) || String(i),
+			name: name || (raw.length === 1 ? "預設" : `規格 ${i + 1}`),
+			price,
+			...(list > price ? { listPrice: list } : {}),
+			...(known ? { stock } : {}),
+			availability: !purchasable
+				? ProductAvailability.DISCONTINUED
+				: known && stock <= 0
+					? ProductAvailability.OUT_OF_STOCK
+					: ProductAvailability.IN_STOCK,
+		};
+	});
+}
+
+function runsText(runs: unknown): string {
+	return Array.isArray(runs)
+		? runs.map((r) => textOrEmpty(asRecord(r).text)).join("")
+		: "";
+}
+
+function parsed(json: unknown): Record<string, unknown> {
+	if (typeof json !== "string") return {};
+	try {
+		return asRecord(JSON.parse(json));
+	} catch {
+		return {};
+	}
+}
+
+function legacyBlock(
+	block: Record<string, unknown>,
+): ProductDescriptionBlock | null {
+	switch (block.type) {
+		case "text": {
+			const text = runsText(block.runs) || textOrEmpty(block.content);
+			return text
+				? create(ProductDescriptionBlockSchema, {
+						block: { case: "paragraph", value: text },
+					})
+				: null;
 		}
+		case "image": {
+			const key = textOrEmpty(block.imageUrl) || textOrEmpty(block.imageKey);
+			return key
+				? create(ProductDescriptionBlockSchema, {
+						block: {
+							case: "image",
+							value: { image: legacyImage(key), alt: textOrEmpty(block.alt) },
+						},
+					})
+				: null;
+		}
+		case "list": {
+			const items = Array.isArray(parsed(block.listJson).items)
+				? (parsed(block.listJson).items as unknown[])
+						.map((item) => runsText(asRecord(item).runs))
+						.filter(Boolean)
+				: [];
+			return items.length > 0
+				? create(ProductDescriptionBlockSchema, {
+						block: { case: "bulletList", value: { items } },
+					})
+				: null;
+		}
+		case "table": {
+			const rows = Array.isArray(parsed(block.tableJson).rows)
+				? (parsed(block.tableJson).rows as unknown[]).map((row) => ({
+						cells: Array.isArray(row)
+							? row.map((cell) => runsText(asRecord(cell).runs))
+							: [],
+					}))
+				: [];
+			return rows.length > 0
+				? create(ProductDescriptionBlockSchema, {
+						block: { case: "table", value: { rows } },
+					})
+				: null;
+		}
+		default:
+			return null;
 	}
-	return out;
 }
 
-function shippingNoteFromMethods(methods: unknown): string {
-	if (!Array.isArray(methods) || methods.length === 0) return "";
-	const records = methods.map((m) => asRecord(m));
-	const allSellerPaid = records.every((m) => m.feePayer === "seller");
-	if (allSellerPaid) return "賣家負擔運費";
-	const thresholds = records
-		.filter((m) => m.feePayer !== "seller")
-		.map((m) => Number(m.freeThreshold))
-		.filter((n) => Number.isFinite(n) && n > 0);
-	if (thresholds.length === 0) return "";
-	const min = Math.min(...thresholds);
-	return `滿 NT$ ${min.toLocaleString()} 免運`;
+function legacyDescription(
+	product: Record<string, unknown>,
+): ProductDescriptionBlock[] {
+	const blocks = asRecord(product.description).blocks;
+	return Array.isArray(blocks)
+		? blocks.flatMap((b) => {
+				const out = legacyBlock(asRecord(b));
+				return out ? [out] : [];
+			})
+		: [];
 }
 
 export function mapLiveReviews(
@@ -199,121 +255,44 @@ export function deriveDetailLayoutProps(
 	input: DeriveInput,
 ): DerivedLayoutProps {
 	const { product, seller, sellerStats, reviewsResult } = input;
-
 	const sellerStoreId = getProductSellerStoreId(product);
-
-	const rawDescriptionBlocks: unknown[] = Array.isArray(
-		(product.description as Record<string, unknown> | undefined)?.blocks,
-	)
-		? ((product.description as Record<string, unknown>).blocks as unknown[])
-		: [];
-	const descriptionBlocks = rawDescriptionBlocks.map(asRecord);
-
-	const descriptionImageDims = new Map(input.descriptionImageDimEntries);
-
-	const asStringArray = (v: unknown): string[] =>
-		Array.isArray(v)
-			? (v as unknown[]).filter(
-					(s: unknown): s is string => typeof s === "string" && s.length > 0,
-				)
-			: [];
-	const thumbnails: string[] = [...asStringArray(product.imageKeys)];
-	if (thumbnails.length === 0 && typeof product.imageKey === "string") {
-		if (product.imageKey) thumbnails.push(product.imageKey);
-	}
-	if (thumbnails.length === 0 && Array.isArray(product.gallery)) {
-		for (const g of product.gallery as unknown[]) {
-			const rec = asRecord(g);
-			const src = textOrEmpty(rec.imageKey);
-			if (src) thumbnails.push(src);
-		}
-	}
-
-	const toPositiveNumber = (value: unknown): number => {
-		if (value == null || value === "") return 0;
-		const n = typeof value === "number" ? value : Number(value);
-		return Number.isFinite(n) && n > 0 ? n : 0;
-	};
-
-	const rawSkus: unknown[] = Array.isArray(product.skus)
-		? (product.skus as unknown[])
-		: [];
-	const skus: PurchaseBoxSku[] = rawSkus.map((rawSku, i) => {
-		const s = asRecord(rawSku);
-		const regularPrice = toPositiveNumber(s.price);
-		const salePrice = toPositiveNumber(s.salePrice);
-		const originalPrice = toPositiveNumber(s.listPrice ?? s.originalPrice);
-
-		const onSale = salePrice > 0 && salePrice < regularPrice;
-		const effectivePrice = onSale ? salePrice : regularPrice;
-		const list = onSale
-			? Math.max(regularPrice, originalPrice)
-			: originalPrice > regularPrice
-				? originalPrice
-				: 0;
-
-		const stockNum = Number.parseInt(textOrEmpty(s.stockQty), 10);
-		const nameStr = typeof s.skuName === "string" ? s.skuName.trim() : "";
-		const fallbackName = rawSkus.length === 1 ? "預設" : `規格 ${i + 1}`;
-
-		return {
-			id: textOrNumber(s.id) || String(i),
-			name: nameStr || fallbackName,
-			price: effectivePrice,
-			listPrice: list > effectivePrice ? list : undefined,
-			unit: formatUnitLabel(textOrEmpty(s.unit)) || undefined,
-			stock: Number.isFinite(stockNum) && stockNum >= 0 ? stockNum : undefined,
-		};
-	});
+	const productSeller = asRecord(product.seller);
+	const rating = parseRating(product.rating);
 
 	const { reviews: liveReviews, total: liveReviewTotal } =
 		mapLiveReviews(reviewsResult);
-	const rawProductReviews: unknown[] = Array.isArray(product.reviews)
-		? (product.reviews as unknown[])
+	const productReviews: ProductReview[] = Array.isArray(product.reviews)
+		? (product.reviews as unknown[]).map((r) => asRecord(r) as ProductReview)
 		: [];
-	const productReviews: ProductReview[] = rawProductReviews.map(
-		(review) => asRecord(review) as ProductReview,
-	);
-	const reviews: ProductReview[] =
-		liveReviews.length > 0 ? liveReviews : productReviews;
+	const reviews = liveReviews.length > 0 ? liveReviews : productReviews;
 	const reviewTotal = Object.hasOwn(product, "reviewCount")
 		? parseReviewCount(product.reviewCount)
 		: liveReviewTotal > 0
 			? liveReviewTotal
 			: reviews.length;
-	const purchasable = product.purchasable !== false;
 
-	const firstSkuRecord = asRecord(rawSkus[0]);
-	const firstSkuUnit = formatUnitLabel(
-		textOrEmpty(firstSkuRecord.unit) || undefined,
-	);
-	const purchaseUnit =
-		typeof firstSkuUnit === "string" && firstSkuUnit ? firstSkuUnit : "件";
-	const categoryName = getProductCategoryName(product);
-	const categoryTrail = getProductCategoryTrail(product);
-	const shippingNote = shippingNoteFromMethods(product.shippingMethods);
-	const enabledCarrierMethods = extractEnabledMethods(product, seller);
-	const enabledCarriers = CARRIER_META.filter((c) =>
-		enabledCarrierMethods.has(c.method),
-	);
-
-	return {
-		product,
-		seller,
-		sellerStats,
-		productSeller: product.seller,
-		reviews,
-		reviewTotal,
-		purchasable,
-		descriptionImageDims,
-		thumbnails,
-		skus,
-		enabledCarriers,
-		shippingNote,
-		categoryName,
-		categoryTrail,
-		sellerStoreId,
-		purchaseUnit,
-		descriptionBlocks,
+	const logo = textOrEmpty(productSeller.logoUrl);
+	const view: ProductDetailView = {
+		title: textOrEmpty(product.name),
+		categoryTrail: categoryTrail(product),
+		images: galleryKeys(product).map(legacyImage),
+		tags: galleryTags(product),
+		...(sellerStoreId
+			? {
+					store: {
+						id: sellerStoreId,
+						storeCode: textOrEmpty(productSeller.storeCode),
+						name: textOrEmpty(productSeller.name),
+						...(logo ? { logo: legacyImage(logo) } : {}),
+						location: textOrEmpty(productSeller.address),
+					},
+				}
+			: {}),
+		...(rating != null ? { ratingAverage: rating } : {}),
+		reviewCount: reviewTotal,
+		skus: legacySkus(product),
+		description: legacyDescription(product),
 	};
+
+	return { view, seller, sellerStats, reviews, reviewTotal, sellerStoreId };
 }

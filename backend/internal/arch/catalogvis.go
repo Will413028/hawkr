@@ -36,6 +36,8 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"GetOwnSkuState":            "賣家讀自己的 SKU 狀態",
 	"SetOwnSkuStock":            "賣家設定自己的庫存",
 	"SkuInStore":                "SKU 是否屬於某家店（歸屬查詢）",
+	"ListCollectionItemIDs":     "後台讀人工集合的商品（略過已刪除的，可見性在公開讀取時判斷）",
+	"InsertCollectionItems":     "後台寫人工集合（只接受未刪除的商品，可見性在讀取時判斷）",
 }
 
 type CatalogVariant string
@@ -58,6 +60,7 @@ var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
 	"ListPublicProductsSales":      {Variants: []CatalogVariant{CatalogVisible}},
 	"ListPublicProductsRating":     {Variants: []CatalogVariant{CatalogVisible}},
 	"ListPublicProductsRelevance":  {Variants: []CatalogVariant{CatalogVisible}},
+	"CountPublicProducts":          {Variants: []CatalogVariant{CatalogVisible}},
 	"SuggestProductNames":          {Variants: []CatalogVariant{CatalogVisible}},
 	"SuggestHashtags":              {Variants: []CatalogVariant{CatalogVisible}},
 	"TrendingHashtags":             {Variants: []CatalogVariant{CatalogVisible}},
@@ -67,6 +70,7 @@ var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
 	"GetProductCards":              {Variants: []CatalogVariant{CatalogVisible, CatalogViewable}, RawAliases: []string{"p"}},
 	"GetSkuSnapshots":              {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
 	"GetSkuRestockState":           {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
+	"ListPublicCollectionProducts": {Variants: []CatalogVariant{CatalogVisible}},
 }
 
 func CatalogVisibilityPredicate(variant CatalogVariant, alias string) string {

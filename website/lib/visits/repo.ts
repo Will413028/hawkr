@@ -1,4 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { buyerAppClient } from "../connect/buyer";
 import { imageUri } from "../media/image";
@@ -58,7 +59,7 @@ export async function fetchHistory({
 				visitedAt: visit.visitTime
 					? timestampDate(visit.visitTime).toISOString()
 					: "",
-				available: product?.available ?? false,
+				available: product?.availability === ProductAvailability.IN_STOCK,
 			};
 		}),
 		nextPageToken: response.nextPageToken,

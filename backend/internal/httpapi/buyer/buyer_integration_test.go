@@ -29,6 +29,7 @@ import (
 	adminconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1alpha1/buyerv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
@@ -525,7 +526,7 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", Available: true, Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	if _, err := f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"})); err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +544,7 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 		t.Fatalf("members=%v err=%v", members, err)
 	}
 	favorites, err := f.app.ListFavorites(ctx, connect.NewRequest(&pb.ListFavoritesRequest{}))
-	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailable() {
+	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailability() != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("favorites=%v err=%v", favorites, err)
 	}
 	if _, err := f.app.UnfollowStore(ctx, connect.NewRequest(&pb.UnfollowStoreRequest{StoreId: "3"})); err != nil {
@@ -569,7 +570,7 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
 	f.source.stores[4], f.source.owners[4] = openCard(4, "自己"), f.accountID
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Available: true, Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Availability: catalogmod.AvailabilityInStock, Visible: true}
 	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -627,14 +628,17 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	soldOut := uuid.MustParse("0190a000-0000-7000-8000-0000000000b1")
 	inStock := uuid.MustParse("0190a000-0000-7000-8000-0000000000b2")
 	otherProduct := uuid.MustParse("0190a000-0000-7000-8000-0000000000b3")
-	f.source.skus[soldOut] = httpbuyer.RestockSku{ProductID: product9}
-	f.source.skus[inStock] = httpbuyer.RestockSku{ProductID: product9, InStock: true}
+	discontinued := uuid.MustParse("0190a000-0000-7000-8000-0000000000b4")
+	f.source.skus[soldOut] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityOutOfStock}
+	f.source.skus[inStock] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityInStock}
+	f.source.skus[discontinued] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityDiscontinued}
 	f.source.skus[otherProduct] = httpbuyer.RestockSku{ProductID: product10}
 	subscribe := func(productID, skuID uuid.UUID) error {
 		_, err := f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: productID.String(), SkuId: skuID.String()}))
 		return err
 	}
 	wantCode(t, subscribe(product9, inStock), connect.CodeFailedPrecondition, "RESTOCK_SKU_IN_STOCK")
+	wantCode(t, subscribe(product9, discontinued), connect.CodeFailedPrecondition, "RESTOCK_PRODUCT_DISCONTINUED")
 	wantCode(t, subscribe(product9, uuid.MustParse("0190a000-0000-7000-8000-0000000000ff")), connect.CodeNotFound, "")
 	wantCode(t, subscribe(product9, otherProduct), connect.CodeNotFound, "")
 	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 0 {

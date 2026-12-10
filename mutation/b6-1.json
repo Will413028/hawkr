@@ -4,8 +4,8 @@
    "id": "single-sku-for-multi",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/read.go",
-   "old": "\tif len(head) != 1 {\n\t\treturn nil\n\t}",
-   "new": "\tif len(head) == 0 {\n\t\treturn nil\n\t}",
+   "old": "SingleSkuID: present(r.SingleSkuID),",
+   "new": "SingleSkuID: &r.SingleSkuID,",
    "test": "internal/modules/catalog ^TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts$",
    "why": "多規格的商品也帶 single_sku_id：卡片會直接把第一個規格加入購物車，不讓買家選規格（D11）。"
   },
@@ -13,19 +13,19 @@
    "id": "deleted-sku-counted",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/exports.sql.go",
-   "old": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)",
-   "new": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id ORDER BY k.id LIMIT 2)",
+   "old": "FROM catalog.product_skus k\n    WHERE k.product_id = p.id AND k.deleted_at IS NULL\n) AS s",
+   "new": "FROM catalog.product_skus k\n    WHERE k.product_id = p.id\n) AS s",
    "test": "internal/modules/catalog ^TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts$",
-   "why": "商品卡片把已刪除的規格算進去：縮成一個規格的商品不再帶 single_sku_id。"
+   "why": "商品卡片把已刪除的規格算入唯一規格判斷：縮成一個規格的商品不再帶 single_sku_id。"
   },
   {
    "id": "deleted-sku-counted-in-list",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
-   "old": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,\n       (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key",
-   "new": "ARRAY(SELECT k.id FROM catalog.product_skus k WHERE k.product_id = p.id ORDER BY k.id LIMIT 2)::uuid[] AS sku_ids_head,\n       (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key",
+   "old": "const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many\nSELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,\n       COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,\n       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,\n       (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key\nFROM catalog.products AS p\nCROSS JOIN LATERAL (\n    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,\n           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,\n           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,\n           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id\n    FROM catalog.product_skus k\n    WHERE k.product_id = p.id AND k.deleted_at IS NULL",
+   "new": "const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many\nSELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,\n       COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,\n       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,\n       (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key\nFROM catalog.products AS p\nCROSS JOIN LATERAL (\n    SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,\n           COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,\n           COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,\n           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id\n    FROM catalog.product_skus k\n    WHERE k.product_id = p.id",
    "test": "internal/modules/catalog ^TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts$",
-   "why": "公開列表（最新排序）把已刪除的規格算進去：縮成一個規格的商品在列表上不再帶 single_sku_id。"
+   "why": "最新公開列表把已刪除的規格算入唯一規格判斷：縮成一個規格的商品不再帶 single_sku_id。"
   },
   {
    "id": "presenter-drops-single-sku",

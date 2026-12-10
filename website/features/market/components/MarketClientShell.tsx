@@ -8,13 +8,19 @@ import FeedStories, {
 	type StoryTabKey,
 } from "@/features/feed/components/FeedStories";
 import type { StoryItem } from "@/features/feed/components/StoryRail";
+import { useAccountStatus } from "@/lib/auth/use-account-status";
 import {
+	FIRST_MARKET_PAGE,
 	fetchMarketProductsPage,
 	marketProductsListQueryKey,
 	nextMarketProductsPage,
 } from "@/lib/hooks/useMarketProducts";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
-import type { MarketFetchParams } from "@/lib/market/listFilters";
+import { followGate } from "@/lib/market/followGate";
+import {
+	FOLLOW_FETCH_PARAMS,
+	type MarketFetchParams,
+} from "@/lib/market/listFilters";
 import { updateUrlParams } from "@/lib/navigation/url-params";
 
 interface MarketClientShellProps {
@@ -47,49 +53,46 @@ export default function MarketClientShell({
 }: MarketClientShellProps) {
 	const queryClient = useQueryClient();
 	const { accountId, activeRole } = useQueryIdentity();
+	const status = useAccountStatus();
+	const isFollowTab = currentTab === "follow";
 	const setTab = React.useCallback((value: string | null) => {
 		updateUrlParams({ tab: value });
 	}, []);
 
-	const followFetchParams = React.useMemo(
-		() =>
-			fetchParams ? { ...fetchParams, followedSellerOnly: true } : undefined,
-		[fetchParams],
-	);
 	const prefetchFollowProducts = React.useCallback(async () => {
 		if (
 			previewMode ||
-			!followFetchParams ||
+			!fetchParams ||
 			!pageSize ||
-			accountId === null ||
-			activeRole !== "buyer"
+			followGate(status, activeRole) !== "ready"
 		) {
 			return;
 		}
 		await queryClient.prefetchInfiniteQuery({
 			queryKey: marketProductsListQueryKey(
-				followFetchParams,
+				FOLLOW_FETCH_PARAMS,
 				pageSize,
 				accountId,
 			),
 			queryFn: ({ pageParam, signal }) =>
 				fetchMarketProductsPage({
-					fetchParams: followFetchParams,
+					fetchParams: FOLLOW_FETCH_PARAMS,
 					pageSize,
-					page: Number(pageParam) || 1,
+					pageToken: pageParam,
 					signal,
 				}),
-			initialPageParam: 1,
+			initialPageParam: FIRST_MARKET_PAGE,
 			getNextPageParam: nextMarketProductsPage,
 			staleTime: 30_000,
 		});
 	}, [
 		accountId,
 		activeRole,
-		followFetchParams,
+		fetchParams,
 		pageSize,
 		previewMode,
 		queryClient,
+		status,
 	]);
 
 	React.useEffect(() => {
@@ -131,9 +134,19 @@ export default function MarketClientShell({
 				</div>
 			) : null}
 
-			<div className="grid grid-cols-1 gap-6 items-start min-[960px]:grid-cols-[260px_minmax(0,1fr)]">
+			<div
+				className={
+					isFollowTab
+						? "grid grid-cols-1 gap-6 items-start"
+						: "grid grid-cols-1 gap-6 items-start min-[960px]:grid-cols-[260px_minmax(0,1fr)]"
+				}
+			>
 				<aside
-					className="market-list-sidebar"
+					className={
+						isFollowTab
+							? "market-list-sidebar min-[960px]:hidden"
+							: "market-list-sidebar"
+					}
 					aria-label="篩選與分類"
 					inert={previewMode || undefined}
 					style={
@@ -177,29 +190,31 @@ export default function MarketClientShell({
 									))}
 								</div>
 							</section>
-							<section className="market-list-sidebar__mobile-group">
-								<h2>商品排序</h2>
-								<nav
-									className="market-list-sidebar__mobile-options market-list-sidebar__mobile-options--sort"
-									aria-label="商品排序"
-								>
-									{sortLinks.map((option) => (
-										<Link
-											key={option.value}
-											href={option.href}
-											scroll={false}
-											data-active={option.value === currentSort}
-											aria-current={
-												option.value === currentSort ? "page" : undefined
-											}
-										>
-											{option.label}
-										</Link>
-									))}
-								</nav>
-							</section>
+							{isFollowTab ? null : (
+								<section className="market-list-sidebar__mobile-group">
+									<h2>商品排序</h2>
+									<nav
+										className="market-list-sidebar__mobile-options market-list-sidebar__mobile-options--sort"
+										aria-label="商品排序"
+									>
+										{sortLinks.map((option) => (
+											<Link
+												key={option.value}
+												href={option.href}
+												scroll={false}
+												data-active={option.value === currentSort}
+												aria-current={
+													option.value === currentSort ? "page" : undefined
+												}
+											>
+												{option.label}
+											</Link>
+										))}
+									</nav>
+								</section>
+							)}
 						</div>
-						{sidebar}
+						{isFollowTab ? null : sidebar}
 					</div>
 				</aside>
 				<div className="market-list-main flex flex-col gap-4 min-w-0">

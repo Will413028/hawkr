@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/discovery"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	socialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
@@ -48,6 +49,16 @@ func (publicModule) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCa
 
 func (publicModule) RecordProductView(context.Context, uuid.UUID) error { return nil }
 
+func (publicModule) HomeLayout(context.Context) (discoverymod.HomeLayout, error) {
+	return discoverymod.HomeLayout{}, nil
+}
+
+type emptyCatalogProducts struct{}
+
+func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+	return nil, "", nil
+}
+
 type publicFollowers struct{}
 
 func (publicFollowers) SubscriberCounts(_ context.Context, ids []int64) (map[int64]int64, error) {
@@ -80,7 +91,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryPublic, err := discovery.NewPublic(publicRanking{}, publicModule{}, publicFollowers{}, stats, rpc.Images{}, nil)
+	discoveryPublic, err := discovery.NewPublic(publicRanking{}, publicModule{}, emptyCatalogProducts{}, publicModule{}, publicFollowers{}, stats, rpc.Images{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +114,7 @@ func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 		"BatchGetStores":            {sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure, `{"ids":["1","2"]}`},
 		"GetSellerAgreements":       {sellerv1alpha1connect.SellerPublicServiceGetSellerAgreementsProcedure, `{}`},
 		"SuggestRecommendedSellers": {discoveryv1alpha1connect.DiscoveryPublicServiceSuggestRecommendedSellersProcedure, `{}`},
+		"ListHomeBlocks":            {discoveryv1alpha1connect.DiscoveryPublicServiceListHomeBlocksProcedure, `{}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rec := do(h, connectGET(t, c.procedure, c.message))

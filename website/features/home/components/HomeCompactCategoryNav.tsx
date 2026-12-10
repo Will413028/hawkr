@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
-import FoodCategoryIcon from "@/components/shared/FoodCategoryIcon";
 import Link from "@/components/shared/Link";
-import type { HawkrAgentCategoryId } from "@/lib/animation/hawkr-agent-season";
+import { homeCategoryHref } from "@/lib/discovery/home-blocks";
 import { useDragScroll } from "@/lib/hooks/useDragScroll";
+import type { AppLocale } from "@/lib/intl/locales";
+import type { CategoryNode } from "@/lib/market/listFilters";
 
 type CompactCategoryItem = {
 	label: string;
@@ -16,7 +17,7 @@ type CompactCategoryItem = {
 
 	frameClass?: string;
 
-	categoryId?: HawkrAgentCategoryId;
+	categoryId?: string;
 };
 
 const compactCategories: CompactCategoryItem[] = [
@@ -32,57 +33,32 @@ const compactCategories: CompactCategoryItem[] = [
 		icon: "discount",
 		frameClass: "home-chip-frame--primary",
 	},
-	{
-		label: "蔬菜",
-		href: "/market/products?categories=蔬菜",
-		categoryId: "vegetables",
-		separatorBefore: true,
-	},
-	{
-		label: "水果",
-		href: "/market/products?categories=水果",
-		categoryId: "fruits",
-	},
-	{
-		label: "海鮮",
-		href: "/market/products?categories=海鮮",
-		categoryId: "seafood",
-	},
-	{
-		label: "肉類",
-		href: "/market/products?categories=肉類",
-		categoryId: "meat",
-	},
-	{
-		label: "蛋奶",
-		href: "/market/products?categories=蛋奶",
-		categoryId: "egg-dairy",
-	},
-	{
-		label: "加工食品",
-		href: "/market/products?categories=加工食品",
-		categoryId: "processed",
-	},
-	{
-		label: "香料",
-		href: "/market/products?categories=香料",
-		categoryId: "spices",
-	},
-	{
-		label: "穀物",
-		href: "/market/products?categories=穀物",
-		categoryId: "grains",
-	},
-	{
-		label: "花卉",
-		href: "/market/products?categories=花卉",
-		categoryId: "flowers",
-	},
 ];
 
-export default function HomeCompactCategoryNav() {
+export default function HomeCompactCategoryNav({
+	categories,
+	locale,
+}: {
+	categories: CategoryNode[];
+	locale: AppLocale;
+}) {
 	const railRef = React.useRef<HTMLDivElement>(null);
 	useDragScroll(railRef);
+	const items = [
+		...compactCategories,
+		...categories.flatMap((category, index) =>
+			category.id && category.name
+				? [
+						{
+							label: category.name,
+							href: homeCategoryHref(String(category.id), locale),
+							categoryId: String(category.id),
+							...(index === 0 ? { separatorBefore: true } : {}),
+						},
+					]
+				: [],
+		),
+	];
 
 	return (
 		<section
@@ -93,7 +69,7 @@ export default function HomeCompactCategoryNav() {
 				ref={railRef}
 				className="home-category-rail home-section-surface flex cursor-grab select-none items-center gap-1 overflow-x-auto rounded-[18px] border border-white/60 bg-hk-surface-card/80 p-3 shadow-hk-card backdrop-blur-md [overscroll-behavior-x:contain] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_img]:[-webkit-user-drag:none]"
 			>
-				{compactCategories.map((item) => (
+				{items.map((item) => (
 					<CompactCategoryChip key={item.label} item={item} />
 				))}
 			</div>
@@ -113,7 +89,7 @@ function CompactCategoryChip({ item }: CompactCategoryChipProps) {
 		<>
 			<span className="home-chip-icon grid size-9 place-items-center overflow-hidden rounded-hk-lg text-sm font-black text-hk-primary">
 				{item.categoryId ? (
-					<FoodCategoryIcon categoryId={item.categoryId} />
+					<AppIcon name="category" size={22} />
 				) : item.icon ? (
 					<span
 						className={`home-chip-frame grid size-8 place-items-center rounded-full ${

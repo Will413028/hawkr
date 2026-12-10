@@ -56,10 +56,6 @@ export interface FetchProductsOptions {
 
 	sellerStoreIds?: Array<string | number>;
 
-	followedProductOnly?: boolean;
-
-	followedSellerOnly?: boolean;
-
 	signal?: AbortSignal;
 
 	visitorIp?: string | null;
@@ -97,27 +93,7 @@ export async function fetchProducts(
 	if (options?.sellerStoreIds?.length) {
 		params.set("store_ids", options.sellerStoreIds.map(String).join(","));
 	}
-	if (options?.followedProductOnly) {
-		params.set("followed_product_only", "true");
-	}
-	if (options?.followedSellerOnly) {
-		params.set("followed_seller_only", "true");
-	}
 	const query = Object.fromEntries(params);
-	const needsAuth = options?.followedProductOnly || options?.followedSellerOnly;
-	if (needsAuth) {
-		try {
-			const envelope = await apiClient.public.get<LooseJson>("/products", {
-				query,
-				credentials: "include",
-				signal: options?.signal,
-				visitorIp: options?.visitorIp,
-			});
-			return envelope ?? { data: { records: [] } };
-		} catch {
-			return { data: { records: [] } };
-		}
-	}
 	const envelope = await apiClient.public.get<LooseJson>("/products", {
 		query,
 		credentials: "omit",
@@ -129,19 +105,6 @@ export async function fetchProducts(
 		throw new Error("products payload missing");
 	}
 	return envelope.data != null ? envelope : { code: 0, data: { records: [] } };
-}
-
-export async function fetchHotProducts(
-	limit: number,
-	options?: { signal?: AbortSignal; strict?: boolean },
-): Promise<MarketplaceProduct[]> {
-	const envelope = await fetchProducts("", 1, limit, undefined, "SALES", {
-		signal: options?.signal,
-		strict: options?.strict,
-	});
-	const records = (envelope as { data?: { records?: unknown } } | null)?.data
-		?.records;
-	return Array.isArray(records) ? (records as MarketplaceProduct[]) : [];
 }
 
 function isSellerAccountId(id: string): boolean {
@@ -171,19 +134,6 @@ export async function fetchSellerProducts(
 	};
 }
 
-export async function fetchProduct(sellerId: string, productId: string) {
-	void sellerId;
-	return fetchPublicProduct(productId);
-}
-
-export async function fetchPublicProduct(id: string) {
-	const { data } = await apiClient.public.get<LooseJson>(`/products/${id}`, {
-		credentials: "omit",
-		softFailNotFound: true,
-	});
-	return data ?? null;
-}
-
 export interface SellerStats {
 	storeId?: number | string;
 	followers?: number;
@@ -191,13 +141,4 @@ export interface SellerStats {
 	totalOrders?: number;
 	totalProducts?: number;
 	totalSales?: number;
-}
-
-export async function fetchCategoryTree(strict = false) {
-	const { data } = await apiClient.public.get<unknown>("/categories/tree", {
-		credentials: "omit",
-		softFail: !strict,
-	});
-	if (strict && data == null) throw new Error("category tree payload missing");
-	return data ?? [];
 }

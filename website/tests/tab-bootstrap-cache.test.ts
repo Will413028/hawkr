@@ -17,12 +17,12 @@ const searchHashtagNavPath = new URL(
 	"../features/search/components/SearchHashtagNav.tsx",
 	import.meta.url,
 );
-const routePath = new URL(
-	"../app/api/public/tab-bootstrap/v1/home/route.ts",
+const homeBlocksPath = new URL(
+	"../features/home/components/HomeBlocks.tsx",
 	import.meta.url,
 );
-const routeOwnerPath = new URL(
-	"../features/home/server/home-tab-bootstrap-route.ts",
+const homeBootstrapPath = new URL(
+	"../lib/api/home-bootstrap.server.ts",
 	import.meta.url,
 );
 const warmRoutePath = new URL(
@@ -89,8 +89,6 @@ test("public landing reads tag exactly the domains they embed", async () => {
 	const TAG_REF = /PUBLIC_CACHE_TAGS\.(\w+)/g;
 	const expected: Array<[string, string[]]> = [
 		["getCachedHotProducts", ["PUBLIC_CACHE_TAGS.products"]],
-		["getCachedProductsFirstPage", ["PUBLIC_CACHE_TAGS.products"]],
-		["getCachedStrictProductsPage", ["PUBLIC_CACHE_TAGS.products"]],
 		["getCachedRecommendedSellers", ["PUBLIC_CACHE_TAGS.sellers"]],
 		["getCachedPublicPosts", ["PUBLIC_CACHE_TAGS.posts"]],
 		["getCachedPopularHashtags", ["PUBLIC_CACHE_TAGS.hashtags"]],
@@ -129,90 +127,78 @@ test("canonical navbar destinations keep Feed bounded and reuse safe cache entri
 	assert.doesNotMatch(feed, /fetchPostsPage|fetchPublicPostsTyped/);
 	assert.doesNotMatch(feed, /fetchSellers/);
 	assert.doesNotMatch(feed, /getCachedStrictPublicPostsPage/);
-	assert.match(market, /getCachedProductsFirstPage\(100\)/);
-	assert.match(search, /getCachedHotProducts\(8\)/);
+	assert.match(market, /getCachedMarketFirstPage\(pageSize, locale\)/);
+	assert.match(market, /getCachedMarketFirstPage/);
+	assert.match(search, /getCachedHotProducts\(8, locale\)/);
 	assert.match(search, /getCachedPublicPosts\(8\)/);
 	assert.match(searchHashtagNav, /searchHashtags\(query\)/);
 	assert.doesNotMatch(searchHashtagNav, /getCachedPopularHashtags/);
 	assert.doesNotMatch(search, /getCachedPopularHashtags\(10\)/);
 });
 
-test("home bootstrap is versioned, anonymous and browser no-store", async () => {
-	const [home, route, handler] = await Promise.all([
-		readFile(homePath, "utf8"),
-		readFile(routePath, "utf8"),
-		readFile(routeOwnerPath, "utf8"),
-	]);
+test("home RSC reads ListHomeBlocks after connection and isolates server sections", async () => {
+	const [home, page, blocks, homeCache, tabBootstrapClient, homeBlockHelpers] =
+		await Promise.all([
+			readFile(homePath, "utf8"),
+			readFile(
+				new URL("../app/[locale]/(public)/page.tsx", import.meta.url),
+				"utf8",
+			),
+			readFile(homeBlocksPath, "utf8"),
+			readFile(homeBootstrapPath, "utf8"),
+			readFile(tabBootstrapClientPath, "utf8"),
+			readFile(
+				new URL("../lib/discovery/home-blocks.ts", import.meta.url),
+				"utf8",
+			),
+		]);
 
-	assert.match(home, /fetchHomeTabBootstrap\(controller\.signal\)/);
-	assert.match(home, /homeSnapshotDeadlineMs\(\)/);
-	assert.doesNotMatch(home, /DEADLINE_MS\s*=\s*\d/);
+	assert.match(home, /<HomeBlocks locale=\{locale\} \/>/);
+	assert.match(page, /return <HomePage locale=\{locale\} \/>/);
+	assert.match(blocks, /readHomeBlocks\(locale\)/);
+	assert.match(blocks, /blocks\.map\(/);
+	assert.match(blocks, /<HomeCollectionSection/);
+	assert.match(blocks, /<HomeSellersSection/);
+	assert.match(blocks, /<HomePostsSection/);
+	assert.match(homeCache, /await connection\(\)[\s\S]*?readCachedHomeBlocks\(/);
+	assert.match(homeCache, /if \(response\.partial\)\s*\{\s*throw new Error/);
 	assert.match(
-		route,
-		/export \{ GET \} from "@\/features\/home\/server\/home-tab-bootstrap-route"/,
+		homeCache,
+		/AbortSignal\.timeout\([\s\S]*?Math\.min\(HOME_SECTION_TIMEOUT_MS, getEnv\(\)\.apiTimeoutMs\)/,
 	);
-	assert.doesNotMatch(route, /use cache|fetchHotProducts|function GET/);
-	assert.match(
-		handler,
-		/export async function GET\(\) \{\s*await connection\(\);/,
-	);
-	assert.match(handler, /^import "server-only";/);
-	assert.match(handler, /schemaVersion: "home\.v2"/);
-	assert.match(handler, /fetchHotProducts\(8, \{ strict: true \}\)/);
-	assert.match(
-		handler,
-		/fetchProducts\("", 1, 100, undefined, undefined, \{ strict: true \}\)/,
-	);
-	assert.match(handler, /fetchPostsPage\(\{ pageSize: 8, strict: true \}\)/);
-	assert.match(handler, /applyCacheTier\("COMMERCE_LIVE"\)/);
-	const liveStart = handler.indexOf("async function readHomeLiveBootstrap(");
-	const discoveryStart = handler.indexOf(
-		"async function readHomeDiscoveryBootstrap(",
-	);
-	const fallbackStart = handler.indexOf("async function fallbackLiveBootstrap");
-	assert.ok(liveStart >= 0 && discoveryStart > liveStart);
-	assert.ok(fallbackStart > discoveryStart);
+	assert.doesNotMatch(homeCache, /Promise\.all\(/);
+	assert.doesNotMatch(home, /useQuery|initialData|EMPTY_HOME_BOOTSTRAP/);
 	assert.doesNotMatch(
-		handler.slice(liveStart, fallbackStart),
-		/\bgetCached(?:HotProducts|Products|PublicPosts|Recommended)/,
-		"aggregate cache owners must call raw fetchers, not nested SWR caches",
+		tabBootstrapClient,
+		/HomeTabBootstrap|memoryEntries|inFlights/,
 	);
-	assert.match(handler, /PUBLIC_CACHE_TAGS\.products/);
-	assert.match(handler, /PUBLIC_CACHE_TAGS\.posts/);
-	assert.match(handler, /PUBLIC_CACHE_TAGS\.sellers/);
-	assert.doesNotMatch(handler, /tab(?:Home|Feed|Market|Search)|"home"/);
-	assert.match(handler, /"cache-control": "private, no-store"/);
-	assert.doesNotMatch(handler, /cookies\(|headers\(|Authorization|credentials/);
+	assert.doesNotMatch(tabBootstrapClient, /href === "\/"/);
+	assert.match(
+		homeCache,
+		/discoveryPublicClient\(\{ locale \}\)\.listHomeBlocks/,
+	);
+	assert.match(homeCache, /homeBlocksResponseFromRpc\(/);
+	assert.match(homeCache, /applyCacheTier\("COMMERCE_LIVE"\)/);
+	assert.match(homeBlockHelpers, /collectionId: block\.collectionId/);
 });
 
-test("canonical freshness keeps Feed direct and bounded while Market stays shared", async () => {
-	const [cached, route] = await Promise.all([
-		readFile(cachedPath, "utf8"),
-		readFile(headRoutePath, "utf8"),
-	]);
+test("canonical head refresh serves only Feed, direct and bounded", async () => {
+	const route = await readFile(headRoutePath, "utf8");
 	assert.match(route, /fetchPostsPage\(\{[\s\S]*strict: true,/);
 	assert.match(route, /AbortSignal\.timeout\(FEED_REFRESH_DEADLINE_MS\)/);
 	assert.doesNotMatch(route, /getCachedStrictPublicPostsPage/);
-	assert.match(route, /getCachedStrictProductsPage\(input\.page, 24\)/);
+	assert.doesNotMatch(route, /getCachedStrictProductsPage|"market"/);
 	assert.match(route, /schemaVersion: "tab-page\.v1"/);
 	assert.match(route, /"cache-control": "private, no-store"/);
-	for (const name of ["getCachedStrictProductsPage"]) {
-		const body = readerBody(cached, name);
-		assert.match(body, /applyCacheTier\("COMMERCE_LIVE"\)/);
-		assert.match(body, /strict: true/);
-	}
 });
 
 test("seller storefront product cards use live commerce cache windows", async () => {
 	const source = await readFile(cachedPath, "utf8");
-	for (const name of [
-		"getCachedSellerProducts",
-		"getCachedSellerStorefrontProducts",
-	]) {
+	for (const name of ["getCachedStoreProducts"]) {
 		const body = readerBody(source, name);
 		assert.match(body, /applyCacheTier\("COMMERCE_LIVE"\)/);
 		assert.match(body, /PUBLIC_CACHE_TAGS\.products/);
-		assert.match(body, /sellerTag\(id\)/);
+		assert.match(body, /sellerTag\(storeId\)/);
 		assert.doesNotMatch(body, /applyCacheTier\("SELLER_PROFILE"\)/);
 	}
 });
@@ -231,7 +217,16 @@ test("idle route warming avoids an extra data warm while Feed and touch retain t
 	assert.match(warmRoute, /tab === "market"/);
 	assert.doesNotMatch(warmRoute, /fetchPublicPostsTyped|fetchSellers/);
 	assert.doesNotMatch(warmRoute, /getCachedStrictPublicPostsPage/);
-	assert.match(warmRoute, /getCachedHotProducts\(8\)/);
+	assert.match(warmRoute, /const locale = requestLocale\(params\)/);
+	assert.match(warmRoute, /getCachedHotProducts\(8, locale\)/);
+	assert.match(
+		warmRoute,
+		/getCachedMarketFirstPage\(MARKET_INITIAL_PAGE_SIZE, locale\)/,
+	);
+	assert.match(
+		tabBootstrapClient,
+		/&locale=\$\{encodeURIComponent\(locale\)\}/,
+	);
 	assert.match(warmRoute, /status: 204/);
 	assert.match(warmRoute, /"cache-control": "private, no-store"/);
 	assert.doesNotMatch(tabBootstrapClient, /"\/feed": "feed"/);

@@ -44,6 +44,7 @@
 
 ## 5. 收藏與追蹤
 
+- 收藏與瀏覽清單的商品卡片 `availability` 取 catalog 的供貨狀態（D70），不另加規則；買家看不到的商品（`visible` 為假）不帶 `availability`。
 - 收藏與追蹤是複合鍵。事件只在真正插入或刪除時發布，重送不重複發。pending 的買家不可新增。
 - 追蹤的粉絲清單由模組提供 keyset `Subscribers` 與 `SubscriberCounts`。
 - 粉絲統計 `SubscriberStats(storeID, windows)` 一句查詢回總數與每個時間窗 [start, end) 的新增追蹤數：1 到 4 個窗，同一個 snapshot。期間的界線由呼叫者決定，百分比由呈現層計算。
@@ -61,7 +62,7 @@
 - `RecordVisit(buyerID, productID)` 不帶店家，請求路徑上不解析商品，每次瀏覽都發 `ProductViewed`。事件只帶 `EventID`、`OccurredAt`、`BuyerID`、`ProductID`；店家由 seller 在背景解析。商品瀏覽的原始事件、彙總與儀表板統計屬 seller（`RecordProductView`、`IngestProductView`、`ProductViewsBetween`）；匿名打點不經 buyer。
 - `PurgeRestockSKUs(skuIDs)` 刪除這些 SKU 的全部訂閱（商品或 SKU 刪除後，由 catalog 的清理 job 在 transaction 外經 `internal/app` 的 adapter 呼叫），沒有訂閱的 SKU 是 no-op、可重複呼叫。
 - `visit_history` 每個買家與商品一列，存最後瀏覽時間，不設筆數或期限。
-- 補貨訂閱是 SKU 粒度的一次性訂閱：只存待通知關聯，PK (buyer_id, sku_id)，另存 SKU 所屬的 `product_id` 供清單顯示；不設到期，取消與通知後刪除，沒有終態歷史（計畫 D26）。SKU 存在與否、有沒有貨（有貨時拒絕訂閱，`RESTOCK_SKU_IN_STOCK`）由 `internal/httpapi/buyer` 經 catalog 的 port 確認，模組本身不看 catalog。`BatchCheckRestock` 以商品回報「任一 SKU 已訂閱」。
+- 補貨訂閱是 SKU 粒度的一次性訂閱：只存待通知關聯，PK (buyer_id, sku_id)，另存 SKU 所屬的 `product_id` 供清單顯示；不設到期，取消與通知後刪除，沒有終態歷史（計畫 D26）。SKU 存在與否、有沒有貨（有貨時拒絕訂閱，`RESTOCK_SKU_IN_STOCK`；商品停售（下架）時拒絕，`RESTOCK_PRODUCT_DISCONTINUED`，皆 failed_precondition；下架前已有的訂閱保留，重新上架且有貨時照補貨偵測通知，D70）由 `internal/httpapi/buyer` 經 catalog 的 port 確認，模組本身不看 catalog。`BatchCheckRestock` 以商品回報「任一 SKU 已訂閱」。
 - `FanOut` 每次獨立 transaction 最多處理 limit 筆（1..100），回 `more` 供呼叫的 job 分批循環；刪除與事件原子提交。只處理 `FanOutInput.SKUID` 的訂閱（同商品其他 SKU 的訂閱不被通知也不被刪），事件 `RestockTargeted` 帶商品與 SKU。輸入是必填的 `FanOutInput`（商品、SKU、顯示快照、事件發生時間，全部來自呼叫端：catalog 的補貨快照）；發生時間為零回 InvalidInput，不以處理當下的時間代替。
 
 ## 8. 會員

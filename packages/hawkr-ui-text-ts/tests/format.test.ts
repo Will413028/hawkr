@@ -185,10 +185,28 @@ describe("manifest", () => {
 			serverOwned: true,
 		});
 		expect(
+			byName.get("hawkr.admin.catalog.v1alpha1.CollectionKind"),
+		).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(byName.get("hawkr.discovery.v1alpha1.HomeBlockKind")).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(byName.get("hawkr.catalog.v1alpha1.ProductSort")).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(byName.get("hawkr.catalog.v1alpha1.HashtagMatch")).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(
 			byName.get("hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason"),
 		).toMatchObject({
 			serverOwned: true,
 		});
-		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(50);
+		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(55);
 	});
 });
