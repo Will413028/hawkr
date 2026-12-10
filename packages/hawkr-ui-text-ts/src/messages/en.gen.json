@@ -1,5 +1,11 @@
 {
   "admin": {
+    "catalog": {
+      "CollectionKind": {
+        "COLLECTION_KIND_MANUAL": "人工集合",
+        "COLLECTION_KIND_RULE": "規則集合"
+      }
+    },
     "moderation": {
       "CaseReport": {
         "outcome_unset": "Under review"
@@ -25,6 +31,10 @@
     }
   },
   "catalog": {
+    "HashtagMatch": {
+      "HASHTAG_MATCH_ALL": "符合全部標籤",
+      "HASHTAG_MATCH_ANY": "符合任一標籤"
+    },
     "Product": {
       "discontinued_notice": "This item is no longer available"
     },
@@ -32,6 +42,14 @@
       "PRODUCT_AVAILABILITY_DISCONTINUED": "Discontinued",
       "PRODUCT_AVAILABILITY_IN_STOCK": "In stock",
       "PRODUCT_AVAILABILITY_OUT_OF_STOCK": "Sold out"
+    },
+    "ProductSort": {
+      "PRODUCT_SORT_LATEST": "最新上架",
+      "PRODUCT_SORT_PRICE_ASC": "價格低到高",
+      "PRODUCT_SORT_PRICE_DESC": "價格高到低",
+      "PRODUCT_SORT_RATING": "評分最高",
+      "PRODUCT_SORT_RELEVANCE": "推薦",
+      "PRODUCT_SORT_SALES": "銷量最高"
     }
   },
   "chat": {
@@ -128,6 +146,13 @@
     "CustomerType": {
       "CUSTOMER_TYPE_NORMAL": "Regular customer",
       "CUSTOMER_TYPE_VIP": "VIP"
+    }
+  },
+  "discovery": {
+    "HomeBlockKind": {
+      "HOME_BLOCK_KIND_COLLECTION": "商品集合",
+      "HOME_BLOCK_KIND_POSTS": "店家動態",
+      "HOME_BLOCK_KIND_RECOMMENDED_SELLERS": "推薦店家"
     }
   },
   "media": {

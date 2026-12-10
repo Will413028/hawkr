@@ -1,5 +1,15 @@
 {
   "default": {
+    "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL": {
+      "message": "人工集合",
+      "description": "商品集合以管理員指定的商品清單與順序維護。",
+      "descriptionOverride": "商品集合以管理員指定的商品清單與順序維護。"
+    },
+    "admin.catalog.CollectionKind.COLLECTION_KIND_RULE": {
+      "message": "規則集合",
+      "description": "商品集合依篩選條件與排序規則產生。",
+      "descriptionOverride": "商品集合依篩選條件與排序規則產生。"
+    },
     "admin.moderation.CaseReport.outcome_unset": {
       "message": "審核中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
@@ -36,6 +46,14 @@
       "message": "尚未設定",
       "description": "買家沒有填性別時，性別欄位顯示的文字；也是選單裡清除性別的那一項。"
     },
+    "catalog.HashtagMatch.HASHTAG_MATCH_ALL": {
+      "message": "符合全部標籤",
+      "description": "商品帶有全部。"
+    },
+    "catalog.HashtagMatch.HASHTAG_MATCH_ANY": {
+      "message": "符合任一標籤",
+      "description": "商品帶有其中任何一個。"
+    },
     "catalog.Product.discontinued_notice": {
       "message": "此商品已停售",
       "description": "商品頁購買區在商品停售時的說明。"
@@ -54,6 +72,30 @@
       "message": "已售完",
       "description": "商品或規格上架中但沒有庫存，可以等補貨。",
       "descriptionOverride": "商品或規格上架中但沒有庫存，可以等補貨。"
+    },
+    "catalog.ProductSort.PRODUCT_SORT_LATEST": {
+      "message": "最新上架",
+      "description": "最新上架（first_publish_time 遞減）。"
+    },
+    "catalog.ProductSort.PRODUCT_SORT_PRICE_ASC": {
+      "message": "價格低到高",
+      "description": "價格低到高（依 min_price）。"
+    },
+    "catalog.ProductSort.PRODUCT_SORT_PRICE_DESC": {
+      "message": "價格高到低",
+      "description": "價格高到低（依 max_price）。"
+    },
+    "catalog.ProductSort.PRODUCT_SORT_RATING": {
+      "message": "評分最高",
+      "description": "評分高到低。"
+    },
+    "catalog.ProductSort.PRODUCT_SORT_RELEVANCE": {
+      "message": "推薦",
+      "description": "相關度（只有 SearchProducts 接受；ListProducts 收到回 invalid_argument）。"
+    },
+    "catalog.ProductSort.PRODUCT_SORT_SALES": {
+      "message": "銷量最高",
+      "description": "銷量多到少。"
     },
     "chat.Message.unsupported_kind": {
       "message": "不支援的訊息",
@@ -302,6 +344,21 @@
     "crm.CustomerType.CUSTOMER_TYPE_VIP": {
       "message": "VIP",
       "description": "CustomerType 是店家對買家的分類。（值 CUSTOMER_TYPE_VIP）"
+    },
+    "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION": {
+      "message": "商品集合",
+      "description": "首頁區塊顯示商品集合。",
+      "descriptionOverride": "首頁區塊顯示商品集合。"
+    },
+    "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS": {
+      "message": "店家動態",
+      "description": "首頁區塊顯示店家動態。",
+      "descriptionOverride": "首頁區塊顯示店家動態。"
+    },
+    "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS": {
+      "message": "推薦店家",
+      "description": "首頁區塊顯示推薦店家。",
+      "descriptionOverride": "首頁區塊顯示推薦店家。"
     },
     "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH": {
       "message": "檔案在上傳過程中損毀，請重新上傳。",

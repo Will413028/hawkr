@@ -5,6 +5,16 @@ package uitext
 
 import "strconv"
 
+func (t Text) AdminCatalogCollectionKind(v string) (string, bool) {
+	switch v {
+	case "RULE":
+		return "規則集合", true
+	case "MANUAL":
+		return "人工集合", true
+	}
+	return "", false
+}
+
 func (t Text) AdminModerationCaseReportOutcomeUnset() string {
 	if t.staff {
 		return "處理中"
@@ -73,6 +83,16 @@ func (t Text) BuyerProfileGenderUnset() string {
 	return "尚未設定"
 }
 
+func (t Text) CatalogHashtagMatch(v string) (string, bool) {
+	switch v {
+	case "ANY":
+		return "符合任一標籤", true
+	case "ALL":
+		return "符合全部標籤", true
+	}
+	return "", false
+}
+
 func (t Text) CatalogProductDiscontinuedNotice() string {
 	if t.Locale() == EN {
 		return "This item is no longer available"
@@ -98,6 +118,24 @@ func (t Text) CatalogProductAvailability(v string) (string, bool) {
 		return "已售完", true
 	case "DISCONTINUED":
 		return "已停售", true
+	}
+	return "", false
+}
+
+func (t Text) CatalogProductSort(v string) (string, bool) {
+	switch v {
+	case "LATEST":
+		return "最新上架", true
+	case "PRICE_ASC":
+		return "價格低到高", true
+	case "PRICE_DESC":
+		return "價格高到低", true
+	case "SALES":
+		return "銷量最高", true
+	case "RATING":
+		return "評分最高", true
+	case "RELEVANCE":
+		return "推薦", true
 	}
 	return "", false
 }
@@ -427,6 +465,18 @@ func (t Text) CrmCustomerType(v string) (string, bool) {
 		return "一般客戶", true
 	case "VIP":
 		return "VIP", true
+	}
+	return "", false
+}
+
+func (t Text) DiscoveryHomeBlockKind(v string) (string, bool) {
+	switch v {
+	case "COLLECTION":
+		return "商品集合", true
+	case "RECOMMENDED_SELLERS":
+		return "推薦店家", true
+	case "POSTS":
+		return "店家動態", true
 	}
 	return "", false
 }

@@ -34,6 +34,8 @@ func goldenEnum(name, prefix string) string {
 
 func goldenCall(t Text, c goldenCase) (string, bool) {
 	switch c.Fn {
+	case "admin.catalog.CollectionKind":
+		return t.AdminCatalogCollectionKind(goldenEnum(c.Value, "COLLECTION_KIND_"))
 	case "admin.moderation.CaseReport.outcome_unset":
 		return t.AdminModerationCaseReportOutcomeUnset(), true
 	case "assistant.AssistantTool":
@@ -44,10 +46,14 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.BuyerProfileDeletedName(), true
 	case "buyer.Profile.gender_unset":
 		return t.BuyerProfileGenderUnset(), true
+	case "catalog.HashtagMatch":
+		return t.CatalogHashtagMatch(goldenEnum(c.Value, "HASHTAG_MATCH_"))
 	case "catalog.Product.discontinued_notice":
 		return t.CatalogProductDiscontinuedNotice(), true
 	case "catalog.ProductAvailability":
 		return t.CatalogProductAvailability(goldenEnum(c.Value, "PRODUCT_AVAILABILITY_"))
+	case "catalog.ProductSort":
+		return t.CatalogProductSort(goldenEnum(c.Value, "PRODUCT_SORT_"))
 	case "chat.Message.unsupported_kind":
 		return t.ChatMessageUnsupportedKind(), true
 	case "chat.Preview.erased":
@@ -81,6 +87,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.CrmCustomerSort(goldenEnum(c.Value, "CUSTOMER_SORT_"))
 	case "crm.CustomerType":
 		return t.CrmCustomerType(goldenEnum(c.Value, "CUSTOMER_TYPE_"))
+	case "discovery.HomeBlockKind":
+		return t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
 	case "media.RejectReason":
 		return t.MediaRejectReason(goldenEnum(c.Value, "REJECT_REASON_"))
 	case "moderation.CommunityReport.outcome_unset":

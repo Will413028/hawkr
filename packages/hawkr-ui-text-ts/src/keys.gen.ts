@@ -1,12 +1,14 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
+import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import type { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { HashtagMatch, ProductAvailability, ProductSort } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
@@ -20,6 +22,8 @@ import type { UiMessage } from "./message";
 export type { DefaultErrorText, UiMessage } from "./message";
 
 export type UiTextKey =
+	| "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL"
+	| "admin.catalog.CollectionKind.COLLECTION_KIND_RULE"
 	| "admin.moderation.CaseReport.outcome_unset"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS"
@@ -29,10 +33,18 @@ export type UiTextKey =
 	| "buyer.Gender.GENDER_OTHER"
 	| "buyer.Profile.deleted_name"
 	| "buyer.Profile.gender_unset"
+	| "catalog.HashtagMatch.HASHTAG_MATCH_ALL"
+	| "catalog.HashtagMatch.HASHTAG_MATCH_ANY"
 	| "catalog.Product.discontinued_notice"
 	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED"
 	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK"
 	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK"
+	| "catalog.ProductSort.PRODUCT_SORT_LATEST"
+	| "catalog.ProductSort.PRODUCT_SORT_PRICE_ASC"
+	| "catalog.ProductSort.PRODUCT_SORT_PRICE_DESC"
+	| "catalog.ProductSort.PRODUCT_SORT_RATING"
+	| "catalog.ProductSort.PRODUCT_SORT_RELEVANCE"
+	| "catalog.ProductSort.PRODUCT_SORT_SALES"
 	| "chat.Message.unsupported_kind"
 	| "chat.Preview.erased"
 	| "chat.Preview.hidden"
@@ -95,6 +107,9 @@ export type UiTextKey =
 	| "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT"
 	| "crm.CustomerType.CUSTOMER_TYPE_NORMAL"
 	| "crm.CustomerType.CUSTOMER_TYPE_VIP"
+	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION"
+	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS"
+	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS"
 	| "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH"
 	| "media.RejectReason.REJECT_REASON_EXPIRED"
 	| "media.RejectReason.REJECT_REASON_PROCESSING_FAILED"
@@ -366,6 +381,17 @@ export const SELLER_MEASURE_REQUEST_KIND_NAME: Readonly<Record<number, string>> 
 	2: "MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
+const ADMIN_CATALOG_COLLECTION_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.catalog.CollectionKind.COLLECTION_KIND_RULE",
+	2: "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL",
+};
+
+export function adminCatalogCollectionKind(v: CollectionKind): UiMessage | undefined {
+	const key = ADMIN_CATALOG_COLLECTION_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 export function adminModerationCaseReportOutcomeUnset(): UiMessage {
 	return { key: "admin.moderation.CaseReport.outcome_unset" };
 }
@@ -402,6 +428,17 @@ export function buyerProfileGenderUnset(): UiMessage {
 	return { key: "buyer.Profile.gender_unset" };
 }
 
+const CATALOG_HASHTAG_MATCH: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.HashtagMatch.HASHTAG_MATCH_ANY",
+	2: "catalog.HashtagMatch.HASHTAG_MATCH_ALL",
+};
+
+export function catalogHashtagMatch(v: HashtagMatch): UiMessage | undefined {
+	const key = CATALOG_HASHTAG_MATCH[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 export function catalogProductDiscontinuedNotice(): UiMessage {
 	return { key: "catalog.Product.discontinued_notice" };
 }
@@ -414,6 +451,21 @@ const CATALOG_PRODUCT_AVAILABILITY: Readonly<Partial<Record<number, UiTextKey>>>
 
 export function catalogProductAvailability(v: ProductAvailability): UiMessage | undefined {
 	const key = CATALOG_PRODUCT_AVAILABILITY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const CATALOG_PRODUCT_SORT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductSort.PRODUCT_SORT_LATEST",
+	2: "catalog.ProductSort.PRODUCT_SORT_PRICE_ASC",
+	3: "catalog.ProductSort.PRODUCT_SORT_PRICE_DESC",
+	4: "catalog.ProductSort.PRODUCT_SORT_SALES",
+	5: "catalog.ProductSort.PRODUCT_SORT_RATING",
+	6: "catalog.ProductSort.PRODUCT_SORT_RELEVANCE",
+};
+
+export function catalogProductSort(v: ProductSort): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_SORT[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -583,6 +635,18 @@ const CRM_CUSTOMER_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function crmCustomerType(v: CustomerType): UiMessage | undefined {
 	const key = CRM_CUSTOMER_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DISCOVERY_HOME_BLOCK_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION",
+	2: "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS",
+	3: "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS",
+};
+
+export function discoveryHomeBlockKind(v: HomeBlockKind): UiMessage | undefined {
+	const key = DISCOVERY_HOME_BLOCK_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
