@@ -68,30 +68,6 @@ const TIMEOUT_MS: Record<Flavor, number> = {
 	prod: 15_000,
 };
 
-export interface HomeBootstrapBudget {
-	totalMs: number;
-
-	fallbackFloorMs: number;
-}
-
-const HOME_BOOTSTRAP_BUDGET: Record<Flavor, HomeBootstrapBudget> = {
-	dev: { totalMs: 10_000, fallbackFloorMs: 1_500 },
-	prod: { totalMs: 3_500, fallbackFloorMs: 500 },
-};
-
-const HOME_SNAPSHOT_DEADLINE_MS: Record<Flavor, number> = {
-	dev: 12_000,
-	prod: 4_500,
-};
-
-export function homeBootstrapBudget(): HomeBootstrapBudget {
-	return HOME_BOOTSTRAP_BUDGET[getEnv().flavor];
-}
-
-export function homeSnapshotDeadlineMs(): number {
-	return HOME_SNAPSHOT_DEADLINE_MS[getEnv().flavor];
-}
-
 function pick(envValue: string | undefined, fallback: string): string {
 	const trimmed = envValue?.trim();
 	return trimmed && trimmed.length > 0 ? trimmed : fallback;

@@ -1,5 +1,8 @@
+import { catalogProductSort } from "@hawkr/ui-text/keys";
 import type { AppliedChip } from "@/features/market/components/AppliedFilters";
 import type { SidebarHashtagLink } from "@/features/market/products/MarketProductsListLayout";
+import { ProductSort } from "@/lib/catalog/public";
+import { optionalText, uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	type CategoryNode,
 	FOLLOW_FETCH_PARAMS,
@@ -10,13 +13,13 @@ import {
 	normaliseCategorySelections,
 } from "@/lib/market/listFilters";
 
-const SORT_OPTIONS: Array<{ value: string; label: string }> = [
-	{ value: "推薦", label: "推薦" },
-	{ value: "最新上架", label: "最新上架" },
-	{ value: "銷量最高", label: "銷量最高" },
-	{ value: "價格低到高", label: "價格低到高" },
-	{ value: "價格高到低", label: "價格高到低" },
-	{ value: "評分最高", label: "評分最高" },
+const SORT_OPTIONS: Array<{ value: string; sort: ProductSort }> = [
+	{ value: "推薦", sort: ProductSort.RELEVANCE },
+	{ value: "最新上架", sort: ProductSort.LATEST },
+	{ value: "銷量最高", sort: ProductSort.SALES },
+	{ value: "價格低到高", sort: ProductSort.PRICE_ASC },
+	{ value: "價格高到低", sort: ProductSort.PRICE_DESC },
+	{ value: "評分最高", sort: ProductSort.RATING },
 ];
 
 export interface MarketListParams {
@@ -246,11 +249,18 @@ export function deriveMarketListView(
 		return qs ? `/market/products?${qs}` : "/market/products";
 	})();
 
-	const sortLinks = SORT_OPTIONS.map((opt) => ({
-		value: opt.value,
-		label: opt.label,
-		href: buildHref({ sort: opt.value === "推薦" ? undefined : opt.value }),
-	}));
+	const text = uiTextFor("zh-TW");
+	const sortLinks = SORT_OPTIONS.flatMap((opt) => {
+		const label = optionalText(text, catalogProductSort(opt.sort));
+		if (!label) return [];
+		return [
+			{
+				value: opt.value,
+				label,
+				href: buildHref({ sort: opt.value === "推薦" ? undefined : opt.value }),
+			},
+		];
+	});
 
 	return {
 		currentCategories,

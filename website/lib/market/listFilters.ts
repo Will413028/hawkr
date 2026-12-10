@@ -1,4 +1,6 @@
+import { catalogProductSort } from "@hawkr/ui-text/keys";
 import { ProductAvailability, ProductSort } from "@/lib/catalog/public";
+import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	getProductPriceDisplay,
 	type PriceFields,
@@ -223,20 +225,18 @@ export function normaliseCategorySelections(
 }
 
 export function mapSort(sort: string): ProductSort | undefined {
-	switch (sort) {
-		case "最新上架":
-			return ProductSort.LATEST;
-		case "銷量最高":
-			return ProductSort.SALES;
-		case "價格低到高":
-			return ProductSort.PRICE_ASC;
-		case "價格高到低":
-			return ProductSort.PRICE_DESC;
-		case "評分最高":
-			return ProductSort.RATING;
-		default:
-			return undefined;
-	}
+	const text = uiTextFor("zh-TW");
+	const options = [
+		ProductSort.LATEST,
+		ProductSort.SALES,
+		ProductSort.PRICE_ASC,
+		ProductSort.PRICE_DESC,
+		ProductSort.RATING,
+	];
+	return options.find((value) => {
+		const message = catalogProductSort(value);
+		return message !== undefined && text(message) === sort;
+	});
 }
 
 export interface MarketFetchParams {

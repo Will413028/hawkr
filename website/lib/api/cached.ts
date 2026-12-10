@@ -27,7 +27,6 @@ import {
 import { fetchAllStoresForSitemap } from "@/lib/seller/list-stores";
 import { fetchPublicStore } from "@/lib/seller/public-store";
 import { PUBLIC_CACHE_TAGS, productTag, sellerTag } from "@/lib/seo/tags";
-import { fetchProducts } from "./index";
 import { prerenderSafe } from "./prerender";
 
 export const CACHE_TTL = {
@@ -44,8 +43,9 @@ export const CACHE_TTL = {
 
 type CacheMissMeta = { key?: string[]; endpoint?: string };
 
-export function upstreamSignal(): AbortSignal {
-	return AbortSignal.timeout(getEnv().apiTimeoutMs);
+export function upstreamSignal(timeoutMs?: number): AbortSignal {
+	const callerBudget = getEnv().apiTimeoutMs;
+	return AbortSignal.timeout(Math.min(timeoutMs ?? callerBudget, callerBudget));
 }
 
 export function applyCacheTier(tier: keyof typeof CACHE_TTL): void {
@@ -290,46 +290,41 @@ export function getCachedMarketFirstPage(pageSize: number, locale: AppLocale) {
 	return readMarketFirstPage(pageSize, locale).then(settled);
 }
 
-async function readProductsFirstPage(pageSize: number) {
-	"use cache";
-	cacheTag(PUBLIC_CACHE_TAGS.products);
-	applyCacheTier("COMMERCE_LIVE");
-	return fillFetch(
-		"products-first-page",
-		() =>
-			fetchProducts("", 1, pageSize, undefined, undefined, {
-				strict: true,
-			}),
-		{
-			key: ["products-first-page", String(pageSize)],
-			endpoint: "/public/products",
-		},
-	);
-}
-
-export function getCachedProductsFirstPage(pageSize = 100) {
-	return readProductsFirstPage(pageSize).then(settled);
-}
-
-async function readRecommendedSellers(limit: number) {
+async function readRecommendedSellers(
+	limit: number,
+	locale: AppLocale,
+	timeoutMs?: number,
+) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.sellers);
 	applyCacheTier("DISCOVERY");
 	return fillFetch(
 		"recommended-sellers",
-		() => fetchRecommendedStores(limit, { locale: defaultLocale }),
+		() =>
+			fetchRecommendedStores(limit, {
+				locale,
+				signal: upstreamSignal(timeoutMs),
+			}),
 		{
-			key: ["recommended-sellers", String(limit)],
+			key: ["recommended-sellers", String(limit), locale],
 			endpoint: "DiscoveryPublicService/SuggestRecommendedSellers",
 		},
 	);
 }
 
-export function getCachedRecommendedSellers(limit = 8) {
-	return readRecommendedSellers(limit).then(settled);
+export function getCachedRecommendedSellers(
+	limit = 8,
+	locale: AppLocale = defaultLocale,
+	timeoutMs?: number,
+) {
+	return readRecommendedSellers(limit, locale, timeoutMs).then(settled);
 }
 
-async function readPublicPosts(pageSize: number) {
+async function readPublicPosts(
+	pageSize: number,
+	locale: AppLocale,
+	timeoutMs?: number,
+) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.posts);
 	applyCacheTier("COMMERCE_LIVE");
@@ -339,18 +334,22 @@ async function readPublicPosts(pageSize: number) {
 			fetchPostsPage({
 				pageSize,
 				strict: true,
-				signal: upstreamSignal(),
-				locale: defaultLocale,
+				signal: upstreamSignal(timeoutMs),
+				locale,
 			}),
 		{
-			key: ["public-posts", String(pageSize)],
+			key: ["public-posts", String(pageSize), locale],
 			endpoint: "SocialPublicService/ListPosts",
 		},
 	);
 }
 
-export function getCachedPublicPosts(pageSize = 8) {
-	return readPublicPosts(pageSize).then(settled);
+export function getCachedPublicPosts(
+	pageSize = 8,
+	locale: AppLocale = defaultLocale,
+	timeoutMs?: number,
+) {
+	return readPublicPosts(pageSize, locale, timeoutMs).then(settled);
 }
 
 async function readStorePosts(storeId: string, pageSize: number) {
@@ -401,13 +400,13 @@ export function getCachedTrendingPosts(count = 5) {
 	return readTrendingPosts(count).then(settled);
 }
 
-async function readCategoryTree(locale: AppLocale) {
+async function readCategoryTree(locale: AppLocale, timeoutMs?: number) {
 	"use cache";
 	cacheTag(PUBLIC_CACHE_TAGS.categories);
 	applyCacheTier("TAXONOMY");
 	return fillFetch(
 		"category-tree",
-		() => listCategories({ locale, signal: upstreamSignal() }),
+		() => listCategories({ locale, signal: upstreamSignal(timeoutMs) }),
 		{
 			key: ["category-tree", locale],
 			endpoint: "CatalogPublicService/ListCategories",
@@ -415,8 +414,11 @@ async function readCategoryTree(locale: AppLocale) {
 	);
 }
 
-export async function getCachedCategoryTree(locale: AppLocale) {
-	return settled(await readCategoryTree(locale));
+export async function getCachedCategoryTree(
+	locale: AppLocale,
+	timeoutMs?: number,
+) {
+	return settled(await readCategoryTree(locale, timeoutMs));
 }
 
 async function readPopularHashtags(limit: number, locale: AppLocale) {

@@ -7,7 +7,6 @@ import {
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
-import { buildHomeSnapshot } from "../features/home/homeSnapshot";
 import { deriveDetailLayoutProps } from "../features/product/deriveDetailLayoutProps";
 import { normalizeDetail } from "../lib/after-sales/normalize";
 import { flattenGroups } from "../lib/cart/types";
@@ -319,33 +318,6 @@ test("market list card reads the objectKey, not the composed URL", () => {
 
 test("market list card yields no image when only the retired names are present", () => {
 	assert.equal(mapProduct(RETIRED_ONLY_PRODUCT, 0).image, "");
-});
-
-test("home snapshot cards read the objectKey, not the composed URL", () => {
-	const snapshot = buildHomeSnapshot({
-		schemaVersion: "home.v3",
-		hotProducts: [],
-		products: { records: [LIVE_PRODUCT_CARD] },
-		recommendedSellers: [],
-		posts: { records: [], total: 0 },
-	} as never);
-	assert.equal(snapshot.newArrivalProducts.length, 1);
-	assert.equal(
-		snapshot.newArrivalProducts[0].image,
-		LIVE_PRODUCT_CARD.imageKey,
-	);
-});
-
-test("home snapshot yields no image when only the retired names are present", () => {
-	const snapshot = buildHomeSnapshot({
-		schemaVersion: "home.v3",
-		hotProducts: [],
-		products: { records: [RETIRED_ONLY_PRODUCT] },
-		recommendedSellers: [],
-		posts: { records: [], total: 0 },
-	} as never);
-	assert.equal(snapshot.newArrivalProducts.length, 1);
-	assert.equal(snapshot.newArrivalProducts[0].image, "");
 });
 
 test("PDP thumbnails read imageKeys, not the composed URL arrays", () => {

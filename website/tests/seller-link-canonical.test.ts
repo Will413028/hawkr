@@ -25,7 +25,7 @@ const CANONICAL_LINK_SOURCES = [
 	"features/product/components/ProductSellerIntro.tsx",
 	"features/market/components/MarketProductCard.tsx",
 	"features/feed/components/StoryRail.tsx",
-	"features/home/homeSnapshot.ts",
+	"lib/discovery/home-blocks.ts",
 	"features/home/components/HomeStageFeedCard.tsx",
 	"features/feed/components/PostDetailViewer.tsx",
 ];
@@ -153,28 +153,38 @@ test("cart groups carry the seller store_code alongside storeId", () => {
 });
 
 test("home recommended-seller cards link the canonical store_code", async () => {
-	const { buildHomeSnapshot } = await import("../features/home/homeSnapshot");
-	const snapshot = buildHomeSnapshot({
-		schemaVersion: "home.v3",
-		hotProducts: [],
-		products: { data: { records: [] } },
-		recommendedSellers: [
-			{
-				id: STORE_ID,
-				storeCode: STORE_CODE,
-				name: "有短碼",
-				logoUrl: "",
-				coverUrl: "",
-				townCode: "",
-			},
-		],
-		posts: { page: 1, pageSize: 8, total: 0, records: [] },
-		categoryGroups: [],
+	const { toHomeMerchantItem } = await import("../lib/discovery/home-blocks");
+	const coded = toHomeMerchantItem({
+		id: STORE_ID,
+		storeCode: STORE_CODE,
+		name: "有短碼",
+		logoUrl: "",
+		coverUrl: "",
+		townCode: "",
 	});
 
-	const coded = snapshot.mappedSellers.find((s) => s.name === "有短碼");
-	assert.equal(coded?.href, `/sellers/${STORE_CODE}`);
-	assert.notEqual(coded?.href, `/sellers/${STORE_ID}`);
+	assert.equal(coded.href, `/sellers/${STORE_CODE}`);
+	assert.notEqual(coded.href, `/sellers/${STORE_ID}`);
+});
+
+test("home ListHomeBlocks seller metadata has no client seller payload", async () => {
+	const [{ buildHomeBlocks }, { HomeBlockKind }] = await Promise.all([
+		import("../lib/discovery/home-blocks"),
+		import("@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb"),
+	]);
+	const blocks = buildHomeBlocks([
+		{
+			position: 4,
+			kind: HomeBlockKind.RECOMMENDED_SELLERS,
+			title: "推薦商家",
+			intro: "",
+			products: [],
+			nextPageToken: "",
+		},
+	]);
+
+	assert.equal(blocks[0]?.kind, "RECOMMENDED_SELLERS");
+	assert.equal(Object.hasOwn(blocks[0] ?? {}, "sellers"), false);
 });
 
 test("every StoryRail producer carries the seller store_code", () => {

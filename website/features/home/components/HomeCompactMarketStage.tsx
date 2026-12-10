@@ -18,6 +18,9 @@ import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay"
 type HomeCompactMarketStageProps = {
 	posts: PostListItem[];
 	products: MarketProductItem[];
+	title?: string;
+	intro?: string;
+	showProducts?: boolean;
 };
 
 function productImage(product: MarketProductItem) {
@@ -44,6 +47,9 @@ const FEED_SWIPE_THRESHOLD = 48;
 export default function HomeCompactMarketStage({
 	posts,
 	products,
+	title = "產地大小事",
+	intro,
+	showProducts = true,
 }: HomeCompactMarketStageProps) {
 	const feedItems = posts.slice(0, 5);
 	const productItems = products.slice(0, 9);
@@ -230,16 +236,21 @@ export default function HomeCompactMarketStage({
 	}, [productPage, productPages.length]);
 
 	return (
-		<div className="home-fixed-section relative z-[2] grid grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] gap-3 max-[1080px]:grid-cols-1">
+		<div
+			className={`home-fixed-section relative z-[2] grid gap-3 ${showProducts ? "grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] max-[1080px]:grid-cols-1" : "grid-cols-1"}`}
+		>
 			<section
 				className="home-section-surface flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-hk-home-paper/88 p-4 shadow-hk-card"
-				aria-label="產地大小事"
+				aria-label={title}
 			>
 				<header className="mb-3 flex items-center justify-between gap-4">
 					<div>
 						<h2 className="m-0 text-2xl font-black leading-tight text-hk-heading">
-							產地大小事
+							{title}
 						</h2>
+						{intro ? (
+							<p className="mt-1 text-sm text-hk-muted">{intro}</p>
+						) : null}
 					</div>
 					<div className="flex items-center gap-2">
 						<button
@@ -332,111 +343,113 @@ export default function HomeCompactMarketStage({
 				/>
 			) : null}
 
-			<section
-				className="home-section-surface flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-hk-home-paper/88 p-4 shadow-hk-card"
-				aria-label="小編推薦"
-			>
-				<header className="mb-3 flex items-center justify-between gap-3">
-					<h2 className="m-0 text-2xl font-black leading-tight text-hk-heading">
-						小編推薦
-					</h2>
-					<div className="flex items-center gap-2">
-						<button
-							type="button"
-							aria-label="上一頁"
-							disabled={!canMoveProducts}
-							className="grid size-9 place-items-center rounded-full border border-hk-border-soft bg-hk-surface-card text-xl text-hk-heading disabled:cursor-not-allowed disabled:opacity-40"
-							onClick={() => moveProducts(-1)}
-						>
-							‹
-						</button>
-						<button
-							type="button"
-							aria-label="下一頁"
-							disabled={!canMoveProducts}
-							className="grid size-9 place-items-center rounded-full border border-hk-border-soft bg-hk-surface-card text-xl text-hk-heading disabled:cursor-not-allowed disabled:opacity-40"
-							onClick={() => moveProducts(1)}
-						>
-							›
-						</button>
-						<Link
-							href="/market/products"
-							className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-xs font-black text-hk-heading no-underline"
-						>
-							查看全部
-						</Link>
-					</div>
-				</header>
-
-				<div className="min-h-[274px] flex-1">
-					<AnimatePresence mode="wait" custom={productDir} initial={false}>
-						{activeProducts.length > 0 ? (
-							<motion.div
-								key={productPage}
-								custom={productDir}
-								variants={slideVariants}
-								initial="enter"
-								animate="center"
-								exit="exit"
-								transition={SLIDE_TRANSITION}
-								className="grid h-full grid-cols-1 content-start gap-2"
+			{showProducts ? (
+				<section
+					className="home-section-surface flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-hk-home-paper/88 p-4 shadow-hk-card"
+					aria-label="小編推薦"
+				>
+					<header className="mb-3 flex items-center justify-between gap-3">
+						<h2 className="m-0 text-2xl font-black leading-tight text-hk-heading">
+							小編推薦
+						</h2>
+						<div className="flex items-center gap-2">
+							<button
+								type="button"
+								aria-label="上一頁"
+								disabled={!canMoveProducts}
+								className="grid size-9 place-items-center rounded-full border border-hk-border-soft bg-hk-surface-card text-xl text-hk-heading disabled:cursor-not-allowed disabled:opacity-40"
+								onClick={() => moveProducts(-1)}
 							>
-								{activeProducts.map((product) => (
-									<Link
-										key={product.id}
-										href={product.href}
-										className="flex items-center gap-3 rounded-hk-lg border border-hk-border-soft bg-hk-surface-card p-2.5 text-inherit no-underline shadow-[0_8px_18px_-18px_rgba(76,50,20,0.25)] transition-transform hover:-translate-y-0.5"
-									>
-										<div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-hk-md bg-hk-surface-muted">
-											<AppImage
-												src={productImage(product)}
-												alt={product.name}
-												width={64}
-												height={64}
-												preset="thumb"
-												sizes="64px"
-												loading="eager"
-												fetchPriority="low"
-												className="size-full object-cover"
-												style={{ width: "100%", height: "100%" }}
-											/>
-										</div>
-										<div className="min-w-0 flex-1">
-											<div className="truncate text-[0.625rem] font-black uppercase tracking-[0.08em] text-hk-muted">
-												{product.sellerName}
+								‹
+							</button>
+							<button
+								type="button"
+								aria-label="下一頁"
+								disabled={!canMoveProducts}
+								className="grid size-9 place-items-center rounded-full border border-hk-border-soft bg-hk-surface-card text-xl text-hk-heading disabled:cursor-not-allowed disabled:opacity-40"
+								onClick={() => moveProducts(1)}
+							>
+								›
+							</button>
+							<Link
+								href="/market/products"
+								className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-xs font-black text-hk-heading no-underline"
+							>
+								查看全部
+							</Link>
+						</div>
+					</header>
+
+					<div className="min-h-[274px] flex-1">
+						<AnimatePresence mode="wait" custom={productDir} initial={false}>
+							{activeProducts.length > 0 ? (
+								<motion.div
+									key={productPage}
+									custom={productDir}
+									variants={slideVariants}
+									initial="enter"
+									animate="center"
+									exit="exit"
+									transition={SLIDE_TRANSITION}
+									className="grid h-full grid-cols-1 content-start gap-2"
+								>
+									{activeProducts.map((product) => (
+										<Link
+											key={product.id}
+											href={product.href}
+											className="flex items-center gap-3 rounded-hk-lg border border-hk-border-soft bg-hk-surface-card p-2.5 text-inherit no-underline shadow-[0_8px_18px_-18px_rgba(76,50,20,0.25)] transition-transform hover:-translate-y-0.5"
+										>
+											<div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-hk-md bg-hk-surface-muted">
+												<AppImage
+													src={productImage(product)}
+													alt={product.name}
+													width={64}
+													height={64}
+													preset="thumb"
+													sizes="64px"
+													loading="eager"
+													fetchPriority="low"
+													className="size-full object-cover"
+													style={{ width: "100%", height: "100%" }}
+												/>
 											</div>
-											<div className="truncate text-sm font-black leading-snug text-hk-heading">
-												{product.name}
+											<div className="min-w-0 flex-1">
+												<div className="truncate text-[0.625rem] font-black uppercase tracking-[0.08em] text-hk-muted">
+													{product.sellerName}
+												</div>
+												<div className="truncate text-sm font-black leading-snug text-hk-heading">
+													{product.name}
+												</div>
+												<div className="mt-1 flex items-baseline gap-2">
+													<strong className="text-sm font-black text-hk-primary">
+														{product.price}
+													</strong>
+													{product.originalPrice ? (
+														<s className="text-xs text-hk-faint">
+															{product.originalPrice}
+														</s>
+													) : null}
+												</div>
 											</div>
-											<div className="mt-1 flex items-baseline gap-2">
-												<strong className="text-sm font-black text-hk-primary">
-													{product.price}
-												</strong>
-												{product.originalPrice ? (
-													<s className="text-xs text-hk-faint">
-														{product.originalPrice}
-													</s>
-												) : null}
-											</div>
-										</div>
-										<span className="px-1 text-2xl font-light text-hk-faint">
-											›
-										</span>
-									</Link>
-								))}
-							</motion.div>
-						) : (
-							<EmptyStatePanel
-								className="home-compact-empty-state h-full w-full"
-								icon="box"
-								title="目前沒有可顯示的推薦商品"
-								description="這個畫面目前是空的。商品上架後，會自動出現在這裡。"
-								iconSize={104}
-							/>
-						)}
-					</AnimatePresence>
-				</div>
-			</section>
+											<span className="px-1 text-2xl font-light text-hk-faint">
+												›
+											</span>
+										</Link>
+									))}
+								</motion.div>
+							) : (
+								<EmptyStatePanel
+									className="home-compact-empty-state h-full w-full"
+									icon="box"
+									title="目前沒有可顯示的推薦商品"
+									description="這個畫面目前是空的。商品上架後，會自動出現在這裡。"
+									iconSize={104}
+								/>
+							)}
+						</AnimatePresence>
+					</div>
+				</section>
+			) : null}
 		</div>
 	);
 }

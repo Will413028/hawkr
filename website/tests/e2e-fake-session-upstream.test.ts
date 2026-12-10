@@ -7,6 +7,8 @@ import {
 	decodeSessionValue,
 	encodeSessionValue,
 	GET_SESSION_PATH,
+	LIST_CATEGORIES_PATH,
+	LIST_HOME_BLOCKS_PATH,
 } from "./e2e/helpers/fake-session-upstream";
 import {
 	GET_STORE_PATH,
@@ -67,6 +69,22 @@ test("GetSession is unauthenticated without a usable session cookie", async () =
 
 test("every other path closes the connection like an unreachable upstream", async () => {
 	await assert.rejects(fetch(`${origin}/api/v1/anything`));
+});
+
+test("ListHomeBlocks returns the public wire shape used by the RSC home page", async () => {
+	const res = await fetch(
+		`${origin}${LIST_HOME_BLOCKS_PATH}?connect=v1&encoding=json&message=%7B%7D`,
+	);
+	assert.equal(res.status, 200);
+	assert.deepEqual(await res.json(), { blocks: [], partial: false });
+});
+
+test("ListCategories returns the public wire shape used by home navigation", async () => {
+	const res = await fetch(
+		`${origin}${LIST_CATEGORIES_PATH}?connect=v1&encoding=json&message=%7B%7D`,
+	);
+	assert.equal(res.status, 200);
+	assert.deepEqual(await res.json(), { categories: [] });
 });
 
 test("ListPosts answers one fixture store's anonymous posts and refuses every other request", async () => {

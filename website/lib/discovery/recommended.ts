@@ -15,6 +15,18 @@ export interface RecommendedStore {
 	followerCount?: number;
 }
 
+export interface HomeMerchantItem {
+	id: string;
+	name: string;
+	location: string;
+	image: string;
+	logo_url: string;
+	rating?: number;
+	reviewCount?: number;
+	followers?: number;
+	href: string;
+}
+
 export interface FetchRecommendedStoresOptions extends PublicTransportOptions {
 	signal?: AbortSignal;
 }

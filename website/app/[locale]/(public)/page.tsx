@@ -1,22 +1,10 @@
 import type { Metadata } from "next";
-import JsonLd from "@/components/seo/JsonLd";
 import HomePage from "@/features/home/HomePage";
-import {
-	buildHomeSnapshot,
-	homeSnapshotProductIds,
-} from "@/features/home/homeSnapshot";
-import {
-	EMPTY_HOME_BOOTSTRAP,
-	loadHomeRenderBootstrap,
-} from "@/lib/api/home-bootstrap.server";
-import { prerenderSafe } from "@/lib/api/prerender";
-import { itemListSchema } from "@/lib/seo/jsonld";
 import {
 	buildPageMetadata,
 	defaultTitleFor,
 	localeFromParam,
 } from "@/lib/seo/metadata";
-import { productUrl } from "@/lib/seo/urls";
 
 export const unstable_dynamicStaleTime = 300;
 
@@ -43,18 +31,5 @@ export default async function Page({
 	params: Promise<{ locale: string }>;
 }) {
 	const locale = localeFromParam((await params).locale);
-	const bootstrap = await loadHomeRenderBootstrap().catch(
-		prerenderSafe(EMPTY_HOME_BOOTSTRAP),
-	);
-	const snapshot = buildHomeSnapshot(bootstrap);
-	const productUrls = homeSnapshotProductIds(snapshot).map((id) =>
-		productUrl(id, locale),
-	);
-
-	return (
-		<>
-			{productUrls.length > 0 && <JsonLd data={itemListSchema(productUrls)} />}
-			<HomePage snapshot={snapshot} />
-		</>
-	);
+	return <HomePage locale={locale} />;
 }

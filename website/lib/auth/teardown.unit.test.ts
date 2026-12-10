@@ -2,7 +2,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { shouldTeardownPrivateCache, teardownPrivateCache } from "./teardown";
 
-const HOME_SNAPSHOT_KEY = ["home", "snapshot"] as const;
+const HOME_COLLECTION_KEY = [
+	"home",
+	"collection",
+	"en",
+	"collection-1",
+	"first-page",
+] as const;
 
 describe("shouldTeardownPrivateCache — identity transition table", () => {
 	it("does NOT tear down on the first identity landing (guest/none → account) [#281]", () => {
@@ -28,30 +34,28 @@ describe("shouldTeardownPrivateCache — identity transition table", () => {
 	});
 });
 
-describe("teardownPrivateCache — effect on the public home.snapshot query", () => {
-	function seedHomeSnapshot(qc: QueryClient) {
-		qc.setQueryData(HOME_SNAPSHOT_KEY, { editorRecommendedProducts: [1] });
+describe("teardownPrivateCache — effect on the public home collection query", () => {
+	function seedHomeCollection(qc: QueryClient) {
+		qc.setQueryData(HOME_COLLECTION_KEY, { products: [1] });
 	}
 
-	it("first landing keeps the in-flight home.snapshot — no skeleton lock [#281]", async () => {
+	it("first landing keeps the home collection query [#281]", async () => {
 		const qc = new QueryClient();
-		seedHomeSnapshot(qc);
+		seedHomeCollection(qc);
 		if (shouldTeardownPrivateCache(undefined, "123")) {
 			await teardownPrivateCache(qc);
 		}
-		expect(qc.getQueryData(HOME_SNAPSHOT_KEY)).toEqual({
-			editorRecommendedProducts: [1],
-		});
+		expect(qc.getQueryData(HOME_COLLECTION_KEY)).toEqual({ products: [1] });
 	});
 
-	it("real account switch drops the previous viewer's home.snapshot — leak prevention intact", async () => {
+	it("real account switch removes the home collection query", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const qc = new QueryClient();
-		seedHomeSnapshot(qc);
+		seedHomeCollection(qc);
 		if (shouldTeardownPrivateCache("123", "456")) {
 			await teardownPrivateCache(qc);
 		}
-		expect(qc.getQueryData(HOME_SNAPSHOT_KEY)).toBeUndefined();
+		expect(qc.getQueryData(HOME_COLLECTION_KEY)).toBeUndefined();
 		expect(warn).toHaveBeenCalledWith(
 			"[auth] private cache purged on identity change",
 			expect.objectContaining({ removedNamespaces: ["home"] }),
@@ -63,10 +67,10 @@ describe("teardownPrivateCache — effect on the public home.snapshot query", ()
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		const qc = new QueryClient();
 		qc.setQueryData(["products", "list"], { records: [1] });
-		qc.setQueryData(HOME_SNAPSHOT_KEY, { x: 1 });
+		qc.setQueryData(HOME_COLLECTION_KEY, { x: 1 });
 		await teardownPrivateCache(qc);
 		expect(qc.getQueryData(["products", "list"])).toEqual({ records: [1] });
-		expect(qc.getQueryData(HOME_SNAPSHOT_KEY)).toBeUndefined();
+		expect(qc.getQueryData(HOME_COLLECTION_KEY)).toBeUndefined();
 		vi.restoreAllMocks();
 	});
 });

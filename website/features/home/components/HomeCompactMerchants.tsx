@@ -6,34 +6,23 @@ import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
 import SellerFollowChip from "@/features/seller/components/SellerFollowChip";
+import type { HomeMerchantItem } from "@/lib/discovery/recommended";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { SELLER_COVER_ASPECT } from "@/lib/media/seller-cover";
 import { canPrefetchMainNav } from "@/lib/navigation/main-nav-prefetch";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-export interface HomeMerchantItem {
-	id: string;
-	name: string;
-
-	location: string;
-	image: string;
-	logo_url: string;
-
-	rating?: number;
-	reviewCount?: number;
-	followers?: number;
-	href: string;
-}
-
 type HomeCompactMerchantsProps = {
 	sellers: HomeMerchantItem[];
 	title?: string;
+	intro?: string;
 	href?: string;
 };
 
 export default function HomeCompactMerchants({
 	sellers,
 	title = "推薦商家",
+	intro,
 	href = "/market/products?tab=nearby",
 }: HomeCompactMerchantsProps) {
 	const t = useTranslations("home.merchants");
@@ -165,9 +154,14 @@ export default function HomeCompactMerchants({
 		<section className="home-fixed-section relative z-[2]" aria-label={title}>
 			<div className="home-section-surface rounded-[24px] border border-[rgba(58,42,26,0.07)] bg-hk-home-postcard px-[18px] pt-[18px] shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_12px_36px_-22px_rgba(76,50,20,0.18)] dark:border-[rgba(245,222,165,0.12)] dark:shadow-[0_12px_36px_-22px_rgba(0,0,0,0.55)]">
 				<header className="mb-4 flex items-center justify-between gap-3 px-1">
-					<h2 className="m-0 text-[1.625rem] font-black leading-tight text-hk-heading">
-						{title}
-					</h2>
+					<div>
+						<h2 className="m-0 text-[1.625rem] font-black leading-tight text-hk-heading">
+							{title}
+						</h2>
+						{intro ? (
+							<p className="mt-1 text-sm text-hk-muted">{intro}</p>
+						) : null}
+					</div>
 					<Link
 						href={href}
 						className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading no-underline transition-colors hover:bg-hk-primary hover:text-hk-inverse dark:border-[rgba(245,222,165,0.16)] dark:bg-white/6 dark:text-[#f5e9c3] dark:hover:bg-[#f1cd70] dark:hover:text-hk-ink-950"

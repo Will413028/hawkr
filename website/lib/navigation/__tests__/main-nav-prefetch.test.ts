@@ -2,18 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { preloadHomeTabBootstrap, preloadMainTabData } = vi.hoisted(() => ({
-	preloadHomeTabBootstrap: vi.fn(() => Promise.resolve()),
-	preloadMainTabData: vi.fn((_href: string) => Promise.resolve()),
-}));
-
 const { whenDocumentSettled } = vi.hoisted(() => ({
 	whenDocumentSettled: vi.fn(() => Promise.resolve()),
-}));
-
-vi.mock("@/lib/api/tab-bootstrap", () => ({
-	preloadHomeTabBootstrap,
-	preloadMainTabData,
 }));
 
 vi.mock("@/lib/hydration/document-settled", () => ({ whenDocumentSettled }));
@@ -119,8 +109,6 @@ beforeEach(() => {
 	requestIdleCallback.mockClear();
 	cancelIdleCallback.mockClear();
 	prefetch.mockReset();
-	preloadHomeTabBootstrap.mockClear();
-	preloadMainTabData.mockClear();
 	whenDocumentSettled.mockReset().mockResolvedValue();
 	resetMainNavPrefetchCoordinatorForTests();
 });
@@ -156,24 +144,20 @@ describe("main nav intent prefetch coordinator", () => {
 
 		expect(prefetch).toHaveBeenCalledTimes(1);
 		expect(prefetch).toHaveBeenCalledWith("/market/products");
-		expect(preloadMainTabData).not.toHaveBeenCalled();
 	});
 
-	it("warms home on focus without adding touch pointer-down work", () => {
+	it("uses App Router prefetch for home without a separate data request", () => {
 		intent("/", "focus", "/feed");
 		intent("/", "touch", "/feed");
 
 		expect(prefetch).toHaveBeenCalledTimes(1);
 		expect(prefetch).toHaveBeenCalledWith("/", { kind: "full" });
-		expect(preloadHomeTabBootstrap).toHaveBeenCalledTimes(1);
-		expect(preloadMainTabData).not.toHaveBeenCalled();
 	});
 
 	it("never starts a route or data request from touch pointer-down", () => {
 		intent("/feed", "touch");
 
 		expect(prefetch).not.toHaveBeenCalled();
-		expect(preloadMainTabData).not.toHaveBeenCalled();
 	});
 
 	it("spaces route warming across the other public tabs without another data request wave", async () => {
@@ -197,8 +181,6 @@ describe("main nav intent prefetch coordinator", () => {
 			"/market/products",
 			"/search",
 		]);
-		expect(preloadMainTabData).not.toHaveBeenCalled();
-		expect(preloadHomeTabBootstrap).not.toHaveBeenCalled();
 		cleanup();
 	});
 
@@ -214,7 +196,6 @@ describe("main nav intent prefetch coordinator", () => {
 			["/", { kind: "full" }],
 			["/market/products"],
 		]);
-		expect(preloadMainTabData).not.toHaveBeenCalled();
 	});
 
 	it("continues the idle sequence when intent suppresses its currently scheduled route", async () => {
@@ -229,8 +210,6 @@ describe("main nav intent prefetch coordinator", () => {
 			"/market/products",
 			"/search",
 		]);
-		expect(preloadHomeTabBootstrap).toHaveBeenCalledTimes(1);
-		expect(preloadMainTabData).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -265,7 +244,6 @@ describe("main nav intent prefetch coordinator", () => {
 		await flushObservers();
 		expect(requestIdleCallback).not.toHaveBeenCalled();
 		expect(prefetch).not.toHaveBeenCalled();
-		expect(preloadHomeTabBootstrap).not.toHaveBeenCalled();
 	});
 
 	it("lets the short App Router warm window expire", () => {
@@ -307,7 +285,6 @@ describe("main nav intent prefetch coordinator", () => {
 			vi.runAllTimers();
 
 			expect(prefetch).not.toHaveBeenCalled();
-			expect(preloadHomeTabBootstrap).not.toHaveBeenCalled();
 		},
 	);
 
@@ -463,8 +440,6 @@ describe("main nav idle route readiness and cancellation", () => {
 		intent("/search", "touch", "/feed");
 		await vi.advanceTimersByTimeAsync(1_000);
 		expect(prefetch).not.toHaveBeenCalled();
-		expect(preloadHomeTabBootstrap).not.toHaveBeenCalled();
-		expect(preloadMainTabData).not.toHaveBeenCalled();
 	});
 
 	it.each(["pointerdown", "click"] as const)(

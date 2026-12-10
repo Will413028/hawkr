@@ -1,40 +1,74 @@
 import "server-only";
 
+import { cacheTag } from "next/cache";
+import { connection } from "next/server";
+import { applyCacheTier, timedFetch } from "@/lib/api/cached";
+import { getEnv } from "@/lib/config/env";
+import { discoveryPublicClient } from "@/lib/connect/discovery";
 import {
-	getCachedCategoryTree,
-	getCachedHotProducts,
-	getCachedProductsFirstPage,
-	getCachedPublicPosts,
-	getCachedRecommendedSellers,
-} from "@/lib/api/cached";
-import type { HomeTabBootstrapV1 } from "@/lib/api/tab-bootstrap";
-import { defaultLocale } from "@/lib/intl/locales";
-import { categoryGroupsFromTree } from "@/lib/market/categoryGroups";
+	type HomeBlocksResponse,
+	homeBlocksResponseFromRpc,
+} from "@/lib/discovery/home-blocks";
+import type { AppLocale } from "@/lib/intl/locales";
+import { PUBLIC_CACHE_TAGS } from "@/lib/seo/tags";
 
-export const EMPTY_HOME_BOOTSTRAP: HomeTabBootstrapV1 = {
-	schemaVersion: "home.v3",
-	hotProducts: [],
-	products: { data: { records: [] } },
-	recommendedSellers: [],
-	posts: { pageSize: 8, nextPageToken: "", records: [] },
-	categoryGroups: [],
-};
+export const HOME_SECTION_TIMEOUT_MS = 4_000;
 
-export async function loadHomeRenderBootstrap(): Promise<HomeTabBootstrapV1> {
-	const [hotProducts, products, recommendedSellers, posts, categoryTree] =
-		await Promise.all([
-			getCachedHotProducts(8, defaultLocale),
-			getCachedProductsFirstPage(100),
-			getCachedRecommendedSellers(24),
-			getCachedPublicPosts(8),
-			getCachedCategoryTree(defaultLocale),
-		]);
-	return {
-		schemaVersion: "home.v3",
-		hotProducts,
-		products,
-		recommendedSellers,
-		posts,
-		categoryGroups: categoryGroupsFromTree(categoryTree),
-	};
+function homeSectionSignal(): AbortSignal {
+	return AbortSignal.timeout(
+		Math.min(HOME_SECTION_TIMEOUT_MS, getEnv().apiTimeoutMs),
+	);
+}
+
+async function readCachedHomeBlocks(
+	locale: AppLocale,
+): Promise<HomeBlocksResponse> {
+	"use cache";
+	cacheTag(
+		PUBLIC_CACHE_TAGS.products,
+		PUBLIC_CACHE_TAGS.sellers,
+		PUBLIC_CACHE_TAGS.posts,
+		PUBLIC_CACHE_TAGS.categories,
+	);
+	applyCacheTier("COMMERCE_LIVE");
+	return timedFetch(
+		"home-blocks",
+		async () => {
+			const response = homeBlocksResponseFromRpc(
+				await discoveryPublicClient({ locale }).listHomeBlocks(
+					{},
+					{ signal: homeSectionSignal() },
+				),
+			);
+			if (response.partial) {
+				throw new Error();
+			}
+			return response;
+		},
+		{
+			key: ["home-blocks", locale],
+			endpoint: "DiscoveryPublicService/ListHomeBlocks",
+		},
+	);
+}
+
+async function readFreshHomeBlocks(
+	locale: AppLocale,
+): Promise<HomeBlocksResponse> {
+	const response = await discoveryPublicClient({ locale }).listHomeBlocks(
+		{},
+		{ signal: homeSectionSignal() },
+	);
+	return homeBlocksResponseFromRpc(response);
+}
+
+export async function readHomeBlocks(
+	locale: AppLocale,
+): Promise<HomeBlocksResponse> {
+	await connection();
+	try {
+		return await readCachedHomeBlocks(locale);
+	} catch {
+		return readFreshHomeBlocks(locale);
+	}
 }

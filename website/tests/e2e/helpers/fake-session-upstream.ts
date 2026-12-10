@@ -9,6 +9,10 @@ import {
 
 export const GET_SESSION_PATH =
 	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession";
+export const LIST_HOME_BLOCKS_PATH =
+	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks";
+export const LIST_CATEGORIES_PATH =
+	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories";
 
 export const SESSION_VALUE_PREFIX = "e2e-session-";
 
@@ -71,6 +75,18 @@ export function createFakeSessionUpstream(): http.Server {
 		const url = new URL(req.url ?? "/", "http://upstream.invalid");
 		if (url.pathname === "/healthz") {
 			res.writeHead(200, { "content-type": "text/plain" }).end("ok");
+			return;
+		}
+		if (url.pathname.endsWith(LIST_HOME_BLOCKS_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ blocks: [], partial: false }));
+			return;
+		}
+		if (url.pathname.endsWith(LIST_CATEGORIES_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ categories: [] }));
 			return;
 		}
 		if (url.pathname.endsWith(LIST_POSTS_PATH)) {

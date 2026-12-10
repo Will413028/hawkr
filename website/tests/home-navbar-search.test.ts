@@ -53,9 +53,10 @@ test("home keeps member search in the desktop navbar and moves only its mobile c
 	);
 	assert.match(
 		homeSource,
-		/<HomeMemberMobileSearch\b[^>]*\/>\s*<Suspense fallback=\{null\}>\s*<HomeContent\b(?=[^>]*\binitialSnapshot=\{snapshot\})[^>]*\/>/,
+		/<HomeMemberMobileSearch\b[^>]*\/>\s*<HomeSectionErrorBoundary>[\s\S]*?<HomeCategorySection locale=\{locale\} \/>/,
 	);
-	assert.equal(homeSource.match(/<Suspense/g)?.length, 1);
+	assert.match(homeSource, /<HomeBlocks locale=\{locale\} \/>/);
+	assert.equal(homeSource.match(/<Suspense/g)?.length, 2);
 	assert.match(memberSearchSource, /const \{ status \} = useAuth\(\)/);
 	assert.match(memberSearchSource, /if \(status !== "signedIn"\) return null/);
 	assert.match(memberSearchSource, /data-home-member-search/);

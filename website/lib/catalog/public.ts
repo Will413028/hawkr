@@ -153,6 +153,7 @@ export async function listProducts(
 		sort?: ProductSort;
 		pageSize?: number;
 		pageToken?: string;
+		collectionId?: string;
 	},
 	opts: CatalogReadOptions = {},
 ): Promise<ProductCardPage> {
@@ -163,6 +164,7 @@ export async function listProducts(
 			sort: params.sort ?? ProductSort.UNSPECIFIED,
 			pageSize: params.pageSize ?? 0,
 			pageToken: params.pageToken ?? "",
+			...(params.collectionId ? { collectionId: params.collectionId } : {}),
 		},
 		call,
 	);
