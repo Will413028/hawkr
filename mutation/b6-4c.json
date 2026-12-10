@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "max-quantity-ignores-line-cap",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "maxQuantity := min(p.Available, int32(model.MaxLineQuantity))",
+      "new": "maxQuantity := p.Available",
+      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+      "why": "只取庫存會讓庫存大於單列上限的商品得到錯誤的最大件數。"
+    },
+    {
+      "id": "max-quantity-ignores-stock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "maxQuantity := min(p.Available, int32(model.MaxLineQuantity))",
+      "new": "maxQuantity := int32(model.MaxLineQuantity)",
+      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+      "why": "只取單列上限會讓庫存較少的商品得到錯誤的最大件數。"
+    },
+    {
+      "id": "client-clamp-uses-literal-99",
+      "stack": "website",
+      "file": "website/features/cart/CartClient.tsx",
+      "old": "Math.min(maxQuantity, Math.floor(quantity))",
+      "new": "Math.min(99, Math.floor(quantity))",
+      "test": "features/cart/CartClient.quantity.unit.test.ts clamps a typed quantity through commitQty and disables increment at the server maximum",
+      "why": "client 寫死 99 會忽略伺服器下發的該列數量上限。"
+    },
+    {
+      "id": "client-drops-max-quantity-message",
+      "stack": "website",
+      "file": "website/features/cart/components/CartProductTile.tsx",
+      "old": "const quantityHint =\n\t\tatMax && !isUnavailable ? item.maxQuantityMessage?.message : undefined;",
+      "new": "const quantityHint = undefined;",
+      "test": "features/cart/CartClient.quantity.unit.test.ts clamps a typed quantity through commitQty and disables increment at the server maximum",
+      "why": "不顯示伺服器原因句會讓買家看不到數量被夾到上限的原因。"
+    },
+    {
+      "id": "insufficient-stock-sets-duplicate-max-message",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "if p.Status == catalog.PurchaseInsufficientStock {\n\t\treturn maxQuantity, nil\n\t}",
+      "new": "",
+      "test": "internal/modules/cart ^TestGetCartInsufficientStockLineOmitsMaxQuantityMessage$",
+      "why": "移除 insufficient-stock 的早退會重複下發已在 unavailability 提供的庫存句。"
+    },
+    {
+      "id": "client-enables-quantity-controls-at-zero-max",
+      "stack": "website",
+      "file": "website/features/cart/components/CartProductTile.tsx",
+      "old": "max < 1 ||\n\t\t(item.unavailability != null &&\n\t\t\treason !== CartLineUnavailableReason.INSUFFICIENT_STOCK)",
+      "new": "item.unavailability != null &&\n\t\treason !== CartLineUnavailableReason.INSUFFICIENT_STOCK",
+      "test": "features/cart/CartClient.quantity.unit.test.ts disables all quantity controls at zero so no remove confirmation can run",
+      "why": "移除零上限停用條件會讓數量控制仍可操作並觸發刪除確認。"
+    },
+    {
+      "id": "client-shows-max-message-alongside-unavailability",
+      "stack": "website",
+      "file": "website/features/cart/components/CartProductTile.tsx",
+      "old": "const quantityHint =\n\t\tatMax && !isUnavailable ? item.maxQuantityMessage?.message : undefined;",
+      "new": "const quantityHint = atMax ? item.maxQuantityMessage?.message : undefined;",
+      "test": "features/cart/CartClient.quantity.unit.test.ts clamps the stepper through directUpdateQty to the server maximum",
+      "why": "同時顯示 max quantity 與 unavailability 會讓同一句庫存提示重複。"
+    }
+  ]
+}

@@ -64,6 +64,11 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 		price: "120",
 		quantity: 2,
 		availableQuantity: 20,
+		maxQuantity: 20,
+		maxQuantityMessage: {
+			locale: "zh-TW",
+			message: "這個商品規格目前只剩 20 件",
+		},
 	}));
 	const mutations: { method: string; skuIds: string[]; quantity?: number }[] =
 		[];

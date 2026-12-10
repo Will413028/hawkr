@@ -107,6 +107,11 @@ test("every add-to-cart refusal carries tone: error", () => {
 test("cart renders server-owned unavailable messages and selected shipping previews", () => {
 	const tile = read("features/cart/components/CartProductTile.tsx");
 	assert.match(tile, /unavailability\?\.message\?\.message/);
+	assert.match(tile, /item\.maxQuantityMessage\?\.message/);
+	const client = read("features/cart/CartClient.tsx");
+	assert.match(client, /clampCartQuantity\(parsed, item\.maxQuantity\)/);
+	assert.match(client, /clampCartQuantity\(n, item\.maxQuantity\)/);
+	assert.doesNotMatch(client, /目前僅剩/);
 	const group = read("features/cart/components/SellerGroupCard.tsx");
 	assert.match(group, /shippingFeePreview/);
 	assert.match(group, /latestUnconfigured/);

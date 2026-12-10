@@ -338,14 +338,17 @@ func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	x1 := f.sku(storeX, 200, 50)
-	y1 := f.sku(storeY, 30, 50)
+	y1 := f.sku(storeY, 30, 120)
 	x2 := f.sku(storeX, 100, 1)
 	gone := f.sku(storeY, 10, 50)
+	hidden := f.sku(storeX, 10, 5)
 	f.add(ownerA, x1, 2)
 	f.add(ownerA, y1, 1)
 	f.add(ownerA, x2, 1)
 	f.add(ownerA, gone, 1)
+	f.add(ownerA, hidden, 1)
 	f.setSku(x2, func(s *catalog.SkuSnapshot) { s.StockQty = 0 })
+	f.setSku(hidden, func(s *catalog.SkuSnapshot) { s.Active = false })
 	f.catalog.mu.Lock()
 	delete(f.catalog.skus, gone)
 	f.catalog.mu.Unlock()
@@ -354,15 +357,24 @@ func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.TotalQuantity != 5 || len(c.Groups) != 3 {
-		t.Fatalf("total = %d, groups = %d; want 5 and 3", c.TotalQuantity, len(c.Groups))
+	if c.TotalQuantity != 6 || len(c.Groups) != 3 {
+		t.Fatalf("total = %d, groups = %d; want 6 and 3", c.TotalQuantity, len(c.Groups))
 	}
 	x, y, missing := c.Groups[0], c.Groups[1], c.Groups[2]
-	if x.StoreID != storeX || len(x.Lines) != 2 || x.Lines[0].SkuID != x1 || x.Lines[1].SkuID != x2 {
+	if x.StoreID != storeX || len(x.Lines) != 3 || x.Lines[0].SkuID != x1 || x.Lines[1].SkuID != x2 || x.Lines[2].SkuID != hidden {
 		t.Fatalf("store X group = %+v", x)
 	}
 	if x.Lines[1].Purchase.Status != catalog.PurchaseOutOfStock || x.Lines[0].Purchase.Status != catalog.PurchaseOK {
 		t.Fatalf("store X statuses = %v, %v", x.Lines[0].Purchase, x.Lines[1].Purchase)
+	}
+	if x.Lines[0].MaxQuantity != 50 || x.Lines[0].MaxQuantityMessage == nil || x.Lines[0].MaxQuantityMessage.Text != "這個商品規格目前只剩 50 件" {
+		t.Fatalf("stock-bound quantity = %d, message = %+v; want 50 and stock sentence", x.Lines[0].MaxQuantity, x.Lines[0].MaxQuantityMessage)
+	}
+	if x.Lines[1].MaxQuantity != 0 || x.Lines[1].MaxQuantityMessage != nil {
+		t.Fatalf("out-of-stock quantity = %d, message = %+v; want 0 and no message", x.Lines[1].MaxQuantity, x.Lines[1].MaxQuantityMessage)
+	}
+	if x.Lines[2].Purchase.Status != catalog.PurchaseNotPurchasable || x.Lines[2].MaxQuantity != 0 || x.Lines[2].MaxQuantityMessage != nil {
+		t.Fatalf("hidden line = %+v; want not purchasable, 0 and no message", x.Lines[2])
 	}
 	if x.SelectedSubtotal != 400 || x.ShippingFee == nil || !x.ShippingFee.Configured || x.ShippingFee.Fee != 60 {
 		t.Fatalf("store X subtotal = %d, fee = %+v; want 400 and configured 60", x.SelectedSubtotal, x.ShippingFee)
@@ -370,8 +382,14 @@ func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
 	if y.StoreID != storeY || y.SelectedSubtotal != 30 || y.ShippingFee == nil || y.ShippingFee.Configured {
 		t.Fatalf("store Y group = %+v, fee = %+v; want subtotal 30 and fee not configured", y, y.ShippingFee)
 	}
+	if y.Lines[0].MaxQuantity != 99 || y.Lines[0].MaxQuantityMessage == nil || y.Lines[0].MaxQuantityMessage.Text != "同一個規格在購物車裡最多 99 件" {
+		t.Fatalf("cap-bound quantity = %d, message = %+v; want 99 and cap sentence", y.Lines[0].MaxQuantity, y.Lines[0].MaxQuantityMessage)
+	}
 	if missing.StoreID != 0 || len(missing.Lines) != 1 || missing.Lines[0].Sku != nil || missing.Lines[0].Purchase.Status != catalog.PurchaseNotPurchasable || missing.ShippingFee != nil {
 		t.Fatalf("missing sku group = %+v", missing)
+	}
+	if missing.Lines[0].MaxQuantity != 0 || missing.Lines[0].MaxQuantityMessage != nil {
+		t.Fatalf("missing sku quantity = %d, message = %+v; want 0 and no message", missing.Lines[0].MaxQuantity, missing.Lines[0].MaxQuantityMessage)
 	}
 
 	free, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x1})
@@ -391,6 +409,23 @@ func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
 	}
 	if free.Groups[1].ShippingFee != nil {
 		t.Fatal("unselected store has a shipping preview")
+	}
+}
+
+func TestGetCartInsufficientStockLineOmitsMaxQuantityMessage(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	sku := f.sku(storeX, 100, 5)
+	f.add(ownerA, sku, 5)
+	f.setSku(sku, func(s *catalog.SkuSnapshot) { s.StockQty = 3 })
+
+	c, err := f.m.Cart(context.Background(), buyerA, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := c.Groups[0].Lines[0]
+	if line.Purchase.Status != catalog.PurchaseInsufficientStock || line.MaxQuantity != 3 || line.MaxQuantityMessage != nil {
+		t.Fatalf("line = %+v; want insufficient stock, max 3 and no max message", line)
 	}
 }
 

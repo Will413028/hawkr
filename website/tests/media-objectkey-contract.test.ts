@@ -103,6 +103,13 @@ test("orders ignore the item/root/nested image names the wire has never carried"
 test("cart line image comes from the generated Image URI template", () => {
 	const item = create(CartLineSchema, {
 		skuId: "308",
+		quantity: 1,
+		availableQuantity: 1,
+		maxQuantity: 1,
+		maxQuantityMessage: {
+			locale: "zh-TW",
+			message: "這個商品規格目前只剩 1 件",
+		},
 		image: create(ImageSchema, {
 			uriTemplate:
 				"https://test-media.example.com/i/{preset}/public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",

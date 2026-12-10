@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -30,8 +31,10 @@ type Purchased struct {
 
 type LineView struct {
 	Line
-	Sku      *catalog.SkuSnapshot
-	Purchase catalog.Purchase
+	Sku                *catalog.SkuSnapshot
+	Purchase           catalog.Purchase
+	MaxQuantity        int32
+	MaxQuantityMessage *uitext.Message
 }
 
 type ShippingFeePreview struct {

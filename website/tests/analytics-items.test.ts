@@ -48,6 +48,12 @@ test("cartItemToGA4 carries skuId variant and int64 id as string", () => {
 			title: "草莓",
 			price: BigInt(1200),
 			quantity: 2,
+			availableQuantity: 2,
+			maxQuantity: 2,
+			maxQuantityMessage: {
+				locale: "zh-TW",
+				message: "這個商品規格目前只剩 2 件",
+			},
 		}),
 		"莓好農園",
 	);
