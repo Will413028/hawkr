@@ -74,12 +74,22 @@ describe("cart store selection", () => {
 		});
 	});
 
-	it("normalizes a legacy cross-store selection to one store", () => {
+	it("normalizes cross-store selection while retaining unavailable rows", () => {
 		expect(
 			reconcileCartSelection(groups, { a1: true, a2: true, b1: true }, true),
 		).toEqual({
 			a1: true,
-			a2: false,
+			a2: true,
+			b1: false,
+		});
+	});
+
+	it("retains unavailable rows in an explicitly selected store after refresh", () => {
+		expect(
+			reconcileCartSelection(groups, { a1: true, a2: true, b1: false }, false),
+		).toEqual({
+			a1: true,
+			a2: true,
 			b1: false,
 		});
 	});

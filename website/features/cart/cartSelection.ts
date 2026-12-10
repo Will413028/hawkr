@@ -65,9 +65,7 @@ export function reconcileCartSelection(
 ): CartSelection {
 	const rows = rowsOf(groups);
 	const purchasable = ({ line }: { line: CartLine }) => !line.unavailability;
-	const retained = rows.find(
-		({ line }) => previous[line.skuId] && purchasable({ line }),
-	);
+	const retained = rows.find(({ line }) => previous[line.skuId]);
 	const defaultItem =
 		selectDefault && Object.keys(previous).length === 0
 			? rows.find(purchasable)
@@ -81,9 +79,8 @@ export function reconcileCartSelection(
 	return Object.fromEntries(
 		rows.map(({ groupKey, line }) => [
 			line.skuId,
-			!line.unavailability &&
-				groupKey === sellerKey &&
-				(!!defaultItem || !!previous[line.skuId]),
+			groupKey === sellerKey &&
+				(defaultItem ? purchasable({ line }) : !!previous[line.skuId]),
 		]),
 	);
 }
