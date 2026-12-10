@@ -154,7 +154,19 @@ test("cart store cards carry the canonical store_code used for the seller link",
 			name: "Store",
 			status: StoreCardStatus.OPEN,
 		}),
-		lines: [create(CartLineSchema, { skuId: "sku-1", title: "Product" })],
+		lines: [
+			create(CartLineSchema, {
+				skuId: "sku-1",
+				title: "Product",
+				quantity: 1,
+				availableQuantity: 1,
+				maxQuantity: 1,
+				maxQuantityMessage: {
+					locale: "zh-TW",
+					message: "這個商品規格目前只剩 1 件",
+				},
+			}),
+		],
 	});
 	assert.equal(group.store?.id, STORE_ID);
 	assert.equal(group.store?.storeCode, STORE_CODE);

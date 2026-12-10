@@ -51,7 +51,7 @@
    "file": "backend/internal/modules/cart/internal/line/assemble.go",
    "old": "\t\treturn model.ShippingFeePreview{}, nil\n",
    "new": "\t\treturn model.ShippingFeePreview{Configured: true}, nil\n",
-   "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndHidesDeletedSkusAsNotPurchasable$",
+   "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
    "why": "未設定運費顯示成 0 元運費（D10）。"
   },
   {

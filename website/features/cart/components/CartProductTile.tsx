@@ -5,7 +5,6 @@ import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
-import { cartLineQuantityLimit } from "@/features/cart/cartQuantity";
 import type { CartLine } from "@/lib/cart";
 import { imageUri } from "@/lib/media/image";
 
@@ -91,9 +90,11 @@ export function CartProductTile({
 	const stock = item.availableQuantity;
 	const stockLow = stock > 0 && stock <= 5;
 	const reason = item.unavailability?.reason;
+	const max = item.maxQuantity;
 	const quantityUnavailable =
-		item.unavailability != null &&
-		reason !== CartLineUnavailableReason.INSUFFICIENT_STOCK;
+		max < 1 ||
+		(item.unavailability != null &&
+			reason !== CartLineUnavailableReason.INSUFFICIENT_STOCK);
 	const lineTotal =
 		item.price === undefined ? undefined : item.price * BigInt(item.quantity);
 	const onSale =
@@ -101,8 +102,10 @@ export function CartProductTile({
 		item.compareAtPrice !== undefined &&
 		item.compareAtPrice > item.price;
 	const qtyDraft = editingValue ?? String(item.quantity);
-	const max = cartLineQuantityLimit(stock);
 	const atMax = item.quantity >= max;
+	const quantityHintId = React.useId();
+	const quantityHint =
+		atMax && !isUnavailable ? item.maxQuantityMessage?.message : undefined;
 	const inputDisabled =
 		quantityUnavailable || operationBlocked || pendingAction != null;
 	const checkboxDisabled =
@@ -156,6 +159,13 @@ export function CartProductTile({
 					{item.skuName ? (
 						<small className="cart-tile__spec">規格 : {item.skuName}</small>
 					) : null}
+					<small
+						id={quantityHintId}
+						className="cart-type-support text-hk-muted"
+						role="status"
+					>
+						{quantityHint}
+					</small>
 				</div>
 
 				<div className="cart-tile__meta">
@@ -223,6 +233,7 @@ export function CartProductTile({
 					}}
 					disabled={inputDisabled}
 					aria-label={`${item.title} 數量`}
+					aria-describedby={quantityHintId}
 					aria-busy={pendingAction === "commit-quantity" || undefined}
 				/>
 				<Button

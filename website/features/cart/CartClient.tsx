@@ -8,10 +8,6 @@ import Link from "@/components/shared/Link";
 import ZoneUnavailable from "@/components/shared/ZoneUnavailable";
 import Button from "@/components/ui/Button";
 import {
-	cartLineQuantityLimit,
-	clampCartLineQuantity,
-} from "@/features/cart/cartQuantity";
-import {
 	cartSellerKeyOf,
 	cartStoreIdForGroup,
 	reconcileCartSelection,
@@ -48,6 +44,13 @@ import { useCartCoupons } from "@/lib/hooks/useCartCoupons";
 import { useCheckoutValidation } from "@/lib/hooks/useCheckoutValidation";
 import { imageUri } from "@/lib/media/image";
 import { CartPageHeader } from "./components/CartPageHeader";
+
+export function clampCartQuantity(
+	quantity: number,
+	maxQuantity: number,
+): number {
+	return Math.max(0, Math.min(maxQuantity, Math.floor(quantity)));
+}
 
 const STALE_VALIDATE_MS = 60_000;
 const ADDRESS_PROMPT = "請選擇收件地址";
@@ -405,31 +408,35 @@ export default function CartClient() {
 
 	const commitQty = async (id: string) => {
 		const raw = editingQty[id];
-		setEditingQty((m) => {
-			const next = { ...m };
-			delete next[id];
-			return next;
-		});
 		if (raw == null) return;
 		const item = cart.items.find((it) => it.skuId === id);
-		if (!item) return;
-		const parsed = Math.floor(Number(raw));
-		if (raw.trim() === "" || !Number.isFinite(parsed) || parsed < 1) return;
-		const max = cartLineQuantityLimit(item.availableQuantity);
-		if (max < 1) return;
-		const clamped = clampCartLineQuantity(parsed, item.availableQuantity);
-		if (clamped !== item.quantity) await cart.updateQty(id, clamped);
-		if (clamped < parsed) {
-			emitCartToast({
-				message: `「${item.title}」目前僅剩 ${clamped} 件`,
-				actionLabel: "知道了",
-				actionHref: "/cart",
+		const clearEditingQuantity = () =>
+			setEditingQty((current) => {
+				const next = { ...current };
+				delete next[id];
+				return next;
 			});
+		if (!item) {
+			clearEditingQuantity();
+			return;
 		}
+		const parsed = Math.floor(Number(raw));
+		if (
+			raw.trim() === "" ||
+			!Number.isFinite(parsed) ||
+			parsed < 1 ||
+			item.maxQuantity < 1
+		) {
+			clearEditingQuantity();
+			return;
+		}
+		const clamped = clampCartQuantity(parsed, item.maxQuantity);
+		if (clamped !== item.quantity) await cart.updateQty(id, clamped);
+		clearEditingQuantity();
 	};
 
 	const directUpdateQty = async (item: CartLine, n: number) => {
-		const clamped = clampCartLineQuantity(n, item.availableQuantity);
+		const clamped = clampCartQuantity(n, item.maxQuantity);
 		if (clamped === 0) {
 			if (!window.confirm(`確定要從購物車移除「${item.title}」？`)) return;
 			const group = cart.groups.find((candidate) =>
@@ -440,13 +447,6 @@ export default function CartClient() {
 			return;
 		}
 		await cart.updateQty(item.skuId, clamped);
-		if (clamped !== n) {
-			emitCartToast({
-				message: `「${item.title}」目前僅剩 ${clamped} 件`,
-				actionLabel: "知道了",
-				actionHref: "/cart",
-			});
-		}
 	};
 
 	const handleSaveForLater = async (item: CartLine) => {

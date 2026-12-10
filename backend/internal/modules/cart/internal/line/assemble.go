@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -38,6 +39,7 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 			v.Sku = &snap
 		}
 		v.Purchase = snap.Purchase(l.Quantity)
+		v.MaxQuantity, v.MaxQuantityMessage = quantityLimit(uitext.LocaleFrom(ctx), v.Purchase)
 		i, seen := index[snap.StoreID]
 		if !seen {
 			i = len(out.Groups)
@@ -64,6 +66,26 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 		g.ShippingFee = &preview
 	}
 	return out, nil
+}
+
+func quantityLimit(loc uitext.Locale, p catalog.Purchase) (int32, *uitext.Message) {
+	if p.Status != catalog.PurchaseOK && p.Status != catalog.PurchaseInsufficientStock {
+		return 0, nil
+	}
+	maxQuantity := min(p.Available, int32(model.MaxLineQuantity))
+	if maxQuantity <= 0 {
+		return 0, nil
+	}
+	if p.Status == catalog.PurchaseInsufficientStock {
+		return maxQuantity, nil
+	}
+	var message uitext.Message
+	if p.Available < model.MaxLineQuantity {
+		message = text.CartInsufficientStock(loc, text.CartInsufficientStockArgs{Available: int(maxQuantity)})
+	} else {
+		message = text.CartQuantityLimitExceeded(loc, text.CartQuantityLimitExceededArgs{Max: int(maxQuantity)})
+	}
+	return maxQuantity, &message
 }
 
 func (s *Service) preview(ctx context.Context, storeID, subtotal int64) (model.ShippingFeePreview, error) {

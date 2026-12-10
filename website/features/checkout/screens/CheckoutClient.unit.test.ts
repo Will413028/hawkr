@@ -86,6 +86,11 @@ function checkoutLine() {
 		title: "商品",
 		quantity: 1,
 		availableQuantity: 2,
+		maxQuantity: 2,
+		maxQuantityMessage: {
+			locale: "zh-TW",
+			message: "這個商品規格目前只剩 2 件",
+		},
 		price: BigInt(100),
 	});
 }
@@ -169,6 +174,11 @@ describe("CheckoutClient cart read errors", () => {
 			title: "商品",
 			quantity: 1,
 			availableQuantity: 2,
+			maxQuantity: 2,
+			maxQuantityMessage: {
+				locale: "zh-TW",
+				message: "這個商品規格目前只剩 2 件",
+			},
 			price: BigInt(100),
 		});
 		checkoutMocks.cartValue = {

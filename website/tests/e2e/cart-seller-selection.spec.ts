@@ -31,6 +31,8 @@ type MockLine = {
 	price: string;
 	quantity: number;
 	availableQuantity: number;
+	maxQuantity: number;
+	maxQuantityMessage?: { locale: string; message: string };
 	unavailability?: {
 		reason: string;
 		message: { locale: string; message: string };
@@ -56,6 +58,18 @@ function item(
 		price,
 		quantity,
 		availableQuantity,
+		maxQuantity: unavailable ? 0 : Math.min(99, availableQuantity),
+		...(!unavailable && availableQuantity > 0
+			? {
+					maxQuantityMessage: {
+						locale: "zh-TW",
+						message:
+							availableQuantity < 99
+								? `這個商品規格目前只剩 ${availableQuantity} 件`
+								: `同一個規格在購物車裡最多 ${Math.min(99, availableQuantity)} 件`,
+					},
+				}
+			: {}),
 		...(unavailable
 			? {
 					unavailability: {

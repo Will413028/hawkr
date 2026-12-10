@@ -20,6 +20,12 @@ const line = (skuId: string, unavailable = false) =>
 		skuId,
 		productId: `product-${skuId}`,
 		title: skuId,
+		quantity: 1,
+		availableQuantity: 5,
+		maxQuantity: unavailable ? 0 : 5,
+		maxQuantityMessage: unavailable
+			? undefined
+			: { locale: "zh-TW", message: "這個商品規格目前只剩 5 件" },
 		unavailability: unavailable
 			? create(CartLineUnavailabilitySchema, {})
 			: undefined,

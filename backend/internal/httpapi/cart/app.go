@@ -193,7 +193,10 @@ func toPreview(p cart.ShippingFeePreview) *pb.ShippingFeePreview {
 }
 
 func (h *App) toLine(loc uitext.Locale, l cart.LineView) (*pb.CartLine, error) {
-	out := &pb.CartLine{SkuId: l.SkuID.String(), Quantity: l.Quantity, AvailableQuantity: l.Purchase.Available}
+	out := &pb.CartLine{SkuId: l.SkuID.String(), Quantity: l.Quantity, AvailableQuantity: l.Purchase.Available, MaxQuantity: l.MaxQuantity}
+	if l.MaxQuantityMessage != nil {
+		out.MaxQuantityMessage = rpc.LocalizedMessage(*l.MaxQuantityMessage)
+	}
 	if s := l.Sku; s != nil {
 		out.ProductId, out.Title, out.SkuName = s.ProductID.String(), s.ProductTitle, s.SkuName
 		out.Price, out.CompareAtPrice = &s.Price, s.CompareAtPrice
