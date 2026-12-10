@@ -12,11 +12,12 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | `max_limit_snapshot` 限購 | catalog 有每人限購 | 不成立：`MaxLimit` 等於庫存，沒有獨立限購 | 寫入時檢查即時庫存 | 改成寫入時呼叫 `SkuSnapshot.Purchase` |
 | `status`／`checkout_id`／`lock_expire_time` 鎖定 | 結帳期間凍結購物車 | 不成立：扣住歸 ordering 同一個 transaction（D2） | 結帳時扣庫存、建單，購物車不鎖 | 刪除（CD3–CD6、CD16、CD17 一併消失） |
 | `store_id` 欄 | 讀購物車時要分店家 | 不成立：店家由 catalog 即時給 | 不存衍生資料 | 刪除 |
-| `updated_at` 觸發函式 | 多個寫入路徑要一致更新時間 | 不成立：寫入只有本模組三支 query（`UpsertLine`、`UpdateLineQuantity`、`DecrementPurchasedLines`），都帶 `@now` | 應用端寫時間，測試注入 clock | 改成 query 參數；欄位本身是保存期限的依據（下一列） |
-| 只清訪客車的 `GuestCartCleanupJob`；登入者的列永久保存 | 訪客車會無限增長 | 訪客車不成立（D1）；但登入者也需要保存期限：已下架的規格會長期佔住 100 列上限，個資沒有期限 | commercetools `deleteDaysAfterLastModification` 預設 90 天、Saleor 有使用者的 checkout 90 天、Shopify cart 30 天，都依最後修改時間、整台為單位（2026-12-11 查官方文件） | 每日 River job `cart.expire`：整台 90 天未修改就刪，拿同一把買家鎖（ADR D18，Will 2026-12-11） |
+| `updated_at` 觸發函式 | 多個寫入路徑要一致更新時間 | 不成立：整台的修改時間只有本模組的寫入路徑會改，都在寫入的同一個 transaction 內更新（`OpenCart`、`TouchCart`，帶 `@now`） | 應用端寫時間，測試注入 clock | 改成 query 參數；欄位移到 `cart.carts`，是保存期限的依據（下一列）；`cart_lines` 不再有 `updated_at`（D20） |
+| 只清訪客車的 `GuestCartCleanupJob`；登入者的列永久保存 | 訪客車會無限增長 | 訪客車不成立（D1）；但登入者也需要保存期限：已下架的規格會長期佔住 100 列上限，個資沒有期限 | commercetools `deleteDaysAfterLastModification` 預設 90 天、Saleor 有使用者的 checkout 90 天、Shopify cart 30 天，都依最後修改時間、整台為單位（2026-12-11 查官方文件） | 每日 River job `cart.expire`：整台 90 天未修改就刪，以 `cart.carts.updated_at` 判斷、`FOR UPDATE SKIP LOCKED` 跳過正在被寫入的購物車（ADR D18、D20，Will 2026-12-11） |
 | 自買防護（Seller／Buyer `ResolvePrincipals` 比對） | 不能買自己店的商品 | 成立 | 加入時比對商品店家與呼叫者的店家 | 改成 seller `StoreIDsByAccount` 包含商品店家就拒絕；訪客例外不存在 |
 | 數量 `<=0`、`0` 代表刪除 | 舊 API 一支方法兼刪除 | 不成立：刪除有自己的方法（D5） | Shopify `cartLinesRemove` 獨立 | 數量 1–99，0 是 invalid_argument |
-| 無列數上限 | — | 有風險：超過 catalog 批次 200 時整車讀不到（CD11） | 上限設在讀取的批次上限以內 | 100 列，advisory lock 保證並發不超過 |
+| 無列數上限 | — | 有風險：超過 catalog 批次 200 時整車讀不到（CD11） | 上限設在讀取的批次上限以內 | 100 列，寫入先鎖 `cart.carts` 該買家那一列，並發不超過（D20） |
+| 沒有購物車主表：買家鎖用 `pg_advisory_xact_lock`、整台修改時間以改寫每一列的 `updated_at` 模擬（B6-2、B6-6a 新增，非沿用） | 「一張 `cart_lines`」（D1） | 不成立：系統未上線、schema 可改；模擬讓 `updated_at` 兼單列與整台兩種意思、過期要 `GROUP BY` 全表並另加索引 | commercetools `Cart`、Saleor `Checkout`、Shopify `Cart`、Medusa `cart` 都是一台一筆紀錄、修改時間掛在上面，列在底下 | 新增 `cart.carts`（主鍵 `buyer_id`），鎖、修改時間與期限都掛在它；`cart_lines` FK cascade（ADR D20，Will 2026-12-11） |
 | 讀取時查不到的規格歸到店家 ID 0 的組（B6-3a 新增，非沿用） | 讓查不到與已刪的規格沿用依店家分組 | 不成立：catalog 只軟刪，快照會帶已刪規格的店家；查不到只在資料不一致時發生 | 擁有資料的一方不硬刪，或硬刪時發事件讓參照方同 transaction 清掉（repo 的 `BuyerDeleted` 模式） | 已刪的規格留在原店家的組；查不到回內部錯誤；arch 測試禁止硬刪 catalog 商品與規格（ADR D19，Will 2026-12-11） |
 | 讀取時 catalog 失敗降級成 `LOOKUP_FAILED` | 讀取要盡量顯示 | 不成立：單體內同一個 DB，失敗代表系統錯誤（D4） | 整個請求失敗 | 刪除，讀取失敗整個請求失敗 |
 
@@ -72,7 +73,7 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 
 ## 與 cart-service 的差異
 
-- 資料沒有搬移（系統從未上線），schema 是新的 baseline：一張 `cart.cart_lines`。
+- 資料沒有搬移（系統從未上線），schema 是新的 baseline：`cart.carts`（一位買家一列）與 `cart.cart_lines`。
 - 沒有訪客車、合併、鎖定、快照、快取與 MQ 消費者；唯一的排程是整台 90 天未修改就刪的 `cart.expire`（D18）。
 - 加入是加總、單列上限 99；購物車上限 100 列；超過庫存拒絕並帶可買數量（舊行為是限購拒絕但可整數溢位繞過，CD13）。
 - 已軟刪的規格顯示為不能買，留在原店家的組；查不到的規格是參照完整性被破壞，回內部錯誤（D19），不是 `LOOKUP_FAILED`；catalog 讀取失敗整個請求失敗。

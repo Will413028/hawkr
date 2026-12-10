@@ -134,6 +134,15 @@ func (f *fixture) add(owner cart.Owner, id uuid.UUID, qty int32) {
 	}
 }
 
+func (f *fixture) hasCart(buyerID int64) bool {
+	f.t.Helper()
+	var ok bool
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT EXISTS (SELECT 1 FROM cart.carts WHERE buyer_id = $1)", buyerID).Scan(&ok); err != nil {
+		f.t.Fatal(err)
+	}
+	return ok
+}
+
 func (f *fixture) lines(buyerID int64) map[uuid.UUID]int32 {
 	f.t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), "SELECT sku_id, quantity FROM cart.cart_lines WHERE buyer_id = $1", buyerID)
@@ -497,6 +506,9 @@ func TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction(t *testing.T
 	if err := publish(false); err != nil {
 		t.Fatal(err)
 	}
+	if f.hasCart(buyerA) || !f.hasCart(buyerB) {
+		t.Fatalf("carts: A = %v, B = %v; want only buyer A's cart erased", f.hasCart(buyerA), f.hasCart(buyerB))
+	}
 	if len(f.lines(buyerA)) != 0 || len(f.lines(buyerB)) != 1 {
 		t.Fatalf("after delete: A = %v, B = %v", f.lines(buyerA), f.lines(buyerB))
 	}
@@ -554,6 +566,7 @@ func TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	own := f.sku(storeOwn, 10, 50)
+	f.add(ownerA, f.sku(storeX, 10, 50), 1)
 	_, err := f.m.SetItemQuantity(context.Background(), ownerA, own, 1)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 	f.catalog.mu.Lock()
@@ -592,7 +605,7 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := holder.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('cart.lines:' || $1::bigint, 0))", buyerA); err != nil {
+		if _, err := holder.Exec(ctx, "SELECT 1 FROM cart.carts WHERE buyer_id = $1 FOR UPDATE", buyerA); err != nil {
 			t.Fatal(err)
 		}
 		done := make(chan error, 1)
@@ -601,11 +614,15 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 		deadline := time.Now().Add(30 * time.Second)
 		for time.Now().Before(deadline) {
 			var n int
-			if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&n); err != nil {
+			if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			if n > 0 {
 				waited = true
+				if _, err := holder.Exec(ctx, "SELECT 1 FROM cart.cart_lines WHERE buyer_id = $1 FOR UPDATE NOWAIT", buyerA); err != nil {
+					_ = holder.Rollback(ctx)
+					t.Fatalf("%s changed lines before taking the buyer lock: %v, then %v", name, err, <-done)
+				}
 				break
 			}
 			select {
@@ -678,7 +695,7 @@ func TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly(t *testing.T) {
 	}
 }
 
-func TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock(t *testing.T) {
+func TestExpireSkipsACartBeingChangedAndKeepsItOnceTheChangeCommits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	a, b := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50)
@@ -691,48 +708,45 @@ func TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = holder.Rollback(ctx) }()
-	if _, err := holder.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('cart.lines:' || $1::bigint, 0))", buyerA); err != nil {
+	if _, err := holder.Exec(ctx, "UPDATE cart.carts SET updated_at = $1 WHERE buyer_id = $2", f.clock, buyerA); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := holder.Exec(ctx, "UPDATE cart.cart_lines SET quantity = 2, updated_at = $1 WHERE buyer_id = $2 AND sku_id = $3", f.clock, buyerA, a); err != nil {
-		t.Fatal(err)
+	expireCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	n, err := f.m.Expire(expireCtx)
+	if err != nil {
+		t.Fatalf("expire did not skip the locked cart: %v", err)
 	}
-	done := make(chan error, 1)
-	expired := -1
-	go func() {
-		n, err := f.m.Expire(ctx)
-		expired = n
-		done <- err
-	}()
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		var n int
-		if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		if n > 0 {
-			break
-		}
-		select {
-		case err := <-done:
-			t.Fatalf("expire finished while the buyer lock was held: %v", err)
-		case <-time.After(10 * time.Millisecond):
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("expire never waited for the buyer lock")
-		}
+	if n != 0 {
+		t.Fatalf("expired = %d; want 0 because the only expired cart is being changed", n)
 	}
 	if err := holder.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-done; err != nil {
+	if n, err := f.m.Expire(ctx); err != nil || n != 0 {
+		t.Fatalf("after commit expired = %d, err = %v; want 0 because the cart just changed", n, err)
+	}
+	if got := f.lines(buyerA); len(got) != 2 {
+		t.Fatalf("lines = %v; want both kept", got)
+	}
+}
+
+func TestAnEmptiedCartIsKeptUntilItExpires(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	f.add(ownerA, id, 1)
+	ctx := context.Background()
+	if _, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{id}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.lines(buyerA); len(got) != 2 || got[a] != 2 {
-		t.Fatalf("lines = %v; want both kept because one changed before expiry got the lock", got)
+	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
+	if n, err := f.m.Expire(ctx); err != nil || n != 0 || !f.hasCart(buyerA) {
+		t.Fatalf("expired = %d, err = %v, cart kept = %v; want 0, nil and kept", n, err, f.hasCart(buyerA))
 	}
-	if expired != 0 {
-		t.Fatalf("expired = %d; want 0 because nothing was deleted", expired)
+	f.clock = f.clock.Add(2 * time.Hour)
+	if n, err := f.m.Expire(ctx); err != nil || n != 1 || f.hasCart(buyerA) {
+		t.Fatalf("expired = %d, err = %v, cart kept = %v; want 1, nil and gone", n, err, f.hasCart(buyerA))
 	}
 }
 
@@ -761,6 +775,40 @@ func TestRemovalsCountAsChangesForExpiry(t *testing.T) {
 	}
 	if a, b := f.lines(buyerA), f.lines(buyerB); len(a) != 1 || a[kept] != 1 || len(b) != 1 || b[left] != 1 {
 		t.Fatalf("buyer A = %v, buyer B = %v; want the remaining line of each kept", a, b)
+	}
+}
+
+func TestAnAddStampedBeforeTheCartWasOpenedDoesNotMoveItsTimeBack(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	later := f.clock.Add(time.Hour)
+	if _, err := f.db.Pool().Exec(context.Background(), "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", buyerA, later); err != nil {
+		t.Fatal(err)
+	}
+	f.add(ownerA, id, 1)
+	var got time.Time
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT updated_at FROM cart.carts WHERE buyer_id = $1", buyerA).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(later) {
+		t.Fatalf("updated_at = %v; want it kept at %v", got, later)
+	}
+}
+
+func TestQuantityChangesCountAsChangesForExpiry(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	f.add(ownerA, id, 1)
+	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
+	ctx := context.Background()
+	if _, err := f.m.SetItemQuantity(ctx, ownerA, id, 2); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(2 * time.Hour)
+	if n, err := f.m.Expire(ctx); err != nil || n != 0 || f.lines(buyerA)[id] != 2 {
+		t.Fatalf("expired = %d, err = %v, lines = %v; want 0, nil and the changed line kept", n, err, f.lines(buyerA))
 	}
 }
 

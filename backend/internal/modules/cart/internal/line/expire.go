@@ -19,34 +19,15 @@ const (
 func (s *Service) Expire(ctx context.Context) (int, error) {
 	cutoff := s.d.Now().Add(-model.ExpireAfter)
 	total := 0
-	after := int64(0)
 	for {
-		buyers, err := s.q(ctx).ListExpiredBuyers(ctx, store.ListExpiredBuyersParams{AfterBuyerID: after, Cutoff: cutoff, MaxRows: expireBatch})
+		n, err := s.q(ctx).DeleteExpiredCarts(ctx, store.DeleteExpiredCartsParams{Cutoff: cutoff, MaxRows: expireBatch})
 		if err != nil {
 			return total, err
 		}
-		for _, buyerID := range buyers {
-			var n int64
-			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-				q := s.q(ctx)
-				if err := q.LockBuyerCart(ctx, buyerID); err != nil {
-					return err
-				}
-				var err error
-				n, err = q.DeleteExpiredBuyerLines(ctx, store.DeleteExpiredBuyerLinesParams{BuyerID: buyerID, Cutoff: cutoff})
-				return err
-			})
-			if err != nil {
-				return total, err
-			}
-			if n > 0 {
-				total++
-			}
-		}
-		if len(buyers) < expireBatch {
+		total += int(n)
+		if n == 0 {
 			return total, nil
 		}
-		after = buyers[len(buyers)-1]
 	}
 }
 

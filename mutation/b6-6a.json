@@ -19,13 +19,13 @@
    "why": "已刪規格回到店家 ID 0 的哨兵組（D19）。"
   },
   {
-   "id": "expire-ignores-recent-line",
+   "id": "expire-waits-for-a-cart-being-changed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
-   "old": "WHERE c.buyer_id = $1::bigint\n  AND NOT EXISTS (SELECT 1 FROM cart.cart_lines AS r WHERE r.buyer_id = $1::bigint AND r.updated_at >= $2::timestamptz)",
-   "new": "WHERE c.buyer_id = $1::bigint AND c.updated_at < $2::timestamptz",
-   "test": "internal/modules/cart ^TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock$",
-   "why": "刪除時不再確認整台在等鎖期間沒被修改，挑出後才加入或改數量的購物車被刪（D18）。"
+   "old": "FOR UPDATE SKIP LOCKED",
+   "new": "FOR UPDATE",
+   "test": "internal/modules/cart ^TestExpireSkipsACartBeingChangedAndKeepsItOnceTheChangeCommits$",
+   "why": "過期等正在被修改的購物車，而不是跳過它（D20）。"
   },
   {
    "id": "expire-cutoff-in-the-future",
@@ -67,8 +67,8 @@
    "id": "remove-does-not-touch-cart",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tif err != nil || n == 0 {\n\t\treturn err\n\t}\n\treturn q.TouchBuyerLines(",
-   "new": "\tif err != nil || n >= 0 {\n\t\treturn err\n\t}\n\treturn q.TouchBuyerLines(",
+   "old": "\tif err != nil || n == 0 {\n\t\treturn err\n\t}\n\treturn q.TouchCart(",
+   "new": "\tif err != nil || n >= 0 {\n\t\treturn err\n\t}\n\treturn q.TouchCart(",
    "test": "internal/modules/cart ^TestRemovalsCountAsChangesForExpiry$",
    "why": "移除商品不算修改，買家剛整理過的購物車隔天被過期刪除（code-review R4）。"
   },
@@ -91,13 +91,31 @@
    "why": "改數量時查不到的規格變成零值快照、回使用者面的「不能買」（D19、code-review R3）。"
   },
   {
-   "id": "expire-counts-skipped-buyers",
+   "id": "set-quantity-does-not-touch-cart",
    "stack": "go-integration",
-   "file": "backend/internal/modules/cart/internal/line/expire.go",
-   "old": "\t\t\tif n > 0 {\n\t\t\t\ttotal++",
-   "new": "\t\t\tif n >= 0 {\n\t\t\t\ttotal++",
-   "test": "internal/modules/cart ^TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock$",
-   "why": "沒刪到的買家也被算進過期數（code-review R6）。"
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\treturn q.TouchCart(ctx, store.TouchCartParams{BuyerID: owner.BuyerID,",
+   "new": "\t\treturn nil\n\t\treturn q.TouchCart(ctx, store.TouchCartParams{BuyerID: owner.BuyerID,",
+   "test": "internal/modules/cart ^TestQuantityChangesCountAsChangesForExpiry$",
+   "why": "改數量不算修改，購物車在 90 天到期時被刪（D20）。"
+  },
+  {
+   "id": "expire-ignores-empty-carts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "DELETE FROM cart.carts\nWHERE buyer_id IN (",
+   "new": "DELETE FROM cart.carts\nWHERE buyer_id IN (SELECT l.buyer_id FROM cart.cart_lines AS l) AND buyer_id IN (",
+   "test": "internal/modules/cart ^TestAnEmptiedCartIsKeptUntilItExpires$",
+   "why": "清空的購物車永遠不過期，主表的列無限累積（D20）。"
+  },
+  {
+   "id": "open-cart-moves-time-back",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "SET updated_at = GREATEST(cart.carts.updated_at, EXCLUDED.updated_at)",
+   "new": "SET updated_at = EXCLUDED.updated_at",
+   "test": "internal/modules/cart ^TestAnAddStampedBeforeTheCartWasOpenedDoesNotMoveItsTimeBack$",
+   "why": "並發加入時較早取時的那一筆把修改時間往回寫，違反 CHECK 回內部錯誤（code-review）。"
   }
  ]
 }
