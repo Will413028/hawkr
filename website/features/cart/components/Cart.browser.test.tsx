@@ -1,4 +1,5 @@
 import { create } from "@bufbuild/protobuf";
+import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	CartLineSchema,
 	CartLineUnavailabilitySchema,
@@ -52,13 +53,26 @@ vi.mock("@/lib/hooks/useQueryIdentity", { spy: true });
 const line = (
 	fields: Omit<Partial<CartLine>, "$typeName" | "$unknown"> &
 		Pick<CartLine, "skuId" | "title">,
-) =>
-	create(CartLineSchema, {
+) => {
+	const availableQuantity = fields.availableQuantity ?? 8;
+	const maxQuantity = fields.maxQuantity ?? availableQuantity;
+	const maxQuantityMessage =
+		fields.maxQuantityMessage ??
+		(maxQuantity > 0
+			? create(LocalizedMessageSchema, {
+					locale: "zh-TW",
+					message: `這個商品規格目前只剩 ${maxQuantity} 件`,
+				})
+			: undefined);
+	return create(CartLineSchema, {
 		productId: `product-${fields.skuId}`,
 		quantity: 1,
-		availableQuantity: 8,
+		availableQuantity,
+		maxQuantity,
+		maxQuantityMessage,
 		...fields,
 	});
+};
 
 const products: CartLine[] = [
 	line({
@@ -68,6 +82,7 @@ const products: CartLine[] = [
 		compareAtPrice: BigInt(320),
 		quantity: 2,
 		availableQuantity: 8,
+		maxQuantity: 8,
 		skuName: "1 公斤／包",
 	}),
 	line({
@@ -76,6 +91,7 @@ const products: CartLine[] = [
 		price: BigInt(1280),
 		quantity: 1,
 		availableQuantity: 3,
+		maxQuantity: 3,
 		skuName: "200 公克 × 6 包／組",
 	}),
 ];
@@ -85,6 +101,7 @@ const unavailable: CartLine = line({
 	title: "預覽商品・本週限定蔬菜箱",
 	quantity: 1,
 	availableQuantity: 0,
+	maxQuantity: 0,
 	unavailability: create(CartLineUnavailabilitySchema, {
 		reason: CartLineUnavailableReason.OUT_OF_STOCK,
 	}),
@@ -198,7 +215,7 @@ function SellerSelectionPreview() {
 		setNotice(message);
 	}
 	function updateQuantity(item: CartLine, next: number) {
-		const quantity = Math.max(0, Math.min(item.availableQuantity, next));
+		const quantity = Math.max(0, Math.min(item.maxQuantity, next));
 		if (quantity === 0) removeItems([item.skuId], `已移除 ${item.title}`);
 		else
 			setGroups((current) =>
@@ -369,7 +386,7 @@ function ProductRows({ items = products }: { items?: CartLine[] }) {
 	const [drafts, setDrafts] = useState<Record<string, string | undefined>>({});
 	const [notice, setNotice] = useState("");
 	function changeQuantity(item: CartLine, next: number) {
-		const quantity = Math.max(0, Math.min(item.availableQuantity, next));
+		const quantity = Math.max(0, Math.min(item.maxQuantity, next));
 		setRows((current) =>
 			current.flatMap((row) =>
 				row.skuId !== item.skuId
@@ -747,6 +764,35 @@ async function playPageHeader(container: HTMLElement, onClear: () => void) {
 }
 
 describe("Cart products", () => {
+	it("caps quantity at the server maximum when stock is higher", async () => {
+		const message = "伺服器提供的數量上限提示";
+		const item = line({
+			skuId: "server-max-seven",
+			title: "伺服器上限商品",
+			quantity: 6,
+			availableQuantity: 50,
+			maxQuantity: 7,
+			maxQuantityMessage: create(LocalizedMessageSchema, {
+				locale: "zh-TW",
+				message,
+			}),
+		});
+		const { container } = renderCart(<ProductRows items={[item]} />);
+		const increment = screen.getByRole("button", {
+			name: "增加 伺服器上限商品 數量",
+		});
+		await userEvent.click(increment);
+		expect(
+			(
+				screen.getByRole("spinbutton", {
+					name: "伺服器上限商品 數量",
+				}) as HTMLInputElement
+			).value,
+		).toBe("7");
+		expect((increment as HTMLButtonElement).disabled).toBe(true);
+		await expectTextContains(() => container, message);
+	});
+
 	it("changes quantity and toggles selection by keyboard", async () => {
 		const { container } = renderCart(<ProductRows />);
 		await playProducts(container);

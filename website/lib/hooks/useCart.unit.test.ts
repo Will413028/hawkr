@@ -59,6 +59,11 @@ function cart(title: string) {
 						title,
 						quantity: 1,
 						availableQuantity: 5,
+						maxQuantity: 5,
+						maxQuantityMessage: {
+							locale: "zh-TW",
+							message: "這個商品規格目前只剩 5 件",
+						},
 					}),
 				],
 			}),
@@ -82,6 +87,11 @@ function cartWithLines(
 						title,
 						quantity: 1,
 						availableQuantity: 5,
+						maxQuantity: 5,
+						maxQuantityMessage: {
+							locale: "zh-TW",
+							message: "這個商品規格目前只剩 5 件",
+						},
 					}),
 				),
 			}),

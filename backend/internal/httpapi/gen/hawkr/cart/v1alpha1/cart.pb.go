@@ -647,19 +647,21 @@ func (*ShippingFeePreview_Amount) isShippingFeePreview_Fee() {}
 func (*ShippingFeePreview_NotConfigured) isShippingFeePreview_Fee() {}
 
 type CartLine struct {
-	state             protoimpl.MessageState  `protogen:"open.v1"`
-	SkuId             string                  `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
-	ProductId         string                  `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Title             string                  `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	SkuName           string                  `protobuf:"bytes,4,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
-	Image             *v1alpha1.Image         `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
-	Price             *int64                  `protobuf:"varint,6,opt,name=price,proto3,oneof" json:"price,omitempty"`
-	CompareAtPrice    *int64                  `protobuf:"varint,7,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
-	Quantity          int32                   `protobuf:"varint,8,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	AvailableQuantity int32                   `protobuf:"varint,9,opt,name=available_quantity,json=availableQuantity,proto3" json:"available_quantity,omitempty"`
-	Unavailability    *CartLineUnavailability `protobuf:"bytes,10,opt,name=unavailability,proto3" json:"unavailability,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state              protoimpl.MessageState       `protogen:"open.v1"`
+	SkuId              string                       `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	ProductId          string                       `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Title              string                       `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	SkuName            string                       `protobuf:"bytes,4,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
+	Image              *v1alpha1.Image              `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	Price              *int64                       `protobuf:"varint,6,opt,name=price,proto3,oneof" json:"price,omitempty"`
+	CompareAtPrice     *int64                       `protobuf:"varint,7,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
+	Quantity           int32                        `protobuf:"varint,8,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	AvailableQuantity  int32                        `protobuf:"varint,9,opt,name=available_quantity,json=availableQuantity,proto3" json:"available_quantity,omitempty"`
+	Unavailability     *CartLineUnavailability      `protobuf:"bytes,10,opt,name=unavailability,proto3" json:"unavailability,omitempty"`
+	MaxQuantity        int32                        `protobuf:"varint,11,opt,name=max_quantity,json=maxQuantity,proto3" json:"max_quantity,omitempty"`
+	MaxQuantityMessage *errdetails.LocalizedMessage `protobuf:"bytes,12,opt,name=max_quantity_message,json=maxQuantityMessage,proto3" json:"max_quantity_message,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CartLine) Reset() {
@@ -762,6 +764,20 @@ func (x *CartLine) GetUnavailability() *CartLineUnavailability {
 	return nil
 }
 
+func (x *CartLine) GetMaxQuantity() int32 {
+	if x != nil {
+		return x.MaxQuantity
+	}
+	return 0
+}
+
+func (x *CartLine) GetMaxQuantityMessage() *errdetails.LocalizedMessage {
+	if x != nil {
+		return x.MaxQuantityMessage
+	}
+	return nil
+}
+
 type CartLineUnavailability struct {
 	state         protoimpl.MessageState       `protogen:"open.v1"`
 	Reason        CartLineUnavailableReason    `protobuf:"varint,1,opt,name=reason,proto3,enum=hawkr.cart.v1alpha1.CartLineUnavailableReason" json:"reason,omitempty"`
@@ -848,7 +864,7 @@ const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"\x12ShippingFeePreview\x12\x18\n" +
 	"\x06amount\x18\x01 \x01(\x03H\x00R\x06amount\x12'\n" +
 	"\x0enot_configured\x18\x02 \x01(\bH\x00R\rnotConfiguredB\x05\n" +
-	"\x03fee\"\xe0\x03\n" +
+	"\x03fee\"\xdd\x04\n" +
 	"\bCartLine\x12\x1a\n" +
 	"\x06sku_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x05skuId\x12\"\n" +
 	"\n" +
@@ -861,7 +877,9 @@ const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"\bquantity\x18\b \x01(\x05B\x03\xe0A\x03R\bquantity\x122\n" +
 	"\x12available_quantity\x18\t \x01(\x05B\x03\xe0A\x03R\x11availableQuantity\x12X\n" +
 	"\x0eunavailability\x18\n" +
-	" \x01(\v2+.hawkr.cart.v1alpha1.CartLineUnavailabilityB\x03\xe0A\x03R\x0eunavailabilityB\b\n" +
+	" \x01(\v2+.hawkr.cart.v1alpha1.CartLineUnavailabilityB\x03\xe0A\x03R\x0eunavailability\x12&\n" +
+	"\fmax_quantity\x18\v \x01(\x05B\x03\xe0A\x03R\vmaxQuantity\x12S\n" +
+	"\x14max_quantity_message\x18\f \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\x12maxQuantityMessageB\b\n" +
 	"\x06_priceB\x13\n" +
 	"\x11_compare_at_price\"\xa2\x01\n" +
 	"\x16CartLineUnavailability\x12K\n" +
@@ -923,21 +941,22 @@ var file_hawkr_cart_v1alpha1_cart_proto_depIdxs = []int32{
 	11, // 7: hawkr.cart.v1alpha1.CartStoreGroup.shipping_fee_preview:type_name -> hawkr.cart.v1alpha1.ShippingFeePreview
 	15, // 8: hawkr.cart.v1alpha1.CartLine.image:type_name -> hawkr.common.v1alpha1.Image
 	13, // 9: hawkr.cart.v1alpha1.CartLine.unavailability:type_name -> hawkr.cart.v1alpha1.CartLineUnavailability
-	0,  // 10: hawkr.cart.v1alpha1.CartLineUnavailability.reason:type_name -> hawkr.cart.v1alpha1.CartLineUnavailableReason
-	16, // 11: hawkr.cart.v1alpha1.CartLineUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	1,  // 12: hawkr.cart.v1alpha1.CartAppService.GetCart:input_type -> hawkr.cart.v1alpha1.GetCartRequest
-	3,  // 13: hawkr.cart.v1alpha1.CartAppService.AddCartItem:input_type -> hawkr.cart.v1alpha1.AddCartItemRequest
-	5,  // 14: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:input_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest
-	7,  // 15: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:input_type -> hawkr.cart.v1alpha1.RemoveCartItemsRequest
-	2,  // 16: hawkr.cart.v1alpha1.CartAppService.GetCart:output_type -> hawkr.cart.v1alpha1.GetCartResponse
-	4,  // 17: hawkr.cart.v1alpha1.CartAppService.AddCartItem:output_type -> hawkr.cart.v1alpha1.AddCartItemResponse
-	6,  // 18: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:output_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
-	8,  // 19: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:output_type -> hawkr.cart.v1alpha1.RemoveCartItemsResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	16, // 10: hawkr.cart.v1alpha1.CartLine.max_quantity_message:type_name -> google.rpc.LocalizedMessage
+	0,  // 11: hawkr.cart.v1alpha1.CartLineUnavailability.reason:type_name -> hawkr.cart.v1alpha1.CartLineUnavailableReason
+	16, // 12: hawkr.cart.v1alpha1.CartLineUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	1,  // 13: hawkr.cart.v1alpha1.CartAppService.GetCart:input_type -> hawkr.cart.v1alpha1.GetCartRequest
+	3,  // 14: hawkr.cart.v1alpha1.CartAppService.AddCartItem:input_type -> hawkr.cart.v1alpha1.AddCartItemRequest
+	5,  // 15: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:input_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest
+	7,  // 16: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:input_type -> hawkr.cart.v1alpha1.RemoveCartItemsRequest
+	2,  // 17: hawkr.cart.v1alpha1.CartAppService.GetCart:output_type -> hawkr.cart.v1alpha1.GetCartResponse
+	4,  // 18: hawkr.cart.v1alpha1.CartAppService.AddCartItem:output_type -> hawkr.cart.v1alpha1.AddCartItemResponse
+	6,  // 19: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:output_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
+	8,  // 20: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:output_type -> hawkr.cart.v1alpha1.RemoveCartItemsResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_cart_v1alpha1_cart_proto_init() }

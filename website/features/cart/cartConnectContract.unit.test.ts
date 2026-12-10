@@ -65,6 +65,7 @@ vi.mock("@/components/ui/Button", async () => {
 import { NextIntlClientProvider } from "next-intl";
 import { addToCart } from "@/lib/cart";
 import messages from "@/messages/zh-TW.json";
+import { clampCartQuantity } from "./CartClient";
 import { CartProductTile } from "./components/CartProductTile";
 import { SellerGroupCard } from "./components/SellerGroupCard";
 
@@ -98,6 +99,11 @@ describe("cart Connect contract", () => {
 			title: "商品",
 			quantity: 1,
 			availableQuantity: 1,
+			maxQuantity: 1,
+			maxQuantityMessage: create(LocalizedMessageSchema, {
+				locale: "zh-TW",
+				message: "這個商品規格目前只剩 1 件",
+			}),
 		});
 		const group = create(CartStoreGroupSchema, {
 			store: create(StoreCardSchema, { id: "store-1", name: "店家" }),
@@ -141,6 +147,7 @@ describe("cart Connect contract", () => {
 			title: "商品",
 			quantity: 1,
 			availableQuantity: 0,
+			maxQuantity: 0,
 			unavailability: create(CartLineUnavailabilitySchema, {
 				reason: CartLineUnavailableReason.NOT_PURCHASABLE,
 				message: create(LocalizedMessageSchema, {
@@ -165,13 +172,18 @@ describe("cart Connect contract", () => {
 		expect(html).toContain(message);
 	});
 
-	it("caps the visible quantity input and permits reducing insufficient stock", () => {
+	it("uses the server maximum to clamp quantity and displays its message", () => {
 		const cappedItem = create(CartLineSchema, {
 			skuId: "sku-1",
 			productId: "product-1",
 			title: "商品",
-			quantity: 99,
-			availableQuantity: 120,
+			quantity: 7,
+			availableQuantity: 50,
+			maxQuantity: 7,
+			maxQuantityMessage: create(LocalizedMessageSchema, {
+				locale: "zh-TW",
+				message: "同一個規格在購物車裡最多 7 件",
+			}),
 		});
 		const cappedHtml = renderToStaticMarkup(
 			React.createElement(CartProductTile, {
@@ -192,8 +204,48 @@ describe("cart Connect contract", () => {
 			cappedHtml.match(
 				/<button\b[^>]*aria-label="增加 商品 數量"[^>]*>/,
 			)?.[0] ?? "";
-		expect(cappedInput).toContain('max="99"');
+		expect(cappedInput).toContain('max="7"');
 		expect(cappedIncrement).toContain("disabled");
+		expect(cappedHtml).toContain("同一個規格在購物車裡最多 7 件");
+		expect(cappedHtml).toContain('role="status"');
+		expect(cappedHtml).toContain('aria-describedby="');
+		expect(clampCartQuantity(8, cappedItem.maxQuantity)).toBe(7);
+
+		const unavailableItem = create(CartLineSchema, {
+			skuId: "sku-0",
+			productId: "product-0",
+			title: "沒有可買數量的商品",
+			quantity: 1,
+			availableQuantity: 50,
+			maxQuantity: 0,
+		});
+		const onIncrement = vi.fn();
+		const onDecrement = vi.fn();
+		render(
+			React.createElement(CartProductTile, {
+				item: unavailableItem,
+				isChecked: false,
+				onCheck: () => {},
+				onChangeQty: () => {},
+				onCommitQty: () => {},
+				onIncrement,
+				onDecrement,
+				onSaveForLater: () => {},
+				onRemove: () => {},
+			}),
+		);
+		const unavailableQuantity = screen.getByRole("spinbutton", {
+			name: "沒有可買數量的商品 數量",
+		}) as HTMLInputElement;
+		const unavailableDecrement = screen.getByRole("button", {
+			name: "減少 沒有可買數量的商品 數量",
+		}) as HTMLButtonElement;
+		const unavailableIncrement = screen.getByRole("button", {
+			name: "增加 沒有可買數量的商品 數量",
+		}) as HTMLButtonElement;
+		expect(unavailableQuantity.disabled).toBe(true);
+		expect(unavailableDecrement.disabled).toBe(true);
+		expect(unavailableIncrement.disabled).toBe(true);
 
 		const insufficientItem = create(CartLineSchema, {
 			skuId: "sku-2",
@@ -201,8 +253,13 @@ describe("cart Connect contract", () => {
 			title: "不足庫存商品",
 			quantity: 5,
 			availableQuantity: 3,
+			maxQuantity: 3,
 			unavailability: create(CartLineUnavailabilitySchema, {
 				reason: CartLineUnavailableReason.INSUFFICIENT_STOCK,
+				message: create(LocalizedMessageSchema, {
+					locale: "zh-TW",
+					message: "這個商品規格目前只剩 3 件",
+				}),
 			}),
 		});
 		const insufficientHtml = renderToStaticMarkup(
@@ -240,6 +297,7 @@ describe("cart Connect contract", () => {
 				onRemove: () => {},
 			}),
 		);
+		expect(screen.getAllByText("這個商品規格目前只剩 3 件")).toHaveLength(1);
 		const decrement = screen.getByRole("button", {
 			name: "減少 不足庫存商品 數量",
 		});
@@ -254,6 +312,11 @@ describe("cart Connect contract", () => {
 			title: "未知原因商品",
 			quantity: 1,
 			availableQuantity: 3,
+			maxQuantity: 3,
+			maxQuantityMessage: create(LocalizedMessageSchema, {
+				locale: "zh-TW",
+				message: "這個商品規格目前只剩 3 件",
+			}),
 			unavailability: create(CartLineUnavailabilitySchema, {
 				reason: CartLineUnavailableReason.UNSPECIFIED,
 			}),

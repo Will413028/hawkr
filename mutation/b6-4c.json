@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "max-quantity-ignores-line-cap",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "maxQuantity := min(p.Available, int32(model.MaxLineQuantity))",
+      "new": "maxQuantity := p.Available",
+      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+      "why": "只取庫存會讓庫存大於單列上限的商品得到錯誤的最大件數。"
+    },
+    {
+      "id": "max-quantity-ignores-stock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "maxQuantity := min(p.Available, int32(model.MaxLineQuantity))",
+      "new": "maxQuantity := int32(model.MaxLineQuantity)",
+      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+      "why": "只取單列上限會讓庫存較少的商品得到錯誤的最大件數。"
+    },
+    {
+      "id": "client-clamp-uses-literal-99",
+      "stack": "website",
+      "file": "website/features/cart/CartClient.tsx",
+      "old": "Math.min(maxQuantity, Math.floor(quantity))",
+      "new": "Math.min(99, Math.floor(quantity))",
+      "test": "features/cart/CartClient.quantity.unit.test.ts clamps a typed quantity through commitQty and disables increment at the server maximum",
+      "why": "client 寫死 99 會忽略伺服器下發的該列數量上限。"
+    },
+    {
+      "id": "client-drops-max-quantity-message",
+      "stack": "website",
+      "file": "website/features/cart/components/CartProductTile.tsx",
+      "old": "const quantityHint = atMax ? item.maxQuantityMessage?.message : undefined;",
+      "new": "const quantityHint = undefined;",
+      "test": "features/cart/CartClient.quantity.unit.test.ts clamps a typed quantity through commitQty and disables increment at the server maximum",
+      "why": "不顯示伺服器原因句會讓買家看不到數量被夾到上限的原因。"
+    }
+  ]
+}

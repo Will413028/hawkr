@@ -91,6 +91,8 @@ message CartLine {
   int32 quantity = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 available_quantity = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   CartLineUnavailability unavailability = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 max_quantity = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.rpc.LocalizedMessage max_quantity_message = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CartLineUnavailability {

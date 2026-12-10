@@ -107,10 +107,11 @@ func sampleCart() cart.Cart {
 	compare := int64(150)
 	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, StockQty: 5, Active: true}
 	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, StockQty: 1, Active: true}
+	aMessage := cart.TextInsufficientStock(uitext.ZhTW, 5)
 	return cart.Cart{TotalQuantity: 6, Groups: []cart.StoreGroup{
 		{StoreID: 7, SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{Configured: true, Fee: 60}, Lines: []cart.LineView{
-			{Line: cart.Line{SkuID: skuA, Quantity: 2}, Sku: &a, Purchase: a.Purchase(2)},
-			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3)},
+			{Line: cart.Line{SkuID: skuA, Quantity: 2}, Sku: &a, Purchase: a.Purchase(2), MaxQuantity: 5, MaxQuantityMessage: &aMessage},
+			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3), MaxQuantity: 1},
 		}},
 		{StoreID: 8, ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
 		{StoreID: 0, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.SkuSnapshot{}.Purchase(1)}}},
@@ -150,11 +151,13 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 	a := g.GetLines()[0]
 	if a.GetSkuId() != skuA.String() || a.GetProductId() != product.String() || a.GetTitle() != "手工皂" || a.GetSkuName() != "薰衣草 / 大" ||
 		a.GetPrice() != 120 || a.GetCompareAtPrice() != 150 || a.GetQuantity() != 2 || a.GetAvailableQuantity() != 5 ||
+		a.GetMaxQuantity() != 5 || a.GetMaxQuantityMessage().GetMessage() != "這個商品規格目前只剩 5 件" ||
 		!strings.Contains(a.GetImage().GetUriTemplate(), "img/1") || a.Unavailability != nil {
 		t.Fatalf("可買的列=%v", a)
 	}
 	b := g.GetLines()[1]
-	if b.CompareAtPrice != nil || b.Image != nil || b.GetAvailableQuantity() != 1 ||
+	if b.CompareAtPrice != nil || b.Image != nil || b.GetAvailableQuantity() != 1 || b.GetMaxQuantity() != 1 ||
+		b.MaxQuantityMessage != nil ||
 		b.GetUnavailability().GetReason() != pb.CartLineUnavailableReason_CART_LINE_UNAVAILABLE_REASON_INSUFFICIENT_STOCK ||
 		b.GetUnavailability().GetMessage().GetMessage() != "這個商品規格目前只剩 1 件" || b.GetUnavailability().GetMessage().GetLocale() != "zh-TW" {
 		t.Fatalf("庫存不足的列=%v", b)
@@ -168,6 +171,7 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 	}
 	l := gone.GetLines()[0]
 	if l.GetProductId() != "" || l.GetTitle() != "" || l.Price != nil || l.GetAvailableQuantity() != 0 ||
+		l.GetMaxQuantity() != 0 || l.MaxQuantityMessage != nil ||
 		l.GetUnavailability().GetReason() != pb.CartLineUnavailableReason_CART_LINE_UNAVAILABLE_REASON_NOT_PURCHASABLE ||
 		l.GetUnavailability().GetMessage().GetMessage() != "這件商品目前無法購買" {
 		t.Fatalf("規格已不存在的列=%v", l)
