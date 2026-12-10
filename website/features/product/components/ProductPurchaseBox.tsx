@@ -34,6 +34,7 @@ export type PurchaseBoxSku = DetailSku;
 
 interface ProductPurchaseBoxProps {
 	item: { id: string };
+	name: string;
 
 	skus: PurchaseBoxSku[];
 
@@ -60,6 +61,7 @@ function formatCurrency(amount: number): string {
 
 export default function ProductPurchaseBox({
 	item,
+	name,
 	skus,
 	promoText,
 	freeShippingNote,
@@ -70,6 +72,7 @@ export default function ProductPurchaseBox({
 }: ProductPurchaseBoxProps) {
 	const ut = useUiText();
 	const t = useTranslations("product.detail");
+	const cardT = useTranslations("product.card");
 	const router = useObservedRouter("product_purchase_box");
 	const errorDefaults = useDefaultErrorText();
 	const { status } = useAuth();
@@ -419,6 +422,7 @@ export default function ProductPurchaseBox({
 						<AddToCartButton
 							skuId={selected.id}
 							quantity={quantity}
+							ariaLabel={cardT("addToCart", { name })}
 							disabled={previewMode}
 							className="inline-flex items-center justify-center gap-2.5 min-h-[64px] px-7 rounded-full border-0 text-[1.0625rem] font-bold tracking-[0.5px] cursor-pointer transition-[filter,transform,background-color] duration-[160ms] ease-in-out hover:brightness-105 active:translate-y-0.5 dark:hover:brightness-110 max-sm:min-h-[56px] bg-hk-ink-800 text-hk-cream dark:bg-hk-ink-800/92 dark:text-hk-cream dark:shadow-[inset_0_0_0_1px_rgba(245,222,165,0.18)] disabled:cursor-not-allowed disabled:opacity-50"
 							addedLabel={

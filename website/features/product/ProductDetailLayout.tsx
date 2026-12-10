@@ -144,7 +144,6 @@ export default function ProductDetailLayout({
 	const productName = view.title.trim() || "—";
 	const sellerStoreId = view.store?.id ?? "";
 	const sellerLocation = view.store?.location ?? "";
-	const sellerNameForCart = view.store?.name || "Hawkr 選品";
 	const categoryTrail = view.categoryTrail.map((c) => c.name);
 	const t = useTranslations("product.detail");
 	const categoryName = categoryTrail.at(-1) ?? t("uncategorized");
@@ -318,6 +317,7 @@ export default function ProductDetailLayout({
 
 						<ProductPurchaseBox
 							item={{ id: productId }}
+							name={productName}
 							skus={skus}
 							previewMode={previewMode}
 							{...(categoryTrail.length > 0

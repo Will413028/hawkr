@@ -62,10 +62,16 @@ describe("AddToCartButton", () => {
 		const group = { store: { name: "測試賣家" }, lines: [line] };
 		addToCart.mockResolvedValue({ groups: [group] });
 		render(
-			React.createElement(AddToCartButton, { skuId: "sku-1", quantity: 1 }),
+			React.createElement(AddToCartButton, {
+				skuId: "sku-1",
+				quantity: 1,
+				ariaLabel: "加入購物車：測試商品",
+			}),
 		);
 
-		fireEvent.click(screen.getByRole("button", { name: /加入購物車/ }));
+		fireEvent.click(
+			screen.getByRole("button", { name: "加入購物車：測試商品" }),
+		);
 
 		await waitFor(() => expect(addToCart).toHaveBeenCalledWith("sku-1", 1));
 		expect(trackAddToCart).toHaveBeenCalledWith(line, "測試賣家", 1);
