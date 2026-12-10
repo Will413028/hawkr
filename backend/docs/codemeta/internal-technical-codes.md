@@ -484,24 +484,6 @@
 
 ---
 
-## DelegationEventType
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: account, notification
-- **DB 儲存欄位**: 無（MQ payload metadata）
-- **說明**: 代行營運領域 MQ 事件類型，由 delegation 模組的 `DelegationOperationCompleted` 經 `internal/legacy/delegationservice` 排入 job 發布到 `hawkr.delegation` exchange。Code 與 Value 一致（UPPER_SNAKE_CASE），與 routing key 不同 — routing key 為點分式 `delegation.operation.completed`，寫於 `pkg/mq/exchanges.go`；event_type 僅作 metadata。對齊 OrderEventType / SocialEventType 設計。
-- **歷史背景**: 2026-08 新建，隨 56 號代行營運上線。
-- **特殊方法**: 無
-- **相關設計書**: [56 §6.3](../detailed-design/56-delegated-operations-detailed-design.md) / [36](../detailed-design/36-mq-and-event-catalog.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| DELEGATION_OPERATION_COMPLETED | DELEGATION_OPERATION_COMPLETED | DELEGATION_OPERATION_COMPLETED | 代行寫入完成 | Routing key `delegation.operation.completed`；稽核列 confirm 為 SUCCEEDED 且 notify_seller 為 true 後由 outbox 發出；notification-service consume 後以站內訊息通知賣家（inbox 加 App 推播，push_mode 為 visible；平台無 Email 通道），以 audit_log_id 保冪等 |
-
----
-
 ## ModerationActionType
 
 - **類別**: 內部技術碼
@@ -534,7 +516,7 @@
 - **前端可見**: No
 - **使用服務**: invoice, notification
 - **DB 儲存欄位**: `notification_templates.data_type`（notification-service）。⚠️ **不是** `notification_templates.event_type`——那一欄存 `{routing_key}.{role}`（例 `invoice.issued.buyer`），見 58 §6.3.9
-- **說明**: 電子發票事件 MQ 類型，由 invoice-service 的 outbox dispatcher 發布到 `hawkr.invoice` exchange（58 §6.3）。Code 與 Value 一致（UPPER_SNAKE），**與 routing key 不同**——routing key 是點分式 `invoice.issued`、event_type 是 `INVOICE_ISSUED`；consumer 用 routing key 分支，event_type 僅作事件 envelope 的 metadata。此為 Go 領域慣例，對齊 BuyerEventType／SocialEventType／DelegationEventType；routing key 常數另寫在 `pkg/mq/exchanges.go`。
+- **說明**: 電子發票事件 MQ 類型，由 invoice-service 的 outbox dispatcher 發布到 `hawkr.invoice` exchange（58 §6.3）。Code 與 Value 一致（UPPER_SNAKE），**與 routing key 不同**——routing key 是點分式 `invoice.issued`、event_type 是 `INVOICE_ISSUED`；consumer 用 routing key 分支，event_type 僅作事件 envelope 的 metadata。此為 Go 領域慣例，對齊 BuyerEventType／SocialEventType；routing key 常數另寫在 `pkg/mq/exchanges.go`。
 - **歷史背景**: 2026-08 電子發票（光貿 AMEGO）新建，隨 58 號設計書上線。
 - **特殊方法**: 無
 - **相關設計書**: [58 §6.3](../detailed-design/58-invoice-service-detailed-design.md)／[36 §3.6k](../detailed-design/36-mq-and-event-catalog.md)

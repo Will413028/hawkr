@@ -77,9 +77,8 @@ func TestRecordReadDenialShape(t *testing.T) {
 				t.Errorf("resourceType/resourceId = %q/%q，預期 %q/%q",
 					got.GetResourceType(), got.GetResourceId(), tc.in.ResourceType, tc.in.ResourceID)
 			}
-			if got.GetOperationReason() != "" || got.GetNotifySeller() || got.GetOrigin() != "interactive" {
-				t.Errorf("operationReason=%q notifySeller=%v origin=%q，預期 \"\"／false／interactive",
-					got.GetOperationReason(), got.GetNotifySeller(), got.GetOrigin())
+			if got.GetOrigin() != "interactive" {
+				t.Errorf("origin=%q，預期 interactive", got.GetOrigin())
 			}
 			if got.GetRequestId() != "req-1" || got.GetCorrelationId() != "corr-1" ||
 				got.GetUserAgent() != "ADM-E2E/1.0" {

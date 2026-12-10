@@ -32,15 +32,8 @@ type DelegatedCaller struct {
 	UserAgent     string
 }
 
-type DelegatedOperation struct {
-	RequestID uuid.UUID
-
-	Reason       string
-	NotifySeller bool
-}
-
 type DelegatedWrite struct {
-	Op DelegatedOperation
+	RequestID uuid.UUID
 
 	ResourceID string
 
@@ -135,15 +128,14 @@ type replayReadError struct{ error }
 func (e replayReadError) Unwrap() error { return e.error }
 
 func auditPayloadHash(w DelegatedWrite) string {
-	return DelegatedPayloadHash(w.PayloadHash, strings.TrimSpace(w.Op.Reason), w.Op.NotifySeller)
+	return w.PayloadHash
 }
 
 func auditInput(c DelegatedCaller, w DelegatedWrite) model.OperationAuditInput {
 	return model.OperationAuditInput{
 		SessionID: c.Session.ID, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource,
 		ResourceID: w.ResourceID, ResourceName: w.ResourceName, ResourceVersionBefore: w.Version,
-		OperationReason: strings.TrimSpace(w.Op.Reason), NotifySeller: w.Op.NotifySeller,
-		RequestID: w.Op.RequestID.String(), CorrelationID: c.CorrelationID, UserAgent: c.UserAgent, PayloadHash: auditPayloadHash(w),
+		RequestID: w.RequestID.String(), CorrelationID: c.CorrelationID, UserAgent: c.UserAgent, PayloadHash: auditPayloadHash(w),
 	}
 }
 
@@ -214,7 +206,7 @@ func (m *Module) replayResult(ctx context.Context, c DelegatedCaller, log model.
 func actorOf(in model.OperationAuditInput, c DelegatedCaller) *delegatedactor.Actor {
 	return &delegatedactor.Actor{
 		SessionID: c.Session.ID, AdminID: c.Session.Actor.AdminID, StoreID: c.Session.Target.StoreID,
-		RequestID: in.RequestID, Reason: in.OperationReason, NotifySeller: in.NotifySeller, PayloadHash: in.PayloadHash,
+		RequestID: in.RequestID, PayloadHash: in.PayloadHash,
 		ResourceVersionBefore: in.ResourceVersionBefore, CorrelationID: in.CorrelationID, UserAgent: in.UserAgent,
 	}
 }
@@ -418,7 +410,6 @@ func (m *Module) writeAuditInput(w postWrite, rt AuditResourceType, a *delegated
 	return model.OperationAuditInput{
 		SessionID: a.SessionID, Capability: w.capability, Action: w.action, ResourceType: rt,
 		ResourceID: resourceID, ResourceName: name, ResourceVersionBefore: a.ResourceVersionBefore,
-		OperationReason: a.Reason, NotifySeller: a.NotifySeller,
 		RequestID: a.RequestID, CorrelationID: a.CorrelationID, UserAgent: a.UserAgent, PayloadHash: a.PayloadHash,
 	}
 }
@@ -426,8 +417,8 @@ func (m *Module) writeAuditInput(w postWrite, rt AuditResourceType, a *delegated
 const failureTimeout = 5 * time.Second
 
 func (m *Module) recordFailure(ctx context.Context, c DelegatedCaller, w DelegatedWrite, cause error) {
-	requestID := w.Op.RequestID.String()
-	if w.Op.RequestID == (uuid.UUID{}) {
+	requestID := w.RequestID.String()
+	if w.RequestID == (uuid.UUID{}) {
 		requestID = c.CorrelationID
 	}
 	if requestID == "" {
@@ -437,7 +428,7 @@ func (m *Module) recordFailure(ctx context.Context, c DelegatedCaller, w Delegat
 	defer cancel()
 	err := m.audit.RecordFailure(ctx, model.FailureAuditInput{
 		Session: c.Session, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource,
-		ResourceID: w.ResourceID, ResourceName: w.ResourceName, ResourceVersionBefore: w.Version, OperationReason: w.Op.Reason,
+		ResourceID: w.ResourceID, ResourceName: w.ResourceName, ResourceVersionBefore: w.Version,
 		RequestID: requestID, CorrelationID: c.CorrelationID, UserAgent: c.UserAgent, Cause: cause,
 	})
 	if err != nil {

@@ -21,7 +21,7 @@ CREATE TABLE delegation.delegated_operation_sessions (
     target_store_name        TEXT         NOT NULL,
     reason_code              TEXT         NOT NULL,
     reason_label             TEXT         NOT NULL,
-    case_reference           TEXT,
+    case_reference           TEXT         NOT NULL,
     capabilities             TEXT[]       NOT NULL,
     issued_at                TIMESTAMPTZ  NOT NULL,
     expires_at               TIMESTAMPTZ  NOT NULL,
@@ -62,8 +62,7 @@ CREATE TABLE delegation.delegated_operation_sessions (
         handoff_code_hash IS NULL OR handoff_expires_at IS NOT NULL
     ),
     CONSTRAINT delegated_operation_sessions_case_reference_check CHECK (
-        case_reference IS NULL
-        OR (char_length(case_reference) >= 4 AND char_length(case_reference) <= 200 AND case_reference ~ '[0-9]')
+        char_length(case_reference) >= 4 AND char_length(case_reference) <= 200 AND case_reference ~ '[0-9]'
     ),
     CONSTRAINT delegated_operation_sessions_display_code_check CHECK (display_code ~ '^OPS-[0-9A-Z]{13}$'),
     CONSTRAINT delegated_operation_sessions_capabilities_check CHECK (
@@ -182,8 +181,6 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     result                   TEXT         NOT NULL,
     biz_code                 INTEGER,
     failure_reason           TEXT,
-    operation_reason         TEXT,
-    case_reference           TEXT,
     request_id               TEXT         NOT NULL,
     correlation_id           TEXT         NOT NULL,
     idempotency_key          TEXT,
@@ -195,8 +192,6 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     resource_version_after   BIGINT,
     user_agent               TEXT,
     risk_level               TEXT         NOT NULL,
-    notify_seller            BOOLEAN      NOT NULL,
-    notified_at              TIMESTAMPTZ,
     created_at               TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     confirmed_at             TIMESTAMPTZ,
     CONSTRAINT admin_operation_audit_logs_result_check CHECK (result::text IN ('PENDING', 'SUCCEEDED', 'FAILED')),
@@ -206,17 +201,11 @@ CREATE TABLE delegation.admin_operation_audit_logs (
         (result = 'FAILED') = (failure_reason IS NOT NULL)
         AND (failure_reason IS NULL OR (failure_reason ~ '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$' AND failure_reason <> 'UNSPECIFIED'))
     ),
-    CONSTRAINT admin_operation_audit_logs_notified_check CHECK (
-        notified_at IS NULL OR (notify_seller AND result = 'SUCCEEDED')
-    ),
     CONSTRAINT admin_operation_audit_logs_risk_level_check CHECK (risk_level::text IN ('LOW', 'MEDIUM', 'HIGH')),
     CONSTRAINT admin_operation_audit_logs_resource_type_check CHECK (
         resource_type::text IN ('STOREFRONT', 'PRODUCT', 'POST', 'ORDER', 'MEDIA')
     ),
     CONSTRAINT admin_operation_audit_logs_origin_check CHECK (origin::text IN ('INTERACTIVE', 'SCHEDULED')),
-    CONSTRAINT admin_operation_audit_logs_reason_check CHECK (
-        operation_reason IS NULL OR char_length(operation_reason) BETWEEN 1 AND 100
-    ),
     CONSTRAINT admin_operation_audit_logs_action_check CHECK (
         action::text IN (
             'STOREFRONT_UPDATE', 'STOREFRONT_LOGO_UPDATE', 'STOREFRONT_COVER_UPDATE',

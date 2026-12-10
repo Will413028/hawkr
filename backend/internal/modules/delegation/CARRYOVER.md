@@ -14,7 +14,7 @@
 | credential 的核發時機與儲存 | 建立與兌換分屬不同 host | 成立；建立只交付 handoff code | 兌換時產生 256-bit 隨機 credential，僅存 hash | S6 的單句 CAS 同時清 code hash、寫 credential hash；同 code 再兌換回 9282。已兌換 session 的同鍵重放只回摘要，不再發 code 或改寫 hash。 |
 | 一次性 handoff code 用七述詞 CAS | 跨 host 只兌換一次 | 成立 | 短效隨機碼、雜湊儲存、原子消耗 | 沿用，時間由模組時鐘傳入；重放與失效共用既定錯誤。 |
 | PENDING intent、跨服務寫入、confirm | gateway 仍編排且跨庫 | 成立到 A10 | 同庫時單 transaction；跨庫時明確 intent/confirm | 保留兩階段與批次 50 上限；A10 重新收斂。 |
-| 自建 outbox dispatcher、lease 與退避 | account-service 獨立部署 | 不成立 | 同 transaction 發事件，訂閱者排可靠 job | `DelegationOperationCompleted` 同 transaction 發出；legacy 訂閱者排 River/RabbitMQ job。 |
+| 自建 outbox dispatcher、lease 與退避 | account-service 獨立部署 | 不成立 | 同 transaction 發事件，訂閱者排可靠 job | 逐筆代行寫入不產生賣家通知；session 結束摘要由 B4-6b2f 處理。 |
 | hard 1800 秒、idle 900 秒，讀取時推導 | 有短效工作階段 | 成立 | 儲存終態、期限以當前時間計算 | 沿用全部進行中述詞；活動只由資源反查順延。 |
 | 九個 capability（B1-D16 加第十個 `media.upload`）；action 無 CHECK | 能力封閉、稽核動作可能擴充 | 能力封閉成立；無 CHECK 違背設計書 §6.5.3 | Go 枚舉與 DB CHECK 一起管儲存碼 | 十能力與 20 個 action 均 CHECK，reason_code 亦 CHECK。 |
 | 店家授權遮蔽全域授權 | 政策可能存在全域列 | 設計書保留語意，營運不建全域列 | 明確優先序、不要過濾無效店家列 | 沿用店家優先的判定與 schema 的 nullable store ID。 |

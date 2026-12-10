@@ -1162,7 +1162,7 @@ option java_package = "io.github.will413028.hawkr.invoice.grpc";
 `3801~3899` 兩個編號空間都空白這件事仍然成立（ADR-29 實跑覆核）：**日後若真的出現需要數字 `Value` 的發票 enum，直接用這一段、不要另外找**；但**現在不得**去 README 補那一列。
 
 發票要新增的 enum 清單與逐值定義屬 §5／§6 範疇（**逐名總表 ＝ §C.2.1，本節不複製第二份**），本節只定三條規約：
-- `InvoiceEventType` 走 **A 型**（`Value` ＝ `Code` ＝ UPPER_SNAKE，routing key 另寫在 `pkg/mq/exchanges.go`），照 `internal-technical-codes.md` 的 `DelegationEventType` 區塊——2026-06 之後的新表一律 A 型。
+- `InvoiceEventType` 走 **A 型**（`Value` ＝ `Code` ＝ UPPER_SNAKE，routing key 另寫在 `pkg/mq/exchanges.go`），照 `internal-technical-codes.md` 的事件 Enum 慣例——2026-06 之後的新表一律 A 型。
 - 三端 UI 都要顯示的碼表（文件狀態、載具類別、作廢/折讓原因）生成時要帶 `--go` 與 `--flutter`。
 - **生成 enum 只承載代碼資料**，不加業務 helper method；「這個狀態能不能作廢」這類規則放獨立 helper。
 
@@ -6425,7 +6425,7 @@ C1 與 C2 是兩條獨立的 queue，RabbitMQ 只保證單一 queue 內的順序
 | 2 | topology 加 `notification.invoice` queue | §6.3.7.2 | 訂閱靜默失效 |
 | 3 | **服務重啟**（deploy 即含） | — | 訂閱集合在啟動時由 map 推導，不重啟不生效 |
 
-**`notification_templates.event_type` 不是 CodeMeta 的 UPPER_SNAKE，是 `{routing_key}.{role}`**；UPPER_SNAKE 的正確去處是 `data_type`（FCM `data.type` 值）。兩欄長得都像「事件名」，填反了 `contract-tests.yml` 直接紅（golden 的 key 就是 `event_type`）。既有雙重先例：`delegation.operation.completed.seller` / `DELEGATION_OPERATION_COMPLETED`。
+**`notification_templates.event_type` 不是 CodeMeta 的 UPPER_SNAKE，是 `{routing_key}.{role}`**；UPPER_SNAKE 的正確去處是 `data_type`（FCM `data.type` 值）。兩欄長得都像「事件名」，填反了 `contract-tests.yml` 直接紅（golden 的 key 就是 `event_type`）。欄位格式依各自的模板與事件契約指定。
 
 **定版 13 列**（`exchange` 一律 `'hawkr.invoice'`；唯一鍵 `(event_type, target_user_type)`）
 
@@ -6455,7 +6455,7 @@ C1 與 C2 是兩條獨立的 queue，RabbitMQ 只保證單一 queue 內的順序
 
 | 欄位 | 值 | 理由 |
 |---|---|---|
-| `data_fields` | **`NULL`**（refType 與 refId 都不給） | 賣家稅務身分不是 `refTypeDomain` 裡任何一個值描述得了的資源；新增值域成員要先動 13 號 §5.2 ＋ 評估四個前端消費者。先例：`delegation.operation.completed.seller` 同樣是 `NULL` |
+| `data_fields` | **`NULL`**（refType 與 refId 都不給） | 賣家稅務身分不是 `refTypeDomain` 裡任何一個值描述得了的資源；新增值域成員要先動 13 號 §5.2 ＋ 評估四個前端消費者。此資源沒有可對應的 reference type，因此填 `NULL` |
 | `schema_url` | 賣家中心稅務資格頁的**靜態**網址 | 不含 `{}` 佔位符 ⇒ `assertSchemaURLRenders` 自動通過。日後要帶參數的話 brace 鍵名必須是 `data_fields` 已有的鍵，而它是 NULL ⇒ **只能是靜態網址** |
 | `reference_id_template` | `#{notification_ref_id}`（同其餘 12 列） | 冪等鍵，與 deep link 無關 |
 

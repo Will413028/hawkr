@@ -49,8 +49,9 @@ type DelegatedAuditLogEntry struct {
 	ResourceName     string `json:"resourceName"`
 	ResourceImageKey string `json:"resourceImageKey"`
 
-	OperationReason string  `json:"operationReason"`
-	CaseReference   *string `json:"caseReference"`
+	ReasonCode    string `json:"reasonCode"`
+	ReasonLabel   string `json:"reasonLabel"`
+	CaseReference string `json:"caseReference"`
 
 	Result  string `json:"result"`
 	BizCode int32  `json:"bizCode"`
@@ -67,8 +68,6 @@ type DelegatedAuditLogEntry struct {
 	Origin         string `json:"origin"`
 
 	UserAgent string `json:"userAgent"`
-
-	NotifiedAt *string `json:"notifiedAt"`
 }
 
 type DelegatedSessionSummary struct {
@@ -87,7 +86,6 @@ type DelegatedSessionSummary struct {
 	RiskOperationCount string `json:"riskOperationCount"`
 
 	PendingAuditCount string `json:"pendingAuditCount"`
-	NotifiedSeller    bool   `json:"notifiedSeller"`
 
 	FulfillmentActionCount string `json:"fulfillmentActionCount"`
 	FinanceActionCount     string `json:"financeActionCount"`
@@ -108,7 +106,7 @@ type DelegatedOperationSessionRecord struct {
 	Actor       DelegatedAuditActor  `json:"actor"`
 	Reason      DelegationReasonData `json:"reason"`
 
-	CaseReference *string  `json:"caseReference"`
+	CaseReference string   `json:"caseReference"`
 	Capabilities  []string `json:"capabilities"`
 	IssuedAt      string   `json:"issuedAt"`
 	ExpiresAt     string   `json:"expiresAt"`
@@ -215,7 +213,8 @@ func delegatedAuditEntryDTO(e *accountpb.AuditLogEntry) DelegatedAuditLogEntry {
 		ResourceID:            e.GetResourceId(),
 		ResourceName:          e.GetResourceName(),
 		ResourceImageKey:      e.GetResourceImageKey(),
-		OperationReason:       e.GetOperationReason(),
+		ReasonCode:            e.GetReasonCode(),
+		ReasonLabel:           e.GetReasonLabel(),
 		Result:                e.GetResult(),
 		BizCode:               e.GetBizCode(),
 		BizCodeLabel:          bizcode.Message(e.GetBizCode()),
@@ -231,14 +230,6 @@ func delegatedAuditEntryDTO(e *accountpb.AuditLogEntry) DelegatedAuditLogEntry {
 	if e.ConfirmedAt != nil {
 		v := e.GetConfirmedAt()
 		out.ConfirmedAt = &v
-	}
-	if e.CaseReference != nil {
-		v := e.GetCaseReference()
-		out.CaseReference = &v
-	}
-	if e.NotifiedAt != nil {
-		v := e.GetNotifiedAt()
-		out.NotifiedAt = &v
 	}
 	return out
 }
@@ -322,7 +313,6 @@ func (h *Holder) respondSessionSummary(c *gin.Context, sessionID string) {
 		OperationCount:         d.GetOperationCount(),
 		RiskOperationCount:     d.GetRiskOperationCount(),
 		PendingAuditCount:      d.GetPendingAuditCount(),
-		NotifiedSeller:         d.GetNotifiedSeller(),
 		FulfillmentActionCount: d.GetFulfillmentActionCount(),
 		FinanceActionCount:     d.GetFinanceActionCount(),
 		AuditRetentionDays:     d.GetAuditRetentionDays(),
@@ -544,10 +534,7 @@ func delegatedSessionRecordDTO(r *accountpb.DelegatedOperationSessionRecord) Del
 		ExpiresAt:    r.GetExpiresAt(),
 		Status:       r.GetStatus(),
 	}
-	if r.CaseReference != nil {
-		v := r.GetCaseReference()
-		out.CaseReference = &v
-	}
+	out.CaseReference = r.GetCaseReference()
 	if r.EndedAt != nil {
 		v := r.GetEndedAt()
 		out.EndedAt = &v

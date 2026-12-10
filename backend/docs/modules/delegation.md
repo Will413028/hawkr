@@ -6,7 +6,7 @@
 
 - 判定店家授權與管理員資格、建立與撤銷工作階段、核發 credential、兌換一次性 handoff code。
 - 管理店家的代行授權及只追加的治理歷史（§4）。
-- 記錄兩階段操作稽核與唯讀回看；確認成功時在同一個 transaction 發出 `DelegationOperationCompleted`（§6）。
+- 記錄舊 gateway 的兩階段操作稽核與唯讀回看；操作理由與案件編號由工作階段提供（§6）。
 - gateway 編排跨服務寫入，經 `internal/legacy/delegationservice` 呼叫模組的公開 API；舊契約的業務碼與文字映射在該轉接層。gateway、領域服務與兩個前端的代行行為見 [詳細設計書 56](../detailed-design/56-delegated-operations-detailed-design.md)。
 - 根套件只組裝 `Module`、轉呼叫、公開 `internal/model` 的型別別名與事件。
 - 模組沒有 `db/pub.sql`，不發布 `pub_*`。
@@ -16,10 +16,10 @@
 七張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
 
 - `admin_eligibilities`：管理員代行資格，只存管理員 ID；沒有列即未開通。
-- `delegated_operation_sessions`：操作者、對象、店家快照、理由、能力與期限；credential、handoff code 只存雜湊。主鍵是 bigint IDENTITY（舊 gateway 與 admin 契約以數字 ID 指稱）。
+- `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限；credential、handoff code 只存雜湊。主鍵是 bigint IDENTITY（舊 gateway 與 admin 契約以數字 ID 指稱）。
 - `seller_delegation_authorizations`：每店終生一列的授權；全域列有定義但營運不建立。
 - `delegation_authorization_audit_logs`：授權治理歷史及冪等紀錄，只追加。
-- `admin_operation_audit_logs`：先寫 PENDING intent、再以 CAS 確認一次；`resource_id` 原樣保存為 text。
+- `admin_operation_audit_logs`：先寫 PENDING intent、再以 CAS 確認一次；理由與案件編號按 `session_id` 從工作階段讀取，`resource_id` 原樣保存為 text。
 - `admin_operation_audit_log_items`：批次動作的逐項記錄，隨稽核列保存。
 - `operation_replays`：代行寫入的重送回應（寫入後的資源快照），主鍵兼外鍵 `audit_log_id`；session 結束後刪除（§6）。
 
@@ -41,6 +41,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - handoff code 有效 60 秒，前綴 `dhof_`；credential 前綴 `dops_`。
 - 能力是封閉的九項；Go 規則與 DB CHECK 都拒絕履約、退款與金流能力。
 - `display_code` 格式為 `OPS-` 加 13 碼 0-9A-Z，以 CSPRNG 產生，撞號重試。
+- 建立工作階段必須提供 `case_reference`；沿用既有格式，長度 4–200、不得有首尾空白或控制字元，且至少含一個 ASCII 數字。
 - 開始代行要有管理員角色的權限 `delegation.sessions.create`（`platform/adminperm`）：`StartDelegation` 在自己的 transaction 內以 identity 的 `AdminAllows`（`FOR SHARE`）檢查，沒有時回 `DenialAdminNotAllowlisted`（permission denied）。代行資格（`admin_eligibilities`）獨立於角色。
 
 ### 撤銷
@@ -74,13 +75,11 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 ## 6. 操作稽核
 
-- 兩階段：寫入前先寫 PENDING intent；confirm 只從 PENDING 轉移一次，成功且需通知時在同一個 transaction 發出事件。事件發不出去則 confirm 回滾。
-- 讀取、揭露與更正類動作不能通知店家；confirm 只在成功時檢查能力，`SUCCEEDED` 列的能力必須在該 session 的授權快照內。
-- confirm 只更新 `result`、`resource_id`、`after_snapshot`、`changed_fields`、`resource_version_after`、`biz_code`、`failure_reason`、`confirmed_at` 與 `notified_at`，其餘欄位寫入後不變；稽核列永不硬刪。
-- 排程到點發布走單段稽核：delegation 訂閱 social 的 `PostPublished`（origin SCHEDULED、發起者種類 DELEGATION），在發布的同一個 transaction 寫一列 `SUCCEEDED`（`POST_PUBLISH`、`posts.publish`、`SCHEDULED`），冪等鍵 `schedule:<排程 ID>`，重送撞唯一鍵當成功；操作理由與 `notify_seller`（再與 `Action.MayNotifySeller()` 相與）繼承同一個 session、同一篇貼文最近一筆 `POST_SCHEDULE` 的列，找不到時理由留空、通知預設為是；只有通知時才寫 `notified_at` 並發 `DelegationOperationCompleted`。四個取消觸發點的 session 以 social 的 `PendingSchedulerRefs`（目前有待發布代行排程的 session ID）與該管理員沒被撤銷的 session 求交集，不依 session 年齡截斷。這一列 `notify_seller` 為真、`notified_at` 同時寫入，同 transaction 發 `DelegationOperationCompleted`（賣家和手動操作一樣收到完成通知；重送不再發）。
-- 代行 Connect 的稽核（A7-D25；ADR `2026-12-08-delegation-module-consolidated`「代行 Connect」）：互動寫入由 social 在自己的 transaction 內發一般的貼文事件（A7-D26、A7-D27：代行者 `platform/delegatedactor` 是寫入方法的明確參數、事件的選用附帶資訊，delegation 不開外層 transaction），delegation 的訂閱者同 transaction 寫單段 `SUCCEEDED`（冪等鍵 = 請求的 `request_id`；呼叫 social 之前先查稽核表重送，並行的重送撞唯一鍵 rollback 後重讀收斂）；被拒絕的請求（能力不足、session 已失效、店家不可代行，含讀取）與寫入的業務失敗另開 transaction 寫 `FAILED`（沒有冪等鍵；`failure_reason` 是拒絕的代碼或業務失敗的 `ErrorReason` 值名、沒有原因是 `INTERNAL`，新路徑不寫數字 `biz_code`（它只留給 gateway 兩段式的過渡邊界）；讀取的 FAILED 用 `*_READ` 動作、不通知）；憑證解析不到 session 不寫列、只記結構化安全 log；成功的讀取不稽核。gateway 的兩段式 intent／confirm 在 A10 統一到此模型後刪除。
-- `origin=scheduled` 是排程執行的 intent（gateway 的兩階段路徑，不動）：session 已到期仍可寫入，已撤銷仍拒絕；只支援貼文、必須帶 `resourceId`；操作理由繼承同一 session、同一資源最近一筆 `POST_SCHEDULE` 的理由，找不到回 9279。
-- 事件只有 `DelegationOperationCompleted`；結束與撤銷不發事件。
+- 舊 gateway 的兩階段流程：寫入前先記 PENDING intent；confirm 只從 PENDING 轉移一次。沒有逐筆賣家通知，操作理由與案件編號由 intent 的 `session_id` 對應工作階段讀取；稽核列永不硬刪。
+- 排程到點發布走單段稽核：delegation 訂閱 social 的 `PostPublished`（origin SCHEDULED、發起者種類 DELEGATION），在發布的同一個 transaction 寫一列 `SUCCEEDED`（`POST_PUBLISH`、`posts.publish`、`SCHEDULED`），冪等鍵 `schedule:<排程 ID>`，重送撞唯一鍵當成功；理由與案件編號由事件的工作階段 ID 讀取。四個取消觸發點的 session 以 social 的 `PendingSchedulerRefs`（目前有待發布代行排程的 session ID）與該管理員沒被撤銷的 session 求交集，不依 session 年齡截斷。
+- 代行 Connect 的稽核（A7-D25；ADR `2026-12-08-delegation-module-consolidated`「代行 Connect」）：互動寫入由 social 在自己的 transaction 內發一般的貼文事件（A7-D26、A7-D27：代行者 `platform/delegatedactor` 是寫入方法的明確參數、事件的選用附帶資訊，delegation 不開外層 transaction），delegation 的訂閱者同 transaction 寫單段 `SUCCEEDED`（冪等鍵 = 請求的 `request_id`；呼叫 social 之前先查稽核表重送，並行的重送撞唯一鍵 rollback 後重讀收斂）；被拒絕的請求（能力不足、session 已失效、店家不可代行，含讀取）與寫入的業務失敗另開 transaction 寫 `FAILED`（沒有冪等鍵；`failure_reason` 是拒絕的代碼或業務失敗的 `ErrorReason` 值名、沒有原因是 `INTERNAL`，新路徑不寫數字 `biz_code`（它只留給 gateway 兩段式的過渡邊界）；讀取的 FAILED 用 `*_READ` 動作；憑證解析不到 session 不寫列、只記結構化安全 log；成功的讀取不稽核。gateway 的兩段式 intent／confirm 在 A10 統一到此模型後刪除。
+- `origin=scheduled` 是排程執行的 intent（gateway 的兩階段路徑，不動）：session 已到期仍可寫入，已撤銷仍拒絕；只支援貼文、必須帶 `resourceId`；理由由相同 session 提供，找不到有效工作階段回 9279。
+- 逐筆代行寫入不產生賣家通知；結束與撤銷也不發逐筆通知。session 結束摘要屬 B4-6b2f，不在本步實作。
 - intent 需要可用的工作階段與有效輸入；冪等鍵綁定指令、資源與 payload。
 - 批次上限 50。
 - 動作（19 個）、原因碼與能力都有 DB CHECK。
@@ -98,6 +97,6 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 ## 9. 商品的代行寫入與批次下架（B4-5d）
 
-- 商品寫入事件（catalog 的 `ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`、`*Repeated`、`ProductsUnpublished`）由 `OnProduct*` 訂閱者以 `delegatedactor.AuditHandler` 具名訂閱，同 transaction 寫一列 SUCCEEDED（動作與能力由 `ProductWriteFor` 決定：建立與修改 `products.write`，上下架與批次下架 `products.publish`）。
-- 批次下架（D29）：一個 `request_id` 一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、`resource_name` 是商品數）與一則賣家通知；商品逐項記在 `admin_operation_audit_log_items`（`resource_id`、名稱、請求版本、寫入後版本；已下架的項目兩個版本相同）。`DelegatedWriteResult.Items` 在重送時帶回第一次的清單。
+- 商品寫入事件（catalog 的 `ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`、`*Repeated`、`ProductsUnpublished`）由 `OnProduct*` 訂閱者以 `delegatedactor.AuditHandler` 具名訂閱，同 transaction 寫一列 SUCCEEDED（動作與能力由 `ProductWriteFor` 決定：建立與修改 `products.write`，上下架與批次下架 `products.publish`）；稽核列以 `session_id` 取得理由與案件編號，不發逐筆賣家通知。
+- 批次下架（D29）：一個 `request_id` 一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、`resource_name` 是商品數）；商品逐項記在 `admin_operation_audit_log_items`（`resource_id`、名稱、請求版本、寫入後版本；已下架的項目兩個版本相同）。`DelegatedWriteResult.Items` 在重送時帶回第一次的清單。
 

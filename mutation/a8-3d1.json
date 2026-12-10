@@ -30,11 +30,11 @@
   {
    "id": "delegation-subscription-removed",
    "stack": "go",
-   "file": "backend/internal/modules/notification/subscriptions.go",
-   "old": "\t\tnotify(in.OnDelegationOperationCompleted, \"delegation_operation_completed\"),\n",
-   "new": "",
-   "test": "internal/modules/notification ^TestSubscriptionsMatchTheEventAdjudication$",
-   "why": "拿掉 delegation 代行完成的訂閱：裁決表要求有這個事件的訂閱"
+   "file": "backend/internal/modules/notification/internal/registry/catalog.go",
+   "old": "var all = slices.Concat(accountTypes, announcementTypes, contentTypes, governanceTypes, couponTypes)",
+   "new": "var all = slices.Concat(accountTypes, announcementTypes, contentTypes, governanceTypes, couponTypes, []Entry{Define(Definition[struct{}]{Name: \"delegation_operation_completed\"})})",
+   "test": "internal/modules/notification ^TestPerWriteDelegationNotificationIsNotRegistered$",
+   "why": "把逐筆代行通知型別放回註冊表，缺席守門測試必須失敗"
   },
   {
    "id": "post-published-wrong-type",

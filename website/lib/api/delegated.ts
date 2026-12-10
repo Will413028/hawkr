@@ -22,9 +22,6 @@ export type RepoFetcher = <T = unknown>(
 
 export interface DelegatedMutationMeta {
 	expectedVersion?: string;
-	operationReason: string;
-
-	notifySeller?: boolean;
 }
 
 function normalizePath(path: string): string {

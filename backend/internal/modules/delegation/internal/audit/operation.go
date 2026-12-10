@@ -9,7 +9,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 func (m *Module) LookupOperation(ctx context.Context, in model.OperationAuditInput) (model.AuditLog, bool, error) {
@@ -72,7 +71,6 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 		return err
 	}
 	q := m.q(ctx)
-	notify := in.NotifySeller && in.Action.MayNotifySeller()
 	row, err := q.InsertSucceededAuditLog(ctx, store.InsertSucceededAuditLogParams{
 		ID:                    m.d.NewID(),
 		SessionID:             s.ID,
@@ -86,8 +84,6 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 		ResourceType:          string(in.ResourceType),
 		ResourceID:            model.Optional(in.ResourceID),
 		ResourceName:          model.Optional(truncateRunes(in.ResourceName, model.ResourceNameMaxRunes)),
-		OperationReason:       model.Optional(in.OperationReason),
-		CaseReference:         s.CaseReference,
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
 		IdempotencyKey:        in.RequestID,
@@ -95,7 +91,6 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 		ResourceVersionBefore: in.ResourceVersionBefore,
 		UserAgent:             model.Optional(in.UserAgent),
 		RiskLevel:             string(in.Action.RiskLevel()),
-		NotifySeller:          notify,
 		Now:                   now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -134,9 +129,6 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 			return fmt.Errorf("delegation：寫入批次稽核的商品 %s：%w", it.ResourceID, err)
 		}
 	}
-	if row.NotifiedAt != nil {
-		return events.Publish(ctx, m.d.Events, delegationCompleted(row, s))
-	}
 	return nil
 }
 
@@ -161,9 +153,6 @@ func validateOperation(in model.OperationAuditInput) error {
 	case in.RequestID == "" || in.PayloadHash == "":
 		return model.Deny(model.DenialInvalidCommand, "requestId 與請求內容雜湊為必填")
 	}
-	if _, ok := model.LegalOperationReason(in.OperationReason); !ok {
-		return model.Deny(model.DenialInvalidCommand, "操作原因必須是去除首尾空白後 1 到 100 字、不含控制字元的文字")
-	}
 	return nil
 }
 
@@ -172,7 +161,6 @@ func (m *Module) RecordFailure(ctx context.Context, in model.FailureAuditInput) 
 		return fmt.Errorf("delegation：失敗稽核的動作、資源種類或能力不在登錄的值域內：%s %s %s", in.Action, in.ResourceType, in.Capability)
 	}
 	s := in.Session
-	reason, _ := model.LegalOperationReason(in.OperationReason)
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		_, err := m.q(ctx).InsertFailedAuditLog(ctx, store.InsertFailedAuditLogParams{
 			ID:                    m.d.NewID(),
@@ -188,8 +176,6 @@ func (m *Module) RecordFailure(ctx context.Context, in model.FailureAuditInput) 
 			ResourceID:            model.Optional(in.ResourceID),
 			ResourceName:          model.Optional(truncateRunes(in.ResourceName, model.ResourceNameMaxRunes)),
 			FailureReason:         model.FailureReasonOf(in.Cause),
-			OperationReason:       model.Optional(reason),
-			CaseReference:         s.CaseReference,
 			RequestID:             in.RequestID,
 			CorrelationID:         in.CorrelationID,
 			ResourceVersionBefore: in.ResourceVersionBefore,

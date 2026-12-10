@@ -4,8 +4,8 @@ import {
 	createFields,
 	listDto,
 	mutationDto,
-	operationOf,
 	pageSizeOf,
+	requestIdOf,
 	statusFilter,
 } from "../_post-wire";
 
@@ -53,11 +53,11 @@ export async function POST(
 			timeout: "mutation",
 			build: (input) => {
 				const body = bodyRecord(input);
-				const operation = operationOf(input, body);
+				const requestId = requestIdOf(input);
 				const fields = createFields(body);
 				return async (client, options) => {
 					const message = await client.createStorePost(
-						{ operation, ...fields },
+						{ requestId, ...fields },
 						options,
 					);
 					return mutationDto(message.post, message.auditLogId);

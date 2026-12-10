@@ -360,13 +360,6 @@ test("店面設定的儲存列在所有寬度都釘住，不只 ≤540px", () =>
 		/background:/,
 		"sticky 之後表單會從它下面捲過去，沒有底色就是一層透光的疊層",
 	);
-	const client = source(
-		"features/seller-center/profile/SellerProfileClient.tsx",
-	);
-	assert.ok(
-		/此修改將以平台管理員身分寫入並通知賣家/.test(client),
-		"儲存列上的代行警語不得移除",
-	);
 });
 
 const STICKY_ANCESTORS = [

@@ -9,45 +9,44 @@ import (
 )
 
 var adjudicatedEvents = map[string][]string{
-	"accountsuspension.Suspended":             {"account_suspended"},
-	"accountsuspension.Unsuspended":           {"account_unsuspended"},
-	"social.CommentCreated":                   {"comment_created"},
-	"social.CommentReplied":                   {"comment_replied_buyer", "comment_replied_store"},
-	"social.CommentLiked":                     {"comment_liked_buyer", "comment_liked_store"},
-	"social.PostLiked":                        {"post_liked"},
-	"social.PostPublished":                    {"post_published"},
-	"buyer.SellerFollowed":                    {"store_followed"},
-	"buyer.RestockTargeted":                   {"product_restocked"},
-	"review.ReviewCreated":                    {"review_created"},
-	"im.MessageSent":                          {"chat_message_buyer", "chat_message_store"},
-	"coupon.VoucherExpiring":                  {"voucher_expiring"},
-	"seller.StoreSuspended":                   {"store_suspended"},
-	"seller.StoreUnsuspended":                 {"store_unsuspended"},
-	"seller.MeasureCreated":                   {"store_content_taken_down", "store_measure_issued"},
-	"seller.MeasureRevised":                   {"store_measure_revised"},
-	"seller.MeasureEnded":                     {"store_measure_ended"},
-	"seller.MeasureRevoked":                   {"store_measure_revoked"},
-	"seller.MeasureRequestDecided":            {"store_measure_request_decided"},
-	"seller.CaseInquiryCreated":               {"store_case_inquiry"},
-	"seller.KYCApproved":                      {"kyc_approved"},
-	"seller.KYCRejected":                      {"kyc_rejected"},
-	"seller.StorePendingDeletion":             {"store_pending_deletion"},
-	"seller.ReportReceived":                   {"report_received"},
-	"seller.ReportResolved":                   {"seller_report_resolved"},
-	"buyer.BuyerDeletionRequested":            {"buyer_deletion_requested"},
-	"moderation.ReportReceived":               {"report_received", "store_report_received"},
-	"moderation.CaseClosedEvent":              {"moderation_case_closed_buyers", "moderation_case_closed_stores"},
-	"social.ContentHidden":                    {"content_hidden"},
-	"social.ContentRestored":                  {"content_restored"},
-	"social.BuyerWarned":                      {"author_warned"},
-	"review.ReviewHidden":                     {"content_hidden"},
-	"review.ReviewRestored":                   {"content_restored"},
-	"im.MessageHidden":                        {"content_hidden"},
-	"im.MessageRestored":                      {"content_restored"},
-	"payment.PayoutAccountChanged":            {"payout_account_activated"},
-	"payment.PayoutDeadlineApproaching":       {"payout_account_deadline"},
-	"delegation.DelegationOperationCompleted": {"delegation_operation_completed"},
-	"procurement.RfqPublished":                {"rfq_invited"},
+	"accountsuspension.Suspended":       {"account_suspended"},
+	"accountsuspension.Unsuspended":     {"account_unsuspended"},
+	"social.CommentCreated":             {"comment_created"},
+	"social.CommentReplied":             {"comment_replied_buyer", "comment_replied_store"},
+	"social.CommentLiked":               {"comment_liked_buyer", "comment_liked_store"},
+	"social.PostLiked":                  {"post_liked"},
+	"social.PostPublished":              {"post_published"},
+	"buyer.SellerFollowed":              {"store_followed"},
+	"buyer.RestockTargeted":             {"product_restocked"},
+	"review.ReviewCreated":              {"review_created"},
+	"im.MessageSent":                    {"chat_message_buyer", "chat_message_store"},
+	"coupon.VoucherExpiring":            {"voucher_expiring"},
+	"seller.StoreSuspended":             {"store_suspended"},
+	"seller.StoreUnsuspended":           {"store_unsuspended"},
+	"seller.MeasureCreated":             {"store_content_taken_down", "store_measure_issued"},
+	"seller.MeasureRevised":             {"store_measure_revised"},
+	"seller.MeasureEnded":               {"store_measure_ended"},
+	"seller.MeasureRevoked":             {"store_measure_revoked"},
+	"seller.MeasureRequestDecided":      {"store_measure_request_decided"},
+	"seller.CaseInquiryCreated":         {"store_case_inquiry"},
+	"seller.KYCApproved":                {"kyc_approved"},
+	"seller.KYCRejected":                {"kyc_rejected"},
+	"seller.StorePendingDeletion":       {"store_pending_deletion"},
+	"seller.ReportReceived":             {"report_received"},
+	"seller.ReportResolved":             {"seller_report_resolved"},
+	"buyer.BuyerDeletionRequested":      {"buyer_deletion_requested"},
+	"moderation.ReportReceived":         {"report_received", "store_report_received"},
+	"moderation.CaseClosedEvent":        {"moderation_case_closed_buyers", "moderation_case_closed_stores"},
+	"social.ContentHidden":              {"content_hidden"},
+	"social.ContentRestored":            {"content_restored"},
+	"social.BuyerWarned":                {"author_warned"},
+	"review.ReviewHidden":               {"content_hidden"},
+	"review.ReviewRestored":             {"content_restored"},
+	"im.MessageHidden":                  {"content_hidden"},
+	"im.MessageRestored":                {"content_restored"},
+	"payment.PayoutAccountChanged":      {"payout_account_activated"},
+	"payment.PayoutDeadlineApproaching": {"payout_account_deadline"},
+	"procurement.RfqPublished":          {"rfq_invited"},
 }
 
 var notNotifiedEvents = []string{
@@ -150,6 +149,12 @@ func TestSubscriptionsMatchTheEventAdjudication(t *testing.T) {
 		if len(got[event]) != 0 {
 			t.Errorf("事件 %s 裁決為不做，卻登記了型別 %v", event, got[event])
 		}
+	}
+}
+
+func TestPerWriteDelegationNotificationIsNotRegistered(t *testing.T) {
+	if _, ok := registry.Lookup("delegation_operation_completed"); ok {
+		t.Fatal("逐筆代行寫入通知仍在通知型別註冊表")
 	}
 }
 

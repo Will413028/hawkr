@@ -281,7 +281,8 @@
 		"products": {
 			"skuShipping": {
 				"unconfiguredCarrier": "(TA-Q-BIN, not configured)"
-			}
+			},
+			"batchUnpublishConfirm": "Unpublish {count} products?"
 		},
 		"customers": {
 			"loading": "Loading…",

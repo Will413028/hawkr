@@ -150,7 +150,7 @@ func (f *fixture) admin(t *testing.T, email string, enabled bool) string {
 	return formatID(id)
 }
 
-func caseRef() *string { s := "HK-2026-0927"; return &s }
+func caseRef() string { return "HK-2026-0927" }
 
 func TestPreflightCreateAndTheWorkspace(t *testing.T) {
 	t.Parallel()
@@ -216,9 +216,9 @@ func TestPreflightCreateAndTheWorkspace(t *testing.T) {
 
 	intent, err := f.client.RecordAuditIntent(ctx, connect.NewRequest(&pb.RecordAuditIntentRequest{
 		SessionId: summary.GetSessionId(), Capability: "products.write", Action: "PRODUCT_UPDATE", ResourceType: "product",
-		ResourceId: "2701445588392017", ResourceName: "梨山水蜜桃", OperationReason: "賣家請求修正商品說明",
+		ResourceId: "2701445588392017", ResourceName: "梨山水蜜桃",
 		ResourceVersionBefore: "12", BeforeSnapshotJson: `{"title":"舊的"}`, IdempotencyKey: "ik-a", RequestId: "req-a",
-		CorrelationId: "corr-a", NotifySeller: true, Origin: "interactive",
+		CorrelationId: "corr-a", Origin: "interactive",
 	}))
 	if err != nil || intent.Msg.GetCode() != 0 || intent.Msg.GetData().GetResult() != "PENDING" {
 		t.Fatalf("intent = %v, %v", intent, err)
@@ -237,12 +237,13 @@ func TestPreflightCreateAndTheWorkspace(t *testing.T) {
 	}
 	e := logs.Msg.GetRecords()[0]
 	if e.GetActionLabel() != "編輯商品" || e.GetResourceId() != "2701445588392017" || e.GetResourceVersionAfter() != "13" ||
-		e.NotifiedAt == nil || e.ConfirmedAt == nil || len(e.GetChangedFields()) != 1 || e.GetChangedFields()[0].GetBefore() != "" ||
-		e.GetTarget().GetStoreName() != "梨山盛花園" || e.GetCaseReference() != "HK-2026-0927" {
+		e.ConfirmedAt == nil || len(e.GetChangedFields()) != 1 || e.GetChangedFields()[0].GetBefore() != "" ||
+		e.GetTarget().GetStoreName() != "梨山盛花園" || e.GetCaseReference() != "HK-2026-0927" ||
+		e.GetReasonCode() != summary.GetReason().GetCode() || e.GetReasonLabel() != summary.GetReason().GetLabel() {
 		t.Fatalf("稽核列 = %v", e)
 	}
 	sum, err := f.client.GetSessionSummary(ctx, connect.NewRequest(&pb.GetSessionSummaryRequest{SessionId: summary.GetSessionId()}))
-	if err != nil || sum.Msg.GetData().GetOperationCount() != "1" || !sum.Msg.GetData().GetNotifiedSeller() ||
+	if err != nil || sum.Msg.GetData().GetOperationCount() != "1" ||
 		sum.Msg.GetData().GetAuditRetentionDays() != "730" || sum.Msg.GetData().GetFulfillmentActionCount() != "0" || sum.Msg.GetData().RevokedAt != nil ||
 		sum.Msg.GetData().GetSession().GetSessionId() != summary.GetSessionId() || sum.Msg.GetData().GetSession().GetReason().GetCode() != summary.GetReason().GetCode() {
 		t.Fatalf("摘要 = %v, %v", sum, err)

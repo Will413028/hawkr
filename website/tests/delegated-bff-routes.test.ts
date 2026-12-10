@@ -692,7 +692,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		params: { storeId: "4" },
 		bff: "/adm/api/posts/4",
 		procedure: "CreateStorePost",
-		body: { operationReason: "店家請我們代發", content: "內文" },
+		body: { content: "內文" },
 		reply: POST_REPLY,
 	},
 	{
@@ -713,7 +713,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}`,
 		procedure: "UpdateStorePost",
-		body: { operationReason: "修錯字", expectedVersion: "7", content: "新" },
+		body: { expectedVersion: "7", content: "新" },
 		reply: POST_REPLY,
 	},
 	{
@@ -724,7 +724,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}/publish`,
 		procedure: "PublishStorePost",
-		body: { operationReason: "發布", expectedVersion: "7" },
+		body: { expectedVersion: "7" },
 		reply: POST_REPLY,
 	},
 	{
@@ -736,7 +736,6 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		bff: `/adm/api/posts/4/${POST_ID}/publish`,
 		procedure: "ScheduleStorePost",
 		body: {
-			operationReason: "排程",
 			expectedVersion: "7",
 			publishMode: "scheduled",
 			scheduledPublishAt: "2030-01-01T00:00:00Z",
@@ -751,7 +750,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}/unpublish`,
 		procedure: "UnpublishStorePost",
-		body: { operationReason: "下架", expectedVersion: "7" },
+		body: { expectedVersion: "7" },
 		reply: POST_REPLY,
 	},
 ];
@@ -850,7 +849,7 @@ test("代行貼文的 BFF 打的是 SocialDelegatedService 的 Connect 方法，
 	}
 });
 
-test("代行貼文寫入：Idempotency-Key 轉成 request_id、原因與 etag 進 Connect 請求", async () => {
+test("代行貼文寫入：Idempotency-Key 轉成 request_id，etag 進 Connect 請求", async () => {
 	const route = CONNECT_POST_ROUTES.find(
 		(r) => r.name === "update",
 	) as ConnectCase;
@@ -867,8 +866,8 @@ test("代行貼文寫入：Idempotency-Key 轉成 request_id、原因與 etag �
 			UpdateStorePostRequestSchema,
 			JSON.parse(text) as never,
 		);
-		assert.equal(sent.operation?.requestId, REQUEST_ID);
-		assert.equal(sent.operation?.operationReason, "修錯字");
+		assert.equal(sent.requestId, REQUEST_ID);
+		assert.equal("operation" in sent, false);
 		assert.equal(sent.post?.id, POST_ID);
 		assert.equal(sent.post?.etag, "7");
 		assert.equal(sent.post?.body, "新");
@@ -878,7 +877,7 @@ test("代行貼文寫入：Idempotency-Key 轉成 request_id、原因與 etag �
 	}
 });
 
-test("代行貼文的送出前檢查：沒憑證 401、CSRF 403、缺 Idempotency-Key 或原因 400，三者都不打上游", async () => {
+test("代行貼文的送出前檢查：沒憑證 401、CSRF 403、缺 Idempotency-Key 400", async () => {
 	for (const route of CONNECT_POST_ROUTES) {
 		const handler = await loadConnectHandler(route);
 		const fail = () =>
@@ -905,11 +904,6 @@ test("代行貼文的送出前檢查：沒憑證 401、CSRF 403、缺 Idempotenc
 				connectContext(route),
 			);
 			assert.equal(noKey.status, 400, `${route.name} 缺 Idempotency-Key`);
-			const noReason = await handler(
-				connectRequest(route, { body: { expectedVersion: "7" } }),
-				connectContext(route),
-			);
-			assert.equal(noReason.status, 400, `${route.name} 缺原因`);
 			const headers = new Headers({
 				cookie: `${getDelegatedCookieName()}=${CREDENTIAL}`,
 				"idempotency-key": `adm-${KEY_HEX}`,

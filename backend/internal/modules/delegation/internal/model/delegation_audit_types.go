@@ -4,10 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 	"uuid"
 )
 
@@ -110,10 +107,6 @@ func (a AuditAction) DenialOnly() bool {
 	return a.ReadDenial() || a == AuditMediaUpload
 }
 
-func (a AuditAction) MayNotifySeller() bool {
-	return !a.DenialOnly() && a != AuditOrderPIIReveal && a != AuditCorrection
-}
-
 type AuditResult string
 
 const (
@@ -164,23 +157,22 @@ type AuditLog struct {
 	ResourceID   *string
 	ResourceName *string
 	Result       AuditResult
+	ReasonCode   string
+	ReasonLabel  string
 
-	BizCode         *int32
-	FailureReason   *string
-	OperationReason *string
-	CaseReference   *string
-	RequestID       string
-	CorrelationID   string
-	IdempotencyKey  *string
+	BizCode        *int32
+	FailureReason  *string
+	CaseReference  string
+	RequestID      string
+	CorrelationID  string
+	IdempotencyKey *string
 
 	ResourceVersionBefore *int64
 	ResourceVersionAfter  *int64
 	ChangedFields         []ChangedField
 	UserAgent             *string
 	RiskLevel             RiskLevel
-	NotifySeller          bool
 
-	NotifiedAt  *time.Time
 	CreatedAt   time.Time
 	ConfirmedAt *time.Time
 }
@@ -194,7 +186,6 @@ type AuditIntentInput struct {
 	ResourceID   string
 	ResourceName string
 
-	OperationReason       string
 	ResourceVersionBefore *int64
 
 	BeforeSnapshot json.RawMessage
@@ -204,7 +195,6 @@ type AuditIntentInput struct {
 	CorrelationID  string
 	UserAgent      string
 	PayloadHash    string
-	NotifySeller   bool
 	Origin         AuditOrigin
 }
 
@@ -258,9 +248,6 @@ type OperationAuditInput struct {
 	ResourceName          string
 	ResourceVersionBefore *int64
 
-	OperationReason string
-	NotifySeller    bool
-
 	RequestID     string
 	CorrelationID string
 	UserAgent     string
@@ -295,26 +282,11 @@ type FailureAuditInput struct {
 	ResourceName          string
 	ResourceVersionBefore *int64
 
-	OperationReason string
-
 	RequestID     string
 	CorrelationID string
 	UserAgent     string
 
 	Cause error
-}
-
-const OperationReasonMaxRunes = 100
-
-func LegalOperationReason(raw string) (string, bool) {
-	reason := strings.TrimSpace(raw)
-	if n := utf8.RuneCountInString(reason); n == 0 || n > OperationReasonMaxRunes {
-		return "", false
-	}
-	if strings.ContainsFunc(reason, unicode.IsControl) {
-		return "", false
-	}
-	return reason, true
 }
 
 var ErrOperationKeyTaken = errors.New("delegation：request_id 已有稽核列")

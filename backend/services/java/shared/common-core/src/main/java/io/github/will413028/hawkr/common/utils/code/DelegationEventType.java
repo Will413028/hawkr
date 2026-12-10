@@ -5,7 +5,6 @@ import java.util.stream.Collectors;
 
 public enum DelegationEventType implements CodeMeta {
 
-    DELEGATION_OPERATION_COMPLETED("DELEGATION_OPERATION_COMPLETED", "DELEGATION_OPERATION_COMPLETED", "代行寫入完成", "Routing key `delegation.operation.completed`；稽核列 confirm 為 SUCCEEDED 且 notify_seller 為 true 後由 outbox 發出；notification-service consume 後以站內訊息通知賣家（inbox 加 App 推播，push_mode 為 visible；平台無 Email 通道），以 audit_log_id 保冪等");
 
     private final String code;
     private final String value;

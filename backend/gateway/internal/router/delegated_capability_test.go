@@ -490,10 +490,6 @@ func TestRequireDelegatedRecordsQ2Q3Denial(t *testing.T) {
 			if in.GetSessionId() != "2701445588392017" {
 				t.Errorf("sessionId = %q，預期 2701445588392017", in.GetSessionId())
 			}
-			if in.GetOperationReason() != "" || in.GetNotifySeller() {
-				t.Errorf("operationReason = %q / notifySeller = %v，兩者都必須是零值（拒絕列沒有使用者輸入，也不得推播給賣家）",
-					in.GetOperationReason(), in.GetNotifySeller())
-			}
 			if in.GetOrigin() != "interactive" {
 				t.Errorf("origin = %q，預期 interactive", in.GetOrigin())
 			}

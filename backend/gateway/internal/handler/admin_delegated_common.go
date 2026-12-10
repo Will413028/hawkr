@@ -111,38 +111,12 @@ func bindDelegatedBody(c *gin.Context, dst any) (payloadHash string, ok bool) {
 	return hex.EncodeToString(sum[:]), true
 }
 
-func validateOperationReason(c *gin.Context, reason string) (string, bool) {
-	trimmed := strings.TrimSpace(reason)
-	if trimmed == "" {
-		response.BizStatus(c, bizcode.DelegationInvalidCommand, "請填寫本次操作的原因")
-		return "", false
-	}
-	if len([]rune(trimmed)) > 100 {
-		response.BizStatus(c, bizcode.DelegationInvalidCommand, "操作原因不得超過 100 字")
-		return "", false
-	}
-	for _, r := range trimmed {
-		if unicode.IsControl(r) {
-			response.BizStatus(c, bizcode.DelegationInvalidCommand, "操作原因不得包含控制字元")
-			return "", false
-		}
-	}
-	return trimmed, true
-}
-
 func validateExpectedVersion(c *gin.Context, version string) bool {
 	if !delegatedVersionRE.MatchString(version) {
 		response.BizStatus(c, bizcode.DelegationInvalidCommand, "expectedVersion 格式不正確")
 		return false
 	}
 	return true
-}
-
-func notifySellerOrDefault(v *bool) bool {
-	if v == nil {
-		return true
-	}
-	return *v
 }
 
 func delegatedPaging(c *gin.Context) (page, pageSize int32, ok bool) {

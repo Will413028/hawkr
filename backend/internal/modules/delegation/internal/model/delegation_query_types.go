@@ -37,8 +37,6 @@ type DelegationSummary struct {
 	RiskOperationCount int64
 	PendingAuditCount  int64
 
-	NotifiedSeller bool
-
 	FulfillmentActionCount int64
 	FinanceActionCount     int64
 

@@ -812,7 +812,7 @@ paths:
         schema:
           type: string
       requestBody:
-        description: 建立參數（caseReference 必須顯式提供，無案件編號時送 null）
+        description: 建立參數（caseReference 必填，4–200 字且至少含一個數字）
         required: true
         content:
           application/json:
@@ -13484,18 +13484,19 @@ components:
           type: string
     CreateDelegatedOperationRequest:
       type: object
+      required:
+      - caseReference
       properties:
         capabilities:
           type: array
           items:
             type: string
         caseReference:
-          type: array
-          description: |-
-            CaseReference 用 RawMessage 才分得出「顯式 null」與「整個欄位缺席」：*string
-            兩者都是 nil。契約要求顯式送 null，缺席即 9260。
-          items:
-            type: integer
+          type: string
+          minLength: 4
+          maxLength: 200
+          pattern: .*[0-9].*
+          description: 必填，4–200 字且至少含一個數字
         reasonCode:
           type: string
         storeId:
@@ -13818,6 +13819,8 @@ components:
           type: string
     DelegatedAuditLogEntry:
       type: object
+      required:
+      - caseReference
       properties:
         action:
           type: string
@@ -13844,6 +13847,11 @@ components:
           type: string
         caseReference:
           type: string
+          description: 由工作階段提供的案件編號
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
         changedFields:
           type: array
           items:
@@ -13857,13 +13865,6 @@ components:
         createdAt:
           type: string
         idempotencyKey:
-          type: string
-        notifiedAt:
-          type: string
-          description: |-
-            語意是「代行完成事件已發布至 MQ」，不是「賣家已收到」——回一個永遠 DELIVERED
-            的假值會讓稽核紀錄在爭議時反過來咬人。notifySeller=false 時為 null。
-        operationReason:
           type: string
         origin:
           type: string
@@ -13918,6 +13919,8 @@ components:
           type: string
     DelegatedOperationSessionRecord:
       type: object
+      required:
+      - caseReference
       properties:
         actor:
           $ref: '#/components/schemas/DelegatedAuditActor'
@@ -13927,9 +13930,7 @@ components:
             type: string
         caseReference:
           type: string
-          description: |-
-            與 DelegationSessionData.caseReference 同一條規則：未設定時輸出 JSON null，
-            不得 omitempty。
+          description: 由工作階段提供的案件編號
         displayCode:
           type: string
         endedAt:
@@ -14251,6 +14252,8 @@ components:
           type: string
     DelegationSessionData:
       type: object
+      required:
+      - caseReference
       properties:
         actor:
           $ref: '#/components/schemas/DelegationActorData'
@@ -14260,10 +14263,7 @@ components:
             type: string
         caseReference:
           type: string
-          description: |-
-            CaseReference 未設定時必須輸出 JSON null。**不得加 omitempty**：欄位消失
-            （undefined）即 502，操作者進不了工作區。這是全案最容易被序列化器預設值吃掉
-            的一欄，contract test 專門守它。
+          description: 必填，取自工作階段
         displayCode:
           type: string
         expiresAt:

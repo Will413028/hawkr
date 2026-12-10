@@ -18,8 +18,7 @@ var governanceTypes = []Entry{
 	storeMeasureIssued, storeMeasureRevised, storeMeasureEnded, storeMeasureRevoked, storeMeasureRequestDecided,
 	kycApproved, kycRejected, storeCaseInquiry,
 	storePendingDeletion, buyerDeletionRequested,
-	payoutAccountActivated, payoutAccountDeadline,
-	delegationOperationCompleted, rfqInvited,
+	payoutAccountActivated, payoutAccountDeadline, rfqInvited,
 	contentHidden, contentRestored, authorWarned,
 	reportReceived, storeReportReceived, reportResolved, storeReportResolved,
 	sellerReportResolved, moderationCaseClosedBuyers, moderationCaseClosedStores,
@@ -512,70 +511,6 @@ var payoutAccountDeadline = Define(Definition[PayoutAccountDeadlineParams]{
 	},
 	DeepLink: func(PayoutAccountDeadlineParams) string { return sellerWalletPath },
 	Example:  PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: DeadlineTierSevenDays, OccurredAt: exampleAt},
-})
-
-type DelegationOperationCompletedParams struct {
-	AuditLogID            uuid.UUID `json:"audit_log_id"`
-	TargetStoreID         int64     `json:"target_store_id"`
-	TargetSellerAccountID int64     `json:"target_seller_account_id"`
-	Capability            string    `json:"capability"`
-	Action                string    `json:"action"`
-	OccurredAt            time.Time `json:"occurred_at"`
-}
-
-var delegationActionText = map[string]func(uitext.Locale) uitext.Message{
-	"STOREFRONT_UPDATE":       text.DelegationActionStorefrontUpdate,
-	"STOREFRONT_LOGO_UPDATE":  text.DelegationActionStorefrontLogoUpdate,
-	"STOREFRONT_COVER_UPDATE": text.DelegationActionStorefrontCoverUpdate,
-	"PRODUCT_CREATE":          text.DelegationActionProductCreate,
-	"PRODUCT_UPDATE":          text.DelegationActionProductUpdate,
-	"PRODUCT_PUBLISH":         text.DelegationActionProductPublish,
-	"PRODUCT_UNPUBLISH":       text.DelegationActionProductUnpublish,
-	"PRODUCT_BATCH_UNPUBLISH": text.DelegationActionProductBatchUnpublish,
-	"POST_CREATE":             text.DelegationActionPostCreate,
-	"POST_UPDATE":             text.DelegationActionPostUpdate,
-	"POST_PUBLISH":            text.DelegationActionPostPublish,
-	"POST_UNPUBLISH":          text.DelegationActionPostUnpublish,
-	"POST_SCHEDULE":           text.DelegationActionPostSchedule,
-	"ORDER_PII_REVEAL":        text.DelegationActionOrderPiiReveal,
-	"STOREFRONT_READ":         text.DelegationActionStorefrontRead,
-	"PRODUCT_READ":            text.DelegationActionProductRead,
-	"POST_READ":               text.DelegationActionPostRead,
-	"ORDER_READ":              text.DelegationActionOrderRead,
-	"AUDIT_CORRECTION":        text.DelegationActionAuditCorrection,
-	"MEDIA_UPLOAD":            text.DelegationActionMediaUpload,
-}
-
-var delegationOperationCompleted = Define(Definition[DelegationOperationCompletedParams]{
-	Name:              "delegation_operation_completed",
-	Audiences:         []model.Audience{model.AudienceStore},
-	Category:          model.CategoryAccount,
-	Presentation:      model.PresentationAccount,
-	Channels:          inboxPush,
-	IdempotencySource: "delegation.DelegationOperationCompleted.AuditLogID",
-	IdempotencyKey:    func(p DelegationOperationCompletedParams) string { return p.AuditLogID.String() },
-	OccurredAt:        func(p DelegationOperationCompletedParams) time.Time { return p.OccurredAt },
-	Expand: func(ctx context.Context, r Resolver, p DelegationOperationCompletedParams) (*Expansion, error) {
-		if _, ok := delegationActionText[p.Action]; !ok {
-			return nil, badParams("代行動作 %q 沒有文案", p.Action)
-		}
-		return StoreRecipient(ctx, r, p.TargetStoreID)
-	},
-	Text: func(l uitext.Locale, p DelegationOperationCompletedParams) (Content, error) {
-		label, ok := delegationActionText[p.Action]
-		if !ok {
-			return Content{}, fmt.Errorf("代行動作 %q 沒有文案", p.Action)
-		}
-		action := label(l)
-		return Content{
-			Title:     text.DelegationOperationCompletedTitle(l),
-			Body:      text.DelegationOperationCompletedBody(l, text.DelegationOperationCompletedBodyArgs{Time: messageTime(l, p.OccurredAt), Action: action.Text}),
-			Fragments: []uitext.Message{action},
-		}, nil
-	},
-	Example: DelegationOperationCompletedParams{
-		AuditLogID: exampleGovernanceEventID, TargetStoreID: 11, TargetSellerAccountID: 42, Capability: "products.write", Action: "PRODUCT_UPDATE", OccurredAt: exampleAt,
-	},
 })
 
 type RfqInvitedParams struct {

@@ -19,41 +19,6 @@ import {
 
 export type SellerDataArea = "storefront" | "products" | "posts" | "orders";
 
-export const OPERATION_REASON_MAX = 100;
-
-export interface SellerMutationChange {
-	field: string;
-	before: string;
-	after: string;
-}
-
-export interface SellerMutationRequest {
-	title: string;
-
-	intent: string;
-	hint?: string;
-
-	changes?: readonly SellerMutationChange[];
-
-	expectedVersion?: string;
-
-	versionNote?: string;
-
-	versionedItems?: readonly { label: string; version: string }[];
-
-	auditNote?: string;
-	confirmLabel: string;
-
-	reasonPlaceholder?: string;
-
-	initialReason?: string;
-	initialNotifySeller?: boolean;
-}
-
-export type SellerMutationDecision =
-	| { ok: true; meta?: DelegatedMutationMeta }
-	| { ok: false };
-
 export interface SellerDelegatedCommands {
 	batchUnpublishProducts(
 		items: readonly { productId: string; expectedVersion: string }[],
@@ -110,10 +75,6 @@ export interface SellerDataScope {
 
 	ownerStoreName: string | null;
 
-	confirmMutation(
-		request: SellerMutationRequest,
-	): Promise<SellerMutationDecision>;
-
 	delegatedCommands: SellerDelegatedCommands | null;
 
 	hasCapability(capability: string): boolean;
@@ -166,7 +127,6 @@ export function useSellerDataScope(): SellerDataScope {
 			canRead: (_area, sellerGate) => sellerGate,
 			ownerStoreId: null,
 			ownerStoreName: null,
-			confirmMutation: async () => ({ ok: true }),
 			delegatedCommands: null,
 			hasCapability: () => true,
 		}),

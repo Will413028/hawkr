@@ -1,17 +1,13 @@
 "use client";
 
 import * as React from "react";
-import type { DelegatedMutationMeta } from "@/lib/api/delegated";
 import { queryKeys } from "@/lib/query/keys";
 import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
 import {
 	type SellerDataArea,
 	type SellerDataScope,
 	SellerDataScopeProvider,
-	type SellerMutationDecision,
-	type SellerMutationRequest,
 } from "@/lib/seller-data/scope";
-import OperationConfirmDrawer from "../components/OperationConfirmDrawer";
 import { useDelegatedSession } from "./DelegatedSessionContext";
 import { type DelegatedIdentity, delegatedIdentityOf } from "./session";
 
@@ -29,14 +25,7 @@ export default function DelegatedSellerDataProvider({
 	storeId: string;
 	children: React.ReactNode;
 }) {
-	const { summary, capabilities, writesAllowed } = useDelegatedSession();
-	const [request, setRequest] = React.useState<SellerMutationRequest | null>(
-		null,
-	);
-	const resolverRef = React.useRef<
-		((decision: SellerMutationDecision) => void) | null
-	>(null);
-
+	const { summary, capabilities } = useDelegatedSession();
 	const bundle = React.useMemo(() => createDelegatedRepos(storeId), [storeId]);
 
 	const identity = React.useMemo<DelegatedIdentity>(
@@ -45,24 +34,6 @@ export default function DelegatedSellerDataProvider({
 				? delegatedIdentityOf(summary)
 				: { adminId: "", storeId, issuedAt: "", revision: 0 },
 		[storeId, summary],
-	);
-
-	const settle = React.useCallback((decision: SellerMutationDecision) => {
-		const resolve = resolverRef.current;
-		resolverRef.current = null;
-		setRequest(null);
-		resolve?.(decision);
-	}, []);
-
-	const confirmMutation = React.useCallback(
-		(next: SellerMutationRequest): Promise<SellerMutationDecision> => {
-			resolverRef.current?.({ ok: false });
-			setRequest(next);
-			return new Promise<SellerMutationDecision>((resolve) => {
-				resolverRef.current = resolve;
-			});
-		},
-		[],
 	);
 
 	const scope = React.useMemo<SellerDataScope>(
@@ -84,7 +55,6 @@ export default function DelegatedSellerDataProvider({
 				Boolean(summary) && capabilities.includes(AREA_READ_CAPABILITY[area]),
 			ownerStoreId: storeId,
 			ownerStoreName: summary?.target.storeName ?? null,
-			confirmMutation,
 			hasCapability: (capability) => capabilities.includes(capability),
 			delegatedCommands: {
 				batchUnpublishProducts: (items, meta) =>
@@ -93,22 +63,10 @@ export default function DelegatedSellerDataProvider({
 					bundle.posts.publish(postId, meta, schedule),
 			},
 		}),
-		[bundle, capabilities, confirmMutation, identity, storeId, summary],
+		[bundle, capabilities, identity, storeId, summary],
 	);
 
-	React.useEffect(() => {
-		if (writesAllowed) return;
-		if (resolverRef.current) settle({ ok: false });
-	}, [settle, writesAllowed]);
-
 	return (
-		<SellerDataScopeProvider scope={scope}>
-			{children}
-			<OperationConfirmDrawer
-				request={request}
-				onCancel={() => settle({ ok: false })}
-				onConfirm={(meta: DelegatedMutationMeta) => settle({ ok: true, meta })}
-			/>
-		</SellerDataScopeProvider>
+		<SellerDataScopeProvider scope={scope}>{children}</SellerDataScopeProvider>
 	);
 }

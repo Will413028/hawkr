@@ -13,7 +13,6 @@ import (
 	"github.com/gin-gonic/gin"
 	grpccodes "google.golang.org/grpc/codes"
 	grpcstatus "google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
 )
 
 func newDelegationTestContext(t *testing.T, method, target, body string) (*httptest.ResponseRecorder, *gin.Context) {
@@ -67,18 +66,20 @@ func sampleSessionSummary() *accountpb.OperationSessionSummary {
 			SellerAccountId: "2685914682",
 			StoreName:       "梨山盛花園",
 		},
-		Actor:        &accountpb.DelegationActor{AdminId: "2701338845", DisplayName: "Cora Chen"},
-		Reason:       &accountpb.DelegationReason{Code: "seller_request", Label: "賣家請求（管理員記錄）", CaseReferenceRequired: true},
-		Capabilities: []string{"storefront.read", "products.read"},
-		IssuedAt:     "2026-08-09T06:12:30Z",
-		ExpiresAt:    "2026-08-09T06:42:30Z",
-		Status:       "active",
-		Revision:     0,
+		Actor:         &accountpb.DelegationActor{AdminId: "2701338845", DisplayName: "Cora Chen"},
+		Reason:        &accountpb.DelegationReason{Code: "seller_request", Label: "賣家請求（管理員記錄）", CaseReferenceRequired: true},
+		CaseReference: "HK-2026-0817",
+		Capabilities:  []string{"storefront.read", "products.read"},
+		IssuedAt:      "2026-08-09T06:12:30Z",
+		ExpiresAt:     "2026-08-09T06:42:30Z",
+		Status:        "active",
+		Revision:      0,
 	}
 }
 
-func TestDelegationSessionData_CaseReferenceNullSurvives(t *testing.T) {
+func TestDelegationSessionData_CaseReferenceIsRequired(t *testing.T) {
 	summary := sampleSessionSummary()
+	summary.CaseReference = "HK-2026-0817"
 	b, err := json.Marshal(toDelegationSessionData(summary))
 	if err != nil {
 		t.Fatalf("序列化失敗：%v", err)
@@ -91,17 +92,17 @@ func TestDelegationSessionData_CaseReferenceNullSurvives(t *testing.T) {
 	if !ok {
 		t.Fatalf("caseReference 欄位消失（undefined）；JSON=%s", b)
 	}
-	if string(raw) != "null" {
-		t.Fatalf("caseReference 應為 null，實際為 %s", raw)
+	if string(raw) != `"HK-2026-0817"` {
+		t.Fatalf("caseReference 應為案件編號，實際為 %s", raw)
 	}
 }
 
-func TestDelegationSessionData_EmptyCaseReferenceIsNotNull(t *testing.T) {
+func TestDelegationSessionData_CaseReferenceUsesSessionValue(t *testing.T) {
 	summary := sampleSessionSummary()
-	summary.CaseReference = proto.String("")
+	summary.CaseReference = "HK-2026-0901"
 	b, _ := json.Marshal(toDelegationSessionData(summary))
-	if !strings.Contains(string(b), `"caseReference":""`) {
-		t.Fatalf("顯式空字串被改寫了；JSON=%s", b)
+	if !strings.Contains(string(b), `"caseReference":"HK-2026-0901"`) {
+		t.Fatalf("session 案件編號未出現在回應；JSON=%s", b)
 	}
 }
 
@@ -243,6 +244,8 @@ func TestCreateDelegatedOperation_BodyValidation(t *testing.T) {
 		{"缺 Idempotency-Key", "", body(`,"caseReference":"HK-2026-0817"`), bizcode.DelegationInvalidCommand},
 		{"Idempotency-Key 太短", "abc", body(`,"caseReference":"HK-2026-0817"`), bizcode.DelegationInvalidCommand},
 		{"caseReference 整個缺席", goodKey, body(``), bizcode.DelegationInvalidCommand},
+		{"caseReference 為 null", goodKey, body(`,"caseReference":null`), bizcode.DelegationInvalidCommand},
+		{"caseReference 空字串", goodKey, body(`,"caseReference":""`), bizcode.DelegationInvalidCommand},
 		{"caseReference 沒有數字", goodKey, body(`,"caseReference":"seller call"`), bizcode.DelegationInvalidCommand},
 		{"caseReference 太短", goodKey, body(`,"caseReference":"12"`), bizcode.DelegationInvalidCommand},
 		{"storeId 含斜線", goodKey, `{"storeId":"268/914","reasonCode":"seller_request","capabilities":["storefront.read"],"ttlSeconds":1800,"caseReference":null}`, bizcode.DelegationInvalidCommand},
@@ -255,13 +258,13 @@ func TestCreateDelegatedOperation_BodyValidation(t *testing.T) {
 		{"ttlSeconds 送 string", goodKey, `{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["storefront.read"],"ttlSeconds":"1800","caseReference":null}`, bizcode.DelegationInvalidCommand},
 
 		{"只勾 products.write（缺 products.read）→ 9287", goodKey,
-			`{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["products.write"],"ttlSeconds":1800,"caseReference":null}`,
+			`{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["products.write"],"ttlSeconds":1800,"caseReference":"HK-2026-0817"}`,
 			bizcode.DelegationCapabilityDependencyIncomplete},
 		{"只勾 posts.publish（缺兩項）→ 9287", goodKey,
-			`{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["posts.publish"],"ttlSeconds":1800,"caseReference":null}`,
+			`{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["posts.publish"],"ttlSeconds":1800,"caseReference":"HK-2026-0817"}`,
 			bizcode.DelegationCapabilityDependencyIncomplete},
 		{"依賴補齊後不再被本道擋下（走到下一道 ttl 檢查）", goodKey,
-			`{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["products.read","products.write"],"ttlSeconds":0,"caseReference":null}`,
+			`{"storeId":"2685914682","reasonCode":"seller_request","capabilities":["products.read","products.write"],"ttlSeconds":0,"caseReference":"HK-2026-0817"}`,
 			bizcode.DelegationInvalidCommand},
 	}
 	for _, tc := range cases {

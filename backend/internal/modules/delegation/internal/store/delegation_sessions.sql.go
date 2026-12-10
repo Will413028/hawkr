@@ -484,7 +484,7 @@ type InsertDelegationSessionParams struct {
 	TargetStoreName       string
 	ReasonCode            string
 	ReasonLabel           string
-	CaseReference         *string
+	CaseReference         string
 	Capabilities          []string
 	IssuedAt              time.Time
 	ExpiresAt             time.Time

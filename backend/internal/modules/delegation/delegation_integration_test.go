@@ -33,20 +33,18 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type fixture struct {
-	m            *Module
-	identity     *identity.Module
-	db           *db.DB
-	bus          *events.Bus
-	now          time.Time
-	completed    []DelegationOperationCompleted
-	completedErr error
-	storeFn      func(id int64) (seller.Store, error)
-	social       Social
-	realSocial   *social.Module
-	catalog      *catalog.Module
-	media        *media.Fake
-	sellers      *seller.Reader
-	nextID       int64
+	m          *Module
+	identity   *identity.Module
+	db         *db.DB
+	bus        *events.Bus
+	now        time.Time
+	storeFn    func(id int64) (seller.Store, error)
+	social     Social
+	realSocial *social.Module
+	catalog    *catalog.Module
+	media      *media.Fake
+	sellers    *seller.Reader
+	nextID     int64
 }
 
 type noSchedules struct{}
@@ -87,13 +85,6 @@ func build(t *testing.T, withSocial bool) *fixture {
 	d := pg.NewDB(t, steps...)
 	f.db = d
 	f.bus = events.NewBus()
-	events.Subscribe(f.bus, func(_ context.Context, e DelegationOperationCompleted) error {
-		if f.completedErr != nil {
-			return f.completedErr
-		}
-		f.completed = append(f.completed, e)
-		return nil
-	})
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if withSocial {
 		f.media = media.NewFake()

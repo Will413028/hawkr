@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 146 份 ADR：現行有效 111 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 147 份 ADR：現行有效 112 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -169,6 +169,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-11 | [代行工作區：與店主同一套頁面，不逐筆確認，差異只用權限表達](2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md) |  |
 | 2026-12-06 | [行動端：只做 iOS、以 Swift 重寫成一支買賣合一的 App，Flutter App 立即凍結](2026-12-06-ios-only-swift-single-app.md) |  |
 | 2026-11-01 | [website 部署在 Vercel（function 區域 hnd1），單體部署在 OCI 東京 `oci-a1`；開 Cache Components／PPR](2026-11-01-website-hosting-vercel.md) |  |
 | 2026-09-27 | [App 版本門檻的檢查邏輯改成兩支 App 共用的套件](2026-09-27-app-version-gate-shared-package.md) |  |

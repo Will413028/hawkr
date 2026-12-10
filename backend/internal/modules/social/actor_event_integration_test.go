@@ -19,7 +19,7 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	st := f.store(t, storeID)
-	actor := &delegatedactor.Actor{SessionID: 7, StoreID: storeID, RequestID: "r-1", Reason: "測試"}
+	actor := &delegatedactor.Actor{SessionID: 7, StoreID: storeID, RequestID: "r-1"}
 	ctx := context.Background()
 
 	events.Subscribe(f.bus, func(context.Context, social.PostCreated) error { return nil })

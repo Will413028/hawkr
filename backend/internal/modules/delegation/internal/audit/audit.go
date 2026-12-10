@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"unicode/utf8"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 func toAuditLog(l store.DelegationAdminOperationAuditLog) model.AuditLog {
@@ -32,8 +30,6 @@ func toAuditLog(l store.DelegationAdminOperationAuditLog) model.AuditLog {
 		Result:                model.AuditResult(l.Result),
 		BizCode:               l.BizCode,
 		FailureReason:         l.FailureReason,
-		OperationReason:       l.OperationReason,
-		CaseReference:         l.CaseReference,
 		RequestID:             l.RequestID,
 		CorrelationID:         l.CorrelationID,
 		IdempotencyKey:        l.IdempotencyKey,
@@ -42,8 +38,6 @@ func toAuditLog(l store.DelegationAdminOperationAuditLog) model.AuditLog {
 		ChangedFields:         decodeChangedFields(l.ChangedFields),
 		UserAgent:             l.UserAgent,
 		RiskLevel:             model.RiskLevel(l.RiskLevel),
-		NotifySeller:          l.NotifySeller,
-		NotifiedAt:            l.NotifiedAt,
 		CreatedAt:             l.CreatedAt,
 		ConfirmedAt:           l.ConfirmedAt,
 	}
@@ -99,12 +93,6 @@ func (m *Module) RecordDelegationAuditIntent(ctx context.Context, in model.Audit
 			return intent, err
 		}
 	}
-	reason := model.Optional(in.OperationReason)
-	if in.Origin == model.AuditScheduled {
-		if reason, err = inheritedReason(ctx, q, in); err != nil {
-			return model.AuditIntent{}, err
-		}
-	}
 	var before []byte
 	if len(in.BeforeSnapshot) > 0 {
 		before = in.BeforeSnapshot
@@ -123,8 +111,6 @@ func (m *Module) RecordDelegationAuditIntent(ctx context.Context, in model.Audit
 		ResourceType:          string(in.ResourceType),
 		ResourceID:            model.Optional(in.ResourceID),
 		ResourceName:          model.Optional(truncateRunes(in.ResourceName, model.ResourceNameMaxRunes)),
-		OperationReason:       reason,
-		CaseReference:         s.CaseReference,
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
 		IdempotencyKey:        model.Optional(in.IdempotencyKey),
@@ -133,7 +119,6 @@ func (m *Module) RecordDelegationAuditIntent(ctx context.Context, in model.Audit
 		ResourceVersionBefore: in.ResourceVersionBefore,
 		UserAgent:             model.Optional(in.UserAgent),
 		RiskLevel:             string(in.Action.RiskLevel()),
-		NotifySeller:          in.NotifySeller && in.Action.MayNotifySeller(),
 		Now:                   now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -186,31 +171,8 @@ func validateIntent(in model.AuditIntentInput) error {
 		return model.Deny(model.DenialInvalidCommand, "origin 不正確")
 	case in.Capability == "":
 		return model.Deny(model.DenialInvalidCommand, "capability 不得為空")
-	case in.OperationReason == "" && !in.Action.DenialOnly() && in.Origin != model.AuditScheduled:
-		return model.Deny(model.DenialInvalidCommand, "operationReason 為必填")
-	case utf8.RuneCountInString(in.OperationReason) > 100:
-		return model.Deny(model.DenialInvalidCommand, "operationReason 不得超過 100 字")
 	}
 	return nil
-}
-
-func inheritedReason(ctx context.Context, q *store.Queries, in model.AuditIntentInput) (*string, error) {
-	if in.ResourceType != model.ResourcePost {
-		return nil, model.Deny(model.DenialInvalidCommand, "origin=scheduled 不支援此 resourceType")
-	}
-	if in.ResourceID == "" {
-		return nil, model.Deny(model.DenialInvalidCommand, "origin=scheduled 必須帶 resourceId")
-	}
-	reason, err := q.LatestDelegationAuditReason(ctx, store.LatestDelegationAuditReasonParams{
-		SessionID: in.SessionID, ResourceID: in.ResourceID, Action: string(model.AuditPostSchedule),
-	})
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && reason.OperationReason == nil) {
-		return nil, model.Deny(model.DenialAuditIntentFailed, "找不到可繼承操作理由的排程稽核紀錄")
-	}
-	if err != nil {
-		return nil, fmt.Errorf("delegation：讀取排程的操作理由：%w", err)
-	}
-	return reason.OperationReason, nil
 }
 
 func truncateRunes(s string, n int) string {
@@ -317,35 +279,5 @@ func (m *Module) confirmAudit(ctx context.Context, q *store.Queries, in model.Au
 	if err != nil {
 		return model.AuditLog{}, fmt.Errorf("delegation：確認稽核：%w", err)
 	}
-	if row.NotifiedAt != nil {
-		if err := events.Publish(ctx, m.d.Events, delegationCompleted(row, session)); err != nil {
-			return model.AuditLog{}, err
-		}
-	}
 	return toAuditLog(row), nil
-}
-
-func delegationCompleted(l store.DelegationAdminOperationAuditLog, s model.DelegationSession) model.DelegationOperationCompleted {
-	action := model.AuditAction(l.Action)
-	return model.DelegationOperationCompleted{
-		AuditLogID:            l.ID,
-		SessionID:             l.SessionID,
-		SessionDisplayCode:    s.DisplayCode,
-		ActorAdminID:          l.ActorAdminID,
-		ActorDisplayName:      l.ActorDisplayName,
-		TargetStoreID:         l.TargetStoreID,
-		TargetSellerAccountID: l.TargetSellerAccountID,
-		Capability:            model.Capability(l.Capability),
-		Action:                action,
-		ActionLabel:           action.Label(),
-		RiskLevel:             model.RiskLevel(l.RiskLevel),
-		ResourceType:          model.AuditResourceType(l.ResourceType),
-		ResourceID:            l.ResourceID,
-		ResourceName:          l.ResourceName,
-		OperationReason:       l.OperationReason,
-		CaseReference:         l.CaseReference,
-		CorrelationID:         l.CorrelationID,
-		OccurredAt:            l.CreatedAt,
-		NotifiedAt:            *l.NotifiedAt,
-	}
 }

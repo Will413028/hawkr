@@ -16,7 +16,7 @@ order-service,shipping-service,3,order.paid;order.receipt.confirmed;order.shipme
 product-service,notification-service,3,product.certification.approved;product.certification.rejected;product.certification.revoked
 seller-service,product-service,3,seller.deleted;seller.suspended;seller.unsuspended
 shipping-service,aftersales-service,3,shipment.label.updated;shipment.processing.timeout;shipment.return.status_changed
-account-service,notification-service,2,account.deleted;delegation.operation.completed
+account-service,notification-service,1,account.deleted
 ai-service,notification-service,2,procurement.rfq_publication_invite.created;procurement.rfq_publication_invite.external_created
 buyer-service,product-service,2,buyer.favorite.added;buyer.favorite.removed
 notification-service,gateway,2,notification.inbox.new;notification.unread_changed

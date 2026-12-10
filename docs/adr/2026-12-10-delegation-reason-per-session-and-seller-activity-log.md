@@ -10,7 +10,7 @@
 
 ## 脈絡
 
-每筆代行寫入都帶 `DelegatedOperation{request_id, operation_reason（必填）, notify_seller（選填，預設 true）}`：理由存在稽核列，通知觸發一則只含「時間＋動作名稱」的站內訊息與推播，理由從不給賣家看；兩者都算進冪等雜湊。建立 session 時已記 `reason_code`（三值）、選填 `case_reference`、能力與至多 30 分鐘期限；店家授權另記 `source`、`source_reference`。賣家端沒有任何代行紀錄畫面，稽核只在 admin。B4-6b2 讓代行改走店主 service（`2026-12-10-delegated-access-same-resource-service.md`），每筆專屬欄位會讓店主契約帶代行欄位。
+每筆代行寫入都帶 `DelegatedOperation{request_id, 逐筆理由（必填）, notify_seller（選填，預設 true）}`：理由存在稽核列，通知觸發一則只含「時間＋動作名稱」的站內訊息與推播，理由從不給賣家看；兩者都算進冪等雜湊。建立 session 時已記 `reason_code`（三值）、`case_reference`（schema 與契約允許 null，但三個理由碼的規則都要求必填）、能力與至多 30 分鐘期限；店家授權另記 `source`、`source_reference`。賣家端沒有任何代行紀錄畫面，稽核只在 admin。B4-6b2 讓代行改走店主 service（`2026-12-10-delegated-access-same-resource-service.md`），每筆專屬欄位會讓店主契約帶代行欄位。
 
 約束：
 - 每次代行都要可追溯理由與工單（external：NIST SP 800-53 AU-3、AC-6；OWASP Logging Cheat Sheet）。
@@ -27,7 +27,7 @@
 
 ## 決策
 
-- 理由只記在 session：`case_reference` 改必填；稽核列以 `session_id` 取理由，刪 `operation_reason`。
+- 理由只記在 session：`case_reference` 改必填；逐筆操作稽核列以 `session_id` 取理由，移除逐筆 audit row 的理由欄位與 `case_reference` 副本。授權治理稽核的 `delegation_authorization_audit_logs.operation_reason` 不變。
 - 刪 `common.v1alpha1.DelegatedOperation`、`notify_seller`、`notified_at`；冪等雜湊只含請求內容；代行與店主送同一份請求。
 - 賣家中心新增唯讀的代行活動頁：列出每個 session 的管理員、理由、時間與其中每筆動作（含讀取與個資揭露），不能由操作者關閉。
 - 通知：每個 session 結束時發一則摘要（誰、為什麼、做了哪些事）；讀取與揭露只進活動頁，不另發通知。
@@ -38,11 +38,12 @@
 
 ## 預期結果
 
-- 代行寫入的請求與店主相同；`rg -n "DelegatedOperation|operation_reason|notify_seller" api backend website admin` 只剩 migration 歷史。
+- 代行寫入的請求與店主相同；逐筆代行欄位只留在 migration 歷史，授權治理稽核的 `operation_reason` 保留在自身表、查詢、型別與文件。
 - 賣家能在賣家中心看到所有代行 session 與動作，並在 session 結束時收到摘要。
 
 ## 後續
 
+- social 的 `SocialDelegatedService` 仍是獨立 service（請求只剩 `request_id`），收斂成店主 service 列在計畫「延後」。
 - 已移至計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6b2a1（理由移到 session、刪逐筆欄位）與 B4-6b2f（賣家活動頁與結束摘要）。
 
 ## 撤銷條件

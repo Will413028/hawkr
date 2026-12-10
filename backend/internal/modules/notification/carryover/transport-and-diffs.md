@@ -68,7 +68,6 @@
 - 措施請求的裁定依 D3 一律通知 `store_measure_request_decided`（接受與駁回，文案依裁定）；接受申覆的撤銷與接受解除請求的結束由事件本身辨認（`MeasureRevoked.Reason` 是 `APPEAL_ACCEPTED`、`MeasureEnded.RequestID` 非零，seller 為此在 `MeasureEnded` 加 `RequestID`），intake 不另登記，同一次處置只通知一則；不需要 worker 端讀 seller。
 - 補件期限提醒由 payment 的每小時掃描發布 `PayoutDeadlineApproaching`、notification 以「店家＋期限＋檔位」去重，取代計畫 D23 的「每日 job 排 `payout_account_deadline`」：期限在 payment 的表裡，notification 不讀別的模組的表。
 - 結案的檢舉人 fan-out 的游標是檢舉人號碼（buyer_id 或 store_id，`Resolver.CaseReporters`）：買家與店家的母意圖各讀 moderation 自己那一邊（`ReporterSide`），一案一位檢舉人一筆（UNIQUE (case_id, reporter_*_id)）讓號碼可當 keyset，每頁從游標接著讀，不從頭走。
-- `rfq_invited` 的偏好分類是 `PROCUREMENT`（D29：店家、預設開、可關）；`delegation_operation_completed` 的參數按計畫保留 `Capability`，文案只用動作（`Action`）。
 
 ## A8-8 設計審查的處置
 
@@ -103,7 +102,7 @@ A8-8 對照現行程式碼的結果（來源：維護者的個人清單 `wiki/pr
 | #2552 買家留言被按讚沒有通知 | 已修：`social.CommentLiked` 有同步訂閱者，留言作者是買家或店家各有型別，讚用聚合鍵、以帳號比對自我略過 | `notification.go` 的 `OnCommentLikedBuyerAuthor`；`internal/registry` 的 `comment_liked` 型別；`subscriptions_test.go` 的訂閱與型別對照 |
 | #3511 商品庫存不足、訂單即將逾期未付款兩項預警沒實作 | 隨發送端搬遷：事件的來源是還沒搬進單體的 Java product、order；A8 只接單體事件（D13），這兩項沒有發送端可訂閱。觸發：B4 catalog、B8 ordering 搬進單體時定義型別 | A8 計畫「範圍」與 D3、D13 |
 | #3486 `order.delivered` 有 producer 沒有消費端，要在事件去向表決定 | 隨發送端搬遷：order 在 Java，單體沒有這個事件；去向表（`events.csv`）已把 notification 的消費端標成隨發送端搬遷。觸發：B8 ordering 搬進單體 | A8 計畫 D13；`a8-7-removal.md` §3 |
-| #2465 代行通知點進去只到列表，要精確到那一筆需要新增 App 路由 | 因設計改變不再成立：深連結是 website 路徑（D20），代行區 `/adm/{storeId}/…` 無語系前綴且只給代行者，`delegation_operation_completed` 沒有深連結（`deep_link` 空，沒有路由的目的地不產生連結）。重新評估的條件：賣家 App 出現代行紀錄的畫面 | `backend/docs/modules/notification.md` §2 路徑表的「代行完成」列 |
+| #2465 代行通知點進去只到列表，要精確到那一筆需要新增 App 路由 | 逐筆代行通知已移除；session 摘要與賣家活動頁的連結在 B4-6b2f 一併決定 | B4-6b2f |
 | #2513 ATM 退款通知沒有綁 MerID、金額與退款身分 | 隨發送端搬遷：退款通知的發送端是還沒搬進單體的 Java payment、aftersales（A8 只接單體事件，D13）。觸發：aftersales 與 B8 ordering 搬進單體，定義退款型別時參數只放參照、金額與身分在讀取時解析（不變量：參數快照不含第三方個資） | A8 計畫 D13 與「本階段依賴的不變量」 |
 | 賣家 App L56：FCM 通知 template 的 `data_type` 共用通用值是否還有同構案例；跨 repo L164：V6 的 template 用 `storeId`（camelCase） | 不再成立：模板與 `data_type` 欄位已退場（沒有資料驅動的模板，型別參數是 typed 結構，冪等鍵來源與受眾由註冊表自檢強制） | 本檔「沿用盤點」§2#5、§5.1#2、§5.1#7 |
 

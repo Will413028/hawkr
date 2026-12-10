@@ -22,7 +22,7 @@ const SESSION_RECORD = {
 	reason: {
 		code: "seller_request",
 		label: "賣家請求",
-		caseReferenceRequired: false,
+		caseReferenceRequired: true,
 	},
 	caseReference: "HK-2026-0814",
 	capabilities: ["storefront.read", "storefront.write"],

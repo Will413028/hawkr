@@ -51,8 +51,6 @@ type DelegationContext struct {
 	// 本次操作動用的 admin capability token（如 "products.publish"）。
 	// 微服務端以此比對白名單；不在白名單內一律拒絕。
 	Capability string `protobuf:"bytes,3,opt,name=capability,proto3" json:"capability,omitempty"`
-	// 單筆操作理由（≤ 100 字，已 trim）。與工作階段層的 reason 是兩層，不可混用。
-	OperationReason string `protobuf:"bytes,4,opt,name=operation_reason,json=operationReason,proto3" json:"operation_reason,omitempty"`
 	// 稽核列 ID（delegation 模組於 RecordAuditIntent 先行產生，數字字串）。
 	// 領域服務**不需要**把它回寫進自己的表。domain write 與稽核列的對帳，
 	//    由稽核列自己的 resource_id ＋ resource_version_after 達成
@@ -119,13 +117,6 @@ func (x *DelegationContext) GetCapability() string {
 	return ""
 }
 
-func (x *DelegationContext) GetOperationReason() string {
-	if x != nil {
-		return x.OperationReason
-	}
-	return ""
-}
-
 func (x *DelegationContext) GetAuditLogId() string {
 	if x != nil {
 		return x.AuditLogId
@@ -144,18 +135,17 @@ var File_common_delegation_proto protoreflect.FileDescriptor
 
 const file_common_delegation_proto_rawDesc = "" +
 	"\n" +
-	"\x17common/delegation.proto\x12\fhawkr.common\"\xf4\x01\n" +
+	"\x17common/delegation.proto\x12\fhawkr.common\"\xcf\x01\n" +
 	"\x11DelegationContext\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12*\n" +
 	"\x11operator_admin_id\x18\x02 \x01(\tR\x0foperatorAdminId\x12\x1e\n" +
 	"\n" +
 	"capability\x18\x03 \x01(\tR\n" +
-	"capability\x12)\n" +
-	"\x10operation_reason\x18\x04 \x01(\tR\x0foperationReason\x12 \n" +
+	"capability\x12 \n" +
 	"\faudit_log_id\x18\x05 \x01(\tR\n" +
 	"auditLogId\x12'\n" +
-	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKeyB\xb4\x01\n" +
+	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKeyJ\x04\b\x04\x10\x05B\xb4\x01\n" +
 	"\x10com.hawkr.commonB\x0fDelegationProtoP\x01Z>github.com/Will413028/hawkr/backend/internal/legacy/gen/common\xa2\x02\x03HCX\xaa\x02\fHawkr.Common\xca\x02\fHawkr\\Common\xe2\x02\x18Hawkr\\Common\\GPBMetadata\xea\x02\rHawkr::Commonb\x06proto3"
 
 var (

@@ -80,11 +80,11 @@ func (f *fixture) writeProduct(c DelegatedCaller, w DelegatedWrite,
 	return out, nil
 }
 
-func (f *fixture) createProduct(t *testing.T, c DelegatedCaller, op DelegatedOperation, in catalog.ProductInput) (wroteProduct, error) {
+func (f *fixture) createProduct(t *testing.T, c DelegatedCaller, op uuid.UUID, in catalog.ProductInput) (wroteProduct, error) {
 	t.Helper()
-	return f.writeProduct(c, DelegatedWrite{Op: op, ResourceName: AuditName(in.Title), PayloadHash: DelegatedPayloadHash(AuditProductCreate, in.Title, in.Gallery[0].Token)},
+	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceName: AuditName(in.Title), PayloadHash: DelegatedPayloadHash(AuditProductCreate, in.Title, in.Gallery[0].Token)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
-			return f.catalog.CreateProduct(ctx, st.StoreID, f.uploader(st.StoreID), op.RequestID, in, actor)
+			return f.catalog.CreateProduct(ctx, st.StoreID, f.uploader(st.StoreID), op, in, actor)
 		})
 }
 
@@ -97,24 +97,24 @@ func (f *fixture) mustCreateProduct(t *testing.T, o operator, title string) cata
 	return r.Product
 }
 
-func (f *fixture) updateProduct(c DelegatedCaller, op DelegatedOperation, id uuid.UUID, version int64, in catalog.ProductInput) (wroteProduct, error) {
-	return f.writeProduct(c, DelegatedWrite{Op: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditProductUpdate, id, version, in.Title)},
+func (f *fixture) updateProduct(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, in catalog.ProductInput) (wroteProduct, error) {
+	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditProductUpdate, id, version, in.Title)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.UpdateProduct(ctx, st.StoreID, f.uploader(st.StoreID), id, version, in, actor)
 		})
 }
 
-func (f *fixture) setProductStatus(c DelegatedCaller, op DelegatedOperation, id uuid.UUID, version int64, to catalog.ProductStatus) (wroteProduct, error) {
-	return f.writeProduct(c, DelegatedWrite{Op: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(c.Method.Action, id, version)},
+func (f *fixture) setProductStatus(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, to catalog.ProductStatus) (wroteProduct, error) {
+	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(c.Method.Action, id, version)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.SetProductStatus(ctx, st.StoreID, id, version, to, actor)
 		})
 }
 
-func (f *fixture) batchUnpublish(c DelegatedCaller, op DelegatedOperation, items []catalog.VersionedProduct) (DelegatedWriteResult, error) {
+func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalog.VersionedProduct) (DelegatedWriteResult, error) {
 	sorted := slices.Clone(items)
 	slices.SortFunc(sorted, func(a, b catalog.VersionedProduct) int { return a.ProductID.Compare(b.ProductID) })
-	return f.m.DelegatedWrite(context.Background(), c, DelegatedWrite{Op: op, ResourceName: BatchResourceName(len(items)), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, sorted)},
+	return f.m.DelegatedWrite(context.Background(), c, DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items)), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, sorted)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			_, err := f.catalog.UnpublishProducts(ctx, st.StoreID, items, actor)
 			return handlerErr(err)
@@ -180,7 +180,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 
 	want := []struct {
 		action, capability, reason, name string
-		op                               DelegatedOperation
+		op                               uuid.UUID
 		result                           wroteProduct
 	}{
 		{"PRODUCT_CREATE", "products.write", "店家請我們代為建立", "山藥", createOp, created},
@@ -194,26 +194,22 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		}
 		var (
 			result, capability, resourceType, resourceID, name, key string
-			reason                                                  *string
-			notify, confirmed                                       bool
+			confirmed                                               bool
 			after                                                   *int64
 			id                                                      uuid.UUID
 		)
-		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name, idempotency_key, operation_reason, notify_seller,
+		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name, idempotency_key,
 			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
-			Scan(&id, &result, &capability, &resourceType, &resourceID, &name, &key, &reason, &notify, &confirmed, &after); err != nil {
+			Scan(&id, &result, &capability, &resourceType, &resourceID, &name, &key, &confirmed, &after); err != nil {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || capability != w.capability || resourceType != "PRODUCT" || resourceID != created.Product.ID.String() || name != w.name ||
-			reason == nil || *reason != w.reason || !notify || !confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version || key != w.op.RequestID.String() {
-			t.Fatalf("%s 的稽核列 = %s %s %s %s %q reason=%v notify=%v confirmed=%v id=%s after=%v key=%s", w.action, result, capability, resourceType, resourceID, name, reason, notify, confirmed, id, after, key)
+			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version || key != w.op.String() {
+			t.Fatalf("%s 的稽核列 = %s %s %s %s %q confirmed=%v id=%s after=%v key=%s", w.action, result, capability, resourceType, resourceID, name, confirmed, id, after, key)
 		}
 	}
 	if f.resultRows(t, sid, "FAILED") != 0 {
 		t.Fatalf("成功的寫入留下 %d 列 FAILED", f.resultRows(t, sid, "FAILED"))
-	}
-	if len(f.completed) != 4 {
-		t.Fatalf("完成通知 %d 則，預期 4", len(f.completed))
 	}
 }
 
@@ -228,7 +224,6 @@ func TestDelegatedProductReplayReturnsTheFirstResultWithoutAnotherWrite(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	notified := len(f.completed)
 	again, err := f.createProduct(t, c, op, in)
 	if err != nil {
 		t.Fatal(err)
@@ -239,8 +234,8 @@ func TestDelegatedProductReplayReturnsTheFirstResultWithoutAnotherWrite(t *testi
 	if n := f.count(t, `SELECT count(*) FROM catalog.products WHERE store_id = $1`, o.storeID); n != 1 {
 		t.Fatalf("商品 %d 個，預期 1", n)
 	}
-	if n := f.auditRowsOfKey(t, sid, op.RequestID.String()); n != 1 || len(f.completed) != notified {
-		t.Fatalf("稽核 %d 列、通知 %d -> %d，預期 1 列、不再通知", n, notified, len(f.completed))
+	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
+		t.Fatalf("稽核 %d 列，預期 1 列", n)
 	}
 	_, err = f.createProduct(t, c, op, f.productInput(t, "不同的內容"))
 	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialIdempotencyKeyReused {
@@ -321,7 +316,6 @@ func TestBatchUnpublishConflictWritesNothingAndTheRetryRecordsOneRow(t *testing.
 	o := f.newOperator(t, "batch-conflict", productCaps...)
 	sid := o.session.Session.ID
 	a, b, c3 := f.activeProduct(t, o, "甲"), f.activeProduct(t, o, "乙"), f.activeProduct(t, o, "丙")
-	completed := len(f.completed)
 	call := f.caller(t, o, methodProductBatch)
 	op := f.op("批次下架")
 
@@ -341,21 +335,18 @@ func TestBatchUnpublishConflictWritesNothingAndTheRetryRecordsOneRow(t *testing.
 		t.Fatalf("被拒絕的批次留下 SUCCEEDED 的批次列")
 	}
 	row := f.failedRow(t, sid, "PRODUCT_BATCH_UNPUBLISH")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.capability != "products.publish" || row.notify {
+	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.capability != "products.publish" {
 		t.Fatalf("FAILED 列 = %+v", row)
-	}
-	if len(f.completed) != completed {
-		t.Fatalf("被拒絕的批次通知了賣家：%d -> %d", completed, len(f.completed))
 	}
 	if _, err := f.batchUnpublish(call, op, versioned(a, b, c3)); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.auditRowsOfKey(t, sid, op.RequestID.String()); n != 1 || f.batchRows(t, sid) != 1 {
+	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 || f.batchRows(t, sid) != 1 {
 		t.Fatalf("重試後冪等鍵 %d 列、批次列 %d，預期各 1", n, f.batchRows(t, sid))
 	}
 }
 
-func TestBatchUnpublishWritesOneAuditRowWithItsItemsAndOneNotification(t *testing.T) {
+func TestBatchUnpublishWritesOneAuditRowWithItsItems(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
 	o := f.newOperator(t, "batch-ok", productCaps...)
@@ -366,7 +357,6 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItemsAndOneNotification(t *testin
 		t.Fatal(err)
 	}
 	already, _ = f.catalog.Product(ctx, o.storeID, already.ID)
-	completed := len(f.completed)
 	succeeded := f.resultRows(t, sid, "SUCCEEDED")
 	call := f.caller(t, o, methodProductBatch)
 	op := f.op("店家要求全部下架")
@@ -390,21 +380,16 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItemsAndOneNotification(t *testin
 	if f.resultRows(t, sid, "SUCCEEDED") != succeeded+1 || f.batchRows(t, sid) != 1 {
 		t.Fatalf("批次要恰好一列 SUCCEEDED：總數 %d -> %d、批次列 %d", succeeded, f.resultRows(t, sid, "SUCCEEDED"), f.batchRows(t, sid))
 	}
-	if len(f.completed) != completed+1 {
-		t.Fatalf("賣家通知 %d -> %d，預期恰好多一則", completed, len(f.completed))
-	}
 	var (
 		resourceID *string
 		name       string
-		reason     *string
-		notify     bool
 	)
-	if err := f.db.Pool().QueryRow(ctx, `SELECT resource_id, resource_name, operation_reason, notify_seller FROM delegation.admin_operation_audit_logs WHERE id = $1`, res.AuditLogID).
-		Scan(&resourceID, &name, &reason, &notify); err != nil {
+	if err := f.db.Pool().QueryRow(ctx, `SELECT resource_id, resource_name FROM delegation.admin_operation_audit_logs WHERE id = $1`, res.AuditLogID).
+		Scan(&resourceID, &name); err != nil {
 		t.Fatal(err)
 	}
-	if resourceID != nil || name != "3 項商品" || reason == nil || *reason != "店家要求全部下架" || !notify {
-		t.Fatalf("批次列 resource_id=%v name=%q reason=%v notify=%v", resourceID, name, reason, notify)
+	if resourceID != nil || name != "3 項商品" {
+		t.Fatalf("批次列 resource_id=%v name=%q", resourceID, name)
 	}
 	rows := f.batchItemRows(t, res.AuditLogID)
 	ids := []uuid.UUID{a.ID, b.ID, already.ID}
@@ -432,8 +417,8 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItemsAndOneNotification(t *testin
 	if !again.Replayed || again.AuditLogID != res.AuditLogID || len(again.Items) != 3 {
 		t.Fatalf("重送 = %+v，預期回第一次的稽核列與三項商品", again)
 	}
-	if f.batchRows(t, sid) != 1 || len(f.completed) != completed+1 || len(f.batchItemRows(t, res.AuditLogID)) != 3 {
-		t.Fatal("重送不該再寫稽核、商品清單或通知")
+	if f.batchRows(t, sid) != 1 || len(f.batchItemRows(t, res.AuditLogID)) != 3 {
+		t.Fatal("重送不該再寫稽核或商品清單")
 	}
 	_, err = f.batchUnpublish(call, op, versioned(a))
 	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialIdempotencyKeyReused {
@@ -623,7 +608,7 @@ func TestConcurrentWritesWithTheSameRequestIDAllReturnTheFirstResultAndRecordOne
 			t.Fatalf("呼叫 %d 的稽核列 %s、商品 %s，預期同一列 %s、商品 %s", i, g.res.Res.AuditLogID, g.res.Product.ID, first, p.ID)
 		}
 	}
-	if n := f.auditRowsOfKey(t, sid, op.RequestID.String()); n != 1 {
+	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
 		t.Fatalf("冪等鍵 %d 列，預期 1", n)
 	}
 	if r := f.failedRow(t, sid, "PRODUCT_UPDATE"); r.n != 0 {
@@ -641,7 +626,7 @@ func TestDelegatedCreateWithARequestIDTheStoreAlreadyUsedFailsAPreconditionNotIn
 	sid := o.session.Session.ID
 	op := f.op("建立")
 	in := f.productInput(t, "店主先建的")
-	if _, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), op.RequestID, in, nil); err != nil {
+	if _, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), op, in, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.createProduct(t, f.caller(t, o, methodProductCreate), op, in)

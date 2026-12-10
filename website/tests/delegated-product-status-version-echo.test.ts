@@ -10,7 +10,7 @@ import { createDelegatedProductRepo } from "../lib/seller-data/delegated-repos";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const STORE_ID = "2685914682";
-const META = { operationReason: "協助賣家調整上架狀態", notifySeller: true };
+const META = {};
 
 const PRODUCTS_PAGE = "features/seller-center/products/ProductsPage.tsx";
 

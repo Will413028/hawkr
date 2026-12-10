@@ -38,7 +38,7 @@ function buttonBefore(label: string): string {
 describe("代行建立貼文：兩條路徑都要顯性", () => {
 	it("剝註解後仍留著 JSX 文字（否則底下每一條都會空過）", () => {
 		expect(rendered).toContain("adm-post-compose__bar-actions");
-		expect(rendered).toContain("代行原因");
+		expect(rendered).not.toContain("代行原因");
 	});
 
 	it("兩顆按鈕的文字都在 JSX 裡", () => {
@@ -91,7 +91,7 @@ describe("代行建立貼文：兩條路徑都要顯性", () => {
 			'const submitPost = async (intent: "draft" | "publish") =>',
 		);
 		const firstMutation = rendered.indexOf(
-			"scope.confirmMutation",
+			"setSubmittingIntent(intent)",
 			submitStart,
 		);
 		expect(submitStart).toBeGreaterThan(-1);

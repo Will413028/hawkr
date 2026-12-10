@@ -40,8 +40,8 @@
    "id": "create-store-from-admin-id",
    "stack": "go",
    "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "h.m.CreateProduct(ctx, st.StoreID, uploaderOf(c, st), op.RequestID, in, actor)",
-   "new": "h.m.CreateProduct(ctx, c.Session.Actor.AdminID, uploaderOf(c, st), op.RequestID, in, actor)",
+   "old": "h.m.CreateProduct(ctx, st.StoreID, uploaderOf(c, st), requestID, in, actor)",
+   "new": "h.m.CreateProduct(ctx, c.Session.Actor.AdminID, uploaderOf(c, st), requestID, in, actor)",
    "test": "internal/httpapi/catalog ^TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor$",
    "why": "建立商品的店家不來自代行 session 的目標店家"
   },
@@ -96,7 +96,7 @@
    "file": "backend/internal/modules/delegation/delegated.go",
    "old": "model.OperationOutcome{ResourceName: name, Items: items})",
    "new": "model.OperationOutcome{ResourceName: name, Items: items[:0]})",
-   "test": "internal/modules/delegation ^TestBatchUnpublishWritesOneAuditRowWithItsItemsAndOneNotification$",
+   "test": "internal/modules/delegation ^TestBatchUnpublishWritesOneAuditRowWithItsItems$",
    "why": "批次稽核不再記錄本批的商品清單（只剩一列父列）：稽核看不出批次動了哪些商品"
   },
   {

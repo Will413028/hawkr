@@ -277,7 +277,8 @@ export default function AllAuditLogConsole() {
 												</span>
 											</td>
 											<td className="adm-audit-col-reason">
-												{entry.operationReason || "—"}
+												<span>{entry.reasonLabel}</span>
+												<span>{entry.caseReference}</span>
 											</td>
 											<td>
 												<span

@@ -163,7 +163,6 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 		"請求種類":   {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
 		"詢問種類":   {"store_case_inquiry", StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
 		"補件檔位":   {"payout_account_deadline", PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: "OTHER", OccurredAt: exampleAt}},
-		"代行動作":   {"delegation_operation_completed", DelegationOperationCompletedParams{AuditLogID: exampleGovernanceEventID, TargetStoreID: 11, Action: "OTHER", OccurredAt: exampleAt}},
 		"檢舉來源":   {"report_received", ReportReceivedParams{ReportSource: "OTHER", ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt}},
 		"結果類別":   {"report_resolved", ReportResolvedParams{ReportSource: ReportSourceSeller, ReportID: exampleReportID, BuyerID: 42, Outcome: "OTHER", OccurredAt: exampleAt}},
 		"買家型別帶店": {"report_received", ReportReceivedParams{ReportSource: ReportSourceSeller, ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},

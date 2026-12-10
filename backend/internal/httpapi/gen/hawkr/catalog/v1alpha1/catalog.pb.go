@@ -4185,9 +4185,9 @@ func (x *GetStoreProductResponse) GetProduct() *SellerProduct {
 }
 
 type CreateStoreProductRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Operation     *v1alpha1.DelegatedOperation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
-	Product       *ProductInput                `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Product       *ProductInput          `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4222,11 +4222,11 @@ func (*CreateStoreProductRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{57}
 }
 
-func (x *CreateStoreProductRequest) GetOperation() *v1alpha1.DelegatedOperation {
+func (x *CreateStoreProductRequest) GetRequestId() string {
 	if x != nil {
-		return x.Operation
+		return x.RequestId
 	}
-	return nil
+	return ""
 }
 
 func (x *CreateStoreProductRequest) GetProduct() *ProductInput {
@@ -4289,12 +4289,12 @@ func (x *CreateStoreProductResponse) GetAuditLogId() string {
 }
 
 type UpdateStoreProductRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Operation     *v1alpha1.DelegatedOperation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
-	ProductId     string                       `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Etag          string                       `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
-	Product       *ProductInput                `protobuf:"bytes,4,opt,name=product,proto3" json:"product,omitempty"`
-	UpdateMask    *fieldmaskpb.FieldMask       `protobuf:"bytes,5,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Etag          string                 `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
+	Product       *ProductInput          `protobuf:"bytes,4,opt,name=product,proto3" json:"product,omitempty"`
+	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,5,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4329,11 +4329,11 @@ func (*UpdateStoreProductRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{59}
 }
 
-func (x *UpdateStoreProductRequest) GetOperation() *v1alpha1.DelegatedOperation {
+func (x *UpdateStoreProductRequest) GetRequestId() string {
 	if x != nil {
-		return x.Operation
+		return x.RequestId
 	}
-	return nil
+	return ""
 }
 
 func (x *UpdateStoreProductRequest) GetProductId() string {
@@ -4417,10 +4417,10 @@ func (x *UpdateStoreProductResponse) GetAuditLogId() string {
 }
 
 type PublishStoreProductRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Operation     *v1alpha1.DelegatedOperation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
-	ProductId     string                       `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Etag          string                       `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Etag          string                 `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4455,11 +4455,11 @@ func (*PublishStoreProductRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{61}
 }
 
-func (x *PublishStoreProductRequest) GetOperation() *v1alpha1.DelegatedOperation {
+func (x *PublishStoreProductRequest) GetRequestId() string {
 	if x != nil {
-		return x.Operation
+		return x.RequestId
 	}
-	return nil
+	return ""
 }
 
 func (x *PublishStoreProductRequest) GetProductId() string {
@@ -4529,10 +4529,10 @@ func (x *PublishStoreProductResponse) GetAuditLogId() string {
 }
 
 type UnpublishStoreProductRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Operation     *v1alpha1.DelegatedOperation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
-	ProductId     string                       `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Etag          string                       `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Etag          string                 `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4567,11 +4567,11 @@ func (*UnpublishStoreProductRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{63}
 }
 
-func (x *UnpublishStoreProductRequest) GetOperation() *v1alpha1.DelegatedOperation {
+func (x *UnpublishStoreProductRequest) GetRequestId() string {
 	if x != nil {
-		return x.Operation
+		return x.RequestId
 	}
-	return nil
+	return ""
 }
 
 func (x *UnpublishStoreProductRequest) GetProductId() string {
@@ -4641,9 +4641,9 @@ func (x *UnpublishStoreProductResponse) GetAuditLogId() string {
 }
 
 type BatchUnpublishStoreProductsRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Operation     *v1alpha1.DelegatedOperation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
-	Items         []*BatchUnpublishItem        `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Items         []*BatchUnpublishItem  `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4678,11 +4678,11 @@ func (*BatchUnpublishStoreProductsRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_catalog_v1alpha1_catalog_proto_rawDescGZIP(), []int{65}
 }
 
-func (x *BatchUnpublishStoreProductsRequest) GetOperation() *v1alpha1.DelegatedOperation {
+func (x *BatchUnpublishStoreProductsRequest) GetRequestId() string {
 	if x != nil {
-		return x.Operation
+		return x.RequestId
 	}
-	return nil
+	return ""
 }
 
 func (x *BatchUnpublishStoreProductsRequest) GetItems() []*BatchUnpublishItem {
@@ -4860,7 +4860,7 @@ var File_hawkr_catalog_v1alpha1_catalog_proto protoreflect.FileDescriptor
 
 const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/hawkr/common/v1alpha1/delegated_operation.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xc7\x02\n" +
+	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xc7\x02\n" +
 	"\rProductFilter\x12)\n" +
 	"\fcategory_ids\x18\x01 \x03(\tB\x06\x92\xb5\x18\x02\b\x14R\vcategoryIds\x12 \n" +
 	"\tprice_min\x18\x02 \x01(\x03H\x00R\bpriceMin\x88\x01\x01\x12 \n" +
@@ -5180,16 +5180,18 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tproductId\"Z\n" +
 	"\x17GetStoreProductResponse\x12?\n" +
-	"\aproduct\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.SellerProductR\aproduct\"\xae\x01\n" +
-	"\x19CreateStoreProductRequest\x12L\n" +
-	"\toperation\x18\x01 \x01(\v2).hawkr.common.v1alpha1.DelegatedOperationB\x03\xe0A\x02R\toperation\x12C\n" +
+	"\aproduct\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.SellerProductR\aproduct\"\x8c\x01\n" +
+	"\x19CreateStoreProductRequest\x12*\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12C\n" +
 	"\aproduct\x18\x02 \x01(\v2$.hawkr.catalog.v1alpha1.ProductInputB\x03\xe0A\x02R\aproduct\"\x7f\n" +
 	"\x1aCreateStoreProductResponse\x12?\n" +
 	"\aproduct\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.SellerProductR\aproduct\x12 \n" +
 	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"\xad\x02\n" +
-	"\x19UpdateStoreProductRequest\x12L\n" +
-	"\toperation\x18\x01 \x01(\v2).hawkr.common.v1alpha1.DelegatedOperationB\x03\xe0A\x02R\toperation\x12\"\n" +
+	"auditLogId\"\x8b\x02\n" +
+	"\x19UpdateStoreProductRequest\x12*\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\"\n" +
 	"\n" +
 	"product_id\x18\x02 \x01(\tB\x03\xe0A\x02R\tproductId\x12\x17\n" +
 	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\x12C\n" +
@@ -5199,27 +5201,30 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x1aUpdateStoreProductResponse\x12?\n" +
 	"\aproduct\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.SellerProductR\aproduct\x12 \n" +
 	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"\xa7\x01\n" +
-	"\x1aPublishStoreProductRequest\x12L\n" +
-	"\toperation\x18\x01 \x01(\v2).hawkr.common.v1alpha1.DelegatedOperationB\x03\xe0A\x02R\toperation\x12\"\n" +
+	"auditLogId\"\x85\x01\n" +
+	"\x1aPublishStoreProductRequest\x12*\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\"\n" +
 	"\n" +
 	"product_id\x18\x02 \x01(\tB\x03\xe0A\x02R\tproductId\x12\x17\n" +
 	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\"\x80\x01\n" +
 	"\x1bPublishStoreProductResponse\x12?\n" +
 	"\aproduct\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.SellerProductR\aproduct\x12 \n" +
 	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"\xa9\x01\n" +
-	"\x1cUnpublishStoreProductRequest\x12L\n" +
-	"\toperation\x18\x01 \x01(\v2).hawkr.common.v1alpha1.DelegatedOperationB\x03\xe0A\x02R\toperation\x12\"\n" +
+	"auditLogId\"\x87\x01\n" +
+	"\x1cUnpublishStoreProductRequest\x12*\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\"\n" +
 	"\n" +
 	"product_id\x18\x02 \x01(\tB\x03\xe0A\x02R\tproductId\x12\x17\n" +
 	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\"\x82\x01\n" +
 	"\x1dUnpublishStoreProductResponse\x12?\n" +
 	"\aproduct\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.SellerProductR\aproduct\x12 \n" +
 	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"\xbf\x01\n" +
-	"\"BatchUnpublishStoreProductsRequest\x12L\n" +
-	"\toperation\x18\x01 \x01(\v2).hawkr.common.v1alpha1.DelegatedOperationB\x03\xe0A\x02R\toperation\x12K\n" +
+	"auditLogId\"\x9d\x01\n" +
+	"\"BatchUnpublishStoreProductsRequest\x12*\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12K\n" +
 	"\x05items\x18\x02 \x03(\v2*.hawkr.catalog.v1alpha1.BatchUnpublishItemB\t\xe0A\x02\x92\xb5\x18\x02\b2R\x05items\"Q\n" +
 	"\x12BatchUnpublishItem\x12\"\n" +
 	"\n" +
@@ -5381,8 +5386,7 @@ var file_hawkr_catalog_v1alpha1_catalog_proto_goTypes = []any{
 	(*v1alpha1.Image)(nil),                      // 74: hawkr.common.v1alpha1.Image
 	(*v1alpha1.StoreCard)(nil),                  // 75: hawkr.common.v1alpha1.StoreCard
 	(*timestamppb.Timestamp)(nil),               // 76: google.protobuf.Timestamp
-	(*v1alpha1.DelegatedOperation)(nil),         // 77: hawkr.common.v1alpha1.DelegatedOperation
-	(*fieldmaskpb.FieldMask)(nil),               // 78: google.protobuf.FieldMask
+	(*fieldmaskpb.FieldMask)(nil),               // 77: google.protobuf.FieldMask
 }
 var file_hawkr_catalog_v1alpha1_catalog_proto_depIdxs = []int32{
 	4,   // 0: hawkr.catalog.v1alpha1.ProductFilter.hashtag_match:type_name -> hawkr.catalog.v1alpha1.HashtagMatch
@@ -5452,72 +5456,67 @@ var file_hawkr_catalog_v1alpha1_catalog_proto_depIdxs = []int32{
 	22,  // 64: hawkr.catalog.v1alpha1.ListStoreProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.MyProductFilter
 	49,  // 65: hawkr.catalog.v1alpha1.ListStoreProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.SellerProductSummary
 	48,  // 66: hawkr.catalog.v1alpha1.GetStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	77,  // 67: hawkr.catalog.v1alpha1.CreateStoreProductRequest.operation:type_name -> hawkr.common.v1alpha1.DelegatedOperation
-	50,  // 68: hawkr.catalog.v1alpha1.CreateStoreProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
-	48,  // 69: hawkr.catalog.v1alpha1.CreateStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	77,  // 70: hawkr.catalog.v1alpha1.UpdateStoreProductRequest.operation:type_name -> hawkr.common.v1alpha1.DelegatedOperation
-	50,  // 71: hawkr.catalog.v1alpha1.UpdateStoreProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
-	78,  // 72: hawkr.catalog.v1alpha1.UpdateStoreProductRequest.update_mask:type_name -> google.protobuf.FieldMask
-	48,  // 73: hawkr.catalog.v1alpha1.UpdateStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	77,  // 74: hawkr.catalog.v1alpha1.PublishStoreProductRequest.operation:type_name -> hawkr.common.v1alpha1.DelegatedOperation
-	48,  // 75: hawkr.catalog.v1alpha1.PublishStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	77,  // 76: hawkr.catalog.v1alpha1.UnpublishStoreProductRequest.operation:type_name -> hawkr.common.v1alpha1.DelegatedOperation
-	48,  // 77: hawkr.catalog.v1alpha1.UnpublishStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	77,  // 78: hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsRequest.operation:type_name -> hawkr.common.v1alpha1.DelegatedOperation
-	71,  // 79: hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsRequest.items:type_name -> hawkr.catalog.v1alpha1.BatchUnpublishItem
-	73,  // 80: hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.UnpublishedProduct
-	0,   // 81: hawkr.catalog.v1alpha1.UnpublishedProduct.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	6,   // 82: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:input_type -> hawkr.catalog.v1alpha1.ListProductsRequest
-	8,   // 83: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:input_type -> hawkr.catalog.v1alpha1.SearchProductsRequest
-	10,  // 84: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:input_type -> hawkr.catalog.v1alpha1.SuggestProductNamesRequest
-	12,  // 85: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:input_type -> hawkr.catalog.v1alpha1.GetProductRequest
-	14,  // 86: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:input_type -> hawkr.catalog.v1alpha1.ListCategoriesRequest
-	17,  // 87: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestHashtagsRequest
-	19,  // 88: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsRequest
-	23,  // 89: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:input_type -> hawkr.catalog.v1alpha1.ListMyProductsRequest
-	25,  // 90: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:input_type -> hawkr.catalog.v1alpha1.GetMyProductRequest
-	27,  // 91: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:input_type -> hawkr.catalog.v1alpha1.CountMyProductsRequest
-	29,  // 92: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:input_type -> hawkr.catalog.v1alpha1.CreateProductRequest
-	31,  // 93: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:input_type -> hawkr.catalog.v1alpha1.UpdateProductRequest
-	33,  // 94: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:input_type -> hawkr.catalog.v1alpha1.SetProductStatusRequest
-	35,  // 95: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:input_type -> hawkr.catalog.v1alpha1.DeleteProductRequest
-	37,  // 96: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:input_type -> hawkr.catalog.v1alpha1.AdjustStockRequest
-	39,  // 97: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:input_type -> hawkr.catalog.v1alpha1.SetStockRequest
-	58,  // 98: hawkr.catalog.v1alpha1.CatalogDelegatedService.ListStoreProducts:input_type -> hawkr.catalog.v1alpha1.ListStoreProductsRequest
-	60,  // 99: hawkr.catalog.v1alpha1.CatalogDelegatedService.GetStoreProduct:input_type -> hawkr.catalog.v1alpha1.GetStoreProductRequest
-	62,  // 100: hawkr.catalog.v1alpha1.CatalogDelegatedService.CreateStoreProduct:input_type -> hawkr.catalog.v1alpha1.CreateStoreProductRequest
-	64,  // 101: hawkr.catalog.v1alpha1.CatalogDelegatedService.UpdateStoreProduct:input_type -> hawkr.catalog.v1alpha1.UpdateStoreProductRequest
-	66,  // 102: hawkr.catalog.v1alpha1.CatalogDelegatedService.PublishStoreProduct:input_type -> hawkr.catalog.v1alpha1.PublishStoreProductRequest
-	68,  // 103: hawkr.catalog.v1alpha1.CatalogDelegatedService.UnpublishStoreProduct:input_type -> hawkr.catalog.v1alpha1.UnpublishStoreProductRequest
-	70,  // 104: hawkr.catalog.v1alpha1.CatalogDelegatedService.BatchUnpublishStoreProducts:input_type -> hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsRequest
-	7,   // 105: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:output_type -> hawkr.catalog.v1alpha1.ListProductsResponse
-	9,   // 106: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:output_type -> hawkr.catalog.v1alpha1.SearchProductsResponse
-	11,  // 107: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:output_type -> hawkr.catalog.v1alpha1.SuggestProductNamesResponse
-	13,  // 108: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:output_type -> hawkr.catalog.v1alpha1.GetProductResponse
-	15,  // 109: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:output_type -> hawkr.catalog.v1alpha1.ListCategoriesResponse
-	18,  // 110: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestHashtagsResponse
-	20,  // 111: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsResponse
-	24,  // 112: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:output_type -> hawkr.catalog.v1alpha1.ListMyProductsResponse
-	26,  // 113: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:output_type -> hawkr.catalog.v1alpha1.GetMyProductResponse
-	28,  // 114: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:output_type -> hawkr.catalog.v1alpha1.CountMyProductsResponse
-	30,  // 115: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:output_type -> hawkr.catalog.v1alpha1.CreateProductResponse
-	32,  // 116: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:output_type -> hawkr.catalog.v1alpha1.UpdateProductResponse
-	34,  // 117: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:output_type -> hawkr.catalog.v1alpha1.SetProductStatusResponse
-	36,  // 118: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:output_type -> hawkr.catalog.v1alpha1.DeleteProductResponse
-	38,  // 119: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:output_type -> hawkr.catalog.v1alpha1.AdjustStockResponse
-	40,  // 120: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:output_type -> hawkr.catalog.v1alpha1.SetStockResponse
-	59,  // 121: hawkr.catalog.v1alpha1.CatalogDelegatedService.ListStoreProducts:output_type -> hawkr.catalog.v1alpha1.ListStoreProductsResponse
-	61,  // 122: hawkr.catalog.v1alpha1.CatalogDelegatedService.GetStoreProduct:output_type -> hawkr.catalog.v1alpha1.GetStoreProductResponse
-	63,  // 123: hawkr.catalog.v1alpha1.CatalogDelegatedService.CreateStoreProduct:output_type -> hawkr.catalog.v1alpha1.CreateStoreProductResponse
-	65,  // 124: hawkr.catalog.v1alpha1.CatalogDelegatedService.UpdateStoreProduct:output_type -> hawkr.catalog.v1alpha1.UpdateStoreProductResponse
-	67,  // 125: hawkr.catalog.v1alpha1.CatalogDelegatedService.PublishStoreProduct:output_type -> hawkr.catalog.v1alpha1.PublishStoreProductResponse
-	69,  // 126: hawkr.catalog.v1alpha1.CatalogDelegatedService.UnpublishStoreProduct:output_type -> hawkr.catalog.v1alpha1.UnpublishStoreProductResponse
-	72,  // 127: hawkr.catalog.v1alpha1.CatalogDelegatedService.BatchUnpublishStoreProducts:output_type -> hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsResponse
-	105, // [105:128] is the sub-list for method output_type
-	82,  // [82:105] is the sub-list for method input_type
-	82,  // [82:82] is the sub-list for extension type_name
-	82,  // [82:82] is the sub-list for extension extendee
-	0,   // [0:82] is the sub-list for field type_name
+	50,  // 67: hawkr.catalog.v1alpha1.CreateStoreProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
+	48,  // 68: hawkr.catalog.v1alpha1.CreateStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	50,  // 69: hawkr.catalog.v1alpha1.UpdateStoreProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
+	77,  // 70: hawkr.catalog.v1alpha1.UpdateStoreProductRequest.update_mask:type_name -> google.protobuf.FieldMask
+	48,  // 71: hawkr.catalog.v1alpha1.UpdateStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	48,  // 72: hawkr.catalog.v1alpha1.PublishStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	48,  // 73: hawkr.catalog.v1alpha1.UnpublishStoreProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	71,  // 74: hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsRequest.items:type_name -> hawkr.catalog.v1alpha1.BatchUnpublishItem
+	73,  // 75: hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.UnpublishedProduct
+	0,   // 76: hawkr.catalog.v1alpha1.UnpublishedProduct.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	6,   // 77: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:input_type -> hawkr.catalog.v1alpha1.ListProductsRequest
+	8,   // 78: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:input_type -> hawkr.catalog.v1alpha1.SearchProductsRequest
+	10,  // 79: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:input_type -> hawkr.catalog.v1alpha1.SuggestProductNamesRequest
+	12,  // 80: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:input_type -> hawkr.catalog.v1alpha1.GetProductRequest
+	14,  // 81: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:input_type -> hawkr.catalog.v1alpha1.ListCategoriesRequest
+	17,  // 82: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestHashtagsRequest
+	19,  // 83: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsRequest
+	23,  // 84: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:input_type -> hawkr.catalog.v1alpha1.ListMyProductsRequest
+	25,  // 85: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:input_type -> hawkr.catalog.v1alpha1.GetMyProductRequest
+	27,  // 86: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:input_type -> hawkr.catalog.v1alpha1.CountMyProductsRequest
+	29,  // 87: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:input_type -> hawkr.catalog.v1alpha1.CreateProductRequest
+	31,  // 88: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:input_type -> hawkr.catalog.v1alpha1.UpdateProductRequest
+	33,  // 89: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:input_type -> hawkr.catalog.v1alpha1.SetProductStatusRequest
+	35,  // 90: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:input_type -> hawkr.catalog.v1alpha1.DeleteProductRequest
+	37,  // 91: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:input_type -> hawkr.catalog.v1alpha1.AdjustStockRequest
+	39,  // 92: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:input_type -> hawkr.catalog.v1alpha1.SetStockRequest
+	58,  // 93: hawkr.catalog.v1alpha1.CatalogDelegatedService.ListStoreProducts:input_type -> hawkr.catalog.v1alpha1.ListStoreProductsRequest
+	60,  // 94: hawkr.catalog.v1alpha1.CatalogDelegatedService.GetStoreProduct:input_type -> hawkr.catalog.v1alpha1.GetStoreProductRequest
+	62,  // 95: hawkr.catalog.v1alpha1.CatalogDelegatedService.CreateStoreProduct:input_type -> hawkr.catalog.v1alpha1.CreateStoreProductRequest
+	64,  // 96: hawkr.catalog.v1alpha1.CatalogDelegatedService.UpdateStoreProduct:input_type -> hawkr.catalog.v1alpha1.UpdateStoreProductRequest
+	66,  // 97: hawkr.catalog.v1alpha1.CatalogDelegatedService.PublishStoreProduct:input_type -> hawkr.catalog.v1alpha1.PublishStoreProductRequest
+	68,  // 98: hawkr.catalog.v1alpha1.CatalogDelegatedService.UnpublishStoreProduct:input_type -> hawkr.catalog.v1alpha1.UnpublishStoreProductRequest
+	70,  // 99: hawkr.catalog.v1alpha1.CatalogDelegatedService.BatchUnpublishStoreProducts:input_type -> hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsRequest
+	7,   // 100: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:output_type -> hawkr.catalog.v1alpha1.ListProductsResponse
+	9,   // 101: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:output_type -> hawkr.catalog.v1alpha1.SearchProductsResponse
+	11,  // 102: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:output_type -> hawkr.catalog.v1alpha1.SuggestProductNamesResponse
+	13,  // 103: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:output_type -> hawkr.catalog.v1alpha1.GetProductResponse
+	15,  // 104: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:output_type -> hawkr.catalog.v1alpha1.ListCategoriesResponse
+	18,  // 105: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestHashtagsResponse
+	20,  // 106: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsResponse
+	24,  // 107: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:output_type -> hawkr.catalog.v1alpha1.ListMyProductsResponse
+	26,  // 108: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:output_type -> hawkr.catalog.v1alpha1.GetMyProductResponse
+	28,  // 109: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:output_type -> hawkr.catalog.v1alpha1.CountMyProductsResponse
+	30,  // 110: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:output_type -> hawkr.catalog.v1alpha1.CreateProductResponse
+	32,  // 111: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:output_type -> hawkr.catalog.v1alpha1.UpdateProductResponse
+	34,  // 112: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:output_type -> hawkr.catalog.v1alpha1.SetProductStatusResponse
+	36,  // 113: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:output_type -> hawkr.catalog.v1alpha1.DeleteProductResponse
+	38,  // 114: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:output_type -> hawkr.catalog.v1alpha1.AdjustStockResponse
+	40,  // 115: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:output_type -> hawkr.catalog.v1alpha1.SetStockResponse
+	59,  // 116: hawkr.catalog.v1alpha1.CatalogDelegatedService.ListStoreProducts:output_type -> hawkr.catalog.v1alpha1.ListStoreProductsResponse
+	61,  // 117: hawkr.catalog.v1alpha1.CatalogDelegatedService.GetStoreProduct:output_type -> hawkr.catalog.v1alpha1.GetStoreProductResponse
+	63,  // 118: hawkr.catalog.v1alpha1.CatalogDelegatedService.CreateStoreProduct:output_type -> hawkr.catalog.v1alpha1.CreateStoreProductResponse
+	65,  // 119: hawkr.catalog.v1alpha1.CatalogDelegatedService.UpdateStoreProduct:output_type -> hawkr.catalog.v1alpha1.UpdateStoreProductResponse
+	67,  // 120: hawkr.catalog.v1alpha1.CatalogDelegatedService.PublishStoreProduct:output_type -> hawkr.catalog.v1alpha1.PublishStoreProductResponse
+	69,  // 121: hawkr.catalog.v1alpha1.CatalogDelegatedService.UnpublishStoreProduct:output_type -> hawkr.catalog.v1alpha1.UnpublishStoreProductResponse
+	72,  // 122: hawkr.catalog.v1alpha1.CatalogDelegatedService.BatchUnpublishStoreProducts:output_type -> hawkr.catalog.v1alpha1.BatchUnpublishStoreProductsResponse
+	100, // [100:123] is the sub-list for method output_type
+	77,  // [77:100] is the sub-list for method input_type
+	77,  // [77:77] is the sub-list for extension type_name
+	77,  // [77:77] is the sub-list for extension extendee
+	0,   // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_catalog_v1alpha1_catalog_proto_init() }

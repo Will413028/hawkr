@@ -7,7 +7,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -23,7 +22,7 @@ var pureHelpers = []string{
 
 func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
 	fns, imports := funcs(t, "subscribers_governance.go")
-	if len(fns) < 27 {
+	if len(fns) < 26 {
 		t.Fatalf("subscribers_governance.go 只有 %d 個訂閱者，預期 27 個", len(fns))
 	}
 	for _, fn := range fns {
@@ -121,12 +120,6 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 		for _, o := range seller.OutcomeValues() {
 			if err := render(t, "report_resolved", registry.ReportResolvedParams{ReportSource: registry.ReportSourceSeller, ReportID: id, BuyerID: 1, Outcome: string(o), OccurredAt: at}, l); err != nil {
 				t.Errorf("檢舉結果 %s/%s：%v", o, l, err)
-			}
-		}
-		for _, a := range delegation.AuditActions() {
-			p := registry.DelegationOperationCompletedParams{AuditLogID: id, TargetStoreID: 1, TargetSellerAccountID: 2, Capability: "products.write", Action: string(a), OccurredAt: at}
-			if err := render(t, "delegation_operation_completed", p, l); err != nil {
-				t.Errorf("代行動作 %s/%s：%v", a, l, err)
 			}
 		}
 	}

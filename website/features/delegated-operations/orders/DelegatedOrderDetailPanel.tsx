@@ -236,8 +236,8 @@ export default function DelegatedOrderDetailPanel({
 				submitting={revealing}
 				errorMessage={revealError ? revealError.message : null}
 				onClose={() => setDialogOpen(false)}
-				onSubmit={(operationReason) => {
-					reveal({ orderNo: order.orderNo, operationReason });
+				onSubmit={() => {
+					reveal({ orderNo: order.orderNo });
 					setDialogOpen(false);
 				}}
 			/>

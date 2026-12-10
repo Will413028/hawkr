@@ -236,9 +236,6 @@ func validateStart(in model.StartDelegationInput) error {
 	if err := model.ValidateCaseReference(in.CaseReference); err != nil {
 		return err
 	}
-	if in.Reason.CaseReferenceRequired() && in.CaseReference == nil {
-		return model.Deny(model.DenialInvalidCommand, "此理由必須填寫案件編號")
-	}
 	if err := model.ValidateCapabilities("capabilities", in.Capabilities); err != nil {
 		return err
 	}
@@ -276,8 +273,7 @@ func sameStartPayload(s store.DelegationDelegatedOperationSession, in model.Star
 	if s.TargetStoreID != in.StoreID || s.ReasonCode != string(in.Reason) {
 		return false
 	}
-	if (s.CaseReference == nil) != (in.CaseReference == nil) ||
-		(s.CaseReference != nil && *s.CaseReference != *in.CaseReference) {
+	if s.CaseReference != in.CaseReference {
 		return false
 	}
 	if !model.SameCapabilitySet(model.ToCapabilities(s.Capabilities), in.Capabilities) {

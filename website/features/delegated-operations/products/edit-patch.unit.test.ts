@@ -4,7 +4,6 @@ import type {
 	ProductDescriptionBlock,
 } from "@/lib/products/seller-repo";
 import {
-	buildProductChanges,
 	buildProductPatch,
 	imageDraftsOf,
 	type ProductEditForm,
@@ -76,9 +75,6 @@ function formOf(
 	};
 }
 
-const categoryNameOf = (id: string) =>
-	({ "527": "高麗菜", "531": "蘿蔔" })[id] ?? "";
-
 describe("buildProductPatch：沒改就不送", () => {
 	it("表單與 detail 一致時 patch 是空物件（送出鍵因此按不動）", () => {
 		const base = detail();
@@ -133,47 +129,6 @@ describe("buildProductPatch：沒改就不送", () => {
 	});
 });
 
-describe("buildProductChanges：三欄表", () => {
-	it("分類列印可讀名稱，不印 id", () => {
-		const base = detail();
-		const form = formOf(base, { categoryId: "531" });
-		const rows = buildProductChanges(
-			base,
-			form,
-			buildProductPatch(base, form),
-			categoryNameOf,
-		);
-		expect(rows).toEqual([
-			{ field: "商品分類", before: "高麗菜", after: "蘿蔔" },
-		]);
-	});
-
-	it("樹裡查不到名字時退回 id，不留白（留白看起來像分類被清掉）", () => {
-		const base = detail();
-		const form = formOf(base, { categoryId: "999" });
-		const rows = buildProductChanges(
-			base,
-			form,
-			buildProductPatch(base, form),
-			categoryNameOf,
-		);
-		expect(rows[0]?.after).toBe("999");
-	});
-
-	it("沒改到的欄位不列（三欄表只列這一次真的會送的東西）", () => {
-		const base = detail();
-		const form = formOf(base);
-		expect(
-			buildProductChanges(
-				base,
-				form,
-				buildProductPatch(base, form),
-				categoryNameOf,
-			),
-		).toEqual([]);
-	});
-});
-
 const API_BLOCKS = [
 	{
 		type: "text" as const,
@@ -224,16 +179,11 @@ describe("sameDescription：mount 後的 canonical 回填不算變更（#2481）
 		expect(sameDescription(doc(API_BLOCKS), doc(EDITOR_BLOCKS))).toBe(true);
 	});
 
-	it("整條路徑：沒動描述就不進 patch，三欄表也不多那一列", () => {
+	it("整條路徑：沒動描述就不進 patch", () => {
 		const base = detail({ description: doc(API_BLOCKS) });
 		const form = formOf(base, { description: doc(EDITOR_BLOCKS) });
 		const patch = buildProductPatch(base, form);
 		expect(patch.description).toBeUndefined();
-		expect(
-			buildProductChanges(base, form, patch, categoryNameOf).map(
-				(r) => r.field,
-			),
-		).not.toContain("商品描述");
 	});
 
 	it("key 順序不帶語意：連結＋粗體的 run 兩邊欄序不同仍算同一份", () => {

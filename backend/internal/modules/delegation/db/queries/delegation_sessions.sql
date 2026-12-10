@@ -12,7 +12,7 @@ INSERT INTO delegation.delegated_operation_sessions (
     sqlc.arg(handoff_expires_at)::timestamptz,
     sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name), sqlc.arg(target_store_id),
     sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
-    sqlc.arg(reason_code), sqlc.arg(reason_label), sqlc.narg(case_reference), sqlc.arg(capabilities)::text[],
+    sqlc.arg(reason_code), sqlc.arg(reason_label), sqlc.arg(case_reference), sqlc.arg(capabilities)::text[],
     sqlc.arg(issued_at)::timestamptz, sqlc.arg(expires_at)::timestamptz, sqlc.arg(issued_at)::timestamptz, 'ACTIVE',
     sqlc.arg(idempotency_key), sqlc.arg(request_id), sqlc.arg(correlation_id),
     sqlc.narg(user_agent), sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz

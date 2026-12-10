@@ -1,8 +1,6 @@
 package handler
 
 import (
-	"bytes"
-	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -77,7 +75,7 @@ type DelegationSessionData struct {
 	Actor       DelegationActorData  `json:"actor"`
 	Reason      DelegationReasonData `json:"reason"`
 
-	CaseReference *string  `json:"caseReference"`
+	CaseReference string   `json:"caseReference"`
 	Capabilities  []string `json:"capabilities"`
 	IssuedAt      string   `json:"issuedAt"`
 	ExpiresAt     string   `json:"expiresAt"`
@@ -113,8 +111,8 @@ type CreateDelegatedOperationRequest struct {
 	StoreID    string `json:"storeId"`
 	ReasonCode string `json:"reasonCode"`
 
-	CaseReference json.RawMessage `json:"caseReference"`
-	Capabilities  []string        `json:"capabilities"`
+	CaseReference string   `json:"caseReference" binding:"required"`
+	Capabilities  []string `json:"capabilities"`
 
 	TTLSeconds *int32 `json:"ttlSeconds"`
 }
@@ -228,26 +226,15 @@ func isDelegationOpaqueID(v string) bool {
 	return !strings.ContainsAny(v, `/\`)
 }
 
-func parseDelegationCaseReference(raw json.RawMessage) (*string, bool) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return nil, false
-	}
-	if string(trimmed) == "null" {
-		return nil, true
-	}
-	var v string
-	if err := json.Unmarshal(trimmed, &v); err != nil {
-		return nil, false
-	}
+func validDelegationCaseReference(v string) bool {
 	n := len([]rune(v))
 	if n < 4 || n > 200 || strings.TrimSpace(v) != v || hasControlChar(v) {
-		return nil, false
+		return false
 	}
 	if !strings.ContainsAny(v, "0123456789") {
-		return nil, false
+		return false
 	}
-	return &v, true
+	return true
 }
 
 func validateDelegationCapabilities(caps []string) bool {
@@ -295,10 +282,7 @@ func toDelegationSessionData(s *accountpb.OperationSessionSummary) DelegationSes
 		Status:       s.GetStatus(),
 		Revision:     s.GetRevision(),
 	}
-	if s.CaseReference != nil {
-		v := s.GetCaseReference()
-		out.CaseReference = &v
-	}
+	out.CaseReference = s.GetCaseReference()
 	return out
 }
 
@@ -389,7 +373,7 @@ func (h *Holder) GetDelegatedOperationPreflight(c *gin.Context) {
 // @Produce      json
 // @Security     BearerAuth
 // @Param        Idempotency-Key  header  string                                  true  "冪等鍵，格式 ^[A-Za-z0-9._:-]{8,128}$"
-// @Param        request          body    handler.CreateDelegatedOperationRequest  true  "建立參數（caseReference 必須顯式提供，無案件編號時送 null）"
+// @Param        request          body    handler.CreateDelegatedOperationRequest  true  "建立參數（caseReference 必填，4–200 字且至少含一個數字）"
 // @Success      200  {object}  object{code=int,message=string,data=handler.DelegationCreateData}
 // @Failure      400  {object}  object{code=int,message=string,traceId=string}
 // @Failure      401  {object}  object{code=int,message=string,traceId=string}
@@ -422,10 +406,9 @@ func (h *Holder) CreateDelegatedOperation(c *gin.Context) {
 		delegationDeny(c, bizcode.DelegationInvalidCommand, "reasonCode 必填")
 		return
 	}
-	caseReference, valid := parseDelegationCaseReference(req.CaseReference)
-	if !valid {
+	if !validDelegationCaseReference(req.CaseReference) {
 		delegationDeny(c, bizcode.DelegationInvalidCommand,
-			"caseReference 必須顯式提供：4–200 字且至少含一個數字，無案件編號時送 null")
+			"caseReference 必須為 4–200 字且至少含一個數字")
 		return
 	}
 	if !validateDelegationCapabilities(req.Capabilities) {
@@ -463,9 +446,7 @@ func (h *Holder) CreateDelegatedOperation(c *gin.Context) {
 		CorrelationId:         c.GetString("trace_id"),
 		UserAgent:             c.Request.UserAgent(),
 	}
-	if caseReference != nil {
-		grpcReq.CaseReference = caseReference
-	}
+	grpcReq.CaseReference = req.CaseReference
 
 	resp, err := h.Account.CreateDelegationSession(c.Request.Context(), grpcReq, h.Delegation.GrpcDeadlineCreateMs)
 	if err != nil {

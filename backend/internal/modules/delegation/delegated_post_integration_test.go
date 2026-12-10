@@ -60,8 +60,8 @@ func (f *fixture) caller(t *testing.T, o operator, m DelegatedMethod) DelegatedC
 	return DelegatedCaller{Session: s, Method: m, CorrelationID: "corr-it", UserAgent: "integration-test"}
 }
 
-func (f *fixture) op(reason string) DelegatedOperation {
-	return DelegatedOperation{RequestID: uuid.New(), Reason: reason, NotifySeller: true}
+func (f *fixture) op(reason string) uuid.UUID {
+	return uuid.New()
 }
 
 func (f *fixture) auditRows(t *testing.T, sessionID int64, action string) int {
@@ -86,9 +86,8 @@ func (f *fixture) postCount(t *testing.T, storeID int64) int {
 
 type failedRow struct {
 	failureReason              *string
-	reason, key                *string
+	key                        *string
 	requestID, capability, cor string
-	notify                     bool
 	n                          int
 }
 
@@ -99,9 +98,9 @@ func (f *fixture) failedRow(t *testing.T, sessionID int64, action string) failed
 	if r.n == 0 {
 		return r
 	}
-	if err := f.db.Pool().QueryRow(context.Background(), `SELECT failure_reason, operation_reason, idempotency_key, request_id, capability, correlation_id, notify_seller
+	if err := f.db.Pool().QueryRow(context.Background(), `SELECT failure_reason, idempotency_key, request_id, capability, correlation_id
 		FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 AND result = 'FAILED' ORDER BY created_at DESC, id DESC LIMIT 1`, sessionID, action).
-		Scan(&r.failureReason, &r.reason, &r.key, &r.requestID, &r.capability, &r.cor, &r.notify); err != nil {
+		Scan(&r.failureReason, &r.key, &r.requestID, &r.capability, &r.cor); err != nil {
 		t.Fatal(err)
 	}
 	return r
@@ -145,15 +144,15 @@ func (f *fixture) writePost(c DelegatedCaller, w DelegatedWrite, do func(ctx con
 	return out, nil
 }
 
-func (f *fixture) createPost(c DelegatedCaller, op DelegatedOperation, body, token string) (written, error) {
-	return f.writePost(c, DelegatedWrite{Op: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, body, token)},
+func (f *fixture) createPost(c DelegatedCaller, op uuid.UUID, body, token string) (written, error) {
+	return f.writePost(c, DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, body, token)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: token}, actor)
 			return p, nil, err
 		})
 }
 
-func (f *fixture) mustCreate(t *testing.T, o operator, op DelegatedOperation, body string) written {
+func (f *fixture) mustCreate(t *testing.T, o operator, op uuid.UUID, body string) written {
 	t.Helper()
 	r, err := f.createPost(f.caller(t, o, methodCreate), op, body, fmt.Sprintf("tok-%d", f.next()))
 	if err != nil {
@@ -162,17 +161,17 @@ func (f *fixture) mustCreate(t *testing.T, o operator, op DelegatedOperation, bo
 	return r
 }
 
-func (f *fixture) updatePost(c DelegatedCaller, op DelegatedOperation, id uuid.UUID, version int64, body string) (written, error) {
-	return f.writePost(c, DelegatedWrite{Op: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostUpdate, id, version, body)},
+func (f *fixture) updatePost(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, body string) (written, error) {
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostUpdate, id, version, body)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.UpdatePost(ctx, st, social.UpdatePostInput{PostID: id, Version: version, Body: &body}, actor)
 			return p, nil, err
 		})
 }
 
-func (f *fixture) transition(c DelegatedCaller, op DelegatedOperation, id uuid.UUID, version int64) (written, error) {
+func (f *fixture) transition(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64) (written, error) {
 	action := c.Method.Action
-	return f.writePost(c, DelegatedWrite{Op: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(action, id, version)},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(action, id, version)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			var p social.Post
 			var err error
@@ -185,9 +184,9 @@ func (f *fixture) transition(c DelegatedCaller, op DelegatedOperation, id uuid.U
 		})
 }
 
-func (f *fixture) schedulePost(c DelegatedCaller, op DelegatedOperation, id uuid.UUID, version int64, at time.Time) (written, error) {
+func (f *fixture) schedulePost(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, at time.Time) (written, error) {
 	by := social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: fmt.Sprint(c.Session.ID)}
-	return f.writePost(c, DelegatedWrite{Op: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostSchedule, id, version, at.UTC())},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostSchedule, id, version, at.UTC())},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			s, err := f.realSocial.SchedulePost(ctx, st, social.SchedulePostInput{PostID: id, Version: version, PublishAt: at, By: by}, actor)
 			sat := s.Schedule.PublishAt
@@ -246,7 +245,7 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 
 	want := []struct {
 		action, capability, reason string
-		op                         DelegatedOperation
+		op                         uuid.UUID
 		result                     written
 	}{
 		{"POST_CREATE", "posts.write", "店家請我們代為建立", createOp, created},
@@ -261,29 +260,25 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		}
 		var (
 			result, origin, capability, resourceType, resourceID, key, requestID string
-			reason                                                               *string
-			notify, confirmed                                                    bool
+			confirmed                                                            bool
 			after                                                                *int64
 			id                                                                   uuid.UUID
 		)
-		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, idempotency_key, request_id, operation_reason, notify_seller,
+		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, idempotency_key, request_id,
 			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
-			Scan(&id, &result, &origin, &capability, &resourceType, &resourceID, &key, &requestID, &reason, &notify, &confirmed, &after); err != nil {
+			Scan(&id, &result, &origin, &capability, &resourceType, &resourceID, &key, &requestID, &confirmed, &after); err != nil {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || origin != "INTERACTIVE" || capability != w.capability || resourceType != "POST" || resourceID != created.Post.ID.String() ||
-			reason == nil || *reason != w.reason || !notify || !confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Post.Version {
-			t.Fatalf("%s 的稽核列 = %s %s %s %s %s reason=%v notify=%v confirmed=%v id=%s after=%v", w.action, result, origin, capability, resourceType, resourceID, reason, notify, confirmed, id, after)
+			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Post.Version {
+			t.Fatalf("%s 的稽核列 = %s %s %s %s %s confirmed=%v id=%s after=%v", w.action, result, origin, capability, resourceType, resourceID, confirmed, id, after)
 		}
-		if key != w.op.RequestID.String() || requestID != w.op.RequestID.String() {
-			t.Fatalf("%s 的冪等鍵 %q、request_id %q，預期都是 %s", w.action, key, requestID, w.op.RequestID)
+		if key != w.op.String() || requestID != w.op.String() {
+			t.Fatalf("%s 的冪等鍵 %q、request_id %q，預期都是 %s", w.action, key, requestID, w.op)
 		}
 	}
 	if n := f.resultRows(t, sid, "FAILED"); n != 0 {
 		t.Fatalf("成功的寫入留下 %d 列 FAILED", n)
-	}
-	if len(f.completed) != 5 {
-		t.Fatalf("完成通知 %d 則，預期 5", len(f.completed))
 	}
 	var kind, ref string
 	if err := f.db.Pool().QueryRow(ctx, `SELECT scheduled_by_kind, scheduled_by_ref FROM social.post_schedules WHERE post_id = $1 AND state = 'PENDING'`, scheduled.Post.ID).Scan(&kind, &ref); err != nil {
@@ -305,7 +300,6 @@ func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	completed := len(f.completed)
 	again, err := f.createPost(c, op, "只該有一篇", "tok-fixed")
 	if err != nil {
 		t.Fatal(err)
@@ -316,11 +310,8 @@ func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
 	if n := f.postCount(t, o.storeID); n != 1 {
 		t.Fatalf("貼文 %d 篇，預期 1（social 不能被寫第二次）", n)
 	}
-	if n := f.auditRowsOfKey(t, sid, op.RequestID.String()); n != 1 {
+	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
 		t.Fatalf("稽核 %d 列，預期 1", n)
-	}
-	if len(f.completed) != completed {
-		t.Fatalf("重送不該再通知賣家：%d -> %d", completed, len(f.completed))
 	}
 	if n := f.resultRows(t, sid, "FAILED"); n != 0 {
 		t.Fatalf("重送留下 %d 列 FAILED", n)
@@ -348,8 +339,8 @@ func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
 		t.Fatalf("FAILED %d 列，預期 1", row.n)
 	}
 	wantFailureReason(t, "request_id 用在不同內容", row.failureReason, "IDEMPOTENCY_KEY_REUSED")
-	if n := f.auditRowsOfKey(t, sid, op.RequestID.String()); n != 1 {
-		t.Fatalf("冪等鍵 %s 的列 %d，預期仍是第一次的那一列", op.RequestID, n)
+	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
+		t.Fatalf("冪等鍵 %s 的列 %d，預期仍是第一次的那一列", op, n)
 	}
 }
 
@@ -375,7 +366,7 @@ func TestConcurrentReplaysConvergeOnOneWriteAndOneAuditRow(t *testing.T) {
 	if got := f.postCount(t, o.storeID); got != 1 {
 		t.Fatalf("貼文 %d 篇，預期 1", got)
 	}
-	if got := f.auditRowsOfKey(t, sid, op.RequestID.String()); got != 1 {
+	if got := f.auditRowsOfKey(t, sid, op.String()); got != 1 {
 		t.Fatalf("稽核 %d 列，預期 1", got)
 	}
 	if got := f.resultRows(t, sid, "FAILED"); got != 0 {
@@ -400,11 +391,8 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 		t.Fatalf("social 失敗後 SUCCEEDED %d 列，預期 0", n)
 	}
 	row := f.failedRow(t, sid, "POST_PUBLISH")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.requestID != op.RequestID.String() || row.capability != "posts.publish" || row.notify {
+	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.requestID != op.String() || row.capability != "posts.publish" {
 		t.Fatalf("FAILED 列 = %+v", row)
-	}
-	if row.reason == nil || *row.reason != "版本過期的發布" {
-		t.Fatalf("FAILED 列的操作原因 = %v", row.reason)
 	}
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("貼文 = %s", got)
@@ -412,7 +400,7 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 	if _, err := f.transition(c, op, p.ID, p.Version); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.auditRowsOfKey(t, sid, op.RequestID.String()); n != 1 {
+	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
 		t.Fatalf("成功後冪等鍵的列 %d，預期 1", n)
 	}
 	if f.resultRows(t, sid, "SUCCEEDED") != 1 || f.resultRows(t, sid, "FAILED") != 1 {
@@ -523,9 +511,6 @@ func TestMissingCapabilityIsRejectedAndLeavesFailedRows(t *testing.T) {
 		t.Fatalf("被拒絕的讀取 FAILED %d 列，預期 1", row.n)
 	}
 	wantFailureReason(t, "被拒絕的讀取", row.failureReason, "CAPABILITY_DENIED")
-	if row.notify {
-		t.Fatal("讀取的 FAILED 列不通知賣家")
-	}
 }
 
 func TestStoreNotDelegableAtRequestTimeRejectsWithoutRevoking(t *testing.T) {
@@ -560,7 +545,7 @@ func TestStoreNotDelegableAtRequestTimeRejectsWithoutRevoking(t *testing.T) {
 	}
 }
 
-func TestDelegatedReadsStayInTheTargetStoreAndTheReasonIsValidated(t *testing.T) {
+func TestDelegatedReadsStayInTheTargetStore(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "scope")
 	sid := o.session.Session.ID
@@ -570,22 +555,6 @@ func TestDelegatedReadsStayInTheTargetStoreAndTheReasonIsValidated(t *testing.T)
 	}
 	if n := f.auditRows(t, sid, "POST_READ"); n != 0 {
 		t.Fatalf("讀取的業務失敗留下 %d 列稽核", n)
-	}
-	reasons := map[string]string{"空白": "   ", "超過 100 字": strings.Repeat("字", 101), "控制字元": "a\x07b"}
-	for name, reason := range reasons {
-		_, err := f.createPost(f.caller(t, o, methodCreate), DelegatedOperation{RequestID: uuid.New(), Reason: reason}, "x", "tok-r")
-		if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialInvalidCommand {
-			t.Errorf("操作原因 %s：%v，預期 DenialInvalidCommand", name, err)
-		}
-	}
-	if n := f.resultRows(t, sid, "SUCCEEDED"); n != 0 {
-		t.Fatalf("不合法的請求留下 %d 列 SUCCEEDED", n)
-	}
-	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND result = 'FAILED' AND action = 'POST_CREATE' AND failure_reason = $2 AND biz_code IS NULL`, sid, DenialCodes()[DenialInvalidCommand]); n != len(reasons) {
-		t.Fatalf("FAILED（%s）%d 列，預期 %d", DenialCodes()[DenialInvalidCommand], n, len(reasons))
-	}
-	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND result = 'FAILED' AND operation_reason IS NOT NULL AND (char_length(operation_reason) NOT BETWEEN 1 AND 100 OR operation_reason ~ '[[:cntrl:]]')`, sid); n != 0 {
-		t.Fatalf("不合法的操作原因被寫進 FAILED 列 %d 列", n)
 	}
 }
 
@@ -612,13 +581,15 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 		t.Fatalf("排程 = %+v", sched)
 	}
 	f.publishDue(t, sched)
-	var reason *string
-	if err := f.db.Pool().QueryRow(ctx, `SELECT operation_reason FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
-		o.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&reason); err != nil {
+	var auditID uuid.UUID
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
+		o.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&auditID); err != nil {
 		t.Fatal(err)
 	}
-	if reason == nil || *reason != "先排好" {
-		t.Fatalf("到點發布的稽核理由 = %v", reason)
+	log := f.auditRow(t, auditID)
+	if log.ReasonCode != string(o.session.Session.Reason) || log.ReasonLabel != o.session.Session.ReasonLabel ||
+		log.CaseReference != o.session.Session.CaseReference {
+		t.Fatalf("到點發布的稽核理由未來自 session：%+v", log)
 	}
 	again, err := f.schedulePost(f.caller(t, o, methodSchedule), op, p.ID, p.Version, at)
 	if err != nil || !again.Res.Replayed || again.PublishAt == nil || !again.PublishAt.Equal(*s.PublishAt) || again.Post.Version != s.Post.Version {
@@ -690,7 +661,7 @@ func TestReasonlessFailureRecordsInternal(t *testing.T) {
 	sid := o.session.Session.ID
 	c := f.caller(t, o, methodCreate)
 	op := f.op("內部錯誤")
-	_, err := f.writePost(c, DelegatedWrite{Op: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, "x", "tok-internal")},
+	_, err := f.writePost(c, DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, "x", "tok-internal")},
 		func(context.Context, seller.Store, *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			return social.Post{}, nil, errors.New("boom")
 		})
@@ -710,9 +681,9 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 	insert := func(result string, reason any) error {
 		_, err := f.db.Pool().Exec(context.Background(), `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
-			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, notify_seller,
+			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, confirmed_at, failure_reason)
-			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', 'posts.write', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW', false,
+			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', 'posts.write', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
 			        $5, CASE WHEN $4 = 'PENDING' THEN NULL ELSE $5::timestamptz END, $6)`,
 			uuid.NewV7(), o.session.Session.ID, o.storeID, result, f.now, reason)
 		return err
@@ -784,7 +755,7 @@ func TestMediaUploadDenialLeavesAFailedRowAndSuccessLeavesNone(t *testing.T) {
 		t.Fatalf("缺 media.upload：%v，預期 DenialCapabilityDenied", d)
 	}
 	row := f.failedRow(t, no.session.Session.ID, "MEDIA_UPLOAD")
-	if row.n != 1 || row.capability != "media.upload" || row.notify {
+	if row.n != 1 || row.capability != "media.upload" {
 		t.Fatalf("FAILED 列 = %+v", row)
 	}
 	wantFailureReason(t, "缺 media.upload", row.failureReason, "CAPABILITY_DENIED")

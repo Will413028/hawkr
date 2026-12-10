@@ -22,7 +22,7 @@ type DelegationSession struct {
 	Target        DelegationTarget
 	Reason        DelegationReason
 	ReasonLabel   string
-	CaseReference *string
+	CaseReference string
 	Capabilities  []Capability
 	IssuedAt      time.Time
 
@@ -66,7 +66,7 @@ type StartDelegationInput struct {
 	AdminDisplayName string
 	StoreID          int64
 	Reason           DelegationReason
-	CaseReference    *string
+	CaseReference    string
 	Capabilities     []Capability
 	TTLSeconds       int32
 

@@ -14,7 +14,6 @@ import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "hawkr/common/v1alpha1/delegated_operation.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
@@ -734,7 +733,7 @@ message GetStoreProductResponse {
 }
 
 message CreateStoreProductRequest {
-  hawkr.common.v1alpha1.DelegatedOperation operation = 1 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
   ProductInput product = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
@@ -744,7 +743,7 @@ message CreateStoreProductResponse {
 }
 
 message UpdateStoreProductRequest {
-  hawkr.common.v1alpha1.DelegatedOperation operation = 1 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
   string product_id = 2 [(google.api.field_behavior) = REQUIRED];
   string etag = 3 [(google.api.field_behavior) = REQUIRED];
   ProductInput product = 4 [(google.api.field_behavior) = REQUIRED];
@@ -757,7 +756,7 @@ message UpdateStoreProductResponse {
 }
 
 message PublishStoreProductRequest {
-  hawkr.common.v1alpha1.DelegatedOperation operation = 1 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
   string product_id = 2 [(google.api.field_behavior) = REQUIRED];
   string etag = 3 [(google.api.field_behavior) = REQUIRED];
 }
@@ -768,7 +767,7 @@ message PublishStoreProductResponse {
 }
 
 message UnpublishStoreProductRequest {
-  hawkr.common.v1alpha1.DelegatedOperation operation = 1 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
   string product_id = 2 [(google.api.field_behavior) = REQUIRED];
   string etag = 3 [(google.api.field_behavior) = REQUIRED];
 }
@@ -779,7 +778,7 @@ message UnpublishStoreProductResponse {
 }
 
 message BatchUnpublishStoreProductsRequest {
-  hawkr.common.v1alpha1.DelegatedOperation operation = 1 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
   repeated BatchUnpublishItem items = 2 [
     (google.api.field_behavior) = REQUIRED,
     (hawkr.common.v1alpha1.limits).max_items = 50

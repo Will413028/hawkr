@@ -9,7 +9,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error {
@@ -19,19 +18,8 @@ func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledP
 	}
 	q := m.q(ctx)
 	postID := in.PostID.String()
-	inherited, err := q.LatestDelegationAuditReason(ctx, store.LatestDelegationAuditReasonParams{
-		SessionID: s.ID, ResourceID: postID, Action: string(model.AuditPostSchedule),
-	})
-	notify := true
-	switch {
-	case err == nil:
-		notify = inherited.NotifySeller
-	case !errors.Is(err, pgx.ErrNoRows):
-		return fmt.Errorf("delegation：讀取排程的操作理由：%w", err)
-	}
-	notify = notify && model.AuditPostPublish.MayNotifySeller()
 	key := model.ScheduledPublishIdempotencyKey(in.ScheduleID)
-	row, err := q.InsertScheduledPublishAuditLog(ctx, store.InsertScheduledPublishAuditLogParams{
+	_, err = q.InsertScheduledPublishAuditLog(ctx, store.InsertScheduledPublishAuditLogParams{
 		ID:                    m.d.NewID(),
 		SessionID:             s.ID,
 		ActorAdminID:          s.Actor.AdminID,
@@ -41,9 +29,6 @@ func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledP
 		TargetStoreName:       s.Target.StoreName,
 		ResourceID:            postID,
 		ResourceName:          model.Optional(truncateRunes(in.Preview, model.ResourceNameMaxRunes)),
-		OperationReason:       inherited.OperationReason,
-		NotifySeller:          notify,
-		CaseReference:         s.CaseReference,
 		RequestID:             key,
 		CorrelationID:         key,
 		IdempotencyKey:        key,
@@ -56,8 +41,5 @@ func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledP
 	if err != nil {
 		return fmt.Errorf("delegation：寫入排程發布的稽核：%w", err)
 	}
-	if !notify {
-		return nil
-	}
-	return events.Publish(ctx, m.d.Events, delegationCompleted(row, s))
+	return nil
 }
