@@ -25,6 +25,14 @@ function rowsOf(groups: CartStoreGroup[]) {
 	);
 }
 
+export function selectedPurchasableLineCount(
+	lines: CartLine[],
+	selected: CartSelection,
+): number {
+	return lines.filter((line) => selected[line.skuId] && !line.unavailability)
+		.length;
+}
+
 export function selectCartSeller(
 	groups: CartStoreGroup[],
 	previous: CartSelection,
@@ -65,9 +73,13 @@ export function reconcileCartSelection(
 ): CartSelection {
 	const rows = rowsOf(groups);
 	const purchasable = ({ line }: { line: CartLine }) => !line.unavailability;
-	const retained = rows.find(({ line }) => previous[line.skuId]);
+	const retained = rows.find(
+		({ line }) => previous[line.skuId] && purchasable({ line }),
+	);
+	const hasSelectedRows = Object.values(previous).some(Boolean);
 	const defaultItem =
-		selectDefault && Object.keys(previous).length === 0
+		selectDefault &&
+		(Object.keys(previous).length === 0 || (hasSelectedRows && !retained))
 			? rows.find(purchasable)
 			: undefined;
 	const sellerKey = retained

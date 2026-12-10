@@ -355,6 +355,10 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 	);
 	await expect(page.locator(".cart-page__checkout-seller")).toContainText(FARM);
 	await expectSummaryTotals(page, "NT$ 320");
+	await reloadStreamed(page);
+	await expect(page.locator("li.cart-tile")).toHaveCount(5);
+	await assertCheckedRows(page, ["珍珠芭樂", "金鑽鳳梨", "暫時缺貨的季節水果"]);
+	await expectSummaryTotals(page, "NT$ 320");
 	await expectNoAxeViolations(page, "/cart");
 	await capture(page, testInfo, "store-selection-farm");
 

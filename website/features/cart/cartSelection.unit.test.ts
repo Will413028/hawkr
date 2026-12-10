@@ -12,6 +12,7 @@ import {
 	reconcileCartSelection,
 	selectCartItem,
 	selectCartSeller,
+	selectedPurchasableLineCount,
 } from "./cartSelection";
 
 const line = (skuId: string, unavailable = false) =>
@@ -92,6 +93,44 @@ describe("cart store selection", () => {
 			a2: true,
 			b1: false,
 		});
+	});
+
+	it("keeps a selected purchasable store when an earlier group has only unavailable rows", () => {
+		const unavailableCardless = create(CartStoreGroupSchema, {
+			lines: [line("missing-store-item", true)],
+		});
+		expect(
+			reconcileCartSelection(
+				[unavailableCardless, shop],
+				{ "missing-store-item": true, b1: true },
+				false,
+			),
+		).toEqual({
+			"missing-store-item": false,
+			b1: true,
+		});
+	});
+
+	it("clears unavailable-only selection and reapplies empty-cart defaults", () => {
+		const remaining = create(CartStoreGroupSchema, {
+			store: create(StoreCardSchema, { id: "a", name: "農場" }),
+			lines: [line("a2", true)],
+		});
+		const previous = { a2: true, b1: false };
+		expect(reconcileCartSelection([remaining, shop], previous, false)).toEqual({
+			a2: false,
+			b1: false,
+		});
+		expect(reconcileCartSelection([remaining, shop], previous, true)).toEqual({
+			a2: false,
+			b1: true,
+		});
+	});
+
+	it("counts selected purchasable lines but excludes unavailable ones", () => {
+		expect(
+			selectedPurchasableLineCount(farm.lines, { a1: true, a2: true }),
+		).toBe(1);
 	});
 
 	it("switches stores atomically and retains unavailable rows for explicit bulk removal", () => {

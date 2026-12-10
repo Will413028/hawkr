@@ -5,6 +5,7 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import Button from "@/components/ui/Button";
+import { selectedPurchasableLineCount } from "@/features/cart/cartSelection";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import { storeLocation } from "@/lib/seller/store-location";
 import { storeCardView } from "@/lib/seller/storeCardView";
@@ -66,7 +67,7 @@ export function SellerGroupCard({
 		!isLocked && group.lines.some((it) => selected[it.skuId]);
 	const selectedItemCount = isLocked
 		? 0
-		: group.lines.filter((it) => selected[it.skuId]).length;
+		: selectedPurchasableLineCount(group.lines, selected);
 	const selectedSubtotal = isLocked ? BigInt(0) : group.selectedSubtotal;
 
 	const location = storeLocation(group.store?.townCode ?? "");
