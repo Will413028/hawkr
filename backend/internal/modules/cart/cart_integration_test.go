@@ -566,6 +566,7 @@ func TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	own := f.sku(storeOwn, 10, 50)
+	f.add(ownerA, f.sku(storeX, 10, 50), 1)
 	_, err := f.m.SetItemQuantity(context.Background(), ownerA, own, 1)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 	f.catalog.mu.Lock()
@@ -619,7 +620,8 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 			if n > 0 {
 				waited = true
 				if _, err := holder.Exec(ctx, "SELECT 1 FROM cart.cart_lines WHERE buyer_id = $1 FOR UPDATE NOWAIT", buyerA); err != nil {
-					t.Fatalf("%s changed lines before taking the buyer lock: %v", name, err)
+					_ = holder.Rollback(ctx)
+					t.Fatalf("%s changed lines before taking the buyer lock: %v, then %v", name, err, <-done)
 				}
 				break
 			}
