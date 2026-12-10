@@ -3,6 +3,7 @@ package line
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
@@ -121,7 +122,10 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 		if err != nil {
 			return err
 		}
-		snap := snaps[skuID]
+		snap, ok := snaps[skuID]
+		if !ok {
+			return missingSku(skuID)
+		}
 		if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
 			return err
 		}
@@ -148,8 +152,11 @@ func (s *Service) deleteLocked(ctx context.Context, buyerID int64, skuIDs []uuid
 	if err := q.LockBuyerCart(ctx, buyerID); err != nil {
 		return err
 	}
-	_, err := q.DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
-	return err
+	n, err := q.DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
+	if err != nil || n == 0 {
+		return err
+	}
+	return q.TouchBuyerLines(ctx, store.TouchBuyerLinesParams{BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
 func distinct(ids []uuid.UUID) []uuid.UUID {
@@ -190,10 +197,20 @@ func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, purchased 
 	if err := q.LockBuyerCart(ctx, buyerID); err != nil {
 		return err
 	}
-	if err := q.DeletePurchasedLines(ctx, store.DeletePurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities}); err != nil {
+	now := s.d.Now().UTC()
+	deleted, err := q.DeletePurchasedLines(ctx, store.DeletePurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities})
+	if err != nil {
 		return err
 	}
-	return q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities, Now: s.d.Now().UTC()})
+	decremented, err := q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities, Now: now})
+	if err != nil || deleted+decremented == 0 {
+		return err
+	}
+	return q.TouchBuyerLines(ctx, store.TouchBuyerLinesParams{BuyerID: buyerID, Now: now})
+}
+
+func missingSku(id uuid.UUID) error {
+	return fmt.Errorf("cart：購物車的規格 %s 在 catalog 不存在", id)
 }
 
 func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
@@ -225,9 +242,6 @@ func (s *Service) sku(ctx context.Context, skuID uuid.UUID) (catalog.SkuSnapshot
 }
 
 func (s *Service) checkNotOwnStore(ctx context.Context, accountID, storeID int64) error {
-	if storeID == 0 {
-		return nil
-	}
 	own, err := s.d.Stores.StoreIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err

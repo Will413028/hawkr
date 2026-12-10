@@ -8,6 +8,7 @@
 - 讀寫：`Cart(buyerID, selected)`、`AddItem(owner, sku, qty)`、`SetItemQuantity(owner, sku, qty)`、`RemoveItems(buyerID, skus)`；寫入方法回傳寫入後的購物車（勾選為空）。
 - 給 ordering：只有 `RemovePurchased(buyerID, [(sku, 件數)])`。訂單依結帳請求的確認內容建立，不讀購物車（ADR 2026-12-09 修訂）。
 - 事件：訂閱 `buyer.BuyerDeleted`（`cart.buyer_deleted`），在發布者的 transaction 內刪該買家所有列。模組不發布事件。
+- 背景 job：`cart.expire`（每天，見 §2 保存期限）。
 - 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`ShippingFee` 與純函式 `QuoteShippingFee`）、buyer（事件型別）。
 
 ## 2. 列與上限
@@ -18,11 +19,12 @@
 - 並發：每條寫入（加入、改數量、移除、ordering 扣件數、刪買家）都在 transaction 內先 `pg_advisory_xact_lock(hashtextextended('cart.lines:' || buyer_id, 0))`，再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
 - `SetItemQuantity` 是絕對值、冪等；列不存在回 not_found（拿鎖後最先檢查，早於 catalog 與自己店的檢查）；不受列數上限影響。數量不在 1–99 回 invalid_argument（0 不代表刪除）。
 - `RemoveItems` 收 1–100 個規格（重複的視為一個），不在購物車裡的忽略。
+- 保存期限：整台購物車（同一位買家的所有列）最後一次修改（加入、改數量、移除、ordering 扣件數；移除與扣件數會把剩下的列一起更新，記在 `updated_at`）滿 90 天（`ExpireAfter`）就整台刪除，與 commercetools 的 `deleteDaysAfterLastModification` 預設、Saleor 登入者 checkout 的期限相同（ADR 2026-12-08 D18）。只讀不算修改。`cart.expire` 每天跑一次，逐位買家在 transaction 內先拿同一把買家鎖，再確認仍沒有 90 天內修改過的列才刪，所以不會刪到並發剛加入的列。
 
 ## 3. 能不能買
 
 - 寫入時（加入以加總後的數量、改數量以新數量）呼叫 catalog 的 `SkuSnapshot.Purchase`，規則只在 catalog：
-  - 規格不存在（快照沒有這個 SKU）：加入回 not_found；改數量回 failed_precondition 與 `PRODUCT_NOT_PURCHASABLE`。
+  - 規格不存在（快照沒有這個 SKU）：加入回 not_found（買家送來的 ID）；改數量時購物車已有的列查不到是內部錯誤（§4 參照完整性）。已軟刪的規格算不能買。
   - 買家看不到或不能買：failed_precondition 與 `PRODUCT_NOT_PURCHASABLE`。
   - 庫存 0：failed_precondition 與 `INSUFFICIENT_STOCK`，metadata `availableQuantity` = `0`。
   - 庫存不足：同上，`availableQuantity` 是現有庫存，也就是這一列最多能放的件數（加入時已在購物車的數量也算在內，句子寫「只剩 N 件」）。
@@ -32,9 +34,10 @@
 ## 4. 讀取組裝
 
 - 每次讀取都從 `cart_lines` 讀列、一次批次向 catalog 讀快照；catalog 讀取失敗整個請求失敗（D4）。不存價格、名稱、店家或運費。
-- 每列附快照（查不到時沒有）與 `Purchase`（以列的數量判斷）。查不到的規格算不能買。
-- 每列的 `MaxQuantity` 是可購買時 `min(MaxLineQuantity, Purchase.Available)`，不能買、庫存為 0 或規格不存在時是 0；只有能以目前數量購買的列才會一併產生 `MaxQuantityMessage`。
-- 依店家分組：組內依加入時間由舊到新；組的順序依組內最早加入的列。查不到的規格沒有店家，歸在店家 ID 0 的一組。
+- 每列附快照與 `Purchase`（以列的數量判斷）。已軟刪的規格不附快照、算不能買，留在它原本店家的組。
+- 參照完整性：catalog 的商品與規格只軟刪（arch `TestCatalogNeverHardDeletesProductsOrSkus` 守），所以購物車裡的每個規格都查得到；查不到代表這條不變條件被破壞，整個讀取回內部錯誤（ADR 2026-12-08 D19）。catalog 之後若要硬刪，由 catalog 發刪除事件、cart 在同一個 transaction 刪列，不在讀取時補救。
+- 每列的 `MaxQuantity` 是可購買時 `min(MaxLineQuantity, Purchase.Available)`，不能買、庫存為 0 或規格已軟刪時是 0；只有能以目前數量購買的列才會一併產生 `MaxQuantityMessage`。
+- 依店家分組：組內依加入時間由舊到新；組的順序依組內最早加入的列。
 - `TotalQuantity` 是所有列的數量總和。
 - 勾選：呼叫方給的 SKU 清單（最多 100 個，不在購物車裡的忽略、重複的視為一個）。每組的 `SelectedSubtotal` 是勾選而且能買的列的售價乘數量。組內有勾選能買的列時才算運費預覽：店家沒設定運費是「未設定」（不是 0），有設定時用 seller `QuoteShippingFee` 依小計算（達免運門檻是 0）。
 
@@ -58,11 +61,11 @@ handler 在 `internal/httpapi/cart`，只做身分、ID 解析與畫面組裝；
 清單上限以去重後的個數計（重複的 ID 視為一個）；請求清單上限不小於列數上限，滿車時能全選、一次清空（`limits_test.go`）。
 
 - 錯誤 code 與 reason 照 §2、§3；每個錯誤都帶伺服器的 `LocalizedMessage`。寫入方法回傳寫入後的整台購物車（勾選為空）。
-- `Cart.groups` 的順序與內容照 §4。`CartStoreGroup.store` 是店家卡片（與其他畫面同一個 `StoreCard`），店家 ID 0 的組（規格已不存在）與讀不到卡片的店不設。`selected_subtotal` 照 §4；`shipping_fee_preview` 在組內沒有勾選能買的列時不設，`not_configured` 表示店家還沒設定運費（不是免運），`amount` 是預覽金額（達免運門檻是 0），實際運費在結帳時決定。
-- `CartLine`：`product_id`、`title`、`sku_name`（選項值以「 / 」相接，單一規格是空字串，與 catalog 匯出的 `SkuName` 同一份）在規格已不存在時是空字串；`image` 是商品主圖，沒有圖不設；`price` 在規格已不存在時不設，`compare_at_price` 只在有原價時設。`available_quantity` 是現在能買的件數（庫存），不能買或已不存在時是 0。
+- `Cart.groups` 的順序與內容照 §4。`CartStoreGroup.store` 是店家卡片（與其他畫面同一個 `StoreCard`），讀不到卡片的店（例如已退場）不設。`selected_subtotal` 照 §4；`shipping_fee_preview` 在組內沒有勾選能買的列時不設，`not_configured` 表示店家還沒設定運費（不是免運），`amount` 是預覽金額（達免運門檻是 0），實際運費在結帳時決定。
+- `CartLine`：`product_id`、`title`、`sku_name`（選項值以「 / 」相接，單一規格是空字串，與 catalog 匯出的 `SkuName` 同一份）在規格已軟刪時是空字串；`image` 是商品主圖，沒有圖不設；`price` 在規格已軟刪時不設，`compare_at_price` 只在有原價時設。`available_quantity` 是現在能買的件數（庫存），不能買或已不存在時是 0。
 - 購買狀態只依 catalog 的 `AvailabilityOf`：只有 `IN_STOCK` 進入件數檢查；`OUT_OF_STOCK` 不可買且可買數量為 0，`DISCONTINUED` 與 `UNSPECIFIED` 不可買。另以 `SkuSnapshot.Active` 拒絕不可見或已刪除的商品／規格。
-- `max_quantity` 是單列上限 99 與可購買庫存的較小值；不能買、庫存為 0 或規格已不存在時是 0。`max_quantity_message` 只在 `max_quantity > 0` 且這一列能以目前數量購買時設定，說明是庫存還是單列上限生效；client 原樣顯示，不另設數量上限。
-- `CartLine.unavailability` 在這一列不能以目前數量結帳時設，能買時不設。`reason`：`NOT_PURCHASABLE`（買家看不到或不能買，含規格已不存在）、`OUT_OF_STOCK`（庫存 0）、`INSUFFICIENT_STOCK`（有庫存但少於這一列的數量，能買的件數看 `available_quantity`）；伺服器一律設，不會是 `UNSPECIFIED`。`message` 是給使用者看的完整一句話（`internal/text`），client 直接顯示，不另建對照表。
+- `max_quantity` 是單列上限 99 與可購買庫存的較小值；不能買、庫存為 0 或規格已軟刪時是 0。`max_quantity_message` 只在 `max_quantity > 0` 且這一列能以目前數量購買時設定，說明是庫存還是單列上限生效；client 原樣顯示，不另設數量上限。
+- `CartLine.unavailability` 在這一列不能以目前數量結帳時設，能買時不設。`reason`：`NOT_PURCHASABLE`（買家看不到或不能買，含規格已軟刪）、`OUT_OF_STOCK`（庫存 0）、`INSUFFICIENT_STOCK`（有庫存但少於這一列的數量，能買的件數看 `available_quantity`）；伺服器一律設，不會是 `UNSPECIFIED`。`message` 是給使用者看的完整一句話（`internal/text`），client 直接顯示，不另建對照表。
 
 ## 7. 已知限制
 

@@ -1,0 +1,103 @@
+{
+ "mutants": [
+  {
+   "id": "missing-sku-silently-grouped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/assemble.go",
+   "old": "\t\tif !ok {\n\t\t\treturn model.Cart{}, missingSku(",
+   "new": "\t\tif ok && !ok {\n\t\t\treturn model.Cart{}, missingSku(",
+   "test": "internal/modules/cart ^TestGetCartFailsWhenALineReferencesASkuCatalogDoesNotKnow$",
+   "why": "catalog 查不到的規格被默默組進購物車，而不是當成參照完整性被破壞（D19）。"
+  },
+  {
+   "id": "deleted-sku-loses-its-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/assemble.go",
+   "old": "\t\tif snap.Deleted {\n\t\t\tv.Purchase",
+   "new": "\t\tif snap.Deleted {\n\t\t\tsnap.StoreID = 0\n\t\t\tv.Purchase",
+   "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore$",
+   "why": "已刪規格回到店家 ID 0 的哨兵組（D19）。"
+  },
+  {
+   "id": "expire-ignores-recent-line",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "WHERE c.buyer_id = $1::bigint\n  AND NOT EXISTS (SELECT 1 FROM cart.cart_lines AS r WHERE r.buyer_id = $1::bigint AND r.updated_at >= $2::timestamptz)",
+   "new": "WHERE c.buyer_id = $1::bigint AND c.updated_at < $2::timestamptz",
+   "test": "internal/modules/cart ^TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock$",
+   "why": "刪除時不再確認整台在等鎖期間沒被修改，挑出後才加入或改數量的購物車被刪（D18）。"
+  },
+  {
+   "id": "expire-cutoff-in-the-future",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/expire.go",
+   "old": "Add(-model.ExpireAfter)",
+   "new": "Add(model.ExpireAfter)",
+   "test": "internal/modules/cart ^TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly$",
+   "why": "期限算反，未滿 90 天的購物車也被刪（D18）。"
+  },
+  {
+   "id": "expire-job-not-scheduled",
+   "stack": "go-integration",
+   "file": "backend/internal/app/app.go",
+   "old": "\tregistry.addPeriodic(deps.Cart.PeriodicJobs())\n",
+   "new": "",
+   "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+   "why": "過期 job 沒有排程，購物車永遠不會過期（D18）。"
+  },
+  {
+   "id": "expire-worker-not-registered",
+   "stack": "go-integration",
+   "file": "backend/internal/app/app.go",
+   "old": "\tregistry.addWorkers(deps.Cart.AddWorkers)\n",
+   "new": "",
+   "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+   "why": "排程了 cart.expire 但沒有 worker，River 拒收（D18）。"
+  },
+  {
+   "id": "catalog-hard-delete-guard-blind-to-skus",
+   "stack": "go",
+   "file": "backend/internal/arch/catalogrefs.go",
+   "old": "(catalog\\.)?(products|product_skus)\\b",
+   "new": "(catalog\\.)?(products)\\b",
+   "test": "internal/arch ^TestCatalogHardDeletesFlagsEveryForm$",
+   "why": "守門看不到規格的硬刪（D19）。"
+  },
+  {
+   "id": "remove-does-not-touch-cart",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif err != nil || n == 0 {\n\t\treturn err\n\t}\n\treturn q.TouchBuyerLines(",
+   "new": "\tif err != nil || n >= 0 {\n\t\treturn err\n\t}\n\treturn q.TouchBuyerLines(",
+   "test": "internal/modules/cart ^TestRemovalsCountAsChangesForExpiry$",
+   "why": "移除商品不算修改，買家剛整理過的購物車隔天被過期刪除（code-review R4）。"
+  },
+  {
+   "id": "remove-purchased-does-not-touch-cart",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif err != nil || deleted+decremented == 0 {",
+   "new": "\tif err != nil || deleted+decremented >= 0 {",
+   "test": "internal/modules/cart ^TestRemovalsCountAsChangesForExpiry$",
+   "why": "結帳扣掉整列不算修改（code-review R4）。"
+  },
+  {
+   "id": "set-quantity-missing-sku-zero-snapshot",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif !ok {\n\t\t\treturn missingSku(skuID)",
+   "new": "\t\tif ok && !ok {\n\t\t\treturn missingSku(skuID)",
+   "test": "internal/modules/cart ^TestSetQuantityFailsWhenTheLinesSkuIsUnknownToCatalog$",
+   "why": "改數量時查不到的規格變成零值快照、回使用者面的「不能買」（D19、code-review R3）。"
+  },
+  {
+   "id": "expire-counts-skipped-buyers",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/expire.go",
+   "old": "\t\t\tif n > 0 {\n\t\t\t\ttotal++",
+   "new": "\t\t\tif n >= 0 {\n\t\t\t\ttotal++",
+   "test": "internal/modules/cart ^TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock$",
+   "why": "沒刪到的買家也被算進過期數（code-review R6）。"
+  }
+ ]
+}

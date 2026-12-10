@@ -6,7 +6,7 @@
       "file": "backend/internal/modules/cart/internal/line/assemble.go",
       "old": "maxQuantity := min(p.Available, int32(model.MaxLineQuantity))",
       "new": "maxQuantity := p.Available",
-      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore$",
       "why": "只取庫存會讓庫存大於單列上限的商品得到錯誤的最大件數。"
     },
     {
@@ -15,7 +15,7 @@
       "file": "backend/internal/modules/cart/internal/line/assemble.go",
       "old": "maxQuantity := min(p.Available, int32(model.MaxLineQuantity))",
       "new": "maxQuantity := int32(model.MaxLineQuantity)",
-      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable$",
+      "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore$",
       "why": "只取單列上限會讓庫存較少的商品得到錯誤的最大件數。"
     },
     {

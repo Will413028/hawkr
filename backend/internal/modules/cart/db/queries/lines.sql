@@ -28,13 +28,30 @@ DELETE FROM cart.cart_lines WHERE buyer_id = @buyer_id AND sku_id = ANY(@sku_ids
 -- name: DeleteBuyerLines :execrows
 DELETE FROM cart.cart_lines WHERE buyer_id = @buyer_id;
 
--- name: DeletePurchasedLines :exec
+-- name: DeletePurchasedLines :execrows
 DELETE FROM cart.cart_lines AS c
 USING (SELECT unnest(@sku_ids::uuid[]) AS sku_id, unnest(@quantities::integer[]) AS quantity) AS p
 WHERE c.buyer_id = @buyer_id AND c.sku_id = p.sku_id AND c.quantity <= p.quantity;
 
--- name: DecrementPurchasedLines :exec
+-- name: DecrementPurchasedLines :execrows
 UPDATE cart.cart_lines AS c
 SET quantity = c.quantity - p.quantity, updated_at = @now
 FROM (SELECT unnest(@sku_ids::uuid[]) AS sku_id, unnest(@quantities::integer[]) AS quantity) AS p
 WHERE c.buyer_id = @buyer_id AND c.sku_id = p.sku_id AND c.quantity > p.quantity;
+
+-- name: TouchBuyerLines :exec
+UPDATE cart.cart_lines SET updated_at = @now WHERE buyer_id = @buyer_id;
+
+-- name: ListExpiredBuyers :many
+SELECT buyer_id
+FROM cart.cart_lines
+WHERE buyer_id > @after_buyer_id
+GROUP BY buyer_id
+HAVING max(updated_at) < @cutoff
+ORDER BY buyer_id
+LIMIT @max_rows;
+
+-- name: DeleteExpiredBuyerLines :execrows
+DELETE FROM cart.cart_lines AS c
+WHERE c.buyer_id = sqlc.arg(buyer_id)::bigint
+  AND NOT EXISTS (SELECT 1 FROM cart.cart_lines AS r WHERE r.buyer_id = sqlc.arg(buyer_id)::bigint AND r.updated_at >= sqlc.arg(cutoff)::timestamptz);

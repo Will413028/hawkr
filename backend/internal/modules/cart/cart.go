@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/riverqueue/river"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/line"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
@@ -29,6 +31,7 @@ func Migrations() fs.FS {
 const (
 	MaxLines        = model.MaxLines
 	MaxLineQuantity = model.MaxLineQuantity
+	ExpireAfter     = model.ExpireAfter
 )
 
 type (
@@ -89,6 +92,12 @@ func (m *Module) RemoveItems(ctx context.Context, buyerID int64, skuIDs []uuid.U
 func (m *Module) RemovePurchased(ctx context.Context, buyerID int64, purchased []Purchased) error {
 	return m.line.RemovePurchased(ctx, buyerID, purchased)
 }
+
+func (m *Module) Expire(ctx context.Context) (int, error) { return m.line.Expire(ctx) }
+
+func (m *Module) AddWorkers(workers *river.Workers) { line.AddWorkers(workers, m.line) }
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob { return line.PeriodicJobs() }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
 	return m.line.EraseBuyer(ctx, e.BuyerID)

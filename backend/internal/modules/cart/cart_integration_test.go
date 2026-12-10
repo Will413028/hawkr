@@ -339,20 +339,18 @@ func TestBuyersCannotAddTheirOwnStoresProducts(t *testing.T) {
 	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, own, 1)
 }
 
-func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
+func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	x1 := f.sku(storeX, 200, 50)
 	y1 := f.sku(storeY, 30, 120)
 	x2 := f.sku(storeX, 100, 1)
-	gone := f.sku(storeY, 10, 50)
 	hidden := f.sku(storeX, 10, 5)
 	discontinued := f.sku(storeX, 10, 50)
 	deleted := f.sku(storeY, 10, 50)
 	f.add(ownerA, x1, 2)
 	f.add(ownerA, y1, 1)
 	f.add(ownerA, x2, 1)
-	f.add(ownerA, gone, 1)
 	f.add(ownerA, hidden, 1)
 	f.add(ownerA, discontinued, 1)
 	f.add(ownerA, deleted, 1)
@@ -363,18 +361,14 @@ func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
 		s.Deleted = true
 		s.Active = false
 	})
-	f.catalog.mu.Lock()
-	delete(f.catalog.skus, gone)
-	f.catalog.mu.Unlock()
-
-	c, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x2, y1, uuid.New()})
+	c, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x2, y1, deleted, uuid.New()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.TotalQuantity != 8 || len(c.Groups) != 3 {
-		t.Fatalf("total = %d, groups = %d; want 8 and 3", c.TotalQuantity, len(c.Groups))
+	if c.TotalQuantity != 7 || len(c.Groups) != 2 {
+		t.Fatalf("total = %d, groups = %d; want 7 and 2", c.TotalQuantity, len(c.Groups))
 	}
-	x, y, missing := c.Groups[0], c.Groups[1], c.Groups[2]
+	x, y := c.Groups[0], c.Groups[1]
 	if x.StoreID != storeX || len(x.Lines) != 4 || x.Lines[0].SkuID != x1 || x.Lines[1].SkuID != x2 || x.Lines[2].SkuID != hidden || x.Lines[3].SkuID != discontinued {
 		t.Fatalf("store X group = %+v", x)
 	}
@@ -402,18 +396,11 @@ func TestGetCartGroupsByStoreAndShowsMissingSkusAsNotPurchasable(t *testing.T) {
 	if y.Lines[0].MaxQuantity != 99 || y.Lines[0].MaxQuantityMessage == nil || y.Lines[0].MaxQuantityMessage.Text != "同一個規格在購物車裡最多 99 件" {
 		t.Fatalf("cap-bound quantity = %d, message = %+v; want 99 and cap sentence", y.Lines[0].MaxQuantity, y.Lines[0].MaxQuantityMessage)
 	}
-	if missing.StoreID != 0 || len(missing.Lines) != 2 || missing.ShippingFee != nil {
-		t.Fatalf("missing sku group = %+v", missing)
+	if len(y.Lines) != 2 || y.Lines[1].SkuID != deleted {
+		t.Fatalf("store Y lines = %+v; want y1 then the deleted sku", y.Lines)
 	}
-	missingLines := map[uuid.UUID]cart.LineView{}
-	for _, line := range missing.Lines {
-		missingLines[line.SkuID] = line
-	}
-	for _, id := range []uuid.UUID{gone, deleted} {
-		line, ok := missingLines[id]
-		if !ok || line.Sku != nil || line.Purchase.Status != catalog.PurchaseNotPurchasable || line.MaxQuantity != 0 || line.MaxQuantityMessage != nil {
-			t.Fatalf("missing sku %s line = %+v; want not purchasable, 0 and no message", id, line)
-		}
+	if gone := y.Lines[1]; gone.Sku != nil || gone.Purchase.Status != catalog.PurchaseNotPurchasable || gone.MaxQuantity != 0 || gone.MaxQuantityMessage != nil {
+		t.Fatalf("deleted sku line = %+v; want no sku details, not purchasable, 0 and no message", gone)
 	}
 
 	free, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x1})
@@ -643,5 +630,151 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 		if !waited {
 			t.Fatalf("%s never waited for the buyer lock", name)
 		}
+	}
+}
+
+func TestGetCartFailsWhenALineReferencesASkuCatalogDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	kept, gone := f.sku(storeX, 10, 50), f.sku(storeY, 10, 50)
+	f.add(ownerA, kept, 1)
+	f.add(ownerA, gone, 1)
+	f.catalog.mu.Lock()
+	delete(f.catalog.skus, gone)
+	f.catalog.mu.Unlock()
+
+	_, err := f.m.Cart(context.Background(), buyerA, nil)
+	var appErr *apperr.Error
+	if err == nil || errors.As(err, &appErr) {
+		t.Fatalf("err = %v; want an internal error, not a client-facing one", err)
+	}
+}
+
+func TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	old, fresh, touched := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50)
+	ownerB := cart.Owner{BuyerID: buyerB, AccountID: accountA + 1}
+	f.add(ownerA, old, 1)
+	f.add(ownerB, touched, 1)
+	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
+	f.add(ownerB, fresh, 1)
+	f.clock = f.clock.Add(2 * time.Hour)
+
+	n, err := f.m.Expire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 || len(f.lines(buyerA)) != 0 {
+		t.Fatalf("expired = %d, buyer A lines = %v; want 1 and none", n, f.lines(buyerA))
+	}
+	if got := f.lines(buyerB); len(got) != 2 {
+		t.Fatalf("buyer B lines = %v; want both kept because one changed within 90 days", got)
+	}
+
+	f.clock = f.clock.Add(cart.ExpireAfter)
+	if n, err := f.m.Expire(context.Background()); err != nil || n != 1 || len(f.lines(buyerB)) != 0 {
+		t.Fatalf("second run expired = %d, err = %v, buyer B lines = %v; want 1, nil and none", n, err, f.lines(buyerB))
+	}
+}
+
+func TestExpireKeepsACartChangedWhileItWaitedForTheBuyerLock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	a, b := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50)
+	f.add(ownerA, a, 1)
+	f.add(ownerA, b, 1)
+	f.clock = f.clock.Add(cart.ExpireAfter + time.Hour)
+	ctx := context.Background()
+	holder, err := f.db.Pool().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(ctx) }()
+	if _, err := holder.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('cart.lines:' || $1::bigint, 0))", buyerA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := holder.Exec(ctx, "UPDATE cart.cart_lines SET quantity = 2, updated_at = $1 WHERE buyer_id = $2 AND sku_id = $3", f.clock, buyerA, a); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	expired := -1
+	go func() {
+		n, err := f.m.Expire(ctx)
+		expired = n
+		done <- err
+	}()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		var n int
+		if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("expire finished while the buyer lock was held: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("expire never waited for the buyer lock")
+		}
+	}
+	if err := holder.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := f.lines(buyerA); len(got) != 2 || got[a] != 2 {
+		t.Fatalf("lines = %v; want both kept because one changed before expiry got the lock", got)
+	}
+	if expired != 0 {
+		t.Fatalf("expired = %d; want 0 because nothing was deleted", expired)
+	}
+}
+
+func TestRemovalsCountAsChangesForExpiry(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ownerB := cart.Owner{BuyerID: buyerB, AccountID: accountA + 1}
+	removed, kept, bought, left := f.sku(storeX, 10, 50), f.sku(storeX, 10, 50), f.sku(storeY, 10, 50), f.sku(storeY, 10, 50)
+	f.add(ownerA, removed, 1)
+	f.add(ownerA, kept, 1)
+	f.add(ownerB, bought, 1)
+	f.add(ownerB, left, 1)
+	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
+	ctx := context.Background()
+	if _, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{removed}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.m.RemovePurchased(ctx, buyerB, []cart.Purchased{{SkuID: bought, Quantity: 1}})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(2 * time.Hour)
+	if n, err := f.m.Expire(ctx); err != nil || n != 0 {
+		t.Fatalf("expired = %d, err = %v; want 0 because both carts just changed", n, err)
+	}
+	if a, b := f.lines(buyerA), f.lines(buyerB); len(a) != 1 || a[kept] != 1 || len(b) != 1 || b[left] != 1 {
+		t.Fatalf("buyer A = %v, buyer B = %v; want the remaining line of each kept", a, b)
+	}
+}
+
+func TestSetQuantityFailsWhenTheLinesSkuIsUnknownToCatalog(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	gone := f.sku(storeX, 10, 50)
+	f.add(ownerA, gone, 1)
+	f.catalog.mu.Lock()
+	delete(f.catalog.skus, gone)
+	f.catalog.mu.Unlock()
+	_, err := f.m.SetItemQuantity(context.Background(), ownerA, gone, 2)
+	var appErr *apperr.Error
+	if err == nil || errors.As(err, &appErr) {
+		t.Fatalf("err = %v; want an internal error, not a client-facing one", err)
 	}
 }

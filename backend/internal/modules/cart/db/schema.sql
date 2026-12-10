@@ -13,3 +13,5 @@ CREATE TABLE cart.cart_lines (
     CONSTRAINT cart_lines_quantity_check CHECK (quantity BETWEEN 1 AND 99),
     CONSTRAINT cart_lines_updated_after_created CHECK (updated_at >= created_at)
 );
+
+CREATE INDEX cart_lines_buyer_updated_idx ON cart.cart_lines (buyer_id, updated_at);
