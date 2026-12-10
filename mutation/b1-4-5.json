@@ -94,8 +94,8 @@
       "id": "b1-4-l6-media-route-resurrected",
       "stack": "go:backend/gateway",
       "file": "backend/gateway/internal/router/routes.go",
-      "old": "\tregisterCartRoutes(public, app, h)\n",
-      "new": "\tregisterCartRoutes(public, app, h)\n\tapp.GET(\"/media/secure_download/:asset_id\", func(c *gin.Context) {})\n",
+      "old": "\tregisterCheckoutRoutes(app, h)\n",
+      "new": "\tregisterCheckoutRoutes(app, h)\n\tapp.GET(\"/media/secure_download/:asset_id\", func(c *gin.Context) {})\n",
       "test": "internal/router ^TestAppMediaRoutesAreGone$",
       "why": "重新掛回 app 端 media 路由，守門測試要紅"
     },
@@ -112,8 +112,8 @@
       "id": "b1-4-l6-openapi-op-cap",
       "stack": "go:backend/gateway",
       "file": "backend/gateway/internal/router/openapi_coverage_test.go",
-      "old": "maxRESTOperations = 178",
-      "new": "maxRESTOperations = 180",
+      "old": "maxRESTOperations = 173",
+      "new": "maxRESTOperations = 175",
       "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
       "why": "端點數上限放寬，鎖低點的斷言要紅"
     },

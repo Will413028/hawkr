@@ -27,11 +27,8 @@ import io.github.will413028.hawkr.product.exception.ProductNotFoundException;
 import io.github.will413028.hawkr.product.exception.ProductPublicNotFoundException;
 import io.github.will413028.hawkr.product.entity.ProductEntity;
 import io.github.will413028.hawkr.product.entity.ProductSkuEntity;
-import io.github.will413028.hawkr.product.entity.projection.SkuCartProjection;
 import io.github.will413028.hawkr.product.entity.projection.ProductPublicationBriefProjection;
 import io.github.will413028.hawkr.product.repository.ProductSkuRepository;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.will413028.hawkr.product.service.ProductService;
 import io.github.will413028.hawkr.product.service.CategoryCacheService;
 import io.github.will413028.hawkr.product.service.ProductCacheService;
@@ -57,8 +54,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private static final String SKU_IDS_REQUIRED_MESSAGE = "sku_ids 不可為空";
 
     private static final int BATCH_MAX_ITEMS = 50;
-    private static final ObjectMapper SHIPPING_METHOD_MAPPER = new ObjectMapper();
-    private static final TypeReference<List<ProductSkuEntity.ShippingMethodItem>> SHIPPING_METHOD_TYPE_REF = new TypeReference<>() {};
 
     private final ProductService productService;
     private final ProductProtoConverter protoConverter;
@@ -1145,197 +1140,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             case NOOP_NOT_FOUND -> StockOperationStatus.NOOP_NOT_FOUND.value();
             case SYSTEM_ERROR -> StockOperationStatus.SYSTEM_ERROR.value();
         };
-    }
-
-    @Override
-    public void getProductSimple(GetProductSimpleRequest request,
-                                  StreamObserver<GetProductSimpleResponse> responseObserver) {
-        try {
-            String skuIdStr = request.getSkuId();
-            if (skuIdStr == null || skuIdStr.isEmpty()) {
-                responseObserver.onNext(GetProductSimpleResponse.newBuilder()
-                        .setCode(GrpcResponseCode.INVALID_PARAM.code())
-                        .setMessage("sku_id 不可為空")
-                        .build());
-                responseObserver.onCompleted();
-                return;
-            }
-
-            Long skuId = parseLong(skuIdStr);
-
-            var skuOpt = productService.findSkuById(skuId);
-            if (skuOpt.isEmpty()) {
-                responseObserver.onNext(GetProductSimpleResponse.newBuilder()
-                        .setCode(GrpcResponseCode.NOT_FOUND.code())
-                        .setMessage("SKU 不存在")
-                        .build());
-                responseObserver.onCompleted();
-                return;
-            }
-
-            var sku = skuOpt.get();
-
-            var productOpt = productService.findProductById(sku.getProductId());
-            if (productOpt.isEmpty()) {
-                responseObserver.onNext(GetProductSimpleResponse.newBuilder()
-                        .setCode(GrpcResponseCode.NOT_FOUND.code())
-                        .setMessage("商品不存在")
-                        .build());
-                responseObserver.onCompleted();
-                return;
-            }
-
-            var product = productOpt.get();
-
-            boolean isActive = ProductStatus.ACTIVE.value().equals(product.getStatus()) && product.getDeletedAt() == null;
-
-            String imageObjectKey = "";
-            if (product.getGallery() != null && !product.getGallery().isEmpty()) {
-                var firstImage = product.getGallery().get(0);
-                if (firstImage.getObjectKey() != null) {
-                    imageObjectKey = firstImage.getObjectKey();
-                }
-            }
-
-            Long effectivePrice = sku.getSalePrice() != null ? sku.getSalePrice() : sku.getPrice();
-            var info = ProductSimpleInfo.newBuilder()
-                    .setSkuId(skuIdStr)
-                    .setStoreId(formatLongOrZero(product.getStoreId()))
-                    .setIsActive(isActive)
-                    .setName(product.getName())
-                    .setPrice(formatLongOrZero(effectivePrice))
-                    .setListPrice(formatLongOrZero(sku.getPrice()))
-                    .setMaxLimit(formatInt(sku.getStockQty()))
-                    .setProductId(formatLongOrZero(product.getId()))
-                    .setSkuName(sku.getSkuName() != null ? sku.getSkuName() : "")
-                    .setImageObjectKey(imageObjectKey)
-                    .build();
-
-            responseObserver.onNext(GetProductSimpleResponse.newBuilder()
-                    .setCode(GrpcResponseCode.SUCCESS.code())
-                    .setMessage(GrpcResponseCode.SUCCESS.message())
-                    .setData(info)
-                    .build());
-            responseObserver.onCompleted();
-
-            log.info("ProductGrpcService.getProductSimple.success", "查詢商品簡化資訊成功",
-                    "skuId", skuIdStr);
-
-        } catch (Exception e) {
-            GrpcErrorHandler.handleException(responseObserver, GetProductSimpleResponse.newBuilder(), e, "ProductGrpcService", "getProductSimple");
-        }
-    }
-
-    @Override
-    public void batchGetSkuCartInfo(BatchGetSkuCartInfoRequest request,
-                                     StreamObserver<BatchGetSkuCartInfoResponse> responseObserver) {
-        try {
-            List<String> rawIds = request.getSkuIdsList();
-
-            if (rawIds.isEmpty()) {
-                responseObserver.onNext(BatchGetSkuCartInfoResponse.newBuilder()
-                        .setCode(GrpcResponseCode.SUCCESS.code())
-                        .setMessage("查詢成功")
-                        .build());
-                responseObserver.onCompleted();
-                return;
-            }
-
-            if (rawIds.size() > 200) {
-                responseObserver.onNext(BatchGetSkuCartInfoResponse.newBuilder()
-                        .setCode(GrpcResponseCode.INVALID_PARAM.code())
-                        .setMessage("SKU ID 數量不可超過 200")
-                        .build());
-                responseObserver.onCompleted();
-                return;
-            }
-
-            List<Long> skuIds = new java.util.ArrayList<>();
-            for (String idStr : rawIds) {
-                Long id = ProtoConversionUtils.parseLongOrNull(idStr);
-                if (id != null) {
-                    skuIds.add(id);
-                }
-            }
-
-            List<SkuCartProjection> projections = productService.findSkuCartInfoByIds(skuIds);
-
-            BatchGetSkuCartInfoResponse.Builder responseBuilder = BatchGetSkuCartInfoResponse.newBuilder()
-                    .setCode(GrpcResponseCode.SUCCESS.code())
-                    .setMessage("查詢成功");
-
-            int includedCount = 0;
-            int orphanCount = 0;
-            for (SkuCartProjection p : projections) {
-                if (p.productStatus() == null) {
-                    orphanCount++;
-                    log.warn("productOrphan",
-                            String.format("SKU 對應的 product 查無，已從 response 排除 skuId=%d productId=%d",
-                                    p.skuId(), p.productId()),
-                            "skuId", String.valueOf(p.skuId()));
-                    continue;
-                }
-
-                boolean isActive = ProductStatus.ACTIVE.value().equals(p.productStatus())
-                        && p.productDeletedAt() == null;
-                int stockQty = p.stockQty() != null ? p.stockQty() : 0;
-
-                if (!isActive || stockQty <= 0) {
-                    log.info("unpurchasable",
-                            String.format("SKU 即時判定為不可購買 skuId=%d productId=%d status=%s deletedAt=%s stockQty=%d",
-                                    p.skuId(), p.productId(), p.productStatus(),
-                                    String.valueOf(p.productDeletedAt()), stockQty),
-                            "skuId", String.valueOf(p.skuId()));
-                }
-
-                Set<String> temps = parseDeliveryTemps(p.shippingMethodJson(), p.skuId());
-
-                Long effectivePrice = p.salePrice() != null ? p.salePrice() : p.price();
-                SkuCartInfo info = SkuCartInfo.newBuilder()
-                        .setStockQty(ProtoConversionUtils.formatInt(stockQty))
-                        .addAllDeliveryTemps(temps)
-                        .setPrice(ProtoConversionUtils.formatLong(effectivePrice))
-                        .setListPrice(ProtoConversionUtils.formatLong(p.price()))
-                        .setIsActive(isActive)
-                        .build();
-
-                responseBuilder.putSkus(ProtoConversionUtils.formatLong(p.skuId()), info);
-                includedCount++;
-            }
-
-            responseObserver.onNext(responseBuilder.build());
-            responseObserver.onCompleted();
-
-            log.info("success",
-                    String.format("批次查詢 SKU 購物車資訊成功 requested=%d included=%d orphan=%d",
-                            skuIds.size(), includedCount, orphanCount));
-
-        } catch (Exception e) {
-            GrpcErrorHandler.handleException(responseObserver, BatchGetSkuCartInfoResponse.newBuilder(), e, "ProductGrpcService", "batchGetSkuCartInfo");
-        }
-    }
-
-    private Set<String> parseDeliveryTemps(String shippingMethodJson, Long skuId) {
-        if (shippingMethodJson == null || shippingMethodJson.isEmpty() || "null".equals(shippingMethodJson)) {
-            return java.util.Collections.emptySet();
-        }
-        try {
-            List<ProductSkuEntity.ShippingMethodItem> items = SHIPPING_METHOD_MAPPER.readValue(
-                    shippingMethodJson, SHIPPING_METHOD_TYPE_REF);
-            Set<String> temps = new java.util.LinkedHashSet<>();
-            for (ProductSkuEntity.ShippingMethodItem item : items) {
-                if (item.getTemperature() != null && !item.getTemperature().isEmpty()) {
-                    temps.add(item.getTemperature());
-                }
-            }
-            return temps;
-        } catch (Exception e) {
-            log.warn("shippingMethodParseFailed",
-                    String.format("shipping_method JSON 解析失敗 skuId=%d error=%s",
-                            skuId, e.getMessage()),
-                    "skuId", String.valueOf(skuId));
-            return java.util.Collections.emptySet();
-        }
     }
 
     @Override

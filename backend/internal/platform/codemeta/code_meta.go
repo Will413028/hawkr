@@ -685,41 +685,6 @@ func SellerCancelStatusFromValue(value string) (SellerCancelStatus, bool) {
 	return SellerCancelStatus{}, false
 }
 
-type CartItemStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	CartItemStatusNormal = CartItemStatus{Code: "NORMAL", Value: "0", Label: "正常", Description: "可編輯、可刪除"}
-	CartItemStatusLocked = CartItemStatus{Code: "LOCKED", Value: "1", Label: "鎖定中", Description: "結帳鎖定中，禁止修改"}
-)
-
-var AllCartItemStatuss = []CartItemStatus{
-	CartItemStatusNormal,
-	CartItemStatusLocked,
-}
-
-func CartItemStatusFromCode(code string) (CartItemStatus, bool) {
-	for _, v := range AllCartItemStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return CartItemStatus{}, false
-}
-
-func CartItemStatusFromValue(value string) (CartItemStatus, bool) {
-	for _, v := range AllCartItemStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return CartItemStatus{}, false
-}
-
 type PostPublishStatus struct {
 	Code        string
 	Value       string

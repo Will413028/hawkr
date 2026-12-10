@@ -81,7 +81,6 @@ func TestKYCDraftSubmitApproveFlow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	submitted, approved := record[KYCSubmitted](f), record[KYCApproved](f)
-	profile := record[StoreProfileChanged](f)
 	accountID, s := f.open(t)
 	in := kycDraft(accountID)
 	d := f.savedDraft(t, in)
@@ -118,8 +117,8 @@ func TestKYCDraftSubmitApproveFlow(t *testing.T) {
 	}
 	after, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if after.Version != storeBefore.Version || len(profile.all()) != 0 {
-		t.Fatalf("store=%+v profile events=%d", after, len(profile.all()))
+	if after.Version != storeBefore.Version {
+		t.Fatalf("store=%+v", after)
 	}
 	if err := approve(f, admin.KYCApplication); apperr.KindOf(err) != apperr.KindFailedPrecondition && apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("approve twice: %v", err)

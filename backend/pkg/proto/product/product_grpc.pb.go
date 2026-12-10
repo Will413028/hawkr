@@ -33,8 +33,6 @@ const (
 	ProductService_DeductStock_FullMethodName                                  = "/hawkr.product.ProductService/DeductStock"
 	ProductService_RestoreStock_FullMethodName                                 = "/hawkr.product.ProductService/RestoreStock"
 	ProductService_GetStock_FullMethodName                                     = "/hawkr.product.ProductService/GetStock"
-	ProductService_GetProductSimple_FullMethodName                             = "/hawkr.product.ProductService/GetProductSimple"
-	ProductService_BatchGetSkuCartInfo_FullMethodName                          = "/hawkr.product.ProductService/BatchGetSkuCartInfo"
 	ProductService_BatchGetProductForCheckout_FullMethodName                   = "/hawkr.product.ProductService/BatchGetProductForCheckout"
 	ProductService_GetProductsByIDs_FullMethodName                             = "/hawkr.product.ProductService/GetProductsByIDs"
 	ProductService_GetRelatedProducts_FullMethodName                           = "/hawkr.product.ProductService/GetRelatedProducts"
@@ -101,10 +99,6 @@ type ProductServiceClient interface {
 	RestoreStock(ctx context.Context, in *RestoreStockRequest, opts ...grpc.CallOption) (*StockOperationResponse, error)
 	// 查詢庫存
 	GetStock(ctx context.Context, in *GetStockRequest, opts ...grpc.CallOption) (*GetStockResponse, error)
-	// 取得商品簡化資訊（驗證 SKU + 取得快照）
-	GetProductSimple(ctx context.Context, in *GetProductSimpleRequest, opts ...grpc.CallOption) (*GetProductSimpleResponse, error)
-	// 批次取得 SKU 即時資訊（購物車列表顯示用：庫存+溫層+價格+上架狀態）
-	BatchGetSkuCartInfo(ctx context.Context, in *BatchGetSkuCartInfoRequest, opts ...grpc.CallOption) (*BatchGetSkuCartInfoResponse, error)
 	// 結帳鏈路批次商品查詢（Order Service Checkout 呼叫）— **接受 inactive product 不拋例外**，
 	// 回完整 weight / dimension / shipping_method 等結帳必要欄位。詳見 02 設計書 §5.5.2
 	BatchGetProductForCheckout(ctx context.Context, in *BatchGetProductForCheckoutRequest, opts ...grpc.CallOption) (*BatchGetProductForCheckoutResponse, error)
@@ -298,26 +292,6 @@ func (c *productServiceClient) GetStock(ctx context.Context, in *GetStockRequest
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetStockResponse)
 	err := c.cc.Invoke(ctx, ProductService_GetStock_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *productServiceClient) GetProductSimple(ctx context.Context, in *GetProductSimpleRequest, opts ...grpc.CallOption) (*GetProductSimpleResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetProductSimpleResponse)
-	err := c.cc.Invoke(ctx, ProductService_GetProductSimple_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *productServiceClient) BatchGetSkuCartInfo(ctx context.Context, in *BatchGetSkuCartInfoRequest, opts ...grpc.CallOption) (*BatchGetSkuCartInfoResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(BatchGetSkuCartInfoResponse)
-	err := c.cc.Invoke(ctx, ProductService_BatchGetSkuCartInfo_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -586,10 +560,6 @@ type ProductServiceServer interface {
 	RestoreStock(context.Context, *RestoreStockRequest) (*StockOperationResponse, error)
 	// 查詢庫存
 	GetStock(context.Context, *GetStockRequest) (*GetStockResponse, error)
-	// 取得商品簡化資訊（驗證 SKU + 取得快照）
-	GetProductSimple(context.Context, *GetProductSimpleRequest) (*GetProductSimpleResponse, error)
-	// 批次取得 SKU 即時資訊（購物車列表顯示用：庫存+溫層+價格+上架狀態）
-	BatchGetSkuCartInfo(context.Context, *BatchGetSkuCartInfoRequest) (*BatchGetSkuCartInfoResponse, error)
 	// 結帳鏈路批次商品查詢（Order Service Checkout 呼叫）— **接受 inactive product 不拋例外**，
 	// 回完整 weight / dimension / shipping_method 等結帳必要欄位。詳見 02 設計書 §5.5.2
 	BatchGetProductForCheckout(context.Context, *BatchGetProductForCheckoutRequest) (*BatchGetProductForCheckoutResponse, error)
@@ -690,12 +660,6 @@ func (UnimplementedProductServiceServer) RestoreStock(context.Context, *RestoreS
 }
 func (UnimplementedProductServiceServer) GetStock(context.Context, *GetStockRequest) (*GetStockResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetStock not implemented")
-}
-func (UnimplementedProductServiceServer) GetProductSimple(context.Context, *GetProductSimpleRequest) (*GetProductSimpleResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetProductSimple not implemented")
-}
-func (UnimplementedProductServiceServer) BatchGetSkuCartInfo(context.Context, *BatchGetSkuCartInfoRequest) (*BatchGetSkuCartInfoResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method BatchGetSkuCartInfo not implemented")
 }
 func (UnimplementedProductServiceServer) BatchGetProductForCheckout(context.Context, *BatchGetProductForCheckoutRequest) (*BatchGetProductForCheckoutResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BatchGetProductForCheckout not implemented")
@@ -1032,42 +996,6 @@ func _ProductService_GetStock_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ProductServiceServer).GetStock(ctx, req.(*GetStockRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _ProductService_GetProductSimple_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetProductSimpleRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ProductServiceServer).GetProductSimple(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: ProductService_GetProductSimple_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProductServiceServer).GetProductSimple(ctx, req.(*GetProductSimpleRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _ProductService_BatchGetSkuCartInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(BatchGetSkuCartInfoRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ProductServiceServer).BatchGetSkuCartInfo(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: ProductService_BatchGetSkuCartInfo_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProductServiceServer).BatchGetSkuCartInfo(ctx, req.(*BatchGetSkuCartInfoRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1530,14 +1458,6 @@ var ProductService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetStock",
 			Handler:    _ProductService_GetStock_Handler,
-		},
-		{
-			MethodName: "GetProductSimple",
-			Handler:    _ProductService_GetProductSimple_Handler,
-		},
-		{
-			MethodName: "BatchGetSkuCartInfo",
-			Handler:    _ProductService_BatchGetSkuCartInfo_Handler,
 		},
 		{
 			MethodName: "BatchGetProductForCheckout",

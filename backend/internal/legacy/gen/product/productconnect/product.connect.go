@@ -74,12 +74,6 @@ const (
 	ProductServiceRestoreStockProcedure = "/hawkr.product.ProductService/RestoreStock"
 	// ProductServiceGetStockProcedure is the fully-qualified name of the ProductService's GetStock RPC.
 	ProductServiceGetStockProcedure = "/hawkr.product.ProductService/GetStock"
-	// ProductServiceGetProductSimpleProcedure is the fully-qualified name of the ProductService's
-	// GetProductSimple RPC.
-	ProductServiceGetProductSimpleProcedure = "/hawkr.product.ProductService/GetProductSimple"
-	// ProductServiceBatchGetSkuCartInfoProcedure is the fully-qualified name of the ProductService's
-	// BatchGetSkuCartInfo RPC.
-	ProductServiceBatchGetSkuCartInfoProcedure = "/hawkr.product.ProductService/BatchGetSkuCartInfo"
 	// ProductServiceBatchGetProductForCheckoutProcedure is the fully-qualified name of the
 	// ProductService's BatchGetProductForCheckout RPC.
 	ProductServiceBatchGetProductForCheckoutProcedure = "/hawkr.product.ProductService/BatchGetProductForCheckout"
@@ -183,10 +177,6 @@ type ProductServiceClient interface {
 	RestoreStock(context.Context, *connect.Request[product.RestoreStockRequest]) (*connect.Response[product.StockOperationResponse], error)
 	// 查詢庫存
 	GetStock(context.Context, *connect.Request[product.GetStockRequest]) (*connect.Response[product.GetStockResponse], error)
-	// 取得商品簡化資訊（驗證 SKU + 取得快照）
-	GetProductSimple(context.Context, *connect.Request[product.GetProductSimpleRequest]) (*connect.Response[product.GetProductSimpleResponse], error)
-	// 批次取得 SKU 即時資訊（購物車列表顯示用：庫存+溫層+價格+上架狀態）
-	BatchGetSkuCartInfo(context.Context, *connect.Request[product.BatchGetSkuCartInfoRequest]) (*connect.Response[product.BatchGetSkuCartInfoResponse], error)
 	// 結帳鏈路批次商品查詢（Order Service Checkout 呼叫）— **接受 inactive product 不拋例外**，
 	// 回完整 weight / dimension / shipping_method 等結帳必要欄位。詳見 02 設計書 §5.5.2
 	BatchGetProductForCheckout(context.Context, *connect.Request[product.BatchGetProductForCheckoutRequest]) (*connect.Response[product.BatchGetProductForCheckoutResponse], error)
@@ -331,18 +321,6 @@ func NewProductServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ProductServiceGetStockProcedure,
 			connect.WithSchema(productServiceMethods.ByName("GetStock")),
-			connect.WithClientOptions(opts...),
-		),
-		getProductSimple: connect.NewClient[product.GetProductSimpleRequest, product.GetProductSimpleResponse](
-			httpClient,
-			baseURL+ProductServiceGetProductSimpleProcedure,
-			connect.WithSchema(productServiceMethods.ByName("GetProductSimple")),
-			connect.WithClientOptions(opts...),
-		),
-		batchGetSkuCartInfo: connect.NewClient[product.BatchGetSkuCartInfoRequest, product.BatchGetSkuCartInfoResponse](
-			httpClient,
-			baseURL+ProductServiceBatchGetSkuCartInfoProcedure,
-			connect.WithSchema(productServiceMethods.ByName("BatchGetSkuCartInfo")),
 			connect.WithClientOptions(opts...),
 		),
 		batchGetProductForCheckout: connect.NewClient[product.BatchGetProductForCheckoutRequest, product.BatchGetProductForCheckoutResponse](
@@ -496,8 +474,6 @@ type productServiceClient struct {
 	deductStock                                  *connect.Client[product.DeductStockRequest, product.StockOperationResponse]
 	restoreStock                                 *connect.Client[product.RestoreStockRequest, product.StockOperationResponse]
 	getStock                                     *connect.Client[product.GetStockRequest, product.GetStockResponse]
-	getProductSimple                             *connect.Client[product.GetProductSimpleRequest, product.GetProductSimpleResponse]
-	batchGetSkuCartInfo                          *connect.Client[product.BatchGetSkuCartInfoRequest, product.BatchGetSkuCartInfoResponse]
 	batchGetProductForCheckout                   *connect.Client[product.BatchGetProductForCheckoutRequest, product.BatchGetProductForCheckoutResponse]
 	getProductsByIDs                             *connect.Client[product.GetProductsByIDsRequest, product.GetProductsByIDsResponse]
 	getRelatedProducts                           *connect.Client[product.GetRelatedProductsRequest, product.GetRelatedProductsResponse]
@@ -591,16 +567,6 @@ func (c *productServiceClient) RestoreStock(ctx context.Context, req *connect.Re
 // GetStock calls hawkr.product.ProductService.GetStock.
 func (c *productServiceClient) GetStock(ctx context.Context, req *connect.Request[product.GetStockRequest]) (*connect.Response[product.GetStockResponse], error) {
 	return c.getStock.CallUnary(ctx, req)
-}
-
-// GetProductSimple calls hawkr.product.ProductService.GetProductSimple.
-func (c *productServiceClient) GetProductSimple(ctx context.Context, req *connect.Request[product.GetProductSimpleRequest]) (*connect.Response[product.GetProductSimpleResponse], error) {
-	return c.getProductSimple.CallUnary(ctx, req)
-}
-
-// BatchGetSkuCartInfo calls hawkr.product.ProductService.BatchGetSkuCartInfo.
-func (c *productServiceClient) BatchGetSkuCartInfo(ctx context.Context, req *connect.Request[product.BatchGetSkuCartInfoRequest]) (*connect.Response[product.BatchGetSkuCartInfoResponse], error) {
-	return c.batchGetSkuCartInfo.CallUnary(ctx, req)
 }
 
 // BatchGetProductForCheckout calls hawkr.product.ProductService.BatchGetProductForCheckout.
@@ -758,10 +724,6 @@ type ProductServiceHandler interface {
 	RestoreStock(context.Context, *connect.Request[product.RestoreStockRequest]) (*connect.Response[product.StockOperationResponse], error)
 	// 查詢庫存
 	GetStock(context.Context, *connect.Request[product.GetStockRequest]) (*connect.Response[product.GetStockResponse], error)
-	// 取得商品簡化資訊（驗證 SKU + 取得快照）
-	GetProductSimple(context.Context, *connect.Request[product.GetProductSimpleRequest]) (*connect.Response[product.GetProductSimpleResponse], error)
-	// 批次取得 SKU 即時資訊（購物車列表顯示用：庫存+溫層+價格+上架狀態）
-	BatchGetSkuCartInfo(context.Context, *connect.Request[product.BatchGetSkuCartInfoRequest]) (*connect.Response[product.BatchGetSkuCartInfoResponse], error)
 	// 結帳鏈路批次商品查詢（Order Service Checkout 呼叫）— **接受 inactive product 不拋例外**，
 	// 回完整 weight / dimension / shipping_method 等結帳必要欄位。詳見 02 設計書 §5.5.2
 	BatchGetProductForCheckout(context.Context, *connect.Request[product.BatchGetProductForCheckoutRequest]) (*connect.Response[product.BatchGetProductForCheckoutResponse], error)
@@ -902,18 +864,6 @@ func NewProductServiceHandler(svc ProductServiceHandler, opts ...connect.Handler
 		ProductServiceGetStockProcedure,
 		svc.GetStock,
 		connect.WithSchema(productServiceMethods.ByName("GetStock")),
-		connect.WithHandlerOptions(opts...),
-	)
-	productServiceGetProductSimpleHandler := connect.NewUnaryHandler(
-		ProductServiceGetProductSimpleProcedure,
-		svc.GetProductSimple,
-		connect.WithSchema(productServiceMethods.ByName("GetProductSimple")),
-		connect.WithHandlerOptions(opts...),
-	)
-	productServiceBatchGetSkuCartInfoHandler := connect.NewUnaryHandler(
-		ProductServiceBatchGetSkuCartInfoProcedure,
-		svc.BatchGetSkuCartInfo,
-		connect.WithSchema(productServiceMethods.ByName("BatchGetSkuCartInfo")),
 		connect.WithHandlerOptions(opts...),
 	)
 	productServiceBatchGetProductForCheckoutHandler := connect.NewUnaryHandler(
@@ -1078,10 +1028,6 @@ func NewProductServiceHandler(svc ProductServiceHandler, opts ...connect.Handler
 			productServiceRestoreStockHandler.ServeHTTP(w, r)
 		case ProductServiceGetStockProcedure:
 			productServiceGetStockHandler.ServeHTTP(w, r)
-		case ProductServiceGetProductSimpleProcedure:
-			productServiceGetProductSimpleHandler.ServeHTTP(w, r)
-		case ProductServiceBatchGetSkuCartInfoProcedure:
-			productServiceBatchGetSkuCartInfoHandler.ServeHTTP(w, r)
 		case ProductServiceBatchGetProductForCheckoutProcedure:
 			productServiceBatchGetProductForCheckoutHandler.ServeHTTP(w, r)
 		case ProductServiceGetProductsByIDsProcedure:
@@ -1189,14 +1135,6 @@ func (UnimplementedProductServiceHandler) RestoreStock(context.Context, *connect
 
 func (UnimplementedProductServiceHandler) GetStock(context.Context, *connect.Request[product.GetStockRequest]) (*connect.Response[product.GetStockResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.product.ProductService.GetStock is not implemented"))
-}
-
-func (UnimplementedProductServiceHandler) GetProductSimple(context.Context, *connect.Request[product.GetProductSimpleRequest]) (*connect.Response[product.GetProductSimpleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.product.ProductService.GetProductSimple is not implemented"))
-}
-
-func (UnimplementedProductServiceHandler) BatchGetSkuCartInfo(context.Context, *connect.Request[product.BatchGetSkuCartInfoRequest]) (*connect.Response[product.BatchGetSkuCartInfoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.product.ProductService.BatchGetSkuCartInfo is not implemented"))
 }
 
 func (UnimplementedProductServiceHandler) BatchGetProductForCheckout(context.Context, *connect.Request[product.BatchGetProductForCheckoutRequest]) (*connect.Response[product.BatchGetProductForCheckoutResponse], error) {

@@ -5,7 +5,7 @@ import "testing"
 func TestMessage_CoversRepresentativeCodes(t *testing.T) {
 	for _, code := range []int32{
 		InsufficientStock,
-		CartItemNotFound,
+		CheckoutLockFailed,
 		DelegationResourceVersionConflict,
 		DelegationUpstreamUnavailable,
 		DelegationCapabilityDependencyIncomplete,

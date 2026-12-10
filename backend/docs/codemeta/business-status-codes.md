@@ -341,23 +341,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 
 ---
 
-## CartItemStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: cart
-- **DB 儲存欄位**: cart_items.status SMALLINT（存 Value，0/1）
-- **說明**: 購物車項目狀態（正常/結帳鎖定）
-- **特殊方法**: 無（原 .md 標示但實作從未存在，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 對齊）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| NORMAL | NORMAL | 0 | 正常 | 可編輯、可刪除 |
-| LOCKED | LOCKED | 1 | 鎖定中 | 結帳鎖定中，禁止修改 |
-
----
-
 ## PostPublishStatus
 
 - **類別**: 業務狀態碼

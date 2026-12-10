@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "devseed-revalidates-unchanged-profile",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/devseed/devseed.go",
+      "old": "if prev, ok := before[st.StoreID]; ok && prev == after[st.StoreID] {",
+      "new": "if prev, ok := before[st.StoreID]; ok && prev == after[st.StoreID] && false {",
+      "test": "internal/app ^TestDevSeedRevalidatesTheStoreWhenItRestoresTheProfile$",
+      "why": "profile 沒變也排 revalidate，重跑種子會讓每家店多排一次快取失效。"
+    },
+    {
+      "id": "devseed-skips-revalidate-after-profile-restore",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/devseed/devseed.go",
+      "old": "if prev, ok := before[st.StoreID]; ok && prev == after[st.StoreID] {",
+      "new": "if prev, ok := before[st.StoreID]; ok && (prev == after[st.StoreID] || true) {",
+      "test": "internal/app ^TestDevSeedRevalidatesTheStoreWhenItRestoresTheProfile$",
+      "why": "還原 profile 後不排 revalidate，店家頁會留著被改過的舊資料。"
+    },
+    {
+      "id": "profile-update-skips-revalidate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "\treturn stint.Invalidate(ctx, s.d.Jobs, row)\n}\n\nfunc (s *Service) CompleteOnboarding",
+      "new": "\treturn nil\n}\n\nfunc (s *Service) CompleteOnboarding",
+      "test": "internal/modules/seller ^TestUpdateProfileVersionCAS$",
+      "why": "改 profile 不排 revalidate，店家頁快取不會失效。"
+    }
+  ]
+}

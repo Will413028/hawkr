@@ -70,12 +70,6 @@ func (m *mockProductServiceClient) RestoreStock(ctx context.Context, in *product
 func (m *mockProductServiceClient) GetStock(ctx context.Context, in *productpb.GetStockRequest, opts ...grpc.CallOption) (*productpb.GetStockResponse, error) {
 	return nil, nil
 }
-func (m *mockProductServiceClient) GetProductSimple(ctx context.Context, in *productpb.GetProductSimpleRequest, opts ...grpc.CallOption) (*productpb.GetProductSimpleResponse, error) {
-	return nil, nil
-}
-func (m *mockProductServiceClient) BatchGetSkuCartInfo(ctx context.Context, in *productpb.BatchGetSkuCartInfoRequest, opts ...grpc.CallOption) (*productpb.BatchGetSkuCartInfoResponse, error) {
-	return nil, nil
-}
 func (m *mockProductServiceClient) BatchGetProductForCheckout(ctx context.Context, in *productpb.BatchGetProductForCheckoutRequest, opts ...grpc.CallOption) (*productpb.BatchGetProductForCheckoutResponse, error) {
 	return nil, nil
 }

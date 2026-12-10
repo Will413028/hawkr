@@ -26,8 +26,6 @@ tags:
   description: 商家認證
 - name: Buyer
   description: 買家：買家資料
-- name: Cart
-  description: 購物車：購物車管理
 - name: Category
   description: 分類：商品分類
 - name: Certification
@@ -6112,54 +6110,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/app/carts/merge:
-    post:
-      operationId: mergeCart
-      summary: 合併購物車
-      description: 登入後將訪客購物車合併至會員購物車，需提供訪客 guestId。同帳號上架的商品在合併時靜默移除，移除數量回傳於 removedSelfOwnedCount（§5.3）
-      tags:
-      - Cart
-      security:
-      - BearerAuth: []
-      - CookieAuth: []
-      requestBody:
-        description: 合併購物車請求
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MergeCartRequest'
-        x-originalParamName: request
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/MergeCartResponseData'
-                  message:
-                    type: string
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/app/categories:
     post:
       operationId: createCategory
@@ -10966,9 +10916,13 @@ paths:
                   data:
                     type: object
                     properties:
-                      cart:
+                      address:
+                        type: integer
+                      favorite:
                         type: integer
                       product:
+                        type: integer
+                      seller:
                         type: integer
                       total:
                         type: integer
@@ -10984,13 +10938,13 @@ paths:
     post:
       operationId: flushServiceCache
       summary: 清除指定服務快取
-      description: 依服務名稱清除對應 Redis 快取（可用值：product, cart, address, businessRegistration, seller, favorite）
+      description: 依服務名稱清除對應 Redis 快取（可用值：product, address, seller, favorite）
       tags:
       - Dev
       parameters:
       - name: service
         in: path
-        description: 服務名稱（product/cart/address/businessRegistration/seller/favorite）
+        description: 服務名稱（product/address/seller/favorite）
         required: true
         schema:
           type: string
@@ -11023,189 +10977,6 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '503':
           description: Service Unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/public/carts:
-    get:
-      operationId: getCartList
-      summary: 查詢購物車內容
-      description: 取得購物車商品列表，依賣家分組顯示。支援訪客（需提供 guest_id）及登入會員
-      tags:
-      - Cart
-      parameters:
-      - name: guest_id
-        in: query
-        description: 訪客 ID（訪客必填）
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/CartListResponse'
-                  message:
-                    type: string
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/public/carts/items:
-    post:
-      operationId: addToCart
-      summary: 加入購物車
-      description: 將指定 SKU 加入購物車，支援訪客（需提供 guestId）及登入會員
-      tags:
-      - Cart
-      requestBody:
-        description: 加入購物車請求（訪客需提供 guestId）
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AddToCartRequest'
-        x-originalParamName: request
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/CartModifyResponse'
-                  message:
-                    type: string
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: Not Found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/public/carts/items/{sku_id}:
-    delete:
-      operationId: deleteCartItem
-      summary: 刪除購物車商品
-      description: 刪除購物車中指定 SKU 的商品（等同將數量設為 0）。支援訪客（需提供 guest_id）及登入會員
-      tags:
-      - Cart
-      parameters:
-      - name: sku_id
-        in: path
-        description: SKU ID
-        required: true
-        schema:
-          type: string
-      - name: guest_id
-        in: query
-        description: 訪客 ID（訪客必填）
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/CartModifyResponse'
-                  message:
-                    type: string
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: Not Found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/public/carts/items/{sku_id}/quantity:
-    put:
-      operationId: setItemQuantity
-      summary: 設定購物車商品數量
-      description: 更新購物車中指定 SKU 的數量，設為 0 等同刪除該商品。支援訪客（需提供 guestId）及登入會員
-      tags:
-      - Cart
-      parameters:
-      - name: sku_id
-        in: path
-        description: SKU ID
-        required: true
-        schema:
-          type: string
-      requestBody:
-        description: 設定數量請求（訪客需提供 guestId）
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetItemQuantityRequest'
-        x-originalParamName: request
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/CartModifyResponse'
-                  message:
-                    type: string
-        '400':
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: Not Found
           content:
             application/json:
               schema:
@@ -12125,18 +11896,6 @@ components:
           type: string
         expectedVersion:
           type: string
-    AddToCartRequest:
-      type: object
-      required:
-      - quantity
-      - skuId
-      properties:
-        guestId:
-          type: string
-        quantity:
-          type: string
-        skuId:
-          type: string
     AdminAbnormalOrderListResp:
       type: object
       properties:
@@ -12985,89 +12744,6 @@ components:
         orderNo:
           type: string
         refundAmount:
-          type: string
-    CartGroupResponse:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/CartItemResponse'
-        logoKey:
-          type: string
-          description: 賣家 Logo objectKey（SSOT；49 §6.1）
-        logoUrl:
-          type: string
-          description: 賣家 Logo 顯示 URL（Gateway 組）
-        sellerCity:
-          type: string
-          description: 賣家縣市（如「桃園市」）
-        sellerDistrict:
-          type: string
-          description: 賣家區域（如「桃園區」）
-        sellerName:
-          type: string
-        storeCode:
-          type: string
-          description: 賣家短碼
-        storeId:
-          type: string
-    CartItemResponse:
-      type: object
-      properties:
-        deliveryTemps:
-          type: array
-          description: 配送溫層（3201=常溫, 3202=冷藏, 3203=冷凍）
-          items:
-            type: string
-        imageKey:
-          type: string
-          description: 商品主圖 objectKey（SSOT；49 §6.1）
-        imageUrl:
-          type: string
-          description: 商品主圖顯示 URL（Gateway 組）
-        listPrice:
-          type: string
-          description: 加入時原價快照（給前端 strike-through 顯示用，等於 Price 時表示加入時無特價）
-        name:
-          type: string
-        price:
-          type: string
-          description: 加入時實際成交單價快照（特價優先）
-        productId:
-          type: string
-        purchasable:
-          type: boolean
-          description: 本筆 row 是否可購買（前端據此反灰 / disable checkbox）
-        quantity:
-          type: string
-        skuId:
-          type: string
-        specName:
-          type: string
-        status:
-          type: string
-        stockQty:
-          type: string
-          description: 即時庫存數量
-        unavailableReason:
-          type: string
-          description: 不可購買原因（CartItemUnavailableReason value：DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）
-    CartListResponse:
-      type: object
-      properties:
-        estimatedTotalAmount:
-          type: string
-        groups:
-          type: array
-          items:
-            $ref: '#/components/schemas/CartGroupResponse'
-        totalItems:
-          type: string
-    CartModifyResponse:
-      type: object
-      properties:
-        totalItems:
           type: string
     Category:
       type: object
@@ -15038,19 +14714,6 @@ components:
         phone:
           type: string
           description: 電話
-    MergeCartRequest:
-      type: object
-      required:
-      - guestId
-      properties:
-        guestId:
-          type: string
-    MergeCartResponseData:
-      type: object
-      properties:
-        removedSelfOwnedCount:
-          type: string
-          description: 合併過程中靜默移除的自家商品品項數（distinct SKU count，數字字串）
     MyOrderStatusCountsResponse:
       type: object
       properties:
@@ -17290,15 +16953,6 @@ components:
         taxIdentity:
           $ref: '#/components/schemas/SellerTaxIdentity'
         version:
-          type: string
-    SetItemQuantityRequest:
-      type: object
-      required:
-      - quantity
-      properties:
-        guestId:
-          type: string
-        quantity:
           type: string
     ShareURLData:
       type: object

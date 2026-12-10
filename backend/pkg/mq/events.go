@@ -2,10 +2,8 @@ package mq
 
 import (
 	"encoding/json"
-	"strconv"
 	"time"
 
-	"github.com/Will413028/hawkr/go-pkg/timeutil"
 	"github.com/google/uuid"
 )
 
@@ -29,11 +27,10 @@ const (
 
 	EventTypeAccountDeleted EventType = "ACCOUNT_DELETED"
 
-	EventTypeSellerDeleted        EventType = "SELLER_DELETED"
-	EventTypeSellerOnboarded      EventType = "SELLER_ONBOARDED"
-	EventTypeSellerProfileChanged EventType = "SELLER_PROFILE_CHANGED"
-	EventTypeSellerSuspended      EventType = "SELLER_SUSPENDED"
-	EventTypeSellerUnsuspended    EventType = "SELLER_UNSUSPENDED"
+	EventTypeSellerDeleted     EventType = "SELLER_DELETED"
+	EventTypeSellerOnboarded   EventType = "SELLER_ONBOARDED"
+	EventTypeSellerSuspended   EventType = "SELLER_SUSPENDED"
+	EventTypeSellerUnsuspended EventType = "SELLER_UNSUSPENDED"
 
 	EventTypeBuyerDeleted EventType = "BUYER_DELETED"
 
@@ -187,22 +184,6 @@ type SellerOnboardedEvent struct {
 	BaseEvent
 	AccountID int64 `json:"accountId"`
 	StoreID   int64 `json:"store_id"`
-}
-
-type SellerProfileChangedEvent struct {
-	EventID    string `json:"event_id"`
-	EventType  string `json:"event_type"`
-	StoreID    string `json:"store_id"`
-	OccurredAt string `json:"occurred_at"`
-}
-
-func NewSellerProfileChangedEvent(sellerAccountID int64) *SellerProfileChangedEvent {
-	return &SellerProfileChangedEvent{
-		EventID:    uuid.NewString(),
-		EventType:  string(EventTypeSellerProfileChanged),
-		StoreID:    strconv.FormatInt(sellerAccountID, 10),
-		OccurredAt: timeutil.FormatISO8601(time.Now()),
-	}
 }
 
 type SellerSuspendedEvent struct {

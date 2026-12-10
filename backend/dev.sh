@@ -8,7 +8,7 @@ INFRA_SERVICES=(postgres redis rabbitmq otel-collector)
 
 GO_SERVICES=(gateway invoice-service)
 
-JAVA_SERVICES=(product-service order-service cart-service aftersales-service)
+JAVA_SERVICES=(product-service order-service aftersales-service)
 
 ALL_APP_SERVICES=("${GO_SERVICES[@]}" "${JAVA_SERVICES[@]}")
 
@@ -249,7 +249,7 @@ cmd_rebuild() {
 
     if [[ ${#services_to_rebuild[@]} -eq 0 ]]; then
       ok "沒有偵測到 Java 服務程式碼變更"
-      info "提示：可手動指定 → ./dev.sh rebuild order cart"
+      info "提示：可手動指定 → ./dev.sh rebuild order product"
       return 0
     fi
   fi
@@ -391,7 +391,7 @@ cmd_logs() {
   if [[ ${#services[@]} -gt 0 ]]; then
     cmd+=" ${services[*]}"
   else
-    cmd+=" gateway product-service order-service cart-service"
+    cmd+=" gateway product-service order-service"
   fi
 
   title "查看日誌"
@@ -553,7 +553,7 @@ cmd_seed() {
 
 cmd_restart() {
   if [[ $# -eq 0 ]]; then
-    warn "請指定服務名稱，例如：./dev.sh restart cart order"
+    warn "請指定服務名稱，例如：./dev.sh restart product order"
     return 1
   fi
 
@@ -589,7 +589,7 @@ cmd_help() {
     down            停止全部服務
 
     restart <服務>  重啟指定服務（支援簡寫：order = order-service）
-                    例：./dev.sh restart cart gateway
+                    例：./dev.sh restart product gateway
 
   ─── Java 服務更新 ──────────────────────────────────────────
 
@@ -599,7 +599,7 @@ cmd_help() {
                     • 不自動偵測 Go 服務（改 code 由 Air 自動生效，不需 rebuild）
 
     rebuild <服務>  手動指定要 rebuild 的服務（Java 或 Go 皆可）
-                    例：./dev.sh rebuild order cart
+                    例：./dev.sh rebuild order product
                     例：./dev.sh rebuild order  (自動補 -service)
                     例：./dev.sh rebuild invoice-service         (Go：重建 dev image)
 
@@ -611,7 +611,7 @@ cmd_help() {
 
     logs            即時追蹤我們負責的微服務日誌
     logs <服務>     即時追蹤指定服務日誌
-                    例：./dev.sh logs cart gateway
+                    例：./dev.sh logs product gateway
 
     logs 選項：
       -e, --error     只顯示 ERROR/FATAL 等級
@@ -650,7 +650,7 @@ cmd_help() {
       gateway 以 Connect 代理給它（MONOLITH_HOST 預設 host.docker.internal）
 
     Java 服務（改完需 ./dev.sh rebuild）：
-      product, order, cart,
+      product, order,
       aftersales
 
     基礎設施：

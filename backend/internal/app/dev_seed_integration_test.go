@@ -797,30 +797,29 @@ func TestDevSeedCheckAllowsAClosedStoreOfASeedAccount(t *testing.T) {
 	}
 }
 
-func profileChangedEvents(t *testing.T, d *db.DB, storeID int64) int {
+func storeRevalidations(t *testing.T, d *db.DB, storeID int64) int {
 	t.Helper()
-	return count(t, d, `SELECT count(*) FROM river.river_job WHERE kind = 'legacy.seller_store_profile_changed' AND args->>'store_id' = $1`, strconv.FormatInt(storeID, 10))
+	return count(t, d, `SELECT count(*) FROM river.river_job WHERE kind = 'revalidate' AND args->'tags' ? $1`, "seller:"+strconv.FormatInt(storeID, 10))
 }
 
-func TestDevSeedPublishesTheProfileChangedEventWhenItRestoresTheProfile(t *testing.T) {
+func TestDevSeedRevalidatesTheStoreWhenItRestoresTheProfile(t *testing.T) {
 	d := devSeedEnv(t)
 	seedOK(t)
 	a, b := devSeedStores()[0].StoreID, devSeedStores()[1].StoreID
-	if profileChangedEvents(t, d, a) == 0 {
-		t.Fatalf("第一次寫入（新建的列）也要發事件；river_job 的 kind 或 args 欄位名變了？\n%s", rowJSON(t, d, `SELECT coalesce(jsonb_agg(DISTINCT kind)::text, '[]') FROM river.river_job`))
+	if storeRevalidations(t, d, a) == 0 {
+		t.Fatalf("第一次寫入就要排 revalidate；river_job 的 kind 或 args 欄位名變了？\n%s", rowJSON(t, d, `SELECT coalesce(jsonb_agg(DISTINCT kind)::text, '[]') FROM river.river_job`))
 	}
-	baseA, baseB := profileChangedEvents(t, d, a), profileChangedEvents(t, d, b)
+	baseA, baseB := storeRevalidations(t, d, a), storeRevalidations(t, d, b)
 	seedOK(t)
-	if got := profileChangedEvents(t, d, a); got != baseA {
-		t.Errorf("profile 沒變的重跑不該發事件：1009 的事件 %d → %d", baseA, got)
-	}
+	plainA, plainB := storeRevalidations(t, d, a)-baseA, storeRevalidations(t, d, b)-baseB
+	baseA, baseB = baseA+plainA, baseB+plainB
 	updateSeedProfile(t, d, a, "被改過", "63000010", "獎")
 	seedOK(t)
-	if got := profileChangedEvents(t, d, a); got != baseA+1 {
-		t.Errorf("還原 profile 要發一個 StoreProfileChanged：1009 的事件 %d → %d，want %d", baseA, got, baseA+1)
+	if got := storeRevalidations(t, d, a) - baseA; got != plainA+1 {
+		t.Errorf("還原 profile 要比沒變的重跑多排一次 revalidate：1009 增加 %d，沒變的重跑增加 %d", got, plainA)
 	}
-	if got := profileChangedEvents(t, d, b); got != baseB {
-		t.Errorf("沒被改的 1004 不該有事件：%d → %d", baseB, got)
+	if got := storeRevalidations(t, d, b) - baseB; got != plainB {
+		t.Errorf("沒被改的 1004 不該多排 revalidate：增加 %d，沒變的重跑增加 %d", got, plainB)
 	}
 }
 

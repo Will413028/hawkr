@@ -5,8 +5,6 @@ exchanges:
   type: topic
 - name: hawkr.buyer
   type: topic
-- name: hawkr.cart.dlx
-  type: topic
 - name: hawkr.invoice
   type: topic
 - name: hawkr.marketing
@@ -58,13 +56,6 @@ queues:
   bindings:
   - exchange: payuni.events
     key: payuni.unknown.fallback
-- name: cart.seller.profile.changed
-  dlq:
-    via: hawkr.cart.dlx
-    routing_key: cart.seller.profile.changed.dlq
-  bindings:
-  - exchange: hawkr.seller
-    key: seller.profile.changed
 - name: invoice.order.paid
   retry:
     max_attempts: 3

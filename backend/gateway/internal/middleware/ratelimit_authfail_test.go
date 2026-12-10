@@ -127,7 +127,6 @@ func rlEngineMixed(limiter *ratelimit.Limiter, policy middleware.RateLimitPolicy
 
 	r.DELETE("/api/v1/app/notifications/device-token", echo)
 	r.GET("/api/v1/public/products", echo)
-	r.GET("/api/v1/public/carts", echo)
 	return r
 }
 
@@ -180,21 +179,6 @@ func TestRateLimiter_AuthFailureStillBlocksAuthenticatedRoutesWhilePublicPasses(
 		status = http.StatusUnauthorized
 		if code := doMixed(r, http.MethodDelete, "/api/v1/app/notifications/device-token"); code != http.StatusTooManyRequests {
 			t.Fatalf("interleaved #106 loop request #%d: got %d, want 429 (the loop must stay stopped)", i, code)
-		}
-	}
-}
-
-func TestRateLimiter_AuthFailureDoesNotBlockOptionalJWTPublicRoutes(t *testing.T) {
-	limiter, _ := newLimiter(t, 1000)
-	status := http.StatusUnauthorized
-	r := rlEngineMixed(limiter, authPolicy(3), &status)
-
-	exhaustAuthFailures(t, r, &status)
-
-	status = http.StatusOK
-	for i := 1; i <= 20; i++ {
-		if code := doMixed(r, http.MethodGet, "/api/v1/public/carts"); code != http.StatusOK {
-			t.Fatalf("OptionalJWT public request #%d: got %d, want 200 (guest cart must survive an auth-failure block)", i, code)
 		}
 	}
 }

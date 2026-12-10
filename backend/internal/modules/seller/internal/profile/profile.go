@@ -484,11 +484,6 @@ var (
 )
 
 func (s *Service) changed(ctx context.Context, row store.SellerStore) error {
-	if err := events.Publish(ctx, s.d.Events, model.StoreProfileChanged{
-		EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), StoreID: row.StoreID,
-	}); err != nil {
-		return err
-	}
 	return stint.Invalidate(ctx, s.d.Jobs, row)
 }
 

@@ -23,7 +23,6 @@ public final class MqConstants {
     public static final String EXCHANGE_MARKETING_DLX = "hawkr.marketing.dlx";
     public static final String EXCHANGE_SELLER_BIZ_DLX = "hawkr.seller.dlx";
     public static final String EXCHANGE_USER_DLX = "hawkr.user.dlx";
-    public static final String EXCHANGE_CART_DLX = "hawkr.cart.dlx";
 
     public static final String ROUTING_KEY_ORDER_PAID = "order.paid";
     public static final String ROUTING_KEY_ORDER_COMPLETED = "order.completed";
@@ -52,10 +51,6 @@ public final class MqConstants {
     public static final String ROUTING_KEY_SELLER_DELETED = "seller.deleted";
 
     public static final String ROUTING_KEY_BUYER_DELETED = "buyer.deleted";
-
-    public static final String ROUTING_KEY_SELLER_PROFILE_CHANGED = "seller.profile.changed";
-    public static final String QUEUE_CART_SELLER_PROFILE_CHANGED = "cart.seller.profile.changed";
-    public static final String QUEUE_CART_SELLER_PROFILE_CHANGED_DLQ = "cart.seller.profile.changed.dlq";
 
     public static final String ROUTING_KEY_SELLER_SUSPENDED = "seller.suspended";
     public static final String ROUTING_KEY_SELLER_UNSUSPENDED = "seller.unsuspended";

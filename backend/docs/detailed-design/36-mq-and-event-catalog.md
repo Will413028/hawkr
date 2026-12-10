@@ -55,7 +55,6 @@ flowchart LR
         Product[product-service]
         Coupon[coupon-service]
         Webhook[payuni-webhook-service]
-        Cart[cart-service]
     end
 
     subgraph "Gateway（Go，SSE consumer）"
@@ -292,7 +291,6 @@ docker exec hawkr-rabbitmq rabbitmqctl list_queues name messages \
 | `hawkr.product.dlx` | Topic | product 服務 consume side |
 | `aftersales.events.dlx` | Topic | `aftersales.events` |
 | `hawkr.coupon.dlx` | Topic | coupon-service consume side（`buyer.deleted` / `seller.suspended` / `seller.unsuspended` consumer） |
-| `hawkr.cart.dlx` | Topic | cart-service consume side |
 | `hawkr.notification.dlx` | Topic | `hawkr.notification` |
 | `payment.webhook.dlx` | **Direct** | `payuni.events` 中 payment 相關事件 |
 | `shipping.webhook.dlx` | Topic | `payuni.events` 中 shipping 相關事件 |
@@ -475,7 +473,6 @@ docker exec hawkr-rabbitmq rabbitmqctl list_queues name messages \
 | Routing Key | Producer | Consumer | Payload Class | DLQ | Idempotency |
 |-------------|----------|----------|---------------|-----|-------------|
 | `seller.deleted` | 單體 seller 模組（`StoreRetired` 事件，店家退場（第一段清理）時發；關店可逆，`StoreClosed` 不轉送；`internal/legacy/sellerrelay` 轉送）| product-service `SellerDeletedConsumer`（queue `product.seller.deleted` → 批次把該賣家名下 ACTIVE 商品下架為 INACTIVE，連帶 hashtag 計數 / cache 失效，詳 02 §4.3）| `SellerDeletedEvent { eventId(BaseEvent), eventType=SELLER_DELETED, accountId }`（`pkg/mq/events.go`）| ✅ `product.seller.deleted.dlq`（product 端，經 `hawkr.product.dlx`）| product 端：只挑 `status=ACTIVE` 商品處理，重送選到 0 筆 → 0 副作用，自然冪等；無 dedup 表 |
-| `seller.profile.changed` | 單體 seller 模組（`StoreProfileChanged` 事件：店名 / logo / 封面變更，`internal/legacy/sellerrelay` 轉送）| cart-service `SellerProfileChangedConsumer`（queue `cart.seller.profile.changed` → evict `seller:meta:{storeId}`，下次 GetCart miss 經 gRPC lazy 回填；詳 04 §3.2）| `SellerProfileChangedEvent { event_id, event_type=SELLER_PROFILE_CHANGED, store_id(string), occurred_at }`（`pkg/mq/events.go`，snake_case wire）| ✅ `cart.seller.profile.changed.dlq`（cart 端，經 cart 自有 `hawkr.cart.dlx`）| cart 端：evict（delete key）天然冪等，重放同 key 0 副作用；無 dedup 表 |
 | `seller.suspended` | 單體 seller 模組（`StoreSuspended` 事件，停權措施生效時在同一個 transaction 內發出，`internal/legacy/sellerrelay` 轉送；`reasonCode` 與 `reasonLabel` 在轉送當下讀店家生效中的措施）| **多 consumer**：order `SellerSuspendedConsumer`（`order.seller.suspended` → 批次取消未付款單，03 §5.1a.2）、coupon `SellerSuspendedConsumer`（`coupon.seller.suspended` → 停用 ACTIVE 模板，07 §5.20）、notification（`notification.seller.suspension` → 通知賣家，12 §7.10）、im `SellerSuspendedConsumer`（強制斷 WS `DisconnectUser`，14 §6.5.4）| `SellerSuspendedEvent { eventId(BaseEvent), eventType=SELLER_SUSPENDED, suspensionId, accountId, reasonCode, reasonLabel }`（`pkg/mq/events.go`；`reasonCode` 為 CodeMeta SellerSuspensionReason **Value 數字碼**（`9601`/`9602`/`9603`），與 DB/domain/gRPC 全鏈路同形態——一次切換依據＝盤點坐實 consumer 對此值零依賴（im 僅 log、notification 模板只渲染 reasonLabel、product/order/coupon 不讀值判斷）；`reasonLabel` optional/omitempty，人類可讀 CodeMeta label，供 notification 字面代入模板渲染）| ✅ 各 consumer 端：`order.seller.suspended.dlq` / `dlq.coupon.seller.suspended`（各經該服務自有 DLX）| 各 consumer 自然冪等：coupon 只挑 ACTIVE、order 逐筆 CAS（已付款/已取消跳過）；重送 0 副作用，無 dedup 表 |
 | `seller.unsuspended` | 單體 seller 模組（`StoreUnsuspended` 事件，`internal/legacy/sellerrelay` 轉送）| coupon `SellerUnsuspendedConsumer`（`coupon.seller.unsuspended` → 還原 `disabled_by_suspension=TRUE` 模板，07 §5.20）、notification（解除通知，12 §7.10）| `SellerUnsuspendedEvent { eventId(BaseEvent), eventType=SELLER_UNSUSPENDED, suspensionId, accountId }`（`pkg/mq/events.go`）| ✅ `dlq.coupon.seller.unsuspended` | coupon：`WHERE disabled_by_suspension=TRUE`；重放 0 副作用 |
 | `seller.exposure.changed` | 單體 seller 模組（`StoreExposureChanged` 事件：店家可曝光翻轉時在寫入的 transaction 內發出，時間造成的變化（停權到期）由定期 job 比對後補發；`internal/legacy/sellerrelay` 轉送）| product-service `SellerExposureChangedConsumer`（queue `product.seller.exposure.changed`，記下每家店可不可曝光，`ProductPublicationPolicy` 讀取時把不可曝光的店的商品當成不公開）| `{ event_id, event_type=SELLER_EXPOSURE_CHANGED, version, timestamp, source, store_id, exposable, exposure_version }`（snake_case wire）| ✅ `product.seller.exposure.changed.dlq`（經 `hawkr.product.dlx`）| 事件依 `exposure_version` 排序，讀取端丟棄舊版本；重放同版本 0 副作用 |
@@ -486,9 +483,8 @@ docker exec hawkr-rabbitmq rabbitmqctl list_queues name messages \
 - **部署順序**：Deploy (K8s) 呼叫共用 MQ Topology workflow，完成 schema／plan／destructive gate／apply 後才允許 consumer rollout。每次部署增加一次本環境 topology reconcile（與 image build 平行，僅 rollout 等待）；不再另由 push 重複 apply。PR 先審 dev + prod plan，**逐項確認沒有 replace／destroy**（改 queue arguments ＝ 先刪後建，未消費訊息一起消失）。
 
 - `seller.deleted` 在店家退場時發，與帳號是否刪除無關；下游（product、social、im、notification、pricebook）此時才刪店家資料，不得以 `account.deleted` 替代。
-- `seller.profile.changed`：cart 快取 `seller:meta` 24h TTL 僅作 safety net，賣家改店名 / logo 後靠本 event 主動 evict 消除最長 24h stale；選 event-driven 而非縮短 TTL / 每次即時 gRPC，換取「不對 cart 熱路徑 GetCart 加同步依賴」。cart-service 有自己的 DLX。`store_id` wire 為 string（TSID 精度，見 §7.4）。
 - `seller.suspended` / `seller.unsuspended`（賣家停權 saga）：**必達語意**（下架/取消/停券為停權正確性連動，非 fail-and-forget）→ 單體 seller 模組在停權的 transaction 內發事件，relay 以 River job 送出（`event_id` 為唯一鍵，失敗重試不重複）；`suspensionId`（= `seller.suspension_periods` 的 `period_id`）綁定本次停權期間，coupon 據此還原本次停用的模板。整體方案見 46 號、seller 模組規格 §10.2（`docs/modules/seller.md`）。
-- **Java consumer 對應 EventType**（內部技術碼）：`SELLER_DELETED` / `SELLER_PROFILE_CHANGED` / `SELLER_SUSPENDED` / `SELLER_UNSUSPENDED`（[CodeMeta SellerEventType](../codemeta/internal-technical-codes.md#SellerEventType)）。
+- **Java consumer 對應 EventType**（內部技術碼）：`SELLER_DELETED` / `SELLER_SUSPENDED` / `SELLER_UNSUSPENDED`（[CodeMeta SellerEventType](../codemeta/internal-technical-codes.md#SellerEventType)）。
 
 ---
 
@@ -981,7 +977,7 @@ fan-out、查無訂閱者不產生任何錯誤或 log（2026-09-03 修復前即�
 | 服務 | Publisher | Exchange | Routing Keys |
 |------|-----------|----------|--------------|
 | 單體 `seller` 模組 | `internal/legacy/sellerrelay`（事件在 transaction 內排 River job，worker 轉成 RabbitMQ 訊息）| `hawkr.merchant` | `merchant.verification.approved` / `merchant.verification.rejected` / `merchant.verification.pending_info` / `merchant.verification.forwarded`（2026-07 新增，通知模板「平台審核通過」，`docs/modules/seller.md` §14.2）/ **`merchant.verification.under_review`（通知模板「補件已收到」，`docs/modules/seller.md` §14.2）** |
-| 單體 `seller` 模組 | 同上 | `hawkr.seller` | `seller.deleted` / `seller.suspended` / `seller.unsuspended` / `seller.profile.changed` / `seller.exposure.changed` |
+| 單體 `seller` 模組 | 同上 | `hawkr.seller` | `seller.deleted` / `seller.suspended` / `seller.unsuspended` / `seller.exposure.changed` |
 | review-service | `publisher.go` | `hawkr.review` | `review.created` / **`review.hidden`** |
 | social-service | `publisher.go` | `hawkr.content` | 9 個事件：PostCreated / PostLiked / PostHiddenByPlatform / CommentCreated（補欄位 + fat 化）/ CommentReplied（補欄位 + fat 化）/ **CommentUpdated**（新）/ **CommentDeleted**（新）/ **CommentLikeChanged**（新，取代 CommentLiked，無過渡期）/ **CounterDelta**（新，2026-07-31，非同步 comment_count/like_count/reply_count 維護，見 §3.6d） |
 | notification-service | `internal/mq/publisher.go`（**2026-06 新增 publisher**，首次成為 producer） | `hawkr.notification` | `notification.inbox.new` / `notification.unread_changed`（供 gateway SSE 推 web，見 §3.6e） |
@@ -1303,7 +1299,6 @@ flowchart TD
 | review-service | Go | `review.created` | order-service `ReviewEventConsumer` | Java |
 | 單體 buyer 模組 | Go | `buyer.deleted` | coupon-service `BuyerDeletedConsumer` | Java |
 | 單體 seller 模組 | Go | `seller.deleted` | product-service `SellerDeletedConsumer` | Java |
-| 單體 seller 模組 | Go | `seller.profile.changed` | cart-service `SellerProfileChangedConsumer` | Java |
 | 單體 buyer 模組 | Go | `buyer.favorite.added` / `buyer.favorite.removed` | product-service `FavoriteCountConsumer` | Java |
 | order-service | Java | `order.paid` / `order.completed` / `order.delivered` 等 | notification-service | Go |
 | shipping-service | Java | `shipment.created` 等 | notification-service | Go |

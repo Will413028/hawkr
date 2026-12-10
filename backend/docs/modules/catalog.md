@@ -94,7 +94,7 @@
 - `Purchasability(數量 map)`：可購買性的唯一判斷，購物車、結帳與補貨通知共用；每個 SKU 依序判定：不 `Active` 或查不到 → `PurchaseNotPurchasable`，庫存 0 → `PurchaseOutOfStock`，庫存小於要求數量 → `PurchaseInsufficientStock` 帶可買數量，其餘 `PurchaseOK`。單筆快照用 `SkuSnapshot.Purchase(數量)`。數量小於 1 回 `*InvalidInputError`。
 - 批次輸入最多 `MaxBatchIDs`（200）個，超過或含零值回 `*InvalidInputError`；空輸入回空 map。
 - `AddFavorite(productID)`／`RemoveFavorite(productID)`（D3）：buyer 在收藏列同一個 transaction 內加減收藏數，ctx 沒有 transaction 時是單句寫入；不改 etag。`AddFavorite` 對已刪除的商品回 `ErrProductNotFound`；`RemoveFavorite` 下限 0、已刪除的商品照減（計數跟著收藏列走）。重複與去重是呼叫方的事（收藏列的唯一鍵），這裡不去重。
-- 轉接：`internal/legacy/catalogserver` 以舊的 product gRPC 契約服務 Java cart 的 `GetProductSimple`、`BatchGetSkuCartInfo` 與 order 的 `DeductStock`、`RestoreStock`、`BatchGetProductForCheckout`；`internal/legacy/catalogconsumer` 消費 `order.cancelled`（歸還）與 `order.sales.accumulated`（銷量）。兩者的歸還鍵是 `catalogserver.RestoreKey(stock_tx_id)`，指向原扣減 `stock_tx_id`。組裝在 B4-6。
+- 轉接：`internal/legacy/catalogserver` 以舊的 product gRPC 契約服務 Java order 的 `DeductStock`、`RestoreStock`、`BatchGetProductForCheckout`；`internal/legacy/catalogconsumer` 消費 `order.cancelled`（歸還）與 `order.sales.accumulated`（銷量）。兩者的歸還鍵是 `catalogserver.RestoreKey(stock_tx_id)`，指向原扣減 `stock_tx_id`。組裝在 B4-6。
 
 ## 9. 代行寫入與批次下架（B4-5d）
 

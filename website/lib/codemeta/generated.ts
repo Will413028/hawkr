@@ -338,18 +338,6 @@ export const SELLER_CANCEL_STATUS_LABEL: Record<string, string> = {
 	"30": "失敗",
 };
 
-export const CartItemStatus = {
-	NORMAL: "0",
-	LOCKED: "1",
-} as const;
-export type CartItemStatusCode = keyof typeof CartItemStatus;
-export type CartItemStatusValue = (typeof CartItemStatus)[CartItemStatusCode];
-
-export const CART_ITEM_STATUS_LABEL: Record<string, string> = {
-	"0": "正常",
-	"1": "鎖定中",
-};
-
 export const PostPublishStatus = {
 	DRAFT: "4401",
 	PUBLISHED: "4402",

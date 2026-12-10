@@ -53,15 +53,7 @@ gRPC Response Code 與 API Error Code。所有錯誤文案由本文件集中管�
 
 | Name | Code | Message |
 |------|------|---------|
-| CART_ITEM_NOT_FOUND | 6001 | 找不到購物車項目 |
-| INVALID_SKU | 6002 | 商品不存在或已下架 |
-| CART_ITEM_LOCKED | 6003 | 商品處於結帳鎖定狀態 |
 | CHECKOUT_LOCK_FAILED | 6005 | 結帳鎖定失敗 |
-| CART_SELF_ITEM_NOT_ALLOWED | 6006 | 不可將自己上架的商品加入購物車 |
-| CART_PRODUCT_DATA_INVALID | 6007 | 商品資訊格式異常：%s |
-| CART_SKU_IDS_REQUIRED | 6008 | sku_ids 不可為空 |
-| CART_SKU_IDS_DUPLICATED | 6009 | sku_ids 不可重複 |
-| CART_QUANTITY_EXCEEDS_MAX_LIMIT | 6010 | 您已達該商品購買上限（上限 %d 件） |
 
 ### Coupon 業務碼（7001~7099）
 

@@ -53,14 +53,6 @@ const (
 )
 
 const (
-	CartsPath        = "/carts"
-	CartsItems       = "/items"
-	CartsItemQty     = "/items/:sku_id/quantity"
-	CartsItemBySkuID = "/items/:sku_id"
-	CartsMerge       = "/merge"
-)
-
-const (
 	CheckoutPath     = "/checkout"
 	CheckoutValidate = "/validate"
 	CheckoutPreview  = "/preview"
@@ -217,7 +209,6 @@ const (
 	ServiceProduct    = "product"
 	ServiceOrder      = "order"
 	ServiceAftersales = "aftersales"
-	ServiceCart       = "cart"
 
 	ServiceInvoice = "invoice"
 )
