@@ -910,6 +910,18 @@ function buyerMethod(method: string): RegExp {
 export const GET_PROFILE_URL = buyerMethod("GetProfile");
 export const LIST_ADDRESSES_URL = buyerMethod("ListAddresses");
 
+function cartMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.cart\\.v1alpha1\\.CartAppService/${method}(?:\\?|$)`,
+	);
+}
+
+async function mockCartDefaults(page: Page): Promise<void> {
+	await page.route(cartMethod("GetCart"), (route) => {
+		void fulfillConnect(route, { cart: { groups: [], totalQuantity: 0 } });
+	});
+}
+
 export interface MockBuyerAddress {
 	id: string;
 	receiverName: string;
@@ -1318,6 +1330,7 @@ export async function setupGatewayMocks(
 	}
 
 	await mockBuyerDefaults(page, identity.accountId);
+	await mockCartDefaults(page);
 	await mockStoreCards(page);
 	await mockMyDashboard(page, {});
 	await mockSocialDefaults(page);
