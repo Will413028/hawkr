@@ -78,13 +78,7 @@ afterEach(cleanup);
 
 describe("cart Connect contract", () => {
 	it("sends the resolved SKU in the AddCartItem request", async () => {
-		await addToCart({
-			id: "product-7",
-			productId: "product-7",
-			skuId: "sku-7-selected",
-			name: "Product",
-			quantity: 2,
-		});
+		await addToCart("sku-7-selected", 2);
 
 		expect(repository.addCartItem).toHaveBeenCalledWith({
 			skuId: "sku-7-selected",

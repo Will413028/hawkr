@@ -1,4 +1,4 @@
-import type { CartInput, CartLine, CartStoreGroup } from "@/lib/cart";
+import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
 import type { OrderItem } from "@/lib/orders/types";
 import type { GA4Item } from "./types";
@@ -38,19 +38,6 @@ export function cartItemToGA4(it: CartLine, sellerName?: string): GA4Item {
 		item_variant: it.skuId || undefined,
 		item_brand: sellerName || undefined,
 		affiliation: sellerName || undefined,
-	});
-}
-
-export function cartInputToGA4(input: CartInput, quantity: number): GA4Item {
-	const price = numericAmount(input.price);
-	return compact({
-		item_id: String(input.productId ?? input.id),
-		item_name: input.name,
-		price: price || undefined,
-		quantity,
-		item_variant: String(input.skuId ?? input.id),
-		item_brand: input.sellerName || undefined,
-		affiliation: input.sellerName || undefined,
 	});
 }
 

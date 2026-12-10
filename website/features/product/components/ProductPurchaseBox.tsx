@@ -16,9 +16,8 @@ import Button from "@/components/ui/Button";
 import type { DetailSku } from "@/features/product/detailView";
 import { useAuth } from "@/lib/auth/context";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
-import { addToCart, type CartInput, type ResolvedCartInput } from "@/lib/cart";
+import { addToCart } from "@/lib/cart";
 import { ProductAvailability } from "@/lib/catalog/public";
-import { formatUnitLabel } from "@/lib/codemeta/enums";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { usePathname } from "@/lib/intl/navigation";
@@ -34,11 +33,10 @@ import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay"
 export type PurchaseBoxSku = DetailSku;
 
 interface ProductPurchaseBoxProps {
-	item: Omit<CartInput, "quantity" | "price" | "unit">;
+	item: { id: string };
+	name: string;
 
 	skus: PurchaseBoxSku[];
-
-	unit?: string;
 
 	promoText?: string;
 
@@ -63,8 +61,8 @@ function formatCurrency(amount: number): string {
 
 export default function ProductPurchaseBox({
 	item,
+	name,
 	skus,
-	unit = "件",
 	promoText,
 	freeShippingNote,
 	initialRestockSubscribed = false,
@@ -74,6 +72,7 @@ export default function ProductPurchaseBox({
 }: ProductPurchaseBoxProps) {
 	const ut = useUiText();
 	const t = useTranslations("product.detail");
+	const cardT = useTranslations("product.card");
 	const router = useObservedRouter("product_purchase_box");
 	const errorDefaults = useDefaultErrorText();
 	const { status } = useAuth();
@@ -198,16 +197,6 @@ export default function ProductPurchaseBox({
 	const onSale = unitListPrice != null && unitListPrice > unitPrice;
 	const totalSavings = onSale ? totalListPrice - totalPrice : 0;
 
-	const cartItem: ResolvedCartInput = {
-		...item,
-		id: selected.id,
-		productId: item.id,
-		skuId: selected.id,
-		price: String(unitPrice),
-		unit: selected.name || formatUnitLabel(unit),
-		quantity,
-	};
-
 	const handleBuyNow = () => {
 		if (buyingNow) return;
 		authGate(() => void runBuyNow());
@@ -216,7 +205,7 @@ export default function ProductPurchaseBox({
 	const runBuyNow = async () => {
 		setBuyingNow(true);
 		try {
-			await addToCart(cartItem);
+			await addToCart(selected.id, quantity);
 			router.push("/cart");
 		} catch (err) {
 			if (err instanceof ConnectError && err.code === Code.Unauthenticated) {
@@ -431,7 +420,9 @@ export default function ProductPurchaseBox({
 				) : (
 					<>
 						<AddToCartButton
-							item={cartItem}
+							skuId={selected.id}
+							quantity={quantity}
+							ariaLabel={cardT("addToCart", { name })}
 							disabled={previewMode}
 							className="inline-flex items-center justify-center gap-2.5 min-h-[64px] px-7 rounded-full border-0 text-[1.0625rem] font-bold tracking-[0.5px] cursor-pointer transition-[filter,transform,background-color] duration-[160ms] ease-in-out hover:brightness-105 active:translate-y-0.5 dark:hover:brightness-110 max-sm:min-h-[56px] bg-hk-ink-800 text-hk-cream dark:bg-hk-ink-800/92 dark:text-hk-cream dark:shadow-[inset_0_0_0_1px_rgba(245,222,165,0.18)] disabled:cursor-not-allowed disabled:opacity-50"
 							addedLabel={

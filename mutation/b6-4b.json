@@ -1,0 +1,49 @@
+{
+	"mutants": [
+		{
+			"id": "market-card-multi-sku-adds-directly",
+			"stack": "website",
+			"file": "website/features/market/components/MarketProductCard.tsx",
+			"old": "product.singleSkuId && !soldOut ?",
+			"new": "!soldOut ?",
+			"test": "features/market/components/MarketProductCard.unit.test.ts sends a multi-SKU product to its page to choose a variant",
+			"why": "多規格商品必須先到商品頁選擇規格，不能直接加入購物車。"
+		},
+		{
+			"id": "add-button-drops-sku",
+			"stack": "website",
+			"file": "website/components/shared/AddToCartButton.tsx",
+			"old": "const cart = await addToCart(skuId, quantity);",
+			"new": "const cart = await addToCart(\"\", quantity);",
+			"test": "components/shared/AddToCartButton.unit.test.ts passes its SKU and added quantity to addToCart",
+			"why": "加入購物車必須保留呼叫端解析好的 SKU ID。"
+		},
+		{
+			"id": "add-to-cart-tracks-line-total",
+			"stack": "website",
+			"file": "website/components/shared/AddToCartButton.tsx",
+			"old": "trackAddToCart(found.line, found.group.store?.name, addedQuantity);",
+			"new": "trackAddToCart(found.line, found.group.store?.name, found.line.quantity);",
+			"test": "components/shared/AddToCartButton.unit.test.ts passes its SKU and added quantity to addToCart",
+			"why": "GA4 的 quantity 必須是本次加入件數，不能是合併後的購物車列總件數。"
+		},
+		{
+			"id": "add-to-cart-drops-store-name",
+			"stack": "website",
+			"file": "website/components/shared/AddToCartButton.tsx",
+			"old": "trackAddToCart(found.line, found.group.store?.name, addedQuantity);",
+			"new": "trackAddToCart(found.line, undefined, addedQuantity);",
+			"test": "components/shared/AddToCartButton.unit.test.ts passes its SKU and added quantity to addToCart",
+			"why": "加入事件必須保留 Cart 回傳的店家名稱。"
+		},
+		{
+			"id": "add-to-cart-missing-line-tracks",
+			"stack": "website",
+			"file": "website/components/shared/AddToCartButton.tsx",
+			"old": "if (found) {\n\t\t\t\ttrackAddToCart(found.line, found.group.store?.name, addedQuantity);\n\t\t\t}",
+			"new": "if (true) {\n\t\t\t\ttrackAddToCart(found?.line ?? { skuId, quantity, title: \"商品\", productId: skuId }, found?.group.store?.name, addedQuantity);\n\t\t\t}",
+			"test": "components/shared/AddToCartButton.unit.test.ts shows a generic success toast and does not track when the line is missing",
+			"why": "GA4 事件不能以 client fabricated line 當作加入成功的依據。"
+		}
+	]
+}

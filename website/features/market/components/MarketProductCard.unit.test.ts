@@ -22,7 +22,8 @@ vi.mock("@/components/shared/AddToCartButton", () => ({
 	default: (props: {
 		children: React.ReactNode;
 		disabled: boolean;
-		item: unknown;
+		skuId: string;
+		quantity?: number;
 		ariaLabel: string;
 	}) =>
 		React.createElement(
@@ -30,7 +31,7 @@ vi.mock("@/components/shared/AddToCartButton", () => ({
 			{
 				type: "button",
 				disabled: props.disabled,
-				onClick: () => addToCart(props.item),
+				onClick: () => addToCart(props.skuId, props.quantity ?? 1),
 				"aria-label": props.ariaLabel,
 			},
 			props.children,
@@ -92,13 +93,7 @@ describe("MarketProductCard", () => {
 		fireEvent.click(
 			screen.getByRole("button", { name: /加入購物車：測試商品/ }),
 		);
-		expect(addToCart).toHaveBeenCalledWith(
-			expect.objectContaining({
-				productId: "test-card",
-				skuId: "sku-1",
-				quantity: 1,
-			}),
-		);
+		expect(addToCart).toHaveBeenCalledWith("sku-1", 1);
 	});
 
 	it("sends a multi-SKU product to its page to choose a variant", () => {

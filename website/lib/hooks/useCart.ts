@@ -38,7 +38,7 @@ interface UseCartResult {
 	selectionPreviewReady: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
-	add: (input: Parameters<typeof addToCart>[0]) => Promise<MutationOutcome>;
+	add: (skuId: string, quantity: number) => Promise<MutationOutcome>;
 	updateQty: (skuId: string, n: number) => Promise<MutationOutcome>;
 	remove: (skuId: string) => Promise<MutationOutcome>;
 	clear: () => Promise<MutationOutcome>;
@@ -215,8 +215,8 @@ export function useCart(
 	);
 
 	const add = React.useCallback(
-		(input: Parameters<typeof addToCart>[0]) =>
-			runMutation(() => addToCart(input)),
+		(skuId: string, quantity: number) =>
+			runMutation(() => addToCart(skuId, quantity)),
 		[runMutation],
 	);
 

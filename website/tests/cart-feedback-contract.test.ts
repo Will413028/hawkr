@@ -193,7 +193,18 @@ test("the add-to-cart flight has a landing target and degrades safely", () => {
 
 	assert.match(
 		read("components/shared/AddToCartButton.tsx"),
-		/flyToCart\(buttonRef\.current, quantity\)/,
-		"the flight must start from the button that was pressed",
+		/flyToCart\(buttonRef\.current, addedQuantity\)/,
+		"the flight must start from the pressed button with the added amount",
 	);
+});
+
+test("the product purchase button announces the product name", () => {
+	const layout = read("features/product/ProductDetailLayout.tsx");
+	const purchaseBox = read(
+		"features/product/components/ProductPurchaseBox.tsx",
+	);
+
+	assert.match(layout, /<ProductPurchaseBox[\s\S]*?name=\{productName\}/);
+	assert.match(purchaseBox, /const cardT = useTranslations\("product\.card"\)/);
+	assert.match(purchaseBox, /ariaLabel=\{cardT\("addToCart", \{ name \}\)\}/);
 });

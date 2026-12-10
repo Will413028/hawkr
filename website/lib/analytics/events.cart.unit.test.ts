@@ -15,6 +15,7 @@ vi.mock("./gtag", () => gtag);
 
 import {
 	trackAddPaymentInfo,
+	trackAddToCart,
 	trackBeginCheckout,
 	trackRemoveFromCart,
 } from "./events";
@@ -22,6 +23,34 @@ import {
 beforeEach(() => vi.clearAllMocks());
 
 describe("cart analytics seller attribution", () => {
+	it("tracks the added quantity and line price for an existing SKU", () => {
+		const line = create(CartLineSchema, {
+			skuId: "sku-1",
+			productId: "product-1",
+			title: "商品",
+			quantity: 4,
+			availableQuantity: 5,
+			maxQuantity: 5,
+			price: BigInt(25),
+		});
+
+		trackAddToCart(line, "海岸商店", 1);
+
+		expect(gtag.track).toHaveBeenCalledWith("add_to_cart", {
+			currency: "TWD",
+			value: 25,
+			items: [
+				expect.objectContaining({
+					item_id: "product-1",
+					item_variant: "sku-1",
+					item_brand: "海岸商店",
+					quantity: 1,
+					price: 25,
+				}),
+			],
+		});
+	});
+
 	it("includes the seller name in remove, checkout, and payment items", () => {
 		const line = create(CartLineSchema, {
 			skuId: "sku-1",

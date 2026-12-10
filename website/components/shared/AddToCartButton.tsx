@@ -7,14 +7,15 @@ import { emitCartToast } from "@/components/shared/CartSnackbar";
 import Button from "@/components/ui/Button";
 import { trackAddToCart } from "@/lib/analytics/events";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
-import { addToCart, type CartInput, resolveProductSkuInput } from "@/lib/cart";
+import { addToCart, findCartLineInCart } from "@/lib/cart";
 import { flyToCart } from "@/lib/cart/flyToCart";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 interface AddToCartButtonProps {
-	item: CartInput;
+	skuId: string;
+	quantity?: number;
 	className?: string;
 	children?: React.ReactNode;
 	addedLabel?: React.ReactNode;
@@ -27,7 +28,8 @@ interface AddToCartButtonProps {
 const PENDING_VISIBLE_AFTER_MS = 260;
 
 export default function AddToCartButton({
-	item,
+	skuId,
+	quantity = 1,
 	className,
 	children = "加入購物車",
 	addedLabel = "已加入",
@@ -91,13 +93,17 @@ export default function AddToCartButton({
 			pendingTimerRef.current = null;
 		}, PENDING_VISIBLE_AFTER_MS);
 		try {
-			const resolvedItem = await resolveProductSkuInput(item);
-			await addToCart(resolvedItem);
-			const quantity = Math.max(1, Number(resolvedItem.quantity || 1));
-			trackAddToCart(resolvedItem, quantity);
+			const cart = await addToCart(skuId, quantity);
+			const addedQuantity = Math.max(1, Number(quantity || 1));
+			const found = findCartLineInCart(cart, skuId);
+			if (found) {
+				trackAddToCart(found.line, found.group.store?.name, addedQuantity);
+			}
 			setAdded(true);
-			flyToCart(buttonRef.current, quantity);
-			emitCartToast({ message: `已加入購物車：${resolvedItem.name}` });
+			flyToCart(buttonRef.current, addedQuantity);
+			emitCartToast(
+				found ? { message: `已加入購物車：${found.line.title}` } : {},
+			);
 			onAdded?.();
 			if (addedTimerRef.current != null)
 				window.clearTimeout(addedTimerRef.current);
@@ -135,7 +141,7 @@ export default function AddToCartButton({
 				disabled={disabled}
 				isLoading={showPending}
 				loadingLabel="加入中…"
-				aria-label={ariaLabel || `加入購物車：${item.name}`}
+				aria-label={ariaLabel || undefined}
 				aria-busy={pending || authWaiting || undefined}
 				data-added={added ? "true" : "false"}
 				data-pending={showPending ? "true" : "false"}
