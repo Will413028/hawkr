@@ -184,7 +184,9 @@ describe("manifest", () => {
 			inCatalog: false,
 			serverOwned: true,
 		});
-		expect(byName.get("hawkr.admin.catalog.v1alpha1.CollectionKind")).toMatchObject({
+		expect(
+			byName.get("hawkr.admin.catalog.v1alpha1.CollectionKind"),
+		).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});

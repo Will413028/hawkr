@@ -13,6 +13,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *productFixture) stocked(storeID, acct int64, title string, stock int32, active bool) (Product, uuid.UUID) {
@@ -469,6 +473,37 @@ func TestRestockRechecksPurchasabilityWhenItRuns(t *testing.T) {
 			t.Fatalf("%s: the row is deleted, got %d", c.name, got)
 		}
 		c.undo()
+	}
+}
+
+func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	p, sku := f.stocked(storeID, acct, "措施中的商品", 5, true)
+	f.arm(sku)
+
+	sellers, err := sellerfixture.NewModule(f.d, f.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sellers.CreateMeasure(f.ct, seller.CreateMeasureInput{
+		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
+		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
+			ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID},
+		}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	f.advance(restock.Delay)
+	f.run()
+	if got := f.rn.skus(); len(got) != 0 {
+		t.Fatalf("商品下架措施生效時不得發補貨通知，收到 %v", got)
+	}
+	if got := f.queued(sku); got != 0 {
+		t.Fatalf("已處理的補貨佇列列數 = %d，預期 0", got)
 	}
 }
 
