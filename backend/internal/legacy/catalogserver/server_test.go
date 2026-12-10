@@ -309,65 +309,6 @@ func snap(sku, product uuid.UUID, price int64, compare *int64, stock int32, acti
 	}
 }
 
-func TestGetProductSimpleMapsTheSnapshot(t *testing.T) {
-	t.Parallel()
-	sku, product := uuid.NewV7(), uuid.NewV7()
-	compare := int64(150)
-	f := newFake(nil)
-	f.snaps[sku] = snap(sku, product, 120, &compare, 9, true)
-	r, err := server(f).GetProductSimple(context.Background(), connect.NewRequest(&pb.GetProductSimpleRequest{SkuId: sku.String()}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := r.Msg.GetData()
-	if r.Msg.GetCode() != codeOK || d.GetSkuId() != sku.String() || d.GetProductId() != product.String() || d.GetStoreId() != "7" || !d.GetIsActive() ||
-		d.GetName() != "手工皂" || d.GetSkuName() != "薰衣草 / 大" || d.GetImageObjectKey() != "img/1" ||
-		d.GetPrice() != "120" || d.GetListPrice() != "150" || d.GetMaxLimit() != "9" || len(d.GetDeliveryTemps()) != 0 {
-		t.Fatalf("回應 = code %d %v", r.Msg.GetCode(), d)
-	}
-}
-
-func TestGetProductSimpleListPriceEqualsPriceWithoutCompareAt(t *testing.T) {
-	t.Parallel()
-	sku := uuid.NewV7()
-	f := newFake(nil)
-	f.snaps[sku] = snap(sku, uuid.NewV7(), 120, nil, 1, true)
-	r, _ := server(f).GetProductSimple(context.Background(), connect.NewRequest(&pb.GetProductSimpleRequest{SkuId: sku.String()}))
-	if r.Msg.GetData().GetPrice() != "120" || r.Msg.GetData().GetListPrice() != "120" {
-		t.Fatalf("沒有原價時 list_price 同售價：%v", r.Msg.GetData())
-	}
-}
-
-func TestGetProductSimpleRejectsBadAndMissingSkus(t *testing.T) {
-	t.Parallel()
-	s := server(newFake(nil))
-	for name, c := range map[string]struct {
-		id   string
-		code int32
-	}{"空": {"", codeInvalidParam}, "不是 UUID": {"123", codeInvalidParam}, "全零": {uuid.Nil().String(), codeInvalidParam}, "不存在": {uuid.NewV7().String(), codeNotFound}} {
-		r, err := s.GetProductSimple(context.Background(), connect.NewRequest(&pb.GetProductSimpleRequest{SkuId: c.id}))
-		if err != nil || r.Msg.GetCode() != c.code || r.Msg.GetData() != nil {
-			t.Errorf("%s：code = %d err = %v data = %v，要 %d 且沒有 data", name, r.Msg.GetCode(), err, r.Msg.GetData(), c.code)
-		}
-	}
-}
-
-func TestBatchGetSkuCartInfoOmitsMissingAndKeepsInactive(t *testing.T) {
-	t.Parallel()
-	live, delisted, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	f := newFake(nil)
-	f.snaps[live] = snap(live, uuid.NewV7(), 100, nil, 3, true)
-	f.snaps[delisted] = snap(delisted, uuid.NewV7(), 100, nil, 3, false)
-	r, err := server(f).BatchGetSkuCartInfo(context.Background(), connect.NewRequest(&pb.BatchGetSkuCartInfoRequest{SkuIds: []string{live.String(), delisted.String(), gone.String(), "garbage"}}))
-	if err != nil || r.Msg.GetCode() != codeOK {
-		t.Fatalf("code = %d err = %v", r.Msg.GetCode(), err)
-	}
-	got := r.Msg.GetSkus()
-	if len(got) != 2 || !got[live.String()].GetIsActive() || got[delisted.String()].GetIsActive() || got[live.String()].GetStockQty() != "3" || got[live.String()].GetPrice() != "100" {
-		t.Fatalf("skus = %v，要 live（上架）與 delisted（is_active 為假），不含查無與格式錯誤的", got)
-	}
-}
-
 func TestBatchCallsTreatNilUUIDAsUnknownAndDoNotQueryIt(t *testing.T) {
 	t.Parallel()
 	live := uuid.NewV7()
@@ -376,10 +317,6 @@ func TestBatchCallsTreatNilUUIDAsUnknownAndDoNotQueryIt(t *testing.T) {
 	s := server(f)
 	nilID := uuid.Nil().String()
 
-	cart, err := s.BatchGetSkuCartInfo(context.Background(), connect.NewRequest(&pb.BatchGetSkuCartInfoRequest{SkuIds: []string{nilID, live.String()}}))
-	if err != nil || cart.Msg.GetCode() != codeOK || len(cart.Msg.GetSkus()) != 1 {
-		t.Fatalf("cart：code = %d err = %v skus = %v，要只回 live", cart.Msg.GetCode(), err, cart.Msg.GetSkus())
-	}
 	co, err := s.BatchGetProductForCheckout(context.Background(), connect.NewRequest(&pb.BatchGetProductForCheckoutRequest{SkuIds: []string{nilID, live.String()}}))
 	if err != nil || co.Msg.GetCode() != codeOK || len(co.Msg.GetData()) != 1 {
 		t.Fatalf("checkout：code = %d err = %v data = %v，要只回 live", co.Msg.GetCode(), err, co.Msg.GetData())
@@ -390,9 +327,9 @@ func TestBatchCallsTreatNilUUIDAsUnknownAndDoNotQueryIt(t *testing.T) {
 		}
 	}
 
-	only, err := s.BatchGetSkuCartInfo(context.Background(), connect.NewRequest(&pb.BatchGetSkuCartInfoRequest{SkuIds: []string{nilID}}))
-	if err != nil || only.Msg.GetCode() != codeOK || len(only.Msg.GetSkus()) != 0 {
-		t.Fatalf("只有全零：code = %d err = %v skus = %v，要空結果", only.Msg.GetCode(), err, only.Msg.GetSkus())
+	only, err := s.BatchGetProductForCheckout(context.Background(), connect.NewRequest(&pb.BatchGetProductForCheckoutRequest{SkuIds: []string{nilID}}))
+	if err != nil || only.Msg.GetCode() != codeOK || len(only.Msg.GetData()) != 0 {
+		t.Fatalf("只有全零：code = %d err = %v data = %v，要空結果", only.Msg.GetCode(), err, only.Msg.GetData())
 	}
 }
 
@@ -406,11 +343,8 @@ func TestBatchLimitsAreRejectedWithInvalidParam(t *testing.T) {
 		return out
 	}
 	s := server(newFake(nil))
-	if r, _ := s.BatchGetSkuCartInfo(context.Background(), connect.NewRequest(&pb.BatchGetSkuCartInfoRequest{SkuIds: ids(201)})); r.Msg.GetCode() != codeInvalidParam {
-		t.Errorf("cart 201 個：code = %d，要 400", r.Msg.GetCode())
-	}
-	if r, _ := s.BatchGetSkuCartInfo(context.Background(), connect.NewRequest(&pb.BatchGetSkuCartInfoRequest{SkuIds: ids(200)})); r.Msg.GetCode() != codeOK {
-		t.Errorf("cart 200 個：code = %d，要 0", r.Msg.GetCode())
+	if r, _ := s.BatchGetProductForCheckout(context.Background(), connect.NewRequest(&pb.BatchGetProductForCheckoutRequest{SkuIds: ids(100)})); r.Msg.GetCode() != codeOK {
+		t.Errorf("checkout 100 個：code = %d，要 0", r.Msg.GetCode())
 	}
 	if r, _ := s.BatchGetProductForCheckout(context.Background(), connect.NewRequest(&pb.BatchGetProductForCheckoutRequest{SkuIds: ids(101)})); r.Msg.GetCode() != codeInvalidParam {
 		t.Errorf("checkout 101 個：code = %d，要 400", r.Msg.GetCode())

@@ -23,7 +23,7 @@
 | 01 | [閘道微服務（Gateway）](01-gateway-detailed-design.md) | `gateway/` | 9900 | - | 對外 HTTP 入口 |
 | 02 | [產品微服務（Product Service）](02-product-service-detailed-design.md) | `services/java/product-service/` | 9912 | 9913 | Java / Spring Boot |
 | 03 | [訂單微服務（Order Service）](03-order-service-detailed-design.md) | `services/java/order-service/` | 9914 | 9915 | Java / Spring Boot |
-| 04 | [購物車微服務（Cart Service）](04-cart-service-detailed-design.md) | `services/java/cart-service/` | 9926 | 9927 | Java / Spring Boot |
+| 04 | [購物車微服務（Cart Service）](04-cart-service-detailed-design.md) | 已刪除（B6-5，由單體 `internal/modules/cart` 取代） | - | - | - |
 | 09 | [售後微服務（AfterSales Service）](09-aftersales-service-detailed-design.md) | `services/java/aftersales-service/` | 9922 | 9923 | Java / Spring Boot |
 | 19 | [農業認證申請與審核](19-certification-verification-detailed-design.md) | `services/java/product-service/` | - | - | 商品認證的申請／政府查驗／ADM 審核；`product.certifications` 為 approved-only 公開投影 |
 | 20 | [結帳模組（Checkout Module）](20-checkout-module-detailed-design.md) | 跨服務模組 | - | - | 主要跨 Cart / Order / Payment / Coupon / Shipping |
@@ -69,7 +69,6 @@
 | order-service | Java / Spring Boot | 9914 | 9915 | 已編號（03） |
 | aftersales-service | Java / Spring Boot | 9922 | 9923 | 已編號（09） |
 | payment-service | Java / Spring Boot | 9924 | 9925 | 已編號（05） |
-| cart-service | Java / Spring Boot | 9926 | 9927 | 已編號（04） |
 | shipping-service | Java / Spring Boot | 9930 | 9931 | 已編號（06） |
 | media-service | Java / Spring Boot | 9936 | 9937 | 已編號（08） |
 | payuni-webhook-service | Java / Spring Boot | 9946 | 9947 | 已編號（10） |
@@ -115,7 +114,7 @@
 
 ### Java 微服務
 
-- 目前實際存在的 Java 服務共 9 個：product、order、aftersales、payment、cart、shipping、media、payuni-webhook、coupon（清單以 `ls services/java/` 為準，勿背誦本行）。
+- 目前實際存在的 Java 服務共 8 個：product、order、aftersales、payment、shipping、media、payuni-webhook、coupon（清單以 `ls services/java/` 為準，勿背誦本行）。
 - 這批服務的實際端口以 `k8s/values/*.yaml` 為準；`application.yml` 內的預設值僅在完全不帶 env 時生效，部分服務（例如 shipping）兩者並不相同。
 
 ### 跨服務主題文件

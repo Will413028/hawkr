@@ -352,7 +352,7 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int
 				return fmt.Errorf("seller：種子店家 %d：%w", st.StoreID, err)
 			}
 		}
-		if err := s.publishProfileChanges(ctx, conn, q, stores, ids, before, now); err != nil {
+		if err := s.revalidateChangedProfiles(ctx, conn, q, stores, ids, before); err != nil {
 			return err
 		}
 		_, err = conn.Exec(ctx, advanceSequenceSQL)
@@ -414,7 +414,7 @@ func (s *Service) retireDocuments(ctx context.Context, conn db.DBTX, ids []int64
 	return nil
 }
 
-func (s *Service) publishProfileChanges(ctx context.Context, conn db.DBTX, q *store.Queries, stores []Store, ids []int64, before map[int64]string, now time.Time) error {
+func (s *Service) revalidateChangedProfiles(ctx context.Context, conn db.DBTX, q *store.Queries, stores []Store, ids []int64, before map[int64]string) error {
 	after, err := snapshots(ctx, conn, profileSnapshotSQL, ids)
 	if err != nil {
 		return err
@@ -422,9 +422,6 @@ func (s *Service) publishProfileChanges(ctx context.Context, conn db.DBTX, q *st
 	for _, st := range stores {
 		if prev, ok := before[st.StoreID]; ok && prev == after[st.StoreID] {
 			continue
-		}
-		if err := events.Publish(ctx, s.d.Events, model.StoreProfileChanged{EventID: uuid.NewV7(), OccurredAt: now, StoreID: st.StoreID}); err != nil {
-			return err
 		}
 		row, err := q.StoreByID(ctx, st.StoreID)
 		if err != nil {

@@ -189,7 +189,7 @@ func TestRejectingAKYCApplicationEnqueuesNoLegacyRelayJob(t *testing.T) {
 	}
 	kinds := []string{
 		"legacy.seller_store_retired", "legacy.seller_store_suspended", "legacy.seller_store_unsuspended",
-		"legacy.seller_store_profile_changed", "legacy.seller_store_exposure_changed",
+		"legacy.seller_store_exposure_changed",
 	}
 	before := map[string]int{}
 	for _, kind := range kinds {

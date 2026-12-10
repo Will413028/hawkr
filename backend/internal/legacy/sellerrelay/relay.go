@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -39,11 +38,6 @@ type StoreSuspendedArgs struct {
 	PeriodID int64 `json:"period_id"`
 }
 
-type StoreProfileChangedArgs struct {
-	eventFields
-	StoreID int64 `json:"store_id"`
-}
-
 type StoreExposureChangedArgs struct {
 	eventFields
 	StoreID   int64 `json:"store_id"`
@@ -53,7 +47,6 @@ type StoreExposureChangedArgs struct {
 
 func (StoreRetiredArgs) Kind() string         { return "legacy.seller_store_retired" }
 func (StoreSuspendedArgs) Kind() string       { return "legacy.seller_store_suspended" }
-func (StoreProfileChangedArgs) Kind() string  { return "legacy.seller_store_profile_changed" }
 func (StoreExposureChangedArgs) Kind() string { return "legacy.seller_store_exposure_changed" }
 
 func fields(id fmt.Stringer, at time.Time) eventFields {
@@ -73,12 +66,6 @@ func OnStoreRetired(q jobs.Enqueuer) func(context.Context, seller.StoreRetired) 
 func OnStoreSuspended(q jobs.Enqueuer) func(context.Context, seller.StoreSuspended) error {
 	return func(ctx context.Context, e seller.StoreSuspended) error {
 		return q.Enqueue(ctx, StoreSuspendedArgs{store(fields(e.EventID, e.OccurredAt), e.StoreID, e.AccountID), e.PeriodID}, nil)
-	}
-}
-
-func OnStoreProfileChanged(q jobs.Enqueuer) func(context.Context, seller.StoreProfileChanged) error {
-	return func(ctx context.Context, e seller.StoreProfileChanged) error {
-		return q.Enqueue(ctx, StoreProfileChangedArgs{fields(e.EventID, e.OccurredAt), e.StoreID}, nil)
 	}
 }
 
@@ -116,7 +103,6 @@ func (w *typedWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 func (w *Worker) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &typedWorker[StoreRetiredArgs]{work: w.storeRetired})
 	river.AddWorker(workers, &typedWorker[StoreSuspendedArgs]{work: w.storeSuspended})
-	river.AddWorker(workers, &typedWorker[StoreProfileChangedArgs]{work: w.storeProfileChanged})
 	river.AddWorker(workers, &typedWorker[StoreExposureChangedArgs]{work: w.storeExposureChanged})
 }
 
@@ -145,13 +131,6 @@ type sellerSuspended struct {
 	ReasonCode   string `json:"reasonCode"`
 	ReasonLabel  string `json:"reasonLabel,omitempty"`
 	StoreID      int64  `json:"store_id,string"`
-}
-
-type sellerProfileChanged struct {
-	EventID    string `json:"event_id"`
-	EventType  string `json:"event_type"`
-	StoreID    string `json:"store_id"`
-	OccurredAt string `json:"occurred_at"`
 }
 
 type sellerExposureChanged struct {
@@ -187,13 +166,6 @@ func (w *Worker) storeSuspended(ctx context.Context, a StoreSuspendedArgs) error
 	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.suspended", sellerSuspended{
 		baseEvent: base(a.eventFields, "SELLER_SUSPENDED"), SuspensionID: a.PeriodID, AccountID: a.AccountID,
 		ReasonCode: code, ReasonLabel: label, StoreID: a.StoreID,
-	})
-}
-
-func (w *Worker) storeProfileChanged(ctx context.Context, a StoreProfileChangedArgs) error {
-	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.profile.changed", sellerProfileChanged{
-		EventID: a.EventID, EventType: "SELLER_PROFILE_CHANGED", StoreID: strconv.FormatInt(a.StoreID, 10),
-		OccurredAt: a.Occurred.UTC().Format(time.RFC3339),
 	})
 }
 

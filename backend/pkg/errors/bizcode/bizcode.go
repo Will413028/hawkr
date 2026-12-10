@@ -16,15 +16,7 @@ const (
 	CheckoutPriceChanged     int32 = 4091
 	OrderAlreadyCreated      int32 = 4092
 
-	CartItemNotFound            int32 = 6001
-	InvalidSku                  int32 = 6002
-	CartItemLocked              int32 = 6003
-	CheckoutLockFailed          int32 = 6005
-	CartSelfItemNotAllowed      int32 = 6006
-	CartProductDataInvalid      int32 = 6007
-	CartSkuIdsRequired          int32 = 6008
-	CartSkuIdsDuplicated        int32 = 6009
-	CartQuantityExceedsMaxLimit int32 = 6010
+	CheckoutLockFailed int32 = 6005
 
 	CouponNotFound                   int32 = 7001
 	CouponExpired                    int32 = 7002
@@ -267,15 +259,7 @@ var bizCodeMessages = map[int32]string{
 	4015: "不可購買自己上架的商品",
 	4091: "訂單金額已變動",
 	4092: "您已有未付款訂單：%s，請先完成付款或取消後再下單",
-	6001: "找不到購物車項目",
-	6002: "商品不存在或已下架",
-	6003: "商品處於結帳鎖定狀態",
 	6005: "結帳鎖定失敗",
-	6006: "不可將自己上架的商品加入購物車",
-	6007: "商品資訊格式異常：%s",
-	6008: "sku_ids 不可為空",
-	6009: "sku_ids 不可重複",
-	6010: "您已達該商品購買上限（上限 %d 件）",
 	7001: "優惠券不存在",
 	7002: "優惠券已過期",
 	7003: "優惠券已使用",

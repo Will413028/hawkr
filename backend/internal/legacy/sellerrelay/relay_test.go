@@ -89,8 +89,6 @@ func work(w *Worker, args river.JobArgs) error {
 		return w.storeRetired(ctx, a)
 	case StoreSuspendedArgs:
 		return w.storeSuspended(ctx, a)
-	case StoreProfileChangedArgs:
-		return w.storeProfileChanged(ctx, a)
 	case StoreExposureChangedArgs:
 		return w.storeExposureChanged(ctx, a)
 	}
@@ -163,13 +161,6 @@ func TestSellerSuspendedReadFailureIsRetriedNotPublishedWithoutAReason(t *testin
 	}
 }
 
-func TestSellerProfileChangedWire(t *testing.T) {
-	a, got := run(t, &fakeStores{}, OnStoreProfileChanged, seller.StoreProfileChanged{OccurredAt: occurredAt, EventID: eventID, StoreID: 91})
-	check(t, "seller.profile.changed", a, got, "hawkr.seller", "seller.profile.changed", map[string]any{
-		"event_id": eventID.String(), "event_type": "SELLER_PROFILE_CHANGED", "store_id": "91", "occurred_at": "2026-10-05T01:30:15Z",
-	})
-}
-
 func TestSellerExposureChangedWire(t *testing.T) {
 	a, got := run(t, &fakeStores{}, OnStoreExposureChanged, seller.StoreExposureChanged{OccurredAt: occurredAt, EventID: eventID, StoreID: 91, Exposable: true, Version: 4})
 	check(t, "seller.exposure.changed", a, got, "hawkr.seller", "seller.exposure.changed", map[string]any{
@@ -198,14 +189,14 @@ func (failingJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) er
 func TestKindsAreDistinct(t *testing.T) {
 	seen := map[string]bool{}
 	for _, a := range []river.JobArgs{
-		StoreRetiredArgs{}, StoreSuspendedArgs{}, StoreProfileChangedArgs{}, StoreExposureChangedArgs{},
+		StoreRetiredArgs{}, StoreSuspendedArgs{}, StoreExposureChangedArgs{},
 	} {
 		if seen[a.Kind()] {
 			t.Errorf("duplicate kind %s", a.Kind())
 		}
 		seen[a.Kind()] = true
 	}
-	if len(seen) != 4 {
+	if len(seen) != 3 {
 		t.Fatalf("kinds=%d", len(seen))
 	}
 }

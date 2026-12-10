@@ -1318,6 +1318,6 @@ DELETE FROM cart_items WHERE id = :guest_item_id;
 
 | Enum | 值 | 定義來源 |
 |------|----|---------|
-| CartItemStatus | NORMAL / LOCKED | [業務狀態碼](../codemeta/business-status-codes.md#CartItemStatus) |
+| CartItemStatus | NORMAL / LOCKED | 業務狀態碼（B6-5 隨 cart-service 刪除） |
 | CartItemUnavailableReason | DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED | [業務類型碼](../codemeta/business-type-codes.md#CartItemUnavailableReason) |
 | GrpcResponseCode | 見 §4.4 | [錯誤碼](../codemeta/error-codes.md#GrpcResponseCode) |

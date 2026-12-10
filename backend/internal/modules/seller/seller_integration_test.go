@@ -537,12 +537,8 @@ func TestUpdateProfileVersionCAS(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var changed int
-	events.Subscribe(f.bus, func(context.Context, StoreProfileChanged) error {
-		changed++
-		return nil
-	})
 	_, s := f.open(t)
+	base := f.jobs.count(revalidate.Args{}.Kind())
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("missing version: %v", err)
 	}
@@ -554,8 +550,8 @@ func TestUpdateProfileVersionCAS(t *testing.T) {
 	}
 	current, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if *current.Prize != "金牌" || current.Version != s.Version+1 || changed != 1 {
-		t.Fatalf("store=%+v changed=%d", current, changed)
+	if *current.Prize != "金牌" || current.Version != s.Version+1 || f.jobs.count(revalidate.Args{}.Kind())-base != 1 {
+		t.Fatalf("store=%+v revalidations=%d", current, f.jobs.count(revalidate.Args{}.Kind())-base)
 	}
 }
 
@@ -1052,12 +1048,8 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var changed int
-	events.Subscribe(f.bus, func(context.Context, StoreProfileChanged) error {
-		changed++
-		return nil
-	})
 	_, s := f.open(t)
+	base := f.jobs.count(revalidate.Args{}.Kind())
 	for _, in := range []UpdateProfileInput{{}, {StoreName: ptr(s.StoreName), TownCode: ptr("63000050")}} {
 		in.StoreID, in.ExpectedVersion = s.StoreID, s.Version
 		same, err := f.module.UpdateProfile(ctx, in)
@@ -1066,8 +1058,8 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 			t.Fatalf("no-op bumped the version: %+v", same)
 		}
 	}
-	if changed != 0 {
-		t.Fatalf("no-op emitted %d events", changed)
+	if n := f.jobs.count(revalidate.Args{}.Kind()) - base; n != 0 {
+		t.Fatalf("no-op enqueued %d revalidations", n)
 	}
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 1}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale version: %v", err)

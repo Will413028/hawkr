@@ -26,8 +26,6 @@ services:
 
       ACCOUNT_SERVICE_HOST: host.docker.internal
       ACCOUNT_SERVICE_GRPC_PORT: 9941
-      CART_SERVICE_HOST: cart-service
-      CART_SERVICE_GRPC_PORT: 9927
       LEGACY_BUYER_GRPC_HOST: host.docker.internal
       LEGACY_BUYER_GRPC_PORT: 9941
       LEGACY_SELLER_GRPC_HOST: host.docker.internal
@@ -370,59 +368,6 @@ services:
 
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9922/actuator/health"]
-      interval: 60s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - hawkr-network
-
-  cart-service:
-    build:
-      context: .
-      dockerfile: services/java/cart-service/Dockerfile
-    image: hawkr/cart-service:latest
-    container_name: cart-service
-    restart: unless-stopped
-    ports:
-      - "9926:9926"
-      - "9927:9927"
-    environment:
-      INTERNAL_AUTH_MODE: ${INTERNAL_AUTH_MODE:-permissive}
-      INTERNAL_SERVICE_HMAC_SECRET: ${INTERNAL_SERVICE_HMAC_SECRET:-}
-      INTERNAL_SERVICE_HMAC_SECRET_PREV: ${INTERNAL_SERVICE_HMAC_SECRET_PREV:-}
-      MEDIA_BASE_URL: ${MEDIA_BASE_URL:?MEDIA_BASE_URL 必填：媒體公開網域，如 https://media.example.com}
-      TZ: UTC
-      SERVER_PORT: 9926
-      GRPC_PORT: 9927
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: hawkr_cart
-      DB_USER: dbadmin
-      DB_PASSWORD: Hawkr2024Admin
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: HawkrRedis2026
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USERNAME: guest
-      RABBITMQ_PASSWORD: guest
-      RABBITMQ_VHOST: /
-      PRODUCT_SERVICE_HOST: product-service
-      PRODUCT_SERVICE_GRPC_PORT: 9913
-      LEGACY_SELLER_GRPC_HOST: host.docker.internal
-      LEGACY_SELLER_GRPC_PORT: 9941
-      LEGACY_BUYER_GRPC_HOST: host.docker.internal
-      LEGACY_BUYER_GRPC_PORT: 9941
-      FLYWAY_ENABLED: "true"
-      NACOS_ENABLED: "false"
-      UNLOCK_EXPIRED_ENABLED: ${UNLOCK_EXPIRED_ENABLED:-true}
-      GUEST_CLEANUP_ENABLED: ${GUEST_CLEANUP_ENABLED:-true}
-      GUEST_CLEANUP_DAYS: ${GUEST_CLEANUP_DAYS:-30}
-      JAVA_OPTS: ${JAVA_OPTS}
-      SKIP_ACCOUNT_TYPE_CHECK: ${SKIP_ACCOUNT_TYPE_CHECK:-true}
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9926/actuator/health"]
       interval: 60s
       timeout: 10s
       retries: 3

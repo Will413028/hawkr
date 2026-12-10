@@ -45,7 +45,7 @@ func (h *Holder) ListSellerSkus(c *gin.Context) {
 		return
 	}
 
-	accountID := getProductAccountID(c)
+	accountID := getOptionalAccountID(c)
 	if accountID != 0 && isSellerRole(c) {
 		if resolved, err := h.Store.CurrentStoreID(c.Request.Context(), identity.AccountID(accountID)); err == nil {
 			accountID = int64(resolved)

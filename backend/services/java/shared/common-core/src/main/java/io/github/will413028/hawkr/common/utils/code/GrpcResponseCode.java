@@ -29,15 +29,7 @@ public enum GrpcResponseCode {
     CHECKOUT_PRICE_CHANGED(4091, "訂單金額已變動"),
     ORDER_ALREADY_CREATED(4092, "您已有未付款訂單：%s，請先完成付款或取消後再下單"),
 
-    CART_ITEM_NOT_FOUND(6001, "找不到購物車項目"),
-    INVALID_SKU(6002, "商品不存在或已下架"),
-    CART_ITEM_LOCKED(6003, "商品處於結帳鎖定狀態"),
     CHECKOUT_LOCK_FAILED(6005, "結帳鎖定失敗"),
-    CART_SELF_ITEM_NOT_ALLOWED(6006, "不可將自己上架的商品加入購物車"),
-    CART_PRODUCT_DATA_INVALID(6007, "商品資訊格式異常：%s"),
-    CART_SKU_IDS_REQUIRED(6008, "sku_ids 不可為空"),
-    CART_SKU_IDS_DUPLICATED(6009, "sku_ids 不可重複"),
-    CART_QUANTITY_EXCEEDS_MAX_LIMIT(6010, "您已達該商品購買上限（上限 %d 件）"),
 
     COUPON_NOT_FOUND(7001, "優惠券不存在"),
     COUPON_EXPIRED(7002, "優惠券已過期"),

@@ -2,7 +2,6 @@ package io.github.will413028.hawkr.product.repository;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import io.github.will413028.hawkr.product.entity.ProductSkuEntity;
-import io.github.will413028.hawkr.product.entity.projection.SkuCartProjection;
 import io.github.will413028.hawkr.product.entity.projection.SkuNameProjection;
 import io.github.will413028.hawkr.product.entity.projection.SkuProductRef;
 import org.apache.ibatis.annotations.Delete;
@@ -69,26 +68,6 @@ public interface ProductSkuRepository extends BaseMapper<ProductSkuEntity> {
         </script>
         """)
     List<SkuProductRef> findSkuProductRefs(@Param("ids") List<Long> ids);
-
-    @Select("""
-        <script>
-        SELECT s.id AS skuId,
-               s.product_id AS productId,
-               s.stock_qty AS stockQty,
-               s.price AS price,
-               s.sale_price AS salePrice,
-               s.shipping_method::text AS shippingMethodJson,
-               p.status AS productStatus,
-               p.deleted_at AS productDeletedAt
-        FROM product_sku s
-        LEFT JOIN product p ON p.id = s.product_id
-        WHERE s.id IN
-        <foreach item="id" collection="ids" open="(" separator="," close=")">
-            #{id}
-        </foreach>
-        </script>
-        """)
-    List<SkuCartProjection> findCartInfoBySkuIds(@Param("ids") List<Long> ids);
 
     @Select("""
         <script>

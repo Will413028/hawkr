@@ -24,7 +24,6 @@
 
         <module>product-service</module>
         <module>order-service</module>
-        <module>cart-service</module>
         <module>aftersales-service</module>
     </modules>
 </project>

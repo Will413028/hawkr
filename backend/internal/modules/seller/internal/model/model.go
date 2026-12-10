@@ -280,12 +280,6 @@ type StoreOpened struct {
 	StoreID, StoreCode, AccountID int64
 }
 
-type StoreProfileChanged struct {
-	OccurredAt time.Time
-	EventID    uuid.UUID
-	StoreID    int64
-}
-
 type StoreSuspended struct {
 	OccurredAt                   time.Time
 	EventID                      uuid.UUID

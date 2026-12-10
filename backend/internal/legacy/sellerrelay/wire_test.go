@@ -91,9 +91,8 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 		path, old string
 		mine      reflect.Type
 	}{
-		"seller.deleted":         {mqEvents, "SellerDeletedEvent", reflect.TypeOf(sellerDeleted{})},
-		"seller.suspended":       {mqEvents, "SellerSuspendedEvent", reflect.TypeOf(sellerSuspended{})},
-		"seller.profile.changed": {mqEvents, "SellerProfileChangedEvent", reflect.TypeOf(sellerProfileChanged{})},
+		"seller.deleted":   {mqEvents, "SellerDeletedEvent", reflect.TypeOf(sellerDeleted{})},
+		"seller.suspended": {mqEvents, "SellerSuspendedEvent", reflect.TypeOf(sellerSuspended{})},
 	} {
 		want, got := oldFields(t, c.path, c.old), newFields(c.mine)
 		delete(want, "correlation_id")

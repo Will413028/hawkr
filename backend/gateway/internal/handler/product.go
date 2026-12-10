@@ -125,18 +125,6 @@ func parseHashtagsQuery(raw string) []string {
 	return out
 }
 
-func getProductAccountID(c *gin.Context) int64 {
-	accountIDRaw, exists := c.Get("accountId")
-	if !exists {
-		return 0
-	}
-	accountID, ok := accountIDRaw.(int64)
-	if !ok {
-		return 0
-	}
-	return accountID
-}
-
 func toShippingMethodResponses(in []*pb.ShippingMethod) []ShippingMethodResponse {
 	if len(in) == 0 {
 		return nil
@@ -254,7 +242,7 @@ func (h *Holder) GetProductList(c *gin.Context) {
 	followedProductOnly := strings.EqualFold(c.DefaultQuery("followed_product_only", ""), "true")
 	followedSellerOnly := strings.EqualFold(c.DefaultQuery("followed_seller_only", ""), "true")
 
-	accountID := getProductAccountID(c)
+	accountID := getOptionalAccountID(c)
 
 	var viewerBuyerID int64
 	if followedProductOnly || followedSellerOnly {
@@ -609,7 +597,7 @@ func (h *Holder) GetProductDetailByID(c *gin.Context) {
 		return
 	}
 
-	accountID := getProductAccountID(c)
+	accountID := getOptionalAccountID(c)
 	buyerAccountID := accountID
 	if accountID != 0 && isSellerRole(c) {
 		if resolved, err := h.Store.CurrentStoreID(c.Request.Context(), identity.AccountID(accountID)); err == nil {
@@ -731,7 +719,7 @@ func (h *Holder) GetProductInfoByID(c *gin.Context) {
 		CreatedAt:    p.CreatedAt,
 	}
 
-	accountID := getProductAccountID(c)
+	accountID := getOptionalAccountID(c)
 	if accountID != 0 {
 		if buyerID, berr := h.BuyerID.CurrentBuyerID(c.Request.Context(), identity.AccountID(accountID)); berr != nil {
 			pkglogger.Debug(c.Request.Context(), "Failed to resolve buyer id for restock subscription aggregation", zap.Error(berr))
@@ -841,7 +829,7 @@ func (h *Holder) GetRelatedProducts(c *gin.Context) {
 		})
 	}
 
-	accountID := getProductAccountID(c)
+	accountID := getOptionalAccountID(c)
 	if accountID != 0 && len(products) > 0 {
 		ids := make([]string, 0, len(products))
 		idx := make(map[string]int, len(products))

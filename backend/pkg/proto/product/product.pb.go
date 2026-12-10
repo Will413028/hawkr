@@ -4209,416 +4209,6 @@ func (x *PurgeCacheResult) GetDescription() string {
 	return ""
 }
 
-type GetProductSimpleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SkuId         string                 `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"` // catalog 的 SKU ID（UUID 字串）
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetProductSimpleRequest) Reset() {
-	*x = GetProductSimpleRequest{}
-	mi := &file_product_product_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetProductSimpleRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetProductSimpleRequest) ProtoMessage() {}
-
-func (x *GetProductSimpleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetProductSimpleRequest.ProtoReflect.Descriptor instead.
-func (*GetProductSimpleRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *GetProductSimpleRequest) GetSkuId() string {
-	if x != nil {
-		return x.SkuId
-	}
-	return ""
-}
-
-type GetProductSimpleResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ProductSimpleInfo     `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetProductSimpleResponse) Reset() {
-	*x = GetProductSimpleResponse{}
-	mi := &file_product_product_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetProductSimpleResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetProductSimpleResponse) ProtoMessage() {}
-
-func (x *GetProductSimpleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetProductSimpleResponse.ProtoReflect.Descriptor instead.
-func (*GetProductSimpleResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *GetProductSimpleResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetProductSimpleResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetProductSimpleResponse) GetData() *ProductSimpleInfo {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-// 商品簡化資訊（供 Cart AddItem 驗證與快照使用）
-type ProductSimpleInfo struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	SkuId          string                 `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`                              // catalog 的 SKU ID（UUID 字串）
-	StoreId        string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`                        // 賣家 store 代理鍵（= product.store_id，數字字串；② re-key）
-	IsActive       bool                   `protobuf:"varint,3,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`                    // 是否上架可售（product.status == '4004' 且未軟刪除）
-	Name           string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`                                             // 商品名稱（product.name）
-	Price          string                 `protobuf:"bytes,5,opt,name=price,proto3" json:"price,omitempty"`                                           // **實際成交單價**（有特價=sale_price，否則=list price，新台幣元，數字字串）。Cart AddItem 寫入 added_unit_price
-	MaxLimit       string                 `protobuf:"bytes,6,opt,name=max_limit,json=maxLimit,proto3" json:"max_limit,omitempty"`                     // 限購上限（= product_sku.stock_qty，當前庫存，數字字串）
-	ProductId      string                 `protobuf:"bytes,7,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`                  // 商品 ID（UUID 字串）
-	SkuName        string                 `protobuf:"bytes,8,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`                        // SKU 規格名稱（product_sku.sku_name）
-	ImageObjectKey string                 `protobuf:"bytes,9,opt,name=image_object_key,json=imageObjectKey,proto3" json:"image_object_key,omitempty"` // 商品主圖 objectKey（product.gallery[0].objectKey）
-	DeliveryTemps  []string               `protobuf:"bytes,10,rep,name=delivery_temps,json=deliveryTemps,proto3" json:"delivery_temps,omitempty"`     // SKU 支援的配送溫層 value（如 ["3201","3202"]）
-	ListPrice      string                 `protobuf:"bytes,11,opt,name=list_price,json=listPrice,proto3" json:"list_price,omitempty"`                 // **原價快照**（永遠 = SKU.price，數字字串）。Cart AddItem 寫入 added_list_price
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *ProductSimpleInfo) Reset() {
-	*x = ProductSimpleInfo{}
-	mi := &file_product_product_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProductSimpleInfo) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProductSimpleInfo) ProtoMessage() {}
-
-func (x *ProductSimpleInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProductSimpleInfo.ProtoReflect.Descriptor instead.
-func (*ProductSimpleInfo) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *ProductSimpleInfo) GetSkuId() string {
-	if x != nil {
-		return x.SkuId
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetIsActive() bool {
-	if x != nil {
-		return x.IsActive
-	}
-	return false
-}
-
-func (x *ProductSimpleInfo) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetPrice() string {
-	if x != nil {
-		return x.Price
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetMaxLimit() string {
-	if x != nil {
-		return x.MaxLimit
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetProductId() string {
-	if x != nil {
-		return x.ProductId
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetSkuName() string {
-	if x != nil {
-		return x.SkuName
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetImageObjectKey() string {
-	if x != nil {
-		return x.ImageObjectKey
-	}
-	return ""
-}
-
-func (x *ProductSimpleInfo) GetDeliveryTemps() []string {
-	if x != nil {
-		return x.DeliveryTemps
-	}
-	return nil
-}
-
-func (x *ProductSimpleInfo) GetListPrice() string {
-	if x != nil {
-		return x.ListPrice
-	}
-	return ""
-}
-
-type BatchGetSkuCartInfoRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SkuIds        []string               `protobuf:"bytes,1,rep,name=sku_ids,json=skuIds,proto3" json:"sku_ids,omitempty"` // SKU ID 列表（UUID 字串）
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BatchGetSkuCartInfoRequest) Reset() {
-	*x = BatchGetSkuCartInfoRequest{}
-	mi := &file_product_product_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BatchGetSkuCartInfoRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BatchGetSkuCartInfoRequest) ProtoMessage() {}
-
-func (x *BatchGetSkuCartInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BatchGetSkuCartInfoRequest.ProtoReflect.Descriptor instead.
-func (*BatchGetSkuCartInfoRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *BatchGetSkuCartInfoRequest) GetSkuIds() []string {
-	if x != nil {
-		return x.SkuIds
-	}
-	return nil
-}
-
-type BatchGetSkuCartInfoResponse struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Code          int32                   `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                  `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Skus          map[string]*SkuCartInfo `protobuf:"bytes,3,rep,name=skus,proto3" json:"skus,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // key = sku_id（UUID 字串）
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BatchGetSkuCartInfoResponse) Reset() {
-	*x = BatchGetSkuCartInfoResponse{}
-	mi := &file_product_product_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BatchGetSkuCartInfoResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BatchGetSkuCartInfoResponse) ProtoMessage() {}
-
-func (x *BatchGetSkuCartInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BatchGetSkuCartInfoResponse.ProtoReflect.Descriptor instead.
-func (*BatchGetSkuCartInfoResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *BatchGetSkuCartInfoResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *BatchGetSkuCartInfoResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *BatchGetSkuCartInfoResponse) GetSkus() map[string]*SkuCartInfo {
-	if x != nil {
-		return x.Skus
-	}
-	return nil
-}
-
-// 購物車列表用的 SKU 即時資訊
-type SkuCartInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StockQty      string                 `protobuf:"bytes,1,opt,name=stock_qty,json=stockQty,proto3" json:"stock_qty,omitempty"`                // 即時庫存（數字字串）
-	DeliveryTemps []string               `protobuf:"bytes,2,rep,name=delivery_temps,json=deliveryTemps,proto3" json:"delivery_temps,omitempty"` // 支援的配送溫層 value（如 ["3201","3202"]）
-	Price         string                 `protobuf:"bytes,3,opt,name=price,proto3" json:"price,omitempty"`                                      // 即時**實際成交單價**（有特價=sale_price，否則=list price，數字字串）
-	IsActive      bool                   `protobuf:"varint,4,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`               // 是否上架可售
-	ListPrice     string                 `protobuf:"bytes,5,opt,name=list_price,json=listPrice,proto3" json:"list_price,omitempty"`             // 即時原價（永遠 = SKU.price，數字字串）。供前端比對「商品已調整為特價/新原價」
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SkuCartInfo) Reset() {
-	*x = SkuCartInfo{}
-	mi := &file_product_product_proto_msgTypes[53]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SkuCartInfo) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SkuCartInfo) ProtoMessage() {}
-
-func (x *SkuCartInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[53]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SkuCartInfo.ProtoReflect.Descriptor instead.
-func (*SkuCartInfo) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{53}
-}
-
-func (x *SkuCartInfo) GetStockQty() string {
-	if x != nil {
-		return x.StockQty
-	}
-	return ""
-}
-
-func (x *SkuCartInfo) GetDeliveryTemps() []string {
-	if x != nil {
-		return x.DeliveryTemps
-	}
-	return nil
-}
-
-func (x *SkuCartInfo) GetPrice() string {
-	if x != nil {
-		return x.Price
-	}
-	return ""
-}
-
-func (x *SkuCartInfo) GetIsActive() bool {
-	if x != nil {
-		return x.IsActive
-	}
-	return false
-}
-
-func (x *SkuCartInfo) GetListPrice() string {
-	if x != nil {
-		return x.ListPrice
-	}
-	return ""
-}
-
 type BatchGetProductForCheckoutRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SkuIds        []string               `protobuf:"bytes,1,rep,name=sku_ids,json=skuIds,proto3" json:"sku_ids,omitempty"` // 批次查詢的 SKU ID（UUID 字串，長度 ≤ 100）
@@ -4628,7 +4218,7 @@ type BatchGetProductForCheckoutRequest struct {
 
 func (x *BatchGetProductForCheckoutRequest) Reset() {
 	*x = BatchGetProductForCheckoutRequest{}
-	mi := &file_product_product_proto_msgTypes[54]
+	mi := &file_product_product_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4640,7 +4230,7 @@ func (x *BatchGetProductForCheckoutRequest) String() string {
 func (*BatchGetProductForCheckoutRequest) ProtoMessage() {}
 
 func (x *BatchGetProductForCheckoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[54]
+	mi := &file_product_product_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4653,7 +4243,7 @@ func (x *BatchGetProductForCheckoutRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use BatchGetProductForCheckoutRequest.ProtoReflect.Descriptor instead.
 func (*BatchGetProductForCheckoutRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{54}
+	return file_product_product_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *BatchGetProductForCheckoutRequest) GetSkuIds() []string {
@@ -4673,7 +4263,7 @@ type BatchGetProductForCheckoutResponse struct {
 
 func (x *BatchGetProductForCheckoutResponse) Reset() {
 	*x = BatchGetProductForCheckoutResponse{}
-	mi := &file_product_product_proto_msgTypes[55]
+	mi := &file_product_product_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4685,7 +4275,7 @@ func (x *BatchGetProductForCheckoutResponse) String() string {
 func (*BatchGetProductForCheckoutResponse) ProtoMessage() {}
 
 func (x *BatchGetProductForCheckoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[55]
+	mi := &file_product_product_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4698,7 +4288,7 @@ func (x *BatchGetProductForCheckoutResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use BatchGetProductForCheckoutResponse.ProtoReflect.Descriptor instead.
 func (*BatchGetProductForCheckoutResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{55}
+	return file_product_product_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *BatchGetProductForCheckoutResponse) GetCode() int32 {
@@ -4742,7 +4332,7 @@ type ProductForCheckoutInfo struct {
 
 func (x *ProductForCheckoutInfo) Reset() {
 	*x = ProductForCheckoutInfo{}
-	mi := &file_product_product_proto_msgTypes[56]
+	mi := &file_product_product_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4754,7 +4344,7 @@ func (x *ProductForCheckoutInfo) String() string {
 func (*ProductForCheckoutInfo) ProtoMessage() {}
 
 func (x *ProductForCheckoutInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[56]
+	mi := &file_product_product_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4767,7 +4357,7 @@ func (x *ProductForCheckoutInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductForCheckoutInfo.ProtoReflect.Descriptor instead.
 func (*ProductForCheckoutInfo) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{56}
+	return file_product_product_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ProductForCheckoutInfo) GetSkuId() string {
@@ -4906,7 +4496,7 @@ type GetRelatedProductsRequest struct {
 
 func (x *GetRelatedProductsRequest) Reset() {
 	*x = GetRelatedProductsRequest{}
-	mi := &file_product_product_proto_msgTypes[57]
+	mi := &file_product_product_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4918,7 +4508,7 @@ func (x *GetRelatedProductsRequest) String() string {
 func (*GetRelatedProductsRequest) ProtoMessage() {}
 
 func (x *GetRelatedProductsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[57]
+	mi := &file_product_product_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4931,7 +4521,7 @@ func (x *GetRelatedProductsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRelatedProductsRequest.ProtoReflect.Descriptor instead.
 func (*GetRelatedProductsRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{57}
+	return file_product_product_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetRelatedProductsRequest) GetProductId() string {
@@ -4959,7 +4549,7 @@ type GetRelatedProductsResponse struct {
 
 func (x *GetRelatedProductsResponse) Reset() {
 	*x = GetRelatedProductsResponse{}
-	mi := &file_product_product_proto_msgTypes[58]
+	mi := &file_product_product_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4971,7 +4561,7 @@ func (x *GetRelatedProductsResponse) String() string {
 func (*GetRelatedProductsResponse) ProtoMessage() {}
 
 func (x *GetRelatedProductsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[58]
+	mi := &file_product_product_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4984,7 +4574,7 @@ func (x *GetRelatedProductsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRelatedProductsResponse.ProtoReflect.Descriptor instead.
 func (*GetRelatedProductsResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{58}
+	return file_product_product_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetRelatedProductsResponse) GetCode() int32 {
@@ -5018,7 +4608,7 @@ type VerifyCertificationRequest struct {
 
 func (x *VerifyCertificationRequest) Reset() {
 	*x = VerifyCertificationRequest{}
-	mi := &file_product_product_proto_msgTypes[59]
+	mi := &file_product_product_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5030,7 +4620,7 @@ func (x *VerifyCertificationRequest) String() string {
 func (*VerifyCertificationRequest) ProtoMessage() {}
 
 func (x *VerifyCertificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[59]
+	mi := &file_product_product_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5043,7 +4633,7 @@ func (x *VerifyCertificationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCertificationRequest.ProtoReflect.Descriptor instead.
 func (*VerifyCertificationRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{59}
+	return file_product_product_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *VerifyCertificationRequest) GetCertNo() string {
@@ -5074,7 +4664,7 @@ type VerifyCertificationResponse struct {
 
 func (x *VerifyCertificationResponse) Reset() {
 	*x = VerifyCertificationResponse{}
-	mi := &file_product_product_proto_msgTypes[60]
+	mi := &file_product_product_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5086,7 +4676,7 @@ func (x *VerifyCertificationResponse) String() string {
 func (*VerifyCertificationResponse) ProtoMessage() {}
 
 func (x *VerifyCertificationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[60]
+	mi := &file_product_product_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5099,7 +4689,7 @@ func (x *VerifyCertificationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCertificationResponse.ProtoReflect.Descriptor instead.
 func (*VerifyCertificationResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{60}
+	return file_product_product_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *VerifyCertificationResponse) GetCode() int32 {
@@ -5141,7 +4731,7 @@ type ListProductsByCategoryForAdminRequest struct {
 
 func (x *ListProductsByCategoryForAdminRequest) Reset() {
 	*x = ListProductsByCategoryForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[61]
+	mi := &file_product_product_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5153,7 +4743,7 @@ func (x *ListProductsByCategoryForAdminRequest) String() string {
 func (*ListProductsByCategoryForAdminRequest) ProtoMessage() {}
 
 func (x *ListProductsByCategoryForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[61]
+	mi := &file_product_product_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5166,7 +4756,7 @@ func (x *ListProductsByCategoryForAdminRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ListProductsByCategoryForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListProductsByCategoryForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{61}
+	return file_product_product_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListProductsByCategoryForAdminRequest) GetCategoryId() string {
@@ -5204,7 +4794,7 @@ type ListProductsByCategoryForAdminResponse struct {
 
 func (x *ListProductsByCategoryForAdminResponse) Reset() {
 	*x = ListProductsByCategoryForAdminResponse{}
-	mi := &file_product_product_proto_msgTypes[62]
+	mi := &file_product_product_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5216,7 +4806,7 @@ func (x *ListProductsByCategoryForAdminResponse) String() string {
 func (*ListProductsByCategoryForAdminResponse) ProtoMessage() {}
 
 func (x *ListProductsByCategoryForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[62]
+	mi := &file_product_product_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5229,7 +4819,7 @@ func (x *ListProductsByCategoryForAdminResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ListProductsByCategoryForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListProductsByCategoryForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{62}
+	return file_product_product_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListProductsByCategoryForAdminResponse) GetCode() int32 {
@@ -5289,7 +4879,7 @@ type BatchChangeProductCategoryForAdminRequest struct {
 
 func (x *BatchChangeProductCategoryForAdminRequest) Reset() {
 	*x = BatchChangeProductCategoryForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[63]
+	mi := &file_product_product_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5301,7 +4891,7 @@ func (x *BatchChangeProductCategoryForAdminRequest) String() string {
 func (*BatchChangeProductCategoryForAdminRequest) ProtoMessage() {}
 
 func (x *BatchChangeProductCategoryForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[63]
+	mi := &file_product_product_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5314,7 +4904,7 @@ func (x *BatchChangeProductCategoryForAdminRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use BatchChangeProductCategoryForAdminRequest.ProtoReflect.Descriptor instead.
 func (*BatchChangeProductCategoryForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{63}
+	return file_product_product_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *BatchChangeProductCategoryForAdminRequest) GetProductIds() []string {
@@ -5356,7 +4946,7 @@ type BatchChangeProductCategoryForAdminResponse struct {
 
 func (x *BatchChangeProductCategoryForAdminResponse) Reset() {
 	*x = BatchChangeProductCategoryForAdminResponse{}
-	mi := &file_product_product_proto_msgTypes[64]
+	mi := &file_product_product_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5368,7 +4958,7 @@ func (x *BatchChangeProductCategoryForAdminResponse) String() string {
 func (*BatchChangeProductCategoryForAdminResponse) ProtoMessage() {}
 
 func (x *BatchChangeProductCategoryForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[64]
+	mi := &file_product_product_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5381,7 +4971,7 @@ func (x *BatchChangeProductCategoryForAdminResponse) ProtoReflect() protoreflect
 
 // Deprecated: Use BatchChangeProductCategoryForAdminResponse.ProtoReflect.Descriptor instead.
 func (*BatchChangeProductCategoryForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{64}
+	return file_product_product_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *BatchChangeProductCategoryForAdminResponse) GetCode() int32 {
@@ -5417,7 +5007,7 @@ type HashtagItem struct {
 
 func (x *HashtagItem) Reset() {
 	*x = HashtagItem{}
-	mi := &file_product_product_proto_msgTypes[65]
+	mi := &file_product_product_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5429,7 +5019,7 @@ func (x *HashtagItem) String() string {
 func (*HashtagItem) ProtoMessage() {}
 
 func (x *HashtagItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[65]
+	mi := &file_product_product_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5442,7 +5032,7 @@ func (x *HashtagItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HashtagItem.ProtoReflect.Descriptor instead.
 func (*HashtagItem) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{65}
+	return file_product_product_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *HashtagItem) GetName() string {
@@ -5477,7 +5067,7 @@ type SearchHashtagsRequest struct {
 
 func (x *SearchHashtagsRequest) Reset() {
 	*x = SearchHashtagsRequest{}
-	mi := &file_product_product_proto_msgTypes[66]
+	mi := &file_product_product_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5489,7 +5079,7 @@ func (x *SearchHashtagsRequest) String() string {
 func (*SearchHashtagsRequest) ProtoMessage() {}
 
 func (x *SearchHashtagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[66]
+	mi := &file_product_product_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5502,7 +5092,7 @@ func (x *SearchHashtagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHashtagsRequest.ProtoReflect.Descriptor instead.
 func (*SearchHashtagsRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{66}
+	return file_product_product_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SearchHashtagsRequest) GetPrefix() string {
@@ -5537,7 +5127,7 @@ type SearchHashtagsResponse struct {
 
 func (x *SearchHashtagsResponse) Reset() {
 	*x = SearchHashtagsResponse{}
-	mi := &file_product_product_proto_msgTypes[67]
+	mi := &file_product_product_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5549,7 +5139,7 @@ func (x *SearchHashtagsResponse) String() string {
 func (*SearchHashtagsResponse) ProtoMessage() {}
 
 func (x *SearchHashtagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[67]
+	mi := &file_product_product_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5562,7 +5152,7 @@ func (x *SearchHashtagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHashtagsResponse.ProtoReflect.Descriptor instead.
 func (*SearchHashtagsResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{67}
+	return file_product_product_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SearchHashtagsResponse) GetCode() int32 {
@@ -5597,7 +5187,7 @@ type GetPopularHashtagsRequest struct {
 
 func (x *GetPopularHashtagsRequest) Reset() {
 	*x = GetPopularHashtagsRequest{}
-	mi := &file_product_product_proto_msgTypes[68]
+	mi := &file_product_product_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5609,7 +5199,7 @@ func (x *GetPopularHashtagsRequest) String() string {
 func (*GetPopularHashtagsRequest) ProtoMessage() {}
 
 func (x *GetPopularHashtagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[68]
+	mi := &file_product_product_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5622,7 +5212,7 @@ func (x *GetPopularHashtagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPopularHashtagsRequest.ProtoReflect.Descriptor instead.
 func (*GetPopularHashtagsRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{68}
+	return file_product_product_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GetPopularHashtagsRequest) GetStartFrom() string {
@@ -5657,7 +5247,7 @@ type GetPopularHashtagsResponse struct {
 
 func (x *GetPopularHashtagsResponse) Reset() {
 	*x = GetPopularHashtagsResponse{}
-	mi := &file_product_product_proto_msgTypes[69]
+	mi := &file_product_product_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5669,7 +5259,7 @@ func (x *GetPopularHashtagsResponse) String() string {
 func (*GetPopularHashtagsResponse) ProtoMessage() {}
 
 func (x *GetPopularHashtagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[69]
+	mi := &file_product_product_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5682,7 +5272,7 @@ func (x *GetPopularHashtagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPopularHashtagsResponse.ProtoReflect.Descriptor instead.
 func (*GetPopularHashtagsResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{69}
+	return file_product_product_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetPopularHashtagsResponse) GetCode() int32 {
@@ -5717,7 +5307,7 @@ type PopularHashtagItem struct {
 
 func (x *PopularHashtagItem) Reset() {
 	*x = PopularHashtagItem{}
-	mi := &file_product_product_proto_msgTypes[70]
+	mi := &file_product_product_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5729,7 +5319,7 @@ func (x *PopularHashtagItem) String() string {
 func (*PopularHashtagItem) ProtoMessage() {}
 
 func (x *PopularHashtagItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[70]
+	mi := &file_product_product_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5742,7 +5332,7 @@ func (x *PopularHashtagItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PopularHashtagItem.ProtoReflect.Descriptor instead.
 func (*PopularHashtagItem) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{70}
+	return file_product_product_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *PopularHashtagItem) GetHashtag() string {
@@ -5769,7 +5359,7 @@ type GetPublicOriginsSummaryRequest struct {
 
 func (x *GetPublicOriginsSummaryRequest) Reset() {
 	*x = GetPublicOriginsSummaryRequest{}
-	mi := &file_product_product_proto_msgTypes[71]
+	mi := &file_product_product_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5781,7 +5371,7 @@ func (x *GetPublicOriginsSummaryRequest) String() string {
 func (*GetPublicOriginsSummaryRequest) ProtoMessage() {}
 
 func (x *GetPublicOriginsSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[71]
+	mi := &file_product_product_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5794,7 +5384,7 @@ func (x *GetPublicOriginsSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicOriginsSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicOriginsSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{71}
+	return file_product_product_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *GetPublicOriginsSummaryRequest) GetCategoryId() string {
@@ -5822,7 +5412,7 @@ type GetPublicOriginsSummaryResponse struct {
 
 func (x *GetPublicOriginsSummaryResponse) Reset() {
 	*x = GetPublicOriginsSummaryResponse{}
-	mi := &file_product_product_proto_msgTypes[72]
+	mi := &file_product_product_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5834,7 +5424,7 @@ func (x *GetPublicOriginsSummaryResponse) String() string {
 func (*GetPublicOriginsSummaryResponse) ProtoMessage() {}
 
 func (x *GetPublicOriginsSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[72]
+	mi := &file_product_product_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5847,7 +5437,7 @@ func (x *GetPublicOriginsSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicOriginsSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetPublicOriginsSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{72}
+	return file_product_product_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *GetPublicOriginsSummaryResponse) GetCode() int32 {
@@ -5881,7 +5471,7 @@ type OriginSummaryItem struct {
 
 func (x *OriginSummaryItem) Reset() {
 	*x = OriginSummaryItem{}
-	mi := &file_product_product_proto_msgTypes[73]
+	mi := &file_product_product_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5893,7 +5483,7 @@ func (x *OriginSummaryItem) String() string {
 func (*OriginSummaryItem) ProtoMessage() {}
 
 func (x *OriginSummaryItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[73]
+	mi := &file_product_product_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5906,7 +5496,7 @@ func (x *OriginSummaryItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OriginSummaryItem.ProtoReflect.Descriptor instead.
 func (*OriginSummaryItem) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{73}
+	return file_product_product_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *OriginSummaryItem) GetOrigin() string {
@@ -5931,7 +5521,7 @@ type GetPublicSellerCitiesSummaryRequest struct {
 
 func (x *GetPublicSellerCitiesSummaryRequest) Reset() {
 	*x = GetPublicSellerCitiesSummaryRequest{}
-	mi := &file_product_product_proto_msgTypes[74]
+	mi := &file_product_product_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5943,7 +5533,7 @@ func (x *GetPublicSellerCitiesSummaryRequest) String() string {
 func (*GetPublicSellerCitiesSummaryRequest) ProtoMessage() {}
 
 func (x *GetPublicSellerCitiesSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[74]
+	mi := &file_product_product_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5956,7 +5546,7 @@ func (x *GetPublicSellerCitiesSummaryRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use GetPublicSellerCitiesSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicSellerCitiesSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{74}
+	return file_product_product_proto_rawDescGZIP(), []int{68}
 }
 
 type GetPublicSellerCitiesSummaryResponse struct {
@@ -5970,7 +5560,7 @@ type GetPublicSellerCitiesSummaryResponse struct {
 
 func (x *GetPublicSellerCitiesSummaryResponse) Reset() {
 	*x = GetPublicSellerCitiesSummaryResponse{}
-	mi := &file_product_product_proto_msgTypes[75]
+	mi := &file_product_product_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5982,7 +5572,7 @@ func (x *GetPublicSellerCitiesSummaryResponse) String() string {
 func (*GetPublicSellerCitiesSummaryResponse) ProtoMessage() {}
 
 func (x *GetPublicSellerCitiesSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[75]
+	mi := &file_product_product_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5995,7 +5585,7 @@ func (x *GetPublicSellerCitiesSummaryResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetPublicSellerCitiesSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetPublicSellerCitiesSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{75}
+	return file_product_product_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *GetPublicSellerCitiesSummaryResponse) GetCode() int32 {
@@ -6032,7 +5622,7 @@ type SellerCitySummaryItem struct {
 
 func (x *SellerCitySummaryItem) Reset() {
 	*x = SellerCitySummaryItem{}
-	mi := &file_product_product_proto_msgTypes[76]
+	mi := &file_product_product_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6044,7 +5634,7 @@ func (x *SellerCitySummaryItem) String() string {
 func (*SellerCitySummaryItem) ProtoMessage() {}
 
 func (x *SellerCitySummaryItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[76]
+	mi := &file_product_product_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6057,7 +5647,7 @@ func (x *SellerCitySummaryItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerCitySummaryItem.ProtoReflect.Descriptor instead.
 func (*SellerCitySummaryItem) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{76}
+	return file_product_product_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SellerCitySummaryItem) GetCityCode() string {
@@ -6103,7 +5693,7 @@ type ListStoreIDsWithPublicProductsInternalRequest struct {
 
 func (x *ListStoreIDsWithPublicProductsInternalRequest) Reset() {
 	*x = ListStoreIDsWithPublicProductsInternalRequest{}
-	mi := &file_product_product_proto_msgTypes[77]
+	mi := &file_product_product_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6115,7 +5705,7 @@ func (x *ListStoreIDsWithPublicProductsInternalRequest) String() string {
 func (*ListStoreIDsWithPublicProductsInternalRequest) ProtoMessage() {}
 
 func (x *ListStoreIDsWithPublicProductsInternalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[77]
+	mi := &file_product_product_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6128,7 +5718,7 @@ func (x *ListStoreIDsWithPublicProductsInternalRequest) ProtoReflect() protorefl
 
 // Deprecated: Use ListStoreIDsWithPublicProductsInternalRequest.ProtoReflect.Descriptor instead.
 func (*ListStoreIDsWithPublicProductsInternalRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{77}
+	return file_product_product_proto_rawDescGZIP(), []int{71}
 }
 
 type ListStoreIDsWithPublicProductsInternalResponse struct {
@@ -6146,7 +5736,7 @@ type ListStoreIDsWithPublicProductsInternalResponse struct {
 
 func (x *ListStoreIDsWithPublicProductsInternalResponse) Reset() {
 	*x = ListStoreIDsWithPublicProductsInternalResponse{}
-	mi := &file_product_product_proto_msgTypes[78]
+	mi := &file_product_product_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6158,7 +5748,7 @@ func (x *ListStoreIDsWithPublicProductsInternalResponse) String() string {
 func (*ListStoreIDsWithPublicProductsInternalResponse) ProtoMessage() {}
 
 func (x *ListStoreIDsWithPublicProductsInternalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[78]
+	mi := &file_product_product_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6171,7 +5761,7 @@ func (x *ListStoreIDsWithPublicProductsInternalResponse) ProtoReflect() protoref
 
 // Deprecated: Use ListStoreIDsWithPublicProductsInternalResponse.ProtoReflect.Descriptor instead.
 func (*ListStoreIDsWithPublicProductsInternalResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{78}
+	return file_product_product_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListStoreIDsWithPublicProductsInternalResponse) GetCode() int32 {
@@ -6239,7 +5829,7 @@ type ProductCertificationApplication struct {
 
 func (x *ProductCertificationApplication) Reset() {
 	*x = ProductCertificationApplication{}
-	mi := &file_product_product_proto_msgTypes[79]
+	mi := &file_product_product_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6251,7 +5841,7 @@ func (x *ProductCertificationApplication) String() string {
 func (*ProductCertificationApplication) ProtoMessage() {}
 
 func (x *ProductCertificationApplication) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[79]
+	mi := &file_product_product_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6264,7 +5854,7 @@ func (x *ProductCertificationApplication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductCertificationApplication.ProtoReflect.Descriptor instead.
 func (*ProductCertificationApplication) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{79}
+	return file_product_product_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ProductCertificationApplication) GetId() string {
@@ -6435,7 +6025,7 @@ type ProductCertificationSummary struct {
 
 func (x *ProductCertificationSummary) Reset() {
 	*x = ProductCertificationSummary{}
-	mi := &file_product_product_proto_msgTypes[80]
+	mi := &file_product_product_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6447,7 +6037,7 @@ func (x *ProductCertificationSummary) String() string {
 func (*ProductCertificationSummary) ProtoMessage() {}
 
 func (x *ProductCertificationSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[80]
+	mi := &file_product_product_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6460,7 +6050,7 @@ func (x *ProductCertificationSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductCertificationSummary.ProtoReflect.Descriptor instead.
 func (*ProductCertificationSummary) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{80}
+	return file_product_product_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ProductCertificationSummary) GetId() string {
@@ -6526,7 +6116,7 @@ type GovVerifyResult struct {
 
 func (x *GovVerifyResult) Reset() {
 	*x = GovVerifyResult{}
-	mi := &file_product_product_proto_msgTypes[81]
+	mi := &file_product_product_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6538,7 +6128,7 @@ func (x *GovVerifyResult) String() string {
 func (*GovVerifyResult) ProtoMessage() {}
 
 func (x *GovVerifyResult) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[81]
+	mi := &file_product_product_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6551,7 +6141,7 @@ func (x *GovVerifyResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GovVerifyResult.ProtoReflect.Descriptor instead.
 func (*GovVerifyResult) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{81}
+	return file_product_product_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *GovVerifyResult) GetCertType() string {
@@ -6668,7 +6258,7 @@ type ProductCertificationReviewEvent struct {
 
 func (x *ProductCertificationReviewEvent) Reset() {
 	*x = ProductCertificationReviewEvent{}
-	mi := &file_product_product_proto_msgTypes[82]
+	mi := &file_product_product_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6680,7 +6270,7 @@ func (x *ProductCertificationReviewEvent) String() string {
 func (*ProductCertificationReviewEvent) ProtoMessage() {}
 
 func (x *ProductCertificationReviewEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[82]
+	mi := &file_product_product_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6693,7 +6283,7 @@ func (x *ProductCertificationReviewEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductCertificationReviewEvent.ProtoReflect.Descriptor instead.
 func (*ProductCertificationReviewEvent) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{82}
+	return file_product_product_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ProductCertificationReviewEvent) GetId() string {
@@ -6815,7 +6405,7 @@ type SubmitProductCertificationRequest struct {
 
 func (x *SubmitProductCertificationRequest) Reset() {
 	*x = SubmitProductCertificationRequest{}
-	mi := &file_product_product_proto_msgTypes[83]
+	mi := &file_product_product_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6827,7 +6417,7 @@ func (x *SubmitProductCertificationRequest) String() string {
 func (*SubmitProductCertificationRequest) ProtoMessage() {}
 
 func (x *SubmitProductCertificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[83]
+	mi := &file_product_product_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6840,7 +6430,7 @@ func (x *SubmitProductCertificationRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SubmitProductCertificationRequest.ProtoReflect.Descriptor instead.
 func (*SubmitProductCertificationRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{83}
+	return file_product_product_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *SubmitProductCertificationRequest) GetProductId() string {
@@ -6899,7 +6489,7 @@ type ListProductCertificationApplicationsRequest struct {
 
 func (x *ListProductCertificationApplicationsRequest) Reset() {
 	*x = ListProductCertificationApplicationsRequest{}
-	mi := &file_product_product_proto_msgTypes[84]
+	mi := &file_product_product_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6911,7 +6501,7 @@ func (x *ListProductCertificationApplicationsRequest) String() string {
 func (*ListProductCertificationApplicationsRequest) ProtoMessage() {}
 
 func (x *ListProductCertificationApplicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[84]
+	mi := &file_product_product_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6924,7 +6514,7 @@ func (x *ListProductCertificationApplicationsRequest) ProtoReflect() protoreflec
 
 // Deprecated: Use ListProductCertificationApplicationsRequest.ProtoReflect.Descriptor instead.
 func (*ListProductCertificationApplicationsRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{84}
+	return file_product_product_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ListProductCertificationApplicationsRequest) GetProductId() string {
@@ -6983,7 +6573,7 @@ type ListProductCertificationApplicationsResponse struct {
 
 func (x *ListProductCertificationApplicationsResponse) Reset() {
 	*x = ListProductCertificationApplicationsResponse{}
-	mi := &file_product_product_proto_msgTypes[85]
+	mi := &file_product_product_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6995,7 +6585,7 @@ func (x *ListProductCertificationApplicationsResponse) String() string {
 func (*ListProductCertificationApplicationsResponse) ProtoMessage() {}
 
 func (x *ListProductCertificationApplicationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[85]
+	mi := &file_product_product_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7008,7 +6598,7 @@ func (x *ListProductCertificationApplicationsResponse) ProtoReflect() protorefle
 
 // Deprecated: Use ListProductCertificationApplicationsResponse.ProtoReflect.Descriptor instead.
 func (*ListProductCertificationApplicationsResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{85}
+	return file_product_product_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ListProductCertificationApplicationsResponse) GetCode() int32 {
@@ -7067,7 +6657,7 @@ type WithdrawProductCertificationRequest struct {
 
 func (x *WithdrawProductCertificationRequest) Reset() {
 	*x = WithdrawProductCertificationRequest{}
-	mi := &file_product_product_proto_msgTypes[86]
+	mi := &file_product_product_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7079,7 +6669,7 @@ func (x *WithdrawProductCertificationRequest) String() string {
 func (*WithdrawProductCertificationRequest) ProtoMessage() {}
 
 func (x *WithdrawProductCertificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[86]
+	mi := &file_product_product_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7092,7 +6682,7 @@ func (x *WithdrawProductCertificationRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use WithdrawProductCertificationRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawProductCertificationRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{86}
+	return file_product_product_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *WithdrawProductCertificationRequest) GetProductId() string {
@@ -7148,7 +6738,7 @@ type ProductCertificationApplicationResponse struct {
 
 func (x *ProductCertificationApplicationResponse) Reset() {
 	*x = ProductCertificationApplicationResponse{}
-	mi := &file_product_product_proto_msgTypes[87]
+	mi := &file_product_product_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7160,7 +6750,7 @@ func (x *ProductCertificationApplicationResponse) String() string {
 func (*ProductCertificationApplicationResponse) ProtoMessage() {}
 
 func (x *ProductCertificationApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[87]
+	mi := &file_product_product_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7173,7 +6763,7 @@ func (x *ProductCertificationApplicationResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use ProductCertificationApplicationResponse.ProtoReflect.Descriptor instead.
 func (*ProductCertificationApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{87}
+	return file_product_product_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ProductCertificationApplicationResponse) GetCode() int32 {
@@ -7207,7 +6797,7 @@ type GetProductCertificationApplicationForAdminRequest struct {
 
 func (x *GetProductCertificationApplicationForAdminRequest) Reset() {
 	*x = GetProductCertificationApplicationForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[88]
+	mi := &file_product_product_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7219,7 +6809,7 @@ func (x *GetProductCertificationApplicationForAdminRequest) String() string {
 func (*GetProductCertificationApplicationForAdminRequest) ProtoMessage() {}
 
 func (x *GetProductCertificationApplicationForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[88]
+	mi := &file_product_product_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7232,7 +6822,7 @@ func (x *GetProductCertificationApplicationForAdminRequest) ProtoReflect() proto
 
 // Deprecated: Use GetProductCertificationApplicationForAdminRequest.ProtoReflect.Descriptor instead.
 func (*GetProductCertificationApplicationForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{88}
+	return file_product_product_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *GetProductCertificationApplicationForAdminRequest) GetApplicationId() string {
@@ -7266,7 +6856,7 @@ type ListProductCertificationApplicationsForAdminRequest struct {
 
 func (x *ListProductCertificationApplicationsForAdminRequest) Reset() {
 	*x = ListProductCertificationApplicationsForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[89]
+	mi := &file_product_product_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7278,7 +6868,7 @@ func (x *ListProductCertificationApplicationsForAdminRequest) String() string {
 func (*ListProductCertificationApplicationsForAdminRequest) ProtoMessage() {}
 
 func (x *ListProductCertificationApplicationsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[89]
+	mi := &file_product_product_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7291,7 +6881,7 @@ func (x *ListProductCertificationApplicationsForAdminRequest) ProtoReflect() pro
 
 // Deprecated: Use ListProductCertificationApplicationsForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListProductCertificationApplicationsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{89}
+	return file_product_product_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ListProductCertificationApplicationsForAdminRequest) GetStatus() string {
@@ -7371,7 +6961,7 @@ type ListProductCertificationApplicationsForAdminResponse struct {
 
 func (x *ListProductCertificationApplicationsForAdminResponse) Reset() {
 	*x = ListProductCertificationApplicationsForAdminResponse{}
-	mi := &file_product_product_proto_msgTypes[90]
+	mi := &file_product_product_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7383,7 +6973,7 @@ func (x *ListProductCertificationApplicationsForAdminResponse) String() string {
 func (*ListProductCertificationApplicationsForAdminResponse) ProtoMessage() {}
 
 func (x *ListProductCertificationApplicationsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[90]
+	mi := &file_product_product_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7396,7 +6986,7 @@ func (x *ListProductCertificationApplicationsForAdminResponse) ProtoReflect() pr
 
 // Deprecated: Use ListProductCertificationApplicationsForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListProductCertificationApplicationsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{90}
+	return file_product_product_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ListProductCertificationApplicationsForAdminResponse) GetCode() int32 {
@@ -7453,7 +7043,7 @@ type ListProductCertificationAuditLogsForAdminRequest struct {
 
 func (x *ListProductCertificationAuditLogsForAdminRequest) Reset() {
 	*x = ListProductCertificationAuditLogsForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[91]
+	mi := &file_product_product_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7465,7 +7055,7 @@ func (x *ListProductCertificationAuditLogsForAdminRequest) String() string {
 func (*ListProductCertificationAuditLogsForAdminRequest) ProtoMessage() {}
 
 func (x *ListProductCertificationAuditLogsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[91]
+	mi := &file_product_product_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7478,7 +7068,7 @@ func (x *ListProductCertificationAuditLogsForAdminRequest) ProtoReflect() protor
 
 // Deprecated: Use ListProductCertificationAuditLogsForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListProductCertificationAuditLogsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{91}
+	return file_product_product_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ListProductCertificationAuditLogsForAdminRequest) GetApplicationId() string {
@@ -7523,7 +7113,7 @@ type ListProductCertificationAuditLogsForAdminResponse struct {
 
 func (x *ListProductCertificationAuditLogsForAdminResponse) Reset() {
 	*x = ListProductCertificationAuditLogsForAdminResponse{}
-	mi := &file_product_product_proto_msgTypes[92]
+	mi := &file_product_product_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7535,7 +7125,7 @@ func (x *ListProductCertificationAuditLogsForAdminResponse) String() string {
 func (*ListProductCertificationAuditLogsForAdminResponse) ProtoMessage() {}
 
 func (x *ListProductCertificationAuditLogsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[92]
+	mi := &file_product_product_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7548,7 +7138,7 @@ func (x *ListProductCertificationAuditLogsForAdminResponse) ProtoReflect() proto
 
 // Deprecated: Use ListProductCertificationAuditLogsForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListProductCertificationAuditLogsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{92}
+	return file_product_product_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ListProductCertificationAuditLogsForAdminResponse) GetCode() int32 {
@@ -7604,7 +7194,7 @@ type ProductCertificationApplicationAdminResponse struct {
 
 func (x *ProductCertificationApplicationAdminResponse) Reset() {
 	*x = ProductCertificationApplicationAdminResponse{}
-	mi := &file_product_product_proto_msgTypes[93]
+	mi := &file_product_product_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7616,7 +7206,7 @@ func (x *ProductCertificationApplicationAdminResponse) String() string {
 func (*ProductCertificationApplicationAdminResponse) ProtoMessage() {}
 
 func (x *ProductCertificationApplicationAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[93]
+	mi := &file_product_product_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7629,7 +7219,7 @@ func (x *ProductCertificationApplicationAdminResponse) ProtoReflect() protorefle
 
 // Deprecated: Use ProductCertificationApplicationAdminResponse.ProtoReflect.Descriptor instead.
 func (*ProductCertificationApplicationAdminResponse) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{93}
+	return file_product_product_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ProductCertificationApplicationAdminResponse) GetCode() int32 {
@@ -7669,7 +7259,7 @@ type ReviewProductCertificationForAdminRequest struct {
 
 func (x *ReviewProductCertificationForAdminRequest) Reset() {
 	*x = ReviewProductCertificationForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[94]
+	mi := &file_product_product_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7681,7 +7271,7 @@ func (x *ReviewProductCertificationForAdminRequest) String() string {
 func (*ReviewProductCertificationForAdminRequest) ProtoMessage() {}
 
 func (x *ReviewProductCertificationForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[94]
+	mi := &file_product_product_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7694,7 +7284,7 @@ func (x *ReviewProductCertificationForAdminRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use ReviewProductCertificationForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ReviewProductCertificationForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{94}
+	return file_product_product_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ReviewProductCertificationForAdminRequest) GetApplicationId() string {
@@ -7758,7 +7348,7 @@ type ReverifyProductCertificationForAdminRequest struct {
 
 func (x *ReverifyProductCertificationForAdminRequest) Reset() {
 	*x = ReverifyProductCertificationForAdminRequest{}
-	mi := &file_product_product_proto_msgTypes[95]
+	mi := &file_product_product_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7770,7 +7360,7 @@ func (x *ReverifyProductCertificationForAdminRequest) String() string {
 func (*ReverifyProductCertificationForAdminRequest) ProtoMessage() {}
 
 func (x *ReverifyProductCertificationForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[95]
+	mi := &file_product_product_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7783,7 +7373,7 @@ func (x *ReverifyProductCertificationForAdminRequest) ProtoReflect() protoreflec
 
 // Deprecated: Use ReverifyProductCertificationForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ReverifyProductCertificationForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{95}
+	return file_product_product_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ReverifyProductCertificationForAdminRequest) GetApplicationId() string {
@@ -7820,7 +7410,7 @@ type CertificationWarning struct {
 
 func (x *CertificationWarning) Reset() {
 	*x = CertificationWarning{}
-	mi := &file_product_product_proto_msgTypes[96]
+	mi := &file_product_product_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7832,7 +7422,7 @@ func (x *CertificationWarning) String() string {
 func (*CertificationWarning) ProtoMessage() {}
 
 func (x *CertificationWarning) ProtoReflect() protoreflect.Message {
-	mi := &file_product_product_proto_msgTypes[96]
+	mi := &file_product_product_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7845,7 +7435,7 @@ func (x *CertificationWarning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CertificationWarning.ProtoReflect.Descriptor instead.
 func (*CertificationWarning) Descriptor() ([]byte, []int) {
-	return file_product_product_proto_rawDescGZIP(), []int{96}
+	return file_product_product_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *CertificationWarning) GetCertificationType() string {
@@ -8275,44 +7865,7 @@ const file_product_product_proto_rawDesc = "" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1f\n" +
 	"\vpurged_keys\x18\x02 \x01(\tR\n" +
 	"purgedKeys\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"0\n" +
-	"\x17GetProductSimpleRequest\x12\x15\n" +
-	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\"~\n" +
-	"\x18GetProductSimpleResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x124\n" +
-	"\x04data\x18\x03 \x01(\v2 .hawkr.product.ProductSimpleInfoR\x04data\"\xd3\x02\n" +
-	"\x11ProductSimpleInfo\x12\x15\n" +
-	"\x06sku_id\x18\x01 \x01(\tR\x05skuId\x12\x19\n" +
-	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x1b\n" +
-	"\tis_active\x18\x03 \x01(\bR\bisActive\x12\x12\n" +
-	"\x04name\x18\x04 \x01(\tR\x04name\x12\x14\n" +
-	"\x05price\x18\x05 \x01(\tR\x05price\x12\x1b\n" +
-	"\tmax_limit\x18\x06 \x01(\tR\bmaxLimit\x12\x1d\n" +
-	"\n" +
-	"product_id\x18\a \x01(\tR\tproductId\x12\x19\n" +
-	"\bsku_name\x18\b \x01(\tR\askuName\x12(\n" +
-	"\x10image_object_key\x18\t \x01(\tR\x0eimageObjectKey\x12%\n" +
-	"\x0edelivery_temps\x18\n" +
-	" \x03(\tR\rdeliveryTemps\x12\x1d\n" +
-	"\n" +
-	"list_price\x18\v \x01(\tR\tlistPrice\"5\n" +
-	"\x1aBatchGetSkuCartInfoRequest\x12\x17\n" +
-	"\asku_ids\x18\x01 \x03(\tR\x06skuIds\"\xea\x01\n" +
-	"\x1bBatchGetSkuCartInfoResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12H\n" +
-	"\x04skus\x18\x03 \x03(\v24.hawkr.product.BatchGetSkuCartInfoResponse.SkusEntryR\x04skus\x1aS\n" +
-	"\tSkusEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x120\n" +
-	"\x05value\x18\x02 \x01(\v2\x1a.hawkr.product.SkuCartInfoR\x05value:\x028\x01\"\xa3\x01\n" +
-	"\vSkuCartInfo\x12\x1b\n" +
-	"\tstock_qty\x18\x01 \x01(\tR\bstockQty\x12%\n" +
-	"\x0edelivery_temps\x18\x02 \x03(\tR\rdeliveryTemps\x12\x14\n" +
-	"\x05price\x18\x03 \x01(\tR\x05price\x12\x1b\n" +
-	"\tis_active\x18\x04 \x01(\bR\bisActive\x12\x1d\n" +
-	"\n" +
-	"list_price\x18\x05 \x01(\tR\tlistPrice\"<\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"<\n" +
 	"!BatchGetProductForCheckoutRequest\x12\x17\n" +
 	"\asku_ids\x18\x01 \x03(\tR\x06skuIds\"\xe9\x01\n" +
 	"\"BatchGetProductForCheckoutResponse\x12\x12\n" +
@@ -8612,7 +8165,7 @@ const file_product_product_proto_rawDesc = "" +
 	"\x11HASHTAG_MATCH_ALL\x10\x01*J\n" +
 	"\x11HashtagSearchMode\x12\x19\n" +
 	"\x15HASHTAG_SEARCH_PREFIX\x10\x00\x12\x1a\n" +
-	"\x16HASHTAG_SEARCH_CONTAIN\x10\x012\x91%\n" +
+	"\x16HASHTAG_SEARCH_CONTAIN\x10\x012\xbe#\n" +
 	"\x0eProductService\x12Z\n" +
 	"\rCreateProduct\x12#.hawkr.product.CreateProductRequest\x1a$.hawkr.product.CreateProductResponse\x12Z\n" +
 	"\rUpdateProduct\x12#.hawkr.product.UpdateProductRequest\x1a$.hawkr.product.UpdateProductResponse\x12Q\n" +
@@ -8628,9 +8181,7 @@ const file_product_product_proto_rawDesc = "" +
 	"\x11PurgeProductCache\x12'.hawkr.product.PurgeProductCacheRequest\x1a(.hawkr.product.PurgeProductCacheResponse\x12W\n" +
 	"\vDeductStock\x12!.hawkr.product.DeductStockRequest\x1a%.hawkr.product.StockOperationResponse\x12Y\n" +
 	"\fRestoreStock\x12\".hawkr.product.RestoreStockRequest\x1a%.hawkr.product.StockOperationResponse\x12K\n" +
-	"\bGetStock\x12\x1e.hawkr.product.GetStockRequest\x1a\x1f.hawkr.product.GetStockResponse\x12c\n" +
-	"\x10GetProductSimple\x12&.hawkr.product.GetProductSimpleRequest\x1a'.hawkr.product.GetProductSimpleResponse\x12l\n" +
-	"\x13BatchGetSkuCartInfo\x12).hawkr.product.BatchGetSkuCartInfoRequest\x1a*.hawkr.product.BatchGetSkuCartInfoResponse\x12\x81\x01\n" +
+	"\bGetStock\x12\x1e.hawkr.product.GetStockRequest\x1a\x1f.hawkr.product.GetStockResponse\x12\x81\x01\n" +
 	"\x1aBatchGetProductForCheckout\x120.hawkr.product.BatchGetProductForCheckoutRequest\x1a1.hawkr.product.BatchGetProductForCheckoutResponse\x12c\n" +
 	"\x10GetProductsByIDs\x12&.hawkr.product.GetProductsByIDsRequest\x1a'.hawkr.product.GetProductsByIDsResponse\x12i\n" +
 	"\x12GetRelatedProducts\x12(.hawkr.product.GetRelatedProductsRequest\x1a).hawkr.product.GetRelatedProductsResponse\x12Z\n" +
@@ -8668,7 +8219,7 @@ func file_product_product_proto_rawDescGZIP() []byte {
 }
 
 var file_product_product_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_product_product_proto_msgTypes = make([]protoimpl.MessageInfo, 99)
+var file_product_product_proto_msgTypes = make([]protoimpl.MessageInfo, 92)
 var file_product_product_proto_goTypes = []any{
 	(HashtagMatchMode)(0),                                        // 0: hawkr.product.HashtagMatchMode
 	(HashtagSearchMode)(0),                                       // 1: hawkr.product.HashtagSearchMode
@@ -8720,58 +8271,51 @@ var file_product_product_proto_goTypes = []any{
 	(*PurgeProductCacheRequest)(nil),                             // 47: hawkr.product.PurgeProductCacheRequest
 	(*PurgeProductCacheResponse)(nil),                            // 48: hawkr.product.PurgeProductCacheResponse
 	(*PurgeCacheResult)(nil),                                     // 49: hawkr.product.PurgeCacheResult
-	(*GetProductSimpleRequest)(nil),                              // 50: hawkr.product.GetProductSimpleRequest
-	(*GetProductSimpleResponse)(nil),                             // 51: hawkr.product.GetProductSimpleResponse
-	(*ProductSimpleInfo)(nil),                                    // 52: hawkr.product.ProductSimpleInfo
-	(*BatchGetSkuCartInfoRequest)(nil),                           // 53: hawkr.product.BatchGetSkuCartInfoRequest
-	(*BatchGetSkuCartInfoResponse)(nil),                          // 54: hawkr.product.BatchGetSkuCartInfoResponse
-	(*SkuCartInfo)(nil),                                          // 55: hawkr.product.SkuCartInfo
-	(*BatchGetProductForCheckoutRequest)(nil),                    // 56: hawkr.product.BatchGetProductForCheckoutRequest
-	(*BatchGetProductForCheckoutResponse)(nil),                   // 57: hawkr.product.BatchGetProductForCheckoutResponse
-	(*ProductForCheckoutInfo)(nil),                               // 58: hawkr.product.ProductForCheckoutInfo
-	(*GetRelatedProductsRequest)(nil),                            // 59: hawkr.product.GetRelatedProductsRequest
-	(*GetRelatedProductsResponse)(nil),                           // 60: hawkr.product.GetRelatedProductsResponse
-	(*VerifyCertificationRequest)(nil),                           // 61: hawkr.product.VerifyCertificationRequest
-	(*VerifyCertificationResponse)(nil),                          // 62: hawkr.product.VerifyCertificationResponse
-	(*ListProductsByCategoryForAdminRequest)(nil),                // 63: hawkr.product.ListProductsByCategoryForAdminRequest
-	(*ListProductsByCategoryForAdminResponse)(nil),               // 64: hawkr.product.ListProductsByCategoryForAdminResponse
-	(*BatchChangeProductCategoryForAdminRequest)(nil),            // 65: hawkr.product.BatchChangeProductCategoryForAdminRequest
-	(*BatchChangeProductCategoryForAdminResponse)(nil),           // 66: hawkr.product.BatchChangeProductCategoryForAdminResponse
-	(*HashtagItem)(nil),                                          // 67: hawkr.product.HashtagItem
-	(*SearchHashtagsRequest)(nil),                                // 68: hawkr.product.SearchHashtagsRequest
-	(*SearchHashtagsResponse)(nil),                               // 69: hawkr.product.SearchHashtagsResponse
-	(*GetPopularHashtagsRequest)(nil),                            // 70: hawkr.product.GetPopularHashtagsRequest
-	(*GetPopularHashtagsResponse)(nil),                           // 71: hawkr.product.GetPopularHashtagsResponse
-	(*PopularHashtagItem)(nil),                                   // 72: hawkr.product.PopularHashtagItem
-	(*GetPublicOriginsSummaryRequest)(nil),                       // 73: hawkr.product.GetPublicOriginsSummaryRequest
-	(*GetPublicOriginsSummaryResponse)(nil),                      // 74: hawkr.product.GetPublicOriginsSummaryResponse
-	(*OriginSummaryItem)(nil),                                    // 75: hawkr.product.OriginSummaryItem
-	(*GetPublicSellerCitiesSummaryRequest)(nil),                  // 76: hawkr.product.GetPublicSellerCitiesSummaryRequest
-	(*GetPublicSellerCitiesSummaryResponse)(nil),                 // 77: hawkr.product.GetPublicSellerCitiesSummaryResponse
-	(*SellerCitySummaryItem)(nil),                                // 78: hawkr.product.SellerCitySummaryItem
-	(*ListStoreIDsWithPublicProductsInternalRequest)(nil),        // 79: hawkr.product.ListStoreIDsWithPublicProductsInternalRequest
-	(*ListStoreIDsWithPublicProductsInternalResponse)(nil),       // 80: hawkr.product.ListStoreIDsWithPublicProductsInternalResponse
-	(*ProductCertificationApplication)(nil),                      // 81: hawkr.product.ProductCertificationApplication
-	(*ProductCertificationSummary)(nil),                          // 82: hawkr.product.ProductCertificationSummary
-	(*GovVerifyResult)(nil),                                      // 83: hawkr.product.GovVerifyResult
-	(*ProductCertificationReviewEvent)(nil),                      // 84: hawkr.product.ProductCertificationReviewEvent
-	(*SubmitProductCertificationRequest)(nil),                    // 85: hawkr.product.SubmitProductCertificationRequest
-	(*ListProductCertificationApplicationsRequest)(nil),          // 86: hawkr.product.ListProductCertificationApplicationsRequest
-	(*ListProductCertificationApplicationsResponse)(nil),         // 87: hawkr.product.ListProductCertificationApplicationsResponse
-	(*WithdrawProductCertificationRequest)(nil),                  // 88: hawkr.product.WithdrawProductCertificationRequest
-	(*ProductCertificationApplicationResponse)(nil),              // 89: hawkr.product.ProductCertificationApplicationResponse
-	(*GetProductCertificationApplicationForAdminRequest)(nil),    // 90: hawkr.product.GetProductCertificationApplicationForAdminRequest
-	(*ListProductCertificationApplicationsForAdminRequest)(nil),  // 91: hawkr.product.ListProductCertificationApplicationsForAdminRequest
-	(*ListProductCertificationApplicationsForAdminResponse)(nil), // 92: hawkr.product.ListProductCertificationApplicationsForAdminResponse
-	(*ListProductCertificationAuditLogsForAdminRequest)(nil),     // 93: hawkr.product.ListProductCertificationAuditLogsForAdminRequest
-	(*ListProductCertificationAuditLogsForAdminResponse)(nil),    // 94: hawkr.product.ListProductCertificationAuditLogsForAdminResponse
-	(*ProductCertificationApplicationAdminResponse)(nil),         // 95: hawkr.product.ProductCertificationApplicationAdminResponse
-	(*ReviewProductCertificationForAdminRequest)(nil),            // 96: hawkr.product.ReviewProductCertificationForAdminRequest
-	(*ReverifyProductCertificationForAdminRequest)(nil),          // 97: hawkr.product.ReverifyProductCertificationForAdminRequest
-	(*CertificationWarning)(nil),                                 // 98: hawkr.product.CertificationWarning
-	nil,                                                          // 99: hawkr.product.BatchGetSkuCartInfoResponse.SkusEntry
-	nil,                                                          // 100: hawkr.product.BatchGetProductForCheckoutResponse.DataEntry
-	(*common.DelegationContext)(nil),                             // 101: hawkr.common.DelegationContext
+	(*BatchGetProductForCheckoutRequest)(nil),                    // 50: hawkr.product.BatchGetProductForCheckoutRequest
+	(*BatchGetProductForCheckoutResponse)(nil),                   // 51: hawkr.product.BatchGetProductForCheckoutResponse
+	(*ProductForCheckoutInfo)(nil),                               // 52: hawkr.product.ProductForCheckoutInfo
+	(*GetRelatedProductsRequest)(nil),                            // 53: hawkr.product.GetRelatedProductsRequest
+	(*GetRelatedProductsResponse)(nil),                           // 54: hawkr.product.GetRelatedProductsResponse
+	(*VerifyCertificationRequest)(nil),                           // 55: hawkr.product.VerifyCertificationRequest
+	(*VerifyCertificationResponse)(nil),                          // 56: hawkr.product.VerifyCertificationResponse
+	(*ListProductsByCategoryForAdminRequest)(nil),                // 57: hawkr.product.ListProductsByCategoryForAdminRequest
+	(*ListProductsByCategoryForAdminResponse)(nil),               // 58: hawkr.product.ListProductsByCategoryForAdminResponse
+	(*BatchChangeProductCategoryForAdminRequest)(nil),            // 59: hawkr.product.BatchChangeProductCategoryForAdminRequest
+	(*BatchChangeProductCategoryForAdminResponse)(nil),           // 60: hawkr.product.BatchChangeProductCategoryForAdminResponse
+	(*HashtagItem)(nil),                                          // 61: hawkr.product.HashtagItem
+	(*SearchHashtagsRequest)(nil),                                // 62: hawkr.product.SearchHashtagsRequest
+	(*SearchHashtagsResponse)(nil),                               // 63: hawkr.product.SearchHashtagsResponse
+	(*GetPopularHashtagsRequest)(nil),                            // 64: hawkr.product.GetPopularHashtagsRequest
+	(*GetPopularHashtagsResponse)(nil),                           // 65: hawkr.product.GetPopularHashtagsResponse
+	(*PopularHashtagItem)(nil),                                   // 66: hawkr.product.PopularHashtagItem
+	(*GetPublicOriginsSummaryRequest)(nil),                       // 67: hawkr.product.GetPublicOriginsSummaryRequest
+	(*GetPublicOriginsSummaryResponse)(nil),                      // 68: hawkr.product.GetPublicOriginsSummaryResponse
+	(*OriginSummaryItem)(nil),                                    // 69: hawkr.product.OriginSummaryItem
+	(*GetPublicSellerCitiesSummaryRequest)(nil),                  // 70: hawkr.product.GetPublicSellerCitiesSummaryRequest
+	(*GetPublicSellerCitiesSummaryResponse)(nil),                 // 71: hawkr.product.GetPublicSellerCitiesSummaryResponse
+	(*SellerCitySummaryItem)(nil),                                // 72: hawkr.product.SellerCitySummaryItem
+	(*ListStoreIDsWithPublicProductsInternalRequest)(nil),        // 73: hawkr.product.ListStoreIDsWithPublicProductsInternalRequest
+	(*ListStoreIDsWithPublicProductsInternalResponse)(nil),       // 74: hawkr.product.ListStoreIDsWithPublicProductsInternalResponse
+	(*ProductCertificationApplication)(nil),                      // 75: hawkr.product.ProductCertificationApplication
+	(*ProductCertificationSummary)(nil),                          // 76: hawkr.product.ProductCertificationSummary
+	(*GovVerifyResult)(nil),                                      // 77: hawkr.product.GovVerifyResult
+	(*ProductCertificationReviewEvent)(nil),                      // 78: hawkr.product.ProductCertificationReviewEvent
+	(*SubmitProductCertificationRequest)(nil),                    // 79: hawkr.product.SubmitProductCertificationRequest
+	(*ListProductCertificationApplicationsRequest)(nil),          // 80: hawkr.product.ListProductCertificationApplicationsRequest
+	(*ListProductCertificationApplicationsResponse)(nil),         // 81: hawkr.product.ListProductCertificationApplicationsResponse
+	(*WithdrawProductCertificationRequest)(nil),                  // 82: hawkr.product.WithdrawProductCertificationRequest
+	(*ProductCertificationApplicationResponse)(nil),              // 83: hawkr.product.ProductCertificationApplicationResponse
+	(*GetProductCertificationApplicationForAdminRequest)(nil),    // 84: hawkr.product.GetProductCertificationApplicationForAdminRequest
+	(*ListProductCertificationApplicationsForAdminRequest)(nil),  // 85: hawkr.product.ListProductCertificationApplicationsForAdminRequest
+	(*ListProductCertificationApplicationsForAdminResponse)(nil), // 86: hawkr.product.ListProductCertificationApplicationsForAdminResponse
+	(*ListProductCertificationAuditLogsForAdminRequest)(nil),     // 87: hawkr.product.ListProductCertificationAuditLogsForAdminRequest
+	(*ListProductCertificationAuditLogsForAdminResponse)(nil),    // 88: hawkr.product.ListProductCertificationAuditLogsForAdminResponse
+	(*ProductCertificationApplicationAdminResponse)(nil),         // 89: hawkr.product.ProductCertificationApplicationAdminResponse
+	(*ReviewProductCertificationForAdminRequest)(nil),            // 90: hawkr.product.ReviewProductCertificationForAdminRequest
+	(*ReverifyProductCertificationForAdminRequest)(nil),          // 91: hawkr.product.ReverifyProductCertificationForAdminRequest
+	(*CertificationWarning)(nil),                                 // 92: hawkr.product.CertificationWarning
+	nil,                                                          // 93: hawkr.product.BatchGetProductForCheckoutResponse.DataEntry
+	(*common.DelegationContext)(nil),                             // 94: hawkr.common.DelegationContext
 }
 var file_product_product_proto_depIdxs = []int32{
 	4,   // 0: hawkr.product.ProductSku.shipping_methods:type_name -> hawkr.product.ShippingMethod
@@ -8781,27 +8325,27 @@ var file_product_product_proto_depIdxs = []int32{
 	2,   // 4: hawkr.product.CreateProductRequest.images:type_name -> hawkr.product.ProductImage
 	3,   // 5: hawkr.product.CreateProductRequest.skus:type_name -> hawkr.product.ProductSku
 	5,   // 6: hawkr.product.CreateProductRequest.certifications:type_name -> hawkr.product.Certification
-	101, // 7: hawkr.product.CreateProductRequest.delegation:type_name -> hawkr.common.DelegationContext
+	94,  // 7: hawkr.product.CreateProductRequest.delegation:type_name -> hawkr.common.DelegationContext
 	29,  // 8: hawkr.product.CreateProductResponse.data:type_name -> hawkr.product.ProductDetail
-	98,  // 9: hawkr.product.CreateProductResponse.certification_warnings:type_name -> hawkr.product.CertificationWarning
+	92,  // 9: hawkr.product.CreateProductResponse.certification_warnings:type_name -> hawkr.product.CertificationWarning
 	7,   // 10: hawkr.product.UpdateProductRequest.description:type_name -> hawkr.product.ProductDescription
 	2,   // 11: hawkr.product.UpdateProductRequest.images:type_name -> hawkr.product.ProductImage
 	3,   // 12: hawkr.product.UpdateProductRequest.skus:type_name -> hawkr.product.ProductSku
 	5,   // 13: hawkr.product.UpdateProductRequest.certifications:type_name -> hawkr.product.Certification
-	101, // 14: hawkr.product.UpdateProductRequest.delegation:type_name -> hawkr.common.DelegationContext
+	94,  // 14: hawkr.product.UpdateProductRequest.delegation:type_name -> hawkr.common.DelegationContext
 	29,  // 15: hawkr.product.UpdateProductResponse.data:type_name -> hawkr.product.ProductDetail
-	98,  // 16: hawkr.product.UpdateProductResponse.certification_warnings:type_name -> hawkr.product.CertificationWarning
-	101, // 17: hawkr.product.UpdateSellerProductStatusRequest.delegation:type_name -> hawkr.common.DelegationContext
-	101, // 18: hawkr.product.BatchGetSellerProductsForDelegationRequest.delegation:type_name -> hawkr.common.DelegationContext
+	92,  // 16: hawkr.product.UpdateProductResponse.certification_warnings:type_name -> hawkr.product.CertificationWarning
+	94,  // 17: hawkr.product.UpdateSellerProductStatusRequest.delegation:type_name -> hawkr.common.DelegationContext
+	94,  // 18: hawkr.product.BatchGetSellerProductsForDelegationRequest.delegation:type_name -> hawkr.common.DelegationContext
 	29,  // 19: hawkr.product.BatchProductSnapshot.detail:type_name -> hawkr.product.ProductDetail
 	19,  // 20: hawkr.product.BatchGetSellerProductsForDelegationResponse.results:type_name -> hawkr.product.BatchProductSnapshot
 	17,  // 21: hawkr.product.BatchUpdateSellerProductStatusRequest.items:type_name -> hawkr.product.BatchProductStatusItem
-	101, // 22: hawkr.product.BatchUpdateSellerProductStatusRequest.delegation:type_name -> hawkr.common.DelegationContext
+	94,  // 22: hawkr.product.BatchUpdateSellerProductStatusRequest.delegation:type_name -> hawkr.common.DelegationContext
 	22,  // 23: hawkr.product.BatchUpdateSellerProductStatusResponse.results:type_name -> hawkr.product.BatchProductStatusResult
-	101, // 24: hawkr.product.GetProductRequest.delegation:type_name -> hawkr.common.DelegationContext
+	94,  // 24: hawkr.product.GetProductRequest.delegation:type_name -> hawkr.common.DelegationContext
 	29,  // 25: hawkr.product.GetProductResponse.data:type_name -> hawkr.product.ProductDetail
 	0,   // 26: hawkr.product.GetProductListRequest.hashtag_match_mode:type_name -> hawkr.product.HashtagMatchMode
-	101, // 27: hawkr.product.GetProductListRequest.delegation:type_name -> hawkr.common.DelegationContext
+	94,  // 27: hawkr.product.GetProductListRequest.delegation:type_name -> hawkr.common.DelegationContext
 	32,  // 28: hawkr.product.GetProductListResponse.products:type_name -> hawkr.product.ProductListItem
 	7,   // 29: hawkr.product.ProductDetail.description:type_name -> hawkr.product.ProductDescription
 	6,   // 30: hawkr.product.ProductDetail.gallery:type_name -> hawkr.product.GalleryItem
@@ -8810,10 +8354,10 @@ var file_product_product_proto_depIdxs = []int32{
 	30,  // 33: hawkr.product.ProductDetail.seller:type_name -> hawkr.product.SellerInfo
 	31,  // 34: hawkr.product.ProductDetail.reviews:type_name -> hawkr.product.ReviewPreview
 	4,   // 35: hawkr.product.ProductDetail.shipping_methods:type_name -> hawkr.product.ShippingMethod
-	67,  // 36: hawkr.product.ProductDetail.hashtags:type_name -> hawkr.product.HashtagItem
+	61,  // 36: hawkr.product.ProductDetail.hashtags:type_name -> hawkr.product.HashtagItem
 	6,   // 37: hawkr.product.ProductListItem.gallery:type_name -> hawkr.product.GalleryItem
 	30,  // 38: hawkr.product.ProductListItem.seller:type_name -> hawkr.product.SellerInfo
-	67,  // 39: hawkr.product.ProductListItem.hashtags:type_name -> hawkr.product.HashtagItem
+	61,  // 39: hawkr.product.ProductListItem.hashtags:type_name -> hawkr.product.HashtagItem
 	5,   // 40: hawkr.product.ProductListItem.certifications:type_name -> hawkr.product.Certification
 	4,   // 41: hawkr.product.ProductListItem.shipping_methods:type_name -> hawkr.product.ShippingMethod
 	32,  // 42: hawkr.product.GetProductsByIDsResponse.products:type_name -> hawkr.product.ProductListItem
@@ -8823,108 +8367,101 @@ var file_product_product_proto_depIdxs = []int32{
 	43,  // 46: hawkr.product.StockOperationResponse.insufficient_items:type_name -> hawkr.product.InsufficientItem
 	46,  // 47: hawkr.product.GetStockResponse.items:type_name -> hawkr.product.StockInfo
 	49,  // 48: hawkr.product.PurgeProductCacheResponse.data:type_name -> hawkr.product.PurgeCacheResult
-	52,  // 49: hawkr.product.GetProductSimpleResponse.data:type_name -> hawkr.product.ProductSimpleInfo
-	99,  // 50: hawkr.product.BatchGetSkuCartInfoResponse.skus:type_name -> hawkr.product.BatchGetSkuCartInfoResponse.SkusEntry
-	100, // 51: hawkr.product.BatchGetProductForCheckoutResponse.data:type_name -> hawkr.product.BatchGetProductForCheckoutResponse.DataEntry
-	4,   // 52: hawkr.product.ProductForCheckoutInfo.shipping_methods:type_name -> hawkr.product.ShippingMethod
-	32,  // 53: hawkr.product.GetRelatedProductsResponse.products:type_name -> hawkr.product.ProductListItem
-	83,  // 54: hawkr.product.VerifyCertificationResponse.result:type_name -> hawkr.product.GovVerifyResult
-	32,  // 55: hawkr.product.ListProductsByCategoryForAdminResponse.products:type_name -> hawkr.product.ProductListItem
-	1,   // 56: hawkr.product.SearchHashtagsRequest.mode:type_name -> hawkr.product.HashtagSearchMode
-	67,  // 57: hawkr.product.SearchHashtagsResponse.items:type_name -> hawkr.product.HashtagItem
-	72,  // 58: hawkr.product.GetPopularHashtagsResponse.records:type_name -> hawkr.product.PopularHashtagItem
-	75,  // 59: hawkr.product.GetPublicOriginsSummaryResponse.records:type_name -> hawkr.product.OriginSummaryItem
-	78,  // 60: hawkr.product.GetPublicSellerCitiesSummaryResponse.records:type_name -> hawkr.product.SellerCitySummaryItem
-	83,  // 61: hawkr.product.ProductCertificationApplication.gov_verify_payload:type_name -> hawkr.product.GovVerifyResult
-	82,  // 62: hawkr.product.ProductCertificationApplication.current_approved:type_name -> hawkr.product.ProductCertificationSummary
-	81,  // 63: hawkr.product.ListProductCertificationApplicationsResponse.records:type_name -> hawkr.product.ProductCertificationApplication
-	81,  // 64: hawkr.product.ProductCertificationApplicationResponse.data:type_name -> hawkr.product.ProductCertificationApplication
-	81,  // 65: hawkr.product.ListProductCertificationApplicationsForAdminResponse.records:type_name -> hawkr.product.ProductCertificationApplication
-	84,  // 66: hawkr.product.ListProductCertificationAuditLogsForAdminResponse.records:type_name -> hawkr.product.ProductCertificationReviewEvent
-	81,  // 67: hawkr.product.ProductCertificationApplicationAdminResponse.data:type_name -> hawkr.product.ProductCertificationApplication
-	55,  // 68: hawkr.product.BatchGetSkuCartInfoResponse.SkusEntry.value:type_name -> hawkr.product.SkuCartInfo
-	58,  // 69: hawkr.product.BatchGetProductForCheckoutResponse.DataEntry.value:type_name -> hawkr.product.ProductForCheckoutInfo
-	10,  // 70: hawkr.product.ProductService.CreateProduct:input_type -> hawkr.product.CreateProductRequest
-	12,  // 71: hawkr.product.ProductService.UpdateProduct:input_type -> hawkr.product.UpdateProductRequest
-	24,  // 72: hawkr.product.ProductService.GetProduct:input_type -> hawkr.product.GetProductRequest
-	26,  // 73: hawkr.product.ProductService.GetPublicProduct:input_type -> hawkr.product.GetPublicProductRequest
-	27,  // 74: hawkr.product.ProductService.GetProductList:input_type -> hawkr.product.GetProductListRequest
-	14,  // 75: hawkr.product.ProductService.GetProductForAdmin:input_type -> hawkr.product.GetProductForAdminRequest
-	15,  // 76: hawkr.product.ProductService.UpdateProductStatus:input_type -> hawkr.product.UpdateProductStatusRequest
-	16,  // 77: hawkr.product.ProductService.UpdateSellerProductStatus:input_type -> hawkr.product.UpdateSellerProductStatusRequest
-	21,  // 78: hawkr.product.ProductService.BatchUpdateSellerProductStatus:input_type -> hawkr.product.BatchUpdateSellerProductStatusRequest
-	18,  // 79: hawkr.product.ProductService.BatchGetSellerProductsForDelegation:input_type -> hawkr.product.BatchGetSellerProductsForDelegationRequest
-	47,  // 80: hawkr.product.ProductService.PurgeProductCache:input_type -> hawkr.product.PurgeProductCacheRequest
-	39,  // 81: hawkr.product.ProductService.DeductStock:input_type -> hawkr.product.DeductStockRequest
-	40,  // 82: hawkr.product.ProductService.RestoreStock:input_type -> hawkr.product.RestoreStockRequest
-	44,  // 83: hawkr.product.ProductService.GetStock:input_type -> hawkr.product.GetStockRequest
-	50,  // 84: hawkr.product.ProductService.GetProductSimple:input_type -> hawkr.product.GetProductSimpleRequest
-	53,  // 85: hawkr.product.ProductService.BatchGetSkuCartInfo:input_type -> hawkr.product.BatchGetSkuCartInfoRequest
-	56,  // 86: hawkr.product.ProductService.BatchGetProductForCheckout:input_type -> hawkr.product.BatchGetProductForCheckoutRequest
-	33,  // 87: hawkr.product.ProductService.GetProductsByIDs:input_type -> hawkr.product.GetProductsByIDsRequest
-	59,  // 88: hawkr.product.ProductService.GetRelatedProducts:input_type -> hawkr.product.GetRelatedProductsRequest
-	37,  // 89: hawkr.product.ProductService.DeleteProduct:input_type -> hawkr.product.DeleteProductRequest
-	61,  // 90: hawkr.product.ProductService.VerifyCertification:input_type -> hawkr.product.VerifyCertificationRequest
-	85,  // 91: hawkr.product.ProductService.SubmitProductCertification:input_type -> hawkr.product.SubmitProductCertificationRequest
-	86,  // 92: hawkr.product.ProductService.ListProductCertificationApplications:input_type -> hawkr.product.ListProductCertificationApplicationsRequest
-	88,  // 93: hawkr.product.ProductService.WithdrawProductCertification:input_type -> hawkr.product.WithdrawProductCertificationRequest
-	91,  // 94: hawkr.product.ProductService.ListProductCertificationApplicationsForAdmin:input_type -> hawkr.product.ListProductCertificationApplicationsForAdminRequest
-	90,  // 95: hawkr.product.ProductService.GetProductCertificationApplicationForAdmin:input_type -> hawkr.product.GetProductCertificationApplicationForAdminRequest
-	93,  // 96: hawkr.product.ProductService.ListProductCertificationAuditLogsForAdmin:input_type -> hawkr.product.ListProductCertificationAuditLogsForAdminRequest
-	96,  // 97: hawkr.product.ProductService.ApproveProductCertificationForAdmin:input_type -> hawkr.product.ReviewProductCertificationForAdminRequest
-	96,  // 98: hawkr.product.ProductService.RejectProductCertificationForAdmin:input_type -> hawkr.product.ReviewProductCertificationForAdminRequest
-	96,  // 99: hawkr.product.ProductService.RevokeProductCertificationForAdmin:input_type -> hawkr.product.ReviewProductCertificationForAdminRequest
-	97,  // 100: hawkr.product.ProductService.ReverifyProductCertificationForAdmin:input_type -> hawkr.product.ReverifyProductCertificationForAdminRequest
-	63,  // 101: hawkr.product.ProductService.ListProductsByCategoryForAdmin:input_type -> hawkr.product.ListProductsByCategoryForAdminRequest
-	65,  // 102: hawkr.product.ProductService.BatchChangeProductCategoryForAdmin:input_type -> hawkr.product.BatchChangeProductCategoryForAdminRequest
-	68,  // 103: hawkr.product.ProductService.SearchHashtags:input_type -> hawkr.product.SearchHashtagsRequest
-	70,  // 104: hawkr.product.ProductService.GetPopularHashtags:input_type -> hawkr.product.GetPopularHashtagsRequest
-	73,  // 105: hawkr.product.ProductService.GetPublicOriginsSummary:input_type -> hawkr.product.GetPublicOriginsSummaryRequest
-	76,  // 106: hawkr.product.ProductService.GetPublicSellerCitiesSummary:input_type -> hawkr.product.GetPublicSellerCitiesSummaryRequest
-	79,  // 107: hawkr.product.ProductService.ListStoreIDsWithPublicProductsInternal:input_type -> hawkr.product.ListStoreIDsWithPublicProductsInternalRequest
-	11,  // 108: hawkr.product.ProductService.CreateProduct:output_type -> hawkr.product.CreateProductResponse
-	13,  // 109: hawkr.product.ProductService.UpdateProduct:output_type -> hawkr.product.UpdateProductResponse
-	25,  // 110: hawkr.product.ProductService.GetProduct:output_type -> hawkr.product.GetProductResponse
-	25,  // 111: hawkr.product.ProductService.GetPublicProduct:output_type -> hawkr.product.GetProductResponse
-	28,  // 112: hawkr.product.ProductService.GetProductList:output_type -> hawkr.product.GetProductListResponse
-	25,  // 113: hawkr.product.ProductService.GetProductForAdmin:output_type -> hawkr.product.GetProductResponse
-	13,  // 114: hawkr.product.ProductService.UpdateProductStatus:output_type -> hawkr.product.UpdateProductResponse
-	13,  // 115: hawkr.product.ProductService.UpdateSellerProductStatus:output_type -> hawkr.product.UpdateProductResponse
-	23,  // 116: hawkr.product.ProductService.BatchUpdateSellerProductStatus:output_type -> hawkr.product.BatchUpdateSellerProductStatusResponse
-	20,  // 117: hawkr.product.ProductService.BatchGetSellerProductsForDelegation:output_type -> hawkr.product.BatchGetSellerProductsForDelegationResponse
-	48,  // 118: hawkr.product.ProductService.PurgeProductCache:output_type -> hawkr.product.PurgeProductCacheResponse
-	42,  // 119: hawkr.product.ProductService.DeductStock:output_type -> hawkr.product.StockOperationResponse
-	42,  // 120: hawkr.product.ProductService.RestoreStock:output_type -> hawkr.product.StockOperationResponse
-	45,  // 121: hawkr.product.ProductService.GetStock:output_type -> hawkr.product.GetStockResponse
-	51,  // 122: hawkr.product.ProductService.GetProductSimple:output_type -> hawkr.product.GetProductSimpleResponse
-	54,  // 123: hawkr.product.ProductService.BatchGetSkuCartInfo:output_type -> hawkr.product.BatchGetSkuCartInfoResponse
-	57,  // 124: hawkr.product.ProductService.BatchGetProductForCheckout:output_type -> hawkr.product.BatchGetProductForCheckoutResponse
-	34,  // 125: hawkr.product.ProductService.GetProductsByIDs:output_type -> hawkr.product.GetProductsByIDsResponse
-	60,  // 126: hawkr.product.ProductService.GetRelatedProducts:output_type -> hawkr.product.GetRelatedProductsResponse
-	38,  // 127: hawkr.product.ProductService.DeleteProduct:output_type -> hawkr.product.DeleteProductResponse
-	62,  // 128: hawkr.product.ProductService.VerifyCertification:output_type -> hawkr.product.VerifyCertificationResponse
-	89,  // 129: hawkr.product.ProductService.SubmitProductCertification:output_type -> hawkr.product.ProductCertificationApplicationResponse
-	87,  // 130: hawkr.product.ProductService.ListProductCertificationApplications:output_type -> hawkr.product.ListProductCertificationApplicationsResponse
-	89,  // 131: hawkr.product.ProductService.WithdrawProductCertification:output_type -> hawkr.product.ProductCertificationApplicationResponse
-	92,  // 132: hawkr.product.ProductService.ListProductCertificationApplicationsForAdmin:output_type -> hawkr.product.ListProductCertificationApplicationsForAdminResponse
-	95,  // 133: hawkr.product.ProductService.GetProductCertificationApplicationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
-	94,  // 134: hawkr.product.ProductService.ListProductCertificationAuditLogsForAdmin:output_type -> hawkr.product.ListProductCertificationAuditLogsForAdminResponse
-	95,  // 135: hawkr.product.ProductService.ApproveProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
-	95,  // 136: hawkr.product.ProductService.RejectProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
-	95,  // 137: hawkr.product.ProductService.RevokeProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
-	95,  // 138: hawkr.product.ProductService.ReverifyProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
-	64,  // 139: hawkr.product.ProductService.ListProductsByCategoryForAdmin:output_type -> hawkr.product.ListProductsByCategoryForAdminResponse
-	66,  // 140: hawkr.product.ProductService.BatchChangeProductCategoryForAdmin:output_type -> hawkr.product.BatchChangeProductCategoryForAdminResponse
-	69,  // 141: hawkr.product.ProductService.SearchHashtags:output_type -> hawkr.product.SearchHashtagsResponse
-	71,  // 142: hawkr.product.ProductService.GetPopularHashtags:output_type -> hawkr.product.GetPopularHashtagsResponse
-	74,  // 143: hawkr.product.ProductService.GetPublicOriginsSummary:output_type -> hawkr.product.GetPublicOriginsSummaryResponse
-	77,  // 144: hawkr.product.ProductService.GetPublicSellerCitiesSummary:output_type -> hawkr.product.GetPublicSellerCitiesSummaryResponse
-	80,  // 145: hawkr.product.ProductService.ListStoreIDsWithPublicProductsInternal:output_type -> hawkr.product.ListStoreIDsWithPublicProductsInternalResponse
-	108, // [108:146] is the sub-list for method output_type
-	70,  // [70:108] is the sub-list for method input_type
-	70,  // [70:70] is the sub-list for extension type_name
-	70,  // [70:70] is the sub-list for extension extendee
-	0,   // [0:70] is the sub-list for field type_name
+	93,  // 49: hawkr.product.BatchGetProductForCheckoutResponse.data:type_name -> hawkr.product.BatchGetProductForCheckoutResponse.DataEntry
+	4,   // 50: hawkr.product.ProductForCheckoutInfo.shipping_methods:type_name -> hawkr.product.ShippingMethod
+	32,  // 51: hawkr.product.GetRelatedProductsResponse.products:type_name -> hawkr.product.ProductListItem
+	77,  // 52: hawkr.product.VerifyCertificationResponse.result:type_name -> hawkr.product.GovVerifyResult
+	32,  // 53: hawkr.product.ListProductsByCategoryForAdminResponse.products:type_name -> hawkr.product.ProductListItem
+	1,   // 54: hawkr.product.SearchHashtagsRequest.mode:type_name -> hawkr.product.HashtagSearchMode
+	61,  // 55: hawkr.product.SearchHashtagsResponse.items:type_name -> hawkr.product.HashtagItem
+	66,  // 56: hawkr.product.GetPopularHashtagsResponse.records:type_name -> hawkr.product.PopularHashtagItem
+	69,  // 57: hawkr.product.GetPublicOriginsSummaryResponse.records:type_name -> hawkr.product.OriginSummaryItem
+	72,  // 58: hawkr.product.GetPublicSellerCitiesSummaryResponse.records:type_name -> hawkr.product.SellerCitySummaryItem
+	77,  // 59: hawkr.product.ProductCertificationApplication.gov_verify_payload:type_name -> hawkr.product.GovVerifyResult
+	76,  // 60: hawkr.product.ProductCertificationApplication.current_approved:type_name -> hawkr.product.ProductCertificationSummary
+	75,  // 61: hawkr.product.ListProductCertificationApplicationsResponse.records:type_name -> hawkr.product.ProductCertificationApplication
+	75,  // 62: hawkr.product.ProductCertificationApplicationResponse.data:type_name -> hawkr.product.ProductCertificationApplication
+	75,  // 63: hawkr.product.ListProductCertificationApplicationsForAdminResponse.records:type_name -> hawkr.product.ProductCertificationApplication
+	78,  // 64: hawkr.product.ListProductCertificationAuditLogsForAdminResponse.records:type_name -> hawkr.product.ProductCertificationReviewEvent
+	75,  // 65: hawkr.product.ProductCertificationApplicationAdminResponse.data:type_name -> hawkr.product.ProductCertificationApplication
+	52,  // 66: hawkr.product.BatchGetProductForCheckoutResponse.DataEntry.value:type_name -> hawkr.product.ProductForCheckoutInfo
+	10,  // 67: hawkr.product.ProductService.CreateProduct:input_type -> hawkr.product.CreateProductRequest
+	12,  // 68: hawkr.product.ProductService.UpdateProduct:input_type -> hawkr.product.UpdateProductRequest
+	24,  // 69: hawkr.product.ProductService.GetProduct:input_type -> hawkr.product.GetProductRequest
+	26,  // 70: hawkr.product.ProductService.GetPublicProduct:input_type -> hawkr.product.GetPublicProductRequest
+	27,  // 71: hawkr.product.ProductService.GetProductList:input_type -> hawkr.product.GetProductListRequest
+	14,  // 72: hawkr.product.ProductService.GetProductForAdmin:input_type -> hawkr.product.GetProductForAdminRequest
+	15,  // 73: hawkr.product.ProductService.UpdateProductStatus:input_type -> hawkr.product.UpdateProductStatusRequest
+	16,  // 74: hawkr.product.ProductService.UpdateSellerProductStatus:input_type -> hawkr.product.UpdateSellerProductStatusRequest
+	21,  // 75: hawkr.product.ProductService.BatchUpdateSellerProductStatus:input_type -> hawkr.product.BatchUpdateSellerProductStatusRequest
+	18,  // 76: hawkr.product.ProductService.BatchGetSellerProductsForDelegation:input_type -> hawkr.product.BatchGetSellerProductsForDelegationRequest
+	47,  // 77: hawkr.product.ProductService.PurgeProductCache:input_type -> hawkr.product.PurgeProductCacheRequest
+	39,  // 78: hawkr.product.ProductService.DeductStock:input_type -> hawkr.product.DeductStockRequest
+	40,  // 79: hawkr.product.ProductService.RestoreStock:input_type -> hawkr.product.RestoreStockRequest
+	44,  // 80: hawkr.product.ProductService.GetStock:input_type -> hawkr.product.GetStockRequest
+	50,  // 81: hawkr.product.ProductService.BatchGetProductForCheckout:input_type -> hawkr.product.BatchGetProductForCheckoutRequest
+	33,  // 82: hawkr.product.ProductService.GetProductsByIDs:input_type -> hawkr.product.GetProductsByIDsRequest
+	53,  // 83: hawkr.product.ProductService.GetRelatedProducts:input_type -> hawkr.product.GetRelatedProductsRequest
+	37,  // 84: hawkr.product.ProductService.DeleteProduct:input_type -> hawkr.product.DeleteProductRequest
+	55,  // 85: hawkr.product.ProductService.VerifyCertification:input_type -> hawkr.product.VerifyCertificationRequest
+	79,  // 86: hawkr.product.ProductService.SubmitProductCertification:input_type -> hawkr.product.SubmitProductCertificationRequest
+	80,  // 87: hawkr.product.ProductService.ListProductCertificationApplications:input_type -> hawkr.product.ListProductCertificationApplicationsRequest
+	82,  // 88: hawkr.product.ProductService.WithdrawProductCertification:input_type -> hawkr.product.WithdrawProductCertificationRequest
+	85,  // 89: hawkr.product.ProductService.ListProductCertificationApplicationsForAdmin:input_type -> hawkr.product.ListProductCertificationApplicationsForAdminRequest
+	84,  // 90: hawkr.product.ProductService.GetProductCertificationApplicationForAdmin:input_type -> hawkr.product.GetProductCertificationApplicationForAdminRequest
+	87,  // 91: hawkr.product.ProductService.ListProductCertificationAuditLogsForAdmin:input_type -> hawkr.product.ListProductCertificationAuditLogsForAdminRequest
+	90,  // 92: hawkr.product.ProductService.ApproveProductCertificationForAdmin:input_type -> hawkr.product.ReviewProductCertificationForAdminRequest
+	90,  // 93: hawkr.product.ProductService.RejectProductCertificationForAdmin:input_type -> hawkr.product.ReviewProductCertificationForAdminRequest
+	90,  // 94: hawkr.product.ProductService.RevokeProductCertificationForAdmin:input_type -> hawkr.product.ReviewProductCertificationForAdminRequest
+	91,  // 95: hawkr.product.ProductService.ReverifyProductCertificationForAdmin:input_type -> hawkr.product.ReverifyProductCertificationForAdminRequest
+	57,  // 96: hawkr.product.ProductService.ListProductsByCategoryForAdmin:input_type -> hawkr.product.ListProductsByCategoryForAdminRequest
+	59,  // 97: hawkr.product.ProductService.BatchChangeProductCategoryForAdmin:input_type -> hawkr.product.BatchChangeProductCategoryForAdminRequest
+	62,  // 98: hawkr.product.ProductService.SearchHashtags:input_type -> hawkr.product.SearchHashtagsRequest
+	64,  // 99: hawkr.product.ProductService.GetPopularHashtags:input_type -> hawkr.product.GetPopularHashtagsRequest
+	67,  // 100: hawkr.product.ProductService.GetPublicOriginsSummary:input_type -> hawkr.product.GetPublicOriginsSummaryRequest
+	70,  // 101: hawkr.product.ProductService.GetPublicSellerCitiesSummary:input_type -> hawkr.product.GetPublicSellerCitiesSummaryRequest
+	73,  // 102: hawkr.product.ProductService.ListStoreIDsWithPublicProductsInternal:input_type -> hawkr.product.ListStoreIDsWithPublicProductsInternalRequest
+	11,  // 103: hawkr.product.ProductService.CreateProduct:output_type -> hawkr.product.CreateProductResponse
+	13,  // 104: hawkr.product.ProductService.UpdateProduct:output_type -> hawkr.product.UpdateProductResponse
+	25,  // 105: hawkr.product.ProductService.GetProduct:output_type -> hawkr.product.GetProductResponse
+	25,  // 106: hawkr.product.ProductService.GetPublicProduct:output_type -> hawkr.product.GetProductResponse
+	28,  // 107: hawkr.product.ProductService.GetProductList:output_type -> hawkr.product.GetProductListResponse
+	25,  // 108: hawkr.product.ProductService.GetProductForAdmin:output_type -> hawkr.product.GetProductResponse
+	13,  // 109: hawkr.product.ProductService.UpdateProductStatus:output_type -> hawkr.product.UpdateProductResponse
+	13,  // 110: hawkr.product.ProductService.UpdateSellerProductStatus:output_type -> hawkr.product.UpdateProductResponse
+	23,  // 111: hawkr.product.ProductService.BatchUpdateSellerProductStatus:output_type -> hawkr.product.BatchUpdateSellerProductStatusResponse
+	20,  // 112: hawkr.product.ProductService.BatchGetSellerProductsForDelegation:output_type -> hawkr.product.BatchGetSellerProductsForDelegationResponse
+	48,  // 113: hawkr.product.ProductService.PurgeProductCache:output_type -> hawkr.product.PurgeProductCacheResponse
+	42,  // 114: hawkr.product.ProductService.DeductStock:output_type -> hawkr.product.StockOperationResponse
+	42,  // 115: hawkr.product.ProductService.RestoreStock:output_type -> hawkr.product.StockOperationResponse
+	45,  // 116: hawkr.product.ProductService.GetStock:output_type -> hawkr.product.GetStockResponse
+	51,  // 117: hawkr.product.ProductService.BatchGetProductForCheckout:output_type -> hawkr.product.BatchGetProductForCheckoutResponse
+	34,  // 118: hawkr.product.ProductService.GetProductsByIDs:output_type -> hawkr.product.GetProductsByIDsResponse
+	54,  // 119: hawkr.product.ProductService.GetRelatedProducts:output_type -> hawkr.product.GetRelatedProductsResponse
+	38,  // 120: hawkr.product.ProductService.DeleteProduct:output_type -> hawkr.product.DeleteProductResponse
+	56,  // 121: hawkr.product.ProductService.VerifyCertification:output_type -> hawkr.product.VerifyCertificationResponse
+	83,  // 122: hawkr.product.ProductService.SubmitProductCertification:output_type -> hawkr.product.ProductCertificationApplicationResponse
+	81,  // 123: hawkr.product.ProductService.ListProductCertificationApplications:output_type -> hawkr.product.ListProductCertificationApplicationsResponse
+	83,  // 124: hawkr.product.ProductService.WithdrawProductCertification:output_type -> hawkr.product.ProductCertificationApplicationResponse
+	86,  // 125: hawkr.product.ProductService.ListProductCertificationApplicationsForAdmin:output_type -> hawkr.product.ListProductCertificationApplicationsForAdminResponse
+	89,  // 126: hawkr.product.ProductService.GetProductCertificationApplicationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
+	88,  // 127: hawkr.product.ProductService.ListProductCertificationAuditLogsForAdmin:output_type -> hawkr.product.ListProductCertificationAuditLogsForAdminResponse
+	89,  // 128: hawkr.product.ProductService.ApproveProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
+	89,  // 129: hawkr.product.ProductService.RejectProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
+	89,  // 130: hawkr.product.ProductService.RevokeProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
+	89,  // 131: hawkr.product.ProductService.ReverifyProductCertificationForAdmin:output_type -> hawkr.product.ProductCertificationApplicationAdminResponse
+	58,  // 132: hawkr.product.ProductService.ListProductsByCategoryForAdmin:output_type -> hawkr.product.ListProductsByCategoryForAdminResponse
+	60,  // 133: hawkr.product.ProductService.BatchChangeProductCategoryForAdmin:output_type -> hawkr.product.BatchChangeProductCategoryForAdminResponse
+	63,  // 134: hawkr.product.ProductService.SearchHashtags:output_type -> hawkr.product.SearchHashtagsResponse
+	65,  // 135: hawkr.product.ProductService.GetPopularHashtags:output_type -> hawkr.product.GetPopularHashtagsResponse
+	68,  // 136: hawkr.product.ProductService.GetPublicOriginsSummary:output_type -> hawkr.product.GetPublicOriginsSummaryResponse
+	71,  // 137: hawkr.product.ProductService.GetPublicSellerCitiesSummary:output_type -> hawkr.product.GetPublicSellerCitiesSummaryResponse
+	74,  // 138: hawkr.product.ProductService.ListStoreIDsWithPublicProductsInternal:output_type -> hawkr.product.ListStoreIDsWithPublicProductsInternalResponse
+	103, // [103:139] is the sub-list for method output_type
+	67,  // [67:103] is the sub-list for method input_type
+	67,  // [67:67] is the sub-list for extension type_name
+	67,  // [67:67] is the sub-list for extension extendee
+	0,   // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_product_product_proto_init() }
@@ -8938,7 +8475,7 @@ func file_product_product_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_product_product_proto_rawDesc), len(file_product_product_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   99,
+			NumMessages:   92,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

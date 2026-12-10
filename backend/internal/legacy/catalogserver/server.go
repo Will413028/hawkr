@@ -27,7 +27,6 @@ const (
 	statusSystemError       = "SYSTEM_ERROR"
 
 	maxCheckoutSkus = 100
-	maxCartSkus     = 200
 )
 
 func RestoreKey(stockTxID string) string { return "restore:" + stockTxID }
@@ -177,33 +176,6 @@ func listPrice(s catalog.SkuSnapshot) int64 {
 	return s.Price
 }
 
-func (s *Server) GetProductSimple(ctx context.Context, req *connect.Request[pb.GetProductSimpleRequest]) (*connect.Response[pb.GetProductSimpleResponse], error) {
-	reply := func(code int32, msg string, data *pb.ProductSimpleInfo) (*connect.Response[pb.GetProductSimpleResponse], error) {
-		return connect.NewResponse(&pb.GetProductSimpleResponse{Code: code, Message: msg, Data: data}), nil
-	}
-	raw := req.Msg.GetSkuId()
-	if raw == "" {
-		return reply(codeInvalidParam, "sku_id 不可為空", nil)
-	}
-	id, err := uuid.Parse(raw)
-	if err != nil || id == uuid.Nil() {
-		return reply(codeInvalidParam, "sku_id 不是 UUID", nil)
-	}
-	snaps, err := s.catalog.SkuCartInfo(ctx, []uuid.UUID{id})
-	if err != nil {
-		return nil, connectError(err)
-	}
-	snap, ok := snaps[id]
-	if !ok {
-		return reply(codeNotFound, "SKU 不存在", nil)
-	}
-	return reply(codeOK, "success", &pb.ProductSimpleInfo{
-		SkuId: id.String(), StoreId: strconv.FormatInt(snap.StoreID, 10), IsActive: snap.Active, Name: snap.ProductTitle,
-		Price: strconv.FormatInt(snap.Price, 10), ListPrice: strconv.FormatInt(listPrice(snap), 10),
-		MaxLimit: strconv.Itoa(int(snap.StockQty)), ProductId: snap.ProductID.String(), SkuName: snap.SkuName, ImageObjectKey: snap.CoverKey,
-	})
-}
-
 func parseIDs(raw []string) []uuid.UUID {
 	out := make([]uuid.UUID, 0, len(raw))
 	for _, r := range raw {
@@ -212,29 +184,6 @@ func parseIDs(raw []string) []uuid.UUID {
 		}
 	}
 	return out
-}
-
-func (s *Server) BatchGetSkuCartInfo(ctx context.Context, req *connect.Request[pb.BatchGetSkuCartInfoRequest]) (*connect.Response[pb.BatchGetSkuCartInfoResponse], error) {
-	raw := req.Msg.GetSkuIds()
-	if len(raw) > maxCartSkus {
-		return connect.NewResponse(&pb.BatchGetSkuCartInfoResponse{Code: codeInvalidParam, Message: "SKU ID 數量不可超過 200"}), nil
-	}
-	out := &pb.BatchGetSkuCartInfoResponse{Code: codeOK, Message: "查詢成功", Skus: map[string]*pb.SkuCartInfo{}}
-	ids := parseIDs(raw)
-	if len(ids) == 0 {
-		return connect.NewResponse(out), nil
-	}
-	snaps, err := s.catalog.SkuCartInfo(ctx, ids)
-	if err != nil {
-		return nil, connectError(err)
-	}
-	for id, snap := range snaps {
-		out.Skus[id.String()] = &pb.SkuCartInfo{
-			StockQty: strconv.Itoa(int(snap.StockQty)), Price: strconv.FormatInt(snap.Price, 10),
-			ListPrice: strconv.FormatInt(listPrice(snap), 10), IsActive: snap.Active,
-		}
-	}
-	return connect.NewResponse(out), nil
 }
 
 func (s *Server) BatchGetProductForCheckout(ctx context.Context, req *connect.Request[pb.BatchGetProductForCheckoutRequest]) (*connect.Response[pb.BatchGetProductForCheckoutResponse], error) {

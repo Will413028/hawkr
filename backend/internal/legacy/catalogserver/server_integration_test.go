@@ -164,19 +164,6 @@ func TestSnapshotRpcsAgainstTheRealCatalog(t *testing.T) {
 	sku := p.Skus[0].ID
 	missing := uuid.NewV7().String()
 
-	one, err := f.srv.GetProductSimple(ctx, connect.NewRequest(&pb.GetProductSimpleRequest{SkuId: sku.String()}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := one.Msg.GetData()
-	if one.Msg.GetCode() != codeOK || d.GetProductId() != p.ID.String() || d.GetStoreId() != fmt.Sprint(f.storeID) || d.GetName() != "手工皂" || !d.GetIsActive() ||
-		d.GetPrice() != "120" || d.GetListPrice() != "150" || d.GetMaxLimit() != "5" || d.GetImageObjectKey() == "" {
-		t.Fatalf("GetProductSimple = %v", one.Msg)
-	}
-	cart, err := f.srv.BatchGetSkuCartInfo(ctx, connect.NewRequest(&pb.BatchGetSkuCartInfoRequest{SkuIds: []string{sku.String(), missing}}))
-	if err != nil || len(cart.Msg.GetSkus()) != 1 || cart.Msg.GetSkus()[sku.String()].GetStockQty() != "5" {
-		t.Fatalf("BatchGetSkuCartInfo = %v / %v", cart, err)
-	}
 	checkout, err := f.srv.BatchGetProductForCheckout(ctx, connect.NewRequest(&pb.BatchGetProductForCheckoutRequest{SkuIds: []string{sku.String(), missing}}))
 	if err != nil || len(checkout.Msg.GetData()) != 1 {
 		t.Fatalf("BatchGetProductForCheckout = %v / %v", checkout, err)

@@ -51,11 +51,10 @@ const (
 
 	RoutingKeyAccountDeleted = "account.deleted"
 
-	RoutingKeySellerDeleted        = "seller.deleted"
-	RoutingKeySellerOnboarded      = "seller.onboarded"
-	RoutingKeySellerProfileChanged = "seller.profile.changed"
-	RoutingKeySellerSuspended      = "seller.suspended"
-	RoutingKeySellerUnsuspended    = "seller.unsuspended"
+	RoutingKeySellerDeleted     = "seller.deleted"
+	RoutingKeySellerOnboarded   = "seller.onboarded"
+	RoutingKeySellerSuspended   = "seller.suspended"
+	RoutingKeySellerUnsuspended = "seller.unsuspended"
 
 	RoutingKeyProcurementRfqPublicationInviteCreated = "procurement.rfq_publication_invite.created"
 

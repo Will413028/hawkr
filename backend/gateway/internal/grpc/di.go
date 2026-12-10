@@ -13,7 +13,6 @@ var Module = fx.Module("grpc",
 	fx.Provide(NewBuyerClient),
 	fx.Provide(NewProductClient),
 	fx.Provide(NewOrderClient),
-	fx.Provide(NewCartClient),
 	fx.Provide(NewCategoryClient),
 	fx.Provide(NewAftersalesClient),
 	fx.Provide(NewInvoiceServiceClient),
@@ -27,7 +26,6 @@ type clientClosers struct {
 	Buyer      *BuyerClient
 	Product    *ProductClient
 	Order      *OrderClient
-	Cart       *CartClient
 	Category   *CategoryClient
 	Aftersales *AftersalesClient
 	Invoice    *InvoiceServiceClient
@@ -39,7 +37,6 @@ func registerLifecycle(lc fx.Lifecycle, l *zap.Logger, c clientClosers) {
 			l.Info("Closing gRPC client connections")
 			closers := []interface{ Close() error }{
 				c.Account, c.Seller, c.Buyer, c.Product, c.Order,
-				c.Cart,
 				c.Category,
 				c.Aftersales,
 				c.Invoice,

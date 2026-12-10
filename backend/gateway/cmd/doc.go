@@ -21,8 +21,6 @@
 // @tag.description 商品瀏覽、搜尋、評價等
 // @tag.name 訂單 (Order)
 // @tag.description 訂單建立、查詢、支付等
-// @tag.name 購物車 (Cart)
-// @tag.description 購物車管理
 // @tag.name 媒體 (Media)
 // @tag.description 檔案上傳與下載
 // @tag.name 搜尋 (Search)

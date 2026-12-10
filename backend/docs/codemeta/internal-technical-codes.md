@@ -326,16 +326,15 @@
 - **介面**: CodeMeta
 - **前端可見**: No
 - **使用服務**: seller, product, order, notification, im
-- **DB 儲存欄位**: 無（僅 MQ payload metadata；product 端消費靠 ACTIVE-scoped 更新天然冪等，cart 端消費為 evict 快取天然冪等，皆不寫 dedup 表；`SELLER_SUSPENDED`/`SELLER_UNSUSPENDED` 各下游 consumer 冪等機制見對應服務設計書，46 §8.4）
-- **說明**: 賣家領域 MQ 事件類型。Code 與 Value 一致（UPPER_SNAKE_CASE），與 routing key 不同 — routing key 為點分式 `seller.deleted` / `seller.profile.changed` / `seller.suspended` / `seller.unsuspended`，寫於 `pkg/mq/exchanges.go`；event_type 僅作 metadata。對齊 [BuyerEventType](#BuyerEventType) / [OrderEventType](#OrderEventType) 設計。
-- **歷史背景**: 2026-06 新建，配合賣家自助刪除時批次下架名下商品（product-service 消費 `seller.deleted` → ACTIVE 商品改 INACTIVE）。2026-07 加入 `SELLER_PROFILE_CHANGED`（#1426 方案 A），賣家改店名 / logo / 封面後主動 evict cart-service 的 `seller:meta` 快取。同月加入 `SELLER_SUSPENDED` / `SELLER_UNSUSPENDED`（46 號設計書賣家停權連動 saga）。
+- **DB 儲存欄位**: 無（僅 MQ payload metadata；product 端消費靠 ACTIVE-scoped 更新天然冪等，不寫 dedup 表；`SELLER_SUSPENDED`/`SELLER_UNSUSPENDED` 各下游 consumer 冪等機制見對應服務設計書，46 §8.4）
+- **說明**: 賣家領域 MQ 事件類型。Code 與 Value 一致（UPPER_SNAKE_CASE），與 routing key 不同 — routing key 為點分式 `seller.deleted` / `seller.suspended` / `seller.unsuspended`，寫於 `pkg/mq/exchanges.go`；event_type 僅作 metadata。對齊 [BuyerEventType](#BuyerEventType) / [OrderEventType](#OrderEventType) 設計。
+- **歷史背景**: 2026-06 新建，配合賣家自助刪除時批次下架名下商品（product-service 消費 `seller.deleted` → ACTIVE 商品改 INACTIVE）。2026-07 加入 `SELLER_PROFILE_CHANGED`（#1426 方案 A，evict cart-service 的 `seller:meta` 快取），2026-12 隨 cart-service 刪除（B6-5）移除。同月加入 `SELLER_SUSPENDED` / `SELLER_UNSUSPENDED`（46 號設計書賣家停權連動 saga）。
 - **特殊方法**: 無
-- **相關設計書**: [02 §4.3](../detailed-design/02-product-service-detailed-design.md) / [04 §3.2](../detailed-design/04-cart-service-detailed-design.md) / [36 §3.6f](../detailed-design/36-mq-and-event-catalog.md) / [46 §5](../detailed-design/46-seller-capability-authorization-detailed-design.md)
+- **相關設計書**: [02 §4.3](../detailed-design/02-product-service-detailed-design.md) / [36 §3.6f](../detailed-design/36-mq-and-event-catalog.md) / [46 §5](../detailed-design/46-seller-capability-authorization-detailed-design.md)
 
 | Name | Code | Value | Label | Description |
 |------|------|-------|-------------|-------------|
 | SELLER_DELETED | SELLER_DELETED | SELLER_DELETED | 賣家帳號刪除 | Routing key `seller.deleted`；product-service consume 後批次下架該賣家 ACTIVE 商品為 INACTIVE |
-| SELLER_PROFILE_CHANGED | SELLER_PROFILE_CHANGED | SELLER_PROFILE_CHANGED | 賣家資料變更 | Routing key `seller.profile.changed`；賣家改店名 / logo / 封面後 emit，cart-service consume 後 evict `seller:meta:{sellerAccountId}`（#1426 方案 A） |
 | SELLER_SUSPENDED | SELLER_SUSPENDED | SELLER_SUSPENDED | 賣家帳號停權 | Routing key `seller.suspended`；product/order/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 通知賣買雙方 / 斷 WS（46 §5） |
 | SELLER_UNSUSPENDED | SELLER_UNSUSPENDED | SELLER_UNSUSPENDED | 賣家帳號解除停權 | Routing key `seller.unsuspended`；下游 consumer 依可逆快照精準還原停權前狀態（46 §5） |
 

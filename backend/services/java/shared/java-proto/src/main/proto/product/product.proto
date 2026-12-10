@@ -62,14 +62,6 @@ service ProductService {
     // 查詢庫存
     rpc GetStock (GetStockRequest) returns (GetStockResponse);
 
-    // ==================== 輕量查詢（Cart Service 呼叫） ====================
-
-    // 取得商品簡化資訊（驗證 SKU + 取得快照）
-    rpc GetProductSimple (GetProductSimpleRequest) returns (GetProductSimpleResponse);
-
-    // 批次取得 SKU 即時資訊（購物車列表顯示用：庫存+溫層+價格+上架狀態）
-    rpc BatchGetSkuCartInfo (BatchGetSkuCartInfoRequest) returns (BatchGetSkuCartInfoResponse);
-
     // 結帳鏈路批次商品查詢（Order Service Checkout 呼叫）— **接受 inactive product 不拋例外**，
     // 回完整 weight / dimension / shipping_method 等結帳必要欄位。詳見 02 設計書 §5.5.2
     rpc BatchGetProductForCheckout (BatchGetProductForCheckoutRequest) returns (BatchGetProductForCheckoutResponse);
@@ -735,54 +727,6 @@ message PurgeCacheResult {
     string scope = 1;          // 清除範圍
     string purged_keys = 2;    // 已清除的 key 數量（數字字串）
     string description = 3;    // 描述
-}
-
-// ========== GetProductSimple（Cart Service 呼叫） ==========
-
-message GetProductSimpleRequest {
-    string sku_id = 1;    // catalog 的 SKU ID（UUID 字串）
-}
-
-message GetProductSimpleResponse {
-    int32 code = 1;
-    string message = 2;
-    ProductSimpleInfo data = 3;
-}
-
-// 商品簡化資訊（供 Cart AddItem 驗證與快照使用）
-message ProductSimpleInfo {
-    string sku_id = 1;                // catalog 的 SKU ID（UUID 字串）
-    string store_id = 2;              // 賣家 store 代理鍵（= product.store_id，數字字串；② re-key）
-    bool is_active = 3;               // 是否上架可售（product.status == '4004' 且未軟刪除）
-    string name = 4;                  // 商品名稱（product.name）
-    string price = 5;                 // **實際成交單價**（有特價=sale_price，否則=list price，新台幣元，數字字串）。Cart AddItem 寫入 added_unit_price
-    string max_limit = 6;             // 限購上限（= product_sku.stock_qty，當前庫存，數字字串）
-    string product_id = 7;            // 商品 ID（UUID 字串）
-    string sku_name = 8;              // SKU 規格名稱（product_sku.sku_name）
-    string image_object_key = 9;      // 商品主圖 objectKey（product.gallery[0].objectKey）
-    repeated string delivery_temps = 10; // SKU 支援的配送溫層 value（如 ["3201","3202"]）
-    string list_price = 11;           // **原價快照**（永遠 = SKU.price，數字字串）。Cart AddItem 寫入 added_list_price
-}
-
-// ========== BatchGetSkuCartInfo（購物車列表即時資訊） ==========
-
-message BatchGetSkuCartInfoRequest {
-    repeated string sku_ids = 1;  // SKU ID 列表（UUID 字串）
-}
-
-message BatchGetSkuCartInfoResponse {
-    int32 code = 1;
-    string message = 2;
-    map<string, SkuCartInfo> skus = 3;  // key = sku_id（UUID 字串）
-}
-
-// 購物車列表用的 SKU 即時資訊
-message SkuCartInfo {
-    string stock_qty = 1;                // 即時庫存（數字字串）
-    repeated string delivery_temps = 2;  // 支援的配送溫層 value（如 ["3201","3202"]）
-    string price = 3;                    // 即時**實際成交單價**（有特價=sale_price，否則=list price，數字字串）
-    bool is_active = 4;                  // 是否上架可售
-    string list_price = 5;               // 即時原價（永遠 = SKU.price，數字字串）。供前端比對「商品已調整為特價/新原價」
 }
 
 // ========== BatchGetProductForCheckout（結帳鏈路用，接受 inactive） ==========

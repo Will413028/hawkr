@@ -1781,13 +1781,6 @@ public class ProductService {
         return productSkuRepository.selectBatchIds(skuIds);
     }
 
-    public List<io.github.will413028.hawkr.product.entity.projection.SkuCartProjection> findSkuCartInfoByIds(List<Long> skuIds) {
-        if (skuIds == null || skuIds.isEmpty()) {
-            return List.of();
-        }
-        return productSkuRepository.findCartInfoBySkuIds(skuIds);
-    }
-
     public Optional<ProductEntity> findProductById(Long productId) {
         return productRepository.findById(productId);
     }

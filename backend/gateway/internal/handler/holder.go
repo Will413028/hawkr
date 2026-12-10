@@ -13,7 +13,6 @@ type Holder struct {
 	Buyer        *grpcclient.BuyerClient
 	Product      *grpcclient.ProductClient
 	Order        *grpcclient.OrderClient
-	Cart         *grpcclient.CartClient
 	Category     *grpcclient.CategoryClient
 	Aftersales   *grpcclient.AftersalesClient
 	Invoice      *grpcclient.InvoiceServiceClient
