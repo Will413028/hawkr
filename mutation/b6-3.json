@@ -21,11 +21,11 @@
   {
    "id": "advisory-lock-removed",
    "stack": "go-integration",
-   "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\texisting, err :=",
-   "new": "\t\texisting, err :=",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "ON CONFLICT (buyer_id) DO UPDATE SET updated_at = EXCLUDED.updated_at",
+   "new": "ON CONFLICT (buyer_id) DO NOTHING",
    "test": "internal/modules/cart ^TestConcurrentAddsOf",
-   "why": "拿掉買家鎖：並發加入會超過列數上限、同規格加總遺失。"
+   "why": "加入不鎖購物車主表那一列：並發加入會超過列數上限、同規格加總遺失（D20）。"
   },
   {
    "id": "own-store-check-removed",
@@ -58,19 +58,19 @@
    "id": "set-quantity-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LineQuantity(",
-   "new": "\t\tif _, err := q.LineQuantity(",
+   "old": "\t\tlocked, err := q.LockCart(ctx, owner.BuyerID)",
+   "new": "\t\tlocked, err := []int64{owner.BuyerID}, error(nil)",
    "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
-   "why": "改數量不拿買家鎖：並發的加入會以舊數量覆寫改數量的結果。"
+   "why": "改數量不先鎖購物車：先改了列才等鎖，並發的加入會以舊數量覆寫，或與加入互相死結（D20）。"
   },
   {
    "id": "delete-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tn, err := q.DeleteLines(",
-   "new": "\tq := s.q(ctx)\n\tn, err := q.DeleteLines(",
+   "old": "\tlocked, err := q.LockCart(ctx, buyerID)\n\tif err != nil || len(locked) == 0 {\n\t\treturn err\n\t}\n\tn, err := q.DeleteLines(",
+   "new": "\tlocked, err := []int64{buyerID}, error(nil)\n\tif err != nil || len(locked) == 0 {\n\t\treturn err\n\t}\n\tn, err := q.DeleteLines(",
    "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
-   "why": "刪列不拿買家鎖：剛結帳刪掉的列會被並發的加入以舊數量寫回。"
+   "why": "刪列不先鎖購物車：先刪了列才等鎖，並發的加入會與它互相死結或寫回舊數量（D20）。"
   },
   {
    "id": "remove-purchased-outside-caller-tx",
@@ -103,19 +103,19 @@
    "id": "purchased-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tnow := s.d.Now().UTC()\n\tdeleted, err := q.DeletePurchasedLines(",
-   "new": "\tq := s.q(ctx)\n\tnow := s.d.Now().UTC()\n\tdeleted, err := q.DeletePurchasedLines(",
+   "old": "\tlocked, err := q.LockCart(ctx, buyerID)\n\tif err != nil || len(locked) == 0 {\n\t\treturn err\n\t}\n\tdeleted, err := q.DeletePurchasedLines(",
+   "new": "\tlocked, err := []int64{buyerID}, error(nil)\n\tif err != nil || len(locked) == 0 {\n\t\treturn err\n\t}\n\tdeleted, err := q.DeletePurchasedLines(",
    "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
-   "why": "扣件數不拿買家鎖：並發的加入會以舊數量把已買的件數寫回。"
+   "why": "扣件數不先鎖購物車：並發的加入會以舊數量把已買的件數寫回（D20）。"
   },
   {
-   "id": "erase-lock-removed",
+   "id": "erase-keeps-cart",
    "stack": "go-integration",
-   "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\t\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\t_, err := q.DeleteBuyerLines(",
-   "new": "\t\t_, err := q.DeleteBuyerLines(",
-   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
-   "why": "刪買家不拿買家鎖：並發的加入會在刪帳後留下列。"
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "DELETE FROM cart.carts WHERE buyer_id = $1",
+   "new": "DELETE FROM cart.cart_lines WHERE buyer_id = $1",
+   "test": "internal/modules/cart ^TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction$",
+   "why": "刪買家只刪列、留下購物車主表那一列（D20）。"
   },
   {
    "id": "set-quantity-catalog-before-existence",

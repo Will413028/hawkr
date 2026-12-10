@@ -10,10 +10,15 @@ import (
 	"uuid"
 )
 
+type CartCart struct {
+	BuyerID   int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type CartCartLine struct {
 	BuyerID   int64
 	SkuID     uuid.UUID
 	Quantity  int32
 	CreatedAt time.Time
-	UpdatedAt time.Time
 }

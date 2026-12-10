@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `cart`（`db/schema.sql`）：`cart_lines`（主鍵 `(buyer_id, sku_id)`，數量 1–99）。讀取模型：無。
+schema `cart`（`db/schema.sql`）：`carts`（一位買家一列，最後修改時間與買家鎖）、`cart_lines`（主鍵 `(buyer_id, sku_id)`，數量 1–99，FK 到 `carts` 並 cascade 刪除）。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -21,9 +21,11 @@ schema `cart`（`db/schema.sql`）：`cart_lines`（主鍵 `(buyer_id, sku_id)`�
 ## 不變量
 
 - 能不能買只有 catalog 一份定義：寫入用 `SkuSnapshot.Purchase`，模組不自己判斷可見性或庫存（`cart.md` §3）。
-- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入都在 transaction 內先以 `pg_advisory_xact_lock` 鎖該買家（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。
+- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入在碰任何列之前先鎖該買家在 `carts` 的那一列（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。
 - 單列數量 1–`MaxLineQuantity`（99）：Go 常數檢查加 DB `cart_lines_quantity_check`（`TestAddItemSumsQuantityAndCapsALineAt99`）。
 - 不存價格、名稱、店家、狀態或運費（`cart.md` §4）。
+- 整台購物車 `ExpireAfter`（90 天）未修改就由每日 River job `cart.expire` 整台刪除；改數量、移除與扣件數也算修改；正在被寫入的購物車跳過（`TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly`、`TestExpireSkipsACartBeingChangedAndKeepsItOnceTheChangeCommits`、`TestRemovalsCountAsChangesForExpiry`、`TestQuantityChangesCountAsChangesForExpiry`、`TestAnEmptiedCartIsKeptUntilItExpires`，`cart.md` §2）。
+- catalog 只軟刪規格：已刪的規格留在原店家的組、算不能買；快照查不到規格是參照完整性被破壞，回內部錯誤（arch `TestCatalogNeverHardDeletesProductsOrSkus`，`cart.md` §4）。
 - 已買的件數只在呼叫方（ordering）的 transaction 內扣除：`RemovePurchased` 不在 transaction 內就拒絕，扣件數而不刪整列；cart 不匯出給 ordering 的讀取（`TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction`，`cart.md` §5）。
 
 ## 不負責

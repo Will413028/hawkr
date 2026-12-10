@@ -74,9 +74,10 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 	if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
 		return err
 	}
+	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {
+		if err := q.OpenCart(ctx, store.OpenCartParams{BuyerID: owner.BuyerID, Now: now}); err != nil {
 			return err
 		}
 		existing, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID})
@@ -99,7 +100,7 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 		if err := purchaseError(ctx, snap.Purchase(total)); err != nil {
 			return err
 		}
-		return q.UpsertLine(ctx, store.UpsertLineParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: total, Now: s.d.Now().UTC()})
+		return q.UpsertLine(ctx, store.UpsertLineParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: total, Now: now})
 	})
 }
 
@@ -109,8 +110,12 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {
+		locked, err := q.LockCart(ctx, owner.BuyerID)
+		if err != nil {
 			return err
+		}
+		if len(locked) == 0 {
+			return lineNotFound(ctx)
 		}
 		if _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -132,8 +137,10 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 		if err := purchaseError(ctx, snap.Purchase(quantity)); err != nil {
 			return err
 		}
-		_, err = q.UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity, Now: s.d.Now().UTC()})
-		return err
+		if _, err := q.UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity}); err != nil {
+			return err
+		}
+		return q.TouchCart(ctx, store.TouchCartParams{BuyerID: owner.BuyerID, Now: s.d.Now().UTC()})
 	})
 }
 
@@ -149,14 +156,15 @@ func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID)
 
 func (s *Service) deleteLocked(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
 	q := s.q(ctx)
-	if err := q.LockBuyerCart(ctx, buyerID); err != nil {
+	locked, err := q.LockCart(ctx, buyerID)
+	if err != nil || len(locked) == 0 {
 		return err
 	}
 	n, err := q.DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
 	if err != nil || n == 0 {
 		return err
 	}
-	return q.TouchBuyerLines(ctx, store.TouchBuyerLinesParams{BuyerID: buyerID, Now: s.d.Now().UTC()})
+	return q.TouchCart(ctx, store.TouchCartParams{BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
 func distinct(ids []uuid.UUID) []uuid.UUID {
@@ -194,19 +202,19 @@ func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, purchased 
 		quantities[i] = totals[id]
 	}
 	q := s.q(ctx)
-	if err := q.LockBuyerCart(ctx, buyerID); err != nil {
+	locked, err := q.LockCart(ctx, buyerID)
+	if err != nil || len(locked) == 0 {
 		return err
 	}
-	now := s.d.Now().UTC()
 	deleted, err := q.DeletePurchasedLines(ctx, store.DeletePurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities})
 	if err != nil {
 		return err
 	}
-	decremented, err := q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities, Now: now})
+	decremented, err := q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities})
 	if err != nil || deleted+decremented == 0 {
 		return err
 	}
-	return q.TouchBuyerLines(ctx, store.TouchBuyerLinesParams{BuyerID: buyerID, Now: now})
+	return q.TouchCart(ctx, store.TouchCartParams{BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
 func missingSku(id uuid.UUID) error {
@@ -214,14 +222,8 @@ func missingSku(id uuid.UUID) error {
 }
 
 func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		if err := q.LockBuyerCart(ctx, buyerID); err != nil {
-			return err
-		}
-		_, err := q.DeleteBuyerLines(ctx, buyerID)
-		return err
-	})
+	_, err := s.q(ctx).DeleteCart(ctx, buyerID)
+	return err
 }
 
 var (
