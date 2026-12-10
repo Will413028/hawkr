@@ -168,6 +168,10 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 			const groups = ["901", "902"]
 				.map((storeId) => {
 					const storeLines = lines.filter((line) => line.storeId === storeId);
+					const selectedPurchasableLines = storeLines.filter(
+						(line) =>
+							selectedSkuIds.includes(line.skuId) && !line.unavailability,
+					);
 					return {
 						store: {
 							id: storeId,
@@ -178,14 +182,14 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 						},
 						lines: storeLines.map(({ storeId: _storeId, ...line }) => line),
 						selectedSubtotal: String(
-							storeLines
-								.filter((line) => selectedSkuIds.includes(line.skuId))
-								.reduce(
-									(sum, line) => sum + Number(line.price) * line.quantity,
-									0,
-								),
+							selectedPurchasableLines.reduce(
+								(sum, line) => sum + Number(line.price) * line.quantity,
+								0,
+							),
 						),
-						shippingFeePreview: { amount: "0" },
+						...(selectedPurchasableLines.length > 0
+							? { shippingFeePreview: { amount: "0" } }
+							: {}),
 					};
 				})
 				.filter((group) => group.lines.length > 0);
