@@ -1,0 +1,58 @@
+import { create } from "@bufbuild/protobuf";
+import {
+	CartLineSchema,
+	CartStoreGroupSchema,
+} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const gtag = vi.hoisted(() => ({
+	track: vi.fn(),
+	setUserProperties: vi.fn(),
+}));
+
+vi.mock("./gtag", () => gtag);
+
+import {
+	trackAddPaymentInfo,
+	trackBeginCheckout,
+	trackRemoveFromCart,
+} from "./events";
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("cart analytics seller attribution", () => {
+	it("includes the seller name in remove, checkout, and payment items", () => {
+		const line = create(CartLineSchema, {
+			skuId: "sku-1",
+			productId: "product-1",
+			title: "商品",
+			quantity: 1,
+			availableQuantity: 2,
+			price: BigInt(10),
+		});
+		const group = create(CartStoreGroupSchema, {
+			store: create(StoreCardSchema, { id: "store-1", name: "海岸商店" }),
+			lines: [line],
+			selectedSubtotal: BigInt(10),
+		});
+
+		trackRemoveFromCart(line, group.store?.name);
+		trackBeginCheckout([line], { value: 10 }, [group]);
+		trackAddPaymentInfo([line], { value: 10, paymentType: "stripe" }, [group]);
+
+		for (const [event, payload] of vi.mocked(gtag.track).mock.calls) {
+			if (
+				event !== "remove_from_cart" &&
+				event !== "begin_checkout" &&
+				event !== "add_payment_info"
+			) {
+				continue;
+			}
+			const item = (payload.items as Array<Record<string, unknown>>)[0];
+			expect(item?.item_brand).toBe("海岸商店");
+			expect(item?.affiliation).toBe("海岸商店");
+		}
+		expect(gtag.track).toHaveBeenCalledTimes(3);
+	});
+});

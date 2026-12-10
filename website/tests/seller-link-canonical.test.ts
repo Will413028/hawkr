@@ -6,8 +6,15 @@ import {
 	FavoriteSchema,
 	FollowSchema,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import {
+	CartLineSchema,
+	CartStoreGroupSchema,
+} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import {
+	StoreCardSchema,
+	StoreCardStatus,
+} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import ts from "typescript-compiler-api";
-import { type CartGroupWire, flattenGroups } from "../lib/cart/types";
 import { mapProduct } from "../lib/market/listFilters";
 import { sellerCanonicalUrl, sellerPath, sellerUrl } from "../lib/seo/urls";
 
@@ -81,7 +88,7 @@ test("seller links on store_code-bearing surfaces are built through sellerPath()
 });
 
 const CARD_REFERENCE_SOURCES = [
-	"features/cart/CartClient.tsx",
+	"features/cart/components/SellerGroupCard.tsx",
 	"features/account/screens/favorites/FavoritesClient.tsx",
 	"features/messages/components/ChatContextPanel.tsx",
 	"features/account/screens/orders/OrderDetailClient.tsx",
@@ -139,17 +146,18 @@ test("product list mapping carries the seller store_code to the card", () => {
 	assert.equal(codeless.sellerStoreCode, undefined);
 });
 
-test("cart groups carry the seller store_code alongside storeId", () => {
-	const group = {
-		storeId: STORE_ID,
-		storeCode: STORE_CODE,
-		sellerName: "Store",
-		items: [{ skuId: "sku-1", name: "Product", price: "100", quantity: "1" }],
-	} satisfies CartGroupWire;
-
-	const item = flattenGroups([group])[0];
-	assert.equal(item.sellerStoreId, STORE_ID);
-	assert.equal(item.sellerStoreCode, STORE_CODE);
+test("cart store cards carry the canonical store_code used for the seller link", () => {
+	const group = create(CartStoreGroupSchema, {
+		store: create(StoreCardSchema, {
+			id: STORE_ID,
+			storeCode: STORE_CODE,
+			name: "Store",
+			status: StoreCardStatus.OPEN,
+		}),
+		lines: [create(CartLineSchema, { skuId: "sku-1", title: "Product" })],
+	});
+	assert.equal(group.store?.id, STORE_ID);
+	assert.equal(group.store?.storeCode, STORE_CODE);
 });
 
 test("home recommended-seller cards link the canonical store_code", async () => {

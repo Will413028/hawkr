@@ -1,14 +1,16 @@
 "use client";
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import * as React from "react";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import { emitCartToast } from "@/components/shared/CartSnackbar";
 import Button from "@/components/ui/Button";
 import { trackAddToCart } from "@/lib/analytics/events";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
-import { addToCart, CartError, type CartInput } from "@/lib/cart";
+import { addToCart, type CartInput, resolveProductSkuInput } from "@/lib/cart";
 import { flyToCart } from "@/lib/cart/flyToCart";
-import { resolveCartInputSku } from "@/lib/cart/resolve";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 interface AddToCartButtonProps {
@@ -20,16 +22,6 @@ interface AddToCartButtonProps {
 	ariaLabel?: string;
 	disabled?: boolean;
 	onAdded?: () => void;
-}
-
-function cartErrorMessage(err: unknown): string {
-	if (err instanceof CartError) {
-		if (err.code === 6002 || err.code === 6007) return "商品已下架或暫不可購買";
-		if (err.code === 6003) return "商品結帳處理中,請稍候片刻後再試";
-		if (err.code === 6006) return "不可購買自己上架的商品";
-		return err.message || "加入購物車失敗,請稍後再試";
-	}
-	return err instanceof Error ? err.message : "加入購物車失敗,請稍後再試";
 }
 
 const PENDING_VISIBLE_AFTER_MS = 260;
@@ -44,6 +36,7 @@ export default function AddToCartButton({
 	disabled = false,
 	onAdded,
 }: AddToCartButtonProps) {
+	const errorDefaults = useDefaultErrorText();
 	const [added, setAdded] = React.useState(false);
 	const [pending, setPending] = React.useState(false);
 
@@ -98,7 +91,7 @@ export default function AddToCartButton({
 			pendingTimerRef.current = null;
 		}, PENDING_VISIBLE_AFTER_MS);
 		try {
-			const resolvedItem = await resolveCartInputSku(item);
+			const resolvedItem = await resolveProductSkuInput(item);
 			await addToCart(resolvedItem);
 			const quantity = Math.max(1, Number(resolvedItem.quantity || 1));
 			trackAddToCart(resolvedItem, quantity);
@@ -113,10 +106,13 @@ export default function AddToCartButton({
 				addedTimerRef.current = null;
 			}, 1400);
 		} catch (err) {
-			if (err instanceof CartError && err.status === 401) {
+			if (err instanceof ConnectError && err.code === Code.Unauthenticated) {
 				openLoginRequired();
 			} else {
-				emitCartToast({ message: cartErrorMessage(err), tone: "error" });
+				emitCartToast({
+					message: actionErrorText(err, errorDefaults),
+					tone: "error",
+				});
 			}
 		} finally {
 			if (pendingTimerRef.current != null) {

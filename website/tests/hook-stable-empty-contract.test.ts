@@ -28,10 +28,6 @@ const ALLOWED = new Map<string, string[]>([
 	],
 	["lib/hooks/useCheckoutValidation.ts", ["validationErrors: [],"]],
 	[
-		"lib/hooks/useCart.ts",
-		["const snapshot = queryClient.getQueryData<CartItem[]>(cartKey) ?? [];"],
-	],
-	[
 		"lib/hooks/useAccount.ts",
 		[
 			"mutationFn: (body: ProfileEdit) => updateProfile(body, query.data ?? {}),",

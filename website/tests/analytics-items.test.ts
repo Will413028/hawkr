@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { create } from "@bufbuild/protobuf";
+import { CartLineSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import {
 	cartItemToGA4,
 	marketItemToGA4,
@@ -39,16 +41,16 @@ test("marketItemToGA4 maps fields and uses numeric priceValue", () => {
 });
 
 test("cartItemToGA4 carries skuId variant and int64 id as string", () => {
-	const item = cartItemToGA4({
-		id: "101",
-		skuId: "101",
-		productId: "843856384063471760",
-		name: "草莓",
-		price: "NT$1,200",
-		priceValue: 1200,
-		quantity: 2,
-		sellerName: "莓好農園",
-	});
+	const item = cartItemToGA4(
+		create(CartLineSchema, {
+			skuId: "101",
+			productId: "843856384063471760",
+			title: "草莓",
+			price: BigInt(1200),
+			quantity: 2,
+		}),
+		"莓好農園",
+	);
 	assert.equal(item.item_id, "843856384063471760");
 	assert.equal(item.item_variant, "101");
 	assert.equal(item.price, 1200);

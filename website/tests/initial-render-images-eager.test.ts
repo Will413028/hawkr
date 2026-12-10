@@ -130,12 +130,8 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		],
 		["features/cart/components/CartProductTile.tsx", "src={imageSrc}"],
 		[
-			"features/cart/CartClient.tsx",
-			'src={ossImageUrl(item.image, "productThumb")}',
-		],
-		[
 			"features/checkout/screens/CheckoutClient.tsx",
-			"src={resolveCdnUrl(src)}",
+			'src={imageUri(src, "thumb") ?? ""}',
 		],
 		[
 			"features/account/screens/orders/OrderDetailClient.tsx",
@@ -158,7 +154,7 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		],
 		[
 			"features/cart/components/SellerGroupCard.tsx",
-			"src={group.sellerLogoUrl}",
+			"src={storeView?.logoUrl}",
 		],
 		["features/checkout/screens/CheckoutClient.tsx", "src={src}"],
 		[

@@ -35,7 +35,7 @@ function queryWrapper() {
 	};
 }
 
-function availableCoupon(estimatedDiscount: number) {
+function availableCoupon(estimatedDiscount: bigint) {
 	return {
 		id: "voucher-1",
 		templateId: "campaign-1",
@@ -45,20 +45,45 @@ function availableCoupon(estimatedDiscount: number) {
 		hasStore: true,
 		applicableStoreId: "store-1",
 		estimatedDiscount,
+		thresholdAmountExact: BigInt(0),
 	};
 }
 
 describe("useCartCoupons checkout refresh", () => {
+	it("does not list vouchers when a selected group has no store card", async () => {
+		const { result } = renderHook(
+			() =>
+				useCartCoupons({
+					storeId: null,
+					orderAmount: BigInt(500),
+				}),
+			{ wrapper: queryWrapper() },
+		);
+
+		await act(async () => {});
+		expect(mocks.fetchAvailableCoupons).not.toHaveBeenCalled();
+		expect(result.current.coupons).toEqual([]);
+	});
+
 	it("debounces checkout changes, uses the latest server estimate, and clears an unusable coupon", async () => {
 		vi.useFakeTimers();
 		const onUnusable = vi.fn();
 		mocks.fetchAvailableCoupons
-			.mockResolvedValueOnce({ records: [availableCoupon(80)], total: 1 })
-			.mockResolvedValueOnce({ records: [availableCoupon(20)], total: 1 })
-			.mockResolvedValueOnce({ records: [availableCoupon(0)], total: 1 });
+			.mockResolvedValueOnce({
+				records: [availableCoupon(BigInt(80))],
+				total: 1,
+			})
+			.mockResolvedValueOnce({
+				records: [availableCoupon(BigInt(20))],
+				total: 1,
+			})
+			.mockResolvedValueOnce({
+				records: [availableCoupon(BigInt(0))],
+				total: 1,
+			});
 
 		const { result, rerender } = renderHook(
-			({ orderAmount }: { orderAmount: number }) =>
+			({ orderAmount }: { orderAmount: bigint }) =>
 				useCartCoupons({
 					storeId: "store-1",
 					orderAmount,
@@ -68,7 +93,7 @@ describe("useCartCoupons checkout refresh", () => {
 					},
 					onUnusable,
 				}),
-			{ initialProps: { orderAmount: 500 }, wrapper: queryWrapper() },
+			{ initialProps: { orderAmount: BigInt(500) }, wrapper: queryWrapper() },
 		);
 
 		await act(async () => {
@@ -76,16 +101,16 @@ describe("useCartCoupons checkout refresh", () => {
 		});
 		expect(mocks.fetchAvailableCoupons).toHaveBeenLastCalledWith({
 			storeId: "store-1",
-			orderAmount: 500,
+			orderAmount: BigInt(500),
 			pageSize: 50,
 		});
 		await vi.waitFor(() =>
-			expect(result.current.coupons[0]?.estimatedDiscount).toBe(80),
+			expect(result.current.coupons[0]?.estimatedDiscount).toBe(BigInt(80)),
 		);
-		expect(result.current.coupons[0]?.estimatedDiscount).toBe(80);
+		expect(result.current.coupons[0]?.estimatedDiscount).toBe(BigInt(80));
 		expect(onUnusable).not.toHaveBeenCalled();
 
-		rerender({ orderAmount: 200 });
+		rerender({ orderAmount: BigInt(200) });
 		expect(result.current.coupons).toEqual([]);
 		expect(onUnusable).not.toHaveBeenCalled();
 		await act(async () => {
@@ -97,23 +122,23 @@ describe("useCartCoupons checkout refresh", () => {
 		});
 		expect(mocks.fetchAvailableCoupons).toHaveBeenLastCalledWith({
 			storeId: "store-1",
-			orderAmount: 200,
+			orderAmount: BigInt(200),
 			pageSize: 50,
 		});
 		await vi.waitFor(() =>
-			expect(result.current.coupons[0]?.estimatedDiscount).toBe(20),
+			expect(result.current.coupons[0]?.estimatedDiscount).toBe(BigInt(20)),
 		);
-		expect(result.current.coupons[0]?.estimatedDiscount).toBe(20);
+		expect(result.current.coupons[0]?.estimatedDiscount).toBe(BigInt(20));
 		expect(onUnusable).not.toHaveBeenCalled();
 
-		rerender({ orderAmount: 50 });
+		rerender({ orderAmount: BigInt(50) });
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(300);
 		});
 		await vi.waitFor(() =>
-			expect(result.current.coupons[0]?.estimatedDiscount).toBe(0),
+			expect(result.current.coupons[0]?.estimatedDiscount).toBe(BigInt(0)),
 		);
-		expect(result.current.coupons[0]?.estimatedDiscount).toBe(0);
+		expect(result.current.coupons[0]?.estimatedDiscount).toBe(BigInt(0));
 		expect(onUnusable).toHaveBeenCalledTimes(1);
 	});
 });

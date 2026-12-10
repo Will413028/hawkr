@@ -67,7 +67,7 @@ afterEach(() => {
 	delete globals.localStorage;
 });
 
-test("fetchAvailableCoupons follows checkout pages with checkout context", async () => {
+test("fetchAvailableCoupons preserves int64 checkout amounts across pages", async () => {
 	responseBodies = [
 		{
 			vouchers: [
@@ -119,7 +119,7 @@ test("fetchAvailableCoupons follows checkout pages with checkout context", async
 	const { fetchAvailableCoupons } = await import("../lib/coupons/repo");
 	const result = await fetchAvailableCoupons({
 		storeId: "seller-1",
-		orderAmount: 265,
+		orderAmount: BigInt("9007199254740993"),
 		pageSize: 1,
 	});
 
@@ -137,7 +137,7 @@ test("fetchAvailableCoupons follows checkout pages with checkout context", async
 	);
 	assert.equal(
 		(messageOf(fetchCalls[0]).checkout as { orderAmount: string }).orderAmount,
-		"265",
+		"9007199254740993",
 	);
 	assert.equal(result.records[0].instanceId, "voucher-1");
 	assert.equal(result.records[0].templateId, "campaign-1");
@@ -148,7 +148,7 @@ test("fetchAvailableCoupons follows checkout pages with checkout context", async
 	assert.equal(result.records[0].sellerName, "小農商店");
 	assert.equal(result.records[0].hasStore, true);
 	assert.equal(result.records[0].applicableStoreId, "seller-1");
-	assert.equal(result.records[0].estimatedDiscount, 80);
+	assert.equal(result.records[0].estimatedDiscount, BigInt(80));
 });
 
 test("fetchAvailableCoupons skips Connect when cart context is missing", async () => {

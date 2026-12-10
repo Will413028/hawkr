@@ -51,7 +51,7 @@ export function useCartCoupons({
 	onUnusable,
 }: {
 	storeId: string | null;
-	orderAmount: number;
+	orderAmount: bigint;
 	selectedCoupon?: SelectedCoupon | null;
 	onUnusable?: () => void;
 }): UseCartCouponsResult {
@@ -59,12 +59,12 @@ export function useCartCoupons({
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
 
-	const enabled = Boolean(storeId) && orderAmount > 0;
+	const enabled = Boolean(storeId) && orderAmount > BigInt(0);
 
 	const query = useQuery({
 		queryKey: queryKeys.buyer.availableCoupons(identity, {
 			storeId: storeId ?? "",
-			orderAmount,
+			orderAmount: orderAmount.toString(),
 		}),
 		queryFn: accountQueryFn(
 			status,

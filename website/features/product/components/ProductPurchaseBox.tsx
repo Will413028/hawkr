@@ -1,5 +1,6 @@
 "use client";
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import * as React from "react";
 import AddToCartButton from "@/components/shared/AddToCartButton";
 import AppIcon from "@/components/shared/AppIcon";
@@ -8,8 +9,10 @@ import { emitCartToast } from "@/components/shared/CartSnackbar";
 import Button from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/context";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
-import { addToCart, CartError, type CartInput } from "@/lib/cart";
+import { addToCart, type CartInput, type ResolvedCartInput } from "@/lib/cart";
 import { formatUnitLabel } from "@/lib/codemeta/enums";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { usePathname } from "@/lib/intl/navigation";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { derivePurchaseAvailability } from "@/lib/products/publication";
@@ -31,16 +34,6 @@ export interface PurchaseBoxSku {
 	unit?: string;
 
 	stock?: number;
-}
-
-function buyNowErrorMessage(err: unknown): string {
-	if (err instanceof CartError) {
-		if (err.code === 6002 || err.code === 6007) return "商品已下架或暫不可購買";
-		if (err.code === 6003) return "商品結帳處理中,請稍候片刻後再試";
-		if (err.code === 6006) return "不可購買自己上架的商品";
-		return err.message || "加入購物車失敗,請稍後再試";
-	}
-	return err instanceof Error ? err.message : "加入購物車失敗,請稍後再試";
 }
 
 interface ProductPurchaseBoxProps {
@@ -84,6 +77,7 @@ export default function ProductPurchaseBox({
 	previewMode = false,
 }: ProductPurchaseBoxProps) {
 	const router = useObservedRouter("product_purchase_box");
+	const errorDefaults = useDefaultErrorText();
 	const { status } = useAuth();
 	const [selectedSkuId, setSelectedSkuId] = React.useState(skus[0]?.id ?? "");
 	const [quantity, setQuantity] = React.useState(1);
@@ -205,7 +199,7 @@ export default function ProductPurchaseBox({
 	const onSale = unitListPrice != null && unitListPrice > unitPrice;
 	const totalSavings = onSale ? totalListPrice - totalPrice : 0;
 
-	const cartItem: CartInput = {
+	const cartItem: ResolvedCartInput = {
 		...item,
 		id: selected.id,
 		productId: item.id,
@@ -226,10 +220,13 @@ export default function ProductPurchaseBox({
 			await addToCart(cartItem);
 			router.push("/cart");
 		} catch (err) {
-			if (err instanceof CartError && err.status === 401) {
+			if (err instanceof ConnectError && err.code === Code.Unauthenticated) {
 				openLoginRequired();
 			} else {
-				emitCartToast({ message: buyNowErrorMessage(err), tone: "error" });
+				emitCartToast({
+					message: actionErrorText(err, errorDefaults),
+					tone: "error",
+				});
 			}
 			setBuyingNow(false);
 		}
