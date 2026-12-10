@@ -81,7 +81,7 @@
    "why": "停售商品仍接受補貨訂閱（D70）。"},
   {"id": "b4-6b1c4-restock-port-ignores-status", "stack": "go-integration",
    "file": "backend/internal/app/buyer_ports.go",
-   "old": "Availability: catalog.AvailabilityOf(card.Status, purchasable)}", "new": "Availability: catalog.AvailabilityOf(catalog.StatusActive, purchasable)}",
+   "old": "case catalog.PurchaseNotPurchasable:\n\t\tavailability = catalog.AvailabilityDiscontinued", "new": "case catalog.PurchaseNotPurchasable:\n\t\tavailability = catalog.AvailabilityOutOfStock",
    "test": "internal/app ^TestBuyerSkusReportsAnArchivedProductAsDiscontinued$",
    "why": "補貨的 SKU 查詢不看商品狀態，下架商品被當成售完而可訂閱（D70）。"},
   {"id": "b4-6b1c4-deleted-sku-not-discontinued", "stack": "go-integration",

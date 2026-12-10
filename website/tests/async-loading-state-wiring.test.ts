@@ -56,7 +56,7 @@ test("cart row mutations keep per-SKU initiating identity until every request se
 	assert.doesNotMatch(client, /handleRemoveSelected|bulkRemoving/);
 	assert.match(client, /savedRestorePendingRef\.current\.has\(item\.id\)/);
 	assert.match(client, /loadingLabel="加回購物車中…"/);
-	assert.match(client, /const outcome = await cart\.remove\(item\.id\);/);
+	assert.match(client, /const outcome = await cart\.remove\(item\.skuId\);/);
 
 	assert.match(tile, /isLoading=\{pendingAction === "decrement"\}/);
 	assert.match(tile, /isLoading=\{pendingAction === "increment"\}/);
@@ -73,7 +73,7 @@ test("cart row mutations keep per-SKU initiating identity until every request se
 
 	assert.match(
 		hook,
-		/const remove = React\.useCallback\([\s\S]*?\(prev\) => prev,[\s\S]*?removeFromCart\(skuId\)/,
+		/const remove = React\.useCallback\(\s*\(skuId: string\) => runMutation\(\(\) => removeFromCart\(skuId\), \[skuId\]\),/,
 	);
 });
 

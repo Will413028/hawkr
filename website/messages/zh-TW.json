@@ -3,6 +3,7 @@
 		"error": "發生錯誤，請稍後再試",
 		"success": "操作成功",
 		"loading": "處理中…",
+		"retry": "重試",
 		"memberFallback": "會員"
 	},
 	"procurementAssistant": {

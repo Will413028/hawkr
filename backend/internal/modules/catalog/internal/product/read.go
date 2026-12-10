@@ -210,7 +210,7 @@ type summaryRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -218,8 +218,9 @@ func (r summaryRow) summary() model.ProductSummary {
 	return model.ProductSummary{
 		ID: r.ID, StoreID: r.StoreID, CategoryID: r.CategoryID, Title: r.Title, Status: model.ProductStatus(r.Status), FirstPublishedAt: r.FirstPublishedAt,
 		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
-		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock, LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
-		CompareAtMinPrice: positive(r.CompareAtMinPrice), CompareAtMaxPrice: positive(r.CompareAtMaxPrice), DefaultSkuID: present(r.DefaultSkuID),
+		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock,
+		CompareAtMinPrice: positive(r.CompareAtMinPrice), CompareAtMaxPrice: positive(r.CompareAtMaxPrice),
+		SingleSkuID: present(r.SingleSkuID), LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
 	}
 }
 

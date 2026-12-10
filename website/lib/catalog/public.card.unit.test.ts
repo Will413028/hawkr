@@ -17,13 +17,13 @@ describe("toProductCard", () => {
 				maxPrice: BigInt(500),
 				compareAtMinPrice: BigInt(400),
 				compareAtMaxPrice: BigInt(650),
-				defaultSkuId: "s1",
+				singleSkuId: "s1",
 			}),
 		);
 		expect(card).toMatchObject({
 			compareAtMinPrice: 400,
 			compareAtMaxPrice: 650,
-			defaultSkuId: "s1",
+			singleSkuId: "s1",
 			availability: ProductAvailability.IN_STOCK,
 		});
 	});
@@ -38,6 +38,6 @@ describe("toProductCard", () => {
 		);
 		expect(card.compareAtMinPrice).toBeUndefined();
 		expect(card.compareAtMaxPrice).toBeUndefined();
-		expect(card.defaultSkuId).toBeUndefined();
+		expect(card.singleSkuId).toBeUndefined();
 	});
 });

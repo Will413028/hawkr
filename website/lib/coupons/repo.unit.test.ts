@@ -60,7 +60,7 @@ describe("fetchAvailableCoupons", () => {
 
 		const { records } = await fetchAvailableCoupons({
 			storeId: "store-1",
-			orderAmount: 500,
+			orderAmount: BigInt(500),
 		});
 		const coupon = records[0];
 
@@ -70,7 +70,7 @@ describe("fetchAvailableCoupons", () => {
 		expect(coupon.expires_at).toBe(expiresAt.getTime());
 		expect(
 			getCartCouponAvailability(coupon, {
-				orderAmount: 500,
+				orderAmount: BigInt(500),
 				now: Date.parse("2026-07-11T00:00:00.000Z"),
 			}),
 		).toEqual({ usable: true, reason: null });
@@ -95,7 +95,7 @@ describe("fetchAvailableCoupons", () => {
 
 		const result = await fetchAvailableCoupons({
 			storeId: "store-2",
-			orderAmount: 500,
+			orderAmount: BigInt(500),
 		});
 
 		expect(result.records[0]?.hasStore).toBe(true);
@@ -124,7 +124,7 @@ describe("fetchAvailableCoupons", () => {
 
 		const result = await fetchAvailableCoupons({
 			storeId: "store-1",
-			orderAmount: 500,
+			orderAmount: BigInt(500),
 			pageSize: 1,
 		});
 
@@ -145,7 +145,10 @@ describe("fetchAvailableCoupons", () => {
 			};
 		});
 
-		await fetchAvailableCoupons({ storeId: "store-1", orderAmount: 500 });
+		await fetchAvailableCoupons({
+			storeId: "store-1",
+			orderAmount: BigInt(500),
+		});
 
 		expect(mocks.listMyVouchers).toHaveBeenCalledTimes(20);
 	});

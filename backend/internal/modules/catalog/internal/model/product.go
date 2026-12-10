@@ -284,12 +284,12 @@ type ProductSummary struct {
 	CreatedAt        time.Time
 
 	TotalStock        int32
+	SingleSkuID       *uuid.UUID
 	LowStockThreshold *int32
 	Version           int64
 
 	CompareAtMinPrice *int64
 	CompareAtMaxPrice *int64
-	DefaultSkuID      *uuid.UUID
 }
 
 type ProductCard struct {

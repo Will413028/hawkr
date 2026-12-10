@@ -386,7 +386,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - B3 收尾後的延後項（來源：子計畫「範圍」的延後與步驟 2c、4 的記錄，2026-12-08 搬到這裡）：
     - B8 ordering：出貨記錄、含出貨的訂單狀態機、承運商清單、client 出貨與收貨畫面、ordering→invoice 開票、結帳運費快照，見 B8 段；另加：`OrderStatus.DELIVERY_FAILED_NO_REFUND`（54）的唯一驅動事件已隨物流退場，保留或退役在 B8 狀態機設計時決定；order-service 的 `chk_orders_fulfillment_mode`、V14 回填的 `PLATFORM_LOGISTICS` 與新訂單一律 `SELLER_MANAGED`：不補 migration，隨 Java order-service 刪除；B8 的訂單表不建履約模式欄位（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-12-08 修訂，Will）。觸發：B8 開工。
     - B9 aftersales：退貨物流改買家自寄回填，見 B9 段。觸發：B9 開工。
-    - B6 cart：結帳契約拿掉配送溫層（見 B6 段延後項，B3 R9）；必須在 B4 D10 刪商品配送方式之前完成，否則新商品結不了帳。觸發：B6 開工。
+    - B6 cart：結帳契約拿掉配送溫層——2026-12-08 改判（B6 計畫 D0、D9）：cart 沒有溫層欄位，Java 結帳的溫層隨 B8 刪 Java order 消失，不擋 B4-6c。
     - CodeMeta 仍被引用而保留的物流值：`ShippingStatus` 整組（website `shippingStatusText` 後備文字、Java `ShippingStatus`）、`ShippingMethod` `TAQBIN`、`ShippingType` `HOME_DELIVERY`、`CollectionModel` `PROVIDER_COLLECTED`。觸發：最後一個消費者（Java order／aftersales、website 舊訂單呈現）隨 B8、B9 退場時刪。
     - seller 授權路徑：刪 KYC 測試後，沒有 integration 測試走資料庫推導的條件經 `ActingStore` 回 FailedPrecondition＋`missingRequirements`。觸發：下一次改 seller 授權路徑時補一條等待刪除店家的案例。
     - 物流 port 與真實 adapter：觸發是決定上線並簽物流合約（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 修訂 D3）。
@@ -406,8 +406,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - CodeMeta `ShippingTemperature`、`ProductCertification*` 值域與 design token 之外的生成物。
 - [x] **B5 productimport**：不改寫，整個移除（Will 2026-11-15 範圍裁切，ADR `2026-10-27-general-ecommerce-scope-cut` 文末的 2026-11-15 修訂）。Java product-import-service、gateway 的 `/app/product_import_jobs` 端點、product 與 media 的匯入專用 RPC 與資料表、MQ 拓撲與 CodeMeta 值域一併刪除。
 - [ ] **B6 cart**
-  - 運費預覽用 seller 模組的報價純函式（in-process 呼叫，`cart → seller` 是 `modules.go` 既有的邊；B3 交付，Will 2026-11-24）：輸入賣家的運費設定與商品小計，回傳運費；cart 不存運費或配送方式，結帳時由 B8 ordering 呼叫同一個函式並把結果快照進訂單。
-  - 延後項（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29）：購物車與結帳契約裡的配送溫層（`cart.proto` 的 `delivery_temp`、`溫層`，order 的 `deliveryTemp`）。買家端 client 現在原樣回傳伺服器配送選項的 `deliveryTemp`（ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂的 D8：Java 以它查運費、材積上限、免運與運費負擔，寫死常溫會讓冷藏、冷凍商品算錯）：website `lib/checkout/draft.ts`、`lib/checkout/repo.ts`、`features/cart/cartUiStore.ts`、`features/checkout/screens/CheckoutClient.tsx`，buyer-app `features/cart/data/cart_repository.dart`、`checkout_payment_sheet.dart`。觸發：B6 cart 改寫（與 B8 ordering 的結帳）不帶溫層欄位時，三處 client 的欄位與測試一起刪。
+  - 計畫與進度見 `2026-12-08-b6-cart.md`（決定 D0–D12，Will 2026-12-08）：只有登入買家的極簡購物車，不鎖、不存快照；結帳扣住歸 B8；運費預覽用 seller 報價純函式。
 - [x] **B7 coupon**（完成，2026-12-05，B7-0 到 B7-6，PR #551 與 dev `d91172b2e`）：決定見 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`（D1–D18）；沿用盤點 `backend/internal/modules/coupon/CARRYOVER.md`。計畫已刪除，取回：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon.md`（附件：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon/<附件>`）。
 - [ ] **B8 ordering**
   - 出貨記錄、含出貨的訂單狀態機歸 ordering，不建 `fulfillment` 模組（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂 D1，B3 `premise-review.md` P1；Will 2026-11-24）。細節（表結構、狀態名、事件）在 B8 計畫決定，本條只列範圍：
@@ -422,7 +421,10 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - B2 留給 B8 的付款項（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`）：多店一次結帳（拿掉 Java `DIFFERENT_SELLER` 的等價限制，前提 B6、B3），`CreatePayment` 傳 N 張訂單；平台券依比例分攤到各店訂單、coupon 改鎖結帳群組（D14）；結帳頁內嵌付款（Stripe deferred intent，付款頁只留重試入口）；`CloseForOrder` 在 N>1 時只關那一張訂單。
     - 結帳呼叫 seller 的報價純函式（B3 交付），把運費快照進訂單；契約不帶配送方式。
     - 開工前先補出貨的特性測試：B3 沒有保留任何 Java 出貨或運費端點的語意，這份責任在本步（B3 計畫「驗收基線」）。
-  - checkout 在單一 transaction 內完成：鎖購物車、扣庫存、建單、鎖定優惠券。
+  - checkout 在單一 transaction 內完成：扣庫存、建單、鎖定優惠券、移除購物車已買的件數（ADR `2026-12-08-cart-b6-design.md` 2026-12-09 修訂，Will）。
+    - 訂單依結帳請求帶的買家確認內容 `(sku, 件數, 預期單價)` 建立，不重讀購物車；任一列的現價與預期單價不符就整筆拒絕（「價格已變動」，經 `ErrorReason`），client 重新整理結帳頁。驗收：價格變動拒絕的 integration，mutation 拿掉比對要變紅。
+    - 購物車只經 `cart.RemovePurchased(buyerID, [(sku, 件數)])` 扣件數（在本 transaction 內、扣完 catalog 庫存之後，依 `lockorder`）；購物車不是要買什麼的依據，請求裡不在購物車的規格照樣可以結帳。
+    - 開工時決定建單與付款確認的先後：若要先確認付款再建單（例如 Stripe deferred intent 先確認），改成伺服器端的結帳紀錄（列、單價、總額、版本，進入結帳頁時建立），本條的請求內容就是它的雛形。
   - 發票快照移交給 invoice。
   - 訂單上的物流投影欄與付款副本刪除。
   - 訂單的付款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；`order.proto` 的 `shipping_status` 不再是 PayUni 狀態碼字串。

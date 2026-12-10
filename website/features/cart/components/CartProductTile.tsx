@@ -1,29 +1,16 @@
 "use client";
 
+import { CartLineUnavailableReason } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
-import type { CartItem } from "@/lib/cart";
-import { formatUnitLabel } from "@/lib/codemeta/enums";
-import { resolveCdnUrl } from "@/lib/media/cdn";
-
-const UNAVAILABLE_REASON_LABEL: Record<string, string> = {
-	DELISTED: "已下架",
-	OUT_OF_STOCK: "已售完",
-	INSUFFICIENT_STOCK: "庫存不足",
-	LOOKUP_FAILED: "暫時無法確認",
-};
-
-const UNAVAILABLE_CART_STATUSES = new Set<string>([
-	"SOLD_OUT",
-	"OFF_SHELF",
-	"sold_out",
-	"off_shelf",
-]);
+import { cartLineQuantityLimit } from "@/features/cart/cartQuantity";
+import type { CartLine } from "@/lib/cart";
+import { imageUri } from "@/lib/media/image";
 
 interface Props {
-	item: CartItem;
+	item: CartLine;
 	isChecked: boolean;
 	isLocked?: boolean;
 	editingValue?: string;
@@ -57,8 +44,8 @@ export interface CartRowOperationCoordinator {
 export const CartRowOperationContext =
 	React.createContext<CartRowOperationCoordinator | null>(null);
 
-function ntFormat(n: number) {
-	return `NT$ ${Math.max(0, Math.round(n)).toLocaleString()}`;
+function ntFormat(n: bigint) {
+	return `NT$ ${new Intl.NumberFormat("zh-TW").format(n < BigInt(0) ? BigInt(0) : n)}`;
 }
 
 export function CartProductTile({
@@ -79,12 +66,12 @@ export function CartProductTile({
 	const [localPendingAction, setLocalPendingAction] =
 		React.useState<CartRowPendingAction | null>(null);
 	const pendingAction =
-		operationCoordinator?.pendingBySku[item.id] ?? localPendingAction;
+		operationCoordinator?.pendingBySku[item.skuId] ?? localPendingAction;
 	const operationBlocked = operationCoordinator?.blocked ?? false;
 	const runAction = React.useCallback(
 		async (action: CartRowPendingAction, operation: () => unknown) => {
 			if (operationCoordinator) {
-				await operationCoordinator.run(item.id, action, operation);
+				await operationCoordinator.run(item.skuId, action, operation);
 				return;
 			}
 			if (localPendingRef.current) return;
@@ -97,42 +84,34 @@ export function CartProductTile({
 				setLocalPendingAction(null);
 			}
 		},
-		[item.id, operationCoordinator],
+		[item.skuId, operationCoordinator],
 	);
-	const purchasable = item.purchasable !== false;
-	const reason = item.unavailableReason ?? "";
-	const stock = item.stockQty;
-	const stockLow = typeof stock === "number" && stock > 0 && stock <= 5;
-	const stockOut = typeof stock === "number" && stock <= 0;
-	const legacyUnavailable =
-		item.status != null &&
-		item.status !== "" &&
-		UNAVAILABLE_CART_STATUSES.has(String(item.status));
-	const isUnavailable = !purchasable || legacyUnavailable || stockOut;
-	const badgeLabel =
-		reason && UNAVAILABLE_REASON_LABEL[reason]
-			? UNAVAILABLE_REASON_LABEL[reason]
-			: stockOut
-				? "已售完"
-				: item.status === "off-shelf" || item.status === "OFF_SHELF"
-					? "已下架"
-					: item.status === "out-of-stock" || item.status === "SOLD_OUT"
-						? "已售完"
-						: "目前不可購買";
-	const lineTotal = item.priceValue * item.quantity;
-	const listPrice = parseListPrice(item);
-	const onSale = listPrice != null && listPrice > item.priceValue;
+	const isUnavailable = Boolean(item.unavailability);
+	const unavailableMessage = item.unavailability?.message?.message;
+	const stock = item.availableQuantity;
+	const stockLow = stock > 0 && stock <= 5;
+	const reason = item.unavailability?.reason;
+	const quantityUnavailable =
+		item.unavailability != null &&
+		reason !== CartLineUnavailableReason.INSUFFICIENT_STOCK;
+	const lineTotal =
+		item.price === undefined ? undefined : item.price * BigInt(item.quantity);
+	const onSale =
+		item.price !== undefined &&
+		item.compareAtPrice !== undefined &&
+		item.compareAtPrice > item.price;
 	const qtyDraft = editingValue ?? String(item.quantity);
-	const max = typeof stock === "number" ? stock : 999;
-	const atMax = typeof stock === "number" && item.quantity >= stock;
+	const max = cartLineQuantityLimit(stock);
+	const atMax = item.quantity >= max;
 	const inputDisabled =
-		isUnavailable || operationBlocked || pendingAction != null;
+		quantityUnavailable || operationBlocked || pendingAction != null;
 	const checkboxDisabled =
 		isLocked ||
 		operationBlocked ||
 		operationCoordinator?.selectionBlocked ||
 		pendingAction != null;
-	const imageSrc = item.image ? resolveCdnUrl(item.image) : "";
+	const imageSrc = imageUri(item.image, "thumb") ?? "";
+	const href = item.productId ? `/products/${item.productId}` : undefined;
 
 	return (
 		<li
@@ -146,14 +125,14 @@ export function CartProductTile({
 					checked={!isLocked && isChecked}
 					disabled={checkboxDisabled}
 					onChange={(e) => onCheck(e.target.checked)}
-					aria-label={`選擇 ${item.name}`}
+					aria-label={`選擇 ${item.title}`}
 				/>
 			</label>
 
 			<div className="cart-tile__thumb">
 				<AppImage
 					src={imageSrc}
-					alt={item.name}
+					alt={item.title}
 					width={118}
 					height={88}
 					loading="eager"
@@ -164,52 +143,44 @@ export function CartProductTile({
 
 			<div className="cart-tile__body">
 				<div className="cart-tile__head">
-					{item.href ? (
-						<Link href={item.href} className="cart-tile__name">
-							{item.name}
+					{href ? (
+						<Link href={href} className="cart-tile__name">
+							{item.title}
 						</Link>
 					) : (
-						<strong className="cart-tile__name">{item.name}</strong>
+						<strong className="cart-tile__name">{item.title}</strong>
 					)}
-					{isUnavailable ? (
-						<span className="cart-tile__badge">{badgeLabel}</span>
+					{unavailableMessage ? (
+						<span className="cart-tile__badge">{unavailableMessage}</span>
 					) : null}
-					{item.unit ? (
-						<small className="cart-tile__spec">
-							規格 : {formatUnitLabel(item.unit)}
-						</small>
+					{item.skuName ? (
+						<small className="cart-tile__spec">規格 : {item.skuName}</small>
 					) : null}
 				</div>
 
 				<div className="cart-tile__meta">
 					<div className="cart-tile__price-line">
 						<small>單價</small>
-						<b>{item.priceValue > 0 ? ntFormat(item.priceValue) : "—"}</b>
-						{onSale && listPrice ? (
-							<s className="cart-tile__list-price">{ntFormat(listPrice)}</s>
+						<b>{item.price !== undefined ? ntFormat(item.price) : "—"}</b>
+						{onSale && item.compareAtPrice !== undefined ? (
+							<s className="cart-tile__list-price">
+								{ntFormat(item.compareAtPrice)}
+							</s>
 						) : null}
 					</div>
-					{stock != null ? (
+					{stock > 0 ? (
 						<div className="cart-tile__stock-line">
 							<small>庫存</small>
 							<span
 								className={
-									!purchasable
+									isUnavailable
 										? "cart-tile__stock cart-tile__stock--out"
 										: stockLow
 											? "cart-tile__stock cart-tile__stock--low"
 											: "cart-tile__stock"
 								}
 							>
-								{reason === "DELISTED"
-									? "已下架"
-									: reason === "OUT_OF_STOCK" || stockOut
-										? "已售完"
-										: reason === "INSUFFICIENT_STOCK"
-											? `僅剩 ${stock}`
-											: reason === "LOOKUP_FAILED"
-												? "暫無資料"
-												: stock}
+								{stock}
 							</span>
 						</div>
 					) : null}
@@ -226,13 +197,13 @@ export function CartProductTile({
 					isIconOnly
 					className="cart-tile__qty-button"
 					onClick={() => void runAction("decrement", onDecrement)}
-					aria-label={`減少 ${item.name} 數量`}
+					aria-label={`減少 ${item.title} 數量`}
 					disabled={inputDisabled || item.quantity <= 0}
 					isLoading={pendingAction === "decrement"}
 					loadingLabel={
 						item.quantity <= 1
 							? "移除購物車商品中…"
-							: `減少 ${item.name} 數量中…`
+							: `減少 ${item.title} 數量中…`
 					}
 				>
 					<span className="cart-tile__qty-symbol" aria-hidden="true">
@@ -251,7 +222,7 @@ export function CartProductTile({
 						if (e.key === "Enter") e.currentTarget.blur();
 					}}
 					disabled={inputDisabled}
-					aria-label={`${item.name} 數量`}
+					aria-label={`${item.title} 數量`}
 					aria-busy={pendingAction === "commit-quantity" || undefined}
 				/>
 				<Button
@@ -263,10 +234,10 @@ export function CartProductTile({
 					isIconOnly
 					className="cart-tile__qty-button"
 					onClick={() => void runAction("increment", onIncrement)}
-					aria-label={`增加 ${item.name} 數量`}
+					aria-label={`增加 ${item.title} 數量`}
 					disabled={inputDisabled || atMax}
 					isLoading={pendingAction === "increment"}
-					loadingLabel={`增加 ${item.name} 數量中…`}
+					loadingLabel={`增加 ${item.title} 數量中…`}
 				>
 					<span className="cart-tile__qty-symbol" aria-hidden="true">
 						+
@@ -275,7 +246,7 @@ export function CartProductTile({
 			</div>
 
 			<div className="cart-tile__total">
-				<strong>{ntFormat(lineTotal)}</strong>
+				<strong>{lineTotal === undefined ? "—" : ntFormat(lineTotal)}</strong>
 			</div>
 
 			<div className="cart-tile__actions">
@@ -312,11 +283,4 @@ export function CartProductTile({
 			</div>
 		</li>
 	);
-}
-
-function parseListPrice(item: CartItem): number | null {
-	const raw = (item as unknown as Record<string, unknown>).listPrice;
-	if (raw == null || raw === "") return null;
-	const n = Number(String(raw).replace(/[^\d.]/g, ""));
-	return Number.isFinite(n) && n > 0 ? n : null;
 }

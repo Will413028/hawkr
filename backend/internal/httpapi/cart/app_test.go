@@ -1,0 +1,267 @@
+package cart
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"uuid"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
+
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type fakeModule struct {
+	cart     cart.Cart
+	err      error
+	owners   []cart.Owner
+	buyers   []int64
+	selected []uuid.UUID
+	skus     []uuid.UUID
+	qty      []int32
+}
+
+func (m *fakeModule) Cart(_ context.Context, buyerID int64, selected []uuid.UUID) (cart.Cart, error) {
+	m.buyers, m.selected = append(m.buyers, buyerID), selected
+	return m.cart, m.err
+}
+
+func (m *fakeModule) AddItem(_ context.Context, o cart.Owner, sku uuid.UUID, q int32) (cart.Cart, error) {
+	m.owners, m.skus, m.qty = append(m.owners, o), append(m.skus, sku), append(m.qty, q)
+	return m.cart, m.err
+}
+
+func (m *fakeModule) SetItemQuantity(_ context.Context, o cart.Owner, sku uuid.UUID, q int32) (cart.Cart, error) {
+	m.owners, m.skus, m.qty = append(m.owners, o), append(m.skus, sku), append(m.qty, q)
+	return m.cart, m.err
+}
+
+func (m *fakeModule) RemoveItems(_ context.Context, buyerID int64, ids []uuid.UUID) (cart.Cart, error) {
+	m.buyers, m.skus = append(m.buyers, buyerID), ids
+	return m.cart, m.err
+}
+
+type fakeBuyers map[int64]int64
+
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+	id, ok := b[accountID]
+	if !ok {
+		return 0, errors.New("沒有買家")
+	}
+	return id, nil
+}
+
+type fakeCards struct {
+	cards []seller.StoreCard
+	asked [][]int64
+}
+
+func (c *fakeCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+	c.asked = append(c.asked, ids)
+	var out []seller.StoreCard
+	for _, card := range c.cards {
+		for _, id := range ids {
+			if card.StoreID == id {
+				out = append(out, card)
+			}
+		}
+	}
+	return out, nil
+}
+
+func accountCtx(id int64) context.Context {
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
+	return uitext.WithLocale(ctx, uitext.ZhTW)
+}
+
+func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
+	t.Helper()
+	images, err := rpc.NewImages("https://img.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewApp(m, fakeBuyers{5: 50}, cards, images)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+var (
+	skuA    = uuid.UUID{15: 1}
+	skuB    = uuid.UUID{15: 2}
+	skuGone = uuid.UUID{15: 3}
+	product = uuid.UUID{15: 9}
+)
+
+func sampleCart() cart.Cart {
+	compare := int64(150)
+	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, StockQty: 5, Status: catalog.StatusActive, Active: true}
+	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, StockQty: 1, Status: catalog.StatusActive, Active: true}
+	return cart.Cart{TotalQuantity: 6, Groups: []cart.StoreGroup{
+		{StoreID: 7, SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{Configured: true, Fee: 60}, Lines: []cart.LineView{
+			{Line: cart.Line{SkuID: skuA, Quantity: 2}, Sku: &a, Purchase: a.Purchase(2)},
+			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3)},
+		}},
+		{StoreID: 8, ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
+		{StoreID: 0, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.SkuSnapshot{}.Purchase(1)}}},
+	}}
+}
+
+func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
+	m := &fakeModule{cart: sampleCart()}
+	cards := &fakeCards{}
+	h := newTestApp(t, m, cards)
+	if _, err := h.GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{skuA.String()}})); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.buyers) != 1 || m.buyers[0] != 50 || len(m.selected) != 1 || m.selected[0] != skuA {
+		t.Fatalf("buyers=%v selected=%v", m.buyers, m.selected)
+	}
+	if len(cards.asked) != 1 || len(cards.asked[0]) != 2 || cards.asked[0][0] != 7 || cards.asked[0][1] != 8 {
+		t.Fatalf("店家卡片只查真的店家：%v", cards.asked)
+	}
+}
+
+func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
+	name := "小店"
+	h := newTestApp(t, &fakeModule{cart: sampleCart()}, &fakeCards{cards: []seller.StoreCard{{StoreID: 7, StoreCode: 70, Name: &name, Status: seller.CardOpen}}})
+	res, err := h.GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := res.Msg.GetCart()
+	if c.GetTotalQuantity() != 6 || len(c.GetGroups()) != 3 {
+		t.Fatalf("cart=%v", c)
+	}
+	g := c.GetGroups()[0]
+	if g.GetStore().GetId() != "7" || g.GetSelectedSubtotal() != 240 || g.GetShippingFeePreview().GetAmount() != 60 {
+		t.Fatalf("group=%v", g)
+	}
+	a := g.GetLines()[0]
+	if a.GetSkuId() != skuA.String() || a.GetProductId() != product.String() || a.GetTitle() != "手工皂" || a.GetSkuName() != "薰衣草 / 大" ||
+		a.GetPrice() != 120 || a.GetCompareAtPrice() != 150 || a.GetQuantity() != 2 || a.GetAvailableQuantity() != 5 ||
+		!strings.Contains(a.GetImage().GetUriTemplate(), "img/1") || a.Unavailability != nil {
+		t.Fatalf("可買的列=%v", a)
+	}
+	b := g.GetLines()[1]
+	if b.CompareAtPrice != nil || b.Image != nil || b.GetAvailableQuantity() != 1 ||
+		b.GetUnavailability().GetReason() != pb.CartLineUnavailableReason_CART_LINE_UNAVAILABLE_REASON_INSUFFICIENT_STOCK ||
+		b.GetUnavailability().GetMessage().GetMessage() != "這個商品規格目前只剩 1 件" || b.GetUnavailability().GetMessage().GetLocale() != "zh-TW" {
+		t.Fatalf("庫存不足的列=%v", b)
+	}
+	if p := c.GetGroups()[1]; p.Store != nil || !p.GetShippingFeePreview().GetNotConfigured() {
+		t.Fatalf("讀不到卡片的店、未設定運費=%v", p)
+	}
+	gone := c.GetGroups()[2]
+	if gone.Store != nil || gone.ShippingFeePreview != nil {
+		t.Fatalf("規格已不存在的組=%v", gone)
+	}
+	l := gone.GetLines()[0]
+	if l.GetProductId() != "" || l.GetTitle() != "" || l.Price != nil || l.GetAvailableQuantity() != 0 ||
+		l.GetUnavailability().GetReason() != pb.CartLineUnavailableReason_CART_LINE_UNAVAILABLE_REASON_NOT_PURCHASABLE ||
+		l.GetUnavailability().GetMessage().GetMessage() != "這件商品目前無法購買" {
+		t.Fatalf("規格已不存在的列=%v", l)
+	}
+}
+
+func TestOutOfStockLineHasItsOwnReason(t *testing.T) {
+	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Status: catalog.StatusActive, Active: true}
+	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: 7, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
+	res, err := newTestApp(t, m, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := res.Msg.GetCart().GetGroups()[0].GetLines()[0].GetUnavailability()
+	if u.GetReason() != pb.CartLineUnavailableReason_CART_LINE_UNAVAILABLE_REASON_OUT_OF_STOCK || u.GetMessage().GetMessage() != "這個商品規格已經售完" {
+		t.Fatalf("u=%v", u)
+	}
+}
+
+func TestWritesPassTheCallersAccountAndBuyer(t *testing.T) {
+	m := &fakeModule{}
+	h := newTestApp(t, m, &fakeCards{})
+	ctx := accountCtx(5)
+	if _, err := h.AddCartItem(ctx, connect.NewRequest(&pb.AddCartItemRequest{SkuId: skuA.String(), Quantity: 2})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.UpdateCartItemQuantity(ctx, connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: skuB.String(), Quantity: 4})); err != nil {
+		t.Fatal(err)
+	}
+	want := cart.Owner{BuyerID: 50, AccountID: 5}
+	if len(m.owners) != 2 || m.owners[0] != want || m.owners[1] != want || m.skus[0] != skuA || m.skus[1] != skuB || m.qty[0] != 2 || m.qty[1] != 4 {
+		t.Fatalf("owners=%v skus=%v qty=%v", m.owners, m.skus, m.qty)
+	}
+	if _, err := h.RemoveCartItems(ctx, connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), skuB.String()}})); err != nil {
+		t.Fatal(err)
+	}
+	if m.buyers[len(m.buyers)-1] != 50 || len(m.skus) != 2 || m.skus[0] != skuA || m.skus[1] != skuB {
+		t.Fatalf("remove buyers=%v skus=%v", m.buyers, m.skus)
+	}
+}
+
+func TestMalformedSkuIDsAreInvalidArgumentOnTheirField(t *testing.T) {
+	m := &fakeModule{}
+	h := newTestApp(t, m, &fakeCards{})
+	ctx := accountCtx(5)
+	for name, call := range map[string]func() error{
+		"add": func() error {
+			_, err := h.AddCartItem(ctx, connect.NewRequest(&pb.AddCartItemRequest{SkuId: "x", Quantity: 1}))
+			return err
+		},
+		"update": func() error {
+			_, err := h.UpdateCartItemQuantity(ctx, connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: "", Quantity: 1}))
+			return err
+		},
+		"remove": func() error {
+			_, err := h.RemoveCartItems(ctx, connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), "1"}}))
+			return err
+		},
+		"get": func() error {
+			_, err := h.GetCart(ctx, connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{"1"}}))
+			return err
+		},
+	} {
+		if err := call(); err == nil {
+			t.Errorf("%s：不合法的 ID 應該失敗", name)
+		}
+	}
+	if len(m.owners)+len(m.buyers) != 0 {
+		t.Fatal("ID 不合法時不應呼叫模組")
+	}
+}
+
+func TestCallerWithoutAccountIsRejected(t *testing.T) {
+	m := &fakeModule{}
+	if _, err := newTestApp(t, m, &fakeCards{}).GetCart(context.Background(), connect.NewRequest(&pb.GetCartRequest{})); err == nil || len(m.buyers) != 0 {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestOnlyAddCartItemIsNotSafeToRetry(t *testing.T) {
+	want := map[protoreflect.Name]descriptorpb.MethodOptions_IdempotencyLevel{
+		"GetCart":                descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+		"AddCartItem":            descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"UpdateCartItemQuantity": descriptorpb.MethodOptions_IDEMPOTENT,
+		"RemoveCartItems":        descriptorpb.MethodOptions_IDEMPOTENT,
+	}
+	methods := pb.File_hawkr_cart_v1alpha1_cart_proto.Services().ByName("CartAppService").Methods()
+	if methods.Len() != len(want) {
+		t.Fatalf("方法數 %d", methods.Len())
+	}
+	for i := range methods.Len() {
+		m := methods.Get(i)
+		if got := m.Options().(*descriptorpb.MethodOptions).GetIdempotencyLevel(); got != want[m.Name()] {
+			t.Errorf("%s：%v，要 %v", m.Name(), got, want[m.Name()])
+		}
+	}
+}

@@ -128,7 +128,7 @@ seller.deleted,hawkr.seller,seller-service,product-service,product.seller.delete
 seller.deleted,hawkr.seller,seller-service,social-service,social.seller.deleted,cleanup seller posts/comments/media,yes,STATE,in-tx-event: social 訂閱 seller 的 OnStoreRetired，同 transaction 只 Enqueue 清除 job（M23，TestStoreRetirementEnqueuesAnIdempotentPurge）
 seller.membership_changed,hawkr.seller,seller-service,ai-service,ai_service.seller.membership_changed,update ranking facts,yes,PROJECTION,removed: ai-service 的排名事實投影已刪（migration 20261028100000_drop_seller_ranking_facts）
 seller.onboarded,hawkr.seller,seller-service,gateway,gateway.sse.<pod> (dynamic),invalidate store resolver cache,yes,PROJECTION,
-seller.profile.changed,hawkr.seller,seller-service,cart-service,cart.seller.profile.changed,evict seller:meta cache,yes,PROJECTION,
+seller.profile.changed,hawkr.seller,seller-service,cart-service,cart.seller.profile.changed,evict seller:meta cache,yes,PROJECTION,removed: cart 不快取店家資料，店家卡片每次讀取時組裝；queue 與 sellerrelay 的發布在 B6-5 刪（B6 D6–D8）
 seller.suspended,hawkr.seller,seller-service,coupon-service,coupon.seller.suspended,disable seller coupon templates,yes,STATE,removed: coupon does not subscribe to StoreSuspended; qualification checks current seller suspension state through the seller port (D8)
 seller.suspended,hawkr.seller,seller-service,im-service,im.seller.suspended,force-disconnect seller WS,yes,SIDE_EFFECT,removed: im 不訂閱 seller.StoreSuspended；聊天串流只讀不需強制斷線，送出時 write/send.go 以 sender.Store.Suspended() 逐則擋下（modules/im/CARRYOVER.md H16）
 seller.suspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.StoreSuspended，型別 store_suspended（A8-3c）

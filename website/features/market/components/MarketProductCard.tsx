@@ -70,7 +70,7 @@ function MarketProductCard({
 	const cartItem = {
 		id: product.id,
 		productId: product.id,
-		...(product.defaultSkuId ? { skuId: product.defaultSkuId } : {}),
+		...(product.singleSkuId ? { skuId: product.singleSkuId } : {}),
 		name: product.name,
 		price: product.price,
 		image: product.image,
@@ -214,7 +214,7 @@ function MarketProductCard({
 							href={product.href}
 							productName={product.name}
 						/>
-					) : product.defaultSkuId && !soldOut ? (
+					) : product.singleSkuId && !soldOut ? (
 						<AddToCartButton
 							className={`${CART_BUTTON_LAYOUT} ${CART_BUTTON_TONE} flex-1`}
 							item={cartItem}

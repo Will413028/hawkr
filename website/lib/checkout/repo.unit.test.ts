@@ -27,7 +27,7 @@ describe("confirm 的 wire body", () => {
 	it("confirm body 逐鍵固定", async () => {
 		const seen = captureConfirmBody();
 
-		await confirmCheckout({
+		const result = await confirmCheckout({
 			checkoutId: "chk-1",
 			items: ITEMS,
 			deliveryTemp: "3202",
@@ -35,6 +35,8 @@ describe("confirm 的 wire body", () => {
 			recipientPhone: "0912345678",
 			shippingAddress: "桃園市",
 		});
+
+		expect(result.totalPayAmount).toBe(BigInt(980));
 
 		expect(Object.keys(seen[0]).sort()).toEqual([
 			"checkoutId",

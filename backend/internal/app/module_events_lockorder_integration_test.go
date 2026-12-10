@@ -136,7 +136,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, procOrders, logger))
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},

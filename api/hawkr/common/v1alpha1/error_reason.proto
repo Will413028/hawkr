@@ -163,6 +163,8 @@ enum ErrorReason {
   // 規格（SKU）目前有貨，不接受補貨訂閱（搭配 failed_precondition）：BuyerAppService.SubscribeRestock。client 改提示直接購買。
   RESTOCK_SKU_IN_STOCK = 49;
   PRODUCT_NOT_PUBLISHED = 50;
+  // 商品買家看不到或不能買（搭配 failed_precondition）：沒上架、被平台下架、有待審的重刊比對、店家不可曝光（含停權）。購物車的加入與改數量、
+  // 扣庫存。client 提示商品已無法購買，請買家從購物車移除。
   PRODUCT_NOT_PURCHASABLE = 51;
   PRODUCT_HAS_ACTIVE_MEASURE = 52;
   COUPON_STORE_NOT_FOUND = 53;
@@ -171,5 +173,7 @@ enum ErrorReason {
   SHIPPING_FEE_NOT_CONFIGURED = 55;
   // 內容有待處理的重刊比對待審，暫時不能上架或發佈（搭配 failed_precondition）：SellerCatalogAppService.SetProductStatus、CatalogDelegatedService.PublishStoreProduct。
   CONTENT_MATCH_REVIEW_PENDING = 56;
-  RESTOCK_PRODUCT_DISCONTINUED = 57;
+  INSUFFICIENT_STOCK = 57;
+  CART_LINE_LIMIT_REACHED = 58;
+  RESTOCK_PRODUCT_DISCONTINUED = 59;
 }

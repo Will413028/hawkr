@@ -411,6 +411,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
+	cartModule := newCart(d, catalogModule, sellerModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -424,7 +425,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderationModule, jc, box, notificationConfig, images, log)
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
@@ -455,6 +456,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		IM:           imModule,
 		CRM:          crmModule,
 		Coupon:       couponModule,
+		Cart:         cartModule,
 		Moderation:   moderationModule,
 		Notification: notificationModule,
 		Procurement:  nil,
@@ -974,6 +976,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
+	cartModule := newCart(d, catalogModule, sellerModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -1001,7 +1004,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule, Notification: notificationModule,
 		},

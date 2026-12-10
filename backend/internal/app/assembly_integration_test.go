@@ -93,6 +93,9 @@ func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "coupon.buyer_deleted") {
 		t.Fatal("serve app is missing coupon BuyerDeleted subscriber")
 	}
+	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "cart.buyer_deleted") {
+		t.Fatal("serve app is missing cart BuyerDeleted subscriber")
+	}
 	if !events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
 		t.Fatal("serve app is missing the content match measure subscriber")
 	}
@@ -121,6 +124,9 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	t.Cleanup(app.cleanup)
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "coupon.buyer_deleted") {
 		t.Fatal("worker app is missing coupon BuyerDeleted subscriber")
+	}
+	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "cart.buyer_deleted") {
+		t.Fatal("worker app is missing cart BuyerDeleted subscriber")
 	}
 	if !events.HasNamed[seller.StoreRetired](options.bus, "crm.store_retired") {
 		t.Fatal("worker app is missing the CRM store retirement subscriber")

@@ -1,17 +1,18 @@
-import { authedFetch } from "../api/client";
-import type { CartSummary } from "./types";
+import type { Cart } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import { cartAppClient } from "@/lib/connect/cart";
 
-export async function fetchCart(): Promise<CartSummary> {
-	const env = await authedFetch<CartSummary | { groups?: never }>(
-		"/public/carts",
-		{ method: "GET" },
-	);
-	const data = env.data as CartSummary | undefined;
-	return {
-		groups: data?.groups ?? [],
-		totalItems: data?.totalItems ?? 0,
-		estimatedTotalAmount: data?.estimatedTotalAmount ?? "0",
-	};
+function requireCart(cart: Cart | undefined): Cart {
+	if (!cart) throw new Error();
+	return cart;
+}
+
+export async function fetchCart(
+	selectedSkuIds: readonly string[] = [],
+): Promise<Cart> {
+	const response = await cartAppClient().getCart({
+		selectedSkuIds: [...selectedSkuIds],
+	});
+	return requireCart(response.cart);
 }
 
 export interface AddCartItemBody {
@@ -22,37 +23,27 @@ export interface AddCartItemBody {
 export async function addCartItem({
 	skuId,
 	quantity,
-}: AddCartItemBody): Promise<{ totalItems: number }> {
-	const env = await authedFetch<{ totalItems?: string | number }>(
-		"/public/carts/items",
-		{
-			method: "POST",
-			json: { skuId, quantity: String(quantity) },
-		},
-	);
-	return { totalItems: Number(env.data?.totalItems ?? 0) };
+}: AddCartItemBody): Promise<Cart> {
+	const response = await cartAppClient().addCartItem({ skuId, quantity });
+	return requireCart(response.cart);
 }
 
 export async function setCartItemQuantity(
 	skuId: string,
 	quantity: number,
-): Promise<{ totalItems: number }> {
-	const env = await authedFetch<{ totalItems?: string | number }>(
-		`/public/carts/items/${encodeURIComponent(skuId)}/quantity`,
-		{
-			method: "PUT",
-			json: { quantity: String(quantity) },
-		},
-	);
-	return { totalItems: Number(env.data?.totalItems ?? 0) };
+): Promise<Cart> {
+	const response = await cartAppClient().updateCartItemQuantity({
+		skuId,
+		quantity,
+	});
+	return requireCart(response.cart);
 }
 
-export async function removeCartItem(
-	skuId: string,
-): Promise<{ totalItems: number }> {
-	const env = await authedFetch<{ totalItems?: number }>(
-		`/public/carts/items/${encodeURIComponent(skuId)}`,
-		{ method: "DELETE" },
-	);
-	return { totalItems: env.data?.totalItems ?? 0 };
+export async function removeCartItems(
+	skuIds: readonly string[],
+): Promise<Cart> {
+	const response = await cartAppClient().removeCartItems({
+		skuIds: [...skuIds],
+	});
+	return requireCart(response.cart);
 }

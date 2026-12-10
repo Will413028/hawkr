@@ -542,11 +542,9 @@ message ProductSummary {
   int32 favorite_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 review_count = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
-  optional int64 compare_at_min_price = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional int64 compare_at_max_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 商品只有一個 SKU 時是它的 ID，卡片可直接加入購物車；多個 SKU 時不設，買家要到商品頁選規格。
-  optional string default_sku_id = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string single_sku_id = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 compare_at_min_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int64 compare_at_max_price = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。

@@ -1,0 +1,238 @@
+{
+ "mutants": [
+  {
+   "id": "line-limit-101",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/model/model.go",
+   "old": "\tMaxLines        = 100\n",
+   "new": "\tMaxLines        = 101\n",
+   "test": "internal/modules/cart ^TestAddItemRejectsTheHundredAndFirstLineButAcceptsMoreOfAnExistingOne$",
+   "why": "列數上限放寬到 101：讀取批次與購物車上限不一致。"
+  },
+  {
+   "id": "line-quantity-cap-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif total > model.MaxLineQuantity {\n",
+   "new": "\t\tif false {\n",
+   "test": "internal/modules/cart ^TestAddItemSumsQuantityAndCapsALineAt99$",
+   "why": "加總不檢查 99：超過上限時變成 DB 約束錯誤而不是給買家的句子。"
+  },
+  {
+   "id": "advisory-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\texisting, err :=",
+   "new": "\t\texisting, err :=",
+   "test": "internal/modules/cart ^TestConcurrentAddsOf",
+   "why": "拿掉買家鎖：並發加入會超過列數上限、同規格加總遺失。"
+  },
+  {
+   "id": "own-store-check-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif slices.Contains(own, storeID) {\n",
+   "new": "\tif false && slices.Contains(own, storeID) {\n",
+   "test": "internal/modules/cart ^TestBuyersCannotAddTheirOwnStoresProducts$",
+   "why": "拿掉自己店檢查：賣家可以把自己的商品加入購物車。"
+  },
+  {
+   "id": "purchase-check-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif err := purchaseError(ctx, snap.Purchase(total)); err != nil {\n",
+   "new": "\t\tif err := purchaseError(ctx, snap.Purchase(1)); err != nil {\n",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "加入時只用本次數量判斷庫存：加總超過庫存仍放行。"
+  },
+  {
+   "id": "shipping-unconfigured-as-zero",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/assemble.go",
+   "old": "\t\treturn model.ShippingFeePreview{}, nil\n",
+   "new": "\t\treturn model.ShippingFeePreview{Configured: true}, nil\n",
+   "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndHidesDeletedSkusAsNotPurchasable$",
+   "why": "未設定運費顯示成 0 元運費（D10）。"
+  },
+  {
+   "id": "set-quantity-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif err := q.LockBuyerCart(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LineQuantity(",
+   "new": "\t\tif _, err := q.LineQuantity(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "改數量不拿買家鎖：並發的加入會以舊數量覆寫改數量的結果。"
+  },
+  {
+   "id": "delete-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\t_, err := q.DeleteLines(",
+   "new": "\tq := s.q(ctx)\n\t_, err := q.DeleteLines(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "刪列不拿買家鎖：剛結帳刪掉的列會被並發的加入以舊數量寫回。"
+  },
+  {
+   "id": "remove-purchased-outside-caller-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif _, ok := db.TxFrom(ctx); !ok {\n\t\treturn errNoCallerTx\n\t}\n\ttotals :=",
+   "new": "\t_ = errNoCallerTx\n\ttotals :=",
+   "test": "internal/modules/cart ^TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction$",
+   "why": "不要求呼叫方 transaction：建單回滾後購物車的件數已被扣掉。"
+  },
+  {
+   "id": "purchased-deletes-whole-line",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id AND c.quantity <= p.quantity\n",
+   "new": "WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id\n",
+   "test": "internal/modules/cart ^TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction$",
+   "why": "結帳刪整列：買家結帳時另外加的件數被吃掉。"
+  },
+  {
+   "id": "purchased-duplicates-not-summed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\ttotals[p.SkuID] += p.Quantity\n",
+   "new": "\t\ttotals[p.SkuID] = p.Quantity\n",
+   "test": "internal/modules/cart ^TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction$",
+   "why": "同一規格分多筆時只扣最後一筆。"
+  },
+  {
+   "id": "purchased-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tq := s.q(ctx)\n\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\treturn err\n\t}\n\tif err := q.DeletePurchasedLines(",
+   "new": "\tq := s.q(ctx)\n\tif err := q.DeletePurchasedLines(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "扣件數不拿買家鎖：並發的加入會以舊數量把已買的件數寫回。"
+  },
+  {
+   "id": "erase-lock-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif err := q.LockBuyerCart(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\t_, err := q.DeleteBuyerLines(",
+   "new": "\t\t_, err := q.DeleteBuyerLines(",
+   "test": "internal/modules/cart ^TestEveryWritePathWaitsForTheBuyerLock$",
+   "why": "刪買家不拿買家鎖：並發的加入會在刪帳後留下列。"
+  },
+  {
+   "id": "set-quantity-catalog-before-existence",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn lineNotFound(ctx)\n\t\t\t}\n\t\t\treturn err\n\t\t}\n\t\tsnaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\tsnaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn lineNotFound(ctx)\n\t\t\t}\n\t\t\treturn err\n\t\t}\n",
+   "test": "internal/modules/cart ^TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck$",
+   "why": "列不存在時先查 catalog：catalog 故障時回內部錯誤而不是 not_found。"
+  },
+  {
+   "id": "handler-owner-drops-account",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "return cart.Owner{BuyerID: id, AccountID: p.ID}, nil",
+   "new": "return cart.Owner{BuyerID: id}, nil",
+   "test": "internal/httpapi/cart ^TestWritesPassTheCallersAccountAndBuyer$",
+   "why": "不帶帳號時模組的自己店檢查查不到呼叫者的店。"
+  },
+  {
+   "id": "handler-insufficient-as-not-purchasable",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tcase catalog.PurchaseInsufficientStock:\n",
+   "new": "\tcase catalog.Purchase{}.Status:\n",
+   "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
+   "why": "庫存不足被說成不能買，client 無法提示調整數量。"
+  },
+  {
+   "id": "handler-ok-line-gets-unavailability",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tcase catalog.PurchaseOK:\n\t\treturn nil\n",
+   "new": "",
+   "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
+   "why": "能買的列也帶不能買的原因。"
+  },
+  {
+   "id": "handler-store-zero-card-lookup",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\t\tif g.StoreID > 0 {\n",
+   "new": "\t\tif g.StoreID >= 0 {\n",
+   "test": "internal/httpapi/cart ^TestGetCartUsesTheCallersBuyerAndPassesTheSelection$",
+   "why": "已不存在的規格的組拿店家 ID 0 去查卡片。"
+  },
+  {
+   "id": "handler-not-configured-as-zero",
+   "stack": "go",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tif !p.Configured {\n",
+   "new": "\tif false {\n",
+   "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
+   "why": "未設定運費顯示成免運 0（D10）。"
+  },
+  {
+   "id": "scenario-add-not-summed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\ttotal := existing + quantity\n",
+   "new": "\t\ttotal := quantity + 0*existing\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "加入改成覆寫：情境「adding the same sku again sums the quantity」要紅。"
+  },
+  {
+   "id": "scenario-subtotal-ignores-selection",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/assemble.go",
+   "old": "\t\tif chosen[l.SkuID] && v.Purchase.Status == catalog.PurchaseOK {\n",
+   "new": "\t\tif v.Purchase.Status == catalog.PurchaseOK {\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "小計不看勾選：情境「only selected purchasable lines count toward the subtotal」要紅。"
+  },
+  {
+   "id": "scenario-insufficient-stock-drops-available",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "WithMetadata(\"availableQuantity\", strconv.Itoa(int(p.Available)))",
+   "new": "WithMetadata(\"availableQuantity\", strconv.Itoa(0*int(p.Available)))",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "庫存不足不帶可買件數：情境「adding more than the stock is rejected with the available quantity」要紅。"
+  },
+  {
+   "id": "scenario-own-store-check-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tif slices.Contains(own, storeID) {\n",
+   "new": "\tif false && slices.Contains(own, storeID) {\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "拿掉自己店的檢查：情境「sellers cannot add their own store's products」要紅。"
+  },
+  {
+   "id": "scenario-line-insufficient-as-not-purchasable",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/cart/app.go",
+   "old": "\tcase catalog.PurchaseInsufficientStock:\n",
+   "new": "\tcase catalog.Purchase{}.Status:\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "列的不足顯示成買不到：情境「lines show why they cannot be checked out」要紅。"
+  },
+  {
+   "id": "scenario-line-quantity-cap-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\t\tif total > model.MaxLineQuantity {\n",
+   "new": "\t\tif false {\n",
+   "test": "internal/httpapi/cart/characterization ^TestMonolith$",
+   "why": "拿掉單列 99 件上限：情境「a line holds at most 99 units」要紅。"
+  },
+  {
+   "id": "out-of-stock-accepted-by-cart",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn apperr.FailedPrecondition(\"%s\", text.CartOutOfStock(l)).WithReason(apperr.ReasonInsufficientStock).WithMetadata(\"availableQuantity\", \"0\")",
+   "new": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn nil",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "讓 OUT_OF_STOCK SKU 通過購物車寫入；售完 SKU 必須回 INSUFFICIENT_STOCK 且 availableQuantity 為 0。"
+  }
+ ]
+}

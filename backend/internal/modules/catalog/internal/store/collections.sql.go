@@ -212,7 +212,7 @@ func (q *Queries) ListCollections(ctx context.Context, arg ListCollectionsParams
 const listPublicCollectionProducts = `-- name: ListPublicCollectionProducts :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        ci.position::bigint AS sort_key
 FROM catalog.product_collection_items AS ci
 JOIN catalog.products AS p ON p.id = ci.product_id
@@ -220,7 +220,7 @@ CROSS JOIN LATERAL (
     SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
            COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
            COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
@@ -258,7 +258,7 @@ type ListPublicCollectionProductsRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -296,7 +296,7 @@ func (q *Queries) ListPublicCollectionProducts(ctx context.Context, arg ListPubl
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err

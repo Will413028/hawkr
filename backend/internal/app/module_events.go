@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
@@ -28,6 +29,7 @@ type moduleEventWiring struct {
 	Logger       *slog.Logger
 	Jobs         jobs.Enqueuer
 	Coupon       *coupon.Module
+	Cart         *cart.Module
 	Review       *review.Module
 	IM           *im.Module
 	CRM          *crm.Module
@@ -61,6 +63,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	}
 	if w.Coupon == nil {
 		return errors.New("app: missing required event dependency Coupon")
+	}
+	if w.Cart == nil {
+		return errors.New("app: missing required event dependency Cart")
 	}
 	if w.Review == nil {
 		return errors.New("app: missing required event dependency Review")
@@ -128,6 +133,7 @@ func subscribeServeEvents(w appEventWiring) error {
 }
 
 func subscribeModuleEvents(w moduleEventWiring) {
+	subscribeCartEvents(w.Bus, w.Cart)
 	subscribeCouponEvents(w.Bus, w.Coupon)
 	subscribeReview(w.Bus, w.Review, w.Jobs)
 	subscribeIM(w.Bus, w.IM)

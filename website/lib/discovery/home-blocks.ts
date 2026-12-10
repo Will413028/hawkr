@@ -109,7 +109,7 @@ export async function loadHomeSectionOrHide<T>(
 export function toHomeProductItem(product: ProductCard): MarketProductItem {
 	const item = productCardToItem(product);
 	if (product.availability !== ProductAvailability.IN_STOCK) {
-		delete item.defaultSkuId;
+		delete item.singleSkuId;
 	}
 	return item;
 }

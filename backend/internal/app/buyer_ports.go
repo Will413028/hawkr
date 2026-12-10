@@ -57,11 +57,17 @@ func (a buyerSkus) RestockSku(ctx context.Context, skuID uuid.UUID) (httpbuyer.R
 	if !found || !card.Visible {
 		return httpbuyer.RestockSku{}, false, nil
 	}
-	purchasable, err := a.catalog.SkuPurchasable(ctx, skuID)
-	if err != nil {
-		return httpbuyer.RestockSku{}, false, err
+	purchase := snapshot.Purchase(1)
+	availability := catalog.AvailabilityOutOfStock
+	switch purchase.Status {
+	case catalog.PurchaseOK:
+		availability = catalog.AvailabilityInStock
+	case catalog.PurchaseNotPurchasable:
+		availability = catalog.AvailabilityDiscontinued
+	case catalog.PurchaseOutOfStock, catalog.PurchaseInsufficientStock:
+		availability = catalog.AvailabilityOutOfStock
 	}
-	return httpbuyer.RestockSku{ProductID: snapshot.ProductID, Availability: catalog.AvailabilityOf(card.Status, purchasable)}, true, nil
+	return httpbuyer.RestockSku{ProductID: snapshot.ProductID, Availability: availability}, true, nil
 }
 
 type buyerOrders struct{ client *orderservice.Client }

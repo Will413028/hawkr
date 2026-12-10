@@ -1,0 +1,69 @@
+{
+  "default": {
+    "cart.insufficient_stock": {
+      "message": "這個商品規格目前只剩 {available} 件",
+      "params": {
+        "available": {
+          "type": "integer"
+        }
+      },
+      "description": "規格有庫存但少於要求的數量。"
+    },
+    "cart.line_limit_reached": {
+      "message": "購物車最多放 {max} 種規格，請先移除一些再加入",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "購物車已達列數上限，又加入新的規格。"
+    },
+    "cart.line_not_found": {
+      "message": "購物車裡沒有這個商品規格",
+      "description": "修改數量時，購物車裡沒有這一列。"
+    },
+    "cart.not_purchasable": {
+      "message": "這件商品目前無法購買",
+      "description": "商品下架、刪除、待審，店家不可曝光，或規格已不存在。"
+    },
+    "cart.out_of_stock": {
+      "message": "這個商品規格已經售完",
+      "description": "規格庫存為 0。"
+    },
+    "cart.own_store_item": {
+      "message": "你不能購買自己商店的商品",
+      "description": "買家把自己經營的商店的商品加入購物車。"
+    },
+    "cart.quantity_invalid": {
+      "message": "每個規格的數量要在 1 到 {max} 件之間",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "加入或修改購物車數量時，數量小於 1 或大於上限。"
+    },
+    "cart.quantity_limit_exceeded": {
+      "message": "同一個規格在購物車裡最多 {max} 件",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "加入購物車後，同一個規格的數量加總會超過單列上限。"
+    },
+    "cart.sku_ids_invalid": {
+      "message": "請指定 1 到 {max} 個商品規格",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "移除購物車的列或勾選結帳時，指定的規格數量是 0 或超過上限。"
+    },
+    "cart.sku_not_found": {
+      "message": "找不到這個商品規格",
+      "description": "加入購物車的規格不存在。"
+    }
+  }
+}

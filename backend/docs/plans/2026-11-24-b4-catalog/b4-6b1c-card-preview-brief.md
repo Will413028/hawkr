@@ -31,7 +31,7 @@
 |---|---|---|
 | A 全部跟隨契約 | 拿掉產地、標籤、劃線價、件數、單位；售完看 `availability`；收藏改 `BatchCheckFavorites` | 賣家設了折扣但列表看不出來，促銷失效（推：電商列表的價格比較是核心） |
 | B A＋劃線價＋低庫存旗標 | 契約加 `compare_at_min_price` 與 `low_stock` 布林 | 低庫存旗標隨庫存變動，讓公開列表快取更快過期；而且依賣家門檻計算，語意是「商品頁級」訊息 |
-| C A＋劃線價，快速加購改「單 SKU 直接加、多 SKU 進商品頁／選擇器」，拿掉步進器 | 契約加 `compare_at_min_price`、`sku_count`（或 `default_sku_id` 只在單 SKU 時設） | 若量測顯示列表直接加購轉換明顯更高（目前沒資料） |
+| C A＋劃線價，快速加購改「單 SKU 直接加、多 SKU 進商品頁／選擇器」，拿掉步進器 | 契約加 `compare_at_min_price`、`sku_count`（或 `single_sku_id` 只在單 SKU 時設） | 若量測顯示列表直接加購轉換明顯更高（目前沒資料） |
 
 ### 建議：C
 
@@ -39,17 +39,16 @@
 - 低庫存、件數：不放卡片，留在商品頁。理由是件數是易變資料，違反 Q2 的快取目的（推），且主流卡片不顯示（推）。售完仍用 `availability`（量）。
 - 產地、hashtag：拿掉，與 D63 對產地的處置一致（量：D63）。若之後要做品類屬性，走 D17 結構化資料，另開決策。
 - 單位：拿掉；單位屬於規格（SKU option），卡片顯示價格區間即可（推）。
-- 快速加購：步進器拿掉。單 SKU 商品顯示「加入購物車」直接加 `default_sku_id` 數量 1；多 SKU 顯示「選擇規格」連到商品頁（之後要 modal 再加，不需契約變更）。這同時刪掉 `resolve.ts` 替買家挑 SKU 的路徑（推：可減少一條 `GetProduct` 往返）。
+- 快速加購：步進器拿掉。單 SKU 商品顯示「加入購物車」直接加 `single_sku_id` 數量 1；多 SKU 顯示「選擇規格」連到商品頁（之後要 modal 再加，不需契約變更）。這同時刪掉 `resolve.ts` 替買家挑 SKU 的路徑（推：可減少一條 `GetProduct` 往返）。
 - 收藏狀態：client 端登入後以 `BatchCheckFavorites` 補（量：RPC 存在）。補貨訂閱狀態：卡片不顯示（售完卡片只顯示「售完」，訂閱在商品頁）；buyer 沒有批次查補貨的 RPC（量：buyer.proto 只有 List/Subscribe/Unsubscribe），不為卡片新增。
 
 契約變更（`ProductSummary`）：
 
 ```proto
 // 各 SKU 劃線價中的最小值；沒有 SKU 設劃線價不設。
-optional int64 compare_at_min_price = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
-optional int64 compare_at_max_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
-// 只有一個 SKU 時設，client 用它從卡片直接加入購物車。
-optional string default_sku_id = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+optional string single_sku_id = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+optional int64 compare_at_min_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+optional int64 compare_at_max_price = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
 ```
 
 （用 min/max 對齊 Shopify `compareAtPriceRange` 與既有 `min_price`/`max_price`；卡片顯示「劃線 = 有 compare_at_min_price 且大於 min_price」。）

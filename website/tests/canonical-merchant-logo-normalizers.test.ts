@@ -5,43 +5,50 @@ import {
 	FavoriteSchema,
 	FollowSchema,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { CartStoreGroupSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+import {
+	StoreCardSchema,
+	StoreCardStatus,
+} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { PostSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
-import type { PostListItem } from "../lib/api/openapi-types";
-import { type CartGroupWire, flattenGroups } from "../lib/cart/types";
 import { conversationFromProto } from "../lib/chat/map";
 import { mapProduct } from "../lib/market/listFilters";
 import { normalizeMemberCard } from "../lib/member-cards/repo";
 import { normalizeOrder } from "../lib/orders/repo";
 import { postToListItem } from "../lib/posts/repo";
+import { storeCardView } from "../lib/seller/storeCardView";
 
 const CANONICAL = "https://media.example.com/i/avatar/canonical.png";
 const LEGACY = "https://legacy.example/avatar.png";
 
-function cartGroup(
-	logoUrl: string | undefined,
-): CartGroupWire & Record<string, unknown> {
-	return {
-		storeId: "seller-1",
-		sellerName: "Canonical Store",
-		logoUrl,
-		logo_url: LEGACY,
-		sellerAvatarUrl: LEGACY,
-		items: [
-			{
-				skuId: "sku-1",
-				name: "Product",
-				price: "100",
-				quantity: "1",
-			},
-		],
-	};
+function cartStore(logoUriTemplate: string | undefined) {
+	return create(CartStoreGroupSchema, {
+		store: create(StoreCardSchema, {
+			id: "seller-1",
+			storeCode: "canonical-store",
+			name: "Canonical Store",
+			status: StoreCardStatus.OPEN,
+			logo: logoUriTemplate ? { uriTemplate: logoUriTemplate } : undefined,
+		}),
+	});
 }
 
 test("merchant logo normalizers use only each endpoint's canonical logo field", () => {
-	const cart = flattenGroups([cartGroup(` ${CANONICAL} `)])[0];
-	assert.equal(cart.sellerLogoUrl, CANONICAL);
-	assert.equal(flattenGroups([cartGroup(" ")])[0].sellerLogoUrl, undefined);
+	const storeCardText = {
+		paused: "paused",
+		closed: "closed",
+		closedStore: "closed",
+	};
+	const cartLogo = storeCardView(
+		cartStore(CANONICAL).store,
+		storeCardText,
+	)?.logoUrl;
+	assert.equal(cartLogo, CANONICAL);
+	assert.equal(
+		storeCardView(cartStore(undefined).store, storeCardText)?.logoUrl,
+		"",
+	);
 
 	const product = mapProduct(
 		{

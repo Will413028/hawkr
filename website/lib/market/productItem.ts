@@ -35,7 +35,7 @@ export function productCardToItem(card: ProductCard): MarketProductItem {
 		priceValue: card.minPrice,
 		salesCount: card.salesCount,
 		availability: card.availability,
-		...(card.defaultSkuId ? { defaultSkuId: card.defaultSkuId } : {}),
+		...(card.singleSkuId ? { singleSkuId: card.singleSkuId } : {}),
 		favoriteCount: card.favoriteCount,
 	};
 }

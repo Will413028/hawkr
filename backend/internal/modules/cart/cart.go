@@ -1,0 +1,103 @@
+package cart
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/line"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+const (
+	MaxLines        = model.MaxLines
+	MaxLineQuantity = model.MaxLineQuantity
+)
+
+type (
+	Owner              = model.Owner
+	Line               = model.Line
+	Purchased          = model.Purchased
+	LineView           = model.LineView
+	ShippingFeePreview = model.ShippingFeePreview
+	StoreGroup         = model.StoreGroup
+	Cart               = model.Cart
+)
+
+type (
+	Catalog = line.Catalog
+	Stores  = line.Stores
+)
+
+type Deps struct {
+	DB      *db.DB
+	Catalog Catalog
+	Stores  Stores
+	Now     func() time.Time
+}
+
+type Module struct {
+	line *line.Service
+}
+
+func New(d Deps) *Module {
+	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Now: d.Now})}
+}
+
+func (m *Module) Cart(ctx context.Context, buyerID int64, selected []uuid.UUID) (Cart, error) {
+	return m.line.Get(ctx, buyerID, selected)
+}
+
+func (m *Module) AddItem(ctx context.Context, owner Owner, skuID uuid.UUID, quantity int32) (Cart, error) {
+	if err := m.line.Add(ctx, owner, skuID, quantity); err != nil {
+		return Cart{}, err
+	}
+	return m.line.Get(ctx, owner.BuyerID, nil)
+}
+
+func (m *Module) SetItemQuantity(ctx context.Context, owner Owner, skuID uuid.UUID, quantity int32) (Cart, error) {
+	if err := m.line.SetQuantity(ctx, owner, skuID, quantity); err != nil {
+		return Cart{}, err
+	}
+	return m.line.Get(ctx, owner.BuyerID, nil)
+}
+
+func (m *Module) RemoveItems(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) (Cart, error) {
+	if err := m.line.Remove(ctx, buyerID, skuIDs); err != nil {
+		return Cart{}, err
+	}
+	return m.line.Get(ctx, buyerID, nil)
+}
+
+func (m *Module) RemovePurchased(ctx context.Context, buyerID int64, purchased []Purchased) error {
+	return m.line.RemovePurchased(ctx, buyerID, purchased)
+}
+
+func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.line.EraseBuyer(ctx, e.BuyerID)
+}
+
+func TextNotPurchasable(l uitext.Locale) uitext.Message { return text.CartNotPurchasable(l) }
+
+func TextOutOfStock(l uitext.Locale) uitext.Message { return text.CartOutOfStock(l) }
+
+func TextInsufficientStock(l uitext.Locale, available int32) uitext.Message {
+	return text.CartInsufficientStock(l, text.CartInsufficientStockArgs{Available: int(available)})
+}

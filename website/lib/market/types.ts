@@ -24,7 +24,7 @@ export interface MarketProductItem {
 
 	availability: ProductAvailability;
 
-	defaultSkuId?: string;
+	singleSkuId?: string;
 
 	isFavorited?: boolean;
 

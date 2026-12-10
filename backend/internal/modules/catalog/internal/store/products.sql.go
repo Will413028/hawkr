@@ -556,18 +556,18 @@ func (q *Queries) InsertSku(ctx context.Context, arg InsertSkuParams) error {
 }
 
 const listAdminProducts = `-- name: ListAdminProducts :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.default_sku_id, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
     FROM catalog.products p
     CROSS JOIN LATERAL (
         SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
                COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
                COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
         FROM catalog.product_skus k
         WHERE k.product_id = p.id AND k.deleted_at IS NULL
     ) AS s
@@ -608,7 +608,7 @@ type ListAdminProductsRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -647,7 +647,7 @@ func (q *Queries) ListAdminProducts(ctx context.Context, arg ListAdminProductsPa
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -742,14 +742,14 @@ func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([
 const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key
 FROM catalog.products AS p
 CROSS JOIN LATERAL (
     SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
            COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
            COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
@@ -804,7 +804,7 @@ type ListPublicProductsLatestRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -850,7 +850,7 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -866,14 +866,14 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 const listPublicProductsPriceAsc = `-- name: ListPublicProductsPriceAsc :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        (-p.min_price)::bigint AS sort_key
 FROM catalog.products AS p
 CROSS JOIN LATERAL (
     SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
            COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
            COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
@@ -928,7 +928,7 @@ type ListPublicProductsPriceAscRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -974,7 +974,7 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -990,14 +990,14 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 const listPublicProductsPriceDesc = `-- name: ListPublicProductsPriceDesc :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        p.max_price AS sort_key
 FROM catalog.products AS p
 CROSS JOIN LATERAL (
     SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
            COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
            COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
@@ -1052,7 +1052,7 @@ type ListPublicProductsPriceDescRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -1098,7 +1098,7 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1114,14 +1114,14 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 const listPublicProductsRating = `-- name: ListPublicProductsRating :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        round(p.rating_average * 1000)::bigint AS sort_key
 FROM catalog.products AS p
 CROSS JOIN LATERAL (
     SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
            COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
            COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
@@ -1176,7 +1176,7 @@ type ListPublicProductsRatingRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -1222,7 +1222,7 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1236,18 +1236,18 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 }
 
 const listPublicProductsRelevance = `-- name: ListPublicProductsRelevance :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.default_sku_id, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
            round(word_similarity($1::text, p.searchable_text) * 1000000)::bigint AS sort_key,
            COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-           s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id
+           s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id
     FROM catalog.products AS p
     CROSS JOIN LATERAL (
         SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
                COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
                COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
         FROM catalog.product_skus k
         WHERE k.product_id = p.id AND k.deleted_at IS NULL
     ) AS s
@@ -1304,7 +1304,7 @@ type ListPublicProductsRelevanceRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -1351,7 +1351,7 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1367,14 +1367,14 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 const listPublicProductsSales = `-- name: ListPublicProductsSales :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        p.sales_count::bigint AS sort_key
 FROM catalog.products AS p
 CROSS JOIN LATERAL (
     SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
            COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
            COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+           COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
@@ -1429,7 +1429,7 @@ type ListPublicProductsSalesRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -1475,7 +1475,7 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -1489,18 +1489,18 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 }
 
 const listSellerProducts = `-- name: ListSellerProducts :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.default_sku_id, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (
     SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.default_sku_id,
+       s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
     FROM catalog.products p
     CROSS JOIN LATERAL (
         SELECT COALESCE(LEAST(sum(k.stock_qty), 2147483647), 0)::integer AS total_stock,
                COALESCE(min(k.compare_at_price), 0)::bigint AS compare_at_min_price,
                COALESCE(max(k.compare_at_price), 0)::bigint AS compare_at_max_price,
-               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS default_sku_id
+               COALESCE(CASE WHEN count(*) = 1 THEN (array_agg(k.id))[1] END, '00000000-0000-0000-0000-000000000000')::uuid AS single_sku_id
         FROM catalog.product_skus k
         WHERE k.product_id = p.id AND k.deleted_at IS NULL
     ) AS s
@@ -1552,7 +1552,7 @@ type ListSellerProductsRow struct {
 	TotalStock        int32
 	CompareAtMinPrice int64
 	CompareAtMaxPrice int64
-	DefaultSkuID      uuid.UUID
+	SingleSkuID       uuid.UUID
 	SortKey           int64
 }
 
@@ -1594,7 +1594,7 @@ func (q *Queries) ListSellerProducts(ctx context.Context, arg ListSellerProducts
 			&i.TotalStock,
 			&i.CompareAtMinPrice,
 			&i.CompareAtMaxPrice,
-			&i.DefaultSkuID,
+			&i.SingleSkuID,
 			&i.SortKey,
 		); err != nil {
 			return nil, err

@@ -114,6 +114,8 @@ type (
 	RestockedSKU = model.RestockedSKU
 
 	SkuSnapshot               = model.SkuSnapshot
+	Purchase                  = model.Purchase
+	PurchaseStatus            = model.PurchaseStatus
 	ProductWritten            = model.ProductWritten
 	ProductCreated            = model.ProductCreated
 	ProductUpdated            = model.ProductUpdated
@@ -155,16 +157,19 @@ const (
 	StatusActive   = model.StatusActive
 	StatusArchived = model.StatusArchived
 
-	AvailabilityInStock      = model.AvailabilityInStock
-	AvailabilityOutOfStock   = model.AvailabilityOutOfStock
-	AvailabilityDiscontinued = model.AvailabilityDiscontinued
-
-	SortLatest    = model.SortLatest
-	SortPriceAsc  = model.SortPriceAsc
-	SortPriceDesc = model.SortPriceDesc
-	SortSales     = model.SortSales
-	SortRating    = model.SortRating
-	SortRelevance = model.SortRelevance
+	AvailabilityInStock       = model.AvailabilityInStock
+	AvailabilityOutOfStock    = model.AvailabilityOutOfStock
+	AvailabilityDiscontinued  = model.AvailabilityDiscontinued
+	PurchaseOK                = model.PurchaseOK
+	PurchaseNotPurchasable    = model.PurchaseNotPurchasable
+	PurchaseOutOfStock        = model.PurchaseOutOfStock
+	PurchaseInsufficientStock = model.PurchaseInsufficientStock
+	SortLatest                = model.SortLatest
+	SortPriceAsc              = model.SortPriceAsc
+	SortPriceDesc             = model.SortPriceDesc
+	SortSales                 = model.SortSales
+	SortRating                = model.SortRating
+	SortRelevance             = model.SortRelevance
 
 	StockLow        = model.StockLow
 	StockOutOfStock = model.StockOutOfStock
@@ -463,8 +468,23 @@ func (m *Module) SkuCartInfo(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.
 	return m.product.SkuSnapshots(ctx, skuIDs)
 }
 
-func (m *Module) SkuPurchasable(ctx context.Context, skuID uuid.UUID) (bool, error) {
-	return m.restock.Purchasable(ctx, skuID)
+func (m *Module) Purchasability(ctx context.Context, quantities map[uuid.UUID]int32) (map[uuid.UUID]Purchase, error) {
+	ids := make([]uuid.UUID, 0, len(quantities))
+	for id, quantity := range quantities {
+		if quantity < 1 {
+			return nil, model.Invalid("Quantity", model.ReasonInvalid)
+		}
+		ids = append(ids, id)
+	}
+	snapshots, err := m.product.SkuSnapshots(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]Purchase, len(quantities))
+	for id, quantity := range quantities {
+		out[id] = snapshots[id].Purchase(quantity)
+	}
+	return out, nil
 }
 
 func (m *Module) AddFavorite(ctx context.Context, productID uuid.UUID) error {

@@ -38,7 +38,9 @@ export interface MyCouponItem extends CouponItem {
 }
 
 export interface CartAvailableCoupon extends CouponItem {
-	estimatedDiscount: number;
+	estimatedDiscount: bigint;
+	thresholdAmountExact: bigint;
+	discountAmountExact?: bigint;
 }
 
 const MAX_CHECKOUT_PAGES = 20;
@@ -178,15 +180,15 @@ export async function fetchAvailableCoupons({
 }: {
 	pageSize?: number;
 	storeId?: string;
-	orderAmount?: number;
+	orderAmount?: bigint;
 } = {}): Promise<{ records: CartAvailableCoupon[]; total: number }> {
-	if (!storeId || orderAmount == null || orderAmount <= 0) {
+	if (!storeId || orderAmount == null || orderAmount <= BigInt(0)) {
 		return { records: [], total: 0 };
 	}
 	const vouchers = await listVouchers({
 		pageSize: pageSizeOf(pageSize, 20),
 		statuses: [VoucherStatus.AVAILABLE],
-		checkout: { storeId, orderAmount: BigInt(Math.round(orderAmount)) },
+		checkout: { storeId, orderAmount },
 	});
 	const records = vouchers.flatMap((voucher) => {
 		const coupon = voucherToCoupon(voucher);
@@ -194,7 +196,13 @@ export async function fetchAvailableCoupons({
 			? [
 					{
 						...coupon,
-						estimatedDiscount: Number(voucher.estimatedDiscount ?? BigInt(0)),
+						estimatedDiscount: voucher.estimatedDiscount ?? BigInt(0),
+						thresholdAmountExact:
+							voucher.campaign?.thresholdAmount ?? BigInt(0),
+						discountAmountExact:
+							voucher.campaign?.discount.case === "cash"
+								? voucher.campaign.discount.value.amount
+								: undefined,
 					},
 				]
 			: [];

@@ -309,6 +309,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.cart.v1alpha1.CartLineUnavailableReason",
+      "tsName": "CartLineUnavailableReason",
+      "tsModule": "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb",
+      "inCatalog": false,
+      "serverOwned": true
+    },
+    {
       "name": "hawkr.catalog.v1alpha1.HashtagMatch",
       "tsName": "HashtagMatch",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",

@@ -97,7 +97,7 @@ func cardSummary(r store.GetProductCardsRow) model.ProductSummary {
 		ID: r.ID, StoreID: r.StoreID, CategoryID: r.CategoryID, Title: r.Title, Status: r.Status, FirstPublishedAt: r.FirstPublishedAt,
 		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
 		ReviewCount: r.ReviewCount, LowStockThreshold: r.LowStockThreshold, ContentVersion: r.ContentVersion, CreatedAt: r.CreatedAt,
-		CoverKey: r.CoverKey, TotalStock: r.TotalStock, CompareAtMinPrice: r.CompareAtMinPrice, CompareAtMaxPrice: r.CompareAtMaxPrice, DefaultSkuID: r.DefaultSkuID, SortKey: r.SortKey,
+		CoverKey: r.CoverKey, TotalStock: r.TotalStock, CompareAtMinPrice: r.CompareAtMinPrice, CompareAtMaxPrice: r.CompareAtMaxPrice, SingleSkuID: r.SingleSkuID, SortKey: r.SortKey,
 	}.summary()
 }
 

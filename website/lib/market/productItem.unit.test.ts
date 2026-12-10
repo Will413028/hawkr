@@ -29,7 +29,7 @@ describe("productCardToItem", () => {
 		expect(item.price).toBe("NT$ 300 – 500");
 		expect(item.isOnSale).toBe(false);
 		expect(item.originalPrice).toBeUndefined();
-		expect(item.defaultSkuId).toBeUndefined();
+		expect(item.singleSkuId).toBeUndefined();
 		expect(item.sellerStoreCode).toBe("shop1");
 		expect(item.href).toBe("/products/p1");
 	});
@@ -39,11 +39,11 @@ describe("productCardToItem", () => {
 			...base,
 			compareAtMinPrice: 400,
 			compareAtMaxPrice: 650,
-			defaultSkuId: "s1",
+			singleSkuId: "s1",
 		});
 		expect(item.isOnSale).toBe(true);
 		expect(item.originalPrice).toBe("NT$ 400 – 650");
-		expect(item.defaultSkuId).toBe("s1");
+		expect(item.singleSkuId).toBe("s1");
 	});
 
 	it("marks a sold-out card unavailable", () => {

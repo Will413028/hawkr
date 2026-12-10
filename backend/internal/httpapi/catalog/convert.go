@@ -82,18 +82,11 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 			FirstPublishTime: optTime(s.FirstPublishedAt),
 			MinPrice:         s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
-			CompareAtMinPrice: s.CompareAtMinPrice, CompareAtMaxPrice: s.CompareAtMaxPrice, DefaultSkuId: optID(s.DefaultSkuID),
+			CompareAtMinPrice: s.CompareAtMinPrice, CompareAtMaxPrice: s.CompareAtMaxPrice,
+			SingleSkuId: optUUID(s.SingleSkuID),
 		}
 	}
 	return out, nil
-}
-
-func optID(id *uuid.UUID) *string {
-	if id == nil {
-		return nil
-	}
-	v := id.String()
-	return &v
 }
 
 func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Product, error) {
@@ -263,4 +256,12 @@ func optTime(t *time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(*t)
+}
+
+func optUUID(id *uuid.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	s := id.String()
+	return &s
 }

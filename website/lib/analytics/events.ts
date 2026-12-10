@@ -1,13 +1,13 @@
-import type { CartInput } from "@/lib/cart";
-import type { CartItem } from "@/lib/cart/types";
-import { parsePriceValue } from "@/lib/cart/types";
+import type { CartInput, CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
 import type { Order } from "@/lib/orders/types";
 import { setUserProperties, track } from "./gtag";
 import {
+	cartGroupsToGA4,
 	cartInputToGA4,
 	cartItemToGA4,
 	marketItemToGA4,
+	numericAmount,
 	orderItemToGA4,
 	sumValue,
 } from "./items";
@@ -69,8 +69,11 @@ export function trackAddToCart(input: CartInput, quantity: number): void {
 	});
 }
 
-export function trackRemoveFromCart(cartItem: CartItem): void {
-	const item = cartItemToGA4(cartItem);
+export function trackRemoveFromCart(
+	cartItem: CartLine,
+	sellerName?: string,
+): void {
+	const item = cartItemToGA4(cartItem, sellerName);
 	track("remove_from_cart", {
 		currency: CURRENCY,
 		value: (item.price ?? 0) * (item.quantity ?? 1),
@@ -78,10 +81,24 @@ export function trackRemoveFromCart(cartItem: CartItem): void {
 	});
 }
 
-export function trackViewCart(cartItems: CartItem[]): void {
-	if (cartItems.length === 0) return;
-	const items = cartItems.map(cartItemToGA4);
+export function trackViewCart(groups: CartStoreGroup[]): void {
+	const items = cartGroupsToGA4(groups);
+	if (items.length === 0) return;
 	track("view_cart", { currency: CURRENCY, value: sumValue(items), items });
+}
+
+function cartItemsWithSellerName(
+	cartItems: CartLine[],
+	groups: CartStoreGroup[],
+): GA4Item[] {
+	const sellerNames = new Map(
+		groups.flatMap((group) =>
+			group.lines.map((line) => [line.skuId, group.store?.name] as const),
+		),
+	);
+	return cartItems.map((item) =>
+		cartItemToGA4(item, sellerNames.get(item.skuId)),
+	);
 }
 
 export function trackAddToWishlist(args: {
@@ -103,27 +120,29 @@ export function trackAddToWishlist(args: {
 }
 
 export function trackBeginCheckout(
-	cartItems: CartItem[],
+	cartItems: CartLine[],
 	ctx: { value: number; coupon?: string },
+	groups: CartStoreGroup[],
 ): void {
 	track("begin_checkout", {
 		currency: CURRENCY,
 		value: ctx.value,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map(cartItemToGA4),
+		items: cartItemsWithSellerName(cartItems, groups),
 	});
 }
 
 export function trackAddPaymentInfo(
-	cartItems: CartItem[],
+	cartItems: CartLine[],
 	ctx: { value: number; paymentType: string; coupon?: string },
+	groups: CartStoreGroup[],
 ): void {
 	track("add_payment_info", {
 		currency: CURRENCY,
 		value: ctx.value,
 		payment_type: ctx.paymentType,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map(cartItemToGA4),
+		items: cartItemsWithSellerName(cartItems, groups),
 	});
 }
 
@@ -136,10 +155,10 @@ export interface PurchaseParams {
 }
 
 export function buildPurchaseParams(order: Order): PurchaseParams {
-	const shipping = parsePriceValue(order.shippingFee);
+	const shipping = numericAmount(order.shippingFee) ?? 0;
 	return {
 		transaction_id: order.orderNo,
-		value: parsePriceValue(order.totalActualAmount),
+		value: numericAmount(order.totalActualAmount) ?? 0,
 		currency: CURRENCY,
 		...(shipping > 0 ? { shipping } : {}),
 		items: order.items.map(orderItemToGA4),

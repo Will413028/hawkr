@@ -40,7 +40,7 @@ export interface ProductCard {
 	reviewCount: number;
 	compareAtMinPrice?: number;
 	compareAtMaxPrice?: number;
-	defaultSkuId?: string;
+	singleSkuId?: string;
 	store?: {
 		id: string;
 		storeCode: string;
@@ -115,7 +115,7 @@ export function toProductCard(p: ProductSummary): ProductCard {
 		...(p.compareAtMaxPrice !== undefined
 			? { compareAtMaxPrice: Number(p.compareAtMaxPrice) }
 			: {}),
-		...(p.defaultSkuId ? { defaultSkuId: p.defaultSkuId } : {}),
+		...(p.singleSkuId ? { singleSkuId: p.singleSkuId } : {}),
 		...(card && card.status === StoreCardStatus.OPEN
 			? {
 					store: {

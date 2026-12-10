@@ -973,3 +973,64 @@ func TestUpdateConfirmsNewImagesBeforeLockingTheProductRow(t *testing.T) {
 		t.Fatalf("confirm calls=%d, of which with the product row already locked=%d", probe.calls, probe.lockedAt)
 	}
 }
+
+func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	single := f.create(storeID, acct, f.input("單一規格"))
+	f.activate(storeID, single.ID)
+	multiIn := f.input("兩個規格")
+	multiIn.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
+	multiIn.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 120}}
+	multi := f.create(storeID, acct, multiIn)
+	f.activate(storeID, multi.ID)
+	shrinkIn := f.input("縮成一個規格")
+	shrinkIn.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
+	shrinkIn.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 100}}
+	shrink := f.create(storeID, acct, shrinkIn)
+	kept := shrink.Skus[0]
+	shrunk := f.input("縮成一個規格")
+	shrunk.Axes = []Axis{{Name: "尺寸", Values: []string{kept.Option1}}}
+	shrunk.Skus = []SkuInput{{Option1: kept.Option1, Price: 100}}
+	shrunk.Gallery = nil
+	for _, g := range shrink.Gallery {
+		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})
+	}
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, shrink.ID, shrunk); err != nil {
+		t.Fatal(err)
+	}
+	f.activate(storeID, shrink.ID)
+	want := map[uuid.UUID]*uuid.UUID{single.ID: &single.Skus[0].ID, multi.ID: nil, shrink.ID: &kept.ID}
+
+	check := func(source string, got map[uuid.UUID]*uuid.UUID) {
+		t.Helper()
+		for id, w := range want {
+			g, ok := got[id]
+			if !ok {
+				t.Fatalf("%s: product %v missing", source, id)
+			}
+			if (g == nil) != (w == nil) || (g != nil && *g != *w) {
+				t.Fatalf("%s: product %v single SKU = %v, want %v", source, id, g, w)
+			}
+		}
+	}
+	page, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{}, "", nil, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[uuid.UUID]*uuid.UUID{}
+	for _, s := range page.Items {
+		listed[s.ID] = s.SingleSkuID
+	}
+	check("ListPublicProducts", listed)
+	cards, err := f.m.ProductCards(f.ct, f.clock(), []uuid.UUID{single.ID, multi.ID, shrink.ID}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carded := map[uuid.UUID]*uuid.UUID{}
+	for id, c := range cards {
+		carded[id] = c.SingleSkuID
+	}
+	check("ProductCards", carded)
+}

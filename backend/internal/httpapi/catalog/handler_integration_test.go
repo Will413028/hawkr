@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
@@ -398,7 +399,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	w := catalogtest.New(t, pg)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h, err := httpapi.NewHandler(httpapi.Deps{
-		Procurement: &procurement.Module{}, Catalog: w.Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{},
+		Procurement: &procurement.Module{}, Catalog: w.Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{},
 		Buyer: &buyer.Module{}, Social: &social.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		Ready: func(context.Context) error { return nil }, Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}),
 		Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t),
@@ -527,13 +528,13 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 	for _, p := range r.Msg.GetProducts() {
 		got[p.GetId()] = p
 	}
-	if p := got[one.ID.String()]; p.GetDefaultSkuId() != one.Skus[0].ID.String() || p.GetCompareAtMinPrice() != 150 || p.GetCompareAtMaxPrice() != 150 {
+	if p := got[one.ID.String()]; p.GetSingleSkuId() != one.Skus[0].ID.String() || p.GetCompareAtMinPrice() != 150 || p.GetCompareAtMaxPrice() != 150 {
 		t.Fatalf("單規格卡片：%v", p)
 	}
-	if p := got[many.ID.String()]; p.DefaultSkuId != nil || p.GetCompareAtMinPrice() != 180 || p.GetCompareAtMaxPrice() != 420 {
+	if p := got[many.ID.String()]; p.SingleSkuId != nil || p.GetCompareAtMinPrice() != 180 || p.GetCompareAtMaxPrice() != 420 {
 		t.Fatalf("多規格卡片：%v", p)
 	}
-	if p := got[plain.ID.String()]; p.CompareAtMinPrice != nil || p.CompareAtMaxPrice != nil || p.DefaultSkuId == nil {
+	if p := got[plain.ID.String()]; p.CompareAtMinPrice != nil || p.CompareAtMaxPrice != nil || p.SingleSkuId == nil {
 		t.Fatalf("沒有劃線價的卡片：%v", p)
 	}
 }

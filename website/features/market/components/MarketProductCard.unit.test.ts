@@ -51,7 +51,7 @@ const product: MarketProductItem = {
 	priceValue: 100,
 	salesCount: 0,
 	availability: ProductAvailability.IN_STOCK,
-	defaultSkuId: "sku-1",
+	singleSkuId: "sku-1",
 };
 afterEach(() => {
 	cleanup();
@@ -104,7 +104,7 @@ describe("MarketProductCard", () => {
 	it("sends a multi-SKU product to its page to choose a variant", () => {
 		render(
 			React.createElement(MarketProductCard, {
-				product: { ...product, defaultSkuId: undefined },
+				product: { ...product, singleSkuId: undefined },
 			}),
 			{ wrapper: IntlTestWrapper },
 		);
@@ -117,7 +117,7 @@ describe("MarketProductCard", () => {
 	it("keeps a multi-SKU preview card inside the preview", () => {
 		render(
 			React.createElement(MarketProductCard, {
-				product: { ...product, defaultSkuId: undefined },
+				product: { ...product, singleSkuId: undefined },
 				previewMode: true,
 			}),
 			{ wrapper: IntlTestWrapper },

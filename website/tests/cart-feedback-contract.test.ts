@@ -81,11 +81,11 @@ test("every add-to-cart refusal carries tone: error", () => {
 	const callSites: Array<[string, RegExp]> = [
 		[
 			"components/shared/AddToCartButton.tsx",
-			/emitCartToast\(\{ message: cartErrorMessage\(err\), tone: "error" \}\)/,
+			/emitCartToast\(\{\s*message: actionErrorText\(err, errorDefaults\),\s*tone: "error",\s*\}\)/,
 		],
 		[
 			"features/product/components/ProductPurchaseBox.tsx",
-			/emitCartToast\(\{ message: buyNowErrorMessage\(err\), tone: "error" \}\)/,
+			/emitCartToast\(\{\s*message: actionErrorText\(err, errorDefaults\),\s*tone: "error",\s*\}\)/,
 		],
 	];
 	for (const [file, pattern] of callSites) {
@@ -96,8 +96,25 @@ test("every add-to-cart refusal carries tone: error", () => {
 		"components/shared/AddToCartButton.tsx",
 		"features/product/components/ProductPurchaseBox.tsx",
 	]) {
-		assert.match(read(file), /err\.code === 6006/, `${file} still maps 6006`);
+		assert.match(read(file), /ConnectError/);
+		assert.doesNotMatch(
+			read(file),
+			/err\.code === 600[1-9]|err\.code === 6010/,
+		);
 	}
+});
+
+test("cart renders server-owned unavailable messages and selected shipping previews", () => {
+	const tile = read("features/cart/components/CartProductTile.tsx");
+	assert.match(tile, /unavailability\?\.message\?\.message/);
+	const group = read("features/cart/components/SellerGroupCard.tsx");
+	assert.match(group, /shippingFeePreview/);
+	assert.match(group, /latestUnconfigured/);
+	assert.match(
+		group,
+		/fee\.case === "notConfigured"\s*\?\s*shippingText\("latestUnconfigured"\)/,
+	);
+	assert.match(tile, /item\.unavailability\?\.message\?\.message/);
 });
 
 test("AddToCartButton delays its pending skin below the perception threshold", () => {

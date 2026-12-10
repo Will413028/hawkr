@@ -2842,22 +2842,20 @@ type ProductSummary struct {
 	CategoryId string              `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
 	Title      string              `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// 主圖庫的第一張；沒有圖不設。
-	CoverImage       *v1alpha1.Image        `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
-	Availability     ProductAvailability    `protobuf:"varint,6,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
-	FirstPublishTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
-	MinPrice         int64                  `protobuf:"varint,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice         int64                  `protobuf:"varint,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
-	SalesCount       int32                  `protobuf:"varint,10,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
-	FavoriteCount    int32                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
-	RatingAverage    *float32               `protobuf:"fixed32,12,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
-	ReviewCount      int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
-	// 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
-	CompareAtMinPrice *int64 `protobuf:"varint,14,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3,oneof" json:"compare_at_min_price,omitempty"`
-	CompareAtMaxPrice *int64 `protobuf:"varint,15,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3,oneof" json:"compare_at_max_price,omitempty"`
-	// 商品只有一個 SKU 時是它的 ID，卡片可直接加入購物車；多個 SKU 時不設，買家要到商品頁選規格。
-	DefaultSkuId  *string `protobuf:"bytes,16,opt,name=default_sku_id,json=defaultSkuId,proto3,oneof" json:"default_sku_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CoverImage        *v1alpha1.Image        `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
+	Availability      ProductAvailability    `protobuf:"varint,6,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
+	FirstPublishTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
+	MinPrice          int64                  `protobuf:"varint,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice          int64                  `protobuf:"varint,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	SalesCount        int32                  `protobuf:"varint,10,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
+	FavoriteCount     int32                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
+	RatingAverage     *float32               `protobuf:"fixed32,12,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
+	ReviewCount       int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
+	SingleSkuId       *string                `protobuf:"bytes,14,opt,name=single_sku_id,json=singleSkuId,proto3,oneof" json:"single_sku_id,omitempty"`
+	CompareAtMinPrice *int64                 `protobuf:"varint,15,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3,oneof" json:"compare_at_min_price,omitempty"`
+	CompareAtMaxPrice *int64                 `protobuf:"varint,16,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3,oneof" json:"compare_at_max_price,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProductSummary) Reset() {
@@ -2981,6 +2979,13 @@ func (x *ProductSummary) GetReviewCount() int32 {
 	return 0
 }
 
+func (x *ProductSummary) GetSingleSkuId() string {
+	if x != nil && x.SingleSkuId != nil {
+		return *x.SingleSkuId
+	}
+	return ""
+}
+
 func (x *ProductSummary) GetCompareAtMinPrice() int64 {
 	if x != nil && x.CompareAtMinPrice != nil {
 		return *x.CompareAtMinPrice
@@ -2993,13 +2998,6 @@ func (x *ProductSummary) GetCompareAtMaxPrice() int64 {
 		return *x.CompareAtMaxPrice
 	}
 	return 0
-}
-
-func (x *ProductSummary) GetDefaultSkuId() string {
-	if x != nil && x.DefaultSkuId != nil {
-		return *x.DefaultSkuId
-	}
-	return ""
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
@@ -5045,7 +5043,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x04axes\x18\x0f \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x124\n" +
 	"\x04skus\x18\x10 \x03(\v2\x1b.hawkr.catalog.v1alpha1.SkuB\x03\xe0A\x03R\x04skus\x12G\n" +
 	"\bhashtags\x18\x11 \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtagsB\x11\n" +
-	"\x0f_rating_average\"\xf9\x06\n" +
+	"\x0f_rating_average\"\xf6\x06\n" +
 	"\x0eProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12;\n" +
 	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12$\n" +
@@ -5063,14 +5061,14 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"salesCount\x12*\n" +
 	"\x0efavorite_count\x18\v \x01(\x05B\x03\xe0A\x03R\rfavoriteCount\x12/\n" +
 	"\x0erating_average\x18\f \x01(\x02B\x03\xe0A\x03H\x00R\rratingAverage\x88\x01\x01\x12&\n" +
-	"\freview_count\x18\r \x01(\x05B\x03\xe0A\x03R\vreviewCount\x129\n" +
-	"\x14compare_at_min_price\x18\x0e \x01(\x03B\x03\xe0A\x03H\x01R\x11compareAtMinPrice\x88\x01\x01\x129\n" +
-	"\x14compare_at_max_price\x18\x0f \x01(\x03B\x03\xe0A\x03H\x02R\x11compareAtMaxPrice\x88\x01\x01\x12.\n" +
-	"\x0edefault_sku_id\x18\x10 \x01(\tB\x03\xe0A\x03H\x03R\fdefaultSkuId\x88\x01\x01B\x11\n" +
-	"\x0f_rating_averageB\x17\n" +
+	"\freview_count\x18\r \x01(\x05B\x03\xe0A\x03R\vreviewCount\x12,\n" +
+	"\rsingle_sku_id\x18\x0e \x01(\tB\x03\xe0A\x03H\x01R\vsingleSkuId\x88\x01\x01\x129\n" +
+	"\x14compare_at_min_price\x18\x0f \x01(\x03B\x03\xe0A\x03H\x02R\x11compareAtMinPrice\x88\x01\x01\x129\n" +
+	"\x14compare_at_max_price\x18\x10 \x01(\x03B\x03\xe0A\x03H\x03R\x11compareAtMaxPrice\x88\x01\x01B\x11\n" +
+	"\x0f_rating_averageB\x10\n" +
+	"\x0e_single_sku_idB\x17\n" +
 	"\x15_compare_at_min_priceB\x17\n" +
-	"\x15_compare_at_max_priceB\x11\n" +
-	"\x0f_default_sku_id\"\xc2\b\n" +
+	"\x15_compare_at_max_price\"\xc2\b\n" +
 	"\rSellerProduct\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +

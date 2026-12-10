@@ -8,7 +8,6 @@ export interface AppliedCoupon {
 	instanceId?: string;
 	title: string;
 	kind: CartAvailableCoupon["kind"];
-	estimatedDiscount: number;
 
 	storeId: string;
 }

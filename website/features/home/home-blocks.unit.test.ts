@@ -73,10 +73,10 @@ describe("home blocks", () => {
 			salesCount: 0,
 			favoriteCount: 0,
 			reviewCount: 0,
-			defaultSkuId: "sku-1",
+			singleSkuId: "sku-1",
 		});
 
-		expect(item).not.toHaveProperty("defaultSkuId");
+		expect(item).not.toHaveProperty("singleSkuId");
 	});
 
 	it("loads a collection continuation with its collection ID and returned token", async () => {

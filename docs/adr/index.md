@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 142 份 ADR：現行有效 107 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 144 份 ADR：現行有效 109 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -24,6 +24,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-09 | [對外 API 的行為寫在模組規格，proto 不寫說明](2026-12-09-api-semantics-in-module-specs.md) |  |
 | 2026-12-06 | [多語系架構：買家與賣家介面 zh-TW／en、語系路由與共用文案目錄（整合版）](2026-12-06-multi-locale-architecture-consolidated.md) | accepted（整合並取代 `2026-10-17-multi-locale-architecture.md` 的原決策與 5 則修訂；原檔保留歷史） |
 | 2026-10-07 | [Connect 不使用視角，`X-Active-Role` 只留在舊 REST](2026-10-07-connect-without-perspective.md) |  |
 | 2026-10-04 | [台灣地址以內政部鄉鎮市區代碼表示，client 的對照表由同一份資料生成](2026-10-04-address-town-code.md) |  |
@@ -60,6 +61,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-08 | [cart 模組 B6 的決定：只記登入買家要買的規格與件數，不鎖、不存快照，結帳的扣住歸訂單](2026-12-08-cart-b6-design.md) |  |
 | 2026-11-23 | [buyer、seller 遷移 A3 的執行決定：先 buyer 後 seller、入口帶業務身分、追蹤留在 buyer、外部依賴拿掉而不接替代](2026-11-23-buyer-seller-a3-execution-decisions.md) |  |
 | 2026-09-18 | [買家會員分級與 Agent 額度模型的設計裁決](2026-09-18-buyer-membership-entitlement-model.md) |  |
 

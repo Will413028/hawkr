@@ -14,6 +14,12 @@ function jsonResponse(payload: unknown, status = 200): Response {
 	});
 }
 
+function requestJson(index = 0): unknown {
+	return JSON.parse(
+		new TextDecoder().decode(calls[index].init.body as Uint8Array),
+	);
+}
+
 const fakeLocalStorage = {
 	store: {} as Record<string, string>,
 	getItem(key: string) {
@@ -29,7 +35,7 @@ const fakeLocalStorage = {
 
 beforeEach(() => {
 	calls = [];
-	respond = () => jsonResponse({ code: 0, data: {} });
+	respond = () => jsonResponse({ cart: { groups: [], totalQuantity: 0 } });
 	__setEnvForTest(null);
 	__setFlavorForTest("dev");
 	getEnv();
@@ -56,162 +62,111 @@ afterEach(() => {
 	delete (globalThis as Record<string, unknown>).localStorage;
 });
 
-test("fetchCart GETs /public/carts and returns the normalized summary", async () => {
+test("GetCart uses Connect GET and carries selected SKU IDs", async () => {
 	const { fetchCart } = await import("../lib/cart/repo");
 	respond = () =>
 		jsonResponse({
-			code: 0,
-			data: {
+			cart: {
 				groups: [
 					{
-						storeId: "42",
-						sellerName: "鮮果舖",
-						items: [
-							{ skuId: "101", name: "蘋果", price: "120", quantity: "2" },
+						store: { id: "42", name: "鮮果舖" },
+						lines: [
+							{ skuId: "sku-9", title: "蘋果", price: "120", quantity: 2 },
 						],
+						selectedSubtotal: "240",
+						shippingFeePreview: { amount: "0" },
 					},
 				],
-				totalItems: 2,
-				estimatedTotalAmount: "240",
+				totalQuantity: 2,
 			},
 		});
 
-	const result = await fetchCart();
+	const result = await fetchCart(["sku-9"]);
 
 	assert.equal(calls.length, 1);
-	assert.equal(calls[0].url, `${getEnv().apiBaseUrl}/public/carts`);
+	assert.match(
+		calls[0].url,
+		/\/hawkr\.cart\.v1alpha1\.CartAppService\/GetCart\?connect=v1&encoding=json&message=/,
+	);
 	assert.equal(String(calls[0].init.method).toUpperCase(), "GET");
-	assert.equal(result.groups.length, 1);
-	assert.equal(result.groups[0].storeId, "42");
-	assert.equal(result.totalItems, 2);
-	assert.equal(result.estimatedTotalAmount, "240");
-});
-
-test("fetchCart falls back to an empty summary when data is missing", async () => {
-	const { fetchCart } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: null });
-
-	const result = await fetchCart();
-
-	assert.deepEqual(result, {
-		groups: [],
-		totalItems: 0,
-		estimatedTotalAmount: "0",
+	assert.equal(calls[0].init.body, null);
+	const query = new URL(calls[0].url).searchParams;
+	assert.deepEqual(JSON.parse(query.get("message") ?? "{}"), {
+		selectedSkuIds: ["sku-9"],
 	});
+	assert.equal(result.groups[0].selectedSubtotal, 240n);
+	assert.equal(result.totalQuantity, 2);
 });
 
-test("fetchCart surfaces 401 as UnauthorizedError", async () => {
-	const { fetchCart } = await import("../lib/cart/repo");
-	const { UnauthorizedError } = await import("../lib/api/client");
-	respond = () => jsonResponse({ code: 401, message: "expired" }, 401);
-
-	await assert.rejects(fetchCart(), (err: unknown) => {
-		assert.ok(err instanceof UnauthorizedError);
-		assert.equal(err.status, 401);
-		return true;
-	});
-});
-
-test("addCartItem POSTs OpenAPI string quantity and coerces totalItems to number", async () => {
+test("AddCartItem uses the generated Connect request and carries the selected SKU", async () => {
 	const { addCartItem } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: { totalItems: "5" } });
+	respond = () => jsonResponse({ cart: { groups: [], totalQuantity: 3 } });
 
 	const result = await addCartItem({ skuId: "sku-9", quantity: 3 });
 
 	assert.equal(calls.length, 1);
-	assert.equal(calls[0].url, `${getEnv().apiBaseUrl}/public/carts/items`);
+	assert.match(
+		calls[0].url,
+		/\/hawkr\.cart\.v1alpha1\.CartAppService\/AddCartItem$/,
+	);
 	assert.equal(String(calls[0].init.method).toUpperCase(), "POST");
-	const body = JSON.parse(String(calls[0].init.body));
-	assert.deepEqual(body, { skuId: "sku-9", quantity: "3" });
-	assert.equal(typeof body.quantity, "string");
-	assert.deepEqual(result, { totalItems: 5 });
+	assert.deepEqual(requestJson(), {
+		skuId: "sku-9",
+		quantity: 3,
+	});
+	assert.equal(result.totalQuantity, 3);
 });
 
-test("addCartItem sends the active-role header on the write", async () => {
-	const { addCartItem } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: { totalItems: 1 } });
+test("UpdateCartItemQuantity sends an absolute Connect quantity", async () => {
+	const { setCartItemQuantity } = await import("../lib/cart/repo");
+	respond = () => jsonResponse({ cart: { groups: [], totalQuantity: 6 } });
 
-	await addCartItem({ skuId: "101", quantity: 1 });
+	const result = await setCartItemQuantity("sku-9", 6);
 
-	const headers = new Headers(calls[0].init.headers);
-	assert.equal(headers.get("X-Active-Role"), "BUYER");
-	assert.equal(headers.get("Content-Type"), "application/json");
+	assert.match(
+		calls[0].url,
+		/\/hawkr\.cart\.v1alpha1\.CartAppService\/UpdateCartItemQuantity$/,
+	);
+	assert.deepEqual(requestJson(), {
+		skuId: "sku-9",
+		quantity: 6,
+	});
+	assert.equal(result.totalQuantity, 6);
 });
 
-test("addCartItem defaults totalItems to 0 when the envelope has no data", async () => {
-	const { addCartItem } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: {} });
+test("RemoveCartItems batches SKU IDs in one Connect request", async () => {
+	const { removeCartItems } = await import("../lib/cart/repo");
+	respond = () => jsonResponse({ cart: { groups: [], totalQuantity: 0 } });
 
-	const result = await addCartItem({ skuId: "101", quantity: 1 });
+	const result = await removeCartItems(["sku-9", "sku-10"]);
 
-	assert.deepEqual(result, { totalItems: 0 });
+	assert.equal(calls.length, 1);
+	assert.match(
+		calls[0].url,
+		/\/hawkr\.cart\.v1alpha1\.CartAppService\/RemoveCartItems$/,
+	);
+	assert.deepEqual(requestJson(), {
+		skuIds: ["sku-9", "sku-10"],
+	});
+	assert.equal(result.totalQuantity, 0);
 });
 
-test("addCartItem throws ApiClientError carrying the backend envelope code", async () => {
+test("Connect errors retain the server message", async () => {
 	const { addCartItem } = await import("../lib/cart/repo");
-	const { ApiClientError } = await import("../lib/api/client");
 	respond = () =>
-		jsonResponse({ code: 6005, msg: "CHECKOUT_LOCK_FAILED", data: null });
+		jsonResponse(
+			{
+				code: "failed_precondition",
+				message: "Cart item cannot be updated",
+			},
+			400,
+		);
 
 	await assert.rejects(
-		addCartItem({ skuId: "101", quantity: 1 }),
+		addCartItem({ skuId: "sku-9", quantity: 1 }),
 		(err: unknown) => {
-			assert.ok(err instanceof ApiClientError);
-			assert.equal(err.code, 6005);
-			assert.equal(err.message, "CHECKOUT_LOCK_FAILED");
+			assert.match((err as Error).message, /Cart item cannot be updated/);
 			return true;
 		},
 	);
-});
-
-test("setCartItemQuantity PUTs string quantity to the encoded sku path", async () => {
-	const { setCartItemQuantity } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: { totalItems: 7 } });
-
-	const result = await setCartItemQuantity("sku/詭異 id", 2);
-
-	assert.equal(calls.length, 1);
-	assert.equal(
-		calls[0].url,
-		`${getEnv().apiBaseUrl}/public/carts/items/${encodeURIComponent("sku/詭異 id")}/quantity`,
-	);
-	assert.equal(String(calls[0].init.method).toUpperCase(), "PUT");
-	const body = JSON.parse(String(calls[0].init.body));
-	assert.deepEqual(body, { quantity: "2" });
-	assert.equal(typeof body.quantity, "string");
-	assert.deepEqual(result, { totalItems: 7 });
-});
-
-test("setCartItemQuantity coerces a string totalItems from the wire", async () => {
-	const { setCartItemQuantity } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: { totalItems: "12" } });
-
-	const result = await setCartItemQuantity("101", 4);
-
-	assert.deepEqual(result, { totalItems: 12 });
-});
-
-test("removeCartItem DELETEs the encoded sku path and returns totalItems", async () => {
-	const { removeCartItem } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: { totalItems: 3 } });
-
-	const result = await removeCartItem("sku 9");
-
-	assert.equal(calls.length, 1);
-	assert.equal(
-		calls[0].url,
-		`${getEnv().apiBaseUrl}/public/carts/items/sku%209`,
-	);
-	assert.equal(String(calls[0].init.method).toUpperCase(), "DELETE");
-	assert.equal(calls[0].init.body, undefined);
-	assert.deepEqual(result, { totalItems: 3 });
-});
-
-test("removeCartItem defaults totalItems to 0 on an empty envelope", async () => {
-	const { removeCartItem } = await import("../lib/cart/repo");
-	respond = () => jsonResponse({ code: 0, data: null });
-
-	const result = await removeCartItem("101");
-
-	assert.deepEqual(result, { totalItems: 0 });
 });

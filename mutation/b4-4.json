@@ -157,8 +157,8 @@
    "id": "buyer-skus-reports-sold-out-as-in-stock",
    "stack": "go-integration",
    "file": "backend/internal/app/buyer_ports.go",
-   "old": "catalog.AvailabilityOf(card.Status, purchasable)",
-   "new": "catalog.AvailabilityOf(card.Status, purchasable || true)",
+   "old": "availability := catalog.AvailabilityOutOfStock",
+   "new": "availability := catalog.AvailabilityInStock",
    "test": "internal/app ^TestBuyerSkusReportsStockFromTheCatalogSnapshot$",
    "why": "規格有貨的判斷不看 catalog 的可買（庫存與店家可曝光）：缺貨的規格被當成有貨，缺貨規格的測試要紅。"
   },

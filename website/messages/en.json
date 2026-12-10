@@ -3,6 +3,7 @@
 		"error": "Something went wrong. Please try again later.",
 		"success": "Done",
 		"loading": "Processing…",
+		"retry": "Retry",
 		"memberFallback": "Member"
 	},
 	"procurementAssistant": {
