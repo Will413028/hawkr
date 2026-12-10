@@ -11,8 +11,6 @@ CREATE TABLE cart.carts (
     CONSTRAINT carts_updated_after_created CHECK (updated_at >= created_at)
 );
 
-CREATE INDEX carts_updated_at_idx ON cart.carts (updated_at);
-
 CREATE TABLE cart.cart_lines (
     buyer_id bigint NOT NULL,
     sku_id uuid NOT NULL,

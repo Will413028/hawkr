@@ -776,6 +776,24 @@ func TestRemovalsCountAsChangesForExpiry(t *testing.T) {
 	}
 }
 
+func TestAnAddStampedBeforeTheCartWasOpenedDoesNotMoveItsTimeBack(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	id := f.sku(storeX, 10, 50)
+	later := f.clock.Add(time.Hour)
+	if _, err := f.db.Pool().Exec(context.Background(), "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", buyerA, later); err != nil {
+		t.Fatal(err)
+	}
+	f.add(ownerA, id, 1)
+	var got time.Time
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT updated_at FROM cart.carts WHERE buyer_id = $1", buyerA).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(later) {
+		t.Fatalf("updated_at = %v; want it kept at %v", got, later)
+	}
+}
+
 func TestQuantityChangesCountAsChangesForExpiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -1,13 +1,13 @@
 -- name: OpenCart :exec
 INSERT INTO cart.carts (buyer_id, created_at, updated_at)
 VALUES (@buyer_id, @now, @now)
-ON CONFLICT (buyer_id) DO UPDATE SET updated_at = EXCLUDED.updated_at;
+ON CONFLICT (buyer_id) DO UPDATE SET updated_at = GREATEST(cart.carts.updated_at, EXCLUDED.updated_at);
 
 -- name: LockCart :many
 SELECT buyer_id FROM cart.carts WHERE buyer_id = @buyer_id FOR UPDATE;
 
 -- name: TouchCart :exec
-UPDATE cart.carts SET updated_at = @now WHERE buyer_id = @buyer_id;
+UPDATE cart.carts SET updated_at = GREATEST(updated_at, @now) WHERE buyer_id = @buyer_id;
 
 -- name: ListLines :many
 SELECT sku_id, quantity, created_at

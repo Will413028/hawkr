@@ -193,7 +193,7 @@ func (q *Queries) LockCart(ctx context.Context, buyerID int64) ([]int64, error) 
 const openCart = `-- name: OpenCart :exec
 INSERT INTO cart.carts (buyer_id, created_at, updated_at)
 VALUES ($1, $2, $2)
-ON CONFLICT (buyer_id) DO UPDATE SET updated_at = EXCLUDED.updated_at
+ON CONFLICT (buyer_id) DO UPDATE SET updated_at = GREATEST(cart.carts.updated_at, EXCLUDED.updated_at)
 `
 
 type OpenCartParams struct {
@@ -207,7 +207,7 @@ func (q *Queries) OpenCart(ctx context.Context, arg OpenCartParams) error {
 }
 
 const touchCart = `-- name: TouchCart :exec
-UPDATE cart.carts SET updated_at = $1 WHERE buyer_id = $2
+UPDATE cart.carts SET updated_at = GREATEST(updated_at, $1) WHERE buyer_id = $2
 `
 
 type TouchCartParams struct {

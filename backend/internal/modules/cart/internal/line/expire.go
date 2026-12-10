@@ -25,7 +25,7 @@ func (s *Service) Expire(ctx context.Context) (int, error) {
 			return total, err
 		}
 		total += int(n)
-		if n < expireBatch {
+		if n == 0 {
 			return total, nil
 		}
 	}

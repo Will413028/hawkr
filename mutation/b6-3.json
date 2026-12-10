@@ -22,7 +22,7 @@
    "id": "advisory-lock-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
-   "old": "ON CONFLICT (buyer_id) DO UPDATE SET updated_at = EXCLUDED.updated_at",
+   "old": "ON CONFLICT (buyer_id) DO UPDATE SET updated_at = GREATEST(cart.carts.updated_at, EXCLUDED.updated_at)",
    "new": "ON CONFLICT (buyer_id) DO NOTHING",
    "test": "internal/modules/cart ^TestConcurrentAddsOf",
    "why": "加入不鎖購物車主表那一列：並發加入會超過列數上限、同規格加總遺失（D20）。"

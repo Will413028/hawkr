@@ -107,6 +107,15 @@
    "new": "DELETE FROM cart.carts\nWHERE buyer_id IN (SELECT l.buyer_id FROM cart.cart_lines AS l) AND buyer_id IN (",
    "test": "internal/modules/cart ^TestAnEmptiedCartIsKeptUntilItExpires$",
    "why": "清空的購物車永遠不過期，主表的列無限累積（D20）。"
+  },
+  {
+   "id": "open-cart-moves-time-back",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+   "old": "SET updated_at = GREATEST(cart.carts.updated_at, EXCLUDED.updated_at)",
+   "new": "SET updated_at = EXCLUDED.updated_at",
+   "test": "internal/modules/cart ^TestAnAddStampedBeforeTheCartWasOpenedDoesNotMoveItsTimeBack$",
+   "why": "並發加入時較早取時的那一筆把修改時間往回寫，違反 CHECK 回內部錯誤（code-review）。"
   }
  ]
 }
