@@ -4,7 +4,7 @@ Go modular monolith（`go.mod`、`cmd/`、`internal/`）的結構與規則全文
 
 ## 1. 單體的結構
 
-- `cmd/hawkr`：唯一部署的 binary，子命令 `serve`、`worker`、`migrate`、`dev-token`、`dev-seed`、`reannounce-exposures`、`delegation-eligibility`、`admin-role`、`admin-audit`。它只負責命令列進入；`internal/app` 是 composition root，建立模組並接事件、HTTP handlers、worker、consumer 與週期工作。`cmd/new-module` 是開發時產生模組骨架的工具（`make new-module`），不部署。
+- `cmd/hawkr`：唯一部署的 binary，子命令 `serve`、`worker`、`migrate`、`dev-token`、`dev-seed`、`delegation-eligibility`、`admin-role`、`admin-audit`。它只負責命令列進入；`internal/app` 是 composition root，建立模組並接事件、HTTP handlers、worker、consumer 與週期工作。`cmd/new-module` 是開發時產生模組骨架的工具（`make new-module`），不部署。
 - `internal/app`：單體 composition root，只依賴 platform、模組公開 API、legacy 與 httpapi；模組不可依賴它，`cmd/hawkr` 也不可直接依賴模組。
 - `internal/platform`：跨模組的基礎設施（`db` 的 `InTx`／`InReadSnapshot`、`events`、`jobs`（River）、`apperr`、`adminperm`、`seal`、`twtime`（單體唯一的台北時區）、`uitext`（共用文案目錄的 Go 執行期，`catalog/` 是來源、`catalog_gen.go` 由 `cmd/uitext-gen` 生成）等，完整清單看目錄）。platform 不得依賴任何模組。
 - `internal/modules/<名稱>`：業務模組。根套件是它的公開 API，實作放在自己的 `internal/`。`db/` 放 `schema.sql`、`objects.sql`、`queries/`、`migrations/` 與 `atlas.hcl`；sqlc 生成到 `internal/store`，不得手改（go-jet 的例外見規則 2）。新模組以 `make new-module` 產生骨架。

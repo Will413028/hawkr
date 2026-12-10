@@ -140,7 +140,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerModule, closeFn, err := openSellerCommand(ctx, nil)
+	sellerModule, closeFn, err := openSellerModule(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,10 +177,7 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 	if err := runDevSeed(ctx, nil, &out); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
-	if err := runReannounceExposures(ctx, nil, &out); err != nil {
-		t.Fatalf("reannounce-exposures：%v", err)
-	}
-	module, closeFn, err := openSellerCommand(ctx, nil)
+	module, closeFn, err := openSellerModule(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,13 +199,12 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 		if !exposable[s.StoreID] {
 			t.Errorf("種子帳號名下的店家 %d 不在可曝光的集合裡（%v）", s.StoreID, got)
 		}
-		var version int64
-		var announced bool
-		if err := d.Pool().QueryRow(ctx, `SELECT version, exposable FROM seller.store_exposures WHERE store_id = $1`, s.StoreID).Scan(&version, &announced); err != nil {
+		var firstExposed *time.Time
+		if err := d.Pool().QueryRow(ctx, `SELECT first_exposed_at FROM seller.stores WHERE store_id = $1`, s.StoreID).Scan(&firstExposed); err != nil {
 			t.Fatal(err)
 		}
-		if version != 2 || !announced {
-			t.Errorf("店 %d 的公告列 = (version %d, exposable %v)，want (2, true)", s.StoreID, version, announced)
+		if firstExposed == nil {
+			t.Errorf("種子店家 %d 在種子的寫入裡就要記下首次公開時間", s.StoreID)
 		}
 		var fees int
 		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM seller.shipping_fee_settings WHERE store_id = $1`, s.StoreID).Scan(&fees); err != nil {
@@ -386,24 +382,6 @@ func openStore(t *testing.T, accountID int64, name string) int64 {
 	return st.StoreID
 }
 
-func exposureVersions(t *testing.T, d *db.DB) map[int64]int64 {
-	t.Helper()
-	rows, err := d.Pool().Query(context.Background(), `SELECT store_id, version FROM seller.store_exposures`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	out := map[int64]int64{}
-	for rows.Next() {
-		var id, v int64
-		if err := rows.Scan(&id, &v); err != nil {
-			t.Fatal(err)
-		}
-		out[id] = v
-	}
-	return out
-}
-
 func rowJSON(t *testing.T, d *db.DB, query string, args ...any) string {
 	t.Helper()
 	var s string
@@ -425,10 +403,6 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	userStore := openStore(t, 50001, "使用者的店")
 	insertRiskSuspension(t, d, ids[0], true)
 	updateSeedProfile(t, d, ids[1], "被改過", "63000050", "獎")
-	if err := runReannounceExposures(ctx, nil, new(bytes.Buffer)); err != nil {
-		t.Fatal(err)
-	}
-	before := exposureVersions(t, d)
 	userBefore := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore)
 	roleBefore := rowJSON(t, d, `SELECT to_jsonb(r)::text FROM identity.account_roles r WHERE account_id = 50001`)
 	var seqBefore int64
@@ -439,11 +413,8 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("重跑 dev-seed：%v", err)
 	}
-	if err := runReannounceExposures(ctx, nil, new(bytes.Buffer)); err != nil {
-		t.Fatal(err)
-	}
 
-	module, closeFn, err := openSellerCommand(ctx, nil)
+	module, closeFn, err := openSellerModule(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,15 +440,6 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	}
 	if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.suspension_periods WHERE store_id = ANY($1)`, ids); n != 0 {
 		t.Errorf("種子店家的停權沒有清掉（%d 列）", n)
-	}
-	after := exposureVersions(t, d)
-	for _, id := range ids {
-		if after[id] <= before[id] {
-			t.Errorf("店 %d 的公告版本 %d，want 嚴格大於重跑前的 %d", id, after[id], before[id])
-		}
-	}
-	if got, want := after[userStore], before[userStore]+1; got != want {
-		t.Errorf("使用者的店的公告版本 = %d，want %d（只有全量重新公告加一）", got, want)
 	}
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore); now != userBefore {
 		t.Errorf("使用者的店被改動：\n之前 %s\n之後 %s", userBefore, now)
@@ -827,9 +789,6 @@ func TestDevSeedPublishesTheProfileChangedEventWhenItRestoresTheProfile(t *testi
 func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	d := devSeedEnv(t)
 	seedOK(t)
-	if err := runReannounceExposures(context.Background(), nil, new(bytes.Buffer)); err != nil {
-		t.Fatal(err)
-	}
 	id := devSeedStores()[0].StoreID
 	app := rowJSON(t, d, `SELECT application_id::text FROM seller.kyc_applications WHERE store_id = $1`, id)
 	mustExec(t, d, `INSERT INTO seller.kyc_documents (application_id, position, asset_id, object_key) VALUES ($1, 0, '00000000-0000-7000-8000-0000000000c2', 'secure/k1')`, app)
@@ -991,4 +950,12 @@ func TestAccountSeedRefusesStateItWouldHaveToRevert(t *testing.T) {
 			}
 		})
 	}
+}
+
+func openSellerModule(ctx context.Context) (*seller.Module, func(), error) {
+	c, err := openSeller(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return c.Seller, c.Close, nil
 }

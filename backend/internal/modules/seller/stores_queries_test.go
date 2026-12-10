@@ -19,6 +19,13 @@ func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) 
 		m := setClause.FindSubmatch(stmt)
 		return len(m) > 1 && updatedAtAssign.Match(m[1])
 	}
+	publicAssign := regexp.MustCompile(`(?i)(^|[\s,])(store_name|description|town_code|prize|website_url|logo_key|cover_key)\s*=`)
+	publicUpdatedAtAssign := regexp.MustCompile(`(?i)(^|[\s,])public_updated_at\s*=`)
+	setsPublicColumn := func(stmt []byte) bool {
+		m := setClause.FindSubmatch(stmt)
+		return len(m) > 1 && publicAssign.Match(m[1])
+	}
+	setsPublicUpdatedAt := func(stmt []byte) bool { return publicUpdatedAtAssign.Match(stmt) }
 	name := regexp.MustCompile(`(?m)^-- name: (\w+)`)
 	seen := 0
 	for _, f := range files {
@@ -38,6 +45,9 @@ func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) 
 			}
 			if !setsUpdatedAt(body[loc[0]:loc[1]]) {
 				t.Errorf("%s 的 %s 更新了 seller.stores 卻沒有寫 updated_at", f, query)
+			}
+			if query != "RetireStores" && query != "PurgeStores" && setsPublicColumn(body[loc[0]:loc[1]]) && !setsPublicUpdatedAt(body[loc[0]:loc[1]]) {
+				t.Errorf("%s 的 %s 改了公開欄位卻沒有維護 public_updated_at", f, query)
 			}
 		}
 	}

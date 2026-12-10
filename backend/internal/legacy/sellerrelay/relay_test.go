@@ -91,8 +91,6 @@ func work(w *Worker, args river.JobArgs) error {
 		return w.storeSuspended(ctx, a)
 	case StoreProfileChangedArgs:
 		return w.storeProfileChanged(ctx, a)
-	case StoreExposureChangedArgs:
-		return w.storeExposureChanged(ctx, a)
 	}
 	panic("unknown relay job")
 }
@@ -170,21 +168,9 @@ func TestSellerProfileChangedWire(t *testing.T) {
 	})
 }
 
-func TestSellerExposureChangedWire(t *testing.T) {
-	a, got := run(t, &fakeStores{}, OnStoreExposureChanged, seller.StoreExposureChanged{OccurredAt: occurredAt, EventID: eventID, StoreID: 91, Exposable: true, Version: 4})
-	check(t, "seller.exposure.changed", a, got, "hawkr.seller", "seller.exposure.changed", map[string]any{
-		"event_id": eventID.String(), "event_type": "SELLER_EXPOSURE_CHANGED", "version": "1.0", "timestamp": wireTimestamp, "source": "seller-service",
-		"store_id": float64(91), "exposable": true, "exposure_version": float64(4),
-	})
-	_, got = run(t, &fakeStores{}, OnStoreExposureChanged, seller.StoreExposureChanged{OccurredAt: occurredAt, EventID: eventID, StoreID: 91, Exposable: false, Version: 5})
-	if got["exposable"] != false || got["exposure_version"] != float64(5) {
-		t.Fatalf("a false announcement must still carry exposable=false: %#v", got)
-	}
-}
-
 func TestOnXReturnsTheEnqueueError(t *testing.T) {
 	q := failingJobs{}
-	if err := OnStoreExposureChanged(q)(context.Background(), seller.StoreExposureChanged{EventID: eventID}); err == nil {
+	if err := OnStoreProfileChanged(q)(context.Background(), seller.StoreProfileChanged{EventID: eventID}); err == nil {
 		t.Fatal("an enqueue failure must fail the publishing transaction")
 	}
 }
@@ -198,14 +184,14 @@ func (failingJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) er
 func TestKindsAreDistinct(t *testing.T) {
 	seen := map[string]bool{}
 	for _, a := range []river.JobArgs{
-		StoreRetiredArgs{}, StoreSuspendedArgs{}, StoreProfileChangedArgs{}, StoreExposureChangedArgs{},
+		StoreRetiredArgs{}, StoreSuspendedArgs{}, StoreProfileChangedArgs{},
 	} {
 		if seen[a.Kind()] {
 			t.Errorf("duplicate kind %s", a.Kind())
 		}
 		seen[a.Kind()] = true
 	}
-	if len(seen) != 4 {
+	if len(seen) != 3 {
 		t.Fatalf("kinds=%d", len(seen))
 	}
 }

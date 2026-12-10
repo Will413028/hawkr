@@ -44,17 +44,9 @@ type StoreProfileChangedArgs struct {
 	StoreID int64 `json:"store_id"`
 }
 
-type StoreExposureChangedArgs struct {
-	eventFields
-	StoreID   int64 `json:"store_id"`
-	Exposable bool  `json:"exposable"`
-	Version   int64 `json:"version"`
-}
-
-func (StoreRetiredArgs) Kind() string         { return "legacy.seller_store_retired" }
-func (StoreSuspendedArgs) Kind() string       { return "legacy.seller_store_suspended" }
-func (StoreProfileChangedArgs) Kind() string  { return "legacy.seller_store_profile_changed" }
-func (StoreExposureChangedArgs) Kind() string { return "legacy.seller_store_exposure_changed" }
+func (StoreRetiredArgs) Kind() string        { return "legacy.seller_store_retired" }
+func (StoreSuspendedArgs) Kind() string      { return "legacy.seller_store_suspended" }
+func (StoreProfileChangedArgs) Kind() string { return "legacy.seller_store_profile_changed" }
 
 func fields(id fmt.Stringer, at time.Time) eventFields {
 	return eventFields{EventID: id.String(), Occurred: at}
@@ -79,12 +71,6 @@ func OnStoreSuspended(q jobs.Enqueuer) func(context.Context, seller.StoreSuspend
 func OnStoreProfileChanged(q jobs.Enqueuer) func(context.Context, seller.StoreProfileChanged) error {
 	return func(ctx context.Context, e seller.StoreProfileChanged) error {
 		return q.Enqueue(ctx, StoreProfileChangedArgs{fields(e.EventID, e.OccurredAt), e.StoreID}, nil)
-	}
-}
-
-func OnStoreExposureChanged(q jobs.Enqueuer) func(context.Context, seller.StoreExposureChanged) error {
-	return func(ctx context.Context, e seller.StoreExposureChanged) error {
-		return q.Enqueue(ctx, StoreExposureChangedArgs{fields(e.EventID, e.OccurredAt), e.StoreID, e.Exposable, e.Version}, nil)
 	}
 }
 
@@ -117,7 +103,6 @@ func (w *Worker) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &typedWorker[StoreRetiredArgs]{work: w.storeRetired})
 	river.AddWorker(workers, &typedWorker[StoreSuspendedArgs]{work: w.storeSuspended})
 	river.AddWorker(workers, &typedWorker[StoreProfileChangedArgs]{work: w.storeProfileChanged})
-	river.AddWorker(workers, &typedWorker[StoreExposureChangedArgs]{work: w.storeExposureChanged})
 }
 
 type baseEvent struct {
@@ -154,13 +139,6 @@ type sellerProfileChanged struct {
 	OccurredAt string `json:"occurred_at"`
 }
 
-type sellerExposureChanged struct {
-	baseEvent
-	StoreID         int64 `json:"store_id"`
-	Exposable       bool  `json:"exposable"`
-	ExposureVersion int64 `json:"exposure_version"`
-}
-
 func (w *Worker) enqueuePublish(ctx context.Context, eventID, exchange, key string, payload any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -194,11 +172,5 @@ func (w *Worker) storeProfileChanged(ctx context.Context, a StoreProfileChangedA
 	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.profile.changed", sellerProfileChanged{
 		EventID: a.EventID, EventType: "SELLER_PROFILE_CHANGED", StoreID: strconv.FormatInt(a.StoreID, 10),
 		OccurredAt: a.Occurred.UTC().Format(time.RFC3339),
-	})
-}
-
-func (w *Worker) storeExposureChanged(ctx context.Context, a StoreExposureChangedArgs) error {
-	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.exposure.changed", sellerExposureChanged{
-		baseEvent: base(a.eventFields, "SELLER_EXPOSURE_CHANGED"), StoreID: a.StoreID, Exposable: a.Exposable, ExposureVersion: a.Version,
 	})
 }

@@ -113,7 +113,7 @@ func (s *Service) Update(ctx context.Context, in model.UpdateMeasureInput) (mode
 					return err
 				}
 			}
-			if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, locked.AccountID, now); err != nil {
+			if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, now); err != nil {
 				return err
 			}
 		}
@@ -206,7 +206,7 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked store.Sel
 	if err != nil {
 		return store.SellerMeasure{}, err
 	}
-	if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, locked.AccountID, now); err != nil {
+	if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, now); err != nil {
 		return store.SellerMeasure{}, err
 	}
 	if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{

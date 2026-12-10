@@ -92,33 +92,6 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 
 func (c *sellerCommand) Close() { c.DB.Close() }
 
-func openSellerCommand(ctx context.Context, prepare func(*config.Env) error) (*seller.Module, func(), error) {
-	c, err := openSeller(ctx, prepare)
-	if err != nil {
-		return nil, nil, err
-	}
-	return c.Seller, c.Close, nil
-}
-
-const reannounceUsage = "用法：reannounce-exposures（不帶參數）"
-
-func runReannounceExposures(ctx context.Context, args []string, out io.Writer) error {
-	if len(args) != 0 {
-		return errors.New(reannounceUsage)
-	}
-	module, closeFn, err := openSellerCommand(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer closeFn()
-	n, err := module.ReannounceExposures(ctx)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(out, "已重新公告 %d 家店的可曝光（事件由 worker 送出）\n", n)
-	return err
-}
-
 const devSeedUsage = "用法：dev-seed [-check]（只給本機開發；-check 只檢查前提、不寫資料，在 01-account.sql 之前執行）"
 
 func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
@@ -170,6 +143,6 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	if err := seedPaymentAccounts(ctx, c, seedFake, ids, out); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "已寫入 %d 家種子店家（接著執行 reannounce-exposures）\n", len(stores))
+	_, err = fmt.Fprintf(out, "已寫入 %d 家種子店家\n", len(stores))
 	return err
 }

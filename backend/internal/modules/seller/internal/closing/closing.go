@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -39,7 +38,6 @@ type Deps struct {
 	Jobs     jobs.Enqueuer
 	Identity Identity
 	Orders   Orders
-	Exposure *exposure.Service
 	Now      func() time.Time
 }
 
@@ -100,9 +98,6 @@ func (s *Service) BeginDeletion(ctx context.Context, storeID int64) error {
 			EventID: uuid.NewV7(), OccurredAt: now,
 			StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID,
 		}); err != nil {
-			return err
-		}
-		if err := s.d.Exposure.Announce(ctx, q, now, current.StoreID); err != nil {
 			return err
 		}
 		return stint.Invalidate(ctx, s.d.Jobs, current)
@@ -227,7 +222,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 		return err
 	}
 	if ended > 0 {
-		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, current.AccountID, now); err != nil {
+		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, current.AccountID, now); err != nil {
 			return err
 		}
 	}
@@ -240,9 +235,6 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 		EventID: uuid.NewV7(), OccurredAt: now,
 		StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID,
 	}); err != nil {
-		return err
-	}
-	if err := s.d.Exposure.Announce(ctx, q, now, current.StoreID); err != nil {
 		return err
 	}
 	return stint.Invalidate(ctx, s.d.Jobs, current)
@@ -355,9 +347,6 @@ func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID int64, n
 	if err := events.Publish(ctx, s.d.Events, model.StoreReopened{
 		EventID: uuid.NewV7(), OccurredAt: now, StoreID: reopened.StoreID, StoreCode: reopened.StoreCode, AccountID: reopened.AccountID,
 	}); err != nil {
-		return err
-	}
-	if err := s.d.Exposure.Announce(ctx, q, now, storeID); err != nil {
 		return err
 	}
 	return stint.Invalidate(ctx, s.d.Jobs, reopened)

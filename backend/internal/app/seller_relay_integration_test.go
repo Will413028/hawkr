@@ -140,27 +140,6 @@ func TestRelayJobRollsBackWithTheWrite(t *testing.T) {
 	}
 }
 
-func TestReconcileExposureAnnouncementIsRelayed(t *testing.T) {
-	ctx := context.Background()
-	f := newSellerRelayFixture(t)
-	if _, err := f.sellers.ReconcileExposure(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.relayJobs(t, "legacy.seller_store_exposure_changed"); len(got) != 0 {
-		t.Fatalf("a store that was never exposable announced %v", got)
-	}
-	if _, err := f.d.Conn(ctx).Exec(ctx, "UPDATE seller.store_exposures SET exposable=true, version=1, exposable_changed_at=now() WHERE store_id=$1", f.store.StoreID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.sellers.ReconcileExposure(ctx); err != nil {
-		t.Fatal(err)
-	}
-	got := f.relayJobs(t, "legacy.seller_store_exposure_changed")
-	if len(got) != 1 || got[0]["store_id"] != float64(f.store.StoreID) || got[0]["exposable"] != false || got[0]["version"] != float64(2) {
-		t.Fatalf("relay jobs=%v, want one not-exposable announcement at version 2", got)
-	}
-}
-
 func TestRejectingAKYCApplicationEnqueuesNoLegacyRelayJob(t *testing.T) {
 	ctx := context.Background()
 	f := newSellerRelayFixture(t)
@@ -189,7 +168,7 @@ func TestRejectingAKYCApplicationEnqueuesNoLegacyRelayJob(t *testing.T) {
 	}
 	kinds := []string{
 		"legacy.seller_store_retired", "legacy.seller_store_suspended", "legacy.seller_store_unsuspended",
-		"legacy.seller_store_profile_changed", "legacy.seller_store_exposure_changed",
+		"legacy.seller_store_profile_changed",
 	}
 	before := map[string]int{}
 	for _, kind := range kinds {

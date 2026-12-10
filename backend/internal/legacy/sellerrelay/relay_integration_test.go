@@ -35,7 +35,7 @@ func TestRelayRetryEnqueuesOnePublishJobPerEvent(t *testing.T) {
 	if err := w.storeSuspended(ctx, suspended); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.storeExposureChanged(ctx, StoreExposureChangedArgs{eventFields: eventFields{EventID: "event-2"}, StoreID: 91, Exposable: true, Version: 1}); err != nil {
+	if err := w.storeProfileChanged(ctx, StoreProfileChangedArgs{eventFields: eventFields{EventID: "event-2"}, StoreID: 91}); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := d.Pool().Query(ctx, `SELECT args->>'event_id', args->>'routing_key' FROM river.river_job WHERE kind = 'legacy.rabbitmq_publish' ORDER BY id`)
@@ -54,7 +54,7 @@ func TestRelayRetryEnqueuesOnePublishJobPerEvent(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != [2]string{"event-1", "seller.suspended"} || got[1] != [2]string{"event-2", "seller.exposure.changed"} {
+	if len(got) != 2 || got[0] != [2]string{"event-1", "seller.suspended"} || got[1] != [2]string{"event-2", "seller.profile.changed"} {
 		t.Fatalf("publish jobs = %v，預期每則事件一個", got)
 	}
 }

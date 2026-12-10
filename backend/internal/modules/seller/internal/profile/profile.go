@@ -31,9 +31,8 @@ type Deps struct {
 	Jobs   jobs.Enqueuer
 	Media  model.Media
 
-	Exposure *exposure.Service
-	Now      func() time.Time
-	Logger   *slog.Logger
+	Now    func() time.Time
+	Logger *slog.Logger
 }
 
 type Service struct{ d Deps }
@@ -106,15 +105,7 @@ func (s *Service) PublicStoreByCode(ctx context.Context, storeCode int64) (model
 	if len(exposed) == 0 {
 		return model.PublicStore{}, apperr.NotFound("找不到店家")
 	}
-	announced, err := q.StoreExposureChangedAt(ctx, []int64{row.StoreID})
-	if err != nil {
-		return model.PublicStore{}, err
-	}
-	var announcedAt *time.Time
-	if len(announced) == 1 {
-		announcedAt = announced[0].ExposableChangedAt
-	}
-	return publicStore(exposed[0], row.UpdatedAt, row.FirstExposedAt, announcedAt), nil
+	return publicStore(exposed[0], row), nil
 }
 
 func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error) {
@@ -131,18 +122,14 @@ func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStore
 		after = in.After.StoreID
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	candidates, err := q.ExposedStoresAfter(ctx, store.ExposedStoresAfterParams{AfterStoreID: after, BatchSize: pageSize + 1})
+	rows, err := q.ExposedStoresAfter(ctx, store.ExposedStoresAfterParams{At: s.d.Now().UTC(), AfterStoreID: after, BatchSize: pageSize + 1})
 	if err != nil {
 		return model.PublicStorePage{}, err
 	}
 	page := model.PublicStorePage{Items: make([]model.PublicStore, 0, size)}
-	if len(candidates) > size {
-		candidates = candidates[:size]
-		page.Next = &model.PublicStoreCursor{StoreID: candidates[size-1].SellerStore.StoreID}
-	}
-	rows := make([]store.SellerStore, len(candidates))
-	for i, c := range candidates {
-		rows[i] = c.SellerStore
+	if len(rows) > size {
+		rows = rows[:size]
+		page.Next = &model.PublicStoreCursor{StoreID: rows[size-1].StoreID}
 	}
 	verdicts, err := s.classify(ctx, q, rows)
 	if err != nil {
@@ -150,15 +137,14 @@ func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStore
 	}
 	for i, v := range verdicts {
 		if v.exposable {
-			c := candidates[i]
-			page.Items = append(page.Items, publicStore(v.exposedStore, c.SellerStore.UpdatedAt, c.SellerStore.FirstExposedAt, c.ExposureChangedAt))
+			page.Items = append(page.Items, publicStore(v.exposedStore, rows[i]))
 		}
 	}
 	return page, nil
 }
 
-func publicStore(e exposedStore, updatedAt time.Time, firstExposedAt, announcedAt *time.Time) model.PublicStore {
-	return model.PublicStore{Store: e.store, UpdateTime: model.PublicStoreUpdateTime(updatedAt, firstExposedAt, announcedAt)}
+func publicStore(e exposedStore, row store.SellerStore) model.PublicStore {
+	return model.PublicStore{Store: e.store, UpdateTime: model.PublicStoreUpdateTime(row.CreatedAt, row.PublicUpdatedAt)}
 }
 
 type exposedStore struct {
@@ -205,7 +191,7 @@ type classified struct {
 }
 
 func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.SellerStore) ([]classified, error) {
-	verdicts, err := s.d.Exposure.Classify(ctx, q, s.d.Now().UTC(), rows)
+	verdicts, err := exposure.Classify(ctx, q, s.d.Now().UTC(), rows)
 	if err != nil {
 		return nil, err
 	}
@@ -443,7 +429,7 @@ func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput,
 		if err := s.changed(ctx, row); err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
+		if err := exposure.StampFirstExposed(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		updated, err = stint.Load(ctx, q, row, now)
@@ -666,7 +652,7 @@ func (s *Service) ExposableStoreIDsByCounty(ctx context.Context, countyCodes []s
 	if len(countyCodes) == 0 {
 		return out, nil
 	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).ExposableStoresByCounty(ctx, countyCodes)
+	rows, err := store.New(s.d.DB.Conn(ctx)).ExposableStoresByCounty(ctx, store.ExposableStoresByCountyParams{At: s.d.Now().UTC(), CountyCodes: countyCodes})
 	if err != nil {
 		return nil, err
 	}

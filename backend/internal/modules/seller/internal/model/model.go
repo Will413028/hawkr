@@ -298,14 +298,6 @@ type StoreUnsuspended struct {
 	StoreID, AccountID, PeriodID int64
 }
 
-type StoreExposureChanged struct {
-	OccurredAt time.Time
-	EventID    uuid.UUID
-	StoreID    int64
-	Exposable  bool
-	Version    int64
-}
-
 type StorePendingDeletion struct {
 	OccurredAt                    time.Time
 	EventID                       uuid.UUID

@@ -52,7 +52,7 @@ func (q *Queries) AdminStoreStats(ctx context.Context, arg AdminStoreStatsParams
 }
 
 const adminStores = `-- name: AdminStores :many
-SELECT st.store_id, st.store_code, st.account_id, st.status, st.version, st.store_name, st.description, st.logo_key, st.logo_asset_id, st.cover_key, st.cover_asset_id, st.contact_phone, st.contact_name, st.contact_mobile, st.support_email, st.town_code, st.address_detail, st.prize, st.website_url, st.onboarding_completed, st.created_at, st.updated_at, st.pii_purged_at, st.first_exposed_at, st.current_closed_at, st.retired_at
+SELECT st.store_id, st.store_code, st.account_id, st.status, st.version, st.store_name, st.description, st.logo_key, st.logo_asset_id, st.cover_key, st.cover_asset_id, st.contact_phone, st.contact_name, st.contact_mobile, st.support_email, st.town_code, st.address_detail, st.prize, st.website_url, st.onboarding_completed, st.created_at, st.updated_at, st.public_updated_at, st.pii_purged_at, st.first_exposed_at, st.current_closed_at, st.retired_at
 FROM seller.stores st
 WHERE st.status = ANY($1::text[])
   AND ($2::bigint IS NULL OR st.account_id = $2::bigint)
@@ -145,6 +145,7 @@ func (q *Queries) AdminStores(ctx context.Context, arg AdminStoresParams) ([]Sel
 			&i.OnboardingCompleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
 			&i.PiiPurgedAt,
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
@@ -189,7 +190,7 @@ VALUES (
     $6, $7, $8, $9, $9
 )
 ON CONFLICT (store_code) DO NOTHING
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type CreateStoreParams struct {
@@ -240,6 +241,7 @@ func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (Selle
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -249,7 +251,7 @@ func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (Selle
 }
 
 const currentStore = `-- name: CurrentStore :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
@@ -280,6 +282,7 @@ func (q *Queries) CurrentStore(ctx context.Context, accountID int64) (SellerStor
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -341,61 +344,57 @@ func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams
 }
 
 const exposedStoresAfter = `-- name: ExposedStoresAfter :many
-SELECT s.store_id, s.store_code, s.account_id, s.status, s.version, s.store_name, s.description, s.logo_key, s.logo_asset_id, s.cover_key, s.cover_asset_id, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.prize, s.website_url, s.onboarding_completed, s.created_at, s.updated_at, s.pii_purged_at, s.first_exposed_at, s.current_closed_at, s.retired_at, e.exposable_changed_at AS exposure_changed_at
-FROM seller.store_exposures e
+SELECT s.store_id, s.store_code, s.account_id, s.status, s.version, s.store_name, s.description, s.logo_key, s.logo_asset_id, s.cover_key, s.cover_asset_id, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.prize, s.website_url, s.onboarding_completed, s.created_at, s.updated_at, s.public_updated_at, s.pii_purged_at, s.first_exposed_at, s.current_closed_at, s.retired_at
+FROM seller.pub_exposable_stores($1::timestamptz) e
 JOIN seller.stores s ON s.store_id = e.store_id
-WHERE e.exposable AND e.store_id > $1::bigint
-ORDER BY e.store_id
-LIMIT $2::int
+WHERE s.store_id > $2::bigint
+ORDER BY s.store_id
+LIMIT $3::int
 `
 
 type ExposedStoresAfterParams struct {
+	At           time.Time
 	AfterStoreID int64
 	BatchSize    int32
 }
 
-type ExposedStoresAfterRow struct {
-	SellerStore       SellerStore
-	ExposureChangedAt *time.Time
-}
-
-func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]ExposedStoresAfterRow, error) {
-	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.AfterStoreID, arg.BatchSize)
+func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]SellerStore, error) {
+	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.At, arg.AfterStoreID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ExposedStoresAfterRow{}
+	items := []SellerStore{}
 	for rows.Next() {
-		var i ExposedStoresAfterRow
+		var i SellerStore
 		if err := rows.Scan(
-			&i.SellerStore.StoreID,
-			&i.SellerStore.StoreCode,
-			&i.SellerStore.AccountID,
-			&i.SellerStore.Status,
-			&i.SellerStore.Version,
-			&i.SellerStore.StoreName,
-			&i.SellerStore.Description,
-			&i.SellerStore.LogoKey,
-			&i.SellerStore.LogoAssetID,
-			&i.SellerStore.CoverKey,
-			&i.SellerStore.CoverAssetID,
-			&i.SellerStore.ContactPhone,
-			&i.SellerStore.ContactName,
-			&i.SellerStore.ContactMobile,
-			&i.SellerStore.SupportEmail,
-			&i.SellerStore.TownCode,
-			&i.SellerStore.AddressDetail,
-			&i.SellerStore.Prize,
-			&i.SellerStore.WebsiteUrl,
-			&i.SellerStore.OnboardingCompleted,
-			&i.SellerStore.CreatedAt,
-			&i.SellerStore.UpdatedAt,
-			&i.SellerStore.PiiPurgedAt,
-			&i.SellerStore.FirstExposedAt,
-			&i.SellerStore.CurrentClosedAt,
-			&i.SellerStore.RetiredAt,
-			&i.ExposureChangedAt,
+			&i.StoreID,
+			&i.StoreCode,
+			&i.AccountID,
+			&i.Status,
+			&i.Version,
+			&i.StoreName,
+			&i.Description,
+			&i.LogoKey,
+			&i.LogoAssetID,
+			&i.CoverKey,
+			&i.CoverAssetID,
+			&i.ContactPhone,
+			&i.ContactName,
+			&i.ContactMobile,
+			&i.SupportEmail,
+			&i.TownCode,
+			&i.AddressDetail,
+			&i.Prize,
+			&i.WebsiteUrl,
+			&i.OnboardingCompleted,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
+			&i.PiiPurgedAt,
+			&i.FirstExposedAt,
+			&i.CurrentClosedAt,
+			&i.RetiredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -408,7 +407,7 @@ func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfter
 }
 
 const latestStoreOfAccount = `-- name: LatestStoreOfAccount :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE account_id = $1
 ORDER BY store_id DESC
@@ -441,6 +440,7 @@ func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID int64) (Se
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -488,7 +488,7 @@ func (q *Queries) ListLiveStoreAccounts(ctx context.Context, arg ListLiveStoreAc
 }
 
 const lockAccountStores = `-- name: LockAccountStores :many
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE account_id = $1
 ORDER BY store_id
@@ -527,6 +527,7 @@ func (q *Queries) LockAccountStores(ctx context.Context, accountID int64) ([]Sel
 			&i.OnboardingCompleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
 			&i.PiiPurgedAt,
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
@@ -543,7 +544,7 @@ func (q *Queries) LockAccountStores(ctx context.Context, accountID int64) ([]Sel
 }
 
 const lockStore = `-- name: LockStore :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = $1
 FOR NO KEY UPDATE
@@ -575,6 +576,7 @@ func (q *Queries) LockStore(ctx context.Context, storeID int64) (SellerStore, er
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -584,7 +586,7 @@ func (q *Queries) LockStore(ctx context.Context, storeID int64) (SellerStore, er
 }
 
 const lockStoreKeyShare = `-- name: LockStoreKeyShare :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = $1
 FOR KEY SHARE
@@ -616,6 +618,7 @@ func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID int64) (SellerS
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -670,7 +673,7 @@ SET status = 'ACTIVE',
     updated_at = $1,
     version = version + 1
 WHERE store_id = $2 AND status = 'CLOSED' AND retired_at IS NULL
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type ReopenStoreParams struct {
@@ -704,6 +707,7 @@ func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (Selle
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -713,7 +717,7 @@ func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (Selle
 }
 
 const storeByCode = `-- name: StoreByCode :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_code = $1
 `
@@ -744,6 +748,7 @@ func (q *Queries) StoreByCode(ctx context.Context, storeCode int64) (SellerStore
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -753,7 +758,7 @@ func (q *Queries) StoreByCode(ctx context.Context, storeCode int64) (SellerStore
 }
 
 const storeByID = `-- name: StoreByID :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = $1
 `
@@ -784,6 +789,7 @@ func (q *Queries) StoreByID(ctx context.Context, storeID int64) (SellerStore, er
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -826,37 +832,6 @@ func (q *Queries) StoreClosures(ctx context.Context, storeID int64) ([]SellerSto
 	return items, nil
 }
 
-const storeExposureChangedAt = `-- name: StoreExposureChangedAt :many
-SELECT store_id, exposable_changed_at
-FROM seller.store_exposures
-WHERE store_id = ANY($1::bigint[])
-`
-
-type StoreExposureChangedAtRow struct {
-	StoreID            int64
-	ExposableChangedAt *time.Time
-}
-
-func (q *Queries) StoreExposureChangedAt(ctx context.Context, storeIds []int64) ([]StoreExposureChangedAtRow, error) {
-	rows, err := q.db.Query(ctx, storeExposureChangedAt, storeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []StoreExposureChangedAtRow{}
-	for rows.Next() {
-		var i StoreExposureChangedAtRow
-		if err := rows.Scan(&i.StoreID, &i.ExposableChangedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const storeIDsByAccount = `-- name: StoreIDsByAccount :many
 SELECT store_id
 FROM seller.stores
@@ -885,7 +860,7 @@ func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int
 }
 
 const storesByIDs = `-- name: StoresByIDs :many
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = ANY($1::bigint[])
 `
@@ -922,6 +897,7 @@ func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerSt
 			&i.OnboardingCompleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
 			&i.PiiPurgedAt,
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
@@ -942,9 +918,10 @@ UPDATE seller.stores
 SET cover_key = $1,
     cover_asset_id = $2,
     updated_at = $3,
+    public_updated_at = CASE WHEN cover_key IS DISTINCT FROM $1 THEN $3 ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = $4 AND version = $5 AND status <> 'CLOSED'
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type UpdateCoverParams struct {
@@ -987,6 +964,7 @@ func (q *Queries) UpdateCover(ctx context.Context, arg UpdateCoverParams) (Selle
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -1000,9 +978,10 @@ UPDATE seller.stores
 SET logo_key = $1,
     logo_asset_id = $2,
     updated_at = $3,
+    public_updated_at = CASE WHEN logo_key IS DISTINCT FROM $1 THEN $3 ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = $4 AND version = $5 AND status <> 'CLOSED'
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type UpdateLogoParams struct {
@@ -1045,6 +1024,7 @@ func (q *Queries) UpdateLogo(ctx context.Context, arg UpdateLogoParams) (SellerS
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -1067,9 +1047,13 @@ SET store_name = $1::text,
     website_url = $10,
     onboarding_completed = $11,
     updated_at = $12,
+    public_updated_at = CASE
+        WHEN (store_name, description, town_code, prize, website_url)
+            IS DISTINCT FROM ($1::text, $2, $7, $9, $10)
+        THEN $12 ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = $13 AND version = $14 AND status <> 'CLOSED'
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type UpdateProfileParams struct {
@@ -1130,6 +1114,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (S
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,

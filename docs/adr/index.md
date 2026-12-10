@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 143 份 ADR：現行有效 108 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 144 份 ADR：現行有效 109 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -69,6 +69,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-09 | [店家公開資料的更新時間只隨公開內容改變](2026-12-09-public-store-update-time.md) |  |
 | 2026-12-08 | [賣家能力權限層：粗粒度能力、前置條件與伺服器回報（整合版）](2026-12-08-seller-capability-authorization-consolidated.md) | accepted（整合並取代 `2026-09-18-seller-capability-authorization.md` 的原決策與 4 則修訂；原檔保留歷… |
 | 2026-12-06 | [單體裡的賣家停權檢查、能力授權與業務身分傳遞（整合版）](2026-12-06-seller-suspension-and-business-identity-consolidated.md) | accepted（整合並取代… |
 | 2026-12-06 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-12-06-seller-governance-consolidated.md) | accepted（整合並取代 `2026-10-18-seller-governance-consolidated.md` 的原決策與 9 則修訂；原檔保留歷史… |

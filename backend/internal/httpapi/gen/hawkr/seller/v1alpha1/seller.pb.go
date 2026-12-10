@@ -7812,9 +7812,7 @@ type PublicStore struct {
 	Logo *v1alpha1.Image `protobuf:"bytes,8,opt,name=logo,proto3" json:"logo,omitempty"`
 	// 沒有設定時不設。
 	CoverImage *v1alpha1.Image `protobuf:"bytes,9,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
-	// 這家店的公開資料最後更新的時間，給 sitemap 的 lastmod：取店家資料的最後修改時間、第一次可公開曝光的時間與最後一次可曝光狀態翻轉
-	// 的時間中最晚的一個，所以不會早於上架日，停權結束後重新曝光也會前進，
-	// 全量重新公告重發同一個狀態則不會。店家的非公開欄位（例如聯絡資料）改變也會讓它前進，因此偶爾比公開內容的實際變更晚。
+	// 公開內容（店名、介紹、鄉鎮市區、得獎、官網、logo、封面）最後一次改變的時間；從沒改過時是開店時間。
 	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

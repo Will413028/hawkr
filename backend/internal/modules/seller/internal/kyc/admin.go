@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -334,7 +335,7 @@ func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.
 		if err := s.d.Payment.RequestAccount(ctx, row.StoreID, now); err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
+		if err := exposure.StampFirstExposed(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		err = events.Publish(ctx, s.d.Events, model.KYCApproved{
@@ -396,9 +397,6 @@ func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KY
 			AccountID: locked.AccountID, Reason: reason,
 		})
 		if err != nil {
-			return err
-		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		out, err = s.adminViewWith(ctx, q, updated, shown)

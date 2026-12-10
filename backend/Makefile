@@ -1,6 +1,6 @@
 .PHONY: build-all test-all vet-all lint-all lint-monolith lint-staged vet-tags-staged lint-fix-all deadcode proto-gen proto-lint proto-lint-numeric \
 	db-init db-init-local atlas-validate-all \
-	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores reannounce-exposures sqlc jet connect uitext new-module new-characterization
+	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext new-module new-characterization
 
 GO_SERVICES := \
 	gateway \
@@ -223,9 +223,6 @@ dev-seed-check: dev-key
 
 dev-seed-stores: dev-key
 	$(MONOLITH_ENV) go run ./cmd/hawkr dev-seed
-
-reannounce-exposures:
-	$(MONOLITH_ENV) go run ./cmd/hawkr reannounce-exposures
 
 SQLC_IMAGE = $(shell sed -n 's/^IMAGE="\(.*\)"$$/\1/p' scripts/gen-sqlc.sh)
 sqlc:

@@ -20,7 +20,6 @@ func TestConstructedBusRegistersOnlyStoreRelayEvents(t *testing.T) {
 		{"seller.relay_store_suspended", events.HasNamed[seller.StoreSuspended](bus, "seller.relay_store_suspended"), true},
 		{"seller.relay_store_unsuspended", events.HasNamed[seller.StoreUnsuspended](bus, "seller.relay_store_unsuspended"), false},
 		{"seller.relay_store_profile_changed", events.HasNamed[seller.StoreProfileChanged](bus, "seller.relay_store_profile_changed"), true},
-		{"seller.relay_store_exposure_changed", events.HasNamed[seller.StoreExposureChanged](bus, "seller.relay_store_exposure_changed"), true},
 	}
 	for _, check := range checks {
 		if check.registered != check.wantRegistered {
