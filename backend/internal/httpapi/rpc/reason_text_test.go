@@ -62,3 +62,21 @@ func TestAnErrorWithoutAReasonKeepsTheCurrentLocalizedText(t *testing.T) {
 		t.Fatalf("無 reason 的錯誤 = %q %q %q", ce.Message(), locale, text)
 	}
 }
+
+func TestProcurementReasonsRenderTheirSentencePerLocale(t *testing.T) {
+	err := apperr.ResourceExhausted(0, "agent quota for the period is exhausted").
+		WithReason(apperr.ReasonAgentMonthlyQuotaExceeded).
+		WithMetadata("remaining", "0").
+		WithMetadata("resetTime", "2026-12-31T16:00:00Z")
+	zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
+	en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
+	if zh.Message() != "agent quota for the period is exhausted" || en.Message() != zh.Message() {
+		t.Fatalf("Status.message zh-TW=%q en=%q", zh.Message(), en.Message())
+	}
+	if _, text := localizedOf(t, zh); text != "本期的 Hawkr Agent 使用額度已用完，下一期開始後再試。" {
+		t.Errorf("zh-TW = %q", text)
+	}
+	if _, text := localizedOf(t, en); text != "You have used up this period's Hawkr Agent quota. Please try again when the next period starts." {
+		t.Errorf("en = %q", text)
+	}
+}

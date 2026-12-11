@@ -1,12 +1,52 @@
 {
   "reasons": {
+    "AGENT_MONTHLY_QUOTA_EXCEEDED": {
+      "message": "本期的 Hawkr Agent 使用額度已用完，下一期開始後再試。",
+      "description": "本期的採購助理額度已用完；下一期開始時間在 metadata 的 resetTime，由 client 自行顯示。"
+    },
+    "APPROVAL_ALREADY_RESOLVED": {
+      "message": "這個問題已經回覆過了，請重新載入查看最新狀態。",
+      "description": "對已回覆的中斷重複送出回答。"
+    },
+    "APPROVAL_PENDING": {
+      "message": "你還有一個待回覆的問題，請先回覆或取消後再繼續。",
+      "description": "需求有待回覆的中斷（run 停在等待輸入）時，又送出新的回答或倒回。"
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "這個請求已用不同的內容送出過，請重新操作。",
       "description": "同一個 request_id 帶了與先前不同的請求內容。"
     },
+    "PROCUREMENT_RUN_IN_PROGRESS": {
+      "message": "這個需求正在處理中，請等它完成後再試。",
+      "description": "同一個需求已有進行中的 run，又送出新的一輪。"
+    },
+    "REPLAY_CURSOR_AHEAD": {
+      "message": "接續的位置不正確，請重新載入。",
+      "description": "串流的接續位置超前於最新的事件（採購與助理的串流共用）。"
+    },
+    "REPLAY_CURSOR_EXPIRED": {
+      "message": "畫面停留太久，部分進度已無法接續，請重新載入。",
+      "description": "WatchRun 的接續位置早於伺服器保留的事件範圍。"
+    },
     "REQUEST_IN_PROGRESS": {
       "message": "相同的請求仍在處理中，請稍後再試。",
       "description": "同一個 request_id 的請求仍在處理，尚未完成。"
+    },
+    "REQUIREMENT_NOT_READY": {
+      "message": "這個需求的必填欄位還沒填完，請先回答完問題再繼續。",
+      "description": "需求還沒備妥（必填欄位未填滿、狀態不允許或沒有單位）時搜尋候選、預覽或發布詢價、試算計價。"
+    },
+    "RFQ_CHECKOUT_ALREADY_ACTIVE": {
+      "message": "這張需求已經接受過一份報價，請到該筆訂單繼續。",
+      "description": "同一張需求已有進行中的成交；既有訂單編號在 metadata 的 orderNo（有才帶），由 client 導向。"
+    },
+    "RFQ_RESPONSE_EXPIRED": {
+      "message": "這份報價已過有效期限，無法接受。",
+      "description": "接受的賣家回價版本已過有效期。"
+    },
+    "RUN_NOT_ACTIVE": {
+      "message": "這一輪處理已不在等待你的回覆，請重新載入查看最新狀態。",
+      "description": "對不在等待輸入的 run 送出回覆。"
     }
   }
 }

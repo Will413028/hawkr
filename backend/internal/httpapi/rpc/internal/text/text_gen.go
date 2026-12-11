@@ -7,12 +7,60 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+func ReasonAgentMonthlyQuotaExceeded(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You have used up this period's Hawkr Agent quota. Please try again when the next period starts.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "本期的 Hawkr Agent 使用額度已用完，下一期開始後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonApprovalAlreadyResolved(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This question has already been answered. Please reload to see the latest state.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個問題已經回覆過了，請重新載入查看最新狀態。", Locale: uitext.ZhTW}
+}
+
+func ReasonApprovalPending(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You still have a question waiting for your reply. Please answer it or cancel before continuing.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "你還有一個待回覆的問題，請先回覆或取消後再繼續。", Locale: uitext.ZhTW}
+}
+
 func ReasonIdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "This request was already sent with different content. Please start the action again.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個請求已用不同的內容送出過，請重新操作。", Locale: uitext.ZhTW}
+}
+
+func ReasonProcurementRunInProgress(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This request is already being processed. Please try again once it finishes.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個需求正在處理中，請等它完成後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonReplayCursorAhead(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The position to resume from is not valid. Please reload the page.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "接續的位置不正確，請重新載入。", Locale: uitext.ZhTW}
+}
+
+func ReasonReplayCursorExpired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Some of the progress can no longer be resumed. Please reload the page.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "畫面停留太久，部分進度已無法接續，請重新載入。", Locale: uitext.ZhTW}
 }
 
 func ReasonRequestInProgress(l uitext.Locale) uitext.Message {
@@ -23,12 +71,64 @@ func ReasonRequestInProgress(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "相同的請求仍在處理中，請稍後再試。", Locale: uitext.ZhTW}
 }
 
+func ReasonRequirementNotReady(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This request is not ready yet. Please finish answering the required questions first.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個需求的必填欄位還沒填完，請先回答完問題再繼續。", Locale: uitext.ZhTW}
+}
+
+func ReasonRfqCheckoutAlreadyActive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A quote has already been accepted for this request. Please continue with that order.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這張需求已經接受過一份報價，請到該筆訂單繼續。", Locale: uitext.ZhTW}
+}
+
+func ReasonRfqResponseExpired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This quote has expired and can no longer be accepted.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這份報價已過有效期限，無法接受。", Locale: uitext.ZhTW}
+}
+
+func ReasonRunNotActive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This step is no longer waiting for your reply. Please reload to see the latest state.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這一輪處理已不在等待你的回覆，請重新載入查看最新狀態。", Locale: uitext.ZhTW}
+}
+
 func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.Message, bool) {
 	switch reason {
+	case "AGENT_MONTHLY_QUOTA_EXCEEDED":
+		return ReasonAgentMonthlyQuotaExceeded(l), true
+	case "APPROVAL_ALREADY_RESOLVED":
+		return ReasonApprovalAlreadyResolved(l), true
+	case "APPROVAL_PENDING":
+		return ReasonApprovalPending(l), true
 	case "IDEMPOTENCY_KEY_REUSED":
 		return ReasonIdempotencyKeyReused(l), true
+	case "PROCUREMENT_RUN_IN_PROGRESS":
+		return ReasonProcurementRunInProgress(l), true
+	case "REPLAY_CURSOR_AHEAD":
+		return ReasonReplayCursorAhead(l), true
+	case "REPLAY_CURSOR_EXPIRED":
+		return ReasonReplayCursorExpired(l), true
 	case "REQUEST_IN_PROGRESS":
 		return ReasonRequestInProgress(l), true
+	case "REQUIREMENT_NOT_READY":
+		return ReasonRequirementNotReady(l), true
+	case "RFQ_CHECKOUT_ALREADY_ACTIVE":
+		return ReasonRfqCheckoutAlreadyActive(l), true
+	case "RFQ_RESPONSE_EXPIRED":
+		return ReasonRfqResponseExpired(l), true
+	case "RUN_NOT_ACTIVE":
+		return ReasonRunNotActive(l), true
 	}
 	return uitext.Message{}, false
 }

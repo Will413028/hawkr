@@ -1,0 +1,10 @@
+{"mutants": [
+  {"id": "quota-reason-lookup-key-broken", "stack": "go", "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "case \"AGENT_MONTHLY_QUOTA_EXCEEDED\":", "new": "case \"AGENT_MONTHLY_QUOTA_EXCEEDED_X\":",
+   "test": "internal/httpapi/rpc ^TestProcurementReasonsRenderTheirSentencePerLocale$",
+   "why": "查表認不得本期額度用完的 reason：LocalizedMessage 退回英文開發者訊息，使用者看不到句子"},
+  {"id": "quota-reason-lookup-ignores-locale", "stack": "go", "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "return ReasonAgentMonthlyQuotaExceeded(l), true", "new": "return ReasonAgentMonthlyQuotaExceeded(uitext.ZhTW), true",
+   "test": "internal/httpapi/rpc ^TestProcurementReasonsRenderTheirSentencePerLocale$",
+   "why": "查表固定回 zh-TW：en 請求拿到中文句子"}
+]}

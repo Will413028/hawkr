@@ -124,7 +124,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error
 		if quotaStart != nil {
 			if _, err := q.ConsumeUsage(ctx, store.ConsumeUsageParams{BuyerID: in.BuyerID, PeriodStart: in.PeriodStart, Now: now, QuotaLimit: in.QuotaLimit}); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
-					return apperr.ResourceExhausted(0, "本期的採購額度已用完").
+					return apperr.ResourceExhausted(0, "agent quota for the period is exhausted").
 						WithReason(apperr.ReasonAgentMonthlyQuotaExceeded).
 						WithMetadata("remaining", "0").
 						WithMetadata("resetTime", in.PeriodEnd.UTC().Format(time.RFC3339))
@@ -185,7 +185,7 @@ func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID in
 			return fmt.Errorf("run：數需求進行中的 run：%w", err)
 		}
 		if n > 0 {
-			return apperr.FailedPrecondition("這個需求已有進行中的 run").WithReason(apperr.ReasonProcurementRunInProgress)
+			return apperr.FailedPrecondition("request already has a run in progress").WithReason(apperr.ReasonProcurementRunInProgress)
 		}
 	}
 	active, err := q.CountBuyerActiveRuns(ctx, buyerID)

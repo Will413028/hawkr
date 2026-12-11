@@ -54,10 +54,10 @@ func (s Submitter) Resume(ctx context.Context, in ResumeInput) (uuid.UUID, error
 			return fmt.Errorf("run：鎖中斷：%w", err)
 		}
 		if irq.Status == "RESOLVED" {
-			return apperr.FailedPrecondition("這個中斷已經回答過").WithReason(apperr.ReasonApprovalAlreadyResolved)
+			return apperr.FailedPrecondition("interrupt is already resolved").WithReason(apperr.ReasonApprovalAlreadyResolved)
 		}
 		if irq.Status != "PENDING" || asking.Status != StatusWaitingForInput {
-			return apperr.FailedPrecondition("這個 run 不在等待輸入").WithReason(apperr.ReasonRunNotActive)
+			return apperr.FailedPrecondition("run is not waiting for input").WithReason(apperr.ReasonRunNotActive)
 		}
 		now := s.Ledger.Now()
 		if err := s.checkLimits(ctx, q, in.BuyerID, &asking.RequestID, now); err != nil {

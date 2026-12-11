@@ -25,6 +25,8 @@ func run() error {
 	image := flag.String("image", "-", "buf image（binpb）的路徑，- 是標準輸入")
 	root := flag.String("root", "..", "repo 根目錄")
 	write := flag.Bool("write", false, "把來源檔寫成正規形式")
+	reviewReasons := flag.String("review-reasons", "", "要印審稿表的 ErrorReason 名稱，逗號分隔")
+	reviewOut := flag.String("review-out", "", "審稿表（Markdown）的輸出路徑；與 -review-reasons 一起用")
 	flag.Parse()
 
 	var data []byte
@@ -61,6 +63,18 @@ func run() error {
 		}
 		for p, b := range sources {
 			outputs[p] = b
+		}
+	}
+	if *reviewReasons != "" {
+		table, err := m.ReasonReviewTable(strings.Split(*reviewReasons, ","))
+		if err != nil {
+			return err
+		}
+		if *reviewOut == "" {
+			return fmt.Errorf("-review-reasons 要搭配 -review-out")
+		}
+		if err := os.WriteFile(*reviewOut, table, 0o644); err != nil { //nolint:gosec // 審稿表是給人讀的檔案
+			return err
 		}
 	}
 	var paths []string

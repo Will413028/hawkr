@@ -110,3 +110,20 @@ func TestReasonConstantNamesKeepInitialisms(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewTableListsEachRequestedReasonWithBothSentences(t *testing.T) {
+	m := mustBuild(t, withRPCReasons(boomEntry(), map[string]Entry{"BOOM": {Message: "Boom"}}))
+	table, err := m.ReasonReviewTable([]string{"BOOM"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(table)
+	for _, want := range []string{"| reason | 模組 | 畫面 | client 動作 | zh-TW | en |", "| `BOOM` |", "爆炸了", "Boom"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("審稿表缺 %q\n%s", want, got)
+		}
+	}
+	if _, err := m.ReasonReviewTable([]string{"NOPE"}); err == nil {
+		t.Error("不存在的 reason 要失敗")
+	}
+}

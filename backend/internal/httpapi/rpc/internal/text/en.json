@@ -1,10 +1,40 @@
 {
   "reasons": {
+    "AGENT_MONTHLY_QUOTA_EXCEEDED": {
+      "message": "You have used up this period's Hawkr Agent quota. Please try again when the next period starts."
+    },
+    "APPROVAL_ALREADY_RESOLVED": {
+      "message": "This question has already been answered. Please reload to see the latest state."
+    },
+    "APPROVAL_PENDING": {
+      "message": "You still have a question waiting for your reply. Please answer it or cancel before continuing."
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "This request was already sent with different content. Please start the action again."
     },
+    "PROCUREMENT_RUN_IN_PROGRESS": {
+      "message": "This request is already being processed. Please try again once it finishes."
+    },
+    "REPLAY_CURSOR_AHEAD": {
+      "message": "The position to resume from is not valid. Please reload the page."
+    },
+    "REPLAY_CURSOR_EXPIRED": {
+      "message": "Some of the progress can no longer be resumed. Please reload the page."
+    },
     "REQUEST_IN_PROGRESS": {
       "message": "The same request is still being processed. Please try again shortly."
+    },
+    "REQUIREMENT_NOT_READY": {
+      "message": "This request is not ready yet. Please finish answering the required questions first."
+    },
+    "RFQ_CHECKOUT_ALREADY_ACTIVE": {
+      "message": "A quote has already been accepted for this request. Please continue with that order."
+    },
+    "RFQ_RESPONSE_EXPIRED": {
+      "message": "This quote has expired and can no longer be accepted."
+    },
+    "RUN_NOT_ACTIVE": {
+      "message": "This step is no longer waiting for your reply. Please reload to see the latest state."
     }
   }
 }
