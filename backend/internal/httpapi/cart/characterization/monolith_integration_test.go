@@ -44,6 +44,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -112,6 +113,7 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalogmod.Migrations()},
+		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
 		migrate.Module{Name: "cart", Dir: cart.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
@@ -140,7 +142,7 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	cartModule := cart.New(cart.Deps{DB: d, Catalog: catalogModule, Stores: sellers, Now: time.Now})
-	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
 		Delegation: delegation.New(delegation.Deps{DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: time.Now, Logger: log}),
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,

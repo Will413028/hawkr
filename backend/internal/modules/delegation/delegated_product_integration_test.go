@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 	"testing"
 	"uuid"
 
@@ -69,14 +68,10 @@ func (f *fixture) writeProduct(c DelegatedCaller, w DelegatedWrite,
 		return handlerErr(err)
 	})
 	if err != nil {
+		f.m.RecordDelegatedFailure(ctx, c, w, err)
 		return wroteProduct{}, err
 	}
 	out.Res = res
-	if res.Replayed {
-		if out.Product, err = ReplayedSnapshot[catalog.Product](res); err != nil {
-			return wroteProduct{}, err
-		}
-	}
 	return out, nil
 }
 
@@ -114,11 +109,16 @@ func (f *fixture) setProductStatus(c DelegatedCaller, op uuid.UUID, id uuid.UUID
 func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalog.VersionedProduct) (DelegatedWriteResult, error) {
 	sorted := slices.Clone(items)
 	slices.SortFunc(sorted, func(a, b catalog.VersionedProduct) int { return a.ProductID.Compare(b.ProductID) })
-	return f.m.DelegatedWrite(context.Background(), c, DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items)), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, sorted)},
+	w := DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items)), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, sorted)}
+	res, err := f.m.DelegatedWrite(context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			_, err := f.catalog.UnpublishProducts(ctx, st.StoreID, items, actor)
 			return handlerErr(err)
 		})
+	if err != nil {
+		f.m.RecordDelegatedFailure(context.Background(), c, w, err)
+	}
+	return res, err
 }
 
 func (f *fixture) productStatus(t *testing.T, storeID int64, id uuid.UUID) (catalog.ProductStatus, int64) {
@@ -193,10 +193,11 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 			t.Fatalf("%s 的稽核要恰好一列：%d", w.action, n)
 		}
 		var (
-			result, capability, resourceType, resourceID, name, key string
-			confirmed                                               bool
-			after                                                   *int64
-			id                                                      uuid.UUID
+			result, capability, resourceType, resourceID, name string
+			key                                                *string
+			confirmed                                          bool
+			after                                              *int64
+			id                                                 uuid.UUID
 		)
 		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name, idempotency_key,
 			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
@@ -204,74 +205,12 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || capability != w.capability || resourceType != "PRODUCT" || resourceID != created.Product.ID.String() || name != w.name ||
-			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version || key != w.op.String() {
-			t.Fatalf("%s 的稽核列 = %s %s %s %s %q confirmed=%v id=%s after=%v key=%s", w.action, result, capability, resourceType, resourceID, name, confirmed, id, after, key)
+			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version || key != nil {
+			t.Fatalf("%s 的稽核列 = %s %s %s %s %q confirmed=%v id=%s after=%v key=%v", w.action, result, capability, resourceType, resourceID, name, confirmed, id, after, key)
 		}
 	}
 	if f.resultRows(t, sid, "FAILED") != 0 {
 		t.Fatalf("成功的寫入留下 %d 列 FAILED", f.resultRows(t, sid, "FAILED"))
-	}
-}
-
-func TestDelegatedProductReplayReturnsTheFirstResultWithoutAnotherWrite(t *testing.T) {
-	f := build(t, true)
-	o := f.newOperator(t, "prod-replay", productCaps...)
-	sid := o.session.Session.ID
-	op := f.op("重送")
-	in := f.productInput(t, "只該有一個")
-	c := f.caller(t, o, methodProductCreate)
-	first, err := f.createProduct(t, c, op, in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := f.createProduct(t, c, op, in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !again.Res.Replayed || again.Product.ID != first.Product.ID || again.Res.AuditLogID != first.Res.AuditLogID {
-		t.Fatalf("重送 = %+v，預期同一個商品、同一列稽核", again)
-	}
-	if n := f.count(t, `SELECT count(*) FROM catalog.products WHERE store_id = $1`, o.storeID); n != 1 {
-		t.Fatalf("商品 %d 個，預期 1", n)
-	}
-	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
-		t.Fatalf("稽核 %d 列，預期 1 列", n)
-	}
-	_, err = f.createProduct(t, c, op, f.productInput(t, "不同的內容"))
-	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialIdempotencyKeyReused {
-		t.Fatalf("同鍵不同內容 = %v，預期 DenialIdempotencyKeyReused", err)
-	}
-}
-
-func TestDelegatedProductReplayAnswersFromTheAuditRowAfterTheProductIsGone(t *testing.T) {
-	f := build(t, true)
-	o := f.newOperator(t, "prod-gone", productCaps...)
-	op := f.op("刪除後重送")
-	in := f.productInput(t, "第一次的結果")
-	c := f.caller(t, o, methodProductCreate)
-	first, err := f.createProduct(t, c, op, in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.exec(t, `UPDATE catalog.products SET deleted_at = now() WHERE id = $1`, first.Product.ID)
-	again, err := f.createProduct(t, c, op, in)
-	if err != nil {
-		t.Fatalf("商品刪除後重送 = %v，預期回第一次的結果", err)
-	}
-	if !again.Res.Replayed || again.Product.ID != first.Product.ID || again.Product.Title != first.Product.Title || again.Product.Version != first.Product.Version || len(again.Product.Skus) != len(first.Product.Skus) {
-		t.Fatalf("重送 = %+v，預期第一次的商品 %+v", again.Product, first.Product)
-	}
-	pub := f.caller(t, o, methodProductPublish)
-	f.exec(t, `UPDATE catalog.products SET deleted_at = NULL WHERE id = $1`, first.Product.ID)
-	pop := f.op("上架後重送")
-	published, err := f.setProductStatus(pub, pop, first.Product.ID, first.Product.Version, catalog.StatusActive)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.exec(t, `UPDATE catalog.products SET deleted_at = now() WHERE id = $1`, first.Product.ID)
-	replayed, err := f.setProductStatus(pub, pop, first.Product.ID, first.Product.Version, catalog.StatusActive)
-	if err != nil || !replayed.Res.Replayed || replayed.Product.Status != catalog.StatusActive || replayed.Product.Version != published.Product.Version {
-		t.Fatalf("上架的重送 = %+v %v，預期第一次上架後的商品 %+v", replayed.Product, err, published.Product)
 	}
 }
 
@@ -341,8 +280,8 @@ func TestBatchUnpublishConflictWritesNothingAndTheRetryRecordsOneRow(t *testing.
 	if _, err := f.batchUnpublish(call, op, versioned(a, b, c3)); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 || f.batchRows(t, sid) != 1 {
-		t.Fatalf("重試後冪等鍵 %d 列、批次列 %d，預期各 1", n, f.batchRows(t, sid))
+	if n := f.succeededRowsOfRequest(t, sid, op.String()); n != 1 || f.batchRows(t, sid) != 1 {
+		t.Fatalf("重試後這個 request_id 的 SUCCEEDED %d 列、批次列 %d，預期各 1", n, f.batchRows(t, sid))
 	}
 }
 
@@ -410,20 +349,6 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItems(t *testing.T) {
 		}
 	}
 
-	again, err := f.batchUnpublish(call, op, items)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !again.Replayed || again.AuditLogID != res.AuditLogID || len(again.Items) != 3 {
-		t.Fatalf("重送 = %+v，預期回第一次的稽核列與三項商品", again)
-	}
-	if f.batchRows(t, sid) != 1 || len(f.batchItemRows(t, res.AuditLogID)) != 3 {
-		t.Fatal("重送不該再寫稽核或商品清單")
-	}
-	_, err = f.batchUnpublish(call, op, versioned(a))
-	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialIdempotencyKeyReused {
-		t.Fatalf("同鍵不同內容 = %v，預期 DenialIdempotencyKeyReused", err)
-	}
 }
 
 func TestDelegatedWriteActorStoreIsTheSessionTargetStoreNotTheAdminID(t *testing.T) {
@@ -566,59 +491,6 @@ func TestOwnerProductWritesLeaveNoAuditRows(t *testing.T) {
 	}
 }
 
-func TestConcurrentWritesWithTheSameRequestIDAllReturnTheFirstResultAndRecordOneRow(t *testing.T) {
-	f := build(t, true)
-	o := f.newOperator(t, "prod-concurrent", productCaps...)
-	sid := o.session.Session.ID
-	p := f.mustCreateProduct(t, o, "山藥")
-	call := f.caller(t, o, methodProductUpdate)
-	op := f.op("並行修改標題")
-	const n = 4
-	inputs := make([]catalog.ProductInput, n)
-	for i := range inputs {
-		inputs[i] = f.productInput(t, "山藥二號")
-		inputs[i].Gallery = []catalog.Image{{AssetID: p.Gallery[0].AssetID}}
-	}
-	type outcome struct {
-		res wroteProduct
-		err error
-	}
-	got := make([]outcome, n)
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start
-			got[i].res, got[i].err = f.updateProduct(call, op, p.ID, p.Version, inputs[i])
-		}()
-	}
-	close(start)
-	wg.Wait()
-	var first uuid.UUID
-	for i, g := range got {
-		if g.err != nil {
-			t.Fatalf("呼叫 %d = %v，並行的同 request_id 都要成功", i, g.err)
-		}
-		if i == 0 {
-			first = g.res.Res.AuditLogID
-		}
-		if g.res.Res.AuditLogID != first || g.res.Product.ID != p.ID {
-			t.Fatalf("呼叫 %d 的稽核列 %s、商品 %s，預期同一列 %s、商品 %s", i, g.res.Res.AuditLogID, g.res.Product.ID, first, p.ID)
-		}
-	}
-	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
-		t.Fatalf("冪等鍵 %d 列，預期 1", n)
-	}
-	if r := f.failedRow(t, sid, "PRODUCT_UPDATE"); r.n != 0 {
-		t.Fatalf("並行的重送留下 %d 列 FAILED（%v）", r.n, r.failureReason)
-	}
-	if _, v := f.productStatus(t, o.storeID, p.ID); v != p.Version+1 {
-		t.Fatalf("商品版本 %d，預期只改一次的 %d", v, p.Version+1)
-	}
-}
-
 func TestDelegatedCreateWithARequestIDTheStoreAlreadyUsedFailsAPreconditionNotInternal(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -663,67 +535,5 @@ func TestBatchUnpublishWithADraftWritesNothing(t *testing.T) {
 	}
 	if f.batchRows(t, sid) != 0 || f.failedRow(t, sid, "PRODUCT_BATCH_UNPUBLISH").n != 1 {
 		t.Fatal("預期只有一列 FAILED 的批次稽核")
-	}
-}
-
-func (f *fixture) replayRows(t *testing.T, auditID uuid.UUID) int {
-	t.Helper()
-	return f.count(t, `SELECT count(*) FROM delegation.operation_replays WHERE audit_log_id = $1`, auditID)
-}
-
-func TestReplayResponsesAreDeletedAfterTheSessionEndsAndTheAuditRowIsUntouched(t *testing.T) {
-	f := build(t, true)
-	ctx := context.Background()
-	ended, live := f.newOperator(t, "replay-ended", productCaps...), f.newOperator(t, "replay-live", productCaps...)
-	endedCaller := f.caller(t, ended, methodProductCreate)
-	endedOp, endedIn := f.op("結束前"), f.productInput(t, "結束的 session")
-	gone, err := f.createProduct(t, endedCaller, endedOp, endedIn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keptOp, keptIn := f.op("還在"), f.productInput(t, "進行中的 session")
-	kept, err := f.createProduct(t, f.caller(t, live, methodProductCreate), keptOp, keptIn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var before string
-	if err := f.db.Pool().QueryRow(ctx, `SELECT row_to_json(l)::text FROM delegation.admin_operation_audit_logs l WHERE id = $1`, gone.Res.AuditLogID).Scan(&before); err != nil {
-		t.Fatal(err)
-	}
-	if f.replayRows(t, gone.Res.AuditLogID) != 1 {
-		t.Fatal("代行寫入沒有留下重送回應")
-	}
-	if err := f.m.EndDelegation(ctx, ended.session.Credential); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.m.DeleteEndedSessionReplays(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if f.replayRows(t, gone.Res.AuditLogID) != 0 {
-		t.Fatal("結束的 session 的重送回應沒有刪掉")
-	}
-	var after string
-	if err := f.db.Pool().QueryRow(ctx, `SELECT row_to_json(l)::text FROM delegation.admin_operation_audit_logs l WHERE id = $1`, gone.Res.AuditLogID).Scan(&after); err != nil {
-		t.Fatal(err)
-	}
-	if after != before {
-		t.Fatalf("稽核列被改了：\n前 %s\n後 %s", before, after)
-	}
-	if f.replayRows(t, kept.Res.AuditLogID) != 1 {
-		t.Fatal("進行中的 session 的重送回應被刪了")
-	}
-	again, err := f.createProduct(t, f.caller(t, live, methodProductCreate), keptOp, keptIn)
-	if err != nil || !again.Res.Replayed || again.Product.ID != kept.Product.ID {
-		t.Fatalf("刪除後進行中的 session 重送 = %+v %v", again, err)
-	}
-	stale := endedCaller
-	stale.Session.Status = DelegationRevoked
-	if _, err := f.createProduct(t, stale, endedOp, endedIn); err == nil {
-		t.Fatal("回應刪掉後以已結束的 session 重送，預期當成新請求被拒")
-	} else if _, ok := DelegationDenialOf(err); !ok {
-		t.Fatalf("回應刪掉後重送 = %v，預期 session 的拒絕而不是內部錯誤", err)
-	}
-	if _, err := f.createProduct(t, endedCaller, endedOp, endedIn); err == nil || func() bool { _, ok := DelegationDenialOf(err); return ok }() {
-		t.Fatalf("session 還能用卻沒有回應列 = %v，預期內部錯誤", err)
 	}
 }

@@ -135,7 +135,7 @@
   | （interceptor）身分不符 | `permission_denied` | `LocalizedMessage` |
 
 - 入口的中介層在 interceptor 之前擋下的請求（限流、認證時問不到資料庫、不是允許的後台帳號）由 connect-go 的 `ErrorWriter` 寫出 Connect 的錯誤（`rpc.RetryLater`、`rpc.UserError`），不帶 `ErrorInfo`。
-- client（四端相同）：`canceled` 不處理；方法可安全重送（`NO_SIDE_EFFECTS`、`IDEMPOTENT` 或帶 `request_id`）且錯誤可重試（`unavailable`、沒收到回應的傳輸失敗、帶 `RetryInfo` 的 `resource_exhausted`）才自動重試；`unauthenticated` 回到登入（session 由伺服器發放與撤銷，ADR `2026-10-30-identity-self-hosted-federated-login.md`）；認得的 reason 走它的流程；有 `BadRequest` 就標在欄位；其他顯示 `LocalizedMessage`，沒有就顯示該 code 的預設文字。
+- client（四端相同）：`canceled` 不處理；方法可安全重送（`NO_SIDE_EFFECTS`、`IDEMPOTENT` 或帶 `request_id`）且錯誤可重試（`unavailable`、沒收到回應的傳輸失敗、帶 `RetryInfo` 的 `resource_exhausted`、帶 `request_id` 的方法回 `REQUEST_IN_PROGRESS` 的 `aborted`）才自動重試；`unauthenticated` 回到登入（session 由伺服器發放與撤銷，ADR `2026-10-30-identity-self-hosted-federated-login.md`）；認得的 reason 走它的流程；有 `BadRequest` 就標在欄位；其他顯示 `LocalizedMessage`，沒有就顯示該 code 的預設文字。
 
 ## 九、讀取與快取
 

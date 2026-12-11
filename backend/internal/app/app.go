@@ -67,6 +67,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -420,6 +421,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
+	idem := newIdempotency(d)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageGenerator(llmConfig, log), med, log)
@@ -487,6 +489,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{catalogModule}, Skus: buyerSkus{catalogModule}, Stores: sellerModule, Orders: buyerOrders{orders}},
 		Deletion:              deletion,
 		Delegation:            del,
+		Idempotency:           idem,
 		Images:                images,
 		WebOrigin:             web,
 		Origins:               origins,
@@ -619,6 +622,7 @@ type workerAssemblyDeps struct {
 	Seller            *seller.Module
 	Payments          *payment.Module
 	Inbox             *inbox.Inbox
+	Idempotency       *idempotency.Store
 	Social            *social.Module
 	IM                *im.Module
 	Moderation        *moderation.Retention
@@ -715,6 +719,9 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.Inbox == nil {
 		return errors.New("app: missing required worker dependency Inbox")
 	}
+	if deps.Idempotency == nil {
+		return errors.New("app: missing required worker dependency Idempotency")
+	}
 	if deps.Social == nil {
 		return errors.New("app: missing required worker dependency Social")
 	}
@@ -780,6 +787,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Seller.AddWorkers)
 	registry.addWorkers(deps.Payments.AddWorkers)
 	registry.addWorkers(deps.Inbox.AddWorkers)
+	registry.addWorkers(deps.Idempotency.AddWorkers)
 	registry.addWorkers(deps.Social.AddWorkers)
 	registry.addWorkers(deps.Review.AddWorkers)
 	registry.addWorkers(deps.IM.AddWorkers)
@@ -805,6 +813,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Seller.PeriodicJobs())
 	registry.addPeriodic(deps.Payments.PeriodicJobs())
 	registry.addPeriodic(deps.Inbox.PeriodicJobs())
+	registry.addPeriodic(deps.Idempotency.PeriodicJobs())
 	registry.addPeriodic(deps.Social.PeriodicJobs())
 	registry.addPeriodic(deps.Review.PeriodicJobs())
 	registry.addWorkers(deps.Events.Delegation.AddWorkers)
@@ -991,6 +1000,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
+	idem := newIdempotency(d)
 	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	consumer := buyerconsumer.Consumer{
@@ -1029,7 +1039,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
 		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer,
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
-		Payments: payments, Inbox: box, Social: socialModule, IM: imModule,
+		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
 		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch,
 	})

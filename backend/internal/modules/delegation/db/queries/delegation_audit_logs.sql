@@ -54,11 +54,10 @@ INSERT INTO delegation.admin_operation_audit_logs (
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'INTERACTIVE', sqlc.arg(capability), sqlc.arg(action), sqlc.arg(resource_type), sqlc.narg(resource_id)::text, sqlc.narg(resource_name),
     'SUCCEEDED',
-    sqlc.arg(request_id), sqlc.arg(correlation_id), sqlc.arg(idempotency_key)::text, sqlc.arg(payload_hash),
+    sqlc.arg(request_id), sqlc.arg(correlation_id), NULL, sqlc.arg(payload_hash),
     sqlc.narg(resource_version_before), sqlc.narg(user_agent),
     sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)
 )
-ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING *;
 
 -- name: InsertFailedAuditLog :one
@@ -150,3 +149,6 @@ VALUES (sqlc.arg(audit_log_id), sqlc.arg(resource_id), sqlc.narg(resource_name),
 SELECT * FROM delegation.admin_operation_audit_log_items
 WHERE audit_log_id = sqlc.arg(audit_log_id)
 ORDER BY resource_id;
+
+-- name: SucceededAuditLogExists :one
+SELECT EXISTS (SELECT 1 FROM delegation.admin_operation_audit_logs WHERE id = $1 AND result = 'SUCCEEDED');

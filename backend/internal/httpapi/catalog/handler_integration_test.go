@@ -17,6 +17,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
@@ -97,7 +98,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := httpcatalog.NewApp(w.Module, acting{w}, delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), images, log)
+	app, err := httpcatalog.NewApp(w.Module, acting{w}, delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}), w.Idem, images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +399,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	t.Parallel()
 	w := catalogtest.New(t, pg)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: w.Idem,
 		Procurement: &procurement.Module{}, Catalog: w.Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{},
 		Buyer: &buyer.Module{}, Social: &social.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		Ready: func(context.Context) error { return nil }, Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}),
@@ -477,7 +478,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	}
 }
 
-func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
+func TestStockWriteReplayAfterTheProductIsDeletedReturnsTheFirstResponse(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	ctx := context.Background()
@@ -495,8 +496,8 @@ func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, err := s.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: rid}))
-	if err != nil || again.Msg.GetSku().GetStockQty() != 7 || again.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
-		t.Fatalf("商品刪除後重送同一個 request_id 要回已生效的結果：%v, %v", again, err)
+	if err != nil || !proto.Equal(again.Msg, first.Msg) {
+		t.Fatalf("商品刪除後重送同一個 request_id 要回第一次的回應：%v, %v，預期 %v", again, err, first.Msg)
 	}
 	_, otherAcct := e.w.Store()
 	_, err = e.seller(otherAcct).AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 1, RequestId: uuid.NewV4().String()}))

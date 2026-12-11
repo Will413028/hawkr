@@ -69,9 +69,9 @@ func (f *fixture) auditRows(t *testing.T, sessionID int64, action string) int {
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sessionID, action)
 }
 
-func (f *fixture) auditRowsOfKey(t *testing.T, sessionID int64, key string) int {
+func (f *fixture) succeededRowsOfRequest(t *testing.T, sessionID int64, requestID string) int {
 	t.Helper()
-	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`, sessionID, key)
+	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED'`, sessionID, requestID)
 }
 
 func (f *fixture) resultRows(t *testing.T, sessionID int64, result string) int {
@@ -131,16 +131,10 @@ func (f *fixture) writePost(c DelegatedCaller, w DelegatedWrite, do func(ctx con
 		return nil
 	})
 	if err != nil {
+		f.m.RecordDelegatedFailure(ctx, c, w, err)
 		return written{}, err
 	}
 	out.Res = res
-	if res.Replayed {
-		snap, err := ReplayedSnapshot[social.PostSnapshot](res)
-		if err != nil {
-			return written{}, err
-		}
-		out.Post, out.PublishAt = snap.Post, snap.PublishAt
-	}
 	return out, nil
 }
 
@@ -259,10 +253,11 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 			t.Fatalf("%s 的稽核要恰好一列：%d", w.action, n)
 		}
 		var (
-			result, origin, capability, resourceType, resourceID, key, requestID string
-			confirmed                                                            bool
-			after                                                                *int64
-			id                                                                   uuid.UUID
+			result, origin, capability, resourceType, resourceID, requestID string
+			key                                                             *string
+			confirmed                                                       bool
+			after                                                           *int64
+			id                                                              uuid.UUID
 		)
 		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, idempotency_key, request_id,
 			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
@@ -273,8 +268,8 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Post.Version {
 			t.Fatalf("%s 的稽核列 = %s %s %s %s %s confirmed=%v id=%s after=%v", w.action, result, origin, capability, resourceType, resourceID, confirmed, id, after)
 		}
-		if key != w.op.String() || requestID != w.op.String() {
-			t.Fatalf("%s 的冪等鍵 %q、request_id %q，預期都是 %s", w.action, key, requestID, w.op)
+		if key != nil || requestID != w.op.String() {
+			t.Fatalf("%s 的冪等鍵 %v、request_id %q，預期冪等鍵為 NULL、request_id 是 %s", w.action, key, requestID, w.op)
 		}
 	}
 	if n := f.resultRows(t, sid, "FAILED"); n != 0 {
@@ -286,91 +281,6 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	}
 	if kind != "DELEGATION" || ref != fmt.Sprint(sid) {
 		t.Fatalf("排程的發起者 = %s %s", kind, ref)
-	}
-}
-
-func TestReplayWithTheSamePayloadDoesNotCallSocialAgain(t *testing.T) {
-	f := build(t, true)
-	o := f.newOperator(t, "replay2")
-	sid := o.session.Session.ID
-	op := f.op("重送")
-	c := f.caller(t, o, methodCreate)
-
-	first, err := f.createPost(c, op, "只該有一篇", "tok-fixed")
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := f.createPost(c, op, "只該有一篇", "tok-fixed")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !again.Res.Replayed || again.Post.ID != first.Post.ID || again.Res.AuditLogID != first.Res.AuditLogID {
-		t.Fatalf("重送 = %+v，預期同一篇、同一列稽核", again)
-	}
-	if n := f.postCount(t, o.storeID); n != 1 {
-		t.Fatalf("貼文 %d 篇，預期 1（social 不能被寫第二次）", n)
-	}
-	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
-		t.Fatalf("稽核 %d 列，預期 1", n)
-	}
-	if n := f.resultRows(t, sid, "FAILED"); n != 0 {
-		t.Fatalf("重送留下 %d 列 FAILED", n)
-	}
-	if _, err := f.updatePost(f.caller(t, o, methodUpdate), f.op("改"), first.Post.ID, first.Post.Version, "後來改的"); err != nil {
-		t.Fatal(err)
-	}
-	later, err := f.createPost(c, op, "只該有一篇", "tok-fixed")
-	if err != nil || !later.Res.Replayed || later.Post.Body != "只該有一篇" || later.Post.Version != first.Post.Version {
-		t.Fatalf("重送要回第一次的結果，不讀目前的貼文：%+v %v", later.Post, err)
-	}
-	f.exec(t, `UPDATE social.posts SET deleted_at = now() WHERE id = $1`, first.Post.ID)
-	if gone, err := f.createPost(c, op, "只該有一篇", "tok-fixed"); err != nil || gone.Post.ID != first.Post.ID {
-		t.Fatalf("貼文刪除後重送 = %+v %v，預期回第一次的結果", gone.Post, err)
-	}
-	_, err = f.createPost(c, op, "別的內容", "tok-fixed")
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("同一個 request_id、不同內容：%v，預期 failed_precondition", err)
-	}
-	if n := f.postCount(t, o.storeID); n != 1 {
-		t.Fatalf("貼文 %d 篇，預期 1", n)
-	}
-	row := f.failedRow(t, sid, "POST_CREATE")
-	if row.n != 1 {
-		t.Fatalf("FAILED %d 列，預期 1", row.n)
-	}
-	wantFailureReason(t, "request_id 用在不同內容", row.failureReason, "IDEMPOTENCY_KEY_REUSED")
-	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
-		t.Fatalf("冪等鍵 %s 的列 %d，預期仍是第一次的那一列", op, n)
-	}
-}
-
-func TestConcurrentReplaysConvergeOnOneWriteAndOneAuditRow(t *testing.T) {
-	f := build(t, true)
-	o := f.newOperator(t, "concurrent")
-	sid := o.session.Session.ID
-	op := f.op("並行重送")
-	c := f.caller(t, o, methodCreate)
-	const n = 4
-	errs := make(chan error, n)
-	for range n {
-		go func() {
-			_, err := f.createPost(c, op, "並行的一篇", "")
-			errs <- err
-		}()
-	}
-	for range n {
-		if err := <-errs; err != nil {
-			t.Fatalf("並行重送：%v", err)
-		}
-	}
-	if got := f.postCount(t, o.storeID); got != 1 {
-		t.Fatalf("貼文 %d 篇，預期 1", got)
-	}
-	if got := f.auditRowsOfKey(t, sid, op.String()); got != 1 {
-		t.Fatalf("稽核 %d 列，預期 1", got)
-	}
-	if got := f.resultRows(t, sid, "FAILED"); got != 0 {
-		t.Fatalf("FAILED %d 列，預期 0", got)
 	}
 }
 
@@ -400,8 +310,8 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 	if _, err := f.transition(c, op, p.ID, p.Version); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.auditRowsOfKey(t, sid, op.String()); n != 1 {
-		t.Fatalf("成功後冪等鍵的列 %d，預期 1", n)
+	if n := f.succeededRowsOfRequest(t, sid, op.String()); n != 1 {
+		t.Fatalf("成功後這個 request_id 的 SUCCEEDED 列 %d，預期 1", n)
 	}
 	if f.resultRows(t, sid, "SUCCEEDED") != 1 || f.resultRows(t, sid, "FAILED") != 1 {
 		t.Fatalf("SUCCEEDED %d、FAILED %d，預期各 1", f.resultRows(t, sid, "SUCCEEDED"), f.resultRows(t, sid, "FAILED"))
@@ -590,10 +500,6 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 	if log.ReasonCode != string(o.session.Session.Reason) || log.ReasonLabel != o.session.Session.ReasonLabel ||
 		log.CaseReference != o.session.Session.CaseReference {
 		t.Fatalf("到點發布的稽核理由未來自 session：%+v", log)
-	}
-	again, err := f.schedulePost(f.caller(t, o, methodSchedule), op, p.ID, p.Version, at)
-	if err != nil || !again.Res.Replayed || again.PublishAt == nil || !again.PublishAt.Equal(*s.PublishAt) || again.Post.Version != s.Post.Version {
-		t.Fatalf("排程已發布後重送 = %+v %v，預期第一次的貼文與排程時間 %v", again, err, s.PublishAt)
 	}
 }
 

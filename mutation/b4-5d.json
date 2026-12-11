@@ -109,15 +109,6 @@
    "why": "已經下架的批次項目 VersionBefore 記請求帶的 etag，不是目前版本"
   },
   {
-   "id": "concurrent-loser-not-converted-to-replay",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/delegation/delegated.go",
-   "old": "if log, found, lerr := m.audit.LookupOperation(ctx, in); lerr == nil && found {",
-   "new": "if log, found, lerr := m.audit.LookupOperation(ctx, in); false && lerr == nil && found {",
-   "test": "internal/modules/delegation ^TestConcurrentWritesWithTheSameRequestIDAllReturnTheFirstResultAndRecordOneRow$",
-   "why": "do 失敗後不再重查同 request_id：並行的輸家回版本衝突並寫 FAILED，不是第一次的結果"
-  },
-  {
    "id": "delegated-create-replay-reports-the-product",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
@@ -125,15 +116,6 @@
    "new": "\t\treturn s.Get(ctx, storeID, rep.id)",
    "test": "internal/modules/catalog ^TestDelegatedCreateWithAUsedRequestIDReportsAReplayWithoutAnEvent$",
    "why": "代行建立遇到已用過的 request_id 回既有商品、不報重送：delegation 找不到稽核列而回 INTERNAL"
-  },
-  {
-   "id": "batch-replay-rereads-products",
-   "stack": "go",
-   "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "\t\t\tafter[id] = it.VersionAfter",
-   "new": "\t\t\tafter[id] = it.VersionAfter + 1",
-   "test": "internal/httpapi/catalog ^TestBatchUnpublishReplayAnswersFromTheRecordedItemsWithoutReadingProducts$",
-   "why": "重送的批次回應版本不是稽核列記下的 VersionAfter"
   }
  ]
 }

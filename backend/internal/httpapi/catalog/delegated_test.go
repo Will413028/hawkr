@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/proto"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
@@ -22,8 +22,10 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 const (
@@ -68,11 +70,10 @@ func sessionWith(caps ...moddelegation.Capability) moddelegation.DelegationSessi
 
 type fakeRunner struct {
 	write    moddelegation.DelegatedWrite
-	replayed bool
-	replayID string
-	items    []moddelegation.AuditItem
-	snapshot json.RawMessage
 	audit    uuid.UUID
+	failures []error
+	replays  []string
+	deny     error
 
 	action     moddelegation.AuditAction
 	capability moddelegation.Capability
@@ -86,13 +87,45 @@ func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.Delegat
 	do func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
 	f.write, f.action, f.capability = w, c.Method.Action, c.Method.Capability
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
-	if f.replayed {
-		return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit, ResourceID: f.replayID, Items: f.items, Snapshot: f.snapshot, Replayed: true}, nil
+	if f.deny != nil {
+		return moddelegation.DelegatedWriteResult{}, f.deny
 	}
 	if err := do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}); err != nil {
 		return moddelegation.DelegatedWriteResult{}, err
 	}
 	return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit}, nil
+}
+
+func (f *fakeRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error { return nil }
+
+func (f *fakeRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {
+	f.failures = append(f.failures, cause)
+}
+
+func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, resourceID string) error {
+	f.replays = append(f.replays, resourceID)
+	return nil
+}
+
+type fakeIdem struct {
+	replay *idempotency.Result
+	keys   []idempotency.Key
+	kept   []error
+}
+
+func (f *fakeIdem) Run(ctx context.Context, key idempotency.Key, _ []byte, codec idempotency.ErrorCodec, do func(ctx context.Context) ([]byte, error)) (idempotency.Result, error) {
+	f.keys = append(f.keys, key)
+	if f.replay != nil {
+		return *f.replay, nil
+	}
+	out, err := do(ctx)
+	if err != nil {
+		if codec.Keep(err) {
+			f.kept = append(f.kept, err)
+		}
+		return idempotency.Result{}, err
+	}
+	return idempotency.Result{Response: out}, nil
 }
 
 type fakeDelegatedModule struct {
@@ -195,6 +228,7 @@ func (noOwner) ActingStore(context.Context, int64, seller.Capability) (seller.St
 type delegatedRig struct {
 	sessions *fakeSessions
 	runner   *fakeRunner
+	idem     *fakeIdem
 	m        *fakeDelegatedModule
 	client   catalogv1alpha1connect.SellerCatalogAppServiceClient
 }
@@ -209,7 +243,8 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	sessions := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{goodCredential: sessionWith(caps...)}}
 	runner := &fakeRunner{audit: uuid.New()}
 	m := &fakeDelegatedModule{product: sampleProduct()}
-	h, err := NewApp(m, noOwner{}, runner, images, logger)
+	idem := &fakeIdem{}
+	h, err := NewApp(m, noOwner{}, runner, idem, images, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +257,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &delegatedRig{sessions: sessions, runner: runner, m: m, client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
+	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func asSession[T any](msg *T) *connect.Request[T] {
@@ -540,32 +575,58 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 	}
 }
 
-func TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct(t *testing.T) {
+func TestADelegationDenialInsideTheWriteIsNotStoredForReplay(t *testing.T) {
+	t.Parallel()
+	r := newDelegatedRig(t, allProductCaps...)
+	revoked := moddelegation.New(moddelegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}).
+		CheckDelegated(t.Context(), moddelegation.DelegatedCaller{Session: moddelegation.DelegationSession{Status: moddelegation.DelegationRevoked}})
+	if _, ok := moddelegation.DelegationDenialOf(revoked); !ok {
+		t.Fatalf("撤銷的 session 應回代行拒絕：%v", revoked)
+	}
+	r.runner.deny = revoked
+	_, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
+	if err == nil {
+		t.Fatal("代行拒絕應回錯誤")
+	}
+	if len(r.idem.kept) != 0 {
+		t.Fatalf("代行拒絕被存成冪等結果：%v", r.idem.kept)
+	}
+	r.runner.deny = nil
+	r.m.err = apperr.NotFound("商品不存在")
+	_, _ = r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
+	if len(r.idem.kept) != 1 {
+		t.Fatalf("資源模組的業務錯誤應保存：%v", r.idem.kept)
+	}
+}
+
+func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingTheModuleAndAuditsTheAttempt(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	first := uuid.UUID{6}
-	p := sampleProduct()
-	p.ID, p.Version, p.Title = first, 9, "第一次的結果"
-	snap, err := json.Marshal(p)
+	stored, err := proto.Marshal(&pb.CreateProductResponse{Product: &pb.SellerProduct{Id: first.String(), Title: "第一次的結果", Etag: catalog.Etag(9)}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.m.err = apperr.NotFound("商品已刪除")
-	r.runner.replayed, r.runner.replayID, r.runner.snapshot = true, first.String(), snap
-	res, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
+	r.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
+	rid := operation()
+	res, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: rid, Product: sampleInput()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := res.Msg.GetProduct()
-	if got.GetId() != first.String() || got.GetTitle() != p.Title || got.GetEtag() != catalog.Etag(9) {
-		t.Fatalf("重送的回應 = %v，預期稽核列快照的商品與稽核列", res.Msg)
+	if got.GetId() != first.String() || got.GetTitle() != "第一次的結果" || got.GetEtag() != catalog.Etag(9) {
+		t.Fatalf("重送的回應 = %v，預期冪等紀錄存下的回應", res.Msg)
 	}
 	if len(r.m.calls) != 0 {
 		t.Fatalf("重送不該再讀或寫模組：%v", r.m.calls)
 	}
-	r.runner.snapshot = nil
-	if _, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()})); connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("稽核列沒有快照：%v，預期 internal", err)
+	if !slices.Equal(r.runner.replays, []string{first.String()}) || len(r.runner.failures) != 0 {
+		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送", r.runner.replays, r.runner.failures)
+	}
+	want := idempotency.Key{StoreID: sessionStore, Method: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, RequestID: uuid.MustParse(rid)}
+	if len(r.idem.keys) != 1 || r.idem.keys[0] != want {
+		t.Fatalf("冪等鍵 = %v，預期 %v", r.idem.keys, want)
 	}
 }
 
@@ -729,31 +790,6 @@ func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 	}
 	if _, ok := moddelegation.ProductWriteFor(catalog.ProductWritten{}); ok {
 		t.Fatal("共用欄位型別不是事件")
-	}
-}
-
-func TestBatchUnpublishReplayAnswersFromTheRecordedItemsWithoutReadingProducts(t *testing.T) {
-	t.Parallel()
-	r := newDelegatedRig(t, allProductCaps...)
-	a, b := uuid.UUID{1}, uuid.UUID{2}
-	r.m.err = catalog.ErrProductNotFound
-	r.runner.replayed = true
-	r.runner.items = []moddelegation.AuditItem{{ResourceID: a.String(), VersionBefore: 4, VersionAfter: 5}, {ResourceID: b.String(), VersionBefore: 7, VersionAfter: 7}}
-	res, err := r.client.BatchArchiveProducts(t.Context(), asSession(batchRequest(item(2, catalog.Etag(7)), item(1, catalog.Etag(4)))))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ps := res.Msg.GetProducts()
-	if len(ps) != 2 || ps[0].GetProductId() != b.String() || ps[0].GetEtag() != catalog.Etag(7) || ps[1].GetProductId() != a.String() || ps[1].GetEtag() != catalog.Etag(5) {
-		t.Fatalf("回應 = %v，預期依請求順序、版本取自稽核列", ps)
-	}
-	for _, p := range ps {
-		if p.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_ARCHIVED {
-			t.Fatalf("商品 %s 狀態 %v，預期 ARCHIVED", p.GetProductId(), p.GetStatus())
-		}
-	}
-	if len(r.m.calls) != 0 {
-		t.Fatalf("重送不該呼叫模組：%v", r.m.calls)
 	}
 }
 

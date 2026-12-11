@@ -261,6 +261,8 @@ type OperationAuditInput struct {
 	UserAgent     string
 
 	PayloadHash string
+
+	AuditID uuid.UUID
 }
 
 type OperationOutcome struct {

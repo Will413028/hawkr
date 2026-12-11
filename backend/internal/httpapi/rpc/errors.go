@@ -90,6 +90,10 @@ func toConnect(ctx context.Context, err error) converted {
 	if err == nil {
 		return converted{}
 	}
+	var re *replayedError
+	if errors.As(err, &re) {
+		return converted{err: re.ce}
+	}
 	var te *transportError
 	if errors.As(err, &te) {
 		ce := connect.NewError(te.code, errors.New(te.message))

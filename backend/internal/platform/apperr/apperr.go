@@ -188,6 +188,8 @@ var ReasonInsufficientStock = newReason("INSUFFICIENT_STOCK")
 
 var ReasonCartLineLimitReached = newReason("CART_LINE_LIMIT_REACHED")
 var ReasonRestockProductDiscontinued = newReason("RESTOCK_PRODUCT_DISCONTINUED")
+var ReasonIdempotencyKeyReused = newReason("IDEMPOTENCY_KEY_REUSED")
+var ReasonRequestInProgress = newReason("REQUEST_IN_PROGRESS")
 
 type FieldViolation struct {
 	Field   string

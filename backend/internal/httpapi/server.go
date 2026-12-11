@@ -101,6 +101,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Deps struct {
@@ -112,6 +113,7 @@ type Deps struct {
 	SocialProducts httpsocial.Products
 	Deletion       *accountdeletion.Module
 	Delegation     *delegation.Module
+	Idempotency    *idempotency.Store
 	Discovery      *discovery.Module
 
 	ReviewQueue *reviewqueue.Module
@@ -187,6 +189,9 @@ const compressMinBytes = 1 << 10
 func NewHandler(deps Deps) (http.Handler, error) {
 	if deps.Delegation == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAdminService 需要 Delegation")
+	}
+	if deps.Idempotency == nil {
+		return nil, fmt.Errorf("httpapi：店家寫入需要 Idempotency")
 	}
 	if deps.Deletion == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAppService 需要 Deletion")
@@ -492,7 +497,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
-	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Delegation, deps.Images, deps.Logger)
+	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Delegation, deps.Idempotency, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -581,7 +586,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
+	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Idempotency, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

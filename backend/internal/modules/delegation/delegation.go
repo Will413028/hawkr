@@ -55,7 +55,8 @@ type Deps struct {
 }
 
 type auditor interface {
-	LookupOperation(ctx context.Context, in model.OperationAuditInput) (model.AuditLog, bool, error)
+	RecordReplay(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
+	SucceededOperationExists(ctx context.Context, id uuid.UUID) (bool, error)
 	RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
@@ -74,6 +75,7 @@ type Module struct {
 	authorization        *authorization.Module
 	audit                auditor
 	session              *session.Module
+	newID                func() uuid.UUID
 }
 
 func storeStateOf(s Seller) func(context.Context, int64) (model.StoreState, error) {
@@ -146,6 +148,7 @@ func New(d Deps) *Module {
 		cancelStoreSchedules: cancelStoreSchedules,
 		session:              s,
 		audit:                auditModule,
+		newID:                d.NewID,
 		seller:               d.Seller,
 		logger:               d.Logger,
 		authorization: authorization.New(authorization.Deps{

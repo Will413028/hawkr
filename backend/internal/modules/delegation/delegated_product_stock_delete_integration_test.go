@@ -21,10 +21,15 @@ var (
 )
 
 func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id uuid.UUID, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
-	return f.m.DelegatedWrite(context.Background(), c, DelegatedWrite{RequestID: op, ResourceID: id.String(), PayloadHash: DelegatedPayloadHash(c.Method.Action, id, op)},
+	w := DelegatedWrite{RequestID: op, ResourceID: id.String(), PayloadHash: DelegatedPayloadHash(c.Method.Action, id, op)}
+	res, err := f.m.DelegatedWrite(context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			return handlerErr(do(ctx, st, actor))
 		})
+	if err != nil {
+		f.m.RecordDelegatedFailure(context.Background(), c, w, err)
+	}
+	return res, err
 }
 
 func (f *fixture) productAuditRow(t *testing.T, sid int64, action string) (result, capability, resourceID string, after *int64) {

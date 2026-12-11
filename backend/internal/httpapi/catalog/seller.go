@@ -21,12 +21,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type App struct {
 	m      SellerModule
 	stores ActingStores
 	runner httpdelegation.Runner
+	idem   rpc.IdempotencyStore
 	images rpc.Images
 	log    *slog.Logger
 	table  map[string]declaration
@@ -36,11 +38,11 @@ var _ catalogv1alpha1connect.SellerCatalogAppServiceHandler = (*App)(nil)
 
 const maxDelegatedPageSize = 50
 
-func NewApp(m SellerModule, stores ActingStores, runner httpdelegation.Runner, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, m, stores, runner, images, log)
+func NewApp(m SellerModule, stores ActingStores, runner httpdelegation.Runner, idem rpc.IdempotencyStore, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, m, stores, runner, idem, images, log)
 }
 
-func newApp(table map[string]declaration, m SellerModule, stores ActingStores, runner httpdelegation.Runner, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, m SellerModule, stores ActingStores, runner httpdelegation.Runner, idem rpc.IdempotencyStore, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/catalog：需要 logger")
@@ -50,11 +52,13 @@ func newApp(table map[string]declaration, m SellerModule, stores ActingStores, r
 		return nil, fmt.Errorf("httpapi/catalog：需要賣家的店家來源")
 	case runner == nil:
 		return nil, fmt.Errorf("httpapi/catalog：代行需要 delegation")
+	case idem == nil:
+		return nil, fmt.Errorf("httpapi/catalog：寫入需要冪等元件")
 	}
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{m: m, stores: stores, runner: runner, images: images, log: log, table: table}, nil
+	return &App{m: m, stores: stores, runner: runner, idem: idem, images: images, log: log, table: table}, nil
 }
 
 type scope struct {
@@ -101,61 +105,40 @@ func (h *App) read(ctx context.Context, procedure string, fn func(ctx context.Co
 	return fn(ctx, s)
 }
 
-type written struct {
-	replay *moddelegation.DelegatedWriteResult
-	store  int64
+type writeCall struct {
+	procedure string
+	method    *moddelegation.DelegatedMethod
+	audit     moddelegation.DelegatedWrite
+	request   proto.Message
 }
 
-func (h *App) write(ctx context.Context, procedure string, method *moddelegation.DelegatedMethod, w moddelegation.DelegatedWrite, fn func(ctx context.Context, s scope) error) (written, error) {
-	c, ok := delegatedCaller(ctx)
-	if !ok {
-		s, err := h.owner(ctx, procedure)
-		if err != nil {
-			return written{}, err
+func idempotentWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCall, newResp func() Resp, resourceOf func(Resp) string, fn func(ctx context.Context, s scope) (Resp, error)) (Resp, error) {
+	if c, ok := delegatedCaller(ctx); ok {
+		if wc.method != nil {
+			c.Method = *wc.method
 		}
-		return written{store: s.storeID}, fn(ctx, s)
+		return httpdelegation.IdempotentWrite(ctx, h.runner, h.idem, h.log, c,
+			httpdelegation.Write[Resp]{Procedure: wc.procedure, Request: wc.request, Audit: wc.audit, New: newResp, ResourceOf: resourceOf},
+			func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (Resp, error) {
+				return fn(ctx, delegatedScope(c, st, actor))
+			},
+			func(_ context.Context, out Resp, _ moddelegation.DelegatedWriteResult) (Resp, error) { return out, nil })
 	}
-	if method != nil {
-		c.Method = *method
-	}
-	res, err := h.runner.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
-		return fn(ctx, delegatedScope(c, st, actor))
-	})
+	var zero Resp
+	hash, err := rpc.RequestHash(wc.request)
 	if err != nil {
-		return written{}, err
+		return zero, err
 	}
-	out := written{store: res.Store.StoreID}
-	if res.Replayed {
-		out.replay = &res
+	owner, err := h.owner(ctx, wc.procedure)
+	if err != nil {
+		return zero, err
 	}
-	return out, nil
+	key := idempotency.Key{StoreID: owner.storeID, Method: wc.procedure, RequestID: wc.audit.RequestID}
+	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newResp, func(ctx context.Context) (Resp, error) { return fn(ctx, owner) })
+	return out, err
 }
 
-func (h *App) writeProduct(ctx context.Context, procedure string, method *moddelegation.DelegatedMethod, w moddelegation.DelegatedWrite, fn func(ctx context.Context, s scope) (catalog.Product, error)) (*pb.SellerProduct, error) {
-	var p *catalog.Product
-	res, err := h.write(ctx, procedure, method, w, func(ctx context.Context, s scope) error {
-		out, err := fn(ctx, s)
-		if err != nil {
-			return err
-		}
-		p = &out
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	if res.replay != nil {
-		snap, err := moddelegation.ReplayedSnapshot[catalog.Product](*res.replay)
-		if err != nil {
-			return nil, err
-		}
-		p = &snap
-	}
-	if p == nil {
-		return nil, fmt.Errorf("httpapi/catalog：%s 寫入成功卻沒有商品", procedure)
-	}
-	return sellerProduct(h.images, *p)
-}
+func noResource[Resp any](Resp) string { return "" }
 
 func sellerFilter(in *pb.MyProductFilter) (catalog.SellerFilter, error) {
 	query := normalizeQuery(in.GetQuery())
@@ -266,17 +249,26 @@ func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateP
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.writeProduct(ctx, catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, nil, moddelegation.DelegatedWrite{
-		RequestID: rid, ResourceName: moddelegation.AuditName(in.Title),
-		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductCreate, raw),
-	}, func(ctx context.Context, s scope) (catalog.Product, error) {
-		p, err := h.m.CreateProduct(ctx, s.storeID, s.uploader, rid, in, s.actor)
-		return p, failure(ctx, err, createPaths)
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: rid, ResourceName: moddelegation.AuditName(in.Title),
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductCreate, raw),
+		},
+	}, func() *pb.CreateProductResponse { return &pb.CreateProductResponse{} },
+		func(r *pb.CreateProductResponse) string { return r.GetProduct().GetId() },
+		func(ctx context.Context, s scope) (*pb.CreateProductResponse, error) {
+			p, err := h.m.CreateProduct(ctx, s.storeID, s.uploader, rid, in, s.actor)
+			if err != nil {
+				return nil, failure(ctx, err, createPaths)
+			}
+			sp, err := sellerProduct(h.images, p)
+			return &pb.CreateProductResponse{Product: sp}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.CreateProductResponse{Product: out}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateProductRequest]) (*connect.Response[pb.UpdateProductResponse], error) {
@@ -304,17 +296,25 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.writeProduct(ctx, catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure, nil, moddelegation.DelegatedWrite{
-		RequestID: rid, ResourceID: id.String(), Version: &version,
-		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductUpdate, id, version, raw),
-	}, func(ctx context.Context, s scope) (catalog.Product, error) {
-		p, err := h.m.UpdateProduct(ctx, s.storeID, s.uploader, id, version, in, s.actor)
-		return p, failure(ctx, err, updatePaths)
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: rid, ResourceID: id.String(), Version: &version,
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductUpdate, id, version, raw),
+		},
+	}, func() *pb.UpdateProductResponse { return &pb.UpdateProductResponse{} }, noResource[*pb.UpdateProductResponse],
+		func(ctx context.Context, s scope) (*pb.UpdateProductResponse, error) {
+			p, err := h.m.UpdateProduct(ctx, s.storeID, s.uploader, id, version, in, s.actor)
+			if err != nil {
+				return nil, failure(ctx, err, updatePaths)
+			}
+			sp, err := sellerProduct(h.images, p)
+			return &pb.UpdateProductResponse{Product: sp}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.UpdateProductResponse{Product: out}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetProductStatusRequest]) (*connect.Response[pb.SetProductStatusResponse], error) {
@@ -336,22 +336,30 @@ func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetP
 	if !ok {
 		return nil, fieldError("status", "status 必填")
 	}
-	out, err := h.writeProduct(ctx, catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure, &method, moddelegation.DelegatedWrite{
-		RequestID: rid, ResourceID: id.String(), Version: &version,
-		PayloadHash: moddelegation.DelegatedPayloadHash(method.Action, id, version),
-	}, func(ctx context.Context, s scope) (catalog.Product, error) {
-		p, err := h.m.SetProductStatus(ctx, s.storeID, id, version, to, s.actor)
-		out := failure(ctx, err, statusPaths)
-		var ae *apperr.Error
-		if errors.Is(err, catalog.ErrNotPublished) && errors.As(out, &ae) {
-			_ = ae.WithMetadata("notPublishedProductIds", id.String())
-		}
-		return p, out
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure, method: &method, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: rid, ResourceID: id.String(), Version: &version,
+			PayloadHash: moddelegation.DelegatedPayloadHash(method.Action, id, version),
+		},
+	}, func() *pb.SetProductStatusResponse { return &pb.SetProductStatusResponse{} }, noResource[*pb.SetProductStatusResponse],
+		func(ctx context.Context, s scope) (*pb.SetProductStatusResponse, error) {
+			p, err := h.m.SetProductStatus(ctx, s.storeID, id, version, to, s.actor)
+			if err != nil {
+				out := failure(ctx, err, statusPaths)
+				var ae *apperr.Error
+				if errors.Is(err, catalog.ErrNotPublished) && errors.As(out, &ae) {
+					_ = ae.WithMetadata("notPublishedProductIds", id.String())
+				}
+				return nil, out
+			}
+			sp, err := sellerProduct(h.images, p)
+			return &pb.SetProductStatusResponse{Product: sp}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.SetProductStatusResponse{Product: out}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteProductRequest]) (*connect.Response[pb.DeleteProductResponse], error) {
@@ -372,13 +380,18 @@ func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteP
 	if version != 0 {
 		w.Version = &version
 	}
-	_, err = h.write(ctx, catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure, nil, w, func(ctx context.Context, s scope) error {
-		return failure(ctx, h.m.DeleteProduct(ctx, s.storeID, id, version, s.actor), deletePaths)
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{procedure: catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure, request: msg, audit: w},
+		func() *pb.DeleteProductResponse { return &pb.DeleteProductResponse{} }, noResource[*pb.DeleteProductResponse],
+		func(ctx context.Context, s scope) (*pb.DeleteProductResponse, error) {
+			if err := h.m.DeleteProduct(ctx, s.storeID, id, version, s.actor); err != nil {
+				return nil, failure(ctx, err, deletePaths)
+			}
+			return &pb.DeleteProductResponse{}, nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.DeleteProductResponse{}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustStockRequest]) (*connect.Response[pb.AdjustStockResponse], error) {
@@ -394,19 +407,23 @@ func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustSto
 	if msg.GetDelta() == 0 {
 		return nil, fieldError("delta", "調整的數量不得為 0")
 	}
-	res, err := h.write(ctx, catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure, nil, moddelegation.DelegatedWrite{
-		RequestID: rid, PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductStockAdjust, sku, msg.GetDelta()),
-	}, func(ctx context.Context, s scope) error {
-		return failure(ctx, h.m.AdjustStock(ctx, s.storeID, rid.String(), sku, msg.GetDelta(), s.actor), adjustPaths)
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: rid, PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductStockAdjust, sku, msg.GetDelta()),
+		},
+	}, func() *pb.AdjustStockResponse { return &pb.AdjustStockResponse{} }, noResource[*pb.AdjustStockResponse],
+		func(ctx context.Context, s scope) (*pb.AdjustStockResponse, error) {
+			if err := h.m.AdjustStock(ctx, s.storeID, rid.String(), sku, msg.GetDelta(), s.actor); err != nil {
+				return nil, failure(ctx, err, adjustPaths)
+			}
+			st, err := h.stockResult(ctx, s.storeID, sku)
+			return &pb.AdjustStockResponse{Sku: st}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.stockResult(ctx, res.store, sku)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.AdjustStockResponse{Sku: out}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequest]) (*connect.Response[pb.SetStockResponse], error) {
@@ -425,19 +442,23 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 	if msg.GetExpectedQuantity() < 0 {
 		return nil, fieldError("expected_quantity", "預期的庫存不得為負數")
 	}
-	res, err := h.write(ctx, catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure, nil, moddelegation.DelegatedWrite{
-		RequestID: rid, PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductStockSet, sku, msg.GetQuantity(), msg.GetExpectedQuantity()),
-	}, func(ctx context.Context, s scope) error {
-		return failure(ctx, h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor), setPaths)
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: rid, PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductStockSet, sku, msg.GetQuantity(), msg.GetExpectedQuantity()),
+		},
+	}, func() *pb.SetStockResponse { return &pb.SetStockResponse{} }, noResource[*pb.SetStockResponse],
+		func(ctx context.Context, s scope) (*pb.SetStockResponse, error) {
+			if err := h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor); err != nil {
+				return nil, failure(ctx, err, setPaths)
+			}
+			st, err := h.stockResult(ctx, s.storeID, sku)
+			return &pb.SetStockResponse{Sku: st}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.stockResult(ctx, res.store, sku)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.SetStockResponse{Sku: out}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) stockResult(ctx context.Context, storeID int64, sku uuid.UUID) (*pb.Sku, error) {
@@ -483,31 +504,30 @@ func (h *App) BatchArchiveProducts(ctx context.Context, req *connect.Request[pb.
 	}
 	sorted := slices.Clone(items)
 	slices.SortFunc(sorted, func(a, b catalog.VersionedProduct) int { return a.ProductID.Compare(b.ProductID) })
-	var done []catalog.UnpublishedItem
-	res, err := h.write(ctx, catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure, nil, moddelegation.DelegatedWrite{
-		RequestID: rid, ResourceName: moddelegation.BatchResourceName(len(items)),
-		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductBatchUnpublish, sorted),
-	}, func(ctx context.Context, s scope) error {
-		var err error
-		done, err = h.m.UnpublishProducts(ctx, s.storeID, items, s.actor)
-		return failure(ctx, err, batchPaths)
-	})
+	out, err := idempotentWrite(ctx, h, writeCall{
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure, request: req.Msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: rid, ResourceName: moddelegation.BatchResourceName(len(items)),
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditProductBatchUnpublish, sorted),
+		},
+	}, func() *pb.BatchArchiveProductsResponse { return &pb.BatchArchiveProductsResponse{} }, noResource[*pb.BatchArchiveProductsResponse],
+		func(ctx context.Context, s scope) (*pb.BatchArchiveProductsResponse, error) {
+			done, err := h.m.UnpublishProducts(ctx, s.storeID, items, s.actor)
+			if err != nil {
+				return nil, failure(ctx, err, batchPaths)
+			}
+			return archivedProducts(items, done)
+		})
 	if err != nil {
 		return nil, err
 	}
-	after := make(map[uuid.UUID]int64, len(items))
-	if res.replay != nil {
-		for _, it := range res.replay.Items {
-			id, err := uuid.Parse(it.ResourceID)
-			if err != nil {
-				return nil, fmt.Errorf("httpapi/catalog：稽核列 %s 的商品 ID %q：%w", res.replay.AuditLogID, it.ResourceID, err)
-			}
-			after[id] = it.VersionAfter
-		}
-	} else {
-		for _, it := range done {
-			after[it.ProductID] = it.VersionAfter
-		}
+	return connect.NewResponse(out), nil
+}
+
+func archivedProducts(items []catalog.VersionedProduct, done []catalog.UnpublishedItem) (*pb.BatchArchiveProductsResponse, error) {
+	after := make(map[uuid.UUID]int64, len(done))
+	for _, it := range done {
+		after[it.ProductID] = it.VersionAfter
 	}
 	out := &pb.BatchArchiveProductsResponse{Products: make([]*pb.ArchivedProduct, len(items))}
 	for i, it := range items {
@@ -519,5 +539,5 @@ func (h *App) BatchArchiveProducts(ctx context.Context, req *connect.Request[pb.
 			ProductId: it.ProductID.String(), Etag: catalog.Etag(v), Status: rpc.EnumToProto[pb.ProductStatus](catalog.StatusArchived),
 		}
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }

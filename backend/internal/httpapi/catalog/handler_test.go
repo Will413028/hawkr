@@ -232,7 +232,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	images := characterize.Images(t)
 	m, acting := &fakeModule{}, &fakeActing{}
-	app, err := NewApp(m, acting, &fakeRunner{}, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	app, err := NewApp(m, acting, &fakeRunner{}, &fakeIdem{}, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 		t.Fatal("不存在的代行能力要不能啟動")
 	}
 	r := newRig(t)
-	if _, err := newApp(map[string]declaration{}, r.m, r.acting, &fakeRunner{}, characterize.Images(t), slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(map[string]declaration{}, r.m, r.acting, &fakeRunner{}, &fakeIdem{}, characterize.Images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("空的宣告表要不能啟動")
 	}
 }
@@ -603,7 +603,7 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"上架沒有主圖", catalog.ErrActiveRequiresGalleryImage, noPaths, connect.CodeFailedPrecondition, "", nil},
 		{"商品有進行中的措施", catalog.ErrActiveMeasure, noPaths, connect.CodeFailedPrecondition, "PRODUCT_HAS_ACTIVE_MEASURE", nil},
 		{"商品有待處理的比對待審", catalog.ErrMatchReviewPending, noPaths, connect.CodeFailedPrecondition, "CONTENT_MATCH_REVIEW_PENDING", nil},
-		{"request_id 內容不同", catalog.ErrIdempotencyKeyReused, createPaths, connect.CodeInvalidArgument, "", []string{"request_id"}},
+		{"request_id 內容不同", catalog.ErrIdempotencyKeyReused, createPaths, connect.CodeInvalidArgument, "IDEMPOTENCY_KEY_REUSED", []string{"request_id"}},
 		{"庫存不足", &catalog.InsufficientStockError{}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
 		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
 		{"標題必填", &catalog.InvalidInputError{Field: "Title", Reason: catalog.ReasonRequired}, createPaths, connect.CodeInvalidArgument, "", []string{"product.title"}},

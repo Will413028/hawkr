@@ -84,7 +84,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 批次上限 50。
 - 動作（24 個）、原因碼與能力（11 個）都有 DB CHECK。`products.delete` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete`），要代行刪除必須在授權裡明確授予（D75）。
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
-- 代行 Connect 的單段寫入在同一個 transaction 另寫 `operation_replays` 一列（主鍵兼外鍵 `audit_log_id`），存寫入後的資源快照（商品、或貼文與排程時間）；同一個 session 的重送只從它回應、不讀資源；session 結束後週期 job `delegation.delete_ended_replays` 刪列，稽核列不動；回應列不在時當新請求重驗 session（ADR `2026-09-27-delegation-module`「代行重送回第一次的結果」修訂）。
+- 代行 Connect 的重送由 API 層的冪等紀錄回應（`platform/idempotency`，catalog 規格「request_id」一節），不再讀 `operation_replays`；重播在冪等紀錄的 transaction 之外記一列 `SUCCEEDED` 稽核（`RecordDelegatedReplay`），被拒的嘗試記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾）。session 檢查在冪等層之前與寫入內各做一次。`operation_replays` 已停寫，連同 `delegation.delete_ended_replays` 由 B4-6b2a3b2 刪除。
 
 ## 7. 管理員代行資格
 

@@ -582,11 +582,10 @@ INSERT INTO delegation.admin_operation_audit_logs (
     $5, $6, $7,
     'INTERACTIVE', $8, $9, $10, $11::text, $12,
     'SUCCEEDED',
-    $13, $14, $15::text, $16,
-    $17, $18,
-    $19, $20::timestamptz, date_trunc('second', $20::timestamptz)
+    $13, $14, NULL, $15,
+    $16, $17,
+    $18, $19::timestamptz, date_trunc('second', $19::timestamptz)
 )
-ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
@@ -605,7 +604,6 @@ type InsertSucceededAuditLogParams struct {
 	ResourceName          *string
 	RequestID             string
 	CorrelationID         string
-	IdempotencyKey        string
 	PayloadHash           *string
 	ResourceVersionBefore *int64
 	UserAgent             *string
@@ -629,7 +627,6 @@ func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceed
 		arg.ResourceName,
 		arg.RequestID,
 		arg.CorrelationID,
-		arg.IdempotencyKey,
 		arg.PayloadHash,
 		arg.ResourceVersionBefore,
 		arg.UserAgent,
@@ -859,4 +856,15 @@ func (q *Queries) SetAuditLogOutcome(ctx context.Context, arg SetAuditLogOutcome
 		&i.ConfirmedAt,
 	)
 	return i, err
+}
+
+const succeededAuditLogExists = `-- name: SucceededAuditLogExists :one
+SELECT EXISTS (SELECT 1 FROM delegation.admin_operation_audit_logs WHERE id = $1 AND result = 'SUCCEEDED')
+`
+
+func (q *Queries) SucceededAuditLogExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, succeededAuditLogExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

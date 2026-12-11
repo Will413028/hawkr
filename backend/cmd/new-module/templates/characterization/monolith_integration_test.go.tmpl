@@ -36,6 +36,7 @@ import (
 	"{{.Module}}/internal/modules/social"
 	"{{.Module}}/internal/platform/bizcalendar"
 	"{{.Module}}/internal/platform/events"
+	"{{.Module}}/internal/platform/idempotency"
 	"{{.Module}}/internal/platform/migrate"
 	"{{.Module}}/internal/platform/testdb"
 )
@@ -59,7 +60,7 @@ func monolith(t *testing.T) *connectDriver {
 	})
 	del := delegation.New(delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
-		Ready: d.Ping, Identity: id, Delegation: del, Logger: log,
+		Ready: d.Ping, Identity: id, Delegation: del, Idempotency: &idempotency.Store{}, Logger: log,
 		Buyer: &buyer.Module{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
 		ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), DashboardOrders: noDashboardOrders{},
 	})

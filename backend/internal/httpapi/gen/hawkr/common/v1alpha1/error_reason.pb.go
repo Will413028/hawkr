@@ -195,6 +195,8 @@ const (
 	ErrorReason_INSUFFICIENT_STOCK           ErrorReason = 57
 	ErrorReason_CART_LINE_LIMIT_REACHED      ErrorReason = 58
 	ErrorReason_RESTOCK_PRODUCT_DISCONTINUED ErrorReason = 59
+	ErrorReason_IDEMPOTENCY_KEY_REUSED       ErrorReason = 60
+	ErrorReason_REQUEST_IN_PROGRESS          ErrorReason = 61
 )
 
 // Enum value maps for ErrorReason.
@@ -259,6 +261,8 @@ var (
 		57: "INSUFFICIENT_STOCK",
 		58: "CART_LINE_LIMIT_REACHED",
 		59: "RESTOCK_PRODUCT_DISCONTINUED",
+		60: "IDEMPOTENCY_KEY_REUSED",
+		61: "REQUEST_IN_PROGRESS",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":     0,
@@ -320,6 +324,8 @@ var (
 		"INSUFFICIENT_STOCK":           57,
 		"CART_LINE_LIMIT_REACHED":      58,
 		"RESTOCK_PRODUCT_DISCONTINUED": 59,
+		"IDEMPOTENCY_KEY_REUSED":       60,
+		"REQUEST_IN_PROGRESS":          61,
 	}
 )
 
@@ -354,7 +360,7 @@ var File_hawkr_common_v1alpha1_error_reason_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xee\f\n" +
+	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xa3\r\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10VERSION_CONFLICT\x10\x01\x12\x14\n" +
@@ -415,7 +421,9 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x1cCONTENT_MATCH_REVIEW_PENDING\x108\x12\x16\n" +
 	"\x12INSUFFICIENT_STOCK\x109\x12\x1b\n" +
 	"\x17CART_LINE_LIMIT_REACHED\x10:\x12 \n" +
-	"\x1cRESTOCK_PRODUCT_DISCONTINUED\x10;\"\x04\b\"\x10\"*\x13RFQ_ALREADY_AWARDEDB\x82\x02\n" +
+	"\x1cRESTOCK_PRODUCT_DISCONTINUED\x10;\x12\x1a\n" +
+	"\x16IDEMPOTENCY_KEY_REUSED\x10<\x12\x17\n" +
+	"\x13REQUEST_IN_PROGRESS\x10=\"\x04\b\"\x10\"*\x13RFQ_ALREADY_AWARDEDB\x82\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x10ErrorReasonProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (

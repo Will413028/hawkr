@@ -46,60 +46,6 @@
       "why": "catalog 的 service 沒掛載而契約測試不再豁免。"
     },
     {
-      "id": "catalog-replay-reads-back-product",
-      "stack": "go",
-      "file": "backend/internal/httpapi/catalog/seller.go",
-      "old": "\t\tsnap, err := moddelegation.ReplayedSnapshot[catalog.Product](*res.replay)",
-      "new": "\t\tsnap, err := h.m.Product(ctx, res.store, uuid.MustParse(res.replay.ResourceID))",
-      "test": "internal/httpapi/catalog ^TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct$",
-      "why": "代行商品重送改回讀回資源，兩次之間商品被刪就回 NOT_FOUND。"
-    },
-    {
-      "id": "social-replay-drops-schedule-time",
-      "stack": "go",
-      "file": "backend/internal/httpapi/social/delegated.go",
-      "old": "\t\tpost, publishAt = snap.Post, snap.PublishAt",
-      "new": "\t\tpost, publishAt = snap.Post, nil",
-      "test": "internal/httpapi/social ^TestReplayAnswersFromTheAuditSnapshotWithoutReadingThePost$",
-      "why": "代行排程重送不回第一次的排程時間。"
-    },
-    {
-      "id": "product-audit-without-snapshot",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\tsnap, err := json.Marshal(e.Snapshot)\n",
-      "new": "\tvar snap json.RawMessage\n\t_, err := json.Marshal(e.Snapshot)\n",
-      "test": "internal/modules/delegation ^TestDelegatedProductReplayAnswersFromTheAuditRowAfterTheProductIsGone$",
-      "why": "商品代行稽核列不存寫入後的快照，重送沒有結果可回。"
-    },
-    {
-      "id": "post-audit-without-snapshot",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\tsnap, err := json.Marshal(snapshot)\n",
-      "new": "\tvar snap json.RawMessage\n\t_, err := json.Marshal(snapshot)\n",
-      "test": "internal/modules/delegation ^TestReplayWithTheSamePayloadDoesNotCallSocialAgain$",
-      "why": "貼文代行稽核列不存寫入後的快照，重送沒有結果可回。"
-    },
-    {
-      "id": "replay-sweep-ignores-session-state",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/internal/store/operation_replays.sql.go",
-      "old": "WHERE s.ended_at IS NOT NULL OR",
-      "new": "WHERE true OR s.ended_at IS NOT NULL OR",
-      "test": "internal/modules/delegation ^TestReplayResponsesAreDeletedAfterTheSessionEndsAndTheAuditRowIsUntouched$",
-      "why": "清理不看 session 是否結束，進行中的 session 重送沒有結果可回。"
-    },
-    {
-      "id": "replay-expired-key-is-internal-error",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\t\tif err := model.CheckSession(c.Session, c.Method.Capability); err != nil {\n\t\t\treturn DelegatedWriteResult{}, err\n\t\t}\n\t\treturn DelegatedWriteResult{}, replayReadError{",
-      "new": "\t\treturn DelegatedWriteResult{}, replayReadError{",
-      "test": "internal/modules/delegation ^TestReplayResponsesAreDeletedAfterTheSessionEndsAndTheAuditRowIsUntouched$",
-      "why": "回應刪掉後的重送不當成新請求重驗 session，回內部錯誤而不是 session 的拒絕。"
-    },
-    {
       "id": "replay-snapshot-sweep-not-registered",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
@@ -152,15 +98,6 @@
       "new": "case catalog.PurchaseNotPurchasable:\n\t\tavailability = catalog.AvailabilityOutOfStock",
       "test": "internal/app ^TestBuyerSkusReportsAnArchivedProductAsDiscontinued$",
       "why": "補貨的 SKU 查詢不看商品狀態，下架商品被當成售完而可訂閱（D70）。"
-    },
-    {
-      "id": "b4-6b1c4-deleted-sku-not-discontinued",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/product/read.go",
-      "old": "\tif !r.Live {",
-      "new": "\tif false {",
-      "test": "internal/httpapi/catalog ^TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted$",
-      "why": "已刪除的 SKU 回應仍依庫存報有貨（D70）。"
     },
     {
       "id": "b4-6b1c4-card-offers-restock-when-discontinued",
@@ -460,15 +397,6 @@
       "why": "略過缺少 case_reference 的檢查，session 建立錯誤地成功。"
     },
     {
-      "id": "b4-6b2a1-payload-hash-ignores-content",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "raw, _ := json.Marshal(parts)",
-      "new": "raw, _ := json.Marshal([]any{})",
-      "test": "internal/modules/delegation ^TestReplayWithTheSamePayloadDoesNotCallSocialAgain$",
-      "why": "忽略請求內容計算 payload hash，同 request_id 的不同內容會被當成重放。"
-    },
-    {
       "id": "b4-6b2a2-delete-event-drops-actor",
       "file": "backend/internal/modules/catalog/internal/product/product.go",
       "old": "model.ProductDeleted{ProductWritten: s.written(before, actor)}",
@@ -525,9 +453,9 @@
     {
       "id": "b4-6b2a3-delegated-write-skips-audit",
       "stack": "go",
-      "file": "backend/internal/httpapi/catalog/seller.go",
-      "old": "\tres, err := h.runner.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {\n\t\treturn fn(ctx, delegatedScope(c, st, actor))\n\t})",
-      "new": "\tres, err := moddelegation.DelegatedWriteResult{Store: seller.Store{StoreID: c.Session.Target.StoreID}}, fn(ctx, delegatedScope(c, seller.Store{StoreID: c.Session.Target.StoreID}, nil))",
+      "file": "backend/internal/httpapi/delegation/operation.go",
+      "old": "\t\tres, err := runner.DelegatedWrite(ctx, c, w.Audit, func(",
+      "new": "\t\tres, err := func(ctx context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, f func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {\n\t\t\treturn moddelegation.DelegatedWriteResult{}, f(ctx, seller.Store{StoreID: c.Session.Target.StoreID}, nil)\n\t\t}(ctx, c, w.Audit, func(",
       "test": "internal/httpapi/catalog ^TestEveryDelegatedWriteGoesThroughTheAuditedComponent$",
       "why": "代行寫入略過 DelegatedWrite：不稽核、不防重送"
     },
@@ -584,6 +512,33 @@
       "new": "",
       "test": "internal/modules/catalog ^TestDelegatedStockWriteWithAUsedRequestIDReportsAReplayWithoutAnEvent$",
       "why": "代行以用過的 request_id 重送庫存寫入時靜默成功、不發事件，DelegatedWrite 找不到稽核列回 internal"
+    },
+    {
+      "id": "b4-6b2a3b1-idempotency-hash-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\t\tif !bytes.Equal(storedHash, hash) {",
+      "new": "\t\t\tif false && !bytes.Equal(storedHash, hash) {",
+      "test": "internal/platform/idempotency ^TestDifferentContentUnderTheSameKeyIsRejected$",
+      "why": "同鍵不同內容不比對雜湊，重播了別的請求的回應"
+    },
+    {
+      "id": "b4-6b2a3b1-idempotency-replay-reruns",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\t\tres = Result{Replayed: true, Response: response, Error: stored}\n\t\t\treturn nil\n",
+      "new": "\t\t\t_, _ = response, stored\n",
+      "test": "internal/platform/idempotency ^TestSuccessIsStoredWithTheWriteAndReplayedWithoutRunningAgain$",
+      "why": "重送不回存下的回應而重新執行，讀到目前的資源"
+    },
+    {
+      "id": "b4-6b2a3b1-idempotency-record-outside-tx",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\tif err := s.save(ctx, key, hash, \"OK\", out, nil, now); err != nil {",
+      "new": "\t\tif err := s.save(db.WithoutTx(ctx), key, hash, \"OK\", out, nil, now); err != nil {",
+      "test": "internal/platform/idempotency ^TestTheRecordCommitsWithTheWriteOrNotAtAll$",
+      "why": "冪等紀錄不在寫入的 transaction 內，寫入回滾時紀錄仍留下"
     }
   ]
 }

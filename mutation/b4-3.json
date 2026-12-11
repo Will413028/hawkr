@@ -211,8 +211,8 @@
    "id": "seller-set-stock-expected-ignored",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor), setPaths)",
-   "new": "msg.GetQuantity(), msg.GetQuantity(), s.actor), setPaths)",
+   "old": "h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor)",
+   "new": "h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetQuantity(), s.actor)",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "SetStock 把 expected_quantity 換成要設的值而不是請求送來的現值：以讀到的現值設定的合法呼叫被判定庫存不符，A 設定庫存成功的斷言要紅。"
   },
@@ -476,15 +476,6 @@
    "new": "\tquery := msg.GetQuery()\n\tif err := tooLong(\"query\", query, maxSuggestRunes); err != nil {",
    "test": "internal/httpapi/catalog ^TestSuggestProductNamesNormalizesTheQueryBeforeCheckingAndPassingIt$",
    "why": "名稱建議不先去頭尾空白：頭尾空白佔長度上限、模組收到帶空白的關鍵字，去空白後剛好是上限的關鍵字會被拒，測試要紅。"
-  },
-  {
-   "id": "stock-readback-excludes-deleted-sku",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-   "old": "AS live\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2\n",
-   "new": "AS live\nFROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id\nWHERE s.id = $1 AND p.store_id = $2 AND s.deleted_at IS NULL AND p.deleted_at IS NULL\n",
-   "test": "internal/httpapi/catalog ^TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted$",
-   "why": "庫存調整後的讀回排除已刪除的 SKU 與商品：已生效的操作在並行刪除或重送時回 not_found，測試要紅。"
   }
  ]
 }
