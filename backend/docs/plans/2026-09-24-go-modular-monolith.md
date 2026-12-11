@@ -406,7 +406,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - CodeMeta `ShippingTemperature`、`ProductCertification*` 值域與 design token 之外的生成物。
 - [x] **B5 productimport**：不改寫，整個移除（Will 2026-11-15 範圍裁切，ADR `2026-10-27-general-ecommerce-scope-cut` 文末的 2026-11-15 修訂）。Java product-import-service、gateway 的 `/app/product_import_jobs` 端點、product 與 media 的匯入專用 RPC 與資料表、MQ 拓撲與 CodeMeta 值域一併刪除。
 - [x] **B6 cart**（完成，2026-12-11，B6-1 到 B6-6c，PR #608–#623）
-  - 計畫與進度見 `2026-12-08-b6-cart.md`（決定 D0–D20，Will 2026-12-08、2026-12-11）：只有登入買家的極簡購物車，不存快照；每位買家一列 `cart.carts` 當鎖與修改時間，90 天未修改整台刪（D18、D20）；結帳扣住歸 B8；運費預覽用 seller 報價純函式。沿用盤點 `backend/internal/modules/cart/CARRYOVER.md`。
+  - 決定見 ADR `docs/adr/2026-12-08-cart-b6-design.md`（D0–D20，Will 2026-12-08 至 2026-12-11）。計畫已刪除，取回：`git show 3ff8f4b51:./backend/docs/plans/2026-12-08-b6-cart.md`（附件：`git show 3ff8f4b51:./backend/docs/plans/2026-12-08-b6-cart/<附件>`）：只有登入買家的極簡購物車，不存快照；每位買家一列 `cart.carts` 當鎖與修改時間，90 天未修改整台刪（D18、D20）；結帳扣住歸 B8；運費預覽用 seller 報價純函式。沿用盤點 `backend/internal/modules/cart/CARRYOVER.md`。
   - 延後項：
     - `cart.proto` 與 Java 引用的那組項目，觸發是 B8 刪 Java order-service，列在 B8 段。
     - 訪客購物車：觸發是產品決定開放未登入加入購物車（之後加 `CartPublicService` 與合併，v1alpha1 可加）。

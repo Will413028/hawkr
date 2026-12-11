@@ -1,6 +1,6 @@
 # cart 模組行為規格
 
-本文是單體 `cart` 模組行為的唯一來源。設計決定見 ADR `docs/adr/2026-12-08-cart-b6-design.md` 與計畫 `backend/docs/plans/2026-12-08-b6-cart.md`（D0–D12）。
+本文是單體 `cart` 模組行為的唯一來源。設計決定見 ADR `docs/adr/2026-12-08-cart-b6-design.md` （D0–D20；B6 計畫已刪除，取回：`git show 3ff8f4b51:./backend/docs/plans/2026-12-08-b6-cart.md`）。
 
 ## 1. 範圍與公開介面
 

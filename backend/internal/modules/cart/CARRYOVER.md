@@ -2,7 +2,7 @@
 
 ## 沿用盤點
 
-cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模組完成的定義」）。逐項的舊行為與去向在 `backend/docs/plans/2026-12-08-b6-cart/interface-inventory.md`，決定見 B6 計畫 D0–D12。
+cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模組完成的定義」）。逐項的舊行為與去向在 B6 計畫附件 `interface-inventory.md`（計畫已刪除，取回：`git show 3ff8f4b51:./backend/docs/plans/2026-12-08-b6-cart/interface-inventory.md`），決定見 ADR `docs/adr/2026-12-08-cart-b6-design.md` D0–D20。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
