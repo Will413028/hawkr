@@ -14,6 +14,7 @@ import (
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
@@ -294,5 +295,46 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 	}
 	if m.products(t, storeID) != 1 || m.storeRequests(t, rid) != 1 {
 		t.Fatal("釋放後應只建立一個商品與一筆冪等紀錄")
+	}
+}
+
+func TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain(t *testing.T) {
+	m := startMonolith(t)
+	ctx := t.Context()
+	token, store := m.newCustomer(t, true)
+	owner := m.ownerClient(token)
+	category := m.leafCategory(t)
+
+	m.media.SetFailConfirm(apperr.FailedPrecondition("圖片還在處理"))
+	rid := newRequestID()
+	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "圖片處理中")}
+	_, err := owner.CreateProduct(ctx, connect.NewRequest(req))
+	wantCode(t, err, connect.CodeInvalidArgument)
+	if n := m.storeRequests(t, rid); n != 0 {
+		t.Fatalf("圖片未就緒後冪等紀錄 = %d，預期 0", n)
+	}
+	_, err = owner.CreateProduct(ctx, connect.NewRequest(req))
+	wantCode(t, err, connect.CodeInvalidArgument)
+	if n := m.storeRequests(t, rid); n != 0 {
+		t.Fatalf("同鍵重送後冪等紀錄 = %d，預期 0", n)
+	}
+
+	m.media.SetFailConfirm(nil)
+	res, err := owner.CreateProduct(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("圖片就緒後同鍵重送 = %v，預期成功", err)
+	}
+	if res.Msg.GetProduct().GetId() == "" {
+		t.Fatal("成功的回應沒有商品")
+	}
+	if m.storeRequests(t, rid) != 1 {
+		t.Fatal("成功後應留一筆冪等紀錄")
+	}
+	storeID, err := strconv.ParseInt(store, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := m.products(t, storeID); n != 1 {
+		t.Fatalf("商品數 = %d，預期 1", n)
 	}
 }

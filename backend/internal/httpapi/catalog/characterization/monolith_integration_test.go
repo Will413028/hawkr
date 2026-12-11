@@ -102,6 +102,7 @@ type monolith struct {
 	srv        *httptest.Server
 	adminToken string
 	delegation *delegation.Module
+	media      *media.Fake
 }
 
 func startMonolith(t *testing.T) *monolith {
@@ -136,7 +137,8 @@ func startMonolith(t *testing.T) *monolith {
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Now: time.Now, Logger: log})
-	catalogModule := catalogmod.New(catalogmod.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	fakeMedia := media.NewFake()
+	catalogModule := catalogmod.New(catalogmod.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: fakeMedia, Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +163,7 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	ch.GrantAdminOwner(t, id, adminToken)
-	return &monolith{db: d, identity: id, buyers: buyers, sellers: sellers, srv: srv, adminToken: adminToken, delegation: delegations}
+	return &monolith{media: fakeMedia, db: d, identity: id, buyers: buyers, sellers: sellers, srv: srv, adminToken: adminToken, delegation: delegations}
 }
 
 func (m *monolith) newCustomer(t *testing.T, withStore bool) (token, storeID string) {

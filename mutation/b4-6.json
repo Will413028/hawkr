@@ -602,6 +602,15 @@
       "new": "\t\t_ = delegable\n",
       "test": "internal/httpapi/catalog/characterization ^TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached$",
       "why": "代行寫入同時帶著停權顧客的 session 時被當成 App 寫入擋下（ACCOUNT_SUSPENDED），代行操作被無關的顧客憑證破壞。"
+    },
+    {
+      "id": "b4-6b2a3b1-media-wait-stored",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\tapperr.KindNotFound:           true,\n",
+      "new": "\tapperr.KindNotFound:           true,\n\tapperr.KindInvalidInput:       true,\n",
+      "test": "internal/httpapi/catalog/characterization ^TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain$",
+      "why": "驗證失敗（圖片還在處理）被存下並重播：圖片就緒後用同一個 request_id 重送仍拿到舊錯誤 24 小時。"
     }
   ]
 }
