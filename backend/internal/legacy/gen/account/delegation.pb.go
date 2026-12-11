@@ -5441,7 +5441,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x04 \x01(\tR\x05after\"\x9e\b\n" +
+	"\x05after\x18\x04 \x01(\tR\x05after\"\xbd\b\n" +
 	"\rAuditLogEntry\x12 \n" +
 	"\faudit_log_id\x18\x01 \x01(\tR\n" +
 	"auditLogId\x12\x1d\n" +
@@ -5479,7 +5479,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\vreason_code\x18\x1c \x01(\tR\n" +
 	"reasonCode\x12!\n" +
 	"\freason_label\x18\x1d \x01(\tR\vreasonLabelB\x0f\n" +
-	"\r_confirmed_atJ\x04\b\f\x10\rJ\x04\b\x16\x10\x17J\x04\b\x18\x10\x19R\tclient_ip\"\x90\x01\n" +
+	"\r_confirmed_atJ\x04\b\f\x10\rJ\x04\b\x16\x10\x17J\x04\b\x18\x10\x19R\x10operation_reasonR\tclient_ipR\vnotified_at\"\x90\x01\n" +
 	"\x10PreflightRequest\x12$\n" +
 	"\x0eactor_admin_id\x18\x01 \x01(\tR\factorAdminId\x12&\n" +
 	"\x0ftarget_store_id\x18\x02 \x01(\tR\rtargetStoreId\x12\x1d\n" +
@@ -5582,7 +5582,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x04data\x18\x03 \x01(\v2 .hawkr.account.RedeemHandoffDataR\x04data\"\x88\x01\n" +
 	"\x11RedeemHandoffData\x121\n" +
 	"\x14operation_credential\x18\x01 \x01(\tR\x13operationCredential\x12@\n" +
-	"\asession\x18\x02 \x01(\v2&.hawkr.account.OperationSessionSummaryR\asession\"\xac\x04\n" +
+	"\asession\x18\x02 \x01(\v2&.hawkr.account.OperationSessionSummaryR\asession\"\xcd\x04\n" +
 	"\x18RecordAuditIntentRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
@@ -5604,7 +5604,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\n" +
 	"user_agent\x18\x0e \x01(\tR\tuserAgent\x12!\n" +
 	"\fpayload_hash\x18\x0f \x01(\tR\vpayloadHash\x12\x16\n" +
-	"\x06origin\x18\x11 \x01(\tR\x06originJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\tclient_ip\"\x83\x01\n" +
+	"\x06origin\x18\x11 \x01(\tR\x06originJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\x10operation_reasonR\tclient_ipR\rnotify_seller\"\x83\x01\n" +
 	"\x19RecordAuditIntentResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x128\n" +
@@ -5673,7 +5673,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x19GetSessionSummaryResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x125\n" +
-	"\x04data\x18\x03 \x01(\v2!.hawkr.account.SessionSummaryDataR\x04data\"\xe7\a\n" +
+	"\x04data\x18\x03 \x01(\v2!.hawkr.account.SessionSummaryDataR\x04data\"\xf8\a\n" +
 	"\x12SessionSummaryData\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
@@ -5701,7 +5701,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\v_revoked_atB\x16\n" +
 	"\x14_revoked_by_admin_idB \n" +
 	"\x1e_revoked_by_admin_display_nameB\x10\n" +
-	"\x0e_revoke_reasonJ\x04\b\f\x10\r\"\xfb\x05\n" +
+	"\x0e_revoke_reasonJ\x04\b\f\x10\rR\x0fnotified_seller\"\xfb\x05\n" +
 	"\x1fDelegatedOperationSessionRecord\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
