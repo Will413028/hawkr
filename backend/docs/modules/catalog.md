@@ -102,7 +102,15 @@
 - `UnpublishProducts`（D29）原子批次下架：商品依 ID 升序鎖列，任一項版本與目前不符整批回 `*BatchVersionConflictError`（`errors.Is(err, ErrVersionConflict)` 成立，列出全部衝突的商品）、沒有寫入；已經下架的項目視為成功（不改版本，`VersionBefore` 與 `VersionAfter` 都是目前版本）；代行者的批次裡有草稿商品整批回 `*BatchNotPublishedError`（`errors.Is(err, ErrNotPublished)`，列出全部草稿）、沒有寫入；別家或不存在的商品整批回 `ErrProductNotFound`；成功發一個 `ProductsUnpublished`（項目依商品 ID 升序），並把同一份項目回給呼叫方（呼叫方據它組回應，不再讀商品）。
 - 代行者可以把商品切回草稿（`ProductDrafted`，已是草稿時 `ProductDraftRepeated`；店主同樣發這兩個事件），不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
 - `DeleteProduct(ctx, storeID, productID, version, actor)`、`AdjustStock`、`SetStock` 帶代行者參數（店主傳 nil）。帶代行者時在寫入的 transaction 內發 `ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`，要有稽核 handler 才發得出去；店主呼叫不發這三個事件（沒有其他訂閱者，不為它多讀商品）。`ProductStockAdjusted`、`ProductStockSet` 帶寫入後讀出的商品；`ProductDeleted` 帶刪除前讀出的商品與當時的版本（刪除後讀不到商品，稽核記的是被刪掉的內容）。庫存寫入不改商品版本，事件的版本是當下版本。
-- 刪除已刪除的商品：店主回成功（冪等，沒有 `request_id`）；代行者回 `ErrProductNotFound`，因為沒有可記進稽核列的商品，同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前回第一次的結果。重送的庫存操作（同 key）不發事件。
+- 刪除已刪除的商品：店主回成功（冪等；請求的 `request_id` 不當成冪等鍵）；代行者回 `ErrProductNotFound`，因為沒有可記進稽核列的商品，同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前回第一次的結果。重送的庫存操作（同 key）不發事件。
+
+## 9a. 店主與代行共用的 `SellerCatalogAppService`（B4-6b2a3，D74、D75）
+
+- 店主與代行呼叫同一支 service（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）；沒有 `CatalogDelegatedService`。請求帶 `X-HK-Operation-Session` 就是代行：目標店家只來自 session，以 session 的代行能力授權，不讀帳號；沒帶就是店主，以帳號的賣家能力（`seller.CapProductManage`）授權。
+- 每支方法在 `internal/httpapi/catalog/declaration.go` 同時宣告賣家能力與代行能力、稽核動作，缺漏或多出都不能啟動：`ListMyProducts`、`GetMyProduct`、`CountMyProducts` 是 `products.read`；`CreateProduct`、`UpdateProduct`、`AdjustStock`、`SetStock` 是 `products.write`；`SetProductStatus`、`BatchArchiveProducts` 是 `products.publish`；`DeleteProduct` 是 `products.delete`（預設不授予，D75）。`SetProductStatus` 的稽核動作依目標狀態：`ACTIVE` 記 `PRODUCT_PUBLISH`、`ARCHIVED` 記 `PRODUCT_UNPUBLISH`、`DRAFT` 記 `PRODUCT_DRAFT`。
+- 所有寫入必填 `request_id`（UUIDv4，AIP-155）。代行時它是稽核列的請求鍵：同 session 同 `request_id` 重送回第一次的結果（商品寫入從稽核快照回，不讀商品），內容不同回 `FAILED_PRECONDITION`（delegation 的 `IDEMPOTENCY_KEY_REUSED`；店主的冪等鍵重用是 `INVALID_ARGUMENT`，兩者不一致，待決）。店主時 `CreateProduct`、`AdjustStock`、`SetStock` 以它當冪等鍵（第 3、5 節）；`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`BatchArchiveProducts` 驗證格式但不當成冪等鍵（etag 已讓重送安全）。代行的 `audit_log_id` 不進回應。
+- 代行的 `ListMyProducts` 每頁最多 50 筆（`page_size` 更大時夾到 50），店主照共通上限。
+- `BatchArchiveProducts`：1 到 50 項 `{product_id, etag}`，商品不得重複；整批原子（第 9 節 `UnpublishProducts`）：任一項版本不符回 `ABORTED` 與 `VERSION_CONFLICT`（`conflictingProductIds`），代行的批次含草稿回 `FAILED_PRECONDITION` 與 `PRODUCT_NOT_PUBLISHED`（`notPublishedProductIds`），都不寫入；回應依請求順序列出每項的新 etag 與 `ARCHIVED`。代行的請求內容雜湊與項目順序無關。
 
 ## 10. 商品措施證據（B4-5c）
 

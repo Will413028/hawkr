@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -15,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-const OperationSessionHeader = "X-HK-Operation-Session"
+const OperationSessionHeader = rpc.OperationSessionHeader
 
 type Sessions interface {
 	ResolveDelegation(ctx context.Context, credential string, activity bool) (moddelegation.DelegationSession, error)
@@ -73,7 +74,21 @@ type interceptor struct {
 	logger   *slog.Logger
 }
 
+func (d Declaration) Procedures() []string {
+	out := make([]string, 0, len(d.Methods))
+	for p := range d.Methods {
+		out = append(out, p)
+	}
+	slices.Sort(out)
+	return out
+}
+
 func (i *interceptor) enter(ctx context.Context, procedure string, header http.Header) (context.Context, error) {
+	if header.Get(OperationSessionHeader) == "" {
+		if audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp {
+			return ctx, nil
+		}
+	}
 	method, ok := i.table[procedure]
 	if !ok {
 		return ctx, fmt.Errorf("httpapi/delegation：%s 沒有能力宣告", procedure)

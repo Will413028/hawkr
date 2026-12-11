@@ -32,6 +32,7 @@ type SellerModule interface {
 	UpdateProduct(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
 	SetProductStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to catalog.ProductStatus, actor *delegatedactor.Actor) (catalog.Product, error)
 	DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error
+	UnpublishProducts(ctx context.Context, storeID int64, items []catalog.VersionedProduct, actor *delegatedactor.Actor) ([]catalog.UnpublishedItem, error)
 	AdjustStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error
 	SetStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error
 }

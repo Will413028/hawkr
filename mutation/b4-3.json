@@ -193,8 +193,8 @@
    "id": "seller-store-from-account-id",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "return caller{storeID: st.StoreID, accountID: p.ID}, nil",
-   "new": "return caller{storeID: p.ID + 0*st.StoreID, accountID: p.ID}, nil",
+   "old": "return scope{storeID: st.StoreID, uploader: media.Uploader{ID: p.ID}}, nil",
+   "new": "return scope{storeID: p.ID + 0*st.StoreID, uploader: media.Uploader{ID: p.ID}}, nil",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "賣家方法的店家不取自 seller.ActingStore 而取帳號 ID（store_id 與 account_id 是不同號碼空間）：店家的商品讀寫都找不到，A 讀自己商品的斷言要紅。"
   },
@@ -211,8 +211,8 @@
    "id": "seller-set-stock-expected-ignored",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "msg.GetQuantity(), msg.GetExpectedQuantity(), nil); err != nil",
-   "new": "msg.GetQuantity(), msg.GetQuantity(), nil); err != nil",
+   "old": "msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor), setPaths)",
+   "new": "msg.GetQuantity(), msg.GetQuantity(), s.actor), setPaths)",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "SetStock 把 expected_quantity 換成要設的值而不是請求送來的現值：以讀到的現值設定的合法呼叫被判定庫存不符，A 設定庫存成功的斷言要紅。"
   },
@@ -220,8 +220,8 @@
    "id": "seller-status-etag-dropped",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "h.m.SetProductStatus(ctx, c.storeID, id, version, to, nil)",
-   "new": "h.m.SetProductStatus(ctx, c.storeID, id, version*0, to, nil)",
+   "old": "h.m.SetProductStatus(ctx, s.storeID, id, version, to, s.actor)",
+   "new": "h.m.SetProductStatus(ctx, s.storeID, id, version*0, to, s.actor)",
    "test": "internal/httpapi/catalog ^TestSellerWritesCarryEtagAndRequestID$",
    "why": "切換狀態的 etag 沒有傳進模組：過時的 etag 不再回 VERSION_CONFLICT（版本 0 被模組當成缺 etag），etag 測試要紅。"
   },
@@ -238,8 +238,8 @@
    "id": "seller-set-stock-request-id-not-passed",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "c.storeID, rid.String(), sku, msg.GetQuantity()",
-   "new": "c.storeID, rid.String()[:0]+uuid.NewV7().String(), sku, msg.GetQuantity()",
+   "old": "h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity()",
+   "new": "h.m.SetStock(ctx, s.storeID, rid.String()[:0]+uuid.NewV7().String(), sku, msg.GetQuantity()",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "SetStock 每次用新的冪等鍵而不是請求的 request_id：同一個 request_id 重送時現值已不是預期值，回預期值不符而不是成功，測試要紅。"
   },

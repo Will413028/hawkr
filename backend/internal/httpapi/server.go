@@ -273,7 +273,7 @@ func mediaUploads(m *media.Module) httpmedia.DelegatedUploads {
 
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
 	return []connect.HandlerOption{
-		connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)),
+		connect.WithInterceptors(rpc.NewInterceptor(log, httpcatalog.DelegatedDeclaration.Procedures()...), adminauth.NewInterceptor(log)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 		connect.WithCompressMinBytes(compressMinBytes),
 	}
@@ -492,20 +492,15 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
-	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Images, deps.Logger)
+	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Delegation, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, opts...))
 	catalogDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpcatalog.DelegatedDeclaration)
 	if err != nil {
 		return nil, err
 	}
-	delegatedCatalog, err := httpcatalog.NewDelegated(deps.Delegation, deps.Catalog, deps.Images, deps.Logger)
-	if err != nil {
-		return nil, err
-	}
-	add(catalogv1alpha1connect.NewCatalogDelegatedServiceHandler(delegatedCatalog, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
+	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
 	catalogAdmin, err := httpcatalog.NewAdmin(deps.Catalog, deps.Images)
 	if err != nil {
 		return nil, err

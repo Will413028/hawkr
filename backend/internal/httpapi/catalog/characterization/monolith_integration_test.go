@@ -100,6 +100,7 @@ type monolith struct {
 	sellers    *seller.Module
 	srv        *httptest.Server
 	adminToken string
+	delegation *delegation.Module
 }
 
 func startMonolith(t *testing.T) *monolith {
@@ -138,9 +139,11 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
+	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: sellers, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	subscribeProductAudit(bus, delegations)
 	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: time.Now, Logger: log}),
+		Delegation: delegations,
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{},
 		IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
@@ -156,7 +159,7 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	ch.GrantAdminOwner(t, id, adminToken)
-	return &monolith{db: d, identity: id, buyers: buyers, sellers: sellers, srv: srv, adminToken: adminToken}
+	return &monolith{db: d, identity: id, buyers: buyers, sellers: sellers, srv: srv, adminToken: adminToken, delegation: delegations}
 }
 
 func (m *monolith) newCustomer(t *testing.T, withStore bool) (token, storeID string) {

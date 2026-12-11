@@ -220,8 +220,8 @@
    "id": "limit-constant-drifts-from-schema-check",
    "stack": "go",
    "file": "backend/internal/modules/catalog/internal/model/limits_gen.go",
-   "old": "MaxProductInputTitleRunes                  = 100",
-   "new": "MaxProductInputTitleRunes                  = 101",
+   "old": "MaxProductInputTitleRunes               = 100",
+   "new": "MaxProductInputTitleRunes               = 101",
    "test": "internal/modules/catalog/internal/model ^TestSchemaCheckLimitsMatchGeneratedConstants$",
    "why": "生成的上限與 schema.sql 的 CHECK 字面值不同：drift 測試要紅。"
   },

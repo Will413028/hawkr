@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -154,6 +155,16 @@ func (f *fakeModule) DeleteProduct(_ context.Context, storeID int64, _ uuid.UUID
 	return f.err
 }
 
+func (f *fakeModule) UnpublishProducts(_ context.Context, storeID int64, items []catalog.VersionedProduct, _ *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
+	f.rec("UnpublishProducts")
+	f.stores = append(f.stores, storeID)
+	out := make([]catalog.UnpublishedItem, len(items))
+	for i, it := range items {
+		out[i] = catalog.UnpublishedItem{ProductID: it.ProductID, VersionBefore: it.Version, VersionAfter: it.Version + 1, Changed: true}
+	}
+	return out, f.err
+}
+
 func (f *fakeModule) AdjustStock(_ context.Context, storeID int64, key string, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
 	f.rec("AdjustStock")
 	f.stores, f.keys, f.deltas = append(f.stores, storeID), append(f.keys, key), append(f.deltas, delta)
@@ -221,7 +232,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	images := characterize.Images(t)
 	m, acting := &fakeModule{}, &fakeActing{}
-	app, err := NewApp(m, acting, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	app, err := NewApp(m, acting, &fakeRunner{}, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,15 +327,15 @@ func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 			return e
 		},
 		func() error {
-			_, e := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{ProductId: id, Etag: "3", Product: sampleInput()}))
+			_, e := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: "3", Product: sampleInput()}))
 			return e
 		},
 		func() error {
-			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: id, Etag: "3", Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
+			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: "3", Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
 			return e
 		},
 		func() error {
-			_, e := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{ProductId: id}))
+			_, e := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id}))
 			return e
 		},
 		func() error {
@@ -395,7 +406,7 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 			t.Fatalf("缺 %s 的宣告要不能啟動", procedure)
 		}
 	}
-	extra := map[string]declaration{"/hawkr.catalog.v1alpha1.SellerCatalogAppService/Nope": requires(seller.CapProductManage)}
+	extra := map[string]declaration{"/hawkr.catalog.v1alpha1.SellerCatalogAppService/Nope": requires(seller.CapProductManage, productRead)}
 	for k, v := range declarations {
 		extra[k] = v
 	}
@@ -406,12 +417,16 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 	for k, v := range declarations {
 		bad[k] = v
 	}
-	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{capability: "CAP_NOPE"}
+	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{capability: "CAP_NOPE", delegated: productRead}
 	if err := checkDeclarations(bad, serviceDescriptor()); err == nil {
 		t.Fatal("不存在的能力要不能啟動")
 	}
+	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{capability: seller.CapProductManage, delegated: productMethod("products.nope", moddelegation.AuditProductStockSet)}
+	if err := checkDeclarations(bad, serviceDescriptor()); err == nil {
+		t.Fatal("不存在的代行能力要不能啟動")
+	}
 	r := newRig(t)
-	if _, err := newApp(map[string]declaration{}, r.m, r.acting, characterize.Images(t), slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(map[string]declaration{}, r.m, r.acting, &fakeRunner{}, characterize.Images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("空的宣告表要不能啟動")
 	}
 }
@@ -798,15 +813,15 @@ func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 			return e
 		}, "product"},
 		{"修改缺 etag", func() error {
-			_, e := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{ProductId: id, Product: sampleInput()}))
+			_, e := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Product: sampleInput()}))
 			return e
 		}, "etag"},
 		{"切換狀態缺 etag", func() error {
-			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: id, Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
+			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
 			return e
 		}, "etag"},
 		{"切換狀態是 UNSPECIFIED", func() error {
-			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: id, Etag: "3"}))
+			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: "3"}))
 			return e
 		}, "status"},
 		{"調整量為 0", func() error {
@@ -829,7 +844,7 @@ func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 			t.Errorf("%s：code=%v 欄位=%v，預期 invalid_argument 指向 %s", c.name, codeOf(err), fields, c.field)
 		}
 	}
-	if _, err := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{ProductId: id, Etag: "abc", Product: sampleInput()})); codeOf(err) != connect.CodeAborted {
+	if _, err := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: "abc", Product: sampleInput()})); codeOf(err) != connect.CodeAborted {
 		t.Fatalf("亂寫的 etag：%v", err)
 	}
 	if len(r.m.calls) != 0 {
@@ -844,16 +859,16 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 	ctx := signedIn()
 	id, sku := uuid.UUID{1}.String(), uuid.UUID{3}.String()
 	rid := validRequestID()
-	if _, err := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{ProductId: id, Etag: catalog.Etag(41), Product: sampleInput()})); err != nil {
+	if _, err := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(41), Product: sampleInput()})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: id, Etag: catalog.Etag(42), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED})); err != nil {
+	if _, err := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(42), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{ProductId: id, Etag: catalog.Etag(43)})); err != nil {
+	if _, err := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(43)})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{ProductId: id})); err != nil {
+	if _, err := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(r.m.versions, []int64{41, 42, 43, 0}) {

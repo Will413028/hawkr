@@ -215,7 +215,7 @@ func (d *connectDriver) SellerUpdate(ctx context.Context, c ch.Caller, id string
 	if err != nil {
 		return Product{}, err
 	}
-	res, err := d.seller(c).UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{ProductId: id, Etag: cur.GetEtag(), Product: d.productInput(in)}))
+	res, err := d.seller(c).UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: newRequestID(), ProductId: id, Etag: cur.GetEtag(), Product: d.productInput(in)}))
 	if err != nil {
 		return Product{}, ch.ConnectKind(err)
 	}
@@ -245,12 +245,12 @@ func (d *connectDriver) SellerSetListed(ctx context.Context, c ch.Caller, id str
 	if listed {
 		to = statusToProto[StatusActive]
 	}
-	_, err = d.seller(c).SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: id, Status: to, Etag: cur.GetEtag()}))
+	_, err = d.seller(c).SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: newRequestID(), ProductId: id, Status: to, Etag: cur.GetEtag()}))
 	return preconditionAs(err, ErrWrongStatus)
 }
 
 func (d *connectDriver) SellerDelete(ctx context.Context, c ch.Caller, id string) error {
-	_, err := d.seller(c).DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{ProductId: id}))
+	_, err := d.seller(c).DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: newRequestID(), ProductId: id}))
 	return ch.ConnectKind(err)
 }
 

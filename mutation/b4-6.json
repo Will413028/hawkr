@@ -48,9 +48,9 @@
     {
       "id": "catalog-replay-reads-back-product",
       "stack": "go",
-      "file": "backend/internal/httpapi/catalog/delegated.go",
-      "old": "\t\tif p, err = moddelegation.ReplayedSnapshot[catalog.Product](res); err != nil {",
-      "new": "\t\tif p, err = h.m.Product(ctx, res.Store.StoreID, uuid.MustParse(res.ResourceID)); err != nil {",
+      "file": "backend/internal/httpapi/catalog/seller.go",
+      "old": "\t\tsnap, err := moddelegation.ReplayedSnapshot[catalog.Product](*res.replay)",
+      "new": "\t\tsnap, err := h.m.Product(ctx, res.store, uuid.MustParse(res.replay.ResourceID))",
       "test": "internal/httpapi/catalog ^TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct$",
       "why": "代行商品重送改回讀回資源，兩次之間商品被刪就回 NOT_FOUND。"
     },
@@ -455,7 +455,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/delegation/internal/session/session.go",
       "old": "if err := model.ValidateCaseReference(in.CaseReference); err != nil {\n\t\treturn err\n\t}",
-    "new": "if err := model.ValidateCaseReference(in.CaseReference); err != nil && in.CaseReference != \"\" {\n\t\treturn err\n\t}",
+      "new": "if err := model.ValidateCaseReference(in.CaseReference); err != nil && in.CaseReference != \"\" {\n\t\treturn err\n\t}",
       "test": "internal/modules/delegation ^TestStartDelegationValidatesAndReevaluatesTheGrant$",
       "why": "略過缺少 case_reference 的檢查，session 建立錯誤地成功。"
     },
@@ -512,6 +512,60 @@
       "stack": "go-integration",
       "test": "internal/modules/catalog ^TestProductWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber$",
       "why": "代行刪除已刪的商品不發事件就回成功，代行寫入沒有稽核列。"
+    },
+    {
+      "id": "b4-6b2a3-delete-capability-not-checked",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/declaration.go",
+      "old": "catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductDeleted{})),",
+      "new": "catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        requires(seller.CapProductManage, productMethod(moddelegation.CapabilityProductsWrite, moddelegation.AuditProductDelete)),",
+      "test": "internal/httpapi/catalog ^TestSessionWithoutDeleteCapabilityCannotDelete$",
+      "why": "代行刪除不檢查 products.delete（D75 預設不授予），只有寫入能力的代行就能刪"
+    },
+    {
+      "id": "b4-6b2a3-delegated-write-skips-audit",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/seller.go",
+      "old": "\tres, err := h.runner.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {\n\t\treturn fn(ctx, delegatedScope(c, st, actor))\n\t})",
+      "new": "\tres, err := moddelegation.DelegatedWriteResult{Store: seller.Store{StoreID: c.Session.Target.StoreID}}, fn(ctx, delegatedScope(c, seller.Store{StoreID: c.Session.Target.StoreID}, nil))",
+      "test": "internal/httpapi/catalog ^TestEveryDelegatedWriteGoesThroughTheAuditedComponent$",
+      "why": "代行寫入略過 DelegatedWrite：不稽核、不防重送"
+    },
+    {
+      "id": "b4-6b2a3-delegable-set-not-checked",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/interceptor.go",
+      "old": "\t\t\tif i.delegable[procedure] {",
+      "new": "\t\t\tif true || i.delegable[procedure] {",
+      "test": "internal/httpapi/catalog ^TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader$",
+      "why": "帶代行標頭的 App 請求不檢查可代行集合，任何 App 方法都略過帳號檢查"
+    },
+    {
+      "id": "b4-6b2a3-delegable-set-not-checked-monolith",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/interceptor.go",
+      "old": "\t\t\tif i.delegable[procedure] {",
+      "new": "\t\t\tif true || i.delegable[procedure] {",
+      "test": "internal/httpapi/catalog/characterization ^TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader$",
+      "why": "同上，在組裝好的單體上：不在集合的 App 方法帶代行標頭要被拒"
+    },
+    {
+      "id": "b4-6b2a3-status-audit-ignores-target",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/declaration.go",
+      "old": "\tcatalog.StatusArchived: writeMethod(catalog.ProductUnpublished{}),",
+      "new": "\tcatalog.StatusArchived: writeMethod(catalog.ProductPublished{}),",
+      "test": "internal/httpapi/catalog ^TestSetProductStatusAuditsTheActionOfTheTargetStatus$",
+      "why": "SetProductStatus 的稽核動作不依目標狀態：下架記成上架"
+    },
+    {
+      "id": "b4-6b2a3-delegation-interceptor-required-on-app",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/delegation/interceptor.go",
+      "old": "\t\tif audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp {\n\t\t\treturn ctx, nil\n\t\t}",
+      "new": "\t\tif audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp && false {\n\t\t\treturn ctx, nil\n\t\t}",
+      "test": "internal/httpapi/catalog/characterization ^TestMonolith$",
+      "why": "App service 上的代行 interceptor 變成必填：沒有代行標頭的店主請求被拒"
     }
   ]
 }
