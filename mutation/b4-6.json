@@ -539,6 +539,42 @@
       "new": "\t\tif err := s.save(db.WithoutTx(ctx), key, hash, \"OK\", out, nil, now); err != nil {",
       "test": "internal/platform/idempotency ^TestTheRecordCommitsWithTheWriteOrNotAtAll$",
       "why": "冪等紀錄不在寫入的 transaction 內，寫入回滾時紀錄仍留下"
+    },
+    {
+      "id": "b4-6b2a3b1-social-delegated-post-key-never-repeats",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/social/delegated.go",
+      "old": "socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure, msg, moddelegation.DelegatedWrite{",
+      "new": "socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure+uuid.NewV4().String(), msg, moddelegation.DelegatedWrite{",
+      "test": "internal/httpapi/social/characterization ^TestDelegatedPostRetryReturnsTheFirstResponse$",
+      "why": "代行建立貼文每次用不同的冪等鍵，等於沒走 rpc.Idempotent：重送再寫一篇貼文、不回第一次的回應。"
+    },
+    {
+      "id": "b4-6b2a3b1-delegated-key-scoped-to-session",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/delegation/operation.go",
+      "old": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure, RequestID: w.Audit.RequestID}",
+      "new": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure + string(rune(0x100+c.Session.ID)), RequestID: w.Audit.RequestID}",
+      "test": "internal/httpapi/catalog/characterization ^TestTheSameRequestIDFromAnotherSessionDoesNotRerun$",
+      "why": "冪等鍵帶進代行 session：換一個工作階段送同一個 request_id 會重新執行，建立第二個商品。"
+    },
+    {
+      "id": "b4-6b2a3b1-in-progress-drops-retry-info",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\t\te.RetryAfter = inProgressRetry\n",
+      "new": "\t\te.RetryAfter = 0\n",
+      "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
+      "why": "處理中的同鍵請求回 ABORTED 但不帶 RetryInfo，client 不知道多久後重試。"
+    },
+    {
+      "id": "b4-6b2a3b1-in-progress-reason-lost",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": ".WithReason(apperr.ReasonRequestInProgress)",
+      "new": "",
+      "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
+      "why": "處理中的同鍵請求沒有 REQUEST_IN_PROGRESS 的 ErrorInfo reason，client 分不出是處理中還是版本衝突。"
     }
   ]
 }
