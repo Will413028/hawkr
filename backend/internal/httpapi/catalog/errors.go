@@ -146,6 +146,8 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 		return apperr.FailedPrecondition("草稿沒有上架過，不能下架").WithReason(apperr.ReasonProductNotPublished)
 	case errors.Is(err, catalog.ErrCreateReplayed):
 		return apperr.FailedPrecondition("這個 request_id 已經用來建立過這家店的商品，請改用新的 request_id")
+	case errors.Is(err, catalog.ErrStockReplayed):
+		return apperr.FailedPrecondition("這個 request_id 已經用來調整過這家店的庫存，請改用新的 request_id")
 	case errors.Is(err, catalog.ErrVersionConflict):
 		return apperr.VersionConflict("商品已經被修改，請重新讀取後再送出")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):

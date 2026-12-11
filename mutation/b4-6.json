@@ -566,6 +566,24 @@
       "new": "\t\tif audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp && false {\n\t\t\treturn ctx, nil\n\t\t}",
       "test": "internal/httpapi/catalog/characterization ^TestMonolith$",
       "why": "App service 上的代行 interceptor 變成必填：沒有代行標頭的店主請求被拒"
+    },
+    {
+      "id": "b4-6b2a3-delegated-page-size-zero-unclamped",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/seller.go",
+      "old": "ok && (size <= 0 || size > maxDelegatedPageSize) {",
+      "new": "ok && size > maxDelegatedPageSize {",
+      "test": "internal/httpapi/catalog ^TestListClampsThePageSizeAndBindsTheTokenToTheSessionStoreAndFilter$",
+      "why": "代行沒帶 page_size 時落到模組的預設 100，超過代行每頁 50 的上限"
+    },
+    {
+      "id": "b4-6b2a3-delegated-stock-replay-silent",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/stock/stock.go",
+      "old": "\tif actor != nil {\n\t\treturn model.ErrStockReplayed\n\t}\n",
+      "new": "",
+      "test": "internal/modules/catalog ^TestDelegatedStockWriteWithAUsedRequestIDReportsAReplayWithoutAnEvent$",
+      "why": "代行以用過的 request_id 重送庫存寫入時靜默成功、不發事件，DelegatedWrite 找不到稽核列回 internal"
     }
   ]
 }

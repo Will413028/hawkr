@@ -93,7 +93,7 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID u
 			return err
 		}
 		if n == 0 {
-			return s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash)
+			return s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash, actor)
 		}
 		affected, err := q.AdjustOwnSkuStock(ctx, store.AdjustOwnSkuStockParams{ID: skuID, StoreID: storeID, Delta: delta, Now: now})
 		if err != nil {
@@ -137,7 +137,7 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, sk
 			return err
 		}
 		if n == 0 {
-			return s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash)
+			return s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash, actor)
 		}
 		affected, err := q.SetOwnSkuStock(ctx, store.SetOwnSkuStockParams{ID: skuID, StoreID: storeID, Quantity: quantity, Expected: expected, Now: now})
 		if err != nil {
@@ -178,7 +178,7 @@ func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, 
 	return s.d.Written(ctx, storeID, sku.ProductID, set, actor)
 }
 
-func (s *Service) replayOwn(ctx context.Context, q *store.Queries, storeID int64, key string, skuID uuid.UUID, kind string, hash []byte) error {
+func (s *Service) replayOwn(ctx context.Context, q *store.Queries, storeID int64, key string, skuID uuid.UUID, kind string, hash []byte, actor *delegatedactor.Actor) error {
 	own, err := q.SkuInStore(ctx, store.SkuInStoreParams{ID: skuID, StoreID: storeID})
 	if err != nil {
 		return err
@@ -192,6 +192,9 @@ func (s *Service) replayOwn(ctx context.Context, q *store.Queries, storeID int64
 	}
 	if op.Kind != kind || !bytes.Equal(op.RequestHash, hash) {
 		return model.ErrIdempotencyKeyReused
+	}
+	if actor != nil {
+		return model.ErrStockReplayed
 	}
 	return nil
 }

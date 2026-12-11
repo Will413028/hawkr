@@ -218,6 +218,7 @@ var (
 
 	ErrVersionConflict = model.ErrVersionConflict
 	ErrCreateReplayed  = model.ErrCreateReplayed
+	ErrStockReplayed   = model.ErrStockReplayed
 	ErrNotPublished    = model.ErrNotPublished
 
 	ErrCollectionNotFound        = model.ErrCollectionNotFound

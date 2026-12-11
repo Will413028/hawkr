@@ -49,8 +49,8 @@
    "id": "adjust-does-not-dedupe-by-request-id",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "\t\tif n == 0 {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash)\n\t\t}",
-   "new": "\t\tif n == 0 && false {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash)\n\t\t}",
+   "old": "\t\tif n == 0 {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash, actor)\n\t\t}",
+   "new": "\t\tif n == 0 && false {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash, actor)\n\t\t}",
    "test": "internal/modules/catalog ^TestAdjustReplayIsNoOpAndDifferentContentIsRejected$",
    "why": "AdjustStock 不以 request_id 去重：同鍵重送又調整一次，庫存重複加減，測試要紅。"
   },
@@ -58,8 +58,8 @@
    "id": "set-does-not-dedupe-by-request-id",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "\t\tif n == 0 {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash)\n\t\t}",
-   "new": "\t\tif n == 0 && false {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash)\n\t\t}",
+   "old": "\t\tif n == 0 {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash, actor)\n\t\t}",
+   "new": "\t\tif n == 0 && false {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash, actor)\n\t\t}",
    "test": "internal/modules/catalog ^TestSetStockReplaysOnceAndRejectsADifferentRequest$",
    "why": "SetStock 不以 request_id 去重：同鍵重送時現值已不是預期值，回預期值不符而不是成功，測試要紅。"
   },

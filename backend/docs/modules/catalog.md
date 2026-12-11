@@ -102,7 +102,7 @@
 - `UnpublishProducts`（D29）原子批次下架：商品依 ID 升序鎖列，任一項版本與目前不符整批回 `*BatchVersionConflictError`（`errors.Is(err, ErrVersionConflict)` 成立，列出全部衝突的商品）、沒有寫入；已經下架的項目視為成功（不改版本，`VersionBefore` 與 `VersionAfter` 都是目前版本）；代行者的批次裡有草稿商品整批回 `*BatchNotPublishedError`（`errors.Is(err, ErrNotPublished)`，列出全部草稿）、沒有寫入；別家或不存在的商品整批回 `ErrProductNotFound`；成功發一個 `ProductsUnpublished`（項目依商品 ID 升序），並把同一份項目回給呼叫方（呼叫方據它組回應，不再讀商品）。
 - 代行者可以把商品切回草稿（`ProductDrafted`，已是草稿時 `ProductDraftRepeated`；店主同樣發這兩個事件），不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
 - `DeleteProduct(ctx, storeID, productID, version, actor)`、`AdjustStock`、`SetStock` 帶代行者參數（店主傳 nil）。帶代行者時在寫入的 transaction 內發 `ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`，要有稽核 handler 才發得出去；店主呼叫不發這三個事件（沒有其他訂閱者，不為它多讀商品）。`ProductStockAdjusted`、`ProductStockSet` 帶寫入後讀出的商品；`ProductDeleted` 帶刪除前讀出的商品與當時的版本（刪除後讀不到商品，稽核記的是被刪掉的內容）。庫存寫入不改商品版本，事件的版本是當下版本。
-- 刪除已刪除的商品：店主回成功（冪等；請求的 `request_id` 不當成冪等鍵）；代行者回 `ErrProductNotFound`，因為沒有可記進稽核列的商品，同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前回第一次的結果。重送的庫存操作（同 key）不發事件。
+- 刪除已刪除的商品：店主回成功（冪等；請求的 `request_id` 不當成冪等鍵）；代行者回 `ErrProductNotFound`，因為沒有可記進稽核列的商品，同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前回第一次的結果。重送的庫存操作（同 key）不發事件；代行者以同一家店用過的 key 重送回 `ErrStockReplayed`（API 是 `FAILED_PRECONDITION`，同建立的 `ErrCreateReplayed`），因為換了 session 的重送在稽核列找不到第一次的結果，靜默成功會留下沒有稽核列的寫入。
 
 ## 9a. 店主與代行共用的 `SellerCatalogAppService`（B4-6b2a3，D74、D75）
 

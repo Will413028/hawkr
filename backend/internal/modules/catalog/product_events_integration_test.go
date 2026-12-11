@@ -346,3 +346,46 @@ func TestSetProductStatusReturnsTheWrittenProduct(t *testing.T) {
 		t.Fatalf("no-op publish returned %s v%d, %v; want ACTIVE v%d", same.Status, same.Version, err, got.Version)
 	}
 }
+
+func TestDelegatedStockWriteWithAUsedRequestIDReportsAReplayWithoutAnEvent(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	p, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, uuid.NewV7(), f.input("庫存重送"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written int
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e ProductStockAdjusted) error {
+		written++
+		return nil
+	})
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e ProductStockSet) error {
+		written++
+		return nil
+	})
+	sku := p.Skus[0].ID
+	adjust, set := uuid.NewV7().String(), uuid.NewV7().String()
+	if err := f.m.AdjustStock(f.ct, storeID, adjust, sku, 2, testActor()); err != nil {
+		t.Fatal(err)
+	}
+	cur, err := f.m.Product(f.ct, storeID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.m.SetStock(f.ct, storeID, set, sku, 1, cur.Skus[0].StockQty, testActor()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.m.AdjustStock(f.ct, storeID, adjust, sku, 2, testActor()); !errors.Is(err, ErrStockReplayed) {
+		t.Fatalf("delegated adjust with a used request_id = %v, want ErrStockReplayed", err)
+	}
+	if err := f.m.SetStock(f.ct, storeID, set, sku, 1, cur.Skus[0].StockQty, testActor()); !errors.Is(err, ErrStockReplayed) {
+		t.Fatalf("delegated set with a used request_id = %v, want ErrStockReplayed", err)
+	}
+	if err := f.m.AdjustStock(f.ct, storeID, adjust, sku, 2, nil); err != nil {
+		t.Fatalf("the owner's replay = %v, want success", err)
+	}
+	if written != 2 {
+		t.Fatalf("delegated stock events = %d, want 2 (replays publish none)", written)
+	}
+}

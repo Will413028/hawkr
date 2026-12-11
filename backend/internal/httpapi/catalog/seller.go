@@ -179,8 +179,8 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 		return nil, err
 	}
 	size := msg.GetPageSize()
-	if _, ok := delegatedCaller(ctx); ok {
-		size = min(size, maxDelegatedPageSize)
+	if _, ok := delegatedCaller(ctx); ok && (size <= 0 || size > maxDelegatedPageSize) {
+		size = maxDelegatedPageSize
 	}
 	out := &pb.ListMyProductsResponse{}
 	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, func(ctx context.Context, s scope) error {

@@ -567,6 +567,12 @@ func TestListClampsThePageSizeAndBindsTheTokenToTheSessionStoreAndFilter(t *test
 	if r.m.listSize != maxDelegatedPageSize {
 		t.Fatalf("page size = %d，預期夾到 %d", r.m.listSize, maxDelegatedPageSize)
 	}
+	if _, err := r.client.ListMyProducts(t.Context(), asSession(&pb.ListMyProductsRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if r.m.listSize != maxDelegatedPageSize {
+		t.Fatalf("沒帶 page_size 的代行 page size = %d，預期 %d", r.m.listSize, maxDelegatedPageSize)
+	}
 	token := res.Msg.GetNextPageToken()
 	if token == "" {
 		t.Fatal("有下一頁卻沒有 next_page_token")
