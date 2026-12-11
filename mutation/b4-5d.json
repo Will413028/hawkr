@@ -33,7 +33,7 @@
    "file": "backend/internal/httpapi/catalog/declaration.go",
    "old": "catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: requires(seller.CapProductManage, writeMethod(catalog.ProductsUnpublished{})),",
    "new": "catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: requires(seller.CapProductManage, productMethod(moddelegation.CapabilityProductsRead, moddelegation.AuditProductBatchUnpublish)),",
-   "test": "internal/httpapi/catalog ^TestMissingCapabilityIsPermissionDeniedForEveryMethod$",
+   "test": "internal/httpapi/catalog ^TestSessionWithoutPublishCapabilityCannotChangeStatusOrBatchArchive$",
    "why": "批次下架的代行宣告被改成只要 products.read：沒有 products.publish 的代行不再被 interceptor 擋下"
   },
   {

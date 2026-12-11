@@ -325,6 +325,20 @@ func TestMissingCapabilityIsPermissionDeniedForEveryMethod(t *testing.T) {
 	}
 }
 
+func TestSessionWithoutPublishCapabilityCannotChangeStatusOrBatchArchive(t *testing.T) {
+	t.Parallel()
+	for _, proc := range []string{catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure, catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure} {
+		r := newDelegatedRig(t, moddelegation.CapabilityProductsRead, moddelegation.CapabilityProductsWrite, moddelegation.CapabilityProductsDelete)
+		err := r.calls(t)[proc]()
+		if connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("%s 沒有 products.publish：%v，預期 permission_denied", proc, err)
+		}
+		if len(r.m.calls) != 0 {
+			t.Errorf("%s 被拒絕後仍呼叫了模組：%v", proc, r.m.calls)
+		}
+	}
+}
+
 func TestSessionWithoutDeleteCapabilityCannotDelete(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, moddelegation.CapabilityProductsRead, moddelegation.CapabilityProductsWrite, moddelegation.CapabilityProductsPublish)
