@@ -575,6 +575,24 @@
       "new": "",
       "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
       "why": "處理中的同鍵請求沒有 REQUEST_IN_PROGRESS 的 ErrorInfo reason，client 分不出是處理中還是版本衝突。"
+    },
+    {
+      "id": "b4-6b2a3b1-in-progress-generic-text",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "text.IdempotencyRequestInProgress(uitext.LocaleFrom(ctx))",
+      "new": "CommonText(ctx, connect.CodeAborted)",
+      "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
+      "why": "處理中的同鍵請求退回通用的 ABORTED 句子，使用者看不出是同一個請求還在處理。"
+    },
+    {
+      "id": "b4-6b2a3b1-key-reused-generic-text",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "text.IdempotencyKeyReused(uitext.LocaleFrom(ctx))",
+      "new": "CommonText(ctx, connect.CodeInvalidArgument)",
+      "test": "internal/httpapi/catalog/characterization ^TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires$",
+      "why": "同鍵不同內容退回通用的 INVALID_ARGUMENT 句子，使用者看不出是請求內容與先前不同。"
     }
   ]
 }

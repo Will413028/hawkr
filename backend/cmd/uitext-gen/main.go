@@ -107,11 +107,10 @@ func loadInputs(root string, fds *descriptorpb.FileDescriptorSet) (Inputs, error
 			return in, fmt.Errorf("%s.json：%w", loc, err)
 		}
 	}
-	dirs, err := filepath.Glob(filepath.Join(root, "backend", "internal", "modules", "*", "internal", "text"))
+	dirs, err := textDirs(root)
 	if err != nil {
 		return in, err
 	}
-	sort.Strings(dirs)
 	for _, d := range dirs {
 		mi := ModuleInput{Dir: filepath.ToSlash(strings.TrimPrefix(d, filepath.Clean(root)+string(filepath.Separator))), Files: map[string]*File{}}
 		entries, err := os.ReadDir(d)
@@ -136,4 +135,21 @@ func loadInputs(root string, fds *descriptorpb.FileDescriptorSet) (Inputs, error
 		}
 	}
 	return in, nil
+}
+
+func textDirs(root string) ([]string, error) {
+	dirs, err := filepath.Glob(filepath.Join(root, "backend", "internal", "modules", "*", "internal", "text"))
+	if err != nil {
+		return nil, err
+	}
+	if rpcDir := filepath.Join(root, "backend", "internal", "httpapi", "rpc", "internal", "text"); dirExists(rpcDir) {
+		dirs = append(dirs, rpcDir)
+	}
+	sort.Strings(dirs)
+	return dirs, nil
+}
+
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
 }

@@ -13,8 +13,10 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const inProgressRetry = time.Second
@@ -55,11 +57,11 @@ func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key
 	})
 	switch {
 	case errors.Is(err, idempotency.ErrInProgress):
-		e := apperr.VersionConflict("%s", CommonText(ctx, connect.CodeAborted)).WithReason(apperr.ReasonRequestInProgress)
+		e := apperr.VersionConflict("%s", text.IdempotencyRequestInProgress(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonRequestInProgress)
 		e.RetryAfter = inProgressRetry
 		return zero, Idempotency{Err: e}, e
 	case errors.Is(err, idempotency.ErrKeyReused):
-		e := apperr.InvalidInput("%s", CommonText(ctx, connect.CodeInvalidArgument)).WithReason(apperr.ReasonIdempotencyKeyReused)
+		e := apperr.InvalidInput("%s", text.IdempotencyKeyReused(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonIdempotencyKeyReused)
 		return zero, Idempotency{Err: e}, e
 	case err != nil:
 		return zero, Idempotency{Err: err}, err

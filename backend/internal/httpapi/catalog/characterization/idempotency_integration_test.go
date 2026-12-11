@@ -23,6 +23,21 @@ func (m *monolith) ownerClient(token string) catalogv1alpha1connect.SellerCatalo
 	return catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
 }
 
+func localizedMessage(t *testing.T, ce *connect.Error) string {
+	t.Helper()
+	for _, d := range ce.Details() {
+		v, err := d.Value()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lm, ok := v.(*errdetails.LocalizedMessage); ok {
+			return lm.GetMessage()
+		}
+	}
+	t.Fatal("錯誤沒有 LocalizedMessage")
+	return ""
+}
+
 func (m *monolith) storeRequests(t *testing.T, requestID string) int {
 	t.Helper()
 	var n int
@@ -86,6 +101,13 @@ func TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires(t *testing
 	other.Etag = "99"
 	_, err = s.client.DeleteProduct(ctx, connect.NewRequest(other))
 	wantCode(t, err, connect.CodeInvalidArgument)
+	var reused *connect.Error
+	if !errors.As(err, &reused) {
+		t.Fatalf("err = %v，預期 connect 錯誤", err)
+	}
+	if got := localizedMessage(t, reused); got != "這個請求已用不同的內容送出過，請重新操作。" {
+		t.Fatalf("LocalizedMessage = %q，預期同鍵不同內容的專屬句子", got)
+	}
 	got := m.attempts(t, s.id, drid)
 	if got["SUCCEEDED:"] != 2 || got["FAILED:IDEMPOTENCY_KEY_REUSED"] != 1 || len(got) != 2 {
 		t.Fatalf("代行刪除的稽核 = %v，預期執行與重播各一列成功、一列 KEY_REUSED", got)
@@ -253,6 +275,9 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 	}
 	if reason != "REQUEST_IN_PROGRESS" {
 		t.Fatalf("reason = %q，預期 REQUEST_IN_PROGRESS", reason)
+	}
+	if got := localizedMessage(t, ce); got != "相同的請求仍在處理中，請稍後再試。" {
+		t.Fatalf("LocalizedMessage = %q，預期處理中的專屬句子", got)
 	}
 	if retry == nil || retry.GetRetryDelay().AsDuration() <= 0 {
 		t.Fatalf("RetryInfo = %v，預期帶重試間隔", retry)
