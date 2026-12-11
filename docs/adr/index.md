@@ -25,6 +25,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-10 | [代行的理由只記在 session，賣家透明度改成一律可見的活動頁＋結束摘要](2026-12-10-delegation-reason-per-session-and-seller-activity-log.md) | accepted（Will，2026-12-10）；取代… |
+| 2026-12-11 | [代行治理改走 Connect：稽核動作與能力是 delegation 擁有的 proto enum，由宣告表命名](2026-12-11-delegation-governance-connect-enums.md) | accepted（Will，2026-12-11） |
 | 2026-12-10 | [代行與店主共用同一支資源 service：代行是另一種身分，不是另一套 API](2026-12-10-delegated-access-same-resource-service.md) | accepted（Will，2026-12-10）；取代 `2026-12-08-delegation-module-consolidated.md`「代行 C… |
 | 2026-12-09 | [對外 API 的行為寫在模組規格，proto 不寫說明](2026-12-09-api-semantics-in-module-specs.md) |  |
 | 2026-12-06 | [多語系架構：買家與賣家介面 zh-TW／en、語系路由與共用文案目錄（整合版）](2026-12-06-multi-locale-architecture-consolidated.md) | accepted（整合並取代 `2026-10-17-multi-locale-architecture.md` 的原決策與 5 則修訂；原檔保留歷史） |
