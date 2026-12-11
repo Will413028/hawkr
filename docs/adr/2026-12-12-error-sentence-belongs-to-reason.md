@@ -5,7 +5,7 @@
 | 狀態 | accepted（Will，2026-12-12） |
 | 領域 | contract |
 | 日期 | 2026-12-12 |
-| 影響範圍 | `backend/internal/platform/apperr`、`backend/internal/httpapi/rpc`（`errors.go`、`idempotent.go`、`internal/text`）、`backend/cmd/uitext-gen`、各模組 `internal/text` 與帶 reason 的呼叫點（2026-12-12 約 40 處）、website 採購助理的錯誤對照 |
+| 影響範圍 | `backend/internal/platform/apperr`、`backend/internal/httpapi/rpc`（`errors.go`、`idempotent.go`、`internal/text`）、`backend/cmd/uitext-gen`、帶 reason 的呼叫點（2026-12-12 約 40 處）、website 採購助理的錯誤對照 |
 | 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D82（本 ADR 修訂）、D83、B4-6b2a3c；ADR `2026-12-06-multi-locale-architecture-consolidated.md`、`2026-12-11-single-store-scoped-idempotency-layer.md` |
 
 ## 脈絡
@@ -43,7 +43,7 @@
 
 選 B，重播依當次語系重組：
 
-- `ErrorReason` 每個非零成員在恰好一個伺服器文字集有一句 zh-TW／en（key 是 reason 名，ICU 參數取自 `metadata`）。只由一個模組丟出的放該模組 `internal/text`，跨模組共用的（例如 `VERSION_CONFLICT`）放 `httpapi/rpc/internal/text`。`uitext-gen` 檢查每個成員都有，而且只有一句。
+- `ErrorReason` 每個非零成員在 `httpapi/rpc/internal/text` 有恰好一句 zh-TW／en（key 是 reason 名，ICU 參數取自 `metadata`）；`uitext-gen` 檢查這組句子的 reason key 恰好等於 proto 的非零成員，並生成 reason→句子的查表。`apperr` 的 reason 常數由 `uitext-gen` 從 descriptor 生成（2026-12-12 修訂，見「修訂」）。
 - 帶 reason 的 `apperr` 只收 reason、metadata 與英文開發者訊息，呼叫點不能傳使用者文字。
 - `rpc` 轉換點依（reason, metadata, 請求語系）組 `LocalizedMessage`；`Status.message` 只放英文開發者訊息。沒有 reason 的錯誤維持現行文字值做法。
 - 冪等紀錄的業務錯誤存 kind、reason、metadata，重播時依當次請求語系重組。
@@ -69,6 +69,10 @@
 
 - 盤點發現多個 reason 在同一組 metadata 下需要兩種以上句子，metadata `select` 或拆 reason 都不合理。
 - 成功回應也帶在地化的伺服器文字，重播需要原樣保存。
+
+## 修訂（2026-12-12，Will）
+
+原寫法把只由一個模組丟出的 reason 句子放該模組 `internal/text`。開工前讀碼發現 Go `internal/` 可見性讓 `rpc` 讀不到模組的文字集，模組也不能 import `rpc`（`backend/internal/arch`），這個位置只能靠執行期登錄綁句子。改為全部放 `rpc` 的伺服器句子集（業界基線：Spring `MessageSource`、go-i18n、AIP-193 都在邊界查伺服器端單一訊息目錄）。不選：共用文案目錄（生成器一律出 TS，且 platform 不能依賴 proto 生成碼，要修訂多語系 ADR D2／D3）、reason 宣告搬到擁有模組（名字與 proto 兩份來源）、模組 init 時登錄（漏綁到執行期才抓）。代價：模組的錯誤句子不在模組目錄。撤銷條件另加：某 reason 需要依模組情境寫本質不同的句子，metadata `select` 表達不了。簡報：`backend/docs/plans/2026-11-24-b4-catalog/2026-12-12-reason-sentence-binding-brief.md`。
 
 ## 相關
 
