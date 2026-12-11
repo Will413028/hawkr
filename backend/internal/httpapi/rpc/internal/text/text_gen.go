@@ -7,7 +7,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func IdempotencyKeyReused(l uitext.Locale) uitext.Message {
+func ReasonIdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "This request was already sent with different content. Please start the action again.", Locale: uitext.EN}
@@ -15,10 +15,20 @@ func IdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個請求已用不同的內容送出過，請重新操作。", Locale: uitext.ZhTW}
 }
 
-func IdempotencyRequestInProgress(l uitext.Locale) uitext.Message {
+func ReasonRequestInProgress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "The same request is still being processed. Please try again shortly.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "相同的請求仍在處理中，請稍後再試。", Locale: uitext.ZhTW}
+}
+
+func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.Message, bool) {
+	switch reason {
+	case "IDEMPOTENCY_KEY_REUSED":
+		return ReasonIdempotencyKeyReused(l), true
+	case "REQUEST_IN_PROGRESS":
+		return ReasonRequestInProgress(l), true
+	}
+	return uitext.Message{}, false
 }

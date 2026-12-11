@@ -1,9 +1,9 @@
 {
-  "default": {
-    "idempotency.key_reused": {
+  "reasons": {
+    "IDEMPOTENCY_KEY_REUSED": {
       "message": "This request was already sent with different content. Please start the action again."
     },
-    "idempotency.request_in_progress": {
+    "REQUEST_IN_PROGRESS": {
       "message": "The same request is still being processed. Please try again shortly."
     }
   }

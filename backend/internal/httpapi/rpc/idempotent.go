@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -57,17 +58,17 @@ func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key
 	})
 	switch {
 	case errors.Is(err, idempotency.ErrInProgress):
-		e := apperr.VersionConflict("%s", text.IdempotencyRequestInProgress(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonRequestInProgress)
+		e := apperr.VersionConflict("the same request_id is still being processed").WithReason(apperr.ReasonRequestInProgress)
 		e.RetryAfter = inProgressRetry
 		return zero, Idempotency{Err: e, Cause: e}, e
 	case errors.Is(err, idempotency.ErrKeyReused):
-		e := apperr.InvalidInput("%s", text.IdempotencyKeyReused(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonIdempotencyKeyReused)
+		e := apperr.InvalidInput("the same request_id was sent with different content").WithReason(apperr.ReasonIdempotencyKeyReused)
 		return zero, Idempotency{Err: e, Cause: e}, e
 	case err != nil:
 		return zero, Idempotency{Err: err, Cause: err}, err
 	}
 	if res.Error != nil {
-		replayed, derr := decodeError(res.Error)
+		replayed, derr := decodeError(ctx, res.Error)
 		if derr != nil {
 			return zero, Idempotency{Err: derr, Cause: derr}, derr
 		}
@@ -130,10 +131,21 @@ func (errorCodec) Classify(err error) (string, string) {
 func (c errorCodec) Encode(err error) ([]byte, error) {
 	ce := ConnectError(c.ctx, err)
 	st := &status.Status{Code: int32(ce.Code()), Message: ce.Message()} //nolint:gosec // connect.Code 只有 0 到 16
+	details := make([]proto.Message, 0, len(ce.Details()))
+	composable := false
 	for _, d := range ce.Details() {
 		v, err := d.Value()
 		if err != nil {
 			return nil, err
+		}
+		if info, ok := v.(*errdetails.ErrorInfo); ok && hasSentence(info) {
+			composable = true
+		}
+		details = append(details, v)
+	}
+	for _, v := range details {
+		if _, ok := v.(*errdetails.LocalizedMessage); ok && composable {
+			continue
 		}
 		a, err := anypb.New(v)
 		if err != nil {
@@ -144,11 +156,19 @@ func (c errorCodec) Encode(err error) ([]byte, error) {
 	return proto.Marshal(st)
 }
 
+func hasSentence(info *errdetails.ErrorInfo) bool {
+	if info.GetDomain() != errorDomain {
+		return false
+	}
+	_, ok := text.Reason(uitext.DefaultLocale, info.GetReason(), info.GetMetadata())
+	return ok
+}
+
 type replayedError struct{ ce *connect.Error }
 
 func (e *replayedError) Error() string { return e.ce.Error() }
 
-func decodeError(b []byte) (error, error) {
+func decodeError(ctx context.Context, b []byte) (error, error) {
 	var st status.Status
 	if err := proto.Unmarshal(b, &st); err != nil {
 		return nil, err
@@ -160,6 +180,15 @@ func decodeError(b []byte) (error, error) {
 			return nil, err
 		}
 		ce.AddDetail(d)
+		v, err := d.Value()
+		if err != nil {
+			return nil, err
+		}
+		if info, ok := v.(*errdetails.ErrorInfo); ok && info.GetDomain() == errorDomain {
+			if m, ok := text.Reason(uitext.LocaleFrom(ctx), info.GetReason(), info.GetMetadata()); ok {
+				addDetail(ce, LocalizedMessage(m))
+			}
+		}
 	}
 	return &replayedError{ce: ce}, nil
 }

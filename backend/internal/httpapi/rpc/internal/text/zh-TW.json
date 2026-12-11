@@ -1,10 +1,10 @@
 {
-  "default": {
-    "idempotency.key_reused": {
+  "reasons": {
+    "IDEMPOTENCY_KEY_REUSED": {
       "message": "這個請求已用不同的內容送出過，請重新操作。",
       "description": "同一個 request_id 帶了與先前不同的請求內容。"
     },
-    "idempotency.request_in_progress": {
+    "REQUEST_IN_PROGRESS": {
       "message": "相同的請求仍在處理中，請稍後再試。",
       "description": "同一個 request_id 的請求仍在處理，尚未完成。"
     }

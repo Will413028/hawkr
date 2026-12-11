@@ -1,0 +1,121 @@
+{
+  "mutants": [
+    {
+      "id": "replay-uses-first-request-locale",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "text.Reason(uitext.LocaleFrom(ctx), info.GetReason(), info.GetMetadata())",
+      "new": "text.Reason(uitext.ZhTW, info.GetReason(), info.GetMetadata())",
+      "test": "internal/httpapi/rpc ^TestAReplayedBusinessErrorIsRecomposedInTheCurrentRequestLocale$",
+      "why": "重播改回第一次請求的語系（zh-TW）組句，不用當次請求語系"
+    },
+    {
+      "id": "replay-does-not-recompose",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "ok && info.GetDomain() == errorDomain {\n\t\t\tif m, ok := text.Reason(",
+      "new": "ok && info.GetDomain() == errorDomain && false {\n\t\t\tif m, ok := text.Reason(",
+      "test": "internal/httpapi/rpc ^TestAReplayedBusinessErrorIsRecomposedInTheCurrentRequestLocale$",
+      "why": "重播不重組句子：紀錄沒存文字，回應就沒有 LocalizedMessage"
+    },
+    {
+      "id": "stored-error-keeps-the-first-text",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "ok && composable {",
+      "new": "ok && composable && false {",
+      "test": "internal/httpapi/rpc ^TestAReplayedBusinessErrorIsRecomposedInTheCurrentRequestLocale$",
+      "why": "冪等紀錄連第一次語系的文字一起存，重播時同一個錯誤出現兩份 LocalizedMessage"
+    },
+    {
+      "id": "status-message-localized",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "ce := connect.NewError(code, errors.New(ae.Message))",
+      "new": "ce := connect.NewError(code, errors.New(func() string {\n\t\tif m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {\n\t\t\treturn m.Text\n\t\t}\n\t\treturn ae.Message\n\t}()))",
+      "test": "internal/httpapi/rpc ^TestAReasonErrorKeepsTheDeveloperMessageAcrossLocalesAndLocalizesTheSentence$",
+      "why": "Status.message 改回放在地化句子，隨請求語系變"
+    },
+    {
+      "id": "no-sentence-has-no-localized-fallback",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "Text: ae.Message, Locale: ae.Locale()}))\n\t}\n\tif ae.RetryAfter",
+      "new": "Text: \"\", Locale: ae.Locale()}))\n\t}\n\tif ae.RetryAfter",
+      "test": "internal/httpapi/rpc ^TestAReasonWithoutASentenceFallsBackToTheMessage$",
+      "why": "reason 還沒有句子時 LocalizedMessage 不再暫用 Message"
+    },
+    {
+      "id": "lookup-key-misspelled",
+      "stack": "go",
+      "file": "backend/cmd/uitext-gen/emit_go.go",
+      "old": "fmt.Fprintf(body, \"case %q:\\n\", k.Reason)",
+      "new": "fmt.Fprintf(body, \"case %q:\\n\", k.Reason+\"X\")",
+      "test": "cmd/uitext-gen ^TestReasonSentencesBecomeALookup$",
+      "why": "生成的查表 case 的 reason key 拼錯，查不到句子"
+    },
+    {
+      "id": "unknown-reason-key-accepted",
+      "stack": "go",
+      "file": "backend/cmd/uitext-gen/module.go",
+      "old": "if !isReasonMember(reasons, name) {",
+      "new": "if false && !isReasonMember(reasons, name) {",
+      "test": "cmd/uitext-gen ^TestReasonKeyThatIsNotANonZeroMemberFails$",
+      "why": "reasons 段的 key 不在 ErrorReason 非零成員時生成器不再失敗"
+    },
+    {
+      "id": "reasons-reach-the-client-catalog",
+      "stack": "go",
+      "file": "backend/cmd/uitext-gen/model.go",
+      "old": "} else if len(in.Catalog[loc].Reasons) > 0 {",
+      "new": "} else if false {",
+      "test": "cmd/uitext-gen ^TestReasonSentencesBelongToTheRPCSetOnly$",
+      "why": "共用文案目錄接受 reasons 段，reason 句子可能出現在 client 的 TS 輸出"
+    },
+    {
+      "id": "recorded-ignores-generated-list",
+      "stack": "go",
+      "file": "backend/internal/platform/apperr/apperr.go",
+      "old": "for _, r := range allReasons {",
+      "new": "for _, r := range []Reason{} {",
+      "test": "internal/platform/apperr ^TestRecordedRebuildsEveryGeneratedReasonAndRejectsUnknownOnes$",
+      "why": "Recorded 不再依生成的 reason 清單還原稽核錯誤"
+    },
+    {
+      "id": "admin-audit-action-set-drops-a-product-action",
+      "stack": "admin",
+      "file": "admin/src/features/delegated-operations/governance.ts",
+      "old": "\t\"PRODUCT_DRAFT\",\n",
+      "new": "",
+      "test": "tests/delegated-operation-all-audit-logs.test.ts 商品刪除、庫存調整、庫存設定、存為草稿的稽核列可以解析",
+      "why": "admin 的稽核動作封閉值域少了 PRODUCT_DRAFT，含該動作的頁面被 parser 整頁拒絕"
+    },
+    {
+      "id": "gateway-audit-filter-drops-a-product-action",
+      "stack": "go:backend/gateway",
+      "file": "backend/gateway/internal/codemeta/codemeta.go",
+      "old": "\"PRODUCT_STOCK_SET\": {}, ",
+      "new": "",
+      "test": "internal/codemeta ^TestDelegationAuditActionFilterKnowsTheProductActionsAddedWithTheCatalogMigration$",
+      "why": "gateway 的稽核動作篩選集少了 PRODUCT_STOCK_SET，該動作的篩選被當成未知值拒絕"
+    },
+    {
+      "id": "gateway-audit-filter-drops-media-upload",
+      "stack": "go:backend/gateway",
+      "file": "backend/gateway/internal/codemeta/codemeta.go",
+      "old": "\"AUDIT_CORRECTION\": {}, \"MEDIA_UPLOAD\": {},",
+      "new": "\"AUDIT_CORRECTION\": {},",
+      "test": "internal/codemeta ^TestDelegationAuditActionFilterKnowsTheProductActionsAddedWithTheCatalogMigration$",
+      "why": "gateway 的稽核動作篩選集少了 MEDIA_UPLOAD，該動作的篩選被當成未知值拒絕"
+    },
+    {
+      "id": "admin-product-stock-set-label-removed",
+      "stack": "admin",
+      "file": "admin/src/features/delegated-operations/labels.ts",
+      "old": "\t\tPRODUCT_STOCK_SET: \"設定商品庫存\",\n",
+      "new": "",
+      "test": "tests/delegated-operation-audit-display.test.ts 商品刪除、庫存調整、庫存設定、存為草稿各自顯示對應的中文標籤",
+      "why": "PRODUCT_STOCK_SET 沒有中文標籤，稽核列與動作下拉退回顯示原始代碼"
+    }
+  ]
+}
