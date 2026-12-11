@@ -66,4 +66,4 @@ D74 讓代行走店主的 `SellerCatalogAppService` 後（B4-6b2a3），同一�
 ## 相關
 
 - 計畫：`backend/docs/plans/2026-11-24-b4-catalog.md` D79、B4-6b2a3b
-- ADR：`2026-12-10-delegated-access-same-resource-service.md`、`2026-12-08-delegation-module-consolidated.md`（代行 Connect 的冪等與鎖順序段由本 ADR 取代冪等部分）
+- ADR：`2026-12-12-error-sentence-belongs-to-reason.md`（重播的業務錯誤依當次語系重組）、`2026-12-10-delegated-access-same-resource-service.md`、`2026-12-08-delegation-module-consolidated.md`（代行 Connect 的冪等與鎖順序段由本 ADR 取代冪等部分）
