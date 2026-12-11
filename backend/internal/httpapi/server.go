@@ -276,9 +276,13 @@ func mediaUploads(m *media.Module) httpmedia.DelegatedUploads {
 	return m
 }
 
+func delegableProcedures() []string {
+	return httpcatalog.DelegatedDeclaration.Procedures()
+}
+
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
 	return []connect.HandlerOption{
-		connect.WithInterceptors(rpc.NewInterceptor(log, httpcatalog.DelegatedDeclaration.Procedures()...), adminauth.NewInterceptor(log)),
+		connect.WithInterceptors(rpc.NewInterceptor(log, delegableProcedures()...), adminauth.NewInterceptor(log)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 		connect.WithCompressMinBytes(compressMinBytes),
 	}
@@ -378,7 +382,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	}
 	var h http.Handler = mux
 	h = withSubject(deps.OriginAuth, deps.ClientIP, deps.Now, h)
-	h = withSession(deps.Identity, deps.Logger, h)
+	h = withSession(deps.Identity, deps.Logger, rpc.NewDelegable(delegableProcedures()...), h)
 	h = withCookieCSRF(cookieCSRFOrigins(deps.WebOrigin, deps.Origins), h)
 	h = csrf.Handler(h)
 	h = withPaymentWebhook(deps.Payment, deps.Logger, h)

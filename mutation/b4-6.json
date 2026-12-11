@@ -593,6 +593,15 @@
       "new": "CommonText(ctx, connect.CodeInvalidArgument)",
       "test": "internal/httpapi/catalog/characterization ^TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires$",
       "why": "同鍵不同內容退回通用的 INVALID_ARGUMENT 句子，使用者看不出是請求內容與先前不同。"
+    },
+    {
+      "id": "b4-6b2a3b1-delegated-blocked-by-suspended-cookie",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/session.go",
+      "old": "\t\tif delegable.Delegated(r) {\n\t\t\treturn accessGuest\n\t\t}\n",
+      "new": "\t\t_ = delegable\n",
+      "test": "internal/httpapi/catalog/characterization ^TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached$",
+      "why": "代行寫入同時帶著停權顧客的 session 時被當成 App 寫入擋下（ACCOUNT_SUSPENDED），代行操作被無關的顧客憑證破壞。"
     }
   ]
 }

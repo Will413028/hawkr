@@ -19,17 +19,27 @@ const (
 
 const OperationSessionHeader = "X-HK-Operation-Session"
 
-func NewInterceptor(log *slog.Logger, delegable ...string) connect.Interceptor {
-	set := make(map[string]bool, len(delegable))
-	for _, p := range delegable {
+type Delegable map[string]bool
+
+func NewDelegable(procedures ...string) Delegable {
+	set := make(Delegable, len(procedures))
+	for _, p := range procedures {
 		set[p] = true
 	}
-	return &interceptor{log: log, delegable: set}
+	return set
+}
+
+func (d Delegable) Delegated(r *http.Request) bool {
+	return r.Header.Get(OperationSessionHeader) != "" && d[r.URL.Path]
+}
+
+func NewInterceptor(log *slog.Logger, delegable ...string) connect.Interceptor {
+	return &interceptor{log: log, delegable: NewDelegable(delegable...)}
 }
 
 type interceptor struct {
 	log       *slog.Logger
-	delegable map[string]bool
+	delegable Delegable
 }
 
 func (i *interceptor) authorize(ctx context.Context, procedure string, header http.Header) error {

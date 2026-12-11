@@ -16,8 +16,10 @@ import (
 	mediapb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
@@ -271,4 +273,36 @@ func bearer(token string) connect.UnaryInterceptorFunc {
 			return next(ctx, req)
 		}
 	}
+}
+
+func TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached(t *testing.T) {
+	m := startMonolith(t)
+	ctx := t.Context()
+	_, store := m.newCustomer(t, true)
+	s := m.delegate(t, "suspended-bearer", store, productCaps...)
+	account, err := m.identity.DevNewAccount(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.identity.SuspendAccount(ctx, identity.SuspendInput{AccountID: account, Category: policy.Other, Reason: "檢舉成立"}); err != nil {
+		t.Fatal(err)
+	}
+	token, err := m.identity.DevSession(ctx, account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			req.Header().Set(httpdelegation.OperationSessionHeader, s.credential)
+			return next(ctx, req)
+		}
+	})
+	delegated := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token), header))
+	category := m.leafCategory(t)
+	if _, err := delegated.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號旁的代行")})); err != nil {
+		t.Fatal(err)
+	}
+	suspendedOnly := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
+	_, err = suspendedOnly.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號自己寫")}))
+	wantCode(t, err, connect.CodePermissionDenied)
 }
