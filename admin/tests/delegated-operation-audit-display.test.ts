@@ -7,7 +7,10 @@ import {
 	sessionDurationText,
 	sessionEndText,
 } from "../src/features/delegated-operations/format";
-import { delegatedAuditResourceDisplay } from "../src/features/delegated-operations/labels";
+import {
+	DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS,
+	delegatedAuditResourceDisplay,
+} from "../src/features/delegated-operations/labels";
 
 test("有名稱時顯示名稱", () => {
 	assert.equal(
@@ -282,5 +285,17 @@ test("理由欄有自己的下限與換行規則，且兩張表都掛上了", as
 			/<th[^>]*className="adm-audit-col-reason"/u,
 			`${name} 的 <th> 沒掛 .adm-audit-col-reason ⇒ 表頭與內容欄寬各自為政`,
 		);
+	}
+});
+
+test("商品刪除、庫存調整、庫存設定、存為草稿各自顯示對應的中文標籤", () => {
+	const expected: Record<string, string> = {
+		PRODUCT_DELETE: "刪除商品",
+		PRODUCT_STOCK_ADJUST: "調整商品庫存",
+		PRODUCT_STOCK_SET: "設定商品庫存",
+		PRODUCT_DRAFT: "商品存為草稿",
+	};
+	for (const [action, label] of Object.entries(expected)) {
+		assert.equal(DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS[action], label);
 	}
 });

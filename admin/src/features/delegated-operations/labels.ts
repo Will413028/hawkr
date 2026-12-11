@@ -165,4 +165,8 @@ export function delegatedOperationStateCopy(state: DelegatedOperationState): {
 export const DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS: Record<string, string> =
 	{
 		MEDIA_UPLOAD: "上傳檔案（被拒絕）",
+		PRODUCT_DELETE: "刪除商品",
+		PRODUCT_STOCK_ADJUST: "調整商品庫存",
+		PRODUCT_STOCK_SET: "設定商品庫存",
+		PRODUCT_DRAFT: "商品存為草稿",
 	};
