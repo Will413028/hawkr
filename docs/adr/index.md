@@ -25,6 +25,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-12 | [業務錯誤的使用者句子屬於 ErrorReason，回應時依請求語系組字；冪等重播也依當次語系重組](2026-12-12-error-sentence-belongs-to-reason.md) |  |
+| 2026-12-12 | [詢價停止寫入依原因拆成各自的 ErrorReason，讀取面以 enum 暴露關閉原因](2026-12-12-rfq-write-closure-reasons-by-cause.md) |  |
 | 2026-12-11 | [寫入的防重送是 API 層單一元件：範圍是被操作的店家＋方法＋request_id，店主與代行共用](2026-12-11-single-store-scoped-idempotency-layer.md) |  |
 | 2026-12-11 | [代行治理改走 Connect：稽核動作與能力是 delegation 擁有的 proto enum，由宣告表命名](2026-12-11-delegation-governance-connect-enums.md) |  |
 | 2026-12-10 | [代行的理由只記在 session，賣家透明度改成一律可見的活動頁＋結束摘要](2026-12-10-delegation-reason-per-session-and-seller-activity-log.md) | accepted（Will，2026-12-10）；取代… |
