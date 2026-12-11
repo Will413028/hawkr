@@ -45,9 +45,6 @@ type BatchSpec struct {
 	ReadCap      authz.AdminCapability
 	WriteCap     authz.AdminCapability
 
-	OperationReason string
-
-	NotifySeller   bool
 	IdempotencyKey string
 	PayloadHash    string
 
@@ -103,7 +100,6 @@ func (o *Orchestrator) OrchestrateBatch(ctx context.Context, spec BatchSpec) ([]
 			ResourceType:          spec.ResourceType,
 			ResourceId:            item.ResourceID,
 			ResourceName:          before.Name,
-			OperationReason:       spec.OperationReason,
 			ResourceVersionBefore: before.Version,
 			BeforeSnapshotJson:    snapshot,
 			IdempotencyKey:        spec.IdempotencyKey + ":" + item.ResourceID,
@@ -111,7 +107,6 @@ func (o *Orchestrator) OrchestrateBatch(ctx context.Context, spec BatchSpec) ([]
 			CorrelationId:         spec.CorrelationID,
 			UserAgent:             spec.UserAgent,
 			PayloadHash:           spec.PayloadHash,
-			NotifySeller:          spec.NotifySeller,
 			Origin:                "interactive",
 		})
 	}
@@ -262,7 +257,6 @@ func (o *Orchestrator) batchContext(spec BatchSpec, cap authz.AdminCapability, a
 		SessionId:       spec.Session.GetSessionId(),
 		OperatorAdminId: spec.Session.GetActor().GetAdminId(),
 		Capability:      string(cap),
-		OperationReason: spec.OperationReason,
 		AuditLogId:      auditLogID,
 		IdempotencyKey:  spec.IdempotencyKey,
 	}

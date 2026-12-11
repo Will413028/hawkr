@@ -49,7 +49,7 @@ describe("delegatedFetch", () => {
 		const fetchSpy = stubBrowser(jsonResponse({ code: 0, data: {} }));
 		await delegatedFetch("/products/9/publish", {
 			method: "POST",
-			json: { expectedVersion: "12", operationReason: "協助上架" },
+			json: { expectedVersion: "12" },
 			idempotencyKey: "adm-9-publish-1",
 		});
 
@@ -60,7 +60,6 @@ describe("delegatedFetch", () => {
 		expect(headers.get("Content-Type")).toBe("application/json");
 		expect(JSON.parse(String(init.body))).toEqual({
 			expectedVersion: "12",
-			operationReason: "協助上架",
 		});
 	});
 

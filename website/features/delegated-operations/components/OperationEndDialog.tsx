@@ -108,13 +108,6 @@ function EndSummaryRows({ summary }: { summary: DelegatedEndSummary }) {
 						pending === "0" ? "均已寫入稽核紀錄" : `${pending} 筆結果未確認`
 					}
 				/>
-
-				<Row
-					label="賣家通知"
-					value={
-						summary.notifiedSeller ? "本次已發送賣家通知" : "本次未發送通知"
-					}
-				/>
 			</dl>
 			<p className="text-[0.75rem] text-foreground-soft">
 				「成功操作」<strong>只含已成功</strong>

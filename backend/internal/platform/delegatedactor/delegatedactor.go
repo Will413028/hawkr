@@ -14,9 +14,7 @@ type Actor struct {
 
 	StoreID int64
 
-	RequestID    string
-	Reason       string
-	NotifySeller bool
+	RequestID string
 
 	PayloadHash string
 

@@ -28,7 +28,8 @@ const auditEntry = {
 	resourceId: "9200000000000000009",
 	resourceName: "梨山盛花園",
 	resourceImageKey: "",
-	operationReason: "賣家回報聯絡資訊有誤",
+	reasonCode: "seller_request",
+	reasonLabel: "賣家請求（管理員記錄）",
 	caseReference: "HK-2026-0814",
 	result: "SUCCEEDED",
 	bizCode: 0,
@@ -48,7 +49,6 @@ const auditEntry = {
 	idempotencyKey: "seed-storefront-2",
 	origin: "interactive",
 	userAgent: "Mozilla/5.0 (Macintosh) Chrome/126.0.0.0",
-	notifiedAt: null,
 };
 
 const sessionReport = {
@@ -63,7 +63,14 @@ const sessionReport = {
 	operationCount: "2",
 	riskOperationCount: "0",
 	pendingAuditCount: "1",
-	notifiedSeller: true,
+	session: {
+		reason: {
+			code: "seller_request",
+			label: "賣家請求（管理員記錄）",
+			caseReferenceRequired: true,
+		},
+		caseReference: "HK-2026-0814",
+	},
 	fulfillmentActionCount: "0",
 	financeActionCount: "0",
 	auditRetentionDays: "730",
@@ -81,7 +88,11 @@ test("稽核列 parser 收下全部治理欄位，並保留後端下發的 label
 	const [entry] = page.records;
 	assert.equal(entry.actionLabel, "更新店面資料");
 	assert.equal(entry.changedFields[0].label, "聯絡電話");
-	assert.equal(entry.notifiedAt, null);
+	assert.equal(entry.reasonCode, "seller_request");
+	assert.equal(entry.reasonLabel, "賣家請求（管理員記錄）");
+	assert.equal(entry.caseReference, "HK-2026-0814");
+	assert.equal("operationReason" in entry, false);
+	assert.equal("notifiedAt" in entry, false);
 	assert.equal("beforeSnapshot" in entry, false);
 	assert.equal("afterSnapshot" in entry, false);
 });
@@ -203,6 +214,9 @@ test("摘要 parser 是冪等的：同一份資料會被 BFF 與瀏覽器各解�
 	assert.ok(first);
 	assert.equal(first.pendingAuditCount, 1);
 	assert.equal(first.auditRetentionDays, 730);
+	assert.equal(first.session.reason.label, "賣家請求（管理員記錄）");
+	assert.equal(first.session.caseReference, "HK-2026-0814");
+	assert.equal("notifiedSeller" in first, false);
 	const second = parseDelegatedSessionReport(first);
 	assert.deepEqual(second, first);
 });
@@ -212,7 +226,7 @@ test("摘要 parser 對缺欄、非封閉狀態與非法保留天數 fail closed
 		{ status: "ended" },
 		{ sessionId: "not-a-tsid" },
 		{ displayCode: "" },
-		{ notifiedSeller: "true" },
+		{ session: { ...sessionReport.session, caseReference: null } },
 		{ auditRetentionDays: "0" },
 		{ pendingAuditCount: undefined },
 		{ issuedAt: "2026-08-14T12:32:37+08:00" },

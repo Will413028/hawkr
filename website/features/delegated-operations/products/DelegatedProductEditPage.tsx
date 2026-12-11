@@ -28,7 +28,6 @@ import {
 } from "@/lib/products/seller-repo";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
 import DelegatedAreaUnauthorized from "../components/DelegatedAreaUnauthorized";
-import { shelfStatusChange, targetStoreLabel } from "../confirm-content";
 import {
 	classifyDelegatedLoadFailure,
 	type DelegatedLoadFailureKind,
@@ -42,7 +41,6 @@ import {
 	keepMyEdits,
 } from "./conflict";
 import {
-	buildProductChanges,
 	buildProductPatch,
 	type ImageDraft,
 	imageDraftsOf,
@@ -67,7 +65,6 @@ export default function DelegatedProductEditPage({
 	const scope = useSellerDataScope();
 	const { summary, hasCapability } = useDelegatedSession();
 	const storeId = scope.ownerStoreId ?? summary?.target.storeId ?? "";
-	const targetStore = targetStoreLabel(summary?.target.storeName, storeId);
 	const repo = React.useMemo(
 		() => createDelegatedProductEditRepo(storeId),
 		[storeId],
@@ -206,26 +203,6 @@ export default function DelegatedProductEditPage({
 
 	const dirty = Object.keys(patch).length > 0;
 
-	const categoryNameOf = React.useCallback(
-		(id: string) => {
-			for (const l1 of tree) {
-				for (const l2 of l1.children ?? []) {
-					for (const l3 of l2.children ?? []) {
-						if (String(l3.id) === id) return l3.name;
-					}
-				}
-			}
-			return "";
-		},
-		[tree],
-	);
-
-	const changes = React.useMemo(
-		() =>
-			detail ? buildProductChanges(detail, form, patch, categoryNameOf) : [],
-		[categoryNameOf, detail, form, patch],
-	);
-
 	const handleFailure = React.useCallback((e: unknown) => {
 		if (e instanceof ApiClientError && e.code === 9266) {
 			setConflict(true);
@@ -237,21 +214,10 @@ export default function DelegatedProductEditPage({
 
 	const handleSave = async () => {
 		if (!detail || !dirty) return;
-		const decision = await scope.confirmMutation({
-			title: "檢視變更並儲存",
-			intent: `以 ADM 身分替「${targetStore}」編輯「${detail.name || "未命名商品"}」`,
-			hint: "請確認以下變更內容無誤後儲存。",
-			reasonPlaceholder: "例：協助修正商品說明與售價",
-			changes,
-			expectedVersion: detail.version,
-			confirmLabel: "確認儲存",
-		});
-		if (!decision.ok || !decision.meta) return;
 		setSubmitting(true);
 		setError(null);
 		try {
 			await repo.update(productId, patch, {
-				...decision.meta,
 				expectedVersion: detail.version,
 			} satisfies DelegatedMutationMeta);
 			hydrate(await repo.detail(productId));
@@ -264,26 +230,10 @@ export default function DelegatedProductEditPage({
 
 	const handleShelf = async (target: "4003" | "4004") => {
 		if (!detail) return;
-		const publish = target === "4004";
-		const decision = await scope.confirmMutation({
-			title: publish ? "檢視變更並上架" : "檢視變更並下架",
-			intent: `以 ADM 身分替「${targetStore}」${publish ? "上架" : "下架"}「${
-				detail.name || "未命名商品"
-			}」`,
-			changes: [shelfStatusChange(detail, target)],
-			hint: `這是與內容修改分開的一次寫入，會另外產生一筆代行紀錄。`,
-			reasonPlaceholder: publish
-				? "例：協助完成新品上架"
-				: "例：依賣家來信暫停販售",
-			expectedVersion: detail.version,
-			confirmLabel: publish ? "確認上架" : "確認下架",
-		});
-		if (!decision.ok || !decision.meta) return;
 		setSubmitting(true);
 		setError(null);
 		try {
 			await scope.repos.products.updateProductStatus(productId, target, {
-				...decision.meta,
 				expectedVersion: detail.version,
 			} satisfies DelegatedMutationMeta);
 			hydrate(await repo.detail(productId));

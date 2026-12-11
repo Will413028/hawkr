@@ -259,15 +259,15 @@ func (p DelegationPaging) Normalize() (DelegationPaging, error) {
 
 func (p DelegationPaging) Offset() int32 { return (p.Page - 1) * p.PageSize }
 
-func ValidateCaseReference(ref *string) error {
-	if ref == nil {
-		return nil
+func ValidateCaseReference(ref string) error {
+	if strings.TrimSpace(ref) != ref {
+		return Deny(DenialInvalidCommand, "caseReference 不得有首尾空白")
 	}
-	if n := utf8.RuneCountInString(*ref); n < 4 || n > 200 {
+	if n := utf8.RuneCountInString(ref); n < 4 || n > 200 {
 		return Deny(DenialInvalidCommand, "caseReference 長度必須介於 4 與 200 之間")
 	}
 	hasDigit := false
-	for _, r := range *ref {
+	for _, r := range ref {
 		if r < 0x20 || r == 0x7f {
 			return Deny(DenialInvalidCommand, "caseReference 不得含控制字元")
 		}

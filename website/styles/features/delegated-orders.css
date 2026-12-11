@@ -563,30 +563,6 @@
 	color: var(--ink-body);
 }
 
-.adm-reveal-form__input {
-	width: 100%;
-	min-height: 84px;
-	padding: 10px 12px;
-	border: 1px solid var(--border-soft);
-	border-radius: var(--radius-hk-md);
-	background: var(--theme-surface-card);
-	color: var(--ink-body);
-	font-size: 0.875rem;
-	line-height: 1.6;
-	resize: vertical;
-}
-
-.adm-reveal-form__counter {
-	align-self: flex-end;
-	font-size: 0.75rem;
-	color: var(--ink-soft);
-	font-variant-numeric: tabular-nums;
-}
-
-.adm-reveal-form__counter--over {
-	color: var(--hkui-danger-700, #8e2800);
-}
-
 .adm-reveal-form__error {
 	font-size: 0.8125rem;
 	color: var(--hkui-danger-700, #8e2800);

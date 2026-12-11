@@ -16,7 +16,7 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 | §3.1#1 消費 `aftersales.events` 的 `#` queue，查模板分流 | 售後事件要通知買賣雙方 | 不成立：A8 只接單體模組的事件；aftersales 還在 Java，從 A8-7 起到它搬進單體前沒有通知（Will 2026-11-23 接受） | 不寫 legacy 轉接，通知型別隨發送端搬遷（D13，`baseline-brief.md` 1(a)） | 隨發送端搬遷（D13） |
 | §3.1#2 消費 `hawkr.buyer` 的 `#`：唯一模板 `product.favorited` | 收藏商品要通知賣家 | 不成立：D3 裁決收藏不做 | 有使用者需要知道且有發送端才做型別（D3） | 刪除（D13 不接 RabbitMQ 消費者；唯一模板 `product.favorited` 依 D3 不做；A8-7） |
 | §3.1#3 消費 `hawkr.content` 的 `#`：10 個社群模板（留言、讚、追蹤、貼文、下架、瀏覽） | 社群互動要通知作者與追蹤者 | 部分成立：需求仍在，social 已在單體；MQ 消費者與 JSON payload 不成立；`product.viewed` 依 D3 不做 | 單體內以同 transaction 的同步訂閱者只排意圖 job（單體規則 4） | 改寫成 social 單體事件的同步訂閱者（`comment_created`、`comment_liked`、`comment_replied`、`store_followed`、`post_published`、`store_content_taken_down`、`post_liked`；`product.viewed` 不做，D3；A8-3） |
-| §3.1#4 消費 `hawkr.delegation` 的 `#`：代行完成通知 | 賣家要知道代行者完成的操作 | 成立：delegation 已在單體；消費方式不成立（MQ） | 同步訂閱者排意圖 job | 改寫成 delegation 事件的同步訂閱者（`delegation_operation_completed`；A8-3） |
+| §3.1#4 消費 `hawkr.delegation` 的 `#`：代行完成通知 | 賣家要知道代行者完成的操作 | 賣家透明度改由活動紀錄與 session 結束摘要處理 | session 結束時建立摘要通知 | 不建立逐筆代行通知型別；摘要由 B4-6b2f 處理 |
 | §3.1#5 消費 `hawkr.im` 的 `#`：聊天離線推播 | 對方離線時推播新訊息 | 成立；但聊天訊息不寫收件匣（D3）、只推播；消費方式不成立（MQ） | 聊天走推播不入收件匣，抑制以深連結指向的聊天室判斷（D6） | 改寫成 `im.MessageSent` 的同步訂閱者（`chat_message`，只推播不寫收件匣；A8-3） |
 | §3.1#6 消費 `hawkr.invoice` 的 `#`：13 個發票模板 | 發票開立與異常要通知賣家 | 不成立：invoice 還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
 | §3.1#7 消費 `hawkr.marketing` 的 `#`：2 個行銷模板 | 行銷事件要通知買家 | 不成立：發送端還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
@@ -84,7 +84,7 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 | §5.4 #46 `post.hidden_by_platform.seller`（seller，system，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `store_content_taken_down`（STORE、交易必要、`ACCOUNT`；A8-3） |
 | §5.4 #47 `post.liked`（seller，content，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `post_liked`（聚合鍵 `post_like:{post_id}`；D12；A8-3） |
 | §5.4 #48 `product.viewed`（seller，follower，visible） | 這個事件要通知 | 不成立：D3：`product.viewed` 不做；A8-3 | 有使用者需要知道且有發送端才做型別（D3） | 不做（D3：`product.viewed` 不做；A8-3） |
-| §5.4 #49 `delegation.operation.completed.seller`（seller，system，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `delegation_operation_completed`（STORE、交易必要、`ACCOUNT`；A8-3） |
+| §5.4 #49 舊代行完成通知 | 代行每筆操作後通知賣家 | D76 改為 session 結束摘要 | session 結束時建立摘要通知 | 不建立逐筆代行通知型別；摘要由 B4-6b2f 處理 |
 | §5.4 #50 `chat.message.sent`（buyer，chat，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `chat_message`（BUYER 受眾，只推播不寫收件匣；D3；A8-3） |
 | §5.4 #51 `chat.message.sent`（seller，chat，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `chat_message`（STORE 受眾，只推播不寫收件匣；D3；A8-3） |
 | §5.4 #67 `merchant.verification.approved`（seller，system，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `kyc_approved`（STORE、交易必要、`ACCOUNT`；A8-3） |

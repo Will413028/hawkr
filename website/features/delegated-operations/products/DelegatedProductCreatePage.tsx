@@ -20,12 +20,8 @@ import {
 	type ProductWriteBody,
 	type SkuWriteInput,
 } from "@/lib/products/seller-repo";
-import {
-	type SellerMutationChange,
-	useSellerDataScope,
-} from "@/lib/seller-data/scope";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 import DelegatedAreaUnauthorized from "../components/DelegatedAreaUnauthorized";
-import { targetStoreLabel } from "../confirm-content";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 
 const NAME_MAX = 255;
@@ -148,7 +144,6 @@ export default function DelegatedProductCreatePage() {
 	const scope = useSellerDataScope();
 	const { summary, hasCapability } = useDelegatedSession();
 	const storeId = scope.ownerStoreId ?? summary?.target.storeId ?? "";
-	const targetStore = targetStoreLabel(summary?.target.storeName, storeId);
 	const productsHref = `/adm/${encodeURIComponent(storeId)}/products`;
 	const canWrite = hasCapability("products.write");
 	const canPublish = hasCapability("products.publish");
@@ -193,41 +188,6 @@ export default function DelegatedProductCreatePage() {
 			prev.map((sku) => (sku.key === key ? { ...sku, ...next } : sku)),
 		);
 
-	const changes = React.useMemo<SellerMutationChange[]>(() => {
-		const rows: SellerMutationChange[] = [
-			{ field: "商品名稱", before: "（新增）", after: name.trim() },
-			{
-				field: "商品分類",
-				before: "（新增）",
-				after:
-					l3Options.find((node) => String(node.id) === path[2])?.name ??
-					categoryId,
-			},
-			{ field: "商品規格", before: "（新增）", after: `${skus.length} 個` },
-			{ field: "商品圖片", before: "（新增）", after: `${images.length} 張` },
-		];
-		if (origin.trim() !== "") {
-			rows.push({ field: "產地", before: "（新增）", after: origin.trim() });
-		}
-		if (description.blocks.length > 0) {
-			rows.push({
-				field: "商品描述",
-				before: "（新增）",
-				after: `${description.blocks.length} 個區塊`,
-			});
-		}
-		return rows;
-	}, [
-		categoryId,
-		description.blocks.length,
-		images.length,
-		l3Options,
-		name,
-		origin,
-		path,
-		skus.length,
-	]);
-
 	const handlePickImages = async (files: File[]) => {
 		if (files.length === 0) return;
 		const room = IMAGE_MAX - images.length;
@@ -261,30 +221,12 @@ export default function DelegatedProductCreatePage() {
 		setErrors(found);
 		if (found.length > 0) return;
 
-		const decision = await scope.confirmMutation({
-			title: publish ? "檢視內容並建立後上架" : "檢視內容並建立（暫不上架）",
-			intent: `以 ADM 身分替「${targetStore}」建立商品「${name.trim() || "未命名商品"}」`,
-			hint: `${
-				publish
-					? "建立與上架是兩次寫入：先建立未上架的商品，再以建立回應的版本執行上架。"
-					: "建立後為未上架，買家看不到；賣家可自行上架，或由代行者另外執行一次上架。"
-			}`,
-			reasonPlaceholder: "例：協助賣家補上季節新品",
-			changes,
-			versionNote: "不適用（新建商品尚未有版本）",
-			auditNote: publish
-				? "將產生兩筆不可竄改的代行紀錄（建立、上架）"
-				: "將產生不可竄改的代行紀錄",
-			confirmLabel: publish ? "確認建立並上架" : "確認建立，暫不上架",
-		});
-		if (!decision.ok || !decision.meta) return;
-
 		setSubmittingIntent(publish ? "publish" : "draft");
 		setError(null);
 		try {
 			const created = await scope.repos.products.createProduct(
 				toWriteBody(name, categoryId, origin, description, images, skus),
-				decision.meta,
+				{},
 			);
 			const productId = created.id == null ? "" : String(created.id);
 			if (publish) {
@@ -296,7 +238,6 @@ export default function DelegatedProductCreatePage() {
 					return;
 				}
 				await scope.repos.products.updateProductStatus(productId, "4004", {
-					...decision.meta,
 					expectedVersion: created.version,
 				} satisfies DelegatedMutationMeta);
 			}

@@ -22,7 +22,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -267,8 +266,8 @@ func v4() string {
 	return id[:14] + "4" + id[15:19] + "8" + id[20:]
 }
 
-func delegatedOp() *commonpb.DelegatedOperation {
-	return &commonpb.DelegatedOperation{RequestId: v4(), OperationReason: "  店家請我們代發  "}
+func delegatedOp() string {
+	return v4()
 }
 
 func goodSessions() map[string]moddelegation.DelegationSession {
@@ -294,23 +293,23 @@ func delegatedCalls(t *testing.T, e *delegatedEnv, cred string) map[string]func(
 			return err
 		},
 		socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure: func() error {
-			_, err := e.client.CreateStorePost(ctx, withCredential(&pb.CreateStorePostRequest{Operation: delegatedOp(), Body: "x"}, cred))
+			_, err := e.client.CreateStorePost(ctx, withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, cred))
 			return err
 		},
 		socialv1alpha1connect.SocialDelegatedServiceUpdateStorePostProcedure: func() error {
-			_, err := e.client.UpdateStorePost(ctx, withCredential(&pb.UpdateStorePostRequest{Operation: delegatedOp(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}}, cred))
+			_, err := e.client.UpdateStorePost(ctx, withCredential(&pb.UpdateStorePostRequest{RequestId: delegatedOp(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}}, cred))
 			return err
 		},
 		socialv1alpha1connect.SocialDelegatedServicePublishStorePostProcedure: func() error {
-			_, err := e.client.PublishStorePost(ctx, withCredential(&pb.PublishStorePostRequest{Operation: delegatedOp(), PostId: id, Etag: "1"}, cred))
+			_, err := e.client.PublishStorePost(ctx, withCredential(&pb.PublishStorePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
 		socialv1alpha1connect.SocialDelegatedServiceUnpublishStorePostProcedure: func() error {
-			_, err := e.client.UnpublishStorePost(ctx, withCredential(&pb.UnpublishStorePostRequest{Operation: delegatedOp(), PostId: id, Etag: "1"}, cred))
+			_, err := e.client.UnpublishStorePost(ctx, withCredential(&pb.UnpublishStorePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
 		socialv1alpha1connect.SocialDelegatedServiceScheduleStorePostProcedure: func() error {
-			_, err := e.client.ScheduleStorePost(ctx, withCredential(&pb.ScheduleStorePostRequest{Operation: delegatedOp(), PostId: id, Etag: "1", PublishTime: future}, cred))
+			_, err := e.client.ScheduleStorePost(ctx, withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1", PublishTime: future}, cred))
 			return err
 		},
 	}
@@ -491,43 +490,32 @@ func TestOnlyReadsAreNoSideEffects(t *testing.T) {
 	}
 }
 
-func TestWritesRequireAWellFormedOperation(t *testing.T) {
+func TestWritesRequireAUUIDv4RequestID(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	id := uuid.New().String()
-	bad := map[string]*commonpb.DelegatedOperation{
-		"沒有 operation":  nil,
-		"沒有 request_id": {OperationReason: "r"},
-		"不是 UUIDv4":     {RequestId: uuid.New().String()[:14] + "1" + uuid.New().String()[15:], OperationReason: "r"},
-		"沒有原因":          {RequestId: v4()},
-		"原因只有空白":        {RequestId: v4(), OperationReason: "   "},
-		"原因超過 100 字":    {RequestId: v4(), OperationReason: strings.Repeat("字", 101)},
-		"原因含控制字元":       {RequestId: v4(), OperationReason: "a\x07b"},
-		"原因含換行":         {RequestId: v4(), OperationReason: "a\nb"},
+	bad := map[string]string{
+		"沒有 request_id": "",
+		"不是 UUIDv4":     uuid.New().String()[:14] + "1" + uuid.New().String()[15:],
 	}
-	for name, o := range bad {
-		_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{Operation: o, PostId: id, Etag: "1"}, goodSession))
+	for name, requestID := range bad {
+		_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{RequestId: requestID, PostId: id, Etag: "1"}, goodSession))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：%v，預期 invalid_argument", name, err)
 		}
 	}
-	_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{Operation: bad["原因含控制字元"], PostId: id, Etag: "1"}, goodSession))
-	if err == nil || !strings.Contains(err.Error(), "operation.operation_reason") {
-		t.Errorf("控制字元的錯誤沒有指向 operation.operation_reason：%v", err)
-	}
 	if len(e.runner.calls) != 0 {
-		t.Fatalf("不合法的 operation 不該到元件：%v", e.runner.calls)
+		t.Fatalf("不合法的 request_id 不該到元件：%v", e.runner.calls)
 	}
 }
-
-func TestCreatePassesTheOperationAndTheSessionToTheComponent(t *testing.T) {
+func TestCreatePassesTheRequestIDAndTheSessionToTheComponent(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	o := delegatedOp()
-	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: o, Body: "新貼文", HashtagInputs: []string{"#a"}, ImageStagedToken: "tok"}, goodSession))
+	requestID := delegatedOp()
+	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: requestID, Body: "新貼文", HashtagInputs: []string{"#a"}, ImageStagedToken: "tok"}, goodSession))
 	if err != nil {
 		t.Fatal(err)
 	}
 	w := e.runner.write
-	if w.Op.RequestID.String() != o.GetRequestId() || w.Op.Reason != "店家請我們代發" || !w.Op.NotifySeller || w.PayloadHash == "" {
+	if w.RequestID.String() != requestID || w.PayloadHash == "" {
 		t.Fatalf("write = %+v", w)
 	}
 	if e.posts.create.Body != "新貼文" || e.posts.create.ImageToken != "tok" || !slices.Equal(e.posts.create.Hashtags, []string{"#a"}) {
@@ -536,33 +524,22 @@ func TestCreatePassesTheOperationAndTheSessionToTheComponent(t *testing.T) {
 	if e.runner.caller.Session.ID != delegatedSessID || e.posts.store.StoreID != delegatedStore {
 		t.Fatalf("caller = %+v、店家 %+v", e.runner.caller, e.posts.store)
 	}
-	if resp.Msg.GetAuditLogId() != e.runner.audit.String() || resp.Msg.GetPost().GetId() != e.posts.post.ID.String() || resp.Msg.GetPost().GetEtag() != "3" ||
-		resp.Msg.GetPost().GetStatus() != pb.PostStatus_POST_STATUS_DRAFT {
+	if resp.Msg.GetAuditLogId() != e.runner.audit.String() || resp.Msg.GetPost().GetBody() != e.posts.post.Body {
 		t.Fatalf("response = %v", resp.Msg)
 	}
-	off := false
-	o2 := delegatedOp()
-	o2.NotifySeller = &off
-	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: o2}, goodSession)); err != nil {
-		t.Fatal(err)
-	}
-	if e.runner.write.Op.NotifySeller {
-		t.Fatal("notify_seller=false 要傳下去")
-	}
 	first := e.runner.write.PayloadHash
-	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: o2, Body: "另一篇"}, goodSession)); err != nil {
+	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: requestID, Body: "另一篇"}, goodSession)); err != nil {
 		t.Fatal(err)
 	}
 	if e.runner.write.PayloadHash == first {
 		t.Fatal("不同內容的雜湊相同")
 	}
 }
-
 func TestUpdateMergesOnlyTheMaskedFields(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	id := uuid.New()
 	_, err := e.client.UpdateStorePost(t.Context(), withCredential(&pb.UpdateStorePostRequest{
-		Operation: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "7", Body: "新內文", HashtagInputs: []string{"x"}}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}},
+		RequestId: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "7", Body: "新內文", HashtagInputs: []string{"x"}}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}},
 	}, goodSession))
 	if err != nil {
 		t.Fatal(err)
@@ -575,9 +552,9 @@ func TestUpdateMergesOnlyTheMaskedFields(t *testing.T) {
 		t.Fatalf("稽核的資源與版本 = %+v", e.runner.write)
 	}
 	for name, req := range map[string]*pb.UpdateStorePostRequest{
-		"沒有 mask": {Operation: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "1"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"etag"}}},
-		"不能改的欄位":  {Operation: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "1"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"like_count"}}},
-		"沒有 etag": {Operation: delegatedOp(), Post: &pb.Post{Id: id.String()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}},
+		"沒有 mask": {RequestId: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "1"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"etag"}}},
+		"不能改的欄位":  {RequestId: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "1"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"like_count"}}},
+		"沒有 etag": {RequestId: delegatedOp(), Post: &pb.Post{Id: id.String()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}},
 	} {
 		e.runner.calls = nil
 		if _, err := e.client.UpdateStorePost(t.Context(), withCredential(req, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument || len(e.runner.calls) != 0 {
@@ -591,7 +568,7 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	e.posts.publish = at
 	id := uuid.New()
-	resp, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{Operation: delegatedOp(), PostId: id.String(), Etag: "2", PublishTime: timestamppb.New(at)}, goodSession))
+	resp, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2", PublishTime: timestamppb.New(at)}, goodSession))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -602,7 +579,7 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	if s.By.Kind != social.ScheduleByDelegation || s.By.Ref != "9" {
 		t.Fatalf("排程的發起者 = %+v，預期 DELEGATION 與 session ID", s.By)
 	}
-	if _, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{Operation: delegatedOp(), PostId: id.String(), Etag: "2"}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2"}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("沒有 publish_time：%v", err)
 	}
 }
@@ -618,19 +595,19 @@ func TestReplayAnswersFromTheAuditSnapshotWithoutReadingThePost(t *testing.T) {
 	}
 	e.posts.err = apperr.NotFound("貼文已刪除")
 	e.runner.replayed, e.runner.replayID, e.runner.snapshot = true, first.ID.String(), snap
-	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: delegatedOp(), Body: "x"}, goodSession))
+	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession))
 	if err != nil || resp.Msg.GetPost().GetId() != first.ID.String() || resp.Msg.GetPost().GetBody() != first.Body || resp.Msg.GetAuditLogId() != e.runner.audit.String() {
 		t.Fatalf("重送 = %v %v", resp, err)
 	}
 	if e.posts.create.Body != "" {
 		t.Fatal("重送不得再呼叫 social 的寫入")
 	}
-	sched, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{Operation: delegatedOp(), PostId: first.ID.String(), Etag: "3", PublishTime: timestamppb.New(at.Add(time.Hour))}, goodSession))
+	sched, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: first.ID.String(), Etag: "3", PublishTime: timestamppb.New(at.Add(time.Hour))}, goodSession))
 	if err != nil || !sched.Msg.GetPublishTime().AsTime().Equal(at) {
 		t.Fatalf("排程的重送 = %v %v，預期第一次的排程時間", sched, err)
 	}
 	e.runner.snapshot = nil
-	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: delegatedOp(), Body: "x"}, goodSession)); connect.CodeOf(err) != connect.CodeInternal {
+	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession)); connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("稽核列沒有快照：%v，預期 internal", err)
 	}
 }
@@ -664,7 +641,7 @@ func TestListPassesStatusAndCursorAndPages(t *testing.T) {
 func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	e.runner.err = apperr.FailedPrecondition("request_id 已用於不同的請求內容")
-	_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{Operation: delegatedOp(), PostId: uuid.New().String(), Etag: "1"}, goodSession))
+	_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{RequestId: delegatedOp(), PostId: uuid.New().String(), Etag: "1"}, goodSession))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("request_id 用在不同內容：%v，預期 failed_precondition", err)
 	}
@@ -679,10 +656,10 @@ func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	}
 }
 
-func TestDelegatedCreateMapsRequestIDToTheOperation(t *testing.T) {
+func TestDelegatedCreateMapsRequestIDToTheRequest(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	e.posts.err = apperr.InvalidInputOn([]string{"RequestID"}, "%s", "reused")
-	_, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{Operation: delegatedOp(), Body: "x"}, goodSession))
+	_, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession))
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
 		t.Fatal(err)
@@ -697,8 +674,8 @@ func TestDelegatedCreateMapsRequestIDToTheOperation(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(fields, []string{"operation.request_id"}) {
-		t.Fatalf("欄位 = %v，預期 operation.request_id", fields)
+	if !slices.Equal(fields, []string{"request_id"}) {
+		t.Fatalf("欄位 = %v，預期 request_id", fields)
 	}
 }
 

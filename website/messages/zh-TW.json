@@ -281,7 +281,8 @@
 		"products": {
 			"skuShipping": {
 				"unconfiguredCarrier": "（黑貓，未設定）"
-			}
+			},
+			"batchUnpublishConfirm": "將下架 {count} 件商品，確定嗎？"
 		},
 		"customers": {
 			"loading": "載入中…",

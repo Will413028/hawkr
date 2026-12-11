@@ -9,7 +9,6 @@ import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { TownFields } from "@/features/account/screens/addresses/TownFields";
-import { targetStoreLabel } from "@/features/delegated-operations/confirm-content";
 import { SellerProfileBranding } from "@/features/seller/components/SellerProfileBranding";
 import { revalidateOwnSellerProfile } from "@/features/seller-center/profile/actions";
 import CloseStoreSection from "@/features/seller-center/profile/CloseStoreSection";
@@ -31,13 +30,10 @@ import {
 	storeContactServerErrors,
 } from "@/lib/seller/store-contact";
 import {
-	STORE_CHANGE_LABELS,
-	type StoreChangeField,
 	type StoreForm,
 	storeFormAddressError,
 	storeFormChanges,
 	storeFormContactErrors,
-	storeFormDisplay,
 	storeFormOf,
 	townLocation,
 } from "@/lib/seller/store-form";
@@ -50,8 +46,6 @@ import {
 	normalizeWebsiteUrl,
 } from "@/lib/seller/website-url";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
-
-const CHANGE_FIELDS = Object.keys(STORE_CHANGE_LABELS) as StoreChangeField[];
 
 function formatSaveHint(savedAt: number | null, hasUnsavedChanges: boolean) {
 	if (hasUnsavedChanges) return "尚有未儲存的商店資料";
@@ -171,27 +165,11 @@ export default function SellerProfileClient() {
 		const submitted: StoreForm = { ...data, websiteUrl };
 		if (data.websiteUrl !== websiteUrl) update({ websiteUrl });
 		const changes = storeFormChanges(submitted, baseline);
-		const decision = await scope.confirmMutation({
-			title: "檢視變更並儲存",
-			intent: `以 ADM 身分替「${targetStoreLabel(serverStore.storeName, scope.ownerStoreId)}」儲存商店資訊`,
-			hint: "請確認以下變更內容無誤後儲存。",
-			reasonPlaceholder: "例：依賣家來信更新營業資訊",
-			changes: CHANGE_FIELDS.filter((field) => field in changes).map(
-				(field) => ({
-					field: STORE_CHANGE_LABELS[field],
-					before: storeFormDisplay(baseline, field),
-					after: storeFormDisplay(submitted, field),
-				}),
-			),
-			expectedVersion: etag,
-			confirmLabel: "確認儲存",
-		});
-		if (!decision.ok) return;
 		setSaving(true);
 		try {
 			const written = await scope.repos.storefront.updateMyStore(
 				{ etag, ...changes },
-				decision.meta,
+				{ expectedVersion: etag },
 			);
 			if (written.etag) setEtag(written.etag);
 			setEdits({});
@@ -444,7 +422,6 @@ export default function SellerProfileClient() {
 								logoUrl={images.logoUrl}
 								coverUrl={images.coverUrl}
 								storeName={data.storeName}
-								savedStoreName={serverStore.storeName}
 								accountId={serverStore.id}
 								storeCode={serverStore.storeCode}
 								description={data.description}
@@ -490,11 +467,9 @@ export default function SellerProfileClient() {
 							? delegated
 								? "本工作階段沒有核發店面編輯權限，這裡只能檢視"
 								: "商店目前無法編輯，這裡只能檢視"
-							: delegated
-								? "此修改將以平台管理員身分寫入並通知賣家"
-								: uploading
-									? "圖片上傳中，請稍候…"
-									: formatSaveHint(savedAt, hasPendingProfileChanges)}
+							: uploading
+								? "圖片上傳中，請稍候…"
+								: formatSaveHint(savedAt, hasPendingProfileChanges)}
 					</small>
 					{canWrite && (
 						<Button

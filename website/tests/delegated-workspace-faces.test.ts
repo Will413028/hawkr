@@ -16,7 +16,7 @@ import {
 } from "../lib/seller-data/delegated-repos";
 
 const STORE_ID = "2685914682";
-const META = { operationReason: "協助完成新品上架", notifySeller: true };
+const META = {};
 
 interface Sent {
 	path: string;
@@ -86,10 +86,7 @@ test("店面：請求照樣送出，503 原樣交給呼叫端，不轉換任何�
 			`POST /storefront/${STORE_ID}/cover`,
 		],
 	);
-	assert.deepEqual(sent[1].json, {
-		operationReason: "協助完成新品上架",
-		notifySeller: true,
-	});
+	assert.deepEqual(sent[1].json, {});
 	assert.equal(sent[2].json?.stagedToken, "stg_logo_1");
 });
 
@@ -102,27 +99,6 @@ test("店面：萬一回應成功也不讀它（還沒有契約的形狀不猜�
 		() => repo.updateMyStore({ etag: "1", prize: "x" }, META),
 		DelegatedRepoNotWiredError,
 	);
-});
-
-test("寫入缺 operationReason：當場 throw，一個請求都不送", async () => {
-	const { sent, fetcher } = recorder();
-	const storefront = createDelegatedStorefrontRepo(fetcher, STORE_ID);
-	const products = createDelegatedProductRepo(fetcher, STORE_ID);
-	const posts = createDelegatedPostRepo(fetcher, STORE_ID);
-
-	await assert.rejects(() =>
-		storefront.updateMyStore({ etag: "1", prize: "x" }),
-	);
-	await assert.rejects(() => products.updateProductStatus("1", "4004"));
-	await assert.rejects(() => posts.createSellerPost({ content: "x" }));
-	await assert.rejects(() =>
-		storefront.updateMyStore(
-			{ etag: "1", prize: "x" },
-			{ operationReason: "   " },
-		),
-	);
-
-	assert.equal(sent.length, 0);
 });
 
 test("商品：上下架打的是兩支命令端點，body 只有共通三欄", async () => {
@@ -147,8 +123,6 @@ test("商品：上下架打的是兩支命令端點，body 只有共通三欄", 
 	);
 	assert.deepEqual(sent[0].json, {
 		expectedVersion: "12",
-		operationReason: META.operationReason,
-		notifySeller: true,
 	});
 });
 
@@ -206,8 +180,6 @@ test("商品：建立打 POST .../products，body 是代行契約的形狀", asy
 	assert.equal(sent[0].path, `/products/${STORE_ID}`);
 	assert.ok(sent[0].idempotencyKey);
 	assert.deepEqual(sent[0].json, {
-		operationReason: META.operationReason,
-		notifySeller: true,
 		name: "梨山高山高麗菜",
 		categoryId: "527",
 		description: {
@@ -305,8 +277,6 @@ test("商品批次下架：整批一個旗標、逐項 expectedVersion、上限 
 
 	assert.equal(sent[0].path, `/products/${STORE_ID}/batch-unpublish`);
 	assert.deepEqual(sent[0].json, {
-		operationReason: META.operationReason,
-		notifySeller: true,
 		items: [
 			{ productId: "1", expectedVersion: "12" },
 			{ productId: "2", expectedVersion: "7" },
@@ -352,8 +322,6 @@ test("貼文：建立一律是未發布，發布是第二支端點", async () =>
 
 	assert.equal(sent[0].path, `/posts/${STORE_ID}`);
 	assert.deepEqual(sent[0].json, {
-		operationReason: META.operationReason,
-		notifySeller: true,
 		content: "秋意漸濃",
 		stagedTokens: ["stg_1"],
 		tags: ["梨山"],

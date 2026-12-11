@@ -21,13 +21,9 @@ SET result = $1,
     resource_version_after = $5,
     biz_code = $6,
     failure_reason = $7,
-    confirmed_at = date_trunc('second', $8::timestamptz),
-    notified_at = CASE
-        WHEN $1::text = 'SUCCEEDED' AND notify_seller
-        THEN date_trunc('second', $8::timestamptz)
-    END
+    confirmed_at = date_trunc('second', $8::timestamptz)
 WHERE id = $9 AND result = 'PENDING'
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
 type ConfirmDelegationAuditLogParams struct {
@@ -72,8 +68,6 @@ func (q *Queries) ConfirmDelegationAuditLog(ctx context.Context, arg ConfirmDele
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -85,8 +79,6 @@ func (q *Queries) ConfirmDelegationAuditLog(ctx context.Context, arg ConfirmDele
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
@@ -136,7 +128,6 @@ const delegationAuditSummary = `-- name: DelegationAuditSummary :one
 SELECT count(*) FILTER (WHERE result = 'SUCCEEDED')                         AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
        count(*) FILTER (WHERE result = 'PENDING')                           AS pending_count,
-       count(*) FILTER (WHERE notified_at IS NOT NULL)                      AS notified_count,
        count(*) FILTER (WHERE lower(action) LIKE ANY ($1::text[])) AS fulfillment_count,
        count(*) FILTER (WHERE lower(action) LIKE ANY ($2::text[]))     AS finance_count
 FROM delegation.admin_operation_audit_logs
@@ -153,7 +144,6 @@ type DelegationAuditSummaryRow struct {
 	SucceededCount   int64
 	HighRiskCount    int64
 	PendingCount     int64
-	NotifiedCount    int64
 	FulfillmentCount int64
 	FinanceCount     int64
 }
@@ -165,7 +155,6 @@ func (q *Queries) DelegationAuditSummary(ctx context.Context, arg DelegationAudi
 		&i.SucceededCount,
 		&i.HighRiskCount,
 		&i.PendingCount,
-		&i.NotifiedCount,
 		&i.FulfillmentCount,
 		&i.FinanceCount,
 	)
@@ -173,7 +162,7 @@ func (q *Queries) DelegationAuditSummary(ctx context.Context, arg DelegationAudi
 }
 
 const getDelegationAuditLog = `-- name: GetDelegationAuditLog :one
-SELECT id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at FROM delegation.admin_operation_audit_logs WHERE id = $1
+SELECT id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at FROM delegation.admin_operation_audit_logs WHERE id = $1
 `
 
 func (q *Queries) GetDelegationAuditLog(ctx context.Context, id uuid.UUID) (DelegationAdminOperationAuditLog, error) {
@@ -196,8 +185,6 @@ func (q *Queries) GetDelegationAuditLog(ctx context.Context, id uuid.UUID) (Dele
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -209,8 +196,6 @@ func (q *Queries) GetDelegationAuditLog(ctx context.Context, id uuid.UUID) (Dele
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
@@ -218,7 +203,7 @@ func (q *Queries) GetDelegationAuditLog(ctx context.Context, id uuid.UUID) (Dele
 }
 
 const getDelegationAuditLogByIdempotencyKey = `-- name: GetDelegationAuditLogByIdempotencyKey :one
-SELECT id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at FROM delegation.admin_operation_audit_logs
+SELECT id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at FROM delegation.admin_operation_audit_logs
 WHERE session_id = $1 AND idempotency_key = $2
 `
 
@@ -247,8 +232,6 @@ func (q *Queries) GetDelegationAuditLogByIdempotencyKey(ctx context.Context, arg
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -260,8 +243,6 @@ func (q *Queries) GetDelegationAuditLogByIdempotencyKey(ctx context.Context, arg
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
@@ -273,22 +254,22 @@ INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
-    result, operation_reason, case_reference,
+    result,
     request_id, correlation_id, idempotency_key, payload_hash,
     before_snapshot, resource_version_before, user_agent,
-    risk_level, notify_seller, created_at
+    risk_level, created_at
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, $7,
     $8, $9, $10, $11, $12,
     $13,
-    'PENDING', $14, $15,
-    $16, $17, $18, $19,
-    $20, $21, $22,
-    $23, $24, $25::timestamptz
+    'PENDING',
+    $14, $15, $16, $17,
+    $18, $19, $20,
+    $21, $22::timestamptz
 )
 ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
 type InsertDelegationAuditLogParams struct {
@@ -305,8 +286,6 @@ type InsertDelegationAuditLogParams struct {
 	ResourceType          string
 	ResourceID            *string
 	ResourceName          *string
-	OperationReason       *string
-	CaseReference         *string
 	RequestID             string
 	CorrelationID         string
 	IdempotencyKey        *string
@@ -315,7 +294,6 @@ type InsertDelegationAuditLogParams struct {
 	ResourceVersionBefore *int64
 	UserAgent             *string
 	RiskLevel             string
-	NotifySeller          bool
 	Now                   time.Time
 }
 
@@ -334,8 +312,6 @@ func (q *Queries) InsertDelegationAuditLog(ctx context.Context, arg InsertDelega
 		arg.ResourceType,
 		arg.ResourceID,
 		arg.ResourceName,
-		arg.OperationReason,
-		arg.CaseReference,
 		arg.RequestID,
 		arg.CorrelationID,
 		arg.IdempotencyKey,
@@ -344,7 +320,6 @@ func (q *Queries) InsertDelegationAuditLog(ctx context.Context, arg InsertDelega
 		arg.ResourceVersionBefore,
 		arg.UserAgent,
 		arg.RiskLevel,
-		arg.NotifySeller,
 		arg.Now,
 	)
 	var i DelegationAdminOperationAuditLog
@@ -365,8 +340,6 @@ func (q *Queries) InsertDelegationAuditLog(ctx context.Context, arg InsertDelega
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -378,8 +351,6 @@ func (q *Queries) InsertDelegationAuditLog(ctx context.Context, arg InsertDelega
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
@@ -415,18 +386,18 @@ INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
-    result, failure_reason, operation_reason, case_reference,
+    result, failure_reason,
     request_id, correlation_id, resource_version_before, user_agent,
-    risk_level, notify_seller, created_at, confirmed_at
+    risk_level, created_at, confirmed_at
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, $7,
     'INTERACTIVE', $8, $9, $10, $11::text, $12,
-    'FAILED', $13::text, $14, $15,
-    $16, $17, $18, $19,
-    $20, false, $21::timestamptz, date_trunc('second', $21::timestamptz)
+    'FAILED', $13::text,
+    $14, $15, $16, $17,
+    $18, $19::timestamptz, date_trunc('second', $19::timestamptz)
 )
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
 type InsertFailedAuditLogParams struct {
@@ -443,8 +414,6 @@ type InsertFailedAuditLogParams struct {
 	ResourceID            *string
 	ResourceName          *string
 	FailureReason         string
-	OperationReason       *string
-	CaseReference         *string
 	RequestID             string
 	CorrelationID         string
 	ResourceVersionBefore *int64
@@ -468,8 +437,6 @@ func (q *Queries) InsertFailedAuditLog(ctx context.Context, arg InsertFailedAudi
 		arg.ResourceID,
 		arg.ResourceName,
 		arg.FailureReason,
-		arg.OperationReason,
-		arg.CaseReference,
 		arg.RequestID,
 		arg.CorrelationID,
 		arg.ResourceVersionBefore,
@@ -495,8 +462,6 @@ func (q *Queries) InsertFailedAuditLog(ctx context.Context, arg InsertFailedAudi
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -508,8 +473,6 @@ func (q *Queries) InsertFailedAuditLog(ctx context.Context, arg InsertFailedAudi
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
@@ -521,20 +484,19 @@ INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
-    result, operation_reason, case_reference,
+    result,
     request_id, correlation_id, idempotency_key,
-    risk_level, notify_seller, created_at, confirmed_at, notified_at
+    risk_level, created_at, confirmed_at
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, $7,
     'SCHEDULED', 'posts.publish', 'POST_PUBLISH', 'POST', $8::text, $9,
-    'SUCCEEDED', $10, $11,
-    $12, $13, $14::text,
-    $15, $16::boolean, $17::timestamptz, date_trunc('second', $17::timestamptz),
-    CASE WHEN $16::boolean THEN date_trunc('second', $17::timestamptz) END
+    'SUCCEEDED',
+    $10, $11, $12::text,
+    $13, $14::timestamptz, date_trunc('second', $14::timestamptz)
 )
 ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
 type InsertScheduledPublishAuditLogParams struct {
@@ -547,13 +509,10 @@ type InsertScheduledPublishAuditLogParams struct {
 	TargetStoreName       string
 	ResourceID            string
 	ResourceName          *string
-	OperationReason       *string
-	CaseReference         *string
 	RequestID             string
 	CorrelationID         string
 	IdempotencyKey        string
 	RiskLevel             string
-	NotifySeller          bool
 	Now                   time.Time
 }
 
@@ -568,13 +527,10 @@ func (q *Queries) InsertScheduledPublishAuditLog(ctx context.Context, arg Insert
 		arg.TargetStoreName,
 		arg.ResourceID,
 		arg.ResourceName,
-		arg.OperationReason,
-		arg.CaseReference,
 		arg.RequestID,
 		arg.CorrelationID,
 		arg.IdempotencyKey,
 		arg.RiskLevel,
-		arg.NotifySeller,
 		arg.Now,
 	)
 	var i DelegationAdminOperationAuditLog
@@ -595,8 +551,6 @@ func (q *Queries) InsertScheduledPublishAuditLog(ctx context.Context, arg Insert
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -608,8 +562,6 @@ func (q *Queries) InsertScheduledPublishAuditLog(ctx context.Context, arg Insert
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
@@ -621,22 +573,21 @@ INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
-    result, operation_reason, case_reference,
+    result,
     request_id, correlation_id, idempotency_key, payload_hash,
     resource_version_before, user_agent,
-    risk_level, notify_seller, created_at, confirmed_at, notified_at
+    risk_level, created_at, confirmed_at
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, $7,
     'INTERACTIVE', $8, $9, $10, $11::text, $12,
-    'SUCCEEDED', $13, $14,
-    $15, $16, $17::text, $18,
-    $19, $20,
-    $21, $22::boolean, $23::timestamptz, date_trunc('second', $23::timestamptz),
-    CASE WHEN $22::boolean THEN date_trunc('second', $23::timestamptz) END
+    'SUCCEEDED',
+    $13, $14, $15::text, $16,
+    $17, $18,
+    $19, $20::timestamptz, date_trunc('second', $20::timestamptz)
 )
 ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
 type InsertSucceededAuditLogParams struct {
@@ -652,8 +603,6 @@ type InsertSucceededAuditLogParams struct {
 	ResourceType          string
 	ResourceID            *string
 	ResourceName          *string
-	OperationReason       *string
-	CaseReference         *string
 	RequestID             string
 	CorrelationID         string
 	IdempotencyKey        string
@@ -661,7 +610,6 @@ type InsertSucceededAuditLogParams struct {
 	ResourceVersionBefore *int64
 	UserAgent             *string
 	RiskLevel             string
-	NotifySeller          bool
 	Now                   time.Time
 }
 
@@ -679,8 +627,6 @@ func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceed
 		arg.ResourceType,
 		arg.ResourceID,
 		arg.ResourceName,
-		arg.OperationReason,
-		arg.CaseReference,
 		arg.RequestID,
 		arg.CorrelationID,
 		arg.IdempotencyKey,
@@ -688,7 +634,6 @@ func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceed
 		arg.ResourceVersionBefore,
 		arg.UserAgent,
 		arg.RiskLevel,
-		arg.NotifySeller,
 		arg.Now,
 	)
 	var i DelegationAdminOperationAuditLog
@@ -709,8 +654,6 @@ func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceed
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -722,36 +665,9 @@ func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceed
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)
-	return i, err
-}
-
-const latestDelegationAuditReason = `-- name: LatestDelegationAuditReason :one
-SELECT operation_reason, notify_seller FROM delegation.admin_operation_audit_logs
-WHERE session_id = $1 AND resource_id = $2::text AND action = $3
-ORDER BY created_at DESC, id DESC
-LIMIT 1
-`
-
-type LatestDelegationAuditReasonParams struct {
-	SessionID  int64
-	ResourceID string
-	Action     string
-}
-
-type LatestDelegationAuditReasonRow struct {
-	OperationReason *string
-	NotifySeller    bool
-}
-
-func (q *Queries) LatestDelegationAuditReason(ctx context.Context, arg LatestDelegationAuditReasonParams) (LatestDelegationAuditReasonRow, error) {
-	row := q.db.QueryRow(ctx, latestDelegationAuditReason, arg.SessionID, arg.ResourceID, arg.Action)
-	var i LatestDelegationAuditReasonRow
-	err := row.Scan(&i.OperationReason, &i.NotifySeller)
 	return i, err
 }
 
@@ -788,16 +704,18 @@ func (q *Queries) ListDelegationAuditLogItems(ctx context.Context, auditLogID uu
 }
 
 const listDelegationAuditLogs = `-- name: ListDelegationAuditLogs :many
-SELECT id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at FROM delegation.admin_operation_audit_logs
-WHERE ($1::bigint IS NULL OR session_id = $1::bigint)
-  AND ($2::bigint IS NULL OR actor_admin_id = $2::bigint)
-  AND ($3::bigint IS NULL OR target_store_id = $3::bigint)
-  AND ($4::text = '' OR action = $4::text)
-  AND ($5::text = '' OR resource_type = $5::text)
-  AND ($6::text = '' OR result = $6::text)
-  AND ($7::timestamptz IS NULL OR created_at >= $7::timestamptz)
-  AND ($8::timestamptz IS NULL OR created_at <= $8::timestamptz)
-ORDER BY created_at DESC, id DESC
+SELECT a.id, a.session_id, a.actor_admin_id, a.actor_display_name, a.target_store_id, a.target_seller_account_id, a.target_store_name, a.origin, a.capability, a.action, a.resource_type, a.resource_id, a.resource_name, a.result, a.biz_code, a.failure_reason, a.request_id, a.correlation_id, a.idempotency_key, a.payload_hash, a.before_snapshot, a.after_snapshot, a.changed_fields, a.resource_version_before, a.resource_version_after, a.user_agent, a.risk_level, a.created_at, a.confirmed_at, s.reason_code, s.reason_label, s.case_reference
+FROM delegation.admin_operation_audit_logs AS a
+JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
+WHERE ($1::bigint IS NULL OR a.session_id = $1::bigint)
+  AND ($2::bigint IS NULL OR a.actor_admin_id = $2::bigint)
+  AND ($3::bigint IS NULL OR a.target_store_id = $3::bigint)
+  AND ($4::text = '' OR a.action = $4::text)
+  AND ($5::text = '' OR a.resource_type = $5::text)
+  AND ($6::text = '' OR a.result = $6::text)
+  AND ($7::timestamptz IS NULL OR a.created_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR a.created_at <= $8::timestamptz)
+ORDER BY a.created_at DESC, a.id DESC
 LIMIT $10 OFFSET $9
 `
 
@@ -814,7 +732,14 @@ type ListDelegationAuditLogsParams struct {
 	RowLimit      int32
 }
 
-func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegationAuditLogsParams) ([]DelegationAdminOperationAuditLog, error) {
+type ListDelegationAuditLogsRow struct {
+	DelegationAdminOperationAuditLog DelegationAdminOperationAuditLog
+	ReasonCode                       string
+	ReasonLabel                      string
+	CaseReference                    string
+}
+
+func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegationAuditLogsParams) ([]ListDelegationAuditLogsRow, error) {
 	rows, err := q.db.Query(ctx, listDelegationAuditLogs,
 		arg.SessionID,
 		arg.ActorAdminID,
@@ -831,43 +756,42 @@ func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegatio
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DelegationAdminOperationAuditLog{}
+	items := []ListDelegationAuditLogsRow{}
 	for rows.Next() {
-		var i DelegationAdminOperationAuditLog
+		var i ListDelegationAuditLogsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.SessionID,
-			&i.ActorAdminID,
-			&i.ActorDisplayName,
-			&i.TargetStoreID,
-			&i.TargetSellerAccountID,
-			&i.TargetStoreName,
-			&i.Origin,
-			&i.Capability,
-			&i.Action,
-			&i.ResourceType,
-			&i.ResourceID,
-			&i.ResourceName,
-			&i.Result,
-			&i.BizCode,
-			&i.FailureReason,
-			&i.OperationReason,
+			&i.DelegationAdminOperationAuditLog.ID,
+			&i.DelegationAdminOperationAuditLog.SessionID,
+			&i.DelegationAdminOperationAuditLog.ActorAdminID,
+			&i.DelegationAdminOperationAuditLog.ActorDisplayName,
+			&i.DelegationAdminOperationAuditLog.TargetStoreID,
+			&i.DelegationAdminOperationAuditLog.TargetSellerAccountID,
+			&i.DelegationAdminOperationAuditLog.TargetStoreName,
+			&i.DelegationAdminOperationAuditLog.Origin,
+			&i.DelegationAdminOperationAuditLog.Capability,
+			&i.DelegationAdminOperationAuditLog.Action,
+			&i.DelegationAdminOperationAuditLog.ResourceType,
+			&i.DelegationAdminOperationAuditLog.ResourceID,
+			&i.DelegationAdminOperationAuditLog.ResourceName,
+			&i.DelegationAdminOperationAuditLog.Result,
+			&i.DelegationAdminOperationAuditLog.BizCode,
+			&i.DelegationAdminOperationAuditLog.FailureReason,
+			&i.DelegationAdminOperationAuditLog.RequestID,
+			&i.DelegationAdminOperationAuditLog.CorrelationID,
+			&i.DelegationAdminOperationAuditLog.IdempotencyKey,
+			&i.DelegationAdminOperationAuditLog.PayloadHash,
+			&i.DelegationAdminOperationAuditLog.BeforeSnapshot,
+			&i.DelegationAdminOperationAuditLog.AfterSnapshot,
+			&i.DelegationAdminOperationAuditLog.ChangedFields,
+			&i.DelegationAdminOperationAuditLog.ResourceVersionBefore,
+			&i.DelegationAdminOperationAuditLog.ResourceVersionAfter,
+			&i.DelegationAdminOperationAuditLog.UserAgent,
+			&i.DelegationAdminOperationAuditLog.RiskLevel,
+			&i.DelegationAdminOperationAuditLog.CreatedAt,
+			&i.DelegationAdminOperationAuditLog.ConfirmedAt,
+			&i.ReasonCode,
+			&i.ReasonLabel,
 			&i.CaseReference,
-			&i.RequestID,
-			&i.CorrelationID,
-			&i.IdempotencyKey,
-			&i.PayloadHash,
-			&i.BeforeSnapshot,
-			&i.AfterSnapshot,
-			&i.ChangedFields,
-			&i.ResourceVersionBefore,
-			&i.ResourceVersionAfter,
-			&i.UserAgent,
-			&i.RiskLevel,
-			&i.NotifySeller,
-			&i.NotifiedAt,
-			&i.CreatedAt,
-			&i.ConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -885,7 +809,7 @@ SET resource_id = COALESCE(resource_id, $1::text),
     resource_name = COALESCE($2, resource_name),
     resource_version_after = $3
 WHERE id = $4
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, operation_reason, case_reference, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, notify_seller, notified_at, created_at, confirmed_at
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
 type SetAuditLogOutcomeParams struct {
@@ -920,8 +844,6 @@ func (q *Queries) SetAuditLogOutcome(ctx context.Context, arg SetAuditLogOutcome
 		&i.Result,
 		&i.BizCode,
 		&i.FailureReason,
-		&i.OperationReason,
-		&i.CaseReference,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.IdempotencyKey,
@@ -933,8 +855,6 @@ func (q *Queries) SetAuditLogOutcome(ctx context.Context, arg SetAuditLogOutcome
 		&i.ResourceVersionAfter,
 		&i.UserAgent,
 		&i.RiskLevel,
-		&i.NotifySeller,
-		&i.NotifiedAt,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 	)

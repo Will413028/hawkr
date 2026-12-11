@@ -7,7 +7,7 @@ import {
 	bodyRecord,
 	etagOf,
 	mutationDto,
-	operationOf,
+	requestIdOf,
 } from "../../../_post-wire";
 
 type RouteContext = { params: Promise<{ storeId: string; postId: string }> };
@@ -26,11 +26,11 @@ export async function POST(
 			timeout: "mutation",
 			build: (input) => {
 				const body = bodyRecord(input);
-				const operation = operationOf(input, body);
+				const requestId = requestIdOf(input);
 				const etag = etagOf(body);
 				return async (client, options) => {
 					const message = await client.unpublishStorePost(
-						{ operation, postId: pathPostId, etag },
+						{ requestId, postId: pathPostId, etag },
 						options,
 					);
 					return mutationDto(message.post, message.auditLogId);

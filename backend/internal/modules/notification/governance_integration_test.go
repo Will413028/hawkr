@@ -13,7 +13,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -557,41 +556,6 @@ func TestPayoutNoticesFireOncePerActivationAndPerDeadlineTier(t *testing.T) {
 	emit(t, f, moved)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'payout_account_deadline'`, owner); n != 3 {
 		t.Fatalf("期限改了是新的提醒，共 3 列，實際 %d", n)
-	}
-}
-
-func TestDelegationNoticeParamsHaveNoNamesOrFreeText(t *testing.T) {
-	f := setupGovernance(t, nil)
-	owner, storeID := f.storeOwner(t)
-	resourceID, resourceName, reason, caseRef := "post-1", "秘密商品名稱", "客訴處理事由", "CASE-77"
-	emit(t, f, delegation.DelegationOperationCompleted{
-		AuditLogID: uuid.NewV7(), SessionID: 5, SessionDisplayCode: "S-0005", ActorAdminID: 9, ActorDisplayName: "管理員小明", TargetStoreID: storeID, TargetSellerAccountID: owner,
-		Capability: delegation.CapabilityProductsWrite, Action: delegation.AuditProductUpdate, ActionLabel: "更新商品（標籤）", RiskLevel: "LOW", ResourceType: "PRODUCT",
-		ResourceID: &resourceID, ResourceName: &resourceName, OperationReason: &reason, CaseReference: &caseRef, CorrelationID: "corr-1", OccurredAt: governanceAt, NotifiedAt: governanceAt,
-	})
-	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"delegation_operation_completed"}) {
-		t.Fatalf("收件匣 %v", got)
-	}
-	var raw string
-	if err := f.db.Pool().QueryRow(context.Background(), `SELECT params::text FROM notification.inbox_items WHERE account_id = $1`, owner).Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	var params map[string]any
-	if err := json.Unmarshal([]byte(raw), &params); err != nil {
-		t.Fatal(err)
-	}
-	keys := make([]string, 0, len(params))
-	for k := range params {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	if want := []string{"action", "audit_log_id", "capability", "occurred_at", "target_seller_account_id", "target_store_id"}; !slices.Equal(keys, want) {
-		t.Fatalf("參數欄位 %v，預期 %v", keys, want)
-	}
-	for _, secret := range []string{"管理員小明", "更新商品（標籤）", resourceName, reason, caseRef, "corr-1", "S-0005"} {
-		if strings.Contains(raw, secret) {
-			t.Errorf("參數含 %q：%s", secret, raw)
-		}
 	}
 }
 

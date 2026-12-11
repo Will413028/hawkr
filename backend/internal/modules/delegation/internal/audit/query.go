@@ -52,7 +52,11 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	}
 	page := model.AuditLogPage{Total: total, Paging: p, Logs: []model.AuditLog{}}
 	for _, r := range rows {
-		page.Logs = append(page.Logs, toAuditLog(r))
+		l := toAuditLog(r.DelegationAdminOperationAuditLog)
+		l.ReasonCode = r.ReasonCode
+		l.ReasonLabel = r.ReasonLabel
+		l.CaseReference = r.CaseReference
+		page.Logs = append(page.Logs, l)
 	}
 	return page, nil
 }

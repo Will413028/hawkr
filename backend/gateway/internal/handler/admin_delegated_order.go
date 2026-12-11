@@ -231,11 +231,6 @@ func (h *Holder) RevealDelegatedRecipientContact(c *gin.Context) {
 		return
 	}
 	orderNo := c.Param("order_no")
-	reason, ok := validateOperationReason(c, c.Query("operation_reason"))
-	if !ok {
-		return
-	}
-
 	orch := h.orchestrator()
 	result, denial := orch.Orchestrate(c.Request.Context(), delegation.Spec{
 		Session:          req.Session,
@@ -244,8 +239,6 @@ func (h *Holder) RevealDelegatedRecipientContact(c *gin.Context) {
 		ReadCap:          authz.AdminCapOrdersRead,
 		WriteCap:         authz.AdminCapOrdersRead,
 		SnapshotFields:   nil,
-		OperationReason:  reason,
-		NotifySeller:     false,
 		IdempotencyKey:   "",
 		RequestID:        req.RequestID,
 		CorrelationID:    req.CorrelationID,

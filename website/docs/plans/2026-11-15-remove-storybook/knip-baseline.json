@@ -317,11 +317,6 @@
 	],
 	[
 		"exports",
-		"features/delegated-operations/orders/RevealRecipientDialog.tsx",
-		"OPERATION_REASON_MAX"
-	],
-	[
-		"exports",
 		"features/delegated-operations/products/edit-patch.ts",
 		"sameImages"
 	],

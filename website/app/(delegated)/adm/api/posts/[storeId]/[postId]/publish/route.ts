@@ -7,7 +7,7 @@ import {
 	bodyRecord,
 	etagOf,
 	mutationDto,
-	operationOf,
+	requestIdOf,
 	scheduleOf,
 } from "../../../_post-wire";
 
@@ -27,13 +27,13 @@ export async function POST(
 			timeout: "mutation",
 			build: (input) => {
 				const body = bodyRecord(input);
-				const operation = operationOf(input, body);
+				const requestId = requestIdOf(input);
 				const etag = etagOf(body);
 				const publishTime = scheduleOf(body);
 				if (publishTime !== undefined) {
 					return async (client, options) => {
 						const message = await client.scheduleStorePost(
-							{ operation, postId: pathPostId, etag, publishTime },
+							{ requestId, postId: pathPostId, etag, publishTime },
 							options,
 						);
 						return mutationDto(message.post, message.auditLogId);
@@ -41,7 +41,7 @@ export async function POST(
 				}
 				return async (client, options) => {
 					const message = await client.publishStorePost(
-						{ operation, postId: pathPostId, etag },
+						{ requestId, postId: pathPostId, etag },
 						options,
 					);
 					return mutationDto(message.post, message.auditLogId);

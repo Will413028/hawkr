@@ -118,7 +118,7 @@ func startInput(admin, storeID int64, key string, caps ...Capability) StartDeleg
 	}
 	return StartDelegationInput{
 		AdminID: admin, StoreID: storeID, Reason: model.ReasonSellerRequest,
-		CaseReference: ptr("HK-2026-0927"), Capabilities: caps, TTLSeconds: 1800, IdempotencyKey: key,
+		CaseReference: "HK-2026-0927", Capabilities: caps, TTLSeconds: 1800, IdempotencyKey: key,
 		RequestID: "req-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
 	}
 }
@@ -345,8 +345,8 @@ func TestStartDelegationValidatesAndReevaluatesTheGrant(t *testing.T) {
 	invalid := map[string]func(*StartDelegationInput){
 		"沒有冪等鍵":    func(in *StartDelegationInput) { in.IdempotencyKey = "" },
 		"不認得的理由":   func(in *StartDelegationInput) { in.Reason = "seller_request" },
-		"沒有案件編號":   func(in *StartDelegationInput) { in.CaseReference = nil },
-		"案件編號太短":   func(in *StartDelegationInput) { in.CaseReference = ptr("HK1") },
+		"沒有案件編號":   func(in *StartDelegationInput) { in.CaseReference = "" },
+		"案件編號太短":   func(in *StartDelegationInput) { in.CaseReference = "HK1" },
 		"沒有能力":     func(in *StartDelegationInput) { in.Capabilities = nil },
 		"不認得的能力":   func(in *StartDelegationInput) { in.Capabilities = []Capability{"orders.refund"} },
 		"重複的能力":    func(in *StartDelegationInput) { in.Capabilities = []Capability{"products.read", "products.read"} },
@@ -369,6 +369,17 @@ func TestStartDelegationValidatesAndReevaluatesTheGrant(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityProductsRead))
 	if s.Session.Actor.DisplayName != "ops@hawkr.example" {
 		t.Fatalf("沒有帶顯示名時用 email：%+v", s.Session.Actor)
+	}
+}
+
+func TestSessionCaseReferenceIsNotNullInSchema(t *testing.T) {
+	f := setup(t)
+	var nullable string
+	if err := f.db.Pool().QueryRow(context.Background(), `SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'delegation' AND table_name = 'delegated_operation_sessions' AND column_name = 'case_reference'`).Scan(&nullable); err != nil {
+		t.Fatal(err)
+	}
+	if nullable != "NO" {
+		t.Fatalf("delegated_operation_sessions.case_reference is_nullable = %q", nullable)
 	}
 }
 
@@ -395,7 +406,7 @@ func TestStartDelegationReplay(t *testing.T) {
 	_, err = f.m.RedeemDelegationHandoff(ctx, again.HandoffCode)
 	wantDenial(t, err, DenialHandoffInvalid)
 	changed := startInput(admin, testStore, "ik-1")
-	changed.CaseReference = ptr("HK-2026-0928")
+	changed.CaseReference = "HK-2026-0928"
 	_, err = f.m.StartDelegation(ctx, changed)
 	wantDenial(t, err, DenialIdempotencyKeyReused)
 	_, err = f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-2"))
@@ -671,8 +682,8 @@ func TestDisablingAdminEligibilityRevokesSessionsAtomically(t *testing.T) {
 func intentInput(sessionID int64, key string) AuditIntentInput {
 	return AuditIntentInput{
 		SessionID: sessionID, Capability: CapabilityProductsWrite, Action: AuditProductUpdate, ResourceType: ResourceProduct,
-		ResourceID: "2701445588392017", ResourceName: "梨山水蜜桃", OperationReason: "賣家請求修正商品說明",
-		IdempotencyKey: key, RequestID: "req-" + key, CorrelationID: "corr-" + key, NotifySeller: true, Origin: model.AuditInteractive,
+		ResourceID: "2701445588392017", ResourceName: "梨山水蜜桃",
+		IdempotencyKey: key, RequestID: "req-" + key, CorrelationID: "corr-" + key, Origin: model.AuditInteractive,
 	}
 }
 
@@ -707,7 +718,7 @@ func TestAuditIntentAndConfirm(t *testing.T) {
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 
-	in := intentInput(s.Session.ID, "ik-notify")
+	in := intentInput(s.Session.ID, "ik-intent")
 	in.BeforeSnapshot = json.RawMessage(`{"title":"舊的"}`)
 	in.ResourceVersionBefore = ptr(int64(12))
 	first := f.intent(t, in)
@@ -723,46 +734,28 @@ func TestAuditIntentAndConfirm(t *testing.T) {
 		AuditLogID: first.AuditLogID, Result: model.AuditSucceeded, ResourceVersionAfter: ptr(int64(13)),
 		AfterSnapshot: json.RawMessage(`{"title":"新的"}`), ChangedFields: []ChangedField{{Field: "title", Label: "標題", Before: "舊的", After: "新的"}},
 	})
-	if err != nil || confirmed.Result != model.AuditSucceeded || confirmed.NotifiedAt == nil || confirmed.ConfirmedAt == nil ||
-		len(confirmed.ChangedFields) != 1 || *confirmed.ResourceID != "2701445588392017" || *confirmed.ResourceVersionAfter != 13 {
+	if err != nil || confirmed.Result != model.AuditSucceeded || confirmed.ConfirmedAt == nil || len(confirmed.ChangedFields) != 1 ||
+		confirmed.ResourceID == nil || *confirmed.ResourceID != "2701445588392017" || confirmed.ResourceVersionAfter == nil || *confirmed.ResourceVersionAfter != 13 {
 		t.Fatalf("確認 = %+v, %v", confirmed, err)
 	}
-	if len(f.completed) != 1 {
-		t.Fatalf("事件 %d 則", len(f.completed))
-	}
-	e := f.completed[0]
-	if e.AuditLogID != first.AuditLogID || e.SessionID != s.Session.ID || e.SessionDisplayCode != s.Session.DisplayCode ||
-		e.ActionLabel != "編輯商品" || *e.ResourceName != "梨山水蜜桃" || e.ActorDisplayName != "ops@hawkr.example" ||
-		e.TargetSellerAccountID != testStore+7 || *e.OperationReason != "賣家請求修正商品說明" || *e.CaseReference != "HK-2026-0927" ||
-		e.CorrelationID != "corr-ik-notify" || e.RiskLevel != RiskMedium || !e.NotifiedAt.Equal(*confirmed.NotifiedAt) {
-		t.Fatalf("事件 = %+v", e)
+	read := f.auditRow(t, first.AuditLogID)
+	if read.ReasonCode != string(s.Session.Reason) || read.ReasonLabel != s.Session.ReasonLabel || read.CaseReference != s.Session.CaseReference {
+		t.Fatalf("稽核讀取沒有回傳 session 的理由：%+v", read)
 	}
 	again, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: first.AuditLogID, Result: model.AuditFailed, BizCode: 9280})
-	if err != nil || again.Result != model.AuditSucceeded || again.BizCode != nil || len(f.completed) != 1 {
+	if err != nil || again.Result != model.AuditSucceeded || again.BizCode != nil {
 		t.Fatalf("第二次確認 = %+v, %v", again, err)
 	}
-
-	silent := intentInput(s.Session.ID, "ik-silent")
-	silent.NotifySeller = false
-	i := f.intent(t, silent)
-	if l, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil || l.NotifiedAt != nil {
-		t.Fatalf("= %+v, %v", l, err)
-	}
 	failed := f.intent(t, intentInput(s.Session.ID, "ik-failed"))
-	if l, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: failed.AuditLogID, Result: model.AuditFailed, BizCode: 9266}); err != nil ||
-		*l.BizCode != 9266 || l.NotifiedAt != nil {
+	if l, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: failed.AuditLogID, Result: model.AuditFailed, BizCode: 9266}); err != nil || l.BizCode == nil || *l.BizCode != 9266 {
 		t.Fatalf("= %+v, %v", l, err)
-	}
-	if len(f.completed) != 1 {
-		t.Fatalf("事件 %d 則", len(f.completed))
 	}
 	_, err = f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: failed.AuditLogID, Result: model.AuditPending})
 	wantDenial(t, err, DenialInvalidCommand)
 	_, err = f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: uuid.NewV7(), Result: model.AuditSucceeded})
 	wantDenial(t, err, DenialAuditIntentFailed)
 }
-
-func TestPIIRevealCannotNotifyTheSeller(t *testing.T) {
+func TestPIIRevealAuditUsesSessionReason(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
@@ -770,38 +763,31 @@ func TestPIIRevealCannotNotifyTheSeller(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityOrdersRead))
 	i := f.intent(t, AuditIntentInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", OperationReason: "客服確認收件地址", RequestID: "req-pii", CorrelationID: "corr-pii",
-		NotifySeller: true, Origin: model.AuditInteractive,
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", Origin: model.AuditInteractive,
 	})
-	l, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded})
-	if err != nil || l.NotifySeller || l.NotifiedAt != nil || len(f.completed) != 0 {
-		t.Fatalf("PII 揭露恆不通知賣家：%+v, %v", l, err)
+	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
+		t.Fatal(err)
 	}
-	if l.ResourceID == nil || *l.ResourceID != "O123456789" || l.ResourceName != nil || l.RiskLevel != model.RiskHigh {
+	l := f.auditRow(t, i.AuditLogID)
+	if l.ResourceID == nil || *l.ResourceID != "O123456789" || l.ResourceName != nil || l.RiskLevel != model.RiskHigh ||
+		l.ReasonCode != string(s.Session.Reason) || l.ReasonLabel != s.Session.ReasonLabel || l.CaseReference != s.Session.CaseReference {
 		t.Fatalf("= %+v", l)
 	}
 }
-
-func TestConfirmRollsBackWhenTheEventIsNotQueued(t *testing.T) {
+func TestConfirmKeepsAuditTransactional(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
-	i := f.intent(t, intentInput(s.Session.ID, "ik-notify"))
-	f.completedErr = errors.New("排入失敗")
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err == nil {
-		t.Fatal("事件排不進去時確認要失敗")
+	i := f.intent(t, intentInput(s.Session.ID, "ik-confirm"))
+	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
+		t.Fatal(err)
 	}
-	if l := f.auditRow(t, i.AuditLogID); l.Result != model.AuditPending || l.NotifiedAt != nil {
-		t.Fatalf("稽核的事實與送出通知的承諾一起 commit 或 rollback：%+v", l)
-	}
-	f.completedErr = nil
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil || len(f.completed) != 1 {
-		t.Fatalf("重試 = %v，事件 %d 則", err, len(f.completed))
+	if l := f.auditRow(t, i.AuditLogID); l.Result != model.AuditSucceeded {
+		t.Fatalf("confirm 應以單一 transaction 更新稽核列：%+v", l)
 	}
 }
-
 func TestConfirmChecksTheCapabilityOnlyOnSuccess(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -832,12 +818,10 @@ func TestIntentRequiresAUsableSessionAndAValidInput(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 
 	invalid := map[string]func(*AuditIntentInput){
-		"不認得的動作":  func(in *AuditIntentInput) { in.Action = "ORDER_REFUND_APPROVE" },
-		"資源種類":    func(in *AuditIntentInput) { in.ResourceType = "Product" },
-		"origin":  func(in *AuditIntentInput) { in.Origin = "cron" },
-		"沒有能力":    func(in *AuditIntentInput) { in.Capability = "" },
-		"寫入類沒有理由": func(in *AuditIntentInput) { in.OperationReason = "" },
-		"理由超過一百字": func(in *AuditIntentInput) { in.OperationReason = strings.Repeat("理", 101) },
+		"不認得的動作": func(in *AuditIntentInput) { in.Action = "ORDER_REFUND_APPROVE" },
+		"資源種類":   func(in *AuditIntentInput) { in.ResourceType = "Product" },
+		"origin": func(in *AuditIntentInput) { in.Origin = "cron" },
+		"沒有能力":   func(in *AuditIntentInput) { in.Capability = "" },
 	}
 	for name, mut := range invalid {
 		in := intentInput(s.Session.ID, "ik-"+name)
@@ -848,7 +832,7 @@ func TestIntentRequiresAUsableSessionAndAValidInput(t *testing.T) {
 		}
 	}
 	read := intentInput(s.Session.ID, "")
-	read.Action, read.Capability, read.OperationReason = model.AuditProductRead, model.CapabilityProductsRead, ""
+	read.Action, read.Capability = model.AuditProductRead, model.CapabilityProductsRead
 	f.intent(t, read)
 
 	_, err := f.m.RecordDelegationAuditIntent(ctx, intentInput(999999999, "ik-x"))
@@ -870,41 +854,22 @@ func TestIntentRequiresAUsableSessionAndAValidInput(t *testing.T) {
 	wantDenial(t, err, DenialSessionRevoked)
 }
 
-func TestScheduledIntentInheritsTheReason(t *testing.T) {
+func TestScheduledIntentUsesTheSessionReason(t *testing.T) {
 	f := setup(t)
-	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityPostsPublish))
-	const postID, orphanID, reason = "2701445588392020", "2701445588392021", "配合到貨日排定發布"
-	schedule := AuditIntentInput{
-		SessionID: s.Session.ID, Capability: model.CapabilityPostsPublish, Action: model.AuditPostSchedule, ResourceType: model.ResourcePost,
-		ResourceID: postID, OperationReason: reason, IdempotencyKey: "ik-schedule", RequestID: "req", CorrelationID: "corr",
-		NotifySeller: true, Origin: model.AuditInteractive,
-	}
-	i := f.intent(t, schedule)
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
-		t.Fatal(err)
-	}
-
 	f.now = s.Session.ExpiresAt.Add(time.Hour)
 	run := AuditIntentInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityPostsPublish, Action: model.AuditPostPublish, ResourceType: model.ResourcePost,
-		ResourceID: postID, OperationReason: "捏造的理由", IdempotencyKey: "schedule:" + postID + ":1760000000",
-		CorrelationID: "corr-worker", NotifySeller: true, Origin: model.AuditScheduled,
+		ResourceID: "2701445588392020", IdempotencyKey: "schedule:2701445588392020:1760000000", CorrelationID: "corr-worker", Origin: model.AuditScheduled,
 	}
 	published := f.intent(t, run)
-	if l := f.auditRow(t, published.AuditLogID); l.OperationReason == nil || *l.OperationReason != reason || l.Origin != model.AuditScheduled {
-		t.Fatalf("繼承的理由 = %+v", l)
-	}
-	run.ResourceID, run.IdempotencyKey = orphanID, "schedule:"+orphanID+":1760000000"
-	_, err := f.m.RecordDelegationAuditIntent(ctx, run)
-	wantDenial(t, err, DenialAuditIntentFailed)
-	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1`, s.Session.ID); n != 2 {
-		t.Fatalf("%d 列", n)
+	log := f.auditRow(t, published.AuditLogID)
+	if log.ReasonCode != string(s.Session.Reason) || log.ReasonLabel != s.Session.ReasonLabel || log.CaseReference != s.Session.CaseReference || log.Origin != model.AuditScheduled {
+		t.Fatalf("排程稽核理由沒有取自 session：%+v", log)
 	}
 }
-
 func TestAuditBatches(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -929,13 +894,12 @@ func TestAuditBatches(t *testing.T) {
 	a, c := outcomes[0].Intent.AuditLogID, outcomes[2].Intent.AuditLogID
 	_, err = f.m.ConfirmDelegationAudits(ctx, []AuditConfirmInput{{AuditLogID: a, Result: model.AuditSucceeded}, {AuditLogID: c, Result: "DONE"}})
 	wantDenial(t, err, DenialInvalidCommand)
-	if l := f.auditRow(t, a); l.Result != model.AuditPending || l.NotifiedAt != nil {
+	if l := f.auditRow(t, a); l.Result != model.AuditPending {
 		t.Fatal("失敗的批次不得留下部分確認")
 	}
-	f.completed = nil
 	logs, err := f.m.ConfirmDelegationAudits(ctx, []AuditConfirmInput{{AuditLogID: a, Result: model.AuditSucceeded}, {AuditLogID: c, Result: model.AuditSucceeded}})
-	if err != nil || len(logs) != 2 || logs[0].ID != a || logs[1].Result != model.AuditSucceeded || len(f.completed) != 2 {
-		t.Fatalf("= %+v, %v，事件 %d 則", logs, err, len(f.completed))
+	if err != nil || len(logs) != 2 || logs[0].ID != a || logs[1].Result != model.AuditSucceeded {
+		t.Fatalf("= %+v, %v", logs, err)
 	}
 }
 
@@ -993,16 +957,16 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	wantDenial(t, err, DenialSessionNotFound)
 
 	sum, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
-	if err != nil || sum.OperationCount != 2 || sum.RiskOperationCount != 1 || sum.PendingAuditCount != 0 || !sum.NotifiedSeller ||
+	if err != nil || sum.OperationCount != 2 || sum.RiskOperationCount != 1 || sum.PendingAuditCount != 0 ||
 		sum.FulfillmentActionCount != 0 || sum.FinanceActionCount != 0 || sum.AuditRetentionDays != 730 || sum.Session.Status != model.DelegationActive {
 		t.Fatalf("摘要 = %+v, %v", sum, err)
 	}
 	insert := func(action, result string) error {
 		_, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
-			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, notify_seller,
+			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, confirmed_at, biz_code, failure_reason)
-			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'orders.read', $5, 'ORDER', $6, 'r', 'c', 'HIGH', false,
+			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'orders.read', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
 			        $7, CASE WHEN $6 = 'PENDING' THEN NULL ELSE $7::timestamptz END, CASE WHEN $6 = 'FAILED' THEN 9280 END, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err

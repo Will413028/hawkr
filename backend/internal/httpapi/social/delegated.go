@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -40,7 +39,7 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 
 var delegatedCreatePostPaths = func() rpc.FieldPaths {
 	p := maps.Clone(createPostPaths)
-	p["RequestID"] = "operation.request_id"
+	p["RequestID"] = "request_id"
 	return p
 }()
 
@@ -201,7 +200,7 @@ func (h *Delegated) GetStorePost(ctx context.Context, req *connect.Request[pb.Ge
 
 func (h *Delegated) CreateStorePost(ctx context.Context, req *connect.Request[pb.CreateStorePostRequest]) (*connect.Response[pb.CreateStorePostResponse], error) {
 	msg := req.Msg
-	op, err := httpdelegation.ParseOperation(msg.GetOperation())
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +209,7 @@ func (h *Delegated) CreateStorePost(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	post, st, auditID, _, err := h.delegatedWrite(ctx, moddelegation.DelegatedWrite{
-		Op: op, ResourceName: postPreview(msg.GetBody()),
+		RequestID: requestID, ResourceName: postPreview(msg.GetBody()),
 		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostCreate, msg.GetBody(), msg.GetImageStagedToken(), productID, msg.GetHashtagInputs()),
 	}, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 		p, err := h.posts.CreatePost(ctx, st, social.CreatePostInput{Body: msg.GetBody(), ImageToken: msg.GetImageStagedToken(), ProductID: productID, Hashtags: msg.GetHashtagInputs()}, actor)
@@ -227,7 +226,7 @@ func (h *Delegated) CreateStorePost(ctx context.Context, req *connect.Request[pb
 }
 
 func (h *Delegated) UpdateStorePost(ctx context.Context, req *connect.Request[pb.UpdateStorePostRequest]) (*connect.Response[pb.UpdateStorePostResponse], error) {
-	op, err := httpdelegation.ParseOperation(req.Msg.GetOperation())
+	requestID, err := httpdelegation.ParseRequestID(req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +247,7 @@ func (h *Delegated) UpdateStorePost(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	post, st, auditID, _, err := h.delegatedWrite(ctx, moddelegation.DelegatedWrite{
-		Op: op, ResourceID: id.String(), Version: &version,
+		RequestID: requestID, ResourceID: id.String(), Version: &version,
 		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostUpdate, in.PostID, in.Version, in.Body, in.ImageToken, in.ClearImage, in.SetProduct, in.ProductID, in.Hashtags),
 	}, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 		p, err := h.posts.UpdatePost(ctx, st, in, actor)
@@ -264,9 +263,9 @@ func (h *Delegated) UpdateStorePost(ctx context.Context, req *connect.Request[pb
 	return connect.NewResponse(&pb.UpdateStorePostResponse{Post: out, AuditLogId: auditID}), nil
 }
 
-func (h *Delegated) transition(ctx context.Context, op *commonpb.DelegatedOperation, postID, etag string, action moddelegation.AuditAction,
+func (h *Delegated) transition(ctx context.Context, requestID, postID, etag string, action moddelegation.AuditAction,
 	do func(context.Context, seller.Store, uuid.UUID, int64, *delegatedactor.Actor) (social.Post, error)) (*pb.Post, string, error) {
-	o, err := httpdelegation.ParseOperation(op)
+	idRequest, err := httpdelegation.ParseRequestID(requestID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -279,7 +278,7 @@ func (h *Delegated) transition(ctx context.Context, op *commonpb.DelegatedOperat
 		return nil, "", err
 	}
 	post, st, auditID, _, err := h.delegatedWrite(ctx, moddelegation.DelegatedWrite{
-		Op: o, ResourceID: id.String(), Version: &version, PayloadHash: moddelegation.DelegatedPayloadHash(action, id, version),
+		RequestID: idRequest, ResourceID: id.String(), Version: &version, PayloadHash: moddelegation.DelegatedPayloadHash(action, id, version),
 	}, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 		p, err := do(ctx, st, id, version, actor)
 		return p, nil, err
@@ -292,7 +291,7 @@ func (h *Delegated) transition(ctx context.Context, op *commonpb.DelegatedOperat
 }
 
 func (h *Delegated) PublishStorePost(ctx context.Context, req *connect.Request[pb.PublishStorePostRequest]) (*connect.Response[pb.PublishStorePostResponse], error) {
-	post, audit, err := h.transition(ctx, req.Msg.GetOperation(), req.Msg.GetPostId(), req.Msg.GetEtag(), moddelegation.AuditPostPublish, h.posts.PublishPost)
+	post, audit, err := h.transition(ctx, req.Msg.GetRequestId(), req.Msg.GetPostId(), req.Msg.GetEtag(), moddelegation.AuditPostPublish, h.posts.PublishPost)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +299,7 @@ func (h *Delegated) PublishStorePost(ctx context.Context, req *connect.Request[p
 }
 
 func (h *Delegated) UnpublishStorePost(ctx context.Context, req *connect.Request[pb.UnpublishStorePostRequest]) (*connect.Response[pb.UnpublishStorePostResponse], error) {
-	post, audit, err := h.transition(ctx, req.Msg.GetOperation(), req.Msg.GetPostId(), req.Msg.GetEtag(), moddelegation.AuditPostUnpublish, h.posts.UnpublishPost)
+	post, audit, err := h.transition(ctx, req.Msg.GetRequestId(), req.Msg.GetPostId(), req.Msg.GetEtag(), moddelegation.AuditPostUnpublish, h.posts.UnpublishPost)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +308,7 @@ func (h *Delegated) UnpublishStorePost(ctx context.Context, req *connect.Request
 
 func (h *Delegated) ScheduleStorePost(ctx context.Context, req *connect.Request[pb.ScheduleStorePostRequest]) (*connect.Response[pb.ScheduleStorePostResponse], error) {
 	msg := req.Msg
-	op, err := httpdelegation.ParseOperation(msg.GetOperation())
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +330,7 @@ func (h *Delegated) ScheduleStorePost(ctx context.Context, req *connect.Request[
 	}
 	by := social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: strconv.FormatInt(c.Session.ID, 10)}
 	post, st, auditID, at, err := h.delegatedWrite(ctx, moddelegation.DelegatedWrite{
-		Op: op, ResourceID: id.String(), Version: &version,
+		RequestID: requestID, ResourceID: id.String(), Version: &version,
 		PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostSchedule, id, version, publishAt.UTC()),
 	}, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 		s, err := h.posts.SchedulePost(ctx, st, social.SchedulePostInput{PostID: id, Version: version, PublishAt: publishAt, By: by}, actor)

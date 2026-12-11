@@ -134,17 +134,15 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	ctx := context.Background()
 	sc := f.newScheduler(t, "ops")
 	post, sched := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, time.Hour)
-	reason := "賣家請求排程"
 	f.intent(t, AuditIntentInput{
 		SessionID: sc.session.Session.ID, Capability: CapabilityPostsPublish, Action: AuditPostSchedule, ResourceType: ResourcePost,
-		ResourceID: post.ID.String(), OperationReason: reason, Origin: AuditInteractive, IdempotencyKey: "ik-schedule", RequestID: "req", CorrelationID: "corr", NotifySeller: true,
+		ResourceID: post.ID.String(), Origin: AuditInteractive, IdempotencyKey: "ik-schedule", RequestID: "req", CorrelationID: "corr",
 	})
 
 	f.now = f.now.Add(45 * time.Minute)
 	if s, _ := f.m.ResolveDelegation(ctx, sc.session.Credential, false); s.Status != model.DelegationExpired {
 		t.Fatalf("session 已到期：%+v", s)
 	}
-	completedBefore := len(f.completed)
 	f.publishDue(t, sched)
 	f.wantSchedule(t, sched.ID, "PUBLISHED", "")
 	if got := f.postStatus(t, post.ID); got != "PUBLISHED" {
@@ -153,27 +151,16 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	if n := f.scheduleAudits(t, sched.ID); n != 1 {
 		t.Fatalf("稽核要恰好一列：%d", n)
 	}
-	var (
-		result, origin, capability, action, resourceType, resourceID, key string
-		actor, target                                                     int64
-		notify, confirmed                                                 bool
-		gotReason                                                         *string
-	)
-	if err := f.db.Pool().QueryRow(ctx, `SELECT result, origin, capability, action, resource_type, resource_id, idempotency_key,
-		actor_admin_id, target_store_id, notify_seller, confirmed_at IS NOT NULL, operation_reason
-		FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
-		sc.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&result, &origin, &capability, &action, &resourceType, &resourceID, &key, &actor, &target, &notify, &confirmed, &gotReason); err != nil {
+	var auditID uuid.UUID
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
+		sc.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&auditID); err != nil {
 		t.Fatal(err)
 	}
-	if result != "SUCCEEDED" || origin != "SCHEDULED" || capability != "posts.publish" || action != "POST_PUBLISH" || resourceType != "POST" ||
-		resourceID != post.ID.String() || actor != sc.admin || target != sc.storeID || !notify || !confirmed || gotReason == nil || *gotReason != reason {
-		t.Fatalf("稽核列 = %s %s %s %s %s %s actor=%d target=%d notify=%v confirmed=%v reason=%v", result, origin, capability, action, resourceType, resourceID, actor, target, notify, confirmed, gotReason)
-	}
-	if len(f.completed) != completedBefore+1 {
-		t.Fatalf("賣家要收到恰好一則完成通知：%d -> %d", completedBefore, len(f.completed))
-	}
-	if e := f.completed[len(f.completed)-1]; e.Action != AuditPostPublish || e.TargetStoreID != sc.storeID || e.SessionID != sc.session.Session.ID || e.CorrelationID != "schedule:"+sched.ID.String() {
-		t.Fatalf("完成通知 = %+v", e)
+	log := f.auditRow(t, auditID)
+	if log.Result != model.AuditSucceeded || log.Origin != model.AuditScheduled || log.Capability != CapabilityPostsPublish || log.Action != AuditPostPublish ||
+		log.ResourceType != ResourcePost || log.ResourceID == nil || *log.ResourceID != post.ID.String() || log.Actor.AdminID != sc.admin || log.Target.StoreID != sc.storeID ||
+		log.ReasonCode != string(sc.session.Session.Reason) || log.ReasonLabel != sc.session.Session.ReasonLabel || log.CaseReference != sc.session.Session.CaseReference {
+		t.Fatalf("排程稽核或其 session 理由錯誤：%+v", log)
 	}
 	if err := f.realSocial.PublishScheduled(ctx, sched.ID); err != nil {
 		t.Fatal(err)
@@ -190,16 +177,13 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	if n := f.scheduleAudits(t, sched.ID); n != 1 {
 		t.Fatalf("重跑與重送之後稽核仍是一列：%d", n)
 	}
-	if len(f.completed) != completedBefore+1 {
-		t.Fatalf("重送不再發完成通知：%d", len(f.completed)-completedBefore)
-	}
 	direct := ev
 	direct.Origin, direct.ScheduleID = social.OriginDirect, uuid.UUID{}
 	owner := ev
 	owner.ScheduledBy.Kind = social.ScheduleByOwner
 	owner.ScheduleID = uuid.NewV7()
-	for _, e := range []social.PostPublished{direct, owner} {
-		if err := f.m.OnPostPublished(ctx, e); err != nil {
+	for _, event := range []social.PostPublished{direct, owner} {
+		if err := f.m.OnPostPublished(ctx, event); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -210,7 +194,6 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 		t.Fatalf("session 沒有被撤銷：%+v, %v", s, err)
 	}
 }
-
 func TestAuthorityLostByDirectDataChangeCancelsAtRun(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -413,34 +396,4 @@ func TestCancelOnTriggerCoversAnOverduePendingScheduleOfAnOldSession(t *testing.
 		t.Fatal(err)
 	}
 	f.wantSchedule(t, farthest.ID, "CANCELED", "AUTHORITY_LOST")
-}
-
-func TestScheduledPublishAuditInheritsNotifySeller(t *testing.T) {
-	for _, notify := range []bool{true, false} {
-		t.Run(fmt.Sprint(notify), func(t *testing.T) {
-			f := build(t, true)
-			ctx := context.Background()
-			sc := f.newScheduler(t, "ops")
-			post, sched := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, time.Hour)
-			f.intent(t, AuditIntentInput{
-				SessionID: sc.session.Session.ID, Capability: CapabilityPostsPublish, Action: AuditPostSchedule, ResourceType: ResourcePost,
-				ResourceID: post.ID.String(), OperationReason: "賣家請求排程", Origin: AuditInteractive, IdempotencyKey: "ik-schedule", RequestID: "req", CorrelationID: "corr",
-				NotifySeller: notify,
-			})
-			completedBefore := len(f.completed)
-			f.publishDue(t, sched)
-			var gotNotify, notified bool
-			if err := f.db.Pool().QueryRow(ctx, `SELECT notify_seller, notified_at IS NOT NULL FROM delegation.admin_operation_audit_logs
-				WHERE session_id = $1 AND idempotency_key = $2`, sc.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&gotNotify, &notified); err != nil {
-				t.Fatal(err)
-			}
-			want := 0
-			if notify {
-				want = 1
-			}
-			if gotNotify != notify || notified != notify || len(f.completed)-completedBefore != want {
-				t.Fatalf("notify=%v：稽核 notify_seller=%v notified_at=%v、完成事件 %d 則", notify, gotNotify, notified, len(f.completed)-completedBefore)
-			}
-		})
-	}
 }

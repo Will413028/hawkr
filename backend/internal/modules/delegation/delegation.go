@@ -335,10 +335,6 @@ func DenialCodes() map[DelegationDenial]string { return model.DenialCodes() }
 
 func DenialOfCode(code string) (DelegationDenial, bool) { return model.DenialOfCode(code) }
 
-const OperationReasonMaxRunes = model.OperationReasonMaxRunes
-
-func LegalOperationReason(raw string) (string, bool) { return model.LegalOperationReason(raw) }
-
 const FailureReasonInternal = model.FailureReasonInternal
 
 func DelegationDenialOf(err error) (*DelegationError, bool) { return model.DelegationDenialOf(err) }

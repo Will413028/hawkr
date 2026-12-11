@@ -4,7 +4,6 @@ import type {
 	ProductDescription,
 	ProductDescriptionBlock,
 } from "@/lib/products/seller-repo";
-import type { SellerMutationChange } from "@/lib/seller-data/scope";
 import type { DelegatedProductFormDraft } from "./conflict";
 import type {
 	DelegatedProductDetail,
@@ -133,74 +132,4 @@ export function buildProductPatch(
 	}
 	if (skusDirty) next.skus = skus;
 	return next;
-}
-
-export function buildProductChanges(
-	detail: DelegatedProductDetail,
-	form: ProductEditForm,
-	patch: DelegatedProductPatch,
-	categoryNameOf: (categoryId: string) => string,
-): SellerMutationChange[] {
-	const rows: SellerMutationChange[] = [];
-	if (patch.name !== undefined) {
-		rows.push({ field: "商品名稱", before: detail.name, after: patch.name });
-	}
-	if (patch.categoryId !== undefined) {
-		rows.push({
-			field: "商品分類",
-			before: detail.categoryName || detail.categoryId,
-			after: categoryNameOf(patch.categoryId) || patch.categoryId,
-		});
-	}
-	if (patch.origin !== undefined) {
-		rows.push({ field: "產地", before: detail.origin, after: patch.origin });
-	}
-	if (patch.description !== undefined) {
-		rows.push({
-			field: "商品描述",
-			before: `${detail.description.blocks.length} 個區塊`,
-			after: `${form.description.blocks.length} 個區塊`,
-		});
-	}
-	if (patch.images !== undefined) {
-		rows.push({
-			field: "商品圖片",
-			before: `${detail.images.length} 張`,
-			after: `${form.images.length} 張`,
-		});
-	}
-	for (const sku of detail.skus) {
-		const draft = form.skus[sku.skuId];
-		if (!draft) continue;
-		const prefix = sku.spec ? `${sku.spec}・` : "";
-		if (draft.spec !== sku.spec) {
-			rows.push({
-				field: `${prefix}規格名稱`,
-				before: sku.spec,
-				after: draft.spec,
-			});
-		}
-		if (draft.price !== sku.price) {
-			rows.push({
-				field: `${prefix}售價`,
-				before: sku.price,
-				after: draft.price,
-			});
-		}
-		if (draft.salePrice !== sku.salePrice) {
-			rows.push({
-				field: `${prefix}特價`,
-				before: sku.salePrice,
-				after: draft.salePrice,
-			});
-		}
-		if (draft.stockQty !== sku.stockQty) {
-			rows.push({
-				field: `${prefix}庫存數量`,
-				before: `${sku.stockQty} ${unitText(sku.unit)}`,
-				after: `${draft.stockQty} ${unitText(sku.unit)}`,
-			});
-		}
-	}
-	return rows;
 }

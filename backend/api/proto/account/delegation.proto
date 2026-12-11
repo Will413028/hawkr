@@ -252,10 +252,7 @@ message OperationSessionSummary {
     DelegationTarget target = 3;
     DelegationActor actor = 4;
     DelegationReason reason = 5;
-    // case_reference 未設定時必須輸出 JSON null，不可省略。
-    //    Go 端 DTO 用 *string 且**不得**加 omitempty；Java 端不得用 NON_NULL。
-    //    proto3 以 optional 標記，讓 Gateway 能區分「空字串」與「未設定」。
-    optional string case_reference = 6;
+    string case_reference = 6;
     repeated string capabilities = 7;            // 9 個封閉列舉的子集，非空、去重
     string issued_at = 8;                        // ISO 8601 UTC，秒精度，Z 結尾
     string expires_at = 9;                       // 同上；一經核發永不變動
@@ -283,8 +280,9 @@ message AuditLogEntry {
     string resource_id = 9;
     string resource_name = 10;
     string resource_image_key = 11;        // objectKey，非 URL（49 號設計書）
-    string operation_reason = 12;
-    optional string case_reference = 13;
+    reserved 12;
+    reserved "operation_reason";
+    string case_reference = 13;
     string result = 14;                    // PENDING | SUCCEEDED | FAILED
     int32 biz_code = 15;                   // 沿用 §4.1 例外 2（Response int32 code）
     string resource_version_before = 16;
@@ -296,11 +294,8 @@ message AuditLogEntry {
     reserved 22;
     reserved "client_ip";
     string user_agent = 23;
-    // 語意 = 「代行完成事件已發布至 MQ 的時刻」，不是「賣家已收到」。
-    //    本期沒有 notification-service 回寫投遞結果的路徑，因此**不提供**
-    //    notification_status／notification_channels —— 回一個恆為 DELIVERED
-    //    的假值會讓稽核紀錄在爭議時反過來咬人。notify_seller=false 時為 null。
-    optional string notified_at = 24;
+    reserved 24;
+    reserved "notified_at";
     // 發起形態：interactive（操作者當下互動）／scheduled（代行期間設定的排程稍後自動執行）。
     // 排程執行時工作階段通常已結束，授權事實只能靠 session_id ＋ 本欄一起舉證，故查詢面必須帶出。
     string origin = 25;
@@ -309,6 +304,8 @@ message AuditLogEntry {
     //    沿用本 message，那支端點的每一列 actor／target 必然互不相同。
     DelegationActor actor = 26;
     DelegationTarget target = 27;
+    string reason_code = 28;
+    string reason_label = 29;
     // 刻意**沒有** before_snapshot_json／after_snapshot_json：兩欄無任何 API 出口（§6.1.11 定版），
     //    完整比對走維運 SQL。加回來會同時破壞體積上界與「快照白名單 ≠ DTO allow-list」那條禁令。
 }
@@ -356,7 +353,7 @@ message CreateSessionRequest {
     string actor_display_name = 2;
     string target_store_id = 3;
     string reason_code = 4;
-    optional string case_reference = 5;          // 顯式未設定 = null
+    string case_reference = 5;
     repeated string requested_capabilities = 6;
     int32 requested_ttl_seconds = 7;
     string idempotency_key = 8;
@@ -511,13 +508,8 @@ message RecordAuditIntentRequest {
     string resource_type = 4;
     string resource_id = 5;                  // 建立類操作時為空字串（confirm 階段補寫）
     string resource_name = 6;
-    // 三態（§6.1.0 的表是 SSOT，本欄與 §5.1.3 的欄位可空性同源）：
-    //   寫入類 mutation → 必填；PII 揭露 → 必填；
-    //   讀取被拒絕而落的稽核列（STOREFRONT_READ／PRODUCT_READ／POST_READ／ORDER_READ）
-    //   → 唯一可空的情境，傳空字串，稽核表存 NULL。
-    // 除上述第三態外，delegation 模組收到空字串一律回 INVALID_ARGUMENT，
-    //    不得靜默存成 NULL —— 稽核列少一個理由，事後就再也補不回來。
-    string operation_reason = 7;
+    reserved 7;
+    reserved "operation_reason";
     string resource_version_before = 8;
     string before_snapshot_json = 9;         // allow-list 後的 JSON 字串；禁 token/PII
     // GET 類（PII 揭露）刻意不去重，此欄留空；稽核表的唯一索引是
@@ -531,13 +523,8 @@ message RecordAuditIntentRequest {
     // 請求 payload 的 SHA-256（allow-list 後）。GET 類無 payload 時留空；
     // 有 payload 時必填 —— 「同一把 key 配不同 payload」只能靠它判定。
     string payload_hash = 15;
-    // 「通知賣家」勾選狀態。在 intent 當下就已知，必須在這裡寫入；
-    //    ConfirmAuditResult 只讀不寫，否則本欄永遠只能是 true。
-    // proto3 scalar：「未設定」與 false 在 wire 上不可區分。寫入類端點
-    //    一律由 Gateway 顯式填 true（body 缺席時也填 true，§6.1.0），漏填
-    //    就是 false ⇒ W5 一列 outbox 都不建、賣家零通知且零錯誤訊號。
-    //    ORDER_PII_REVEAL 與 AUDIT_CORRECTION 反向：一律顯式填 false。
-    bool notify_seller = 16;
+    reserved 16;
+    reserved "notify_seller";
     // interactive | scheduled。排程觸發的發布走 scheduled，
     // §7.6 的排程授權模型依賴本欄區分兩者。
     string origin = 17;
@@ -566,8 +553,6 @@ message ConfirmAuditResultRequest {
     string resource_version_after = 5;
     string after_snapshot_json = 6;          // allow-list 後的 JSON 字串
     repeated ChangedField changed_fields = 7;
-    // 刻意**沒有** notify_seller：它在 RecordAuditIntent 就已寫入，
-    //    本階段只從稽核列讀出來決定要不要寫 outbox 列（false = 不寫，稽核照寫）。
 }
 
 message ConfirmAuditResultResponse {
@@ -661,7 +646,8 @@ message SessionSummaryData {
     string operation_count = 9;
     string risk_operation_count = 10;        // risk_level=high 的筆數
     string pending_audit_count = 11;         // result=PENDING 的筆數
-    bool notified_seller = 12;
+    reserved 12;
+    reserved "notified_seller";
     // 以下兩者結構上恆為 "0"；非零 = 三層鎖定被打穿，P0 事故訊號。
     string fulfillment_action_count = 13;
     string finance_action_count = 14;
@@ -695,7 +681,7 @@ message DelegatedOperationSessionRecord {
     DelegationTarget target = 3;
     DelegationActor actor = 4;
     DelegationReason reason = 5;
-    optional string case_reference = 6;
+    string case_reference = 6;
     repeated string capabilities = 7;
     string issued_at = 8;                        // ISO 8601 UTC 秒精度
     string expires_at = 9;
@@ -763,7 +749,7 @@ message ListAllAuditLogsResponse {
 // ==================== 代行授權列（seller_delegation_authorizations） ====================
 
 // DelegationAuthorization 是授權列對外的唯一投影。
-// 可空欄位一律以 proto3 optional 標記（與 case_reference／confirmed_at／ended_at 同一條
+// 可空欄位一律以 proto3 optional 標記（與 confirmed_at／ended_at 同一條
 //    規則）：Gateway 的 DTO 對它們是 *string 且輸出 JSON null，用空字串當哨兵會讓
 //    「未撤回」與「撤回時間是空字串」在 wire 上無法區分，也讓漏填變成靜默的合法值。
 message DelegationAuthorization {

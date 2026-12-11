@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 144 份 ADR：現行有效 109 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 147 份 ADR：現行有效 112 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -24,6 +24,8 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-10 | [代行的理由只記在 session，賣家透明度改成一律可見的活動頁＋結束摘要](2026-12-10-delegation-reason-per-session-and-seller-activity-log.md) | accepted（Will，2026-12-10）；取代… |
+| 2026-12-10 | [代行與店主共用同一支資源 service：代行是另一種身分，不是另一套 API](2026-12-10-delegated-access-same-resource-service.md) | accepted（Will，2026-12-10）；取代 `2026-12-08-delegation-module-consolidated.md`「代行 C… |
 | 2026-12-09 | [對外 API 的行為寫在模組規格，proto 不寫說明](2026-12-09-api-semantics-in-module-specs.md) |  |
 | 2026-12-06 | [多語系架構：買家與賣家介面 zh-TW／en、語系路由與共用文案目錄（整合版）](2026-12-06-multi-locale-architecture-consolidated.md) | accepted（整合並取代 `2026-10-17-multi-locale-architecture.md` 的原決策與 5 則修訂；原檔保留歷史） |
 | 2026-10-07 | [Connect 不使用視角，`X-Active-Role` 只留在舊 REST](2026-10-07-connect-without-perspective.md) |  |
@@ -48,7 +50,7 @@
 | 2026-09-18 | [手機 OTP 改由後端經三竹發送](2026-09-18-mitake-sms-otp-backend-issued.md) | accepted；D1 的「存 Redis」與 D6 superseded by… |
 | 2026-09-18 | [Sign in with Apple 的後端驗證機制選型](2026-09-18-apple-oauth-verification-strategy.md) |  |
 | 2026-09-18 | [代行營運：工作區落在哪個 repo、憑證怎麼跨 host、身分由什麼承擔](2026-09-18-adm-delegation-workspace-host.md) |  |
-| 2026-09-18 | [代行營運：停權即時失效、通知通道與 PII 揭露](2026-09-18-adm-delegation-suspension-and-notification.md) |  |
+| 2026-09-18 | [代行營運：停權即時失效、通知通道與 PII 揭露](2026-09-18-adm-delegation-suspension-and-notification.md) | accepted；§2 的逐筆可選通知與讀取、揭露不讓賣家看見的部分 superseded by… |
 | 2026-09-18 | [代行營運：工作階段的到期機制、併發範圍與識別碼](2026-09-18-adm-delegation-session-lifecycle.md) | accepted；§6 superseded（遷移計畫 A2，2026-09-27）：它的前提是 `display_code` 由 TSID 的 `id` 推導… |
 | 2026-09-18 | [代行營運：工作階段與稽核的服務歸屬、落庫形狀與保留期](2026-09-18-adm-delegation-service-ownership.md) | accepted；§1 superseded by `2026-09-27-delegation-module.md`（代行整個成為 delegation 模組… |
 | 2026-09-18 | [代行營運：授權如何穿過微服務牆（為什麼不冒用賣家身分）](2026-09-18-adm-delegation-authz-propagation.md) |  |
@@ -167,6 +169,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-11 | [代行工作區：與店主同一套頁面，不逐筆確認，差異只用權限表達](2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md) |  |
 | 2026-12-06 | [行動端：只做 iOS、以 Swift 重寫成一支買賣合一的 App，Flutter App 立即凍結](2026-12-06-ios-only-swift-single-app.md) |  |
 | 2026-11-01 | [website 部署在 Vercel（function 區域 hnd1），單體部署在 OCI 東京 `oci-a1`；開 Cache Components／PPR](2026-11-01-website-hosting-vercel.md) |  |
 | 2026-09-27 | [App 版本門檻的檢查邏輯改成兩支 App 共用的套件](2026-09-27-app-version-gate-shared-package.md) |  |

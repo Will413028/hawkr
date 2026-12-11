@@ -241,7 +241,6 @@ export interface DelegatedOrderRepo {
 	): Promise<DelegatedOrderDetail>;
 	revealRecipientContact(
 		orderNo: string,
-		operationReason: string,
 		opts?: { signal?: AbortSignal },
 	): Promise<DelegatedRecipientContactResult>;
 }
@@ -293,10 +292,10 @@ export function createDelegatedOrderRepo(
 			return readDetail(env.data);
 		},
 
-		async revealRecipientContact(orderNo, operationReason, opts = {}) {
+		async revealRecipientContact(orderNo, opts = {}) {
 			const env = await fetcher<unknown>(
 				`${root}/${encodeURIComponent(orderNo)}/recipient-contact`,
-				{ query: { operation_reason: operationReason }, signal: opts.signal },
+				{ signal: opts.signal },
 			);
 			return readContact(env.data);
 		},

@@ -7,8 +7,8 @@ import {
 	bodyRecord,
 	etagOf,
 	mutationDto,
-	operationOf,
 	postDto,
+	requestIdOf,
 	updateFields,
 } from "../../_post-wire";
 
@@ -48,11 +48,11 @@ export async function PATCH(
 			timeout: "mutation",
 			build: (input) => {
 				const body = bodyRecord(input);
-				const operation = operationOf(input, body);
+				const requestId = requestIdOf(input);
 				const { post, updateMask } = updateFields(id, etagOf(body), body);
 				return async (client, options) => {
 					const message = await client.updateStorePost(
-						{ operation, post, updateMask },
+						{ requestId, post, updateMask },
 						options,
 					);
 					return mutationDto(message.post, message.auditLogId);

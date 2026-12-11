@@ -180,25 +180,25 @@ func TestDelegatedAudit_ChangedFieldsStayInsideTheMutationScope(t *testing.T) {
 		{
 			action: "PRODUCT_PUBLISH",
 			method: http.MethodPost, path: "/products/" + scopeTestProductID + "/publish",
-			body: `{"expectedVersion":"12","operationReason":"協助上架"}`,
+			body: `{"expectedVersion":"12"}`,
 			want: []string{"status"},
 		},
 		{
 			action: "PRODUCT_UNPUBLISH",
 			method: http.MethodPost, path: "/products/" + scopeTestProductID + "/unpublish",
-			body: `{"expectedVersion":"12","operationReason":"協助下架"}`,
+			body: `{"expectedVersion":"12"}`,
 			want: nil,
 		},
 		{
 			action: "PRODUCT_BATCH_UNPUBLISH",
 			method: http.MethodPost, path: "/products/batch-unpublish",
-			body: `{"operationReason":"批次下架","items":[{"productId":"` + scopeTestProductID + `","expectedVersion":"12"}]}`,
+			body: `{"items":[{"productId":"` + scopeTestProductID + `","expectedVersion":"12"}]}`,
 			want: []string{"status"},
 		},
 		{
 			action: "PRODUCT_UPDATE",
 			method: http.MethodPatch, path: "/products/" + scopeTestProductID,
-			body: `{"expectedVersion":"12","operationReason":"改名","name":"有機無籽檸檬"}`,
+			body: `{"expectedVersion":"12","name":"有機無籽檸檬"}`,
 			want: []string{"name"},
 		},
 	}
@@ -234,7 +234,7 @@ func TestDelegatedAudit_CreateActionsRecordTheWholeProjection(t *testing.T) {
 	}{
 		{
 			action: "PRODUCT_CREATE", path: "/products",
-			body: `{"operationReason":"代客建立","name":"無籽檸檬","categoryId":"3001",` +
+			body: `{"name":"無籽檸檬","categoryId":"3001",` +
 				`"skus":[{"spec":"一箱","price":"120","stockQty":"36","unit":"3301"}]}`,
 			want: []string{
 				"name", "categoryName", "origin", "status", "priceMin", "priceMax",
@@ -384,9 +384,9 @@ func TestDelegatedAudit_BatchBeforeSnapshotMatchesSinglePath(t *testing.T) {
 	}
 
 	single := snapshotKeys(t, http.MethodPost, "/products/"+scopeTestProductID+"/unpublish",
-		`{"expectedVersion":"12","operationReason":"協助下架"}`)
+		`{"expectedVersion":"12"}`)
 	batch := snapshotKeys(t, http.MethodPost, "/products/batch-unpublish",
-		`{"operationReason":"批次下架","items":[{"productId":"`+scopeTestProductID+`","expectedVersion":"12"}]}`)
+		`{"items":[{"productId":"`+scopeTestProductID+`","expectedVersion":"12"}]}`)
 
 	want := make([]string, 0, len(delegation.DelegationDiffRules["product"]))
 	for f := range delegation.DelegationDiffRules["product"] {
@@ -405,7 +405,7 @@ func TestDelegatedAudit_BatchBeforeSnapshotMatchesSinglePath(t *testing.T) {
 
 	r, audit := newDelegatedScopeRouter(t)
 	w := doDelegatedScopeRequest(r, http.MethodPost, "/products/batch-unpublish",
-		`{"operationReason":"批次下架","items":[{"productId":"`+scopeTestProductID+`","expectedVersion":"12"}]}`)
+		`{"items":[{"productId":"`+scopeTestProductID+`","expectedVersion":"12"}]}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("HTTP status = %d, want 200; body = %s", w.Code, w.Body.String())
 	}

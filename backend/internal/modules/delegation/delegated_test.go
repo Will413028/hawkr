@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -178,8 +177,8 @@ func (r *recorder) LookupOperation(_ context.Context, in model.OperationAuditInp
 }
 
 func TestDelegatedWriteChecksTheStoreBeforeTheWriteAndRecordsTheFailure(t *testing.T) {
-	op := DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}
-	w := DelegatedWrite{Op: op, PayloadHash: "h", ResourceName: "預覽", ResourceID: "r-1"}
+	op := uuid.New()
+	w := DelegatedWrite{RequestID: op, PayloadHash: "h", ResourceName: "預覽", ResourceID: "r-1"}
 	rec := &recorder{}
 	m := &Module{seller: fixedSeller{store: closedStore()}, audit: rec}
 	did := false
@@ -193,13 +192,13 @@ func TestDelegatedWriteChecksTheStoreBeforeTheWriteAndRecordsTheFailure(t *testi
 	if len(rec.got) != 1 {
 		t.Fatalf("FAILED 紀錄 %d 筆", len(rec.got))
 	}
-	if in := rec.got[0]; in.RequestID != op.RequestID.String() || in.OperationReason != "店家要求" || in.Action != AuditPostCreate || in.ResourceName != "預覽" || in.ResourceID != "r-1" {
+	if in := rec.got[0]; in.RequestID != op.String() || in.Action != AuditPostCreate || in.ResourceName != "預覽" || in.ResourceID != "r-1" {
 		t.Errorf("FAILED 紀錄 = %+v", in)
 	}
 }
 
 func TestDelegatedWriteChecksSessionAndCapabilityBeforeTheWrite(t *testing.T) {
-	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
+	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	rec := &recorder{}
 	m := &Module{seller: fixedSeller{store: openStore()}, audit: rec}
 	did := false
@@ -216,7 +215,7 @@ func TestDelegatedWriteChecksSessionAndCapabilityBeforeTheWrite(t *testing.T) {
 }
 
 func TestDelegatedWriteReplayReturnsTheFirstResultWhateverTheStoreState(t *testing.T) {
-	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
+	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
 	for name, st := range map[string]seller.Store{"可代行": openStore(), "已關閉": closedStore(), "等待刪除": storeIn(seller.PendingDeletion)} {
 		rec := &recorder{replayed: true}
@@ -239,9 +238,9 @@ func TestDelegatedWriteReplayReturnsTheFirstResultWhateverTheStoreState(t *testi
 }
 
 func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
-	op := DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求", NotifySeller: true}
+	op := uuid.New()
 	v := int64(3)
-	w := DelegatedWrite{Op: op, PayloadHash: "h", ResourceID: "r-1", Version: &v}
+	w := DelegatedWrite{RequestID: op, PayloadHash: "h", ResourceID: "r-1", Version: &v}
 	rec := &recorder{}
 	called := false
 	res, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
@@ -252,7 +251,7 @@ func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
 				t.Error("do 的 ctx 帶著 transaction：delegation 不得開外層 transaction")
 			}
 			a := actor
-			if a == nil || a.SessionID != 7 || a.StoreID != 5 || a.RequestID != op.RequestID.String() || a.Reason != "店家要求" || !a.NotifySeller ||
+			if a == nil || a.SessionID != 7 || a.StoreID != 5 || a.RequestID != op.String() ||
 				a.PayloadHash != auditPayloadHash(w) || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
 				t.Errorf("明確傳給 do 的代行者 = %+v", a)
 			}
@@ -267,7 +266,7 @@ func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
 }
 
 func TestDelegatedWriteConvergesOnAConcurrentReplay(t *testing.T) {
-	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
+	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	rec := &recorder{}
 	res, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error {
@@ -280,7 +279,7 @@ func TestDelegatedWriteConvergesOnAConcurrentReplay(t *testing.T) {
 }
 
 func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
-	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
+	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	rec := &recorder{noAuditRow: true}
 	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { rec.ran = true; return nil })
@@ -290,7 +289,7 @@ func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 }
 
 func TestDelegatedWriteBusinessFailureRecordsAFailedRow(t *testing.T) {
-	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求"}, PayloadHash: "h"}
+	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	rec := &recorder{}
 	boom := apperr.VersionConflict("版本衝突")
 	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
@@ -302,7 +301,7 @@ func TestDelegatedWriteBusinessFailureRecordsAFailedRow(t *testing.T) {
 
 func TestDelegatedWriteRejectsAnEmptyPayloadHash(t *testing.T) {
 	rec := &recorder{}
-	w := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "店家要求", NotifySeller: true}}
+	w := DelegatedWrite{RequestID: uuid.New()}
 	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w, nil)
 	if denialOf(t, err) != DenialInvalidCommand || len(rec.opsGot) != 0 {
 		t.Fatalf("err=%v 稽核寫入=%d，預期 INVALID_COMMAND 且沒有寫入", err, len(rec.opsGot))
@@ -326,20 +325,15 @@ func TestDelegatedReadChecksTheSessionAndCapabilityItself(t *testing.T) {
 	}
 }
 
-func TestAuditPayloadHashCoversTheReasonAndNotifySeller(t *testing.T) {
-	base := DelegatedWrite{Op: DelegatedOperation{RequestID: uuid.New(), Reason: "原因", NotifySeller: true}, PayloadHash: "h"}
+func TestAuditPayloadHashUsesRequestContentOnly(t *testing.T) {
+	requestID := uuid.New()
+	base := DelegatedWrite{RequestID: requestID, PayloadHash: "h"}
 	h := auditPayloadHash(base)
-	for name, w := range map[string]DelegatedWrite{
-		"原因": {Op: DelegatedOperation{RequestID: base.Op.RequestID, Reason: "別的原因", NotifySeller: true}, PayloadHash: "h"},
-		"通知": {Op: DelegatedOperation{RequestID: base.Op.RequestID, Reason: "原因", NotifySeller: false}, PayloadHash: "h"},
-		"內容": {Op: base.Op, PayloadHash: "h2"},
-	} {
-		if auditPayloadHash(w) == h {
-			t.Errorf("%s不同，雜湊卻相同", name)
-		}
+	if auditPayloadHash(DelegatedWrite{RequestID: requestID, PayloadHash: "h2"}) == h {
+		t.Error("不同請求內容的雜湊相同")
 	}
-	if auditPayloadHash(DelegatedWrite{Op: DelegatedOperation{RequestID: base.Op.RequestID, Reason: "  原因 ", NotifySeller: true}, PayloadHash: "h"}) != h {
-		t.Error("首尾空白不算不同的原因")
+	if auditPayloadHash(DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}) != h {
+		t.Error("request_id 不屬於請求內容雜湊")
 	}
 	ops := &recorder{}
 	m := &Module{seller: fixedSeller{store: openStore()}, audit: ops}
@@ -398,14 +392,6 @@ func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 	}
 }
 
-func TestLegalOperationReason(t *testing.T) {
-	for in, ok := range map[string]bool{"店家要求": true, "  店家要求 ": true, "": false, "   ": false, "a\x07b": false, "a\nb": false, strings.Repeat("字", 100): true, strings.Repeat("字", 101): false} {
-		if _, got := model.LegalOperationReason(in); got != ok {
-			t.Errorf("%q：%v，預期 %v", in, got, ok)
-		}
-	}
-}
-
 func TestDelegatedPayloadHashBindsEveryPart(t *testing.T) {
 	a := DelegatedPayloadHash(AuditPostCreate, "x", 1)
 	if a != DelegatedPayloadHash(AuditPostCreate, "x", 1) {
@@ -458,7 +444,7 @@ func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
 func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *testing.T) {
 	post := uuid.New()
 	actor := &delegatedactor.Actor{
-		SessionID: 7, StoreID: 5, RequestID: uuid.New().String(), Reason: "店家要求", NotifySeller: true, PayloadHash: "h",
+		SessionID: 7, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h",
 	}
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	snap := social.PostSnapshot{Post: social.Post{ID: post, StoreID: 5, Body: "  預覽  ", Version: 4}, PublishAt: &at}

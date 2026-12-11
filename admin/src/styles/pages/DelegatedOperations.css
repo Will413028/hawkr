@@ -1410,14 +1410,6 @@
 	background: var(--admin-cream);
 }
 
-.adm-audit-notify {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--admin-success);
-	font-weight: 600;
-}
-
 .adm-audit-lookup {
 	display: flex;
 	flex-direction: column;

@@ -25,7 +25,8 @@ const ENTRY = {
 	resourceId: "7401234567890123456",
 	resourceName: "高山高麗菜",
 	resourceImageKey: "products/abc.jpg",
-	operationReason: "賣家來電要求更正產地",
+	reasonCode: "seller_request",
+	reasonLabel: "賣家請求（管理員記錄）",
 	caseReference: "CS-20260814-001",
 	result: "SUCCEEDED",
 	bizCode: 0,
@@ -38,7 +39,6 @@ const ENTRY = {
 	idempotencyKey: "i-1",
 	origin: "ADM",
 	userAgent: "Mozilla/5.0",
-	notifiedAt: null,
 };
 
 const PAGE = { records: [ENTRY], total: "1", page: "1", pageSize: "20" };

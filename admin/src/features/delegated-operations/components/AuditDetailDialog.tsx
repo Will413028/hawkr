@@ -1,6 +1,5 @@
 "use client";
 
-import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Dialog } from "@/components/UI";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
@@ -152,12 +151,10 @@ export default function AuditDetailDialog({
 				<CopyableValue value={entry.capability} label="操作能力" />
 			</DetailRow>
 			<DetailRow label="代行原因">
-				<span>{entry.operationReason || "—"}</span>
-				{entry.caseReference && (
-					<span className="adm-audit-detail-sub">
-						案件編號 · {entry.caseReference}
-					</span>
-				)}
+				<span>{entry.reasonLabel}</span>
+				<span className="adm-audit-detail-sub">
+					案件編號 · {entry.caseReference}
+				</span>
 			</DetailRow>
 			<DetailRow label="關聯 ID（Correlation ID）">
 				<CopyableValue value={entry.correlationId} label="關聯 ID" />
@@ -168,21 +165,6 @@ export default function AuditDetailDialog({
 			<DetailRow label="裝置">
 				<span className="adm-audit-detail-ua">{entry.userAgent || "—"}</span>
 				<span className="adm-audit-detail-sub">來源 · {entry.origin}</span>
-			</DetailRow>
-			<DetailRow label="賣家通知狀態">
-				{entry.notifiedAt ? (
-					<>
-						<span className="adm-audit-notify">
-							<MaterialSymbol name="notifications_active" />
-							已透過站內訊息通知賣家
-						</span>
-						<span className="adm-audit-detail-sub">
-							發送時間 · {formatClockTime(entry.notifiedAt)}
-						</span>
-					</>
-				) : (
-					<span className="adm-audit-detail-empty">這次操作未發送賣家通知</span>
-				)}
 			</DetailRow>
 			<DetailRow label="保留原則">
 				<span>

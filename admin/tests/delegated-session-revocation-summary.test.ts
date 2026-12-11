@@ -22,7 +22,10 @@ const SESSION_SUMMARY = {
 	operationCount: "2",
 	riskOperationCount: "0",
 	pendingAuditCount: "0",
-	notifiedSeller: true,
+	session: {
+		reason: { code: "seller_request", label: "賣家請求" },
+		caseReference: "CS-20260814-001",
+	},
 	fulfillmentActionCount: "0",
 	financeActionCount: "0",
 	auditRetentionDays: "730",

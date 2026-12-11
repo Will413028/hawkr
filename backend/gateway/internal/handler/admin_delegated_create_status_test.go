@@ -57,7 +57,7 @@ func TestDelegatedProductCreate_LandsInactiveNotDraftNorActive(t *testing.T) {
 	r, product := newCreateStatusRouter(t)
 
 	postDelegated(t, r, "/api/v1/admin/sellers/2685914682/products", "ik-product-status-0001",
-		`{"operationReason":"協助新品上架","name":"嘉義布袋鮮蚵","categoryId":"10001",`+
+		`{"name":"嘉義布袋鮮蚵","categoryId":"10001",`+
 			`"skus":[{"spec":"600g","price":"350","stockQty":"20","unit":"3301"}]}`)
 
 	if product.last == nil {

@@ -1,12 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
-import { targetStoreLabel } from "@/features/delegated-operations/confirm-content";
 import { delegatedBatchFailureText } from "@/features/delegated-operations/load-failure";
 import { PostImageIcon } from "@/features/feed/components/PostMetricIcons";
 import { ApiClientError } from "@/lib/api/client";
@@ -52,16 +52,12 @@ const PAGE_SIZE = 20;
 
 export default function ProductsPage() {
 	const scope = useSellerDataScope();
+	const t = useTranslations("sellerCenter.products");
 	const delegated = scope.mode === "delegated";
 
 	const delegatedProductRoot = `/adm/${encodeURIComponent(
 		scope.ownerStoreId ?? "",
 	)}/products`;
-
-	const targetStore = targetStoreLabel(
-		scope.ownerStoreName,
-		scope.ownerStoreId,
-	);
 
 	const canPublish = !delegated || scope.hasCapability("products.publish");
 
@@ -222,8 +218,6 @@ export default function ProductsPage() {
 	const [statusConflict, setStatusConflict] = React.useState<{
 		product: SellerProductListItem;
 		target: "4003" | "4004";
-		reason: string;
-		notifySeller: boolean;
 	} | null>(null);
 
 	const runSetStatus = React.useCallback(
@@ -245,8 +239,6 @@ export default function ProductsPage() {
 					setStatusConflict({
 						product,
 						target,
-						reason: meta.operationReason,
-						notifySeller: meta.notifySeller ?? true,
 					});
 					return;
 				}
@@ -265,34 +257,10 @@ export default function ProductsPage() {
 	);
 
 	const confirmSetStatus = React.useCallback(
-		async (
-			product: SellerProductListItem,
-			target: "4003" | "4004",
-			initial?: { reason: string; notifySeller: boolean },
-		) => {
-			const publish = target === "4004";
-			const decision = await scope.confirmMutation({
-				title: publish ? "檢視變更並上架" : "檢視變更並下架",
-				intent: `以 ADM 身分替「${targetStore}」${publish ? "上架" : "下架"}「${
-					product.name || "未命名商品"
-				}」`,
-				hint: `請確認以下資訊無誤後執行${publish ? "上架" : "下架"}。`,
-				reasonPlaceholder: publish
-					? "例：協助完成新品上架"
-					: "例：依賣家來信暫停販售",
-				expectedVersion: product.version,
-				confirmLabel: publish ? "確認上架" : "確認下架",
-				...(initial
-					? {
-							initialReason: initial.reason,
-							initialNotifySeller: initial.notifySeller,
-						}
-					: {}),
-			});
-			if (!decision.ok) return;
-			await runSetStatus(product, target, decision.meta);
+		async (product: SellerProductListItem, target: "4003" | "4004") => {
+			await runSetStatus(product, target, { expectedVersion: product.version });
 		},
-		[runSetStatus, scope, targetStore],
+		[runSetStatus],
 	);
 
 	const handleSetStatus = React.useCallback(
@@ -336,10 +304,7 @@ export default function ProductsPage() {
 			);
 			return;
 		}
-		await confirmSetStatus(latest, pending.target, {
-			reason: pending.reason,
-			notifySeller: pending.notifySeller,
-		});
+		await confirmSetStatus(latest, pending.target);
 	}, [confirmSetStatus, reloadProducts, statusConflict]);
 
 	const handleDelete = React.useCallback(
@@ -432,25 +397,16 @@ export default function ProductsPage() {
 			expectedVersion: String(p.version),
 		}));
 		if (targets.length === 0) return;
-		const decision = await scope.confirmMutation({
-			title: "批次下架",
-			intent: `以 ADM 身分替「${targetStore}」下架 ${targets.length} 項商品`,
-			hint: "批次下架需先確認原因；整批共用同一個修改原因與通知設定。",
-			reasonPlaceholder: "例：依賣家來信暫停整批販售",
-			versionedItems: selected.map((p) => ({
-				label: p.name || "未命名商品",
-				version: String(p.version),
-			})),
-			confirmLabel: "確認批次下架",
-		});
-		if (!decision.ok || !decision.meta) return;
+		if (
+			typeof window !== "undefined" &&
+			!window.confirm(t("batchUnpublishConfirm", { count: targets.length }))
+		) {
+			return;
+		}
 		setBatchBusy(true);
 		setError(null);
 		try {
-			const result = await commands.batchUnpublishProducts(
-				targets,
-				decision.meta,
-			);
+			const result = await commands.batchUnpublishProducts(targets, {});
 			const nameById = new Map(
 				selected.map((p) => [String(p.id), p.name || "未命名商品"]),
 			);
@@ -472,7 +428,7 @@ export default function ProductsPage() {
 		} finally {
 			setBatchBusy(false);
 		}
-	}, [handleRefresh, items, scope, selectedIds, targetStore]);
+	}, [handleRefresh, items, scope, selectedIds, t]);
 
 	const statCardCount = delegated ? 4 : 5;
 
@@ -839,7 +795,6 @@ export default function ProductsPage() {
 							<span>以管理員身分操作</span>
 						</div>
 						<div className="adm-batch-bar__actions">
-							<span>批次下架需先確認原因</span>
 							<Button
 								type="button"
 								color="primary"
@@ -892,11 +847,6 @@ export default function ProductsPage() {
 								「{statusConflict.product.name || "未命名商品"}
 								」已被更新（版本衝突）
 							</strong>
-							<span>
-								{
-									"賣家本人或另一位管理員在這段期間改過它，系統不會覆寫較新的內容。你可以只把清單對齊最新版本，或保留剛才填的原因、以最新版本再確認一次。"
-								}
-							</span>
 						</div>
 						<div className="adm-conflict__actions">
 							<Button

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 	"uuid"
 
@@ -19,7 +18,6 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -199,8 +197,8 @@ func asSession[T any](msg *T) *connect.Request[T] {
 	return req
 }
 
-func operation() *commonpb.DelegatedOperation {
-	return &commonpb.DelegatedOperation{RequestId: validRequestID(), OperationReason: "  店家請我們代為處理  "}
+func operation() string {
+	return validRequestID()
 }
 
 func (r *delegatedRig) calls(t *testing.T) map[string]func() error {
@@ -217,23 +215,23 @@ func (r *delegatedRig) calls(t *testing.T) map[string]func() error {
 			return err
 		},
 		catalogv1alpha1connect.CatalogDelegatedServiceCreateStoreProductProcedure: func() error {
-			_, err := r.client.CreateStoreProduct(ctx, asSession(&pb.CreateStoreProductRequest{Operation: operation(), Product: sampleInput()}))
+			_, err := r.client.CreateStoreProduct(ctx, asSession(&pb.CreateStoreProductRequest{RequestId: operation(), Product: sampleInput()}))
 			return err
 		},
 		catalogv1alpha1connect.CatalogDelegatedServiceUpdateStoreProductProcedure: func() error {
-			_, err := r.client.UpdateStoreProduct(ctx, asSession(&pb.UpdateStoreProductRequest{Operation: operation(), ProductId: id, Etag: "3", Product: &pb.ProductInput{Title: "新名"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"title"}}}))
+			_, err := r.client.UpdateStoreProduct(ctx, asSession(&pb.UpdateStoreProductRequest{RequestId: operation(), ProductId: id, Etag: "3", Product: &pb.ProductInput{Title: "新名"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"title"}}}))
 			return err
 		},
 		catalogv1alpha1connect.CatalogDelegatedServicePublishStoreProductProcedure: func() error {
-			_, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{Operation: operation(), ProductId: id, Etag: "3"}))
+			_, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{RequestId: operation(), ProductId: id, Etag: "3"}))
 			return err
 		},
 		catalogv1alpha1connect.CatalogDelegatedServiceUnpublishStoreProductProcedure: func() error {
-			_, err := r.client.UnpublishStoreProduct(ctx, asSession(&pb.UnpublishStoreProductRequest{Operation: operation(), ProductId: id, Etag: "3"}))
+			_, err := r.client.UnpublishStoreProduct(ctx, asSession(&pb.UnpublishStoreProductRequest{RequestId: operation(), ProductId: id, Etag: "3"}))
 			return err
 		},
 		catalogv1alpha1connect.CatalogDelegatedServiceBatchUnpublishStoreProductsProcedure: func() error {
-			_, err := r.client.BatchUnpublishStoreProducts(ctx, asSession(&pb.BatchUnpublishStoreProductsRequest{Operation: operation(), Items: []*pb.BatchUnpublishItem{{ProductId: id, Etag: "3"}}}))
+			_, err := r.client.BatchUnpublishStoreProducts(ctx, asSession(&pb.BatchUnpublishStoreProductsRequest{RequestId: operation(), Items: []*pb.BatchUnpublishItem{{ProductId: id, Etag: "3"}}}))
 			return err
 		},
 	}
@@ -322,21 +320,17 @@ func TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor(t *testing.T) 
 	}
 }
 
-func TestDelegatedWritesRequireAWellFormedOperation(t *testing.T) {
+func TestDelegatedWritesRequireAUUIDv4RequestID(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	id := uuid.UUID{1}.String()
 	ctx := t.Context()
-	bad := map[string]*commonpb.DelegatedOperation{
-		"missing":       nil,
-		"no request id": {OperationReason: "原因"},
-		"not a uuidv4":  {RequestId: uuid.UUID{9}.String(), OperationReason: "原因"},
-		"no reason":     {RequestId: validRequestID()},
-		"blank reason":  {RequestId: validRequestID(), OperationReason: "   "},
-		"long reason":   {RequestId: validRequestID(), OperationReason: strings.Repeat("字", moddelegation.OperationReasonMaxRunes+1)},
+	bad := map[string]string{
+		"missing":      "",
+		"not a uuidv4": uuid.UUID{9}.String(),
 	}
-	for name, op := range bad {
-		_, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{Operation: op, ProductId: id, Etag: "3"}))
+	for name, requestID := range bad {
+		_, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{RequestId: requestID, ProductId: id, Etag: "3"}))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：%v，預期 invalid_argument", name, err)
 		}
@@ -350,15 +344,15 @@ func TestCreatePassesTheOperationRequestIDAndNotifyDefault(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	op := operation()
-	if _, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{Operation: op, Product: sampleInput()})); err != nil {
+	if _, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{RequestId: op, Product: sampleInput()})); err != nil {
 		t.Fatal(err)
 	}
-	if r.m.requestID.String() != op.GetRequestId() {
-		t.Fatalf("模組的 request_id = %s，預期 operation 的 %s", r.m.requestID, op.GetRequestId())
+	if r.m.requestID.String() != op {
+		t.Fatalf("模組的 request_id = %s，預期 %s", r.m.requestID, op)
 	}
 	w := r.runner.write
-	if w.Op.RequestID.String() != op.GetRequestId() || w.Op.Reason != "店家請我們代為處理" || !w.Op.NotifySeller {
-		t.Fatalf("交給元件的 operation = %+v", w.Op)
+	if w.RequestID.String() != op {
+		t.Fatalf("交給元件的 request_id = %s", w.RequestID)
 	}
 	if w.ResourceName != "山藥" || w.PayloadHash == "" {
 		t.Fatalf("建立的稽核資料 = %+v", w)
@@ -375,7 +369,7 @@ func TestUpdateMergesOnlyTheMaskedFieldsIntoTheCurrentProduct(t *testing.T) {
 	r.m.product = cur
 	id := uuid.UUID{1}.String()
 	_, err := r.client.UpdateStoreProduct(t.Context(), asSession(&pb.UpdateStoreProductRequest{
-		Operation: operation(), ProductId: id, Etag: catalog.Etag(41),
+		RequestId: operation(), ProductId: id, Etag: catalog.Etag(41),
 		Product:    &pb.ProductInput{Title: "新名", CategoryId: uuid.UUID{8}.String(), HashtagInputs: []string{"#忽略"}},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"title"}},
 	}))
@@ -397,7 +391,7 @@ func TestUpdateMaskIsValidatedAndUnmaskedFieldsDoNotChangeThePayloadHash(t *test
 	id := uuid.UUID{1}.String()
 	send := func(in *pb.ProductInput, paths ...string) error {
 		_, err := r.client.UpdateStoreProduct(t.Context(), asSession(&pb.UpdateStoreProductRequest{
-			Operation: operation(), ProductId: id, Etag: "3", Product: in, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths},
+			RequestId: operation(), ProductId: id, Etag: "3", Product: in, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths},
 		}))
 		return err
 	}
@@ -438,16 +432,16 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 	r := newDelegatedRig(t, allProductCaps...)
 	id := uuid.UUID{1}.String()
 	ctx := t.Context()
-	if _, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{Operation: operation(), ProductId: id, Etag: catalog.Etag(7)})); err != nil {
+	if _, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{RequestId: operation(), ProductId: id, Etag: catalog.Etag(7)})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.client.UnpublishStoreProduct(ctx, asSession(&pb.UnpublishStoreProductRequest{Operation: operation(), ProductId: id, Etag: catalog.Etag(8)})); err != nil {
+	if _, err := r.client.UnpublishStoreProduct(ctx, asSession(&pb.UnpublishStoreProductRequest{RequestId: operation(), ProductId: id, Etag: catalog.Etag(8)})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(r.m.statuses, []catalog.ProductStatus{catalog.StatusActive, catalog.StatusArchived}) || !slices.Equal(r.m.versions, []int64{7, 8}) {
 		t.Fatalf("狀態 %v、版本 %v", r.m.statuses, r.m.versions)
 	}
-	if _, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{Operation: operation(), ProductId: id})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.client.PublishStoreProduct(ctx, asSession(&pb.PublishStoreProductRequest{RequestId: operation(), ProductId: id})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("沒有 etag：%v，預期 invalid_argument", err)
 	}
 }
@@ -464,7 +458,7 @@ func TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct(t *t
 	}
 	r.m.err = apperr.NotFound("商品已刪除")
 	r.runner.replayed, r.runner.replayID, r.runner.snapshot = true, first.String(), snap
-	res, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{Operation: operation(), Product: sampleInput()}))
+	res, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{RequestId: operation(), Product: sampleInput()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -476,7 +470,7 @@ func TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct(t *t
 		t.Fatalf("重送不該再讀或寫模組：%v", r.m.calls)
 	}
 	r.runner.snapshot = nil
-	if _, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{Operation: operation(), Product: sampleInput()})); connect.CodeOf(err) != connect.CodeInternal {
+	if _, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{RequestId: operation(), Product: sampleInput()})); connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("稽核列沒有快照：%v，預期 internal", err)
 	}
 }
@@ -507,7 +501,7 @@ func TestListClampsThePageSizeAndBindsTheTokenToTheSessionStoreAndFilter(t *test
 }
 
 func batchRequest(items ...*pb.BatchUnpublishItem) *pb.BatchUnpublishStoreProductsRequest {
-	return &pb.BatchUnpublishStoreProductsRequest{Operation: operation(), Items: items}
+	return &pb.BatchUnpublishStoreProductsRequest{RequestId: operation(), Items: items}
 }
 
 func item(n byte, etag string) *pb.BatchUnpublishItem {
@@ -607,7 +601,7 @@ func TestSingleVersionConflictIsAbortedWithVersionConflict(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	r.m.err = catalog.ErrVersionConflict
-	_, err := r.client.UnpublishStoreProduct(t.Context(), asSession(&pb.UnpublishStoreProductRequest{Operation: operation(), ProductId: uuid.UUID{1}.String(), Etag: "3"}))
+	_, err := r.client.UnpublishStoreProduct(t.Context(), asSession(&pb.UnpublishStoreProductRequest{RequestId: operation(), ProductId: uuid.UUID{1}.String(), Etag: "3"}))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("code = %v，預期 aborted", connect.CodeOf(err))
 	}
@@ -678,7 +672,7 @@ func TestPublishAndUnpublishAnswerFromTheWrittenProductWithoutReReading(t *testi
 	p := sampleProduct()
 	p.ID, p.Version = uuid.UUID{1}, 8
 	r.m.product = p
-	res, err := r.client.PublishStoreProduct(t.Context(), asSession(&pb.PublishStoreProductRequest{Operation: operation(), ProductId: p.ID.String(), Etag: catalog.Etag(7)}))
+	res, err := r.client.PublishStoreProduct(t.Context(), asSession(&pb.PublishStoreProductRequest{RequestId: operation(), ProductId: p.ID.String(), Etag: catalog.Etag(7)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -694,7 +688,7 @@ func TestDelegatedUnpublishOfDraftsIsFailedPreconditionWithTheDraftIDs(t *testin
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	r.m.err = catalog.ErrNotPublished
-	_, err := r.client.UnpublishStoreProduct(t.Context(), asSession(&pb.UnpublishStoreProductRequest{Operation: operation(), ProductId: uuid.UUID{1}.String(), Etag: "3"}))
+	_, err := r.client.UnpublishStoreProduct(t.Context(), asSession(&pb.UnpublishStoreProductRequest{RequestId: operation(), ProductId: uuid.UUID{1}.String(), Etag: "3"}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("單一下架草稿 code = %v，預期 failed_precondition：%v", connect.CodeOf(err), err)
 	}
@@ -732,7 +726,7 @@ func TestDelegatedCreateWithAUsedRequestIDIsFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	r.m.err = catalog.ErrCreateReplayed
-	_, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{Operation: operation(), Product: sampleInput()}))
+	_, err := r.client.CreateStoreProduct(t.Context(), asSession(&pb.CreateStoreProductRequest{RequestId: operation(), Product: sampleInput()}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v，預期 failed_precondition：%v", connect.CodeOf(err), err)
 	}

@@ -18,7 +18,6 @@ func fullContext() *commonpb.DelegationContext {
 		SessionId:       "2701445580000001",
 		OperatorAdminId: "2701338845",
 		Capability:      string(CapProductsWrite),
-		OperationReason: "賣家請求協助修正商品說明",
 		AuditLogId:      "2701445588392017",
 	}
 }

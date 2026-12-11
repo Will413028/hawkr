@@ -182,7 +182,7 @@ export function useDelegatedOrderDetail(
 }
 
 export interface UseRevealRecipientContactResult {
-	reveal: (args: { orderNo: string; operationReason: string }) => void;
+	reveal: (args: { orderNo: string }) => void;
 	revealing: boolean;
 	error: Error | null;
 
@@ -197,24 +197,16 @@ export function useRevealRecipientContact(): UseRevealRecipientContactResult {
 		React.useState<DelegatedRecipientContactResult | null>(null);
 
 	const mutation = useMutation({
-		mutationFn: async ({
-			orderNo,
-			operationReason,
-		}: {
-			orderNo: string;
-			operationReason: string;
-		}) => {
+		mutationFn: async ({ orderNo }: { orderNo: string }) => {
 			if (!enabled) {
 				throw new Error("本次代行沒有訂單讀取權限，無法查看完整收件資訊。");
 			}
 			const controller = new AbortController();
 			const unregister = registerWriteController(controller);
 			try {
-				return await requireRepo(repo).revealRecipientContact(
-					orderNo,
-					operationReason,
-					{ signal: controller.signal },
-				);
+				return await requireRepo(repo).revealRecipientContact(orderNo, {
+					signal: controller.signal,
+				});
 			} finally {
 				unregister();
 			}

@@ -117,7 +117,6 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.
 		OperationCount:         c.SucceededCount,
 		RiskOperationCount:     c.HighRiskCount,
 		PendingAuditCount:      c.PendingCount,
-		NotifiedSeller:         c.NotifiedCount > 0,
 		FulfillmentActionCount: c.FulfillmentCount,
 		FinanceActionCount:     c.FinanceCount,
 		AuditRetentionDays:     model.DelegationAuditRetentionDays,

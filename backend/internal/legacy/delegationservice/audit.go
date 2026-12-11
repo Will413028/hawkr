@@ -23,14 +23,12 @@ func toIntentInput(m *pb.RecordAuditIntentRequest) (delegation.AuditIntentInput,
 		ResourceType:          fromWire[delegation.AuditResourceType](m.GetResourceType()),
 		ResourceID:            m.GetResourceId(),
 		ResourceName:          m.GetResourceName(),
-		OperationReason:       m.GetOperationReason(),
 		ResourceVersionBefore: parseOptionalInt64(m.GetResourceVersionBefore()),
 		IdempotencyKey:        m.GetIdempotencyKey(),
 		RequestID:             m.GetRequestId(),
 		CorrelationID:         m.GetCorrelationId(),
 		UserAgent:             m.GetUserAgent(),
 		PayloadHash:           m.GetPayloadHash(),
-		NotifySeller:          m.GetNotifySeller(),
 		Origin:                fromWire[delegation.AuditOrigin](m.GetOrigin()),
 	}
 	if raw := m.GetBeforeSnapshotJson(); raw != "" {
@@ -258,7 +256,6 @@ func (s *Server) GetSessionSummary(ctx context.Context, req *connect.Request[pb.
 		OperationCount:            strconv.FormatInt(sum.OperationCount, 10),
 		RiskOperationCount:        strconv.FormatInt(sum.RiskOperationCount, 10),
 		PendingAuditCount:         strconv.FormatInt(sum.PendingAuditCount, 10),
-		NotifiedSeller:            sum.NotifiedSeller,
 		FulfillmentActionCount:    strconv.FormatInt(sum.FulfillmentActionCount, 10),
 		FinanceActionCount:        strconv.FormatInt(sum.FinanceActionCount, 10),
 		AuditRetentionDays:        strconv.Itoa(sum.AuditRetentionDays),
@@ -342,16 +339,16 @@ func toAuditEntries(logs []delegation.AuditLog) []*pb.AuditLogEntry {
 			ResourceType:  toWire(l.ResourceType),
 			Result:        string(l.Result),
 			CaseReference: l.CaseReference,
+			ReasonCode:    toWire(delegation.DelegationReason(l.ReasonCode)),
+			ReasonLabel:   l.ReasonLabel,
 			CorrelationId: l.CorrelationID,
 			RequestId:     l.RequestID,
-			NotifiedAt:    optionalTime(l.NotifiedAt),
 			Origin:        toWire(l.Origin),
 			Actor:         toActor(l.Actor),
 			Target:        toTarget(l.Target),
 		}
 		e.ResourceId = deref(l.ResourceID)
 		e.ResourceName = deref(l.ResourceName)
-		e.OperationReason = deref(l.OperationReason)
 		e.IdempotencyKey = deref(l.IdempotencyKey)
 		e.UserAgent = deref(l.UserAgent)
 		e.BizCode = bizCodeOfLog(l)

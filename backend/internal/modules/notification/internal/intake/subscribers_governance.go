@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -170,13 +169,6 @@ func (s *Service) OnPayoutAccountChanged(ctx context.Context, e payment.PayoutAc
 func (s *Service) OnPayoutDeadlineApproaching(ctx context.Context, e payment.PayoutDeadlineApproaching) error {
 	return s.Accept(ctx, "payout_account_deadline", registry.PayoutAccountDeadlineParams{
 		StoreID: e.StoreID, Deadline: e.Deadline, Tier: string(e.Tier), OccurredAt: e.OccurredAt,
-	})
-}
-
-func (s *Service) OnDelegationOperationCompleted(ctx context.Context, e delegation.DelegationOperationCompleted) error {
-	return s.Accept(ctx, "delegation_operation_completed", registry.DelegationOperationCompletedParams{
-		AuditLogID: e.AuditLogID, TargetStoreID: e.TargetStoreID, TargetSellerAccountID: e.TargetSellerAccountID,
-		Capability: string(e.Capability), Action: string(e.Action), OccurredAt: e.OccurredAt,
 	})
 }
 

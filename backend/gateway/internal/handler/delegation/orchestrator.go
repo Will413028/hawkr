@@ -50,9 +50,6 @@ type Spec struct {
 	ReadCap      authz.AdminCapability
 	WriteCap     authz.AdminCapability
 
-	OperationReason string
-
-	NotifySeller   bool
 	IdempotencyKey string
 	PayloadHash    string
 	Origin         string
@@ -134,7 +131,6 @@ func (o *Orchestrator) Orchestrate(ctx context.Context, spec Spec) (*Result, *De
 		ResourceType:          spec.ResourceType,
 		ResourceId:            resourceID,
 		ResourceName:          resourceName,
-		OperationReason:       spec.OperationReason,
 		ResourceVersionBefore: before.Version,
 		BeforeSnapshotJson:    beforeSnapshot,
 		IdempotencyKey:        spec.IdempotencyKey,
@@ -142,7 +138,6 @@ func (o *Orchestrator) Orchestrate(ctx context.Context, spec Spec) (*Result, *De
 		CorrelationId:         spec.CorrelationID,
 		UserAgent:             spec.UserAgent,
 		PayloadHash:           spec.PayloadHash,
-		NotifySeller:          spec.NotifySeller,
 		Origin:                spec.origin(),
 	}, o.Cfg.GrpcDeadlineAuditIntentMs)
 	if err != nil {
@@ -226,7 +221,6 @@ func (o *Orchestrator) Context(spec Spec, cap authz.AdminCapability, auditLogID 
 		SessionId:       spec.Session.GetSessionId(),
 		OperatorAdminId: spec.Session.GetActor().GetAdminId(),
 		Capability:      string(cap),
-		OperationReason: spec.OperationReason,
 		AuditLogId:      auditLogID,
 		IdempotencyKey:  spec.IdempotencyKey,
 	}
@@ -294,17 +288,15 @@ func (o *Orchestrator) RecordReadDenial(ctx context.Context, d ReadDenial) {
 		capability = ReadDenialCapability(d.ResourceType)
 	}
 	intent, err := o.Audit.RecordAuditIntent(ctx, &accountpb.RecordAuditIntentRequest{
-		SessionId:       d.Session.GetSessionId(),
-		Capability:      string(capability),
-		Action:          action,
-		ResourceType:    d.ResourceType,
-		ResourceId:      d.ResourceID,
-		OperationReason: "",
-		NotifySeller:    false,
-		Origin:          "interactive",
-		RequestId:       d.RequestID,
-		CorrelationId:   d.CorrelationID,
-		UserAgent:       d.UserAgent,
+		SessionId:     d.Session.GetSessionId(),
+		Capability:    string(capability),
+		Action:        action,
+		ResourceType:  d.ResourceType,
+		ResourceId:    d.ResourceID,
+		Origin:        "interactive",
+		RequestId:     d.RequestID,
+		CorrelationId: d.CorrelationID,
+		UserAgent:     d.UserAgent,
 	}, o.Cfg.GrpcDeadlineAuditIntentMs)
 	if err != nil || intent.GetCode() != 0 {
 		zap.L().Warn("DelegationAudit.readDenial.intentFailed",

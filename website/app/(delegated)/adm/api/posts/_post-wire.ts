@@ -1,6 +1,5 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { DelegatedOperationSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/delegated_operation_pb";
 import {
 	type Post,
 	PostSchema,
@@ -31,19 +30,11 @@ function stringList(value: unknown): string[] | undefined {
 	return value as string[];
 }
 
-export function operationOf(input: DelegatedConnectInput, body: Wire) {
+export function requestIdOf(input: DelegatedConnectInput) {
 	if (input.requestId === null) {
 		throw new DelegatedRequestRejectedError("INVALID_IDEMPOTENCY_KEY", 400);
 	}
-	const reason = body.operationReason;
-	if (typeof reason !== "string") return bad();
-	const notify = body.notifySeller;
-	if (notify !== undefined && typeof notify !== "boolean") return bad();
-	return create(DelegatedOperationSchema, {
-		requestId: input.requestId,
-		operationReason: reason,
-		...(notify === undefined ? {} : { notifySeller: notify }),
-	});
+	return input.requestId;
 }
 
 export function bodyRecord(input: DelegatedConnectInput): Wire {

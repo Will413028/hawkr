@@ -48,18 +48,6 @@ function newIdempotencyKey(): string {
 	return `adm-${random}`;
 }
 
-function requireMeta(
-	meta: DelegatedMutationMeta | undefined,
-	operation: string,
-): DelegatedMutationMeta {
-	if (!meta || meta.operationReason.trim() === "") {
-		throw new Error(
-			`代行寫入「${operation}」缺少修改原因（operationReason）：這一欄是必填的，缺了後端一律回 9260。`,
-		);
-	}
-	return meta;
-}
-
 function mutationBody(
 	meta: DelegatedMutationMeta,
 	extra: Record<string, unknown> = {},
@@ -68,8 +56,6 @@ function mutationBody(
 		...(meta.expectedVersion === undefined
 			? {}
 			: { expectedVersion: meta.expectedVersion }),
-		operationReason: meta.operationReason.trim(),
-		notifySeller: meta.notifySeller ?? true,
 		...extra,
 	};
 }
@@ -121,19 +107,19 @@ export function createDelegatedStorefrontRepo(
 		updateMyStore: async (_update, meta) =>
 			unavailable("儲存商店資訊", root, {
 				method: "PATCH",
-				json: mutationBody(requireMeta(meta, "儲存商店資訊")),
+				json: mutationBody(meta ?? {}),
 				idempotencyKey: newIdempotencyKey(),
 			}),
 		updateStoreLogo: async (_etag, stagedToken, meta) =>
 			unavailable("更換商店頭像", `${root}/logo`, {
 				method: "POST",
-				json: mutationBody(requireMeta(meta, "更換商店頭像"), { stagedToken }),
+				json: mutationBody(meta ?? {}, { stagedToken }),
 				idempotencyKey: newIdempotencyKey(),
 			}),
 		updateStoreCover: async (_etag, stagedToken, meta) =>
 			unavailable("更換商店封面", `${root}/cover`, {
 				method: "POST",
-				json: mutationBody(requireMeta(meta, "更換商店封面"), { stagedToken }),
+				json: mutationBody(meta ?? {}, { stagedToken }),
 				idempotencyKey: newIdempotencyKey(),
 			}),
 	};
@@ -252,16 +238,12 @@ export function createDelegatedProductRepo(
 
 		async createProduct(
 			body,
-			meta,
+			_meta,
 		): Promise<{ id?: number | string; version?: string }> {
-			const checked = requireMeta(meta, "建立商品");
 			const env = await fetcher<unknown>(root, {
 				method: "POST",
 				json: mutationBody(
-					{
-						operationReason: checked.operationReason,
-						notifySeller: checked.notifySeller,
-					},
+					{},
 					{
 						name: body.name,
 						categoryId: String(body.categoryId ?? ""),
@@ -289,7 +271,7 @@ export function createDelegatedProductRepo(
 
 		async updateProductStatus(id, status, meta): Promise<ProductWriteResult> {
 			const publish = status === "4004";
-			const checked = requireMeta(meta, publish ? "上架商品" : "下架商品");
+			const checked = meta ?? {};
 			const env = await fetcher<unknown>(
 				`${at(id)}/${publish ? "publish" : "unpublish"}`,
 				{
@@ -306,7 +288,7 @@ export function createDelegatedProductRepo(
 		},
 
 		async batchUnpublish(items, meta): Promise<DelegatedBatchResult> {
-			const checked = requireMeta(meta, "批次下架");
+			const checked = meta ?? {};
 			if (items.length === 0 || items.length > DELEGATED_BATCH_UNPUBLISH_MAX) {
 				throw new Error(
 					`批次下架一次只能處理 1–${DELEGATED_BATCH_UNPUBLISH_MAX} 筆商品。`,
@@ -314,13 +296,9 @@ export function createDelegatedProductRepo(
 			}
 			const env = await fetcher<unknown>(`${root}/batch-unpublish`, {
 				method: "POST",
-				json: mutationBody(
-					{
-						operationReason: checked.operationReason,
-						notifySeller: checked.notifySeller,
-					},
-					{ items: items.map((item) => ({ ...item })) },
-				),
+				json: mutationBody(checked, {
+					items: items.map((item) => ({ ...item })),
+				}),
 				idempotencyKey: newIdempotencyKey(),
 			});
 			const data = asRecord(env.data);
@@ -456,7 +434,7 @@ export function createDelegatedPostRepo(
 			body,
 			meta,
 		): Promise<{ id?: string; version?: string }> {
-			const checked = requireMeta(meta, "建立貼文");
+			const checked = meta ?? {};
 			const env = await fetcher<unknown>(root, {
 				method: "POST",
 				json: mutationBody(checked, {
@@ -476,7 +454,7 @@ export function createDelegatedPostRepo(
 		},
 
 		async updateSellerPost(id, body, meta): Promise<void> {
-			const checked = requireMeta(meta, "編輯貼文");
+			const checked = meta ?? {};
 			await fetcher(at(id), {
 				method: "PATCH",
 				json: mutationBody(checked, {
@@ -497,7 +475,7 @@ export function createDelegatedPostRepo(
 			const publish = target === PostPublishStatus.PUBLISHED;
 			return command(
 				`${at(id)}/${publish ? "publish" : "unpublish"}`,
-				requireMeta(meta, publish ? "發布貼文" : "下架貼文"),
+				meta ?? {},
 			);
 		},
 
@@ -512,7 +490,7 @@ export function createDelegatedPostRepo(
 		publish: (postId, meta, schedule) =>
 			command(
 				`${at(postId)}/publish`,
-				requireMeta(meta, "發布貼文"),
+				meta ?? {},
 				schedule
 					? {
 							publishMode: schedule.publishMode,
@@ -522,8 +500,7 @@ export function createDelegatedPostRepo(
 						}
 					: {},
 			),
-		unpublish: (postId, meta) =>
-			command(`${at(postId)}/unpublish`, requireMeta(meta, "下架貼文")),
+		unpublish: (postId, meta) => command(`${at(postId)}/unpublish`, meta ?? {}),
 	};
 }
 

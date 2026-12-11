@@ -35,11 +35,7 @@ import {
 } from "@/lib/posts/tags";
 import { queryKeys } from "@/lib/query/keys";
 import { storeIdOf } from "@/lib/seller/store";
-import {
-	OPERATION_REASON_MAX,
-	type SellerMutationDecision,
-	useSellerDataScope,
-} from "@/lib/seller-data/scope";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { highlightHashtags } from "./highlightHashtags";
 import {
 	POST_IMAGE_REQUIRED_MESSAGE,
@@ -95,9 +91,6 @@ export default function PostComposeClient({
 	>("immediate");
 	const [scheduledAt, setScheduledAt] = React.useState("");
 
-	const [barReason, setBarReason] = React.useState("");
-	const [barNotifySeller, setBarNotifySeller] = React.useState(true);
-	const [barReasonTouched, setBarReasonTouched] = React.useState(false);
 	const [tagInput, setTagInput] = React.useState("");
 	const [error, setError] = useResettableError(edit?.id ?? "new");
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -280,64 +273,7 @@ export default function PostComposeClient({
 				.toISOString()
 				.replace(/\.\d{3}Z$/, "Z");
 		}
-		const inlineDraft = delegated && !edit && !publishAfterCreate;
-		const barReasonTrimmed = barReason.trim();
-		if (inlineDraft) {
-			setBarReasonTouched(true);
-			if (
-				barReasonTrimmed.length < 1 ||
-				barReasonTrimmed.length > OPERATION_REASON_MAX
-			) {
-				setError(
-					`請填寫代行原因（1–${OPERATION_REASON_MAX} 字），它會寫進這次操作的代行紀錄。`,
-				);
-				return;
-			}
-		}
-		const decision: SellerMutationDecision = inlineDraft
-			? {
-					ok: true,
-					meta: {
-						operationReason: barReasonTrimmed,
-						notifySeller: barNotifySeller,
-					},
-				}
-			: await scope.confirmMutation({
-					title: edit
-						? "檢視變更並儲存"
-						: publishAfterCreate
-							? "檢視內容並儲存後發布"
-							: "檢視內容並儲存（暫不發布）",
-					intent: `以 ADM 身分替「${targetStoreLabel(sellerName, scope.ownerStoreId)}」${
-						edit
-							? "編輯貼文"
-							: publishAfterCreate
-								? "建立並發布貼文"
-								: "建立貼文（暫不發布）"
-					}`,
-					hint: "請確認以下內容無誤後執行。",
-					reasonPlaceholder: publishAfterCreate
-						? "例：協助新品上市內容上稿"
-						: "例：協助修正貼文內容",
-					confirmLabel: edit
-						? "確認儲存"
-						: publishAfterCreate
-							? "確認儲存並發布"
-							: "確認建立，暫不發布",
-					initialReason: barReasonTrimmed,
-					initialNotifySeller: barNotifySeller,
-					...(edit
-						? {}
-						: {
-								versionNote: publishAfterCreate
-									? "不適用（新建貼文，發布時套用建立回應的版本）"
-									: "不適用（新建貼文尚未有版本）",
-							}),
-					...(publishAfterCreate
-						? { auditNote: "將產生兩筆不可竄改的代行紀錄（建立、發布）" }
-						: {}),
-				});
-		if (!decision.ok) return;
+		const meta = delegated ? { expectedVersion: edit?.etag } : undefined;
 		setSubmittingIntent(intent);
 		setError(null);
 		try {
@@ -362,7 +298,7 @@ export default function PostComposeClient({
 						tags,
 						etag: edit.etag,
 					},
-					decision.meta,
+					meta,
 				);
 			} else {
 				let stagedToken: string | undefined;
@@ -377,12 +313,12 @@ export default function PostComposeClient({
 						productId,
 						tags,
 					},
-					decision.meta,
+					meta,
 				);
-				if (publishAfterCreate && created.id != null && decision.meta) {
+				if (publishAfterCreate && created.id != null && meta) {
 					await scope.delegatedCommands?.publishPost(
 						created.id,
-						{ ...decision.meta, expectedVersion: created.version },
+						{ ...meta, expectedVersion: created.version },
 						scheduledPublishAt
 							? { publishMode: "scheduled", scheduledPublishAt }
 							: { publishMode: "immediate" },
@@ -402,9 +338,6 @@ export default function PostComposeClient({
 		seller?.store?.storeName ||
 		delegatedSession?.summary?.target.storeName ||
 		"";
-	const barReasonLength = barReason.trim().length;
-	const barReasonValid =
-		barReasonLength >= 1 && barReasonLength <= OPERATION_REASON_MAX;
 	const currentTags = React.useMemo(() => extractPostTags(content), [content]);
 	const hasContent = content.trim().length > 0;
 	const hasImage = Boolean(imagePreview);
@@ -891,40 +824,6 @@ export default function PostComposeClient({
 			</SellerPageShell>
 			{delegated ? (
 				<div className="adm-post-compose__bar" role="toolbar">
-					<span className="adm-post-compose__bar-hint">
-						<AppIcon name="shield" size={16} />
-						所有內容變更將記錄操作者、目標店家與發布理由
-					</span>
-
-					<span className="adm-post-compose__bar-reason">
-						<Input
-							variant="bordered"
-							size="sm"
-							label="代行原因"
-							isRequired
-							value={barReason}
-							onChange={(e) =>
-								setBarReason(e.target.value.slice(0, OPERATION_REASON_MAX))
-							}
-							onBlur={() => setBarReasonTouched(true)}
-							placeholder="例：協助新品上市內容上稿"
-							description={`${barReasonLength} / ${OPERATION_REASON_MAX} 字`}
-							errorMessage={
-								barReasonTouched && !barReasonValid
-									? `代行原因為必填，且不得超過 ${OPERATION_REASON_MAX} 字。`
-									: undefined
-							}
-							isInvalid={barReasonTouched && !barReasonValid}
-						/>
-						<label className="adm-post-compose__bar-notify">
-							<input
-								type="checkbox"
-								checked={barNotifySeller}
-								onChange={(e) => setBarNotifySeller(e.target.checked)}
-							/>
-							<span>通知賣家</span>
-						</label>
-					</span>
 					<span className="adm-post-compose__bar-actions">
 						{canPublishPosts || isEdit ? null : (
 							<span className="adm-post-compose__bar-note">

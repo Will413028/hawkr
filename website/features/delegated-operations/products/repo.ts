@@ -229,8 +229,6 @@ export function createDelegatedProductEditRepo(
 		async update(productId, patch, meta) {
 			const body: Record<string, unknown> = {
 				expectedVersion: meta.expectedVersion,
-				operationReason: meta.operationReason.trim(),
-				notifySeller: meta.notifySeller ?? true,
 			};
 			if (patch.name !== undefined) body.name = patch.name;
 			if (patch.categoryId !== undefined) body.categoryId = patch.categoryId;

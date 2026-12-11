@@ -87,8 +87,9 @@ export interface DelegatedAuditLogEntry {
 	resourceId: string;
 	resourceName: string;
 	resourceImageKey: string;
-	operationReason: string;
-	caseReference: string | null;
+	reasonCode: string;
+	reasonLabel: string;
+	caseReference: string;
 	result: DelegatedAuditResult;
 	bizCode: number;
 
@@ -102,8 +103,6 @@ export interface DelegatedAuditLogEntry {
 	origin: string;
 
 	userAgent: string;
-
-	notifiedAt: string | null;
 }
 
 export interface DelegatedAuditLogPage {
@@ -126,7 +125,10 @@ export interface DelegatedSessionReport {
 	riskOperationCount: number;
 
 	pendingAuditCount: number;
-	notifiedSeller: boolean;
+	session: {
+		reason: DelegatedSessionReason;
+		caseReference: string;
+	};
 
 	fulfillmentActionCount: number;
 	financeActionCount: number;
@@ -318,14 +320,14 @@ export function parseDelegatedAuditLogEntry(
 	const target = parseAuditTarget(value.target);
 	const createdAt = parseTimestamp(value.createdAt);
 	const confirmedAt = parseNullableTimestamp(value.confirmedAt);
-	const notifiedAt = parseNullableTimestamp(value.notifiedAt);
-	const caseReference = parseNullableText(value.caseReference, 200);
+	const caseReference = parseText(value.caseReference, 200);
 	const changedFields = parseChangedFields(value.changedFields);
 	const actionLabel = parseText(value.actionLabel, 60);
 	const bizCodeLabel = parseNullableText(value.bizCodeLabel, 400);
 	const resourceName = parseText(value.resourceName, 160);
 	const resourceImageKey = parseText(value.resourceImageKey, 255);
-	const operationReason = parseText(value.operationReason, 100);
+	const reasonCode = parseText(value.reasonCode, 40);
+	const reasonLabel = parseText(value.reasonLabel, 60);
 	const userAgent = parseText(value.userAgent, 512);
 	const idempotencyKey = parseText(value.idempotencyKey, 160);
 	const requestId = parseText(value.requestId, 64);
@@ -340,14 +342,14 @@ export function parseDelegatedAuditLogEntry(
 		!target ||
 		createdAt === null ||
 		!confirmedAt.ok ||
-		!notifiedAt.ok ||
-		!caseReference.ok ||
+		caseReference === null ||
 		!bizCodeLabel.ok ||
 		changedFields === null ||
 		actionLabel === null ||
 		resourceName === null ||
 		resourceImageKey === null ||
-		operationReason === null ||
+		reasonCode === null ||
+		reasonLabel === null ||
 		userAgent === null ||
 		idempotencyKey === null ||
 		requestId === null ||
@@ -379,8 +381,9 @@ export function parseDelegatedAuditLogEntry(
 		resourceId,
 		resourceName,
 		resourceImageKey,
-		operationReason,
-		caseReference: caseReference.value,
+		reasonCode,
+		reasonLabel,
+		caseReference,
 		result: value.result,
 		bizCode: value.bizCode as number,
 		bizCodeLabel: bizCodeLabel.value ?? "",
@@ -392,7 +395,6 @@ export function parseDelegatedAuditLogEntry(
 		idempotencyKey,
 		origin,
 		userAgent,
-		notifiedAt: notifiedAt.value,
 	};
 }
 
@@ -428,6 +430,11 @@ export function parseDelegatedSessionReport(
 	if (!isRecord(value)) return null;
 	const target = parseAuditTarget(value.target);
 	const actor = parseAuditActor(value.actor);
+	const session = isRecord(value.session) ? value.session : null;
+	const sessionReason = session ? parseSessionReason(session.reason) : null;
+	const sessionCaseReference = session
+		? parseText(session.caseReference, 200)
+		: null;
 	const issuedAt = parseTimestamp(value.issuedAt);
 	const endedAt = parseNullableTimestamp(value.endedAt);
 	const displayCode = parseText(value.displayCode, 40);
@@ -449,6 +456,9 @@ export function parseDelegatedSessionReport(
 		!isDelegatedSessionId(value.sessionId) ||
 		!target ||
 		!actor ||
+		!session ||
+		!sessionReason ||
+		sessionCaseReference === null ||
 		issuedAt === null ||
 		!endedAt.ok ||
 		displayCode === null ||
@@ -465,8 +475,7 @@ export function parseDelegatedSessionReport(
 		!revokedByAdminId.ok ||
 		!revokedByAdminDisplayName.ok ||
 		!revokeReason.ok ||
-		!isOneOf(value.status, DELEGATED_SESSION_STATUSES) ||
-		typeof value.notifiedSeller !== "boolean"
+		!isOneOf(value.status, DELEGATED_SESSION_STATUSES)
 	) {
 		return null;
 	}
@@ -482,7 +491,10 @@ export function parseDelegatedSessionReport(
 		operationCount,
 		riskOperationCount,
 		pendingAuditCount,
-		notifiedSeller: value.notifiedSeller,
+		session: {
+			reason: sessionReason,
+			caseReference: sessionCaseReference,
+		},
 		fulfillmentActionCount,
 		financeActionCount,
 		auditRetentionDays,
@@ -550,7 +562,7 @@ export interface DelegatedOperationSessionRecord {
 	target: DelegatedAuditTarget;
 	actor: DelegatedAuditActor;
 	reason: DelegatedSessionReason;
-	caseReference: string | null;
+	caseReference: string;
 	capabilities: string[];
 	issuedAt: string;
 	expiresAt: string;
@@ -612,7 +624,7 @@ export function parseDelegatedOperationSessionRecord(
 	const expiresAt = parseTimestamp(value.expiresAt);
 	const endedAt = parseNullableTimestamp(value.endedAt);
 	const revokedAt = parseNullableTimestamp(value.revokedAt);
-	const caseReference = parseNullableText(value.caseReference, 200);
+	const caseReference = parseText(value.caseReference, 200);
 	const revokedByAdminId = parseNullableText(value.revokedByAdminId, 128);
 	const revokedByAdminDisplayName = parseNullableText(
 		value.revokedByAdminDisplayName,
@@ -631,7 +643,7 @@ export function parseDelegatedOperationSessionRecord(
 		expiresAt === null ||
 		!endedAt.ok ||
 		!revokedAt.ok ||
-		!caseReference.ok ||
+		caseReference === null ||
 		!revokedByAdminId.ok ||
 		!revokedByAdminDisplayName.ok ||
 		!revokeReason.ok ||
@@ -645,7 +657,7 @@ export function parseDelegatedOperationSessionRecord(
 		target,
 		actor,
 		reason,
-		caseReference: caseReference.value,
+		caseReference,
 		capabilities,
 		issuedAt,
 		expiresAt,

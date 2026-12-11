@@ -2,12 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { PRODUCT_STATUS_LABEL, ProductStatus } from "@/lib/codemeta/enums";
-import { shelfStatusChange, targetStoreLabel } from "./confirm-content";
+import { targetStoreLabel } from "./confirm-content";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const EDIT_PAGE =
-	"features/delegated-operations/products/DelegatedProductEditPage.tsx";
 const POST_COMPOSE = "features/seller-center/posts/PostComposeClient.tsx";
 
 function read(file: string): string {
@@ -33,54 +30,6 @@ describe("targetStoreLabel", () => {
 		const label = targetStoreLabel(undefined, "");
 		expect(label).toContain("無法確認");
 		expect(label).not.toContain("本店");
-	});
-});
-
-describe("shelfStatusChange", () => {
-	it("上架：未啟用 → 啟用", () => {
-		expect(
-			shelfStatusChange(
-				{ status: ProductStatus.INACTIVE, statusLabel: "" },
-				ProductStatus.ACTIVE,
-			),
-		).toEqual({
-			field: "發布狀態",
-			before: PRODUCT_STATUS_LABEL[ProductStatus.INACTIVE],
-			after: PRODUCT_STATUS_LABEL[ProductStatus.ACTIVE],
-		});
-	});
-
-	it("下架方向的 before／after 相反", () => {
-		const row = shelfStatusChange(
-			{ status: ProductStatus.ACTIVE, statusLabel: "" },
-			ProductStatus.INACTIVE,
-		);
-		expect(row.before).toBe(PRODUCT_STATUS_LABEL[ProductStatus.ACTIVE]);
-		expect(row.after).toBe(PRODUCT_STATUS_LABEL[ProductStatus.INACTIVE]);
-		expect(row.before).not.toBe(row.after);
-	});
-
-	it("before 優先用後端下發的 statusLabel（與稽核列同一份字串）", () => {
-		expect(
-			shelfStatusChange(
-				{ status: ProductStatus.DRAFT, statusLabel: "草稿（後端）" },
-				ProductStatus.ACTIVE,
-			).before,
-		).toBe("草稿（後端）");
-	});
-});
-
-describe("商品編輯頁：上／下架確認抽屜", () => {
-	const source = read(EDIT_PAGE);
-
-	it("上／下架抽屜帶 before／after 變更列（§4.1 高風險：diff 不因單欄而免除）", () => {
-		expect(source).toContain("changes: [shelfStatusChange(detail, target)]");
-	});
-
-	it("提示卡指名目標店家，不寫「本店」", () => {
-		expect(source).toContain("targetStoreLabel(");
-		expect(source).toMatch(/替「\$\{targetStore\}」/);
-		expect(source).not.toContain("替本店");
 	});
 });
 

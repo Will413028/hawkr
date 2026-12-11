@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted；§2 由 `2026-10-05-notification-module.md` 修訂（見文末〈修訂：賣家通知加上 email〉）；遷移計畫 A2（2026-09-27）不改變決策：session 的資料在單體的 identity 模組，每次請求重驗店家狀態仍由 gateway 的代行編排做，到 A10 |
+| 狀態 | accepted；§2 的逐筆可選通知與讀取、揭露不讓賣家看見的部分 superseded by `2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`（2026-12-10）；§2 由 `2026-10-05-notification-module.md` 修訂（見文末〈修訂：賣家通知加上 email〉）；遷移計畫 A2（2026-09-27）不改變決策：session 的資料在單體的 identity 模組，每次請求重驗店家狀態仍由 gateway 的代行編排做，到 A10 |
 | 領域 | identity |
 | 日期 | 2026-09-18（決策內容成形於 2026-08-09） |
 | 影響範圍 | Gateway 授權鏈第 8 項、account-service、seller-service、social-service 排程 worker、notification-service |

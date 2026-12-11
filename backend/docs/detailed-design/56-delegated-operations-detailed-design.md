@@ -34,7 +34,7 @@
 
 這個順序帶來三個約束，它們貫穿全書：
 
-1. **前端已實作的部分，改動有成本，本書逐條記錄取捨。** 端點路徑、envelope 形狀、時間戳格式、capability 的封閉列舉、`status` 的三個小寫值、TTL 的 900 秒上限（**本案已定版改成 1800，是全書唯一一條要求前端改值的硬約束**，§3.4 D1）、`caseReference` 必須是 string 或顯式 `null` —— 這些全部已經被前端程式碼與測試寫死。本書逐條收錄於 §3.1，並在 §6.1 展開成欄位級規格。要偏離其中任何一條，代價不是「請前端配合」，而是**同一波修改 admin repo 的指定檔案並重跑指定測試**（清單見 §4.5），因此偏離必須有明確理由。
+1. **前端已實作的部分，改動有成本，本書逐條記錄取捨。** 端點路徑、envelope 形狀、時間戳格式、capability 的封閉列舉、`status` 的三個小寫值、TTL 的 900 秒上限（**本案已定版改成 1800，是全書唯一一條要求前端改值的硬約束**，§3.4 D1），以及 `caseReference` 必填字串等欄位契約，本書逐條收錄於 §3.1，並在 §6.1 展開成欄位級規格。`caseReference` 的必填規則由 2026-12-10 代行理由 ADR 更新；前端相依調整列在 B4-6b2a1 的另一個派工範圍。
 
    **已實作不等於已定版。** 前端程式碼是**現況**與**改動成本**，不是**權威**。哪些項目跟隨前端、哪些由本書定版、各自的理由與誰要動手，逐條裁決見 §3.1.5 與 [ADR：規則權威歸屬的判定程序](/docs/adr/2026-09-18-adm-delegation-authority-test.md)。
 
@@ -91,7 +91,7 @@
 | **52 微服務間內部授權** | HMAC 四件套保證「呼叫方確實是內部服務」。`INTERNAL_AUTH_MODE=enforcing` 是本書把 proto `DelegationContext` 當可信輸入的**前提**：五支服務的生效值必須為 `enforcing`（§3.3 A2、§8.1.4） | 無。canonical 不變、不新增 header、不新增驗簽路徑。信任模型與既有 `SuspendSellerForAdminRequest.AdminId` 完全相同（§8.1） |
 | **29 Admin 異常訂單管理 API** | ADM 訂單唯讀查詢的既有欄位取捨、分頁與錯誤慣例 | 29 號是**跨賣家的平台治理視角**；本書的訂單唯讀是**單一目標店家視角且每次查詢綁 Operation Session**。兩者路由、DTO 與稽核落點都不同，不可互相取代 |
 | **32 商家治理與食安通報** | seller 模組的措施是停權權威來源（停權中的店家不可被代行，preflight 判定）；「admin actor 走 proto 明示欄位而非 metadata」的既有慣例（`SuspendSellerForAdminRequest.AdminId`）；`seller_suspensions` 的 partial unique 冪等範式 | 明確劃出「治理 vs 代營運」分流：認證、停權、強制下架、違規處分**留在 32 號的既有入口**，不進代行工作區；兩類動作落在**不同的稽核表**（治理稽核 vs 代行稽核） |
-| **36 MQ 與事件總覽** | 事件契約 SSOT；exchange／routing key／payload 的登記格式 | 新增 exchange `hawkr.delegation` 與**唯一事件** `delegation.operation.completed`（§6.3；本期不發 session 生命週期事件）。**同一個 PR 必須回寫 36 號並新增 `infra/mq/topology/topology.yaml` 條目**，否則訂閱靜默失效 |
+| **36 MQ 與事件總覽** | 事件契約 SSOT；exchange／routing key／payload 的登記格式 | 逐筆代行事件依 D76 移除；工作階段結束摘要另由 B4-6b2f 定義 |
 | **12／13 通知** | **站內訊息**的既有投遞管道（inbox ＋ FCM，`push_mode='visible'`）、DB-driven 模板引擎與 golden key 契約 gate。這兩本設計書**沒有定義 email 通道** —— 本書因此只承諾站內訊息（§1.3 Non-Goal） | 新增代行完成通知的事件消費與模板（**一列** `notification_templates`，走 Atlas migration）；同步 `tests/contract/golden/event_payload_keys.json` |
 
 ---
@@ -152,7 +152,7 @@ flowchart LR
 | 3 | 商品 | 列表、詳情、建立／編輯草稿、單品上下架、受控批次下架 | product-service 既有**讀寫** RPC 加 `DelegationContext`；新增批次下架 RPC 與批次 before 快照讀 RPC（§7.2.8）與 `@Version` | 上下架與批次屬**獨立 capability**＋二次確認＋單筆 reason 必填＋通知賣家 |
 | 4 | 動態／貼文 | 列表、草稿、媒體、標籤、關聯商品、發布／下架、排程發布 | social-service 既有**讀寫** RPC 加 `DelegationContext`；排程器（滿足多副本搶佔規範） | 草稿與發布**分權**（建立草稿與發布是兩支端點）；不代回覆私人訊息 |
 | 5 | 訂單 | 列表、篩選、詳情、狀態時間線、完整地址揭露 | order-service 既有**賣家唯讀** RPC 加 `DelegationContext`（代行讀取一律走賣家 RPC，見 §6.2.1）；完整地址走獨立端點 | **唯讀**；不得出現任何 shipment／payment mutation；PII 預設遮罩 |
-| 6 | 稽核 | 工作階段時間線、單筆前後差異、結果、通知時點（`notifiedAt`）、結束摘要 | 單體 delegation 稽核表 ＋ 查詢 RPC | append-oriented；禁存 token／cookie／credential／完整金融與 KYC 資料；本期不回投遞狀態（語意止於「已發布至 MQ」） |
+| 6 | 稽核 | 工作階段時間線、單筆前後差異、結果、結束摘要 | 單體 delegation 稽核表 ＋ 查詢 RPC | append-oriented；禁存 token／cookie／credential／完整金融與 KYC 資料 |
 | 7 | 通知賣家 | **站內訊息**（inbox ＋ App 推播） | 完成事件 → `hawkr.delegation` → notification-service | **無 Email**（§1.3 Non-Goal） |
 | 8 | 跨切面 | admin capability 層、業務碼→HTTP status 映射、資源樂觀鎖、限流、可觀測性 | Gateway `authz` ／ `response`；三個領域服務的 version 欄位 | 每個失敗情境**唯一數字碼**（前端不透傳 message） |
 | 9 | 跨 repo 契約 | admin repo 的 capability 白名單、parser 降級與文案修改 | 修改清單與部署順序（§4.5） | **白名單為封閉九值，與後端逐字相同**（§4.5）；parser 為忽略式降級，兩 repo **同波即可、先後不拘** |
@@ -176,7 +176,7 @@ flowchart LR
 | 11 | 三個 repo 的 UI 實作細節（版面像素、動畫、狀態管理選型） | 本書只列同波修改清單與後端必須滿足的義務。⚠️ **「前端已上 dev」不是本列的理由**——改動成本要看那份實作有多少行、有沒有消費者、鎖住的是契約還是佔位（[ADR：規則權威歸屬的判定程序](/docs/adr/2026-09-18-adm-delegation-authority-test.md)） | `hawkr-admin`／`hawkr-website` |
 | 12 | admin 其他既有路由的 capability 收斂 | 本期只有代行路由宣告 admin capability；機制對全部 admin 路由開放但不強制 | 另案 |
 | 13 | 代行工作區的「店面外觀預覽／商品預覽／動態預覽」（買家視角） | 屬**前端權威**（畫面上渲染什麼）：**以本書各代行 GET 端點回傳的 DTO 自繪，不新增預覽端點、且不得改打 `/api/v1/public/*`**。⚠️ 改打公開 API 是最省事、也最錯的做法——草稿與未發布內容在 public 路徑上**根本查不到**（§5.1.5 的 `publish_status = 4402` 過濾），預覽會**靜默空白**而不是報錯。**產品需求的商店預覽視窗畫的正是這個形狀**——視窗上緣的網址列寫著 `example.com/sellers/s9001`（＝嵌入公開店面頁），照它做即命中本列禁令。若既有 DTO 不足以渲染買家視角，那是 §6.1.7／§6.1.8／§6.1.9 的**欄位補充（契約變更）**，走本書流程。<br/>**工作區在 `hawkr-website`，這一列的禁令因此更容易違反、也更容易守。**「更容易違反」是因為那個 repo 裡本來就有買家視角的元件與 `app/(public)` 的店面頁，順手 import 一個就等於改打公開資料源；「更容易守」是因為 `authedFetch` 在代行執行期會 throw（§4.5），而公開頁走的是 `apiClient.public` ⇒ **要再加一條**：`app/(delegated)/**` 之下同樣禁止 import `apiClient.public`，違反即 CI 紅。既有的 `features/seller-center/preview/**`（賣家自己的預覽）**不得**在代行工作區重用，理由同上——它讀的是公開路徑 | `hawkr-website` |
-| 15 | 訂單詳情的「💬 通知賣家」CTA | 訂單面**唯讀**，而 `notifySeller` 是**依附於一筆 mutation** 的旗標（§8.4 W5 只在 `result='SUCCEEDED'` 時才建 完成事件）—— 唯讀路徑沒有可依附的 mutation。做它等於為代行新增一條「主動對賣家發訊」的能力，那是**第 10 個 capability** 的形狀（同 #14 的同波成本）。本期不做；要主動提醒賣家走既有 IM 或治理管道 | admin repo／29 號 |
+| 15 | 訂單詳情的「💬 通知賣家」CTA | 訂單面唯讀。主動對賣家發訊會新增一種能力，不在本期範圍；要提醒賣家走既有 IM 或治理管道 | admin repo／29 號 |
 
 ### 2.3 角色與身分模型
 
@@ -250,7 +250,7 @@ flowchart TD
 |---|---|---|---|---|
 | C1 | ⚠️ | 成功 envelope 必須 `{code: 0, data: ...}`，`code` 是**數字 `0`**（不是 `"0"`／`"SUCCESS"`／省略），且 `data` 這個 key 必須存在 | 整包判定失敗 → 502 | `upstream.ts` |
 | C2 | ⚠️ | 時間戳 canonical RFC3339 `...Z`，**小數秒 0–3 位**，且需通過 round-trip 檢查 | 4 位以上小數秒（Java `TIMESTAMPTZ` 微秒必然 6 位）→ 502 | `model.ts`；`tests/delegated-operations-contract.test.ts` |
-| C3 | ⚠️ | `caseReference` 必須是 string（前端接受 1–200，已 trim，無控制字元）或**顯式 `null`**；不可省略、不可 `undefined`。**後端另設更嚴的最低門檻**（4–200 且至少含一個數字）——嚴的一側在後端、寬的一側在前端，不會產生 502 | Go `omitempty` ／ Jackson `NON_NULL` 吃掉 null → 502 | `model.ts` |
+| C3 | ⚠️ | `caseReference` 必須是非空 string，長度 4–200，無首尾空白或控制字元，且至少含一個 ASCII 數字；不可省略、不可為 `null` | 缺少或不合規 → 9260；回應漏欄位 → 502 | `backend/docs/modules/delegation.md` |
 | C4 | | `ttlSeconds` ∈ [1, **1800**]；session 壽命 `expiresAt − issuedAt` ∈ (0, **1800s**] | 0／負數／**1801**／非整數 → 502 | `model.ts`；`tests/delegated-operations-contract.test.ts`。⚠️ **前端該常數現值為 900，本案必須同波改成 1800**（§3.4 D1）——三處（前端常數、DB `delegated_operation_sessions_lifetime_check`、契約測試邊界斷言）缺一即「前端擋下／DB 擋下／後端放行」不一致。**這是本表唯一一列由後端主動要求前端改值的硬約束**，落點見 §4.5 hawkr-admin 表 |
 | C5 | ⚠️ | capability 必須落在**封閉列舉**內、非空、不重複。出現未知值＝**整份契約作廢**（不是忽略式降級）。**本案同波改掉這一條**：`parseDelegatedOperationCapabilities` 改為忽略未知值、保留已知值，`parsed.length === 0` 才判失敗（裁決理由見 §3.1.5 K7 與 §4.5 admin repo 表第一列）。**在該修改上線之前**，下欄的後果照舊成立 | 後端新增 capability 而未同波改前端 ⇒ **既有工作階段全部 502** | `policy.ts`；`tests/delegated-operations-contract.test.ts` |
 | C6 | ⚠️ | `status` 恰為 `active` ／ `expired` ／ `revoked` **三選一，小寫** | `ACTIVE` 或第四個值 → 502 | `model.ts` |
@@ -310,7 +310,7 @@ flowchart TD
 
 | # | 項目 | 定版值 | 規格落點 |
 |---|---|---|---|
-| K1 | 操作理由的層級 | 工作階段級只有 `reasonCode` ＋ `caseReference`；自由文字理由下沉到**每一筆 mutation** 的 `operationReason`（≤100 字）。⚠️ **每一個 mutation 表單都必須有 1–100 字的必填理由輸入落點**——mockup 的商店設定頁與商品／貼文編輯頁都沒有畫這一欄，照圖施工每次儲存都 9260／400 | §6.1.0 三態表、§6.1 各資源端點 |
+| K1 | 操作理由的層級 | 理由與案件編號只保存在工作階段；每筆操作稽核以 `session_id` 取得工作階段的理由與案件編號 | [ADR：代行理由移到工作階段](/docs/adr/2026-12-10-delegation-reason-per-session-and-seller-activity-log.md) |
 | K2 | 工作階段 TTL | `DEFAULT`／`MAX` 皆 **1800 秒**，由 preflight 下發；建立 modal 下拉的預設選項＝30 分鐘。**操作者可在下拉裡選更短的值**：BFF 原樣轉送 `ttlSeconds`，伺服端取 `min(requested, TTL 上限 1800 秒（`internal/model.DelegationTTL`）)` | §3.4 D1、§6.1.3、§8.5.1 |
 | K3 | 閒置逾時 | **做 idle expiry，窗口 900 秒**，讀取時推導；`GET current` 的 30 秒輪詢**不算**活動。建立 modal 的「閒置 15 分鐘後自動結束」文案是規格 | §6.2.4a、`docs/modules/delegation.md` §3 第 3 順位 |
 | K4 | `case_reference` 值域 | 上限 **200** 字（trim、無控制字元），並加最低門檻：長度 4–200 且至少含一個數字 | §6.1.3、`docs/modules/delegation.md` §2、§3 `delegated_operation_sessions_case_reference_check` |
@@ -338,7 +338,7 @@ flowchart TD
 | E12 | **Gateway 新增身分類 header 必須自行 `Header.Del` 剝除外部同名值** | 全 gateway 目前只有一處 `Header.Del`（`router/seller_capability.go`），`applyIdentity` 用 `Set` 覆蓋的慣例**對新增 header 不適用** | `gateway/internal/middleware/auth.go`；`seller_capability.go` |
 | E13 | **`storeid` resolver 對 admin account_id 會寫入 60 秒負快取**（`store:current:<adminId>=0`） | 代行路徑**完全不呼叫 `CurrentStoreID`**；target store 一律取自 session snapshot，並與 URL path 交叉比對 | `gateway/internal/storeid/resolver.go` |
 | E17 | **MQ 服務端已切 passive declare**：查不到 queue 不 crash、不進 DLQ，該訂閱**靜默失效**。broker topology 唯一 owner ＝ `infra/mq/topology/topology.yaml`（Terraform，CI 是唯一 apply 路徑） | 新增 exchange `hawkr.delegation` 時，同一個 PR 必須加 topology 條目；`{exchange}.dlx` 要自己列進 `exchanges:`；Go consumer `MaxRetries > 0` 的 queue 條目必須帶 `retry:` | `docs/infrastructure/mq-topology-management-terraform.md` |
-| E18 | **MQ／事件 SSOT 是 36 號**：新增事件必須先改 36 號、同步服務設計書、CodeMeta EventType、常數檔，禁止字面值硬編碼 | §6.3 的唯一事件 `delegation.operation.completed` 必須完整走完這條鏈；notification 模板變更另需同步 `tests/contract/golden/event_payload_keys.json` | `docs/dev-guidelines/mq-and-event-management-guidelines.md` |
+| E18 | **MQ／事件 SSOT 是 36 號**：新增事件必須先改 36 號、同步服務設計書、CodeMeta EventType、常數檔，禁止字面值硬編碼 | 逐筆代行事件已依 D76 移除；工作階段結束摘要另由 B4-6b2f 定義 | `docs/dev-guidelines/mq-and-event-management-guidelines.md` |
 | E20 | **多副本排程搶佔規範**：批次讀候選 → 逐筆做副作用的程式碼一律用 lease claim，租約長度須 < 候選窗口壽命且 > 單筆最壞耗時，且**逐筆取租約基準** | 命中點是貼文排程發布器，必須完整滿足，且外部呼叫必須有 deadline（否則最壞耗時無上界，租約下界無從建立） | `docs/dev-guidelines/multi-replica-scheduling-preemption-guidelines.md` |
 | E22 | **log 遮罩是「值的清單」不是「欄位位置的清單」**：同一個值從 body／query／path／header 進來都要遮 | operation credential 走 header，必須把 `X-HK-Operation-Session` 加進敏感清單，並確認 `redactBody`／`redactQuery` 兩條路徑都涵蓋；header 目前不經任何遮罩函式，需另補 | `gateway/internal/middleware/logger.go`（`sensitiveKeys`）、`redactBody`、`redactQuery`，以及把 query 併入 `path` 欄位的那一段 |
 | E23 | **Swagger 註解是契約 SSOT**：新增／修改 handler 必同步 `@Summary`／`@Param`／`@Success`；`@Param` 數字參數必須 string；分頁一律走 `response.Page` | 代行的全部端點都要寫註解；`gateway-json-contract.yml` Check B 會比對宣告與實際輸出 | `docs/dev-guidelines/gateway-swagger-annotation-guidelines.md` |
@@ -597,7 +597,7 @@ hawkr.common.DelegationContext delegation = 100;
 | `gateway/internal/response/bizhttp.go`（業務碼→HTTP status **映射表** ＋ **`BizStatus(c, code, message)`** 與 **`BizStatusData(c, code, message, data)`** 兩支，簽章全文以 §6.5.2 為準。兩支都**自己查表決定 HTTP status**，呼叫端不得傳入 status——一旦開放呼叫端指定，同一個業務碼就會在不同 handler 得到不同 status，映射表也就不再是 SSOT。既有 `response.go` 已 300+ 行，映射表獨立成檔；全 gateway 只准有這一份映射，不要為代行單開第二套 helper） |
 | `gateway/internal/response/response.go`（把 `writeBizCodeEnvelopeIfPrefixed`與 `GrpcErr` 的 `codes.FailedPrecondition` 分支接到 `bizhttp` 的映射表——**該分支硬寫 `http.StatusConflict` 就是「未登錄業務碼塌縮 409」的實體位置**） |
 | `gateway/internal/handler/admin_delegation.go`（S1–S5 session 端點 handler ＋ **S6 handoff 兌換 handler** ＋ **`GetCurrentOperationSummary`**（www host 組的結束摘要，與 `GetSummary` 共用 `DelegationService.GetSessionSummary`，差別只在 `session_id` 由 credential 反查而非取自 URL，§6.1.11）＋ **兩支媒體 upload session handler**（`CreateMediaUploadSession`／`CompleteMediaUploadSession`，轉呼既有 `MediaService`，§6.1.13；media-service 零改動）＋ exported DTO；DTO 必須是 exported struct，禁行內 `object{...}`。⚠️ **S6 的回應是全案唯一一處會吐出 `operationCredential` 的地方**——該處必須在 handler 內明確標注，且**都不得**進入任何 log／Sentry／metric label（§8.1.6）） |
-| `gateway/internal/handler/admin_delegated_storefront.go`、`admin_delegated_product.go`、`admin_delegated_post.go`、`admin_delegated_order.go`（四類資源的代行 handler，一類一檔；**禁止**把 proto struct 直接放進 `data`——protoc-gen-go 的 tag 是 snake ＋ `omitempty`，`caseReference: null` 會整個消失導致前端 502） |
+| `gateway/internal/handler/admin_delegated_storefront.go`、`admin_delegated_product.go`、`admin_delegated_post.go`、`admin_delegated_order.go`（四類資源的代行 handler，一類一檔；**禁止**把 proto struct 直接放進 `data`——JSON 欄名需符合 gateway 的 camelCase 契約，並由明確 DTO 控制回應形狀） |
 | `gateway/internal/handler/delegation/orchestrator.go`（**新 sub-package**，`gateway/internal/handler` 目前是扁平 package，本案是它第一個子目錄。內容＝`Orchestrate(ctx, spec, domainCall)`：把「取 before → `RecordAuditIntent` → domain write → `ConfirmAuditResult`」三段序抽成唯一實作，`spec` 帶 action／capability／resourceType／before 取得器／diff 規則。**批次路徑 `OrchestrateBatch(ctx, spec, items, batchDomainCall)` 放同一支檔**，四段序與單筆一一對應但每段各打一次批次 RPC（§7.2.8）：批次 before 讀 → `RecordAuditIntentBatch` → 把回來的 `auditLogId` **填進 items** → 批次 domain write → `ConfirmAuditResultBatch`。**不得用「迴圈呼叫 `Orchestrate`」實作批次**——那正是 §7.2.8 消掉的 201 跳形狀，而且它在功能上完全正確、只有 RPC 次數會露餡（§13 stress ④ 因此必須斷言次數）。⚠️ **不可讓走 intent → confirm 的 13 支資源端點各自手抄三段序**——手抄的必然後果是某支漏掉 confirm 或把 intent 寫在 domain write 之後，而那正是 §8.4「不可漏記」不變式的破口。**13 ＝ 12 支寫入類（其中 `batch-unpublish` 走 `OrchestrateBatch`，其餘 11 支走 `Orchestrate`）＋ `ORDER_PII_REVEAL`**：後者雖是 `GET`，仍走同一條 intent → confirm 且 **confirm 在同一個請求內完成**（`docs/modules/delegation.md` §6／§7.1.4／§7.2.6），因此它**在本 package 的作用域內**，不得因為「讀取不會失敗」就讓它自己寫一份（`docs/modules/delegation.md` §6 明令）。其餘 7 支一般讀取端點成功時不落稽核（§7.1.2），不走本 package；本 package 只准 import `internal/grpc` 與 `internal/response`，**不得 import `internal/handler`**（會成環）） |
 | `gateway/internal/handler/delegation/diff.go`（同 sub-package。`DelegationDiffRules`：逐資源的 `field → {label, formatter}` 表 ＋ `changed_fields` 產生 ＋ `before_snapshot`／`after_snapshot` 的欄位白名單投影。**投影在 Gateway 做，不在領域服務**——proto 與 §7.2 時序圖都是 Gateway 填這兩個欄位；未知欄位不進 diff、白名單以外不進快照（fail-safe）。三張表的內容、`formatter` 的封閉列舉、**比較範圍 `SnapshotFields` 與 `Scope*` 函式**、單列 64 KB 上限一律以 §6.1.12 為準，本檔只登記落點。⚠️ `Diff` 收 `scope` 參數而 `Project` 不收：**收窄的是比較範圍，不是留存範圍**——理由與失效形狀見 §6.1.12「比較範圍」） |
 | `gateway/internal/grpc/delegation_client.go`（薄封裝；`NewDelegationClient` / `Close` 骨架抄 `account_client.go`） |
@@ -660,14 +660,7 @@ hawkr.common.DelegationContext delegation = 100;
 
 **MQ 與共用常數**
 
-| 位置 |
-|---|
-| `pkg/mq/exchanges.go`（`ExchangeDelegation = "hawkr.delegation"` 接在 `ExchangeAftersales` 之後；`ExchangeDelegationDLX` 加在 DLX 群組；routing key 常數加在對應區塊） |
-| `pkg/mq/events.go`（`EventTypeDelegationOperationCompleted` 加在對應的 const 區塊。**本案只有這一個事件**——session 生命週期不發事件：session 起訖不寫稽核表，沒有可依附的稽核列，且無 consumer、無模板） |
-| `infra/mq/topology/topology.yaml`（`exchanges:` 依既有字母序插 `hawkr.delegation` 與 `hawkr.delegation.dlx`，位置在 `hawkr.coupon.dlx` 之後、`hawkr.im` 之前；`queues:` 區塊加 `notification.delegation`，帶 `retry: {max_attempts: 3}` ＋ `bindings: [{exchange: hawkr.delegation, key: "#"}]` ＋ `arguments.x-dead-letter-exchange: hawkr.delegation.dlx`。**禁手寫** `.retry` / `.dlq` 衍生資源，policy 會自動展開；**`.dlx` exchange 必須自己列進 `exchanges:`**，漏了 plan 乾淨、apply 才 404） |
-| `services/notification-service/internal/worker/consumer.go`（`notificationQueueByExchange` 加 `"hawkr.delegation": "notification.delegation"`。⚠️ **這個 map 的 key 集合就是實際訂閱集合**：漏加時只印一行 error、不會啟動失敗，template 永遠不會被消費） |
-| `services/notification-service/db/migrations/{timestamp}_delegation_operation_completed_template.sql` —— 代行完成通知模板，**一列** `INSERT INTO notification_templates`（Atlas 流程：改 `db/schema/schema.sql` 不適用，模板是資料不是 schema，直接寫 migration 後 `atlas migrate hash`）。**照抄的樣板**：`services/notification-service/db/migrations/20260709120000_content_hidden_seller_template.sql`（同為賣家向、同為 `push_mode='visible'`），差異四處：① 該樣板寫的 `queue_name` 欄位**已被 `20260726042448_drop_queue_name.sql` 移除**，不要照抄 ② 該樣板顯式算 TSID，現行 `id` 已是 `GENERATED BY DEFAULT AS IDENTITY`（`db/schema/schema.sql`），**不要帶 `id`** ③ 該樣板的 `data_fields` 與 `schema_url` 帶著**貼文專用**的值（`post_id`／`reason` 映射、deep link `hawkr://posts/{post_id}`），**不要照抄**——本期定值與理由見下段 ④ 其餘欄位值見下段。<br/>**本列的欄位值**：`exchange='hawkr.delegation'`、`routing_key='delegation.operation.completed'`、`event_type='delegation.operation.completed.seller'`、`target_user_type='seller'`、`target_user_field='target_seller_account_id'`、`category='system'`、`data_type='DELEGATION_OPERATION_COMPLETED'`、`push_mode='visible'`、`enabled=true`、`reference_id_template='#{audit_log_id}'`（去重機制見 §6.3.2）、**`data_fields` 見下段（非 NULL）**、`schema_url=NULL`。<br/>⚠️ **`target_user_field` 必須是 `target_seller_account_id`，不是 `target_store_id`**：這一欄填的是**賣家收件匣讀取端的 identity space**——`gateway/internal/handler/notification_inbox.go` 對 `user_type != "buyer"` 一律直接拿 `X-Account-Id` 當 `user_id`（**不解析 store surrogate**，只有 buyer 才解析），而寫入端 `services/notification-service/internal/worker/template_handler.go` 以本欄從 payload 取值填 `notifications.user_id`。`pkg/mq/events.go` 的 payload **兩欄都在**（`target_store_id` 與 `target_seller_account_id`），因此**填錯不會報錯**：首任店家（`store_id == account_id`）測起來全綠，**非首任店家永遠收不到通知、且沒有任何告警**。⇒ 日後 44 號 re-key ② 若把賣家收件匣改成以 `store_id` 讀取，**本欄與該 resolver 必須同波修改**。<br/>**文案在此定版**（`title_template`／`body_template` 是 `NOT NULL`，見 `services/notification-service/db/schema/schema.sql`，不填就插不進去）：<br/>　• `title_template` ＝ `平台已代您操作商店`<br/>　• `body_template` ＝ `平台管理員 #{actor_display_name} 已代您執行「#{action_label}」，對象：#{resource_name\|您的商店}。`<br/>　• `body_fallback` ＝ `平台管理員已代您執行一項商店操作，如有疑問請聯繫客服。`<br/>可用變數**恰為** `pkg/mq/events.go` payload 的 `action_label`／`resource_name`／`actor_display_name` 三個，**不得引用其他 payload 欄位**（其餘欄位是 actor／target 識別碼、`operation_reason`、`case_reference` 等內部值，不適合出現在賣家端文案）。`#{欄位\|預設值}` 是模板引擎既有的 per-field 預設語法（樣板檔即用此形式）。<br/>**`schema_url` 一律 `NULL`；`data_fields` 不是 NULL。** 樣板檔那兩欄是貼文專用值，照抄會讓賣家點開通知後被導向一個不存在的頁面，而本事件的 payload 根本沒有 `post_id`／`reason` 這些欄位——但**「不照抄」的正解對兩欄並不相同**。<br/>　• **`schema_url = NULL`**：賣家側零改動、**沒有代行紀錄的落地頁**（§2.2 第 10 條），且 seller App 的 FCM router 對未知 type 走 default 分支、只要 `data['url']` 非空就外開瀏覽器 ⇒ 填一個沒有頁面的 deep link 會變成不可預期的外開行為。<br/>　• **`data_fields` 必須填**（定值與完整推導見 `services/notification-service/db/migrations/20260816093000_delegation_template_ref_fields.sql` 的檔頭註解，**該檔是這兩欄的 SSOT，本節不重列 JSON**）：`refType`／`refId`／`resourceType`／`resourceId`／`resourceName` 五鍵。⚠️ **兩欄不得一起定成 `NULL`**：Gateway 的 `refType`／`refId` **不是**讀 `notifications.reference_id` 欄位，而是讀模板產出的 data map 內同名鍵（`notification_inbox.go`）⇒ `data_fields=NULL` 時 data map 只有 `type`／`category` 兩鍵，收件匣對這一則回 `refId=null`／`refType=null`、**無任何跳轉目標**。通知送達、內文正確、稽核有寫、事件已發出，**每一層都對，只有召回價值是零**。⇒ 「賣家側零改動、沒有落地頁」這個理由對 `schema_url` 成立，對 `data_fields` **不成立**：`refType`／`refId` 是**收件匣 API 的契約欄位**，不是 deep link。<br/>**`event_type` 與 `data_type` 是兩個不同的東西，不要填成同一個值**：模板的查找鍵是 `(exchange, routing_key)`（`internal/worker/template_handler.go` → `template_cache.go`），`event_type` 是**寫進 `notifications` 列**的型別字串、也是 inbox 去重唯一索引的一員，賣家向模板的既有慣例是 `<routing_key>.seller`（實例：`shipment.anomaly.detected.seller`、`post.hidden_by_platform.seller`）；`data_type` 才是 UPPER_SNAKE 的 FCM `data.type` 值。**此處填的 `event_type` 必須與 §6.3.2 去重表寫進 `notifications.event_type` 的值逐字相同**，兩處不一致會讓唯一索引落在不同的鍵上、去重失效。<br/>**只有一列，不是兩列**：`notification_templates` 有 `UNIQUE (event_type, target_user_type)`（`db/schema/schema.sql`），同一事件對同一收件人型別**在 schema 上就插不進第二列**；且該表**沒有 channel 欄位**，投遞通道完全由 `push_mode` 決定（`'visible'` ＝ 寫 inbox ＋ 發 FCM banner，`db/schema/schema.sql`）。**平台沒有 Email 通道可接**（§1.3 Non-Goal），不要為了「再送一封信」去加第二列或加欄位。<br/>**本列的文案由本書定版**（即上一段的三個模板欄位），實作者照抄即可，不需要另找依據。[13 通知模板引擎與收件箱](13-notification-template-detailed-design.md) 管轄的是**模板引擎的行為**（`#{}` 取值與 per-field 預設、`body_fallback` 的觸發時機、`push_mode` 的投遞語意），**不收個別事件的文案**——不要把文案的歸屬推給它，那會讓賣家唯一看得到的那句話全書無人負責。模板啟用或改動讀取欄位時，golden 契約 gate 會要求同步下一列 |
-| `tests/contract/golden/event_payload_keys.json`（新增 `delegation.operation.completed` 的 `emitted_keys` 條目。本地先跑 `cd services/notification-service && make test-integration`，否則 CI 契約 gate 直接紅；⚠️ 該 gate 只驗「template 讀的 key ⊆ golden」，**不驗「golden ⊆ publisher 實發」**——golden 手寫錯不會被抓到，要自己對著 publisher 逐欄核） |
+D76 移除逐筆代行完成事件與通知型別。session 結束摘要由 B4-6b2f 定義。
 
 #### 憑證跨 host 傳遞（本節的核心，先讀完再看下面兩張表）
 
@@ -779,7 +772,7 @@ sequenceDiagram
 |---|
 | `lib/api/client.ts` 的 **`dispatch()`，在 `mode === "authed"` 的分支**（不是 `authedFetch`）—— **全 repo 唯一的切換點與唯一的護欄**。<br/>**加一個模組級旗標 `delegatedRuntime`**（由 `app/(delegated)/adm/layout.tsx` 在 SSR 與 client 各設一次），為 `true` 時該分支**立刻 `throw`**，不發請求。<br/>⚠️ **落點不可掛在 `authedFetch` 上**：`authedFetch` 是標了 `@deprecated` 的 wrapper，本體就是 `dispatch("authed", …)`；而 `apiClient.authed.*`（`bind("authed")` → 同一個 `dispatch`）**不經過 `authedFetch`**。**15 個生產檔案**直接用 `apiClient.authed`（`lib/pricebook/repo.ts`／`lib/seller/forum-repo.ts`／`lib/seller/ai-image.ts`／`lib/reviews/repo.ts`／`lib/favorites/repo.ts`／`lib/after-sales/{buyer,seller}-repo.ts`／`lib/api/auth.ts`／`lib/chat/ws.ts`／`lib/payment/apple-pay.ts`／`lib/sse/useNotificationStream.ts`／`features/seller-center/products-import/repo.ts`／`features/procurement-assistant/{conversations,useAgentConversations,useProcurementSession}.ts`），它們**全部繞過**掛在 wrapper 上的護欄。<br/>⚠️ **必須是 throw 不是 fallback**：漏切的元件會在代行工作區當場炸出明確錯誤，而不是靜默打到 `/app/*` |
 | `lib/api/delegated.ts` —— `delegatedFetch(path, opts)`，打 website BFF 的 `/adm/api/*`（**同源相對路徑**，不帶 `credentials: "include"` 也會送 cookie）。簽章與 `authedFetch` 同形，讓 repo 層可以無痛注入 |
-| 賣家資料層改成「接受一個 `fetcher` 參數」的工廠形狀（`createSellerProductRepo(fetcher)`），賣家路徑注入 `authedFetch`、代行路徑注入 `delegatedFetch`。**這是本案在 website 側最大的一筆重構，且它動到的是 prod 賣家頁面**——回歸驗證要求見 §13。<br/>**清單（依 §6.1.1 的 20 支資源端點 ＋ 2 支媒體端點反推）**：<br/>**A. 必須改成工廠形狀（5 支）**：① `lib/seller/repo.ts` 的店面段（`fetchSellerSelf`／`updateSellerSelf`／`updateSellerAvatar`／`updateSellerCover`）② 同檔的貼文段（`createSellerPost`／`updateSellerPost`／`fetchSellerPosts`）——**工廠要拆兩個**（`createStorefrontRepo`／`createPostRepo`），否則代行注入時會把同檔的 CRM／coupon 兩段一起帶進來 ③ `lib/products/seller-repo.ts`（商品 7 支；⚠️ `updateProductStatus` 在代行**必須拆成 `/publish`／`/unpublish` 兩支命令端點**，不能沿用「傳 status 值」的形狀）④ **`lib/orders/repo.ts`**（漏列——訂單面唯一資料層；⚠️ 代行端點**沒有 `view` query**，storeId 在路徑上）⑤ **`lib/media/upload.ts`**（漏列——媒體三步的 ①③ 換 BFF 路徑，② `PUT <uploadUrl>` 不變，§6.1.13）。<br/>**B. 代行側永不注入**：`lib/seller/forum-repo.ts`（店面留言板＝買賣家互動，屬 §6.1.14 #9 同族，端點總表零 forum 路徑）、`lib/seller/shipment.ts`（履約禁區）、`lib/seller/measures.ts`（治理面，§2.2 out-of-scope）；同族還有 `lib/seller/shipping.ts`／`lib/shipping/anomalies.ts`／`lib/seller/certification.ts`／`lib/media/secure-upload.ts`／`lib/after-sales/seller-repo.ts`／`lib/pricebook/repo.ts`／`lib/seller/repo.ts` 的 CRM 與 coupon 兩段。<br/>⚠️ **不是換 fetcher 就好**，三個形狀差異必須在工廠層吸收：① 代行 storefront DTO 只有 12 欄 allow-list（§6.1.7），賣家側的 `normalizeSellerSelf` 會把不存在的欄位讀成 `undefined` 而**不報錯** ⇒ 商店設定頁靜默少欄，工廠必須帶自己的 normalizer ② 狀態變更端點形狀不同（見上）③ 代行多三個必填欄（`expectedVersion`／`operationReason`／`notifySeller`），mutation 簽章要多一個 `delegatedMeta` 參數、賣家路徑傳 `undefined` |
+| 賣家資料層改成「接受一個 `fetcher` 參數」的工廠形狀（`createSellerProductRepo(fetcher)`），賣家路徑注入 `authedFetch`、代行路徑注入 `delegatedFetch`。**這是本案在 website 側最大的一筆重構，且它動到的是 prod 賣家頁面**——回歸驗證要求見 §13。<br/>**清單（依 §6.1.1 的 20 支資源端點 ＋ 2 支媒體端點反推）**：<br/>**A. 必須改成工廠形狀（5 支）**：① `lib/seller/repo.ts` 的店面段（`fetchSellerSelf`／`updateSellerSelf`／`updateSellerAvatar`／`updateSellerCover`）② 同檔的貼文段（`createSellerPost`／`updateSellerPost`／`fetchSellerPosts`）——**工廠要拆兩個**（`createStorefrontRepo`／`createPostRepo`），否則代行注入時會把同檔的 CRM／coupon 兩段一起帶進來 ③ `lib/products/seller-repo.ts`（商品 7 支；⚠️ `updateProductStatus` 在代行**必須拆成 `/publish`／`/unpublish` 兩支命令端點**，不能沿用「傳 status 值」的形狀）④ **`lib/orders/repo.ts`**（漏列——訂單面唯一資料層；⚠️ 代行端點**沒有 `view` query**，storeId 在路徑上）⑤ **`lib/media/upload.ts`**（漏列——媒體三步的 ①③ 換 BFF 路徑，② `PUT <uploadUrl>` 不變，§6.1.13）。<br/>**B. 代行側永不注入**：`lib/seller/forum-repo.ts`（店面留言板＝買賣家互動，屬 §6.1.14 #9 同族，端點總表零 forum 路徑）、`lib/seller/shipment.ts`（履約禁區）、`lib/seller/measures.ts`（治理面，§2.2 out-of-scope）；同族還有 `lib/seller/shipping.ts`／`lib/shipping/anomalies.ts`／`lib/seller/certification.ts`／`lib/media/secure-upload.ts`／`lib/after-sales/seller-repo.ts`／`lib/pricebook/repo.ts`／`lib/seller/repo.ts` 的 CRM 與 coupon 兩段。<br/>⚠️ **不是換 fetcher 就好**，三個形狀差異必須在工廠層吸收：① 代行 storefront DTO 只有 12 欄 allow-list（§6.1.7），賣家側的 `normalizeSellerSelf` 會把不存在的欄位讀成 `undefined` 而**不報錯** ⇒ 商店設定頁靜默少欄，工廠必須帶自己的 normalizer ② 狀態變更端點形狀不同（見上）③ 代行多一個必填控制欄（`expectedVersion`），寫入理由取自工作階段，不屬於 mutation payload |
 | **`lib/hooks/*` 共 8 支** —— repo 換了 fetcher，hook 的 `queryKey` 與 `enabled` 條件也必須換，否則代行下 query 恆不啟用（`enabled` 的 `activeRole === "seller"` 在代行瀏覽器**恆 false**）。<br/>`useSellerProducts`／`useSellerPosts`：queryKey 換 delegated 家族，`enabled` 改判 `hasCapability("products.read")`／`("posts.read")`。`useOrders`：queryKey 換 delegated 家族、移除 `view:"seller"`。**代行下完全不掛**：`useSellerSelf`（identity 改由 `GET current` 的 `summary.target` 提供）、`useSellerDashboard`（`SellerAppService.GetMyDashboard` 無代行端點，總覽 KPI 改由三支 list 的 `total` 自繪）、`useQueryIdentity`（代行瀏覽器沒有 `accountId`／`activeRole` 兩個值）、`useSellerWorkspaceRealtime`（它訂閱根 provider 打 `/app/notifications/stream` 後分派的 window 事件，代行端點總表無 SSE ⇒ 訂單頁改純手動重整）、以及對應上列 B 表的那一組（`useSellerMeasures`／`useSellerShipmentAnomalies`／`useSellerAfterSales*`／`useSellerCustomers*`／`useSellerForum`／`useShippingOnboardings`／`useSellerSubscription`）。<br/>⚠️ `useSellerSelf` 的失敗形狀特別隱蔽：`identityLoading` 為真時整個 shell `return null`，而護欄的 throw 會讓 loading 永不結束 ⇒ **看起來像「頁面壞了」而不是「授權有問題」**，接線順序建議把它排在最前面 |
 | ESLint `no-restricted-imports`：`app/(delegated)/**` 與 `features/seller-center/**` **禁止直接 import `authedFetch` 與 `apiClient`**（只准經 repo 工廠取得）。⚠️ **`importNames` 必須含 `apiClient` 不只 `authedFetch`**——這是上一列同一個缺口的 lint 面，只擋 wrapper 等於留一扇開著的門。⚠️ **相對路徑與別名要各寫一條**：`lib/` 底下的 repo 寫 `from "../api/client"`，`features/`／`app/` 底下寫 `from "@/lib/api/client"`，lint 的 `paths` 是字面比對。這道是**輔助**，真正的保證是上面那個 throw ＋ 下面這一條結構性事實 |
 
@@ -811,7 +804,7 @@ sequenceDiagram
 
 **不需要抽任何 props-only 共用 view**：工作區與賣家中心在同一個 repo，共用發生在 repo 內部，`features/seller-center/*` 直接被 import。前端逐面接線順序為 storefront → products → posts → orders。
 
-**接線時三件後端硬性要求（不是體驗建議，缺一即該表單不能用）**——它們在 mockup 上都沒有落點，列在這裡是為了讓做 website 工作區的人不必回頭翻 §6：① **每個寫入表單一個 1–100 字必填理由輸入欄**（`operationReason`，缺即 9260 / 400，§6.1.0 三態表）；② **`expectedVersion` 的取得與 9266 / 409 的重載合流**（樂觀鎖，§6.1.0 共通四欄）；③ **`notifySeller` 的勾選框**（預設勾選＝`true`；不畫它就等於這個旗標永遠只有預設值，§6.1.0）。<br/>⚠️ **三者的落點在 mockup 上是明確的，不需要另外發明**：`image6.png` 右側的「檢視變更並上架」抽屜由上而下正是「修改原因（必填，7 / 100 字）→ 變更摘要三欄表 → 目前版本 → ☑ 通知賣家 → 將產生不可竄改的代行紀錄 → 返回修改／確認上架」。⇒ **照抽屜做，三件事自然齊備**；而「目前版本 12」那一行就是 ② 的 `expectedVersion` 露出點。
+**接線時的後端硬性要求**：① 每筆有樂觀鎖的寫入都帶 `expectedVersion`，衝突時依 §6.1.0 回報；② 寫入請求不再帶逐筆理由或賣家通知開關，理由取自建立時必填 `caseReference` 的工作階段摘要。賣家活動頁與工作階段結束摘要屬 B4-6b2f，不在本步實作。
 
 同一個抽屜上的**第四件事不是後端要求，但漏讀規格一樣會做錯**：「變更摘要」三欄表出現在**送出之前**，而 `changedFields` 只存在於寫入之後的稽核回應 —— 該表的資料來源、與稽核那一張的界線、以及必須排除哪些欄位，**定版在 §6.1.12 末節**（結論：不新增預覽端點、前端本地自算、送出後一律改用 `changedFields[].label`）。
 
@@ -1287,39 +1280,14 @@ Go 側 CAS 寫法固定為 `UPDATE ... SET <欄位...>, version = version + 1 WH
 - ⚠️ **不得改成「超過上限就夾到 50」**：夾住之後回應的 `pageSize` 與請求不符，而前端據回應的 `pageSize` 算總頁數 ⇒ 頁碼算錯且無任何錯誤訊號。**明確回 9260 才是對的。**
 - 回應一律走 `response.Page`（`data:{records,total,page,pageSize}`，[Gateway Swagger 註解規範](../dev-guidelines/gateway-swagger-annotation-guidelines.md)），空清單仍輸出 `"records": []`。
 
-**所有 mutation 的共通四欄**
+**代行 mutation 的共通欄位**
 
 | 欄位 | 位置 | 必要性 | 值域 |
 |---|---|---|---|
-| `operationReason` | body（GET 型揭露端點走 query `operation_reason`） | **三態，見下** | trim 後 1–100 字；含控制字元或超長 → 9260 |
-| `expectedVersion` | body | 所有 PATCH／publish／unpublish／batch 逐項**必填**；POST 建立不適用 | 數字字串（`^\d{1,19}$`） |
-| `notifySeller` | body | **選填，預設 `true`**；**每一支寫入類 mutation 都接受它**（見下） | boolean；送非布林值 → 9260 / 400 |
-| `Idempotency-Key` | header | 所有 mutation **必填** | `^[A-Za-z0-9._:-]{8,128}$` |
+| `expectedVersion` | body | 所有 PATCH／publish／unpublish／batch 逐項必填；POST 建立不適用 | 數字字串（`^\d{1,19}$`） |
+| `Idempotency-Key` | header | 所有 mutation 必填 | `^[A-Za-z0-9._:-]{8,128}$` |
 
-**`notifySeller` 是全部寫入類 mutation 的共通欄，不是 publish 專屬（定版）**
-
-| 端點群 | 接受 `notifySeller`？ | 說明 |
-|---|---|---|
-| storefront `PATCH`／`logo`／`cover`、product `POST`／`PATCH`、post `POST`／`PATCH` | **是**，選填、預設 `true` | 這幾支是「改了賣家的資料」，正是完成事件要讓賣家知道的那一類 |
-| product `publish`／`unpublish`／`batch-unpublish`、post `publish`／`unpublish` | **是**，選填、預設 `true` | 逐支端點節另有重列（§6.1.8／§6.1.9） |
-| `GET .../orders/{orderNo}/recipient-contact`（PII 揭露） | **否**，body 不存在；稽核列的 `notify_seller` 由 Gateway **顯式寫 `false`** | §7.2.6；不得依賴 DB DEFAULT |
-| 唯讀端點 | **否** | 沒有可依附的 mutation（§2.2 第 15 條） |
-
-- **Gateway 一律把解析結果顯式帶進 `RecordAuditIntentRequest.notify_seller`**（body 缺席時填 `true`）。⚠️ **不得靠 DB 的 `DEFAULT true` 兜底**：稽核列由兩階段的 `RecordAuditIntent` INSERT，而 `bool notify_seller = 16`（§6.2.2）是 proto3 scalar，**缺省序列化為 `false` 而不是「未設定」**——沒有顯式帶值，寫入類全部會落成 `false` ⇒ 完成事件一則都不發 ⇒ 對半數寫入端點賣家零通知，而稽核列一列不少、沒有任何錯誤訊號
-- 上表「是」的每一支，其 §6.1.7／§6.1.8／§6.1.9 的逐欄值域表**或欄位清單**（`batch-unpublish` 是 bullet 形式）都**必須**列出 `notifySeller`——那些表明訂「只接受本表欄位，allow-list 以外的 key → 9260 / 400」，漏列即等於前端送了會被 400
-- 何時允許把它關掉、以及關掉之後的觀測缺口，本期沒有規則、沒有指標、也沒有告警（已知缺口，不在本節新增規則）
-
-**`operationReason` 的三態（本表與 `docs/modules/delegation.md` §6 的稽核欄可空性是同一條規則的兩個落點，不得各說各話）**
-
-| 態 | 適用情境 | 必填？ | 缺席時 |
-|---|---|---|---|
-| **寫入類 mutation** | storefront `PATCH`／`logo`／`cover`；product `create`／`update`／`publish`／`unpublish`／`batch-unpublish`（整批一個理由，不逐項）；post `create`／`update`／`publish`／`unpublish` | **必填** | 9260 / 400 |
-| **PII 揭露** | `GET .../orders/{orderNo}/recipient-contact`（走 query `operation_reason`） | **必填** | 9260 / 400 |
-| **讀取被拒絕而落的稽核列** | §6.5.3 的 READ action（gateway 產生 `STOREFRONT_READ`／`PRODUCT_READ`／`ORDER_READ` 三個；`POST_READ` 由單體的 SocialDelegatedService 產生；都只在 `result='FAILED'` 時產生） | **可空** | `RecordAuditIntentRequest.operation_reason` 傳空字串，稽核表該欄存 `NULL` |
-
-註：第三態存在的唯一理由是：讀取被拒絕時**根本沒有使用者輸入可取**（拒絕發生在 handler 讀 body／query 之前，且讀取端點本來就沒有這個欄位）。除此之外**沒有任何「選填理由」的情境**——不得把任何 mutation 的 `operationReason` 寫成選填。
-
-**`operationReason` 需要一個 UI 輸入落點，而現行 mockup 一個都沒有畫。** UI mockup 的商店設定頁（換 logo／換封面、以及商品與貼文的編輯表單同樣）從頭到尾沒有理由輸入欄——照它施工，每一次儲存送出的 body 都缺 `operationReason`，後端一律回 **9260 / 400**，該表單完全不能用。⇒ **接線資源端點時，每一個寫入類表單都必須有一個 trim 後 1–100 字的必填理由輸入欄**；自然落點是送出前的確認 drawer——`notifySeller` 的勾選框也在那裡，兩者是同一次「送出前確認」的兩個輸入。§3.1.5 `K1` 作廢的是**工作階段級**的 300 字 textarea，不是理由本身：理由沒有消失，它下沉到了每一筆 mutation。
+逐筆操作理由與通知選項不屬於 mutation 請求。稽核從 `session_id` 取得工作階段的 `reason_code`、`reason_label` 與 `case_reference`；相同 `request_id` 的內容比對只使用請求內容。逐筆代行寫入不產生賣家通知。API 形狀與資料規則以 `backend/docs/modules/delegation.md` 為準。
 
 **不用 `If-Match`**：代行 BFF 完全不轉送瀏覽器 header，`If-Match` 送不到。版本走 body 的 `expectedVersion`，與既有 `idempotency_key` 走 body／header 的慣例一致。
 
@@ -1531,7 +1499,7 @@ GET /api/v1/admin/sellers/{storeId}/delegated-operation/preflight
 data.caseReferenceRequired = 任一 reasonOptions[i].caseReferenceRequired 為 true
 ```
 
-它回答的是「這張表單有沒有可能需要案件編號」（決定 UI 是否渲染該欄位），**不是**「這一次一定要填」。真正的必填判定在 create 時依**所選的** `reasonCode` 對應的 `reasonOption.caseReferenceRequired` 決定。兩者不可互相取代：頂層為 true 但選了 `platform_maintenance` 時，`caseReference` 仍可為 `null`。
+所有支援的 reason option 現在都要求案件編號，因此頂層值與各 option 值皆為 `true`。create 一律要求 `caseReference`，不再依 `reasonCode` 決定是否可省略。
 
 **Response — 拒絕（200，`allowed:false`）**
 
@@ -1638,7 +1606,7 @@ Content-Type: application/json
 |---|---|---|---|---|
 | `storeId` | string | ✔ | 同 S1 的 storeId 規則 | 目標店家 |
 | `reasonCode` | string | ✔ | 必須是 S1 `reasonOptions[].code` 之一 | 見 §6.5 `DelegationReasonCode` |
-| `caseReference` | string \| **null** | ✔（可為 null） | **4–200 字**、已 trim、無控制字元、**至少含一個數字**；允許 `/`（門檻理由見下方） | **必須顯式送 `null`，不可省略** |
+| `caseReference` | string | ✔ | **4–200 字**、無首尾空白或控制字元、至少含一個 ASCII 數字；允許 `/`（門檻理由見下方） | 非空必填；缺少或 `null` → **9260 / 400** |
 | `capabilities` | string[] | ✔ | 非空、不重複、⊆ S1 回傳值 | BFF 從剛抓的 preflight 原封複製 |
 | `ttlSeconds` | number | ✔ | 1–1800 整數 | **由建立 modal 的「代行工作階段時長」下拉決定**（mockup，預設 30 分鐘＝preflight 下發值），BFF 原樣轉送；伺服端一律 clamp（見下） |
 
@@ -1647,7 +1615,7 @@ Content-Type: application/json
 - **`capabilities`**：瀏覽器送的同名欄位在 BFF 就被丟棄，BFF 重抓 preflight 後才補進 body。後端不得把它當使用者輸入，必須**伺服端重新評估**——請求的 capability 有任一項不在伺服端當下核發集合內 → **9262 / 403**（fail-closed，禁止靜默剔除）。
 - **`ttlSeconds`**：`min(requested, TTL 上限 1800 秒（`internal/model.DelegationTTL`）)`；`requested ≤ 0` 或 `> 1800` → **9260 / 400**。**操作者只選得到更短的窗口，而更短嚴格更安全**，這正是 K2 重判能讓下拉真的可選的原因——「讓被稽核的人決定自己被稽核的窗口有多長」這個風險，被 `min()` ＋ DB `delegated_operation_sessions_lifetime_check` 兩道封在「只能更短」那一側。⚠️ **clamp 是伺服端的義務，前端不得代勞**：前端自己夾一次不會錯，但它一旦被當成唯一防線，curl 直打就繞過去了——**拒絕規則的權威一律在後端**。
 
-**`reasonCode` 不在 `reasonOptions` 內** 與 **`caseReferenceRequired` 為 true 卻沒給 `caseReference`** 這兩種情況，BFF 自己就會擋掉（403 / 400），根本不會打到後端 —— 但後端**仍必須自己再驗一次**（`plan:14`：client 隱藏按鈕不是授權）。
+**`reasonCode` 不在 `reasonOptions` 內** 與 **缺少或未通過格式驗證的 `caseReference`** 會被後端拒絕；client 驗證不能取代後端驗證（`plan:14`：client 隱藏按鈕不是授權）。
 
 **`caseReference` 到底該填什麼、由誰負責（理由見 [ADR：停權即時失效、通知通道與 PII 揭露](/docs/adr/2026-09-18-adm-delegation-suspension-and-notification.md)）**：本平台**沒有工單系統**，`case_reference` 因此是**操作者自填的參考字串，平台未驗證其指向**，責任歸屬即該次代行的 `actor_admin_id`。三個 reason 各自的填法：
 
@@ -1740,7 +1708,7 @@ Content-Type: application/json
 | `reason.code` | string，opaque id 規則 | ✔ | **✔** | → 502 |
 | `reason.label` | string 1–160 | ✔ | —（純顯示） | → 502 |
 | `reason.caseReferenceRequired` | 選填 boolean（出現就必須是 boolean） | — | —（純顯示） | 非 boolean → 502 |
-| `caseReference` | **string（4–200，trim，無控制字元，至少含一個數字）或顯式 `null`** | ✔ | **✔** | **省略／`undefined` → 502**。前端 parser 接受的是 1–200（`isSafeReference`），比後端寬——**寬的一側不會產生 502**，後端只會回出自己寫入過的值 |
+| `caseReference` | **非空 string（4–200，無首尾空白或控制字元，至少含一個 ASCII 數字）** | ✔ | **✔** | 缺少／`null`／格式錯誤 → 9260 或 502 |
 | `capabilities` | 非空、去重、全落在 9 個封閉列舉內 | ✔ | **✔**（集合相等，順序不拘） | → 502 |
 | `issuedAt` | ISO 8601 UTC，`Z` 結尾，小數秒 0–3 位 | ✔ | **✔** | 4 位以上小數秒 → 502 |
 | `expiresAt` | 同上 | ✔ | **✔** | 同上 |
@@ -1750,36 +1718,7 @@ Content-Type: application/json
 
 註：四個「不比對欄位」（`target.storeName`／`actor.displayName`／`reason.label`／`reason.caseReferenceRequired`）純粹是顯示值。**不比對不等於可以亂給** —— 它們仍受上表的型別／長度校驗，違反照樣 502。
 
-**`caseReference` 為 `null` 時的回應**（選了 `caseReferenceRequired:false` 的理由，例如 `platform_maintenance`）：
-
-```json
-{
-  "code": 0,
-  "message": "success",
-  "data": {
-    "handoffCode": "dhof_Pw5Kd1Ux8Ho4Zc7Bn2Vg6Sa9Tj3Lm0Ry5Ef8Qd1Iv4",
-    "session": {
-      "sessionId": "2701445580000002",
-      "displayCode": "OPS-000QLKYYT2O02",
-      "target": { "storeId": "2685914682", "sellerAccountId": "2685914682", "storeName": "梨山盛花園" },
-      "actor": { "adminId": "2701338845", "displayName": "Cora Chen" },
-      "reason": { "code": "platform_maintenance", "label": "平台維護", "caseReferenceRequired": false },
-      "caseReference": null,
-      "capabilities": ["storefront.read", "storefront.write", "products.read"],
-      "issuedAt": "2026-08-09T07:02:10Z",
-      "expiresAt": "2026-08-09T07:12:10Z",
-      "status": "active",
-      "revision": 0
-    }
-  }
-}
-```
-
-註：本例的壽命是 **600 秒**（`07:02:10` → `07:12:10`），刻意與上一個範例（1800 秒）不同——它示範的是**操作者在下拉裡選了比預設更短的窗口**（K2）。兩者都合法：伺服端只夾上界（`min(requested, 1800)`），不夾下界以外的東西。
-
-⚠️ **這個 `null` 必須真的序列化出來。** Go 端 `*string` **不得**加 `omitempty`、Java 端不得用 `@JsonInclude(NON_NULL)` —— 欄位消失（`undefined`）即 502，操作者進不了工作區。這是全書最容易被序列化器預設值吃掉的一欄（C3）。
-
-**`caseReference` 是最容易被序列化器吃掉的一欄**：Go 的 `*string` **不得加 `omitempty`**；Java 端不得用 `@JsonInclude(NON_NULL)`。省略即 502，操作者進不了工作區。
+**`caseReference` 必須是非空字串，並在建立後的 session summary 與 audit read 中原樣回傳。** 缺少、空白、`null` 或格式不合規都不能建立 session；回應中的欄位也不可省略。
 
 ⚠️ **`reasonCode` 與 `caseReference` 必須原字串回音**：不可 trim、不可大寫化、不可換成內部工單號。BFF 會逐字比對，不符即 502（C9）。
 
@@ -1787,7 +1726,7 @@ Content-Type: application/json
 
 1. 剛建立的 session 狀態必須是 `active`（或剩餘 ≤ 120 秒的 `expiring`），且 target 與請求相符
 2. `session.capabilities ⊆ preflight.capabilities`（子集即可，不必相等）
-3. 逐欄回音：`target.storeId`、`target.sellerAccountId`、`actor.adminId` 三者與 preflight 相同；`reason.code` ＝ 請求的 `reasonCode`；`caseReference` ＝ 請求的 `caseReference`（`null` 也要一致）；`expiresAt − issuedAt ≤ ttlSeconds × 1000`；`expiresAt − now ≤ ttlSeconds × 1000`
+3. 逐欄回音：`target.storeId`、`target.sellerAccountId`、`actor.adminId` 三者與 preflight 相同；`reason.code` ＝ 請求的 `reasonCode`；`caseReference` ＝ 請求的非空 `caseReference`；`expiresAt − issuedAt ≤ ttlSeconds × 1000`；`expiresAt − now ≤ ttlSeconds × 1000`
 
 **冪等**（C10）
 
@@ -2052,8 +1991,6 @@ Content-Type: application/json
 ```json
 {
   "expectedVersion": "7",
-  "operationReason": "協助賣家補齊店面介紹",
-  "notifySeller": true,
   "name": "梨山盛花園",
   "description": "海拔 2000 公尺的高山果園…",
   "prize": "2025 十大精品水果",
@@ -2070,8 +2007,6 @@ Content-Type: application/json
 | 欄位 | 型別 | 必填 | 值域 | 逾越／不合法 |
 |---|---|---|---|---|
 | `expectedVersion` | string | ✔ | `^\d{1,19}$` | 9260 / 400；不符現行版本 → 9266 / 409 |
-| `operationReason` | string | ✔ | trim 後 1–100 字（§6.1.0 三態的第一態） | 9260 / 400 |
-| `notifySeller` | boolean | — | **預設 `true`**（§6.1.0 共通四欄）；`false` 時不發 `DelegationOperationCompleted` 事件，但**稽核照樣寫**。Gateway 必須把結果**顯式**帶進 `RecordAuditIntent`，缺席時填 `true` | 9260 / 400（非布林值） |
 | `name` | `*string` | — | trim 後 1–255 字，**不得為空白字串** | 9260 / 400 |
 | `description` | `*string` | — | 0–**5000** 字（DB 為 `text`，上限由本書定；空字串＝清空） | 9260 / 400 |
 | `prize` | `*string` | — | 0–255 字 | 9260 / 400 |
@@ -2089,7 +2024,7 @@ Content-Type: application/json
 - ⚠️ **同一張稿的「詳細地址」欄填的是含縣市與區的完整地址**（值形如「台中市和平區梨山里中正路 123 號」），**實作以本表為準**：`addressDetail` 是**街道級明細**，縣市與區各有獨立欄位。照稿把縣市區一併塞進 `addressDetail`，買家頁與稽核 before／after 都會出現雙份縣市，而回應是 `code: 0`、稽核是 `SUCCEEDED`、沒有任何錯誤訊號。
 - ⚠️ **`district` 沒有封閉列舉，填錯不會報錯，只會讓 `postalCode` 靜默錯。** `LookupPostalCodeByCityDistrict`（`pkg/twaddr/postal_code.go`）以 `city ＋ district` 的**精確字串**查表，未命中時**退回該縣市的中心區碼**（`台中市`＋`和平區` → `424`；`台中市`＋拼錯或空的區名 → `400`），而回應仍是 `code: 0`、稽核仍是 `SUCCEEDED`、沒有任何錯誤 log。⇒ 前端必須提供**與縣市連動的區名下拉**，不得自由輸入。本書**不把區名列入 Gateway 值域**：`pkg/twaddr` 那張表是郵遞區號查表（設計上就允許「只給縣市」的降級），不是行政區劃的 SSOT，拿它當值域等於讓一份查表資料悄悄變成對外契約。
 - 只接受本表欄位；出現 allow-list 以外的 key → **9260 / 400**（不靜默忽略）
-- **語意定版為部分更新（PATCH）**：`expectedVersion` 與 `operationReason` 是必填控制欄，其餘每個內容欄位都選填 —— **未出現的 key 保留原值，出現的 key 一律覆寫**
+- **語意定版為部分更新（PATCH）**：`expectedVersion` 是必填控制欄，其餘每個內容欄位都選填 —— **未出現的 key 保留原值，出現的 key 一律覆寫**
 - **未送的欄位由 orchestrator 以 before 快照回填後整份送下游，不得送空字串。** 下游 `UpdateSellerRequest` 的空字串語意**逐欄不同**：`store_name`／`birthday`／`gender` 的空字串＝「前端沒送、保留原值」，而 `description`／`prize`／`address_detail` 的空字串＝**清空**（`services/seller-service/internal/usecase/seller.go` 與其註解）。⇒ 把「未送」直接翻譯成空字串，會讓「只改店名」的請求把賣家的店面介紹與獎項一起清掉，而且 `code: 0`
 - ⚠️ **「未送」與「送空字串」是兩件不同的事**：`{"prize": ""}` ＝ 把獎項清空，完全不出現 `prize` ＝ 不要動它。Go 端 DTO 因此必須以指標（`*string`）承接：`nil` ＝ 未送、指向 `""` ＝ 清空。用值型別會讓兩者都變成 `""`，於是每一次「只改店名」的請求都會把賣家沒碰過的欄位一併清空 —— 而且因為 `expectedVersion` 相符、回應 `code: 0`，這個破壞是靜默的
 - **不得以「全量替換」實作**（把整份 DTO 寫回去）：代行工作區的表單只渲染 allow-list 內的欄位，全量替換會讓任何不在表單上、但在 DTO 裡的欄位被寫成零值
@@ -2099,7 +2034,7 @@ Content-Type: application/json
 
 `PATCH .../storefront` 直接寫 `sellers` 表，該表**沒有任何發布狀態或草稿欄位**（`services/seller-service/db/schema/schema.sql` 的 `CREATE TABLE "sellers"` 全文：只有 `status`（`active`／`suspended`／`suspended_governance`／`closed`）這個**帳號級**狀態，沒有 `publish_status` 之類的**內容級**狀態）。全書「建立時不對外公開」只適用商品（§6.1.8，落 `ProductStatus.INACTIVE`）與貼文（§6.1.9，落 `PostPublishStatus.DRAFT`）——那兩者各自有 `product.status` 與 `cms_post.publish_status` 可承載。
 
-⚠️ **UI mockup 的商店設定頁底部有「儲存草稿」次要按鈕，實作不得照做。** 它在後端沒有對應語意，只能落到 `PATCH .../storefront` 這一條路：按下去會**當場改掉買家看得到的店面**並依 `notifySeller` 通知賣家，而按鈕字面承諾的是「還沒公開」⇒ 操作者會相信自己的修改還沒被看見。這與 §5.1.5 為貼文草稿寫的那段警告是同一個病，差別在店面**連 `publish_status` 這種可補救的欄位都沒有**。要「暫存未完成的編輯」只有兩條路：做成**前端本機暫存**（完全不呼叫後端），或不做。**為店面引入草稿態不在本期範圍**——它會改變買家頁的讀取路徑（同 §5.1.5 那條「每一支公開查詢都要加過濾」的連帶義務），是一次獨立的契約變更。
+⚠️ **UI mockup 的商店設定頁底部有「儲存草稿」次要按鈕，實作不得照做。** 它在後端沒有對應語意，只能落到 `PATCH .../storefront` 這一條路：按下去會**當場改掉買家看得到的店面**，而按鈕字面承諾的是「還沒公開」⇒ 操作者會相信自己的修改還沒被看見。這與 §5.1.5 為貼文草稿寫的那段警告是同一個病，差別在店面**連 `publish_status` 這種可補救的欄位都沒有**。要「暫存未完成的編輯」只有兩條路：做成**前端本機暫存**（完全不呼叫後端），或不做。**為店面引入草稿態不在本期範圍**——它會改變買家頁的讀取路徑（同 §5.1.5 那條「每一支公開查詢都要加過濾」的連帶義務），是一次獨立的契約變更。
 
 **下游 proto 的身分軸是兩根，不是一根**：`UpdateSellerRequest` / `UpdateLogoRequest` / `UpdateCoverRequest` 的 `account_id`（欄位 1）承載的是**登入 principal**，只有賣家自己的路徑填它（`gateway/internal/handler/seller.go` 的 `UpdateMySeller` 取自 JWT）；代行路徑一律填 **`store_id`**（`UpdateSellerRequest` 欄位 16、logo／cover 欄位 4），語意與 `GetSellerRequest.store_id` 相同、與 `account_id` 互斥。
 
@@ -2108,14 +2043,12 @@ Content-Type: application/json
 **`POST .../storefront/logo`、`POST .../storefront/cover`** — `storefront.write`
 
 ```json
-{ "expectedVersion": "7", "operationReason": "更新商店封面", "notifySeller": true, "stagedToken": "stg_…" }
+{ "expectedVersion": "7", "stagedToken": "stg_…" }
 ```
 
 | 欄位 | 型別 | 必填 | 值域 |
 |---|---|---|---|
 | `expectedVersion` | string | ✔ | `^\d{1,19}$`；不符 → 9266 / 409 |
-| `operationReason` | string | ✔ | trim 後 1–100 字（§6.1.0 三態的第一態） |
-| `notifySeller` | boolean | — | **預設 `true`**（§6.1.0 共通四欄）；Gateway 顯式帶進 `RecordAuditIntent`，缺席時填 `true` |
 | `stagedToken` | string | ✔ | 值域與 log 禁令見 §6.1.13 |
 
 本表以外的 key → **9260 / 400**（不靜默忽略）。回應同統一 mutation 形狀，`resource` 為 `{ "logoKey": "…" }` 或 `{ "coverKey": "…" }`。
@@ -2153,8 +2086,6 @@ Query：`page`／`page_size`／`keyword`／`status`（snake_case，[API 設計�
 
 ```json
 {
-  "operationReason": "協助賣家建立新品",
-  "notifySeller": true,
   "name": "高山蜜梨禮盒",
   "categoryId": "3010203",
   "description": { "blocks": [] },
@@ -2174,8 +2105,6 @@ Query：`page`／`page_size`／`keyword`／`status`（snake_case，[API 設計�
 
 | 欄位 | 型別 | POST 必填 | 值域 | 逾越／不合法 |
 |---|---|---|---|---|
-| `operationReason` | string | ✔ | trim 後 1–100 字 | 9260 / 400 |
-| `notifySeller` | boolean | — | **預設 `true`**（§6.1.0 共通四欄）；`false` 時不發 `DelegationOperationCompleted` 事件，但**稽核照樣寫**。Gateway 必須把結果**顯式**帶進 `RecordAuditIntent`，缺席時填 `true` | 9260 / 400（非布林值） |
 | `name` | string | ✔ | trim 後 1–**255** 字 | 9260 / 400 |
 | `categoryId` | string | ✔ | `^\d{1,19}$`；必須是**第三層**分類（`category_lv1`／`lv2` 由服務端反查填入，**不得由前端送**） | 9260 / 400；分類不存在由 product-service 回既有業務碼 |
 | `description` | object | — | `{ "blocks": [] }`；`blocks` **最多 100 個**，每個 block 的 `type ∈ {text, table, list, image}`；**不接受 HTML 標籤**（既有 `InputValidator.requireNoHtmlTags`） | 9260 / 400 |
@@ -2209,7 +2138,7 @@ Query：`page`／`page_size`／`keyword`／`status`（snake_case，[API 設計�
 
 **`GET .../products/{productId}`** — `products.read`；**`PATCH .../products/{productId}`** — `products.write`
 
-PATCH body ＝ POST 的欄位集合 ＋ `expectedVersion`（必填）＋ `operationReason`（必填，§6.1.0 三態）＋ `removedSkuIds`（選填）。同樣**拒絕 `status` 欄位**。
+PATCH body ＝ POST 的欄位集合 ＋ `expectedVersion`（必填）＋ `removedSkuIds`（選填）。同樣**拒絕 `status` 欄位**。
 
 **語意定版為部分更新**，純量欄位的規則與 §6.1.7 storefront 完全相同（未送保留、送了覆寫、`nil` 與空字串是兩件事）。**陣列欄位沒有「部分覆寫」這種中間態，必須逐欄定義**：
 
@@ -2241,14 +2170,12 @@ PATCH body ＝ POST 的欄位集合 ＋ `expectedVersion`（必填）＋ `operat
 **`POST .../products/{productId}/publish`、`/unpublish`** — **`products.publish`**
 
 ```json
-{ "expectedVersion": "12", "operationReason": "賣家請求上架秋季新品", "notifySeller": true }
+{ "expectedVersion": "12" }
 ```
 
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---|---|
 | `expectedVersion` | string | ✔ | 版本不符 → 9266 / 409 |
-| `operationReason` | string | ✔ | 1–100 字，**publish 類必填**（UI 的確認 drawer 為必填欄位） |
-| `notifySeller` | boolean | — | 預設 `true`；`false` 時不發 MQ 通知事件，但**稽核照樣寫**（UI 的「通知賣家」勾選框） |
 
 - `publish` → `ProductStatus.ACTIVE`；`unpublish` → `ProductStatus.INACTIVE`
 - 回應為統一 mutation 形狀，`resource` 含 `status`／`statusLabel`／`version`
@@ -2260,8 +2187,6 @@ PATCH body ＝ POST 的欄位集合 ＋ `expectedVersion`（必填）＋ `operat
 
 ```json
 {
-  "operationReason": "季末統一下架",
-  "notifySeller": true,
   "items": [
     { "productId": "2698000000000001", "expectedVersion": "12" },
     { "productId": "2698000000000002", "expectedVersion": "5" },
@@ -2270,8 +2195,6 @@ PATCH body ＝ POST 的欄位集合 ＋ `expectedVersion`（必填）＋ `operat
 }
 ```
 
-- `notifySeller` boolean，**選填、預設 `true`**（§6.1.0 共通四欄）；送非布林值 → 9260 / 400。**整批一個旗標、不逐項**（與 `operationReason` 同形）；`false` 時整批都不發 `DelegationOperationCompleted` 事件，但**逐項稽核照樣寫**
-  - ⚠️ **這一個旗標要展開成 N 份顯式值**：`RecordAuditIntentBatchRequest.items` 是 `repeated RecordAuditIntentRequest`（§6.2.2），`notify_seller` 掛在**每一項**上，而它是 proto3 scalar、「未設定」與 `false` 在 wire 上不可區分 ⇒ Gateway 必須把解析結果（body 缺席時填 `true`）**逐項顯式填進全部 N 個 item**。漏填的那幾項不發完成事件、賣家零通知，而稽核列一列不少、沒有任何錯誤訊號
 - `items` 1–**50** 筆；超過 → 9260 / 400（上限同時控制交易長度與 §29 租約推算）。落地形式＝Gateway DTO 的 binding tag（`binding:"required,min=1,max=50"`，比照既有 `BatchPrintCvsLabel`）
   - **上限不是時間問題**：Gateway 的跳數與 `items` 筆數無關（§7.2.8 批次語意），預算見 §7.3.1 ②。要不要調小是產品體驗題
   - **上限與列表端點的 `page_size` 是耦合的，且已由同一個常數機械保證**：`items` 上限**必須 ≥ 代行商品列表的 `page_size` 上限**，否則「全選本頁 → 批次下架」這個最自然的手勢**在操作者已經勾完之後**才失敗。§6.1.0「所有列表端點的共通分頁參數」已把兩者定版為**同一個值（50）、同一個常數**，因此日後調小 `items` 上限時 `page_size` 上限會一起降——**不得把它們拆成兩個字面值**
@@ -2381,12 +2304,10 @@ Query（列表）：`page`／`page_size`（值域見 §6.1.0 的共通分頁參�
 
 ```json
 {
-  "operationReason": "以賣家名義準備秋季產季貼文",
   "content": "梨山的秋天到了…",
   "stagedTokens": ["stg_a", "stg_b"],
   "tags": ["產地直送", "梨山蜜梨"],
   "productIds": ["2698000000000001"],
-  "notifySeller": true
 }
 ```
 
@@ -2396,7 +2317,6 @@ Query（列表）：`page`／`page_size`（值域見 §6.1.0 的共通分頁參�
 | `stagedTokens` | string[] | — | 最多 **1** 個（公開中的貼文恰好 1 張照片；草稿可以沒有。social 的 B1 規則，多於 1 個一律拒絕） |
 | `tags` | string[] | — | 賣家原始輸入，server normalize |
 | `productIds` | string[] | — | **只能關聯 target store 名下的商品**；跨店 → 9275 / 403 |
-| `notifySeller` | boolean | — | 預設 `true` |
 
 **本端點一律建立為未發布（`PostPublishStatus.DRAFT`），body 不接受 `publishMode` 與 `scheduledPublishAt`**（出現即 9260 / 400）。「建立即發布」＝前端連續呼叫兩支：先 `POST .../posts` 拿到 `postId`，再 `POST .../posts/{postId}/publish`。
 
@@ -2404,29 +2324,27 @@ Query（列表）：`page`／`page_size`（值域見 §6.1.0 的共通分頁參�
 
 **媒體歸屬（定版見 §6.1.13）**：`stagedTokens` 對應的媒體必須由**同一位 ADM 操作者**上傳——由 media-service 既有的 `token.account_id == caller 的 x-account-id` 驗證承擔（08 號 §3.4），不符即轉正失敗。**不得改寫成「必須由本次工作階段上傳，或屬於 target store」**——這兩半都不可實作（media 沒有工作階段概念、`upload_session` 沒有 store 欄位）；`stagedToken` 的長度值域與 log 禁令同見該節。
 
-**`PATCH .../posts/{postId}`** — `posts.write`；欄位同上，加 `expectedVersion`（必填）＋ `operationReason`（必填，§6.1.0 三態）。同樣不接受 `publishMode`／`scheduledPublishAt`（改狀態一律走命令端點）。
+**`PATCH .../posts/{postId}`** — `posts.write`；欄位同上，加 `expectedVersion`（必填）。同樣不接受 `publishMode`／`scheduledPublishAt`（改狀態一律走命令端點）。
 
 **`POST .../posts/{postId}/publish`、`/unpublish`** — **`posts.publish`**
 
 ```json
-{ "expectedVersion": "3", "operationReason": "內容已審閱，代行發布",
-  "publishMode": "scheduled", "scheduledPublishAt": "2026-08-10T01:00:00Z", "notifySeller": true }
+{ "expectedVersion": "3",
+  "publishMode": "scheduled", "scheduledPublishAt": "2026-08-10T01:00:00Z" }
 ```
 
 | 欄位 | 型別 | 必填 | 值域 |
 |---|---|---|---|
 | `expectedVersion` | string | ✔ | 數字字串；不符 → 9266 / 409 |
-| `operationReason` | string | ✔ | trim 後 1–100 字（§6.1.0 三態） |
 | `publishMode` | string | `/publish` ✔ | **恰為 `immediate` 或 `scheduled`**；`/unpublish` 不接受本欄 |
 | `scheduledPublishAt` | string | `publishMode="scheduled"` 時 ✔ | ISO 8601 UTC 秒精度、`Z` 結尾，且 **`now() + 5 分鐘 ≤ t ≤ now() + 90 天`** |
-| `notifySeller` | boolean | — | 預設 `true` |
 
-- `/unpublish` 只需 `expectedVersion` ＋ `operationReason`
+- `/unpublish` 只需 `expectedVersion`
 
 **賣家本人的對應入口（§2.2 #10-1，同波交付）**：`POST /app/sellers/posts/{id}/publish`／`/unpublish`
 打的是**同一支 `UpdateSellerPostStatus`**，差別只在 `delegation` 欄留空（`pkgdelegation.Validate` 對
 `nil` 直接放行，歸屬改由 `usecase.UpdatePublishStatus` 的 `post.SellerID != in.SellerID` 判定）。
-**賣家路徑刻意不帶 `expectedVersion`／`operationReason`／`publishMode`／`scheduledPublishAt`**：
+**賣家路徑刻意不帶 `expectedVersion`／`publishMode`／`scheduledPublishAt`**：
 前兩者是代行才有的機制（樂觀鎖防的是「管理員看到的版本已被賣家改掉」、理由是稽核要求），
 排程則要求 `scheduled_by_session_id` 而賣家沒有 session 可指。**`target_status` 的封閉值域對兩條
 路徑一致**——只有 `4402`／`4403`，賣家同樣回不到草稿 `4401`。
@@ -2506,12 +2424,11 @@ Query：`page`／`page_size`／`status`／`keyword`／`date_from`／`date_to`（
 **`GET .../orders/{orderNo}/recipient-contact`** — `orders.read` ＋ **必落稽核**
 
 ```
-GET /api/v1/admin/sellers/2685914682/orders/HK260728001/recipient-contact?operation_reason=協助賣家確認地址
+GET /api/v1/admin/sellers/2685914682/orders/HK260728001/recipient-contact
 ```
 
 | 位置 | 名稱 | 必填 | 值域 |
 |---|---|---|---|
-| query | `operation_reason` | ✔ | trim 後 1–100 字（GET 沒有 body，故走 query；snake_case 依 [API 設計規範](../dev-guidelines/api-design-guidelines.md)） |
 
 ```json
 {
@@ -2537,7 +2454,7 @@ GET /api/v1/admin/sellers/2685914682/orders/HK260728001/recipient-contact?operat
 - capability 就是 `orders.read`，**沒有第二層獨立的揭露授權**：不足即 9262，不存在「揭露被拒」的專屬碼（原規劃的 9278 已刪，見 §6.5.3）
 - `before_snapshot` / `after_snapshot` **一律不存 PII 值**，只存 `{"revealedFields":["phone","fullAddress"]}`
 - 揭露的欄位集合是白名單，不得順手多回 email、身分證、付款資訊
-- **不通知賣家**：稽核列的 `notify_seller` **顯式寫入 `false`**，因此 §8.4 W5 不為它建立 完成事件、不發 MQ 事件、`notifiedAt` 為 `null`。⚠️ **不得依賴 DB 的 `DEFAULT true`**——本端點沒有「通知賣家」勾選框，落到預設就會靜默通知。業務理由（查看訂單是高頻讀取、通知是低頻推播，逐次推播會稀釋通知本身的鑑別力）見 §7.2.6 與 [ADR：停權即時失效、通知通道與 PII 揭露](/docs/adr/2026-09-18-adm-delegation-suspension-and-notification.md)。**已知代價**：本列 `risk_level='high'` 雖計入 UI 的「風險操作 N 項」並出現在結束摘要與 §6.1.11 的稽核查詢，但那三個面**都在平台側**（§6.1.11 掛 `requireAdmin()`）⇒ **賣家本期看不到自己的買家收件資訊被誰看過**，不得把它表述成「賣家的知情權由稽核保障」
+- 訂單收件資訊揭露仍寫入稽核。理由與案件編號由所屬工作階段提供；此逐筆讀取不會建立賣家通知。賣家活動查詢依 D76 規劃在 B4-6b2f 提供
 
 ---
 
@@ -2567,7 +2484,6 @@ Query：`page`／`page_size`／`action`／`resource_type`／`result`／`date_fro
         "resourceId": "2698000000000001",
         "resourceName": "高山蜜梨禮盒",
         "resourceImageKey": "product/2698…/1.jpg",
-        "operationReason": "賣家請求上架秋季新品",
         "caseReference": "HK-2026-0817",
         "result": "SUCCEEDED",
         "bizCode": 0,
@@ -2582,7 +2498,6 @@ Query：`page`／`page_size`／`action`／`resource_type`／`result`／`date_fro
         "origin": "interactive",
         "clientIp": "192.0.2.200",
         "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        "notifiedAt": "2026-08-09T06:18:41Z"
       }
     ],
     "total": "4", "page": "1", "pageSize": "20"
@@ -2591,13 +2506,12 @@ Query：`page`／`page_size`／`action`／`resource_type`／`result`／`date_fro
 ```
 
 - **`actor` 與 `target` 逐列下發，不由 `GET summary` 推導。** 它們對應 `actor_admin_id`／`actor_display_name`／`target_store_id`／`target_seller_account_id`／`target_store_name` 五欄（`docs/modules/delegation.md` §6 已標注這幾欄的落點就是稽核抽屜的「操作者（Actor）」與「目標店家（Target）」），物件形狀與 `GET current`／`GET summary` 的 `actor`／`target` **完全相同**，前端一份 parser 就夠。**兩個理由各自獨立成立，不得因為「本端點以 `{sessionId}` 為軸、同一頁的列必然同 actor 同 target」而省掉**：① 稽核列的名稱是 **intent 當下**的快照，session 列的是**建立當下**的快照——管理員或店家在工作階段中途改名時兩者不同值，而稽核要舉證的是動作發生當下的稱謂；② 跨工作階段稽核端點（`GET /api/v1/admin/delegated-operations/audit-logs`）**沿用本節既有的欄位集合**，那支端點的每一列 actor／target 必然互不相同 —— 現在省掉，日後它就得另立一套回應形狀，而「沿用」正是那項 P1 不必重開一輪契約設計的前提
-- **通知只回一個 `notifiedAt`，沒有 `status` 與 `channels`。** 它的誠實語意是「代行完成事件已發布至 MQ」，不是「賣家已收到」。要能回答 `DELIVERED` 必須有 notification-service 往回寫投遞結果的路徑，本期沒有 —— 回一個永遠是 `DELIVERED` 的假值，會讓稽核紀錄在爭議時反過來咬人。`notifySeller=false` 的操作不發事件，`notifiedAt` 為 `null`
 - `changedFields` 是**結構化欄位差異**（`{field,label,before,after}`），不是 raw JSON diff —— UI 要渲染「欄位／原始內容／變更後」三欄表，raw diff 做不到。**哪些欄位進得來、`label` 是什麼、`before`／`after` 怎麼格式化，唯一定義在 §6.1.12**（四個 handler 都不得自行組裝）
 - **`beforeSnapshot`／`afterSnapshot` 不出現在任何回應（定版）。** 產品需求的稽核抽屜有一塊「變更內容（系統紀錄）」，左右並列 Before／After 的 raw JSON（`{"stock":0,"status":"unlited","version":11}` → `{"stock":36,"status":"listed","version":12}`），**本期不實作**：`admin_operation_audit_logs.before_snapshot`／`after_snapshot` 兩欄沒有任何 API 出口。三個理由各自獨立成立——① **照本書的定版渲染出來的那塊面板不可讀**：快照存的是**投影後的原始值**（§6.1.12：狀態存 CodeMeta 數字碼、`skus`／`images` 投影成**數量**、`hashtags` 是 join 後截斷的字串），實際內容會長成 `{"status":4003,"stockQty":"0","images":3}`；圖上那份 JSON 之所以看起來可讀，是因為它寫的是 `"status":"listed"` 這種**已被 §3.1.5 `K6` 否決**的字面狀態值。要讓它可讀就得在前端再跑一次 label 與 formatter 對照，而那正是 `changedFields` 已經做完的事。② **體積**：單列快照上限 64 KB ×兩欄、`page_size` 上限 50 ⇒ 單次回應最壞 6.4 MB，而這支端點是每次開啟「代行紀錄」頁就打的。③ §6.1.12 明訂「稽核快照白名單」與「§8.1.5 的 DTO allow-list」是**兩份不同的清單、不得互相推導**——「可以寫進稽核表」不蘊含「可以回給前端」，把快照掛上 DTO 正是那條禁令的反向形態。<br/>⇒ 爭議舉證、以及「`truncate` 兩端顯示相同但原始值不同」（§6.1.12）要看的完整比對，一律走**維運 SQL**：`SELECT before_snapshot, after_snapshot FROM delegation.admin_operation_audit_logs WHERE id = :audit_log_id`。判準與 §2.2 Out-of-scope #16 把跨 session 回看交給維運 SQL 同源。要開成端點屬另案。
 - `result` 為 `PENDING` 時：`confirmedAt` 為 `null`、`after_snapshot` 缺席、`changedFields` 為 `[]`。**`PENDING` 是合法終態之一**（兩階段稽核的第二階段可能永遠不會到達；語意見 `docs/modules/delegation.md` §6），查詢時如實顯示「結果未確認」、不計入成功數
 - **`PENDING`／`FAILED` 在 UI 上必須與 `SUCCEEDED` 分開呈現。** 稽核表格的「結果」欄是三值三態：`SUCCEEDED`＝成功、`FAILED`＝失敗、`PENDING`＝**「結果未確認」且採中性樣式**——既不是成功的綠勾也不是失敗的紅字，它的語意是「曾經嘗試、結果未知」，套用任一種既有樣式都是在說謊。⚠️ 產品需求的稽核表格四列全是成功樣式、結果欄只畫了一種狀態，**實作以本節為準**：把 `PENDING` 併進成功樣式，操作者這一側就再也看不到「結果未確認」這件事——§12.4 ② 的維運 SQL 雖然照樣查得到，但那是維運路徑，不是他走得到的；於是 §8.2.4 `DelegationAuditPending` 告警響起時，唯一能自助核對的畫面上一列都沒有
 - ⚠️ `before`／`after` 的值一律經 allow-list 與遮罩：**禁止**出現 token、cookie、credential、完整銀行資料、完整 KYC、媒體 binary、未遮罩 PII
-- **`PRODUCT_PUBLISH` 這一列的 `changedFields` 只會有 `status`。** publish 端點不接受任何內容欄位（§6.1.8：body 僅 `expectedVersion`／`operationReason`／`notifySeller`），庫存變更走 `PATCH`＝**另一個 capability、另一筆 `PRODUCT_UPDATE` 稽核列**。⚠️ 產品需求的確認抽屜把「改庫存」與「上架」畫成同一個動作、共用一個修改原因，**實作以本節為準**：那個形狀在本案不存在，前端要做就是**兩次呼叫、兩筆稽核列、兩個 `auditLogId`**（誰先誰後、其一失敗如何呈現屬前端流程）。照抄成「單一稽核列同時含 `status` 與 `stockQty`」的實作，會讓該列的 `capability`（`products.publish`）與它自己宣稱的變更對不上——而 `changed_fields` 是爭議時的舉證，對不上的那一刻它就不再是證據。⚠️ **「只會有 `status`」不會自己成立**：它由 §6.1.12「比較範圍」的 `SnapshotFields = {status}` 保證。⚠️ **漏掉 `SnapshotFields` 時這一句就是假的**——上下架的稽核列會變成固定兩列，多出來的那列是「主題標籤被清空」，而標籤一列未動
+- **`PRODUCT_PUBLISH` 這一列的 `changedFields` 只會有 `status`。** publish 端點不接受任何內容欄位（§6.1.8：body 僅 `expectedVersion`），庫存變更走 `PATCH`＝**另一個 capability、另一筆 `PRODUCT_UPDATE` 稽核列**。⚠️ 產品需求的確認抽屜把「改庫存」與「上架」畫成同一個動作，**實作以本節為準**：那個形狀在本案不存在，前端要做就是**兩次呼叫、兩筆稽核列、兩個 `auditLogId`**（誰先誰後、其一失敗如何呈現屬前端流程）。照抄成「單一稽核列同時含 `status` 與 `stockQty`」的實作，會讓該列的 `capability`（`products.publish`）與它自己宣稱的變更對不上——而 `changed_fields` 是爭議時的舉證，對不上的那一刻它就不再是證據。⚠️ **「只會有 `status`」不會自己成立**：它由 §6.1.12「比較範圍」的 `SnapshotFields = {status}` 保證。⚠️ **漏掉 `SnapshotFields` 時這一句就是假的**——上下架的稽核列會變成固定兩列，多出來的那列是「主題標籤被清空」，而標籤一列未動
 - **`idempotencyKey` 回的是 header 原值**（`docs/modules/delegation.md` §6「冪等鍵的四種組成」單筆列），格式受 §4.4.2 拘束（8–128 字、`^[A-Za-z0-9._:-]+$`），由 Admin BFF 產生、與工作階段代號無關。⚠️ **不得把 `displayCode` 或任何日期序號編進這把鍵**——產品需求的稽核抽屜示意值形如 `ik_240803_0187_…`（內嵌已被 `docs/modules/delegation.md` §2、§3 F20 作廢的 `OPS-YYMMDD-NNNN` 代號），照抄會讓一個作廢的格式從範例復活，且該鍵的唯一性保證來自 `uq_aoal_session_idempotency` 而不是它的字面結構
 - **`userAgent` 回的是 `user_agent` 欄的原文**（`varchar(512)`，寫入時不解析）。產品需求的抽屜顯示的是解析後的短字串（`Chrome 126 (macOS)`）——**那是前端的呈現，後端不提供解析後欄位、也不新增第二個欄位**（前端權威）。後端若代為解析，等於在稽核表裡存一份會隨 UA 慣例過時的衍生值，而原文才是爭議時的舉證原文
 
@@ -3473,27 +3387,7 @@ public static void validate(DelegationContext d, long storeId, String capability
 
 #### 6.3.2 事件清單
 
-| 事件 | exchange | routing key | producer | consumer | payload schema | 冪等鍵 |
-|---|---|---|---|---|---|---|
-| 代行寫入完成 | `hawkr.delegation` | `delegation.operation.completed` | 單體 delegation（confirm 同 tx 發出） | notification-service（queue `notification.delegation`）→ **站內訊息**通知賣家（inbox ＋ App 推播；無 Email，§1.3 Non-Goal） | `DelegationOperationCompletedEvent`（下方） | **`audit_log_id`**（見下方去重機制） |
-
-**消費端去重機制（定版）**
-
-notification-service 建立 `notifications` 列時填：
-
-| 欄位 | 值 |
-|---|---|
-| `event_type` | **`delegation.operation.completed.seller`** ——即模板列的 `event_type`（§4.5「MQ 與共用常數」已定版，兩處必須逐字相同）。⚠️ **不是 `DELEGATION_OPERATION_COMPLETED`**：那個 UPPER_SNAKE 值是本事件的 `data_type`（FCM `data.type`）與 MQ event type，**不是** `notifications` 列的 `event_type`——實際落庫的值取自模板（`services/notification-service/internal/worker/template_handler.go` 的 `EventType: tmpl.EventType`）。填成 UPPER_SNAKE 會讓下面那條唯一索引落在一個永遠不會出現的鍵上，去重完全失效 |
-| `reference_id` | **`audit_log_id`**（事件 payload 的同名欄位） |
-| `user_id` / `user_type` | target 賣家 |
-
-去重由該表**既有**的 `UNIQUE (user_id, user_type, event_type, reference_id)` 承擔：同一筆代行寫入不論被重送幾次，都只會產生一則站內訊息。
-
-⚠️ **不得以 `event_id` 去重。** `event_id` 是 `pkg/mq.BaseEvent` 每次 publish 現場產生的 UUID —— 事件重送時它是**新的值**，拿它當去重鍵等於完全沒有去重。這正是「至少一次」投遞下最需要防的情境。真正跨重送穩定的鍵只有 `audit_log_id`（稽核列 TSID，一次寫入一個）。
-
-**也不需要新建一張 dedup 表。** 唯一索引已經存在，多一張表就多一個要清理、要監控、要對帳的東西。
-
-本期**只有這一個事件**。「工作階段結束」不發事件：結束摘要是查詢（`GetSessionSummary`），沒有任何 consumer 需要被推播 —— 發一個沒人收的事件只會在 36 號事件清單多一筆孤兒，且 topology 上會出現一條沒有 consumer 的 queue。若未來有需求另案評估。
+D76 移除逐筆代行事件與通知。工作階段結束摘要由 B4-6b2f 定義。
 
 ### 6.4 即時通道（WebSocket / SSE）
 
@@ -3631,7 +3525,7 @@ func BizStatusData(c *gin.Context, code int32, message string, data interface{})
 
 #### 6.5.3 CodeMeta 條目
 
-代行營運的值域登記在 CodeMeta 的 `error-codes.md`（9260~9299）、`business-type-codes.md`（`DelegationReasonCode`）、`internal-technical-codes.md`（`DelegationAuditAction`、`DelegationEventType`、`DelegationAuthorizationAction`）與 `business-status-codes.md`（`PostPublishStatus`）。CodeMeta 凍結，不新增值域。稽核動作的 Value 到 Label 對照由 `pkg/codemeta/labels.go` 提供，gateway 與 delegation 模組都查它，不手寫第二份。
+代行營運的值域登記在 CodeMeta 的 `error-codes.md`（9260~9299）、`business-type-codes.md`（`DelegationReasonCode`）、`internal-technical-codes.md`（`DelegationAuditAction`、`DelegationAuthorizationAction`）與 `business-status-codes.md`（`PostPublishStatus`）。CodeMeta 凍結，不新增值域。稽核動作的 Value 到 Label 對照由 `pkg/codemeta/labels.go` 提供，gateway 與 delegation 模組都查它，不手寫第二份。
 
 
 **READ action 的唯一用途：`result = 'FAILED'` 的讀取拒絕列。** gateway 的代行只有 storefront／product／order 三個 READ action；貼文的代行由單體的 SocialDelegatedService 服務，`POST_READ` 由它產生。
@@ -3642,7 +3536,6 @@ func BizStatusData(c *gin.Context, code int32, message string, data interface{})
 | action | — | `STOREFRONT_READ`／`PRODUCT_READ`／`POST_READ`／`ORDER_READ` |
 | `result` | — | 恆為 `FAILED`（**永遠不會有 `SUCCEEDED` 的 READ 列**） |
 | `biz_code` | — | 拒絕的業務碼（**9262 capability 不足／9263 target 不符／9275 資源不屬於 target store**）。**Q1 的 9270／9271 與 Q3b 的 9272／9265 不得列入**——那四種依 §7.1.2 末段**明訂不落稽核**（`origin=interactive` 的 intent 前置條件正是「session 有效」，已終止的工作階段連 intent 都寫不進去），把它們寫進本欄會讓實作者去補一條寫不進去的稽核 |
-| `operation_reason` | — | 可空（§6.1.0 三態的第三態） |
 | 快照 | — | 兩欄皆 `NULL`（拒絕發生在讀到資源之前，沒有狀態可記） |
 
 **這一列由誰、在哪一步寫（三種來源，寫入時點不同）：**
@@ -3675,10 +3568,9 @@ func BizStatusData(c *gin.Context, code int32, message string, data interface{})
 | 商品批次下架 | `Idempotency-Key`（整批一把）＋ 逐項 `expectedVersion` | 稽核 intent 逐項一列（`{key}:{productId}` 為子鍵）；重放回既有逐項結果 | 9267 / 409（整批拒絕） |
 | 貼文 create／update／publish／unpublish | `Idempotency-Key` ＋ `expectedVersion`（create 除外） | social-service 以 `UNIQUE (seller_id, idempotency_key)` 去重 | 9267 / 409 |
 | 訂單完整地址揭露 | `Idempotency-Key` 不適用（GET） | 每次揭露都是獨立稽核事實，**刻意不去重** | — |
-| 賣家通知（MQ） | `audit_log_id` | consumer 建 `notifications` 列時填 `reference_id = audit_log_id`、`event_type = 'delegation.operation.completed.seller'`（＝模板列的 `event_type`，**不是** UPPER_SNAKE 的 `data_type`；§6.3.2），由**既有**的 `UNIQUE (user_id, user_type, event_type, reference_id)` 去重（§6.3.2）。**不得以 `event_id` 去重** —— 它是每次 publish 現場產生的 UUID，重送即為新值，等於沒有去重 | 同一 `audit_log_id` 不產生第二則通知 |
 
 **`Idempotency-Key` 綁定的是 (actor, session, command, resource, payload hash) 五元組**。同一把 key 用在不同 command 或不同資源上一律 9267 —— 網路 timeout 後用相同 key 查詢結果是合法的，換個動作重用同一把 key 不是。
-**其中 payload hash 的 canonical 形式定版於 `docs/modules/delegation.md` §6 `payload_hash` 那一列**（欄位白名單、鍵序、缺席 vs `null`、陣列順序，以及 `operationReason`／`expectedVersion` 不計入而 `stagedToken` 必須計入的理由）。改動那份規則等同改動本節的衝突判定，兩處必須同波。
+**其中 payload hash 的 canonical 形式定版於 `docs/modules/delegation.md` §6 `payload_hash` 那一列**（欄位白名單、鍵序、缺席 vs `null` 與陣列順序；工作階段理由不屬於逐筆寫入請求）。改動那份規則等同改動本節的衝突判定，兩處必須同波。
 
 **既有 request 已有 `idempotency_key` 欄位時（product 系列），Gateway 必須把同一個值同時填進 `DelegationContext.idempotency_key` 與該欄位**；微服務端發現兩者不同一律 `INVALID_ARGUMENT`，不得任選其一（見 §6.2.1 註解）。
 
@@ -3845,7 +3737,7 @@ return buildSuccessResponse(entity);   // 版本不符時，這裡會回 200 成
 | 該店家已被別的 admin 代行 | `DELEGATION_CONFLICT_STORE_OTHER_ACTOR` | `data.allowed=false` | 同上 |
 | preflight 內部依賴失效（gateway 呼叫單體 delegation 逾時或錯誤） | `DELEGATION_UPSTREAM_UNAVAILABLE` | — | 入口暫時不可用並可重試。**必須是 424，不得用 500／502／503**（C12 ＋ CF 會換掉 5xx 的 body，見 §6.5.2） |
 | 同 `Idempotency-Key` 但 payload 不同 | `DELEGATION_IDEMPOTENCY_KEY_REUSED` | — | 停止重送並顯示 `traceId` |
-| 參數／命令不合法（含寫入路徑 `operationReason` 缺漏） | `DELEGATION_INVALID_COMMAND` | — | 定位到欄位 |
+| 參數／命令不合法 | `DELEGATION_INVALID_COMMAND` | — | 定位到欄位 |
 | admin session 失效 | `DELEGATION_ADMIN_SESSION_REQUIRED` | — | 返回 ADM 登入 |
 | 代行 credential 缺席／無法解析／查無對應列（含新 code 兌換後舊 hash 被覆蓋） | `DELEGATION_CREDENTIAL_INVALID` | — | 重新建立工作階段；cookie 保留，不宣稱已結束（核發見 §8.1.6） |
 | capability 不足 | `DELEGATION_CAPABILITY_DENIED` | — | 該模組本來就不 mount；若靠直呼 API 觸發則只回 `code`＋`traceId` |
@@ -3927,7 +3819,7 @@ flowchart TD
     end
 
     subgraph P4 ["P4 稽核 → domain write → confirm → 事件"]
-        P4A["RecordAuditIntent<br/>寫 PENDING：actor／target／capability／origin<br/>reason／before 快照／payloadHash<br/>notifySeller／idempotency／correlation"] --> P4B{"session 仍可用？<br/>（RecordAuditIntent 內檢查 session 狀態）"}
+        P4A["RecordAuditIntent<br/>寫 PENDING：session_id／actor／target／capability／origin<br/>before 快照／payloadHash／idempotency／correlation"] --> P4B{"session 仍可用？<br/>（RecordAuditIntent 內檢查 session 狀態）"}
         P4B -- 已撤銷或已到期 --> P4C["拒絕：DELEGATION_SESSION_REVOKED／EXPIRED<br/>不寫 intent"]
         P4B -- 可用 --> P4D["呼叫領域服務<br/>帶 DelegationContext 與 idempotency_key"]
         P4D --> P4E{"Q4 資源屬於 target store？"}
@@ -4061,7 +3953,7 @@ sequenceDiagram
 | # | 行為 | 理由 |
 |---|---|---|
 | B1 | `GET current` **完全唯讀**：不 bump `revision`、不 sliding expiration、不更新 `issuedAt`、**不順延 `last_active_at`** | 對帳 B 與工作區的每一次輪詢都要求連續兩次讀取位元等價（C8／C16）；`last_active_at` 那一項另有獨立理由（輪詢算成活動則 idle 永不觸發，§6.2.4a） |
-| B2 | `reasonCode`／`caseReference` **原字串回音**，不 trim、不大寫化、不換成內部工單號；`caseReference` 為空時必須是**顯式 `null`**（Go 用 `*string` 且**不得加 `omitempty`**） | 對帳 A 逐字比對 |
+| B2 | `reasonCode`／`caseReference` **原字串回音**，不 trim、不大寫化、不換成內部工單號；`caseReference` 必須符合格式並為非空字串 | 對帳 A 逐字比對 |
 | B3 | 時間戳一律 `...Z` 且**小數秒 0–3 位**，序列化前強制截到秒 | 前端正則只收 3 位以內；`TIMESTAMPTZ` 微秒直出必然 6 位 |
 | B4 | 同 `Idempotency-Key` 重放必須回**同一個 session**；未兌換時改簽新的 `handoffCode`，已兌換時不回 code、不覆蓋 credential hash；Create 不核發 credential（§6.2.2） | BFF 以管理員身分按 session ID 對帳；已兌換而缺 code 時提示重新開始，不導向 www |
 | **B5** | **工作區側渲染的九欄，一律取自 website BFF 的 `GET current`，不得改用 S6 兌換回應裡那份 summary** | 兌換回應與 `GET current` 在正常情況下逐欄相同，所以拿它渲染**測不出差異**；但它是**單次、一次性**的，工作區之後的倒數與終態偵測本來就只能靠輪詢（§4.5 website BFF 表「唯一來源」）。兩個來源並存 ＝ 情境列與終態判定各有一份真相，而對帳 C 已經不在了，沒有任何東西會發現它們分岔 |
@@ -4080,7 +3972,7 @@ sequenceDiagram
     participant PRD as product-service
     participant DB as product DB
 
-    BFF->>GW: PATCH /admin/sellers/{storeId}/products/{id}<br/>X-HK-Operation-Session／Idempotency-Key<br/>body：expectedVersion／operationReason／欄位
+    BFF->>GW: PATCH /admin/sellers/{storeId}/products/{id}<br/>X-HK-Operation-Session／Idempotency-Key<br/>body：expectedVersion／欄位
     GW->>GW: requireAdmin → delegatedHandle 宣告 cap=products.write
     GW->>ACC: GetCurrentSession（credential，counts_as_activity=true<br/>同句 UPDATE 順延 last_active_at）
     ACC-->>GW: status／target／capabilities／revision
@@ -4105,7 +3997,7 @@ sequenceDiagram
         SEL-->>GW: 可代行
         GW->>PRD: GetProduct（取 before 快照與當前 version）
         PRD-->>GW: before 快照 ＋ version
-        GW->>ACC: RecordAuditIntent<br/>PENDING：actor／target／capability／origin=interactive<br/>operationReason／before_snapshot／resource_version_before<br/>payload_hash／notify_seller／idempotency／correlation／UA
+        GW->>ACC: RecordAuditIntent<br/>PENDING：actor／target／capability／origin=interactive<br/>before_snapshot／resource_version_before／payload_hash／idempotency／correlation／UA
         ACC->>ACC: 檢查 session 狀態（SessionForAudit）
         ACC-->>GW: auditLogId
 
@@ -4148,7 +4040,7 @@ sequenceDiagram
     participant NTF as notification-service
 
     Note over GW: 本圖聚焦「發布 → 稽核 → 通知」，<br/>Q1–Q3b 授權鏈（含店家狀態重驗）已在 §7.1.2／§7.2.2 展開，此處不重複
-    GW->>GW: delegatedHandle 宣告 cap=products.publish<br/>operationReason 必填，空值直接拒絕（DELEGATION_INVALID_COMMAND）
+    GW->>GW: delegatedHandle 宣告 cap=products.publish
     GW->>ACC: RecordAuditIntent（action=PRODUCT_PUBLISH<br/>risk_level 由 DelegationActionRules.riskLevel(action) 推導）
     ACC-->>GW: auditLogId
     GW->>PRD: UpdateSellerProductStatus（明確命令，不直寫任意 status）
@@ -4160,8 +4052,8 @@ sequenceDiagram
         GW-->>GW: 回對應業務碼
     else 發布成功
         GW->>ACC: ConfirmAuditResult SUCCEEDED
-        ACC->>ACC: 同一 tx：UPDATE 稽核列 → 發出完成事件<br/>event_type=delegation.operation.completed
-        ACC->>MQ: publish 到 hawkr.delegation<br/>routing key delegation.operation.completed
+        ACC->>ACC: 同一 tx：UPDATE 稽核列
+        Note over ACC: 不發逐筆通知
     end
 
     MQ->>NTF: 投遞事件
@@ -4171,7 +4063,6 @@ sequenceDiagram
 
 **通知只在真的寫成功時才發**：完成事件與 `SUCCEEDED` 是同一個 tx 的兩個寫入，`FAILED` 路徑不產生完成事件。這也是 UI 那句「賣家已通知」得以成立的機制基礎。
 
-> **通知狀態只到「已發布至 MQ」為止。** 稽核 API 回傳的 `notifiedAt` 語意就是「事件已成功 publish」，
 > 本期**不回**「已投遞／已讀」之類的投遞狀態——那需要 notification-service 的回寫路徑，本期沒有，
 > 造一個永遠停在 `PENDING` 的假欄位比不做更糟。
 
@@ -4218,9 +4109,7 @@ sequenceDiagram
 > 時點在 ② 回 200 之後；該端點對終態一律回 200 ＋ 完整摘要，正是為此。
 > ⚠️ **不得把那些數字併進 `DELETE` 的回應**：`data` 恰為 `{"ended": true}` 是下表 E1 的硬性要求，多帶一個 key 就破壞前端的封閉列舉判定。
 
-> **結束（與撤銷）不產生任何 MQ 事件。** 本設計唯一的事件是 `delegation.operation.completed`，
-> 它由 `ConfirmAuditResult(SUCCEEDED)` 在同一個 tx 發出。工作階段的生命週期本身不寫稽核表，沒有可依附的稽核列；
-> 加上它沒有 consumer、沒有通知模板，發出去只會進 DLQ。
+> **逐筆代行操作不產生通知事件。** 工作階段結束摘要由 B4-6b2f 定義。
 
 **終止語意的三條硬性要求**（違反任一條，操作者會卡在「結束結果待確認」，工作區寫入被永久封鎖且 cookie 不清）：
 
@@ -4293,13 +4182,10 @@ sequenceDiagram
     participant SEL as 單體 seller
     participant ORD as order-service
 
-    BFF->>GW: GET /admin/sellers/{storeId}/orders/{orderNo}/recipient-contact<br/>?operation_reason=…（trim 後 1–100 字，必填）<br/>X-HK-Operation-Session
+    BFF->>GW: GET /admin/sellers/{storeId}/orders/{orderNo}/recipient-contact<br/>X-HK-Operation-Session
     GW->>GW: requireAdmin → delegatedHandle 宣告 cap=orders.read
 
-    alt operation_reason 缺漏／超長
-        GW-->>BFF: 9260 DELEGATION_INVALID_COMMAND / 400
-        Note over GW: 參數驗證發生在授權鏈之前，**不落稽核**（還沒有可歸屬的動作）
-    else 參數合法
+    else 工作階段有效
         GW->>ACC: GetCurrentSession（credential，counts_as_activity=true<br/>同句 UPDATE 順延 last_active_at）
         ACC-->>GW: status／target／capabilities／revision
         alt Q1 工作階段已到期或已撤銷
@@ -4314,7 +4200,7 @@ sequenceDiagram
             alt 店家已停權／關店／刪帳號
                 GW-->>BFF: 9272 DELEGATION_STORE_NOT_OPERABLE / 422<br/>**唯讀也擋**——理由正是「這家店出了問題時，連看都不該再看」<br/>（尤其 orders.read 帶 PII）
             else Q3b 通過（店家狀態正常）
-            GW->>ACC: RecordAuditIntent<br/>action=ORDER_PII_REVEAL／risk_level=high（由 action 推導）<br/>operation_reason 必填／resource_type=order／resource_id=orderNo<br/>before_snapshot 只記 revealedFields（phone、fullAddress）<br/>idempotency_key 留空／payload_hash 留空（GET 無 payload）
+            GW->>ACC: RecordAuditIntent<br/>action=ORDER_PII_REVEAL／risk_level=high（由 action 推導）<br/>resource_type=order／resource_id=orderNo<br/>before_snapshot 只記 revealedFields（phone、fullAddress）<br/>idempotency_key 留空／payload_hash 留空（GET 無 payload）
             Note over GW,ACC: **刻意不去重**：idempotency_key 為 NULL，而唯一索引是<br/>partial WHERE idempotency_key IS NOT NULL ⇒ 同一筆訂單被揭露兩次<br/>就是兩個獨立的稽核事實，不可被冪等鍵折疊掉（§6.6.1／§6.6.3）
             ACC-->>GW: auditLogId
 
@@ -4347,8 +4233,7 @@ sequenceDiagram
 3. **快照不存值，只存欄位名。** `before_snapshot`／`after_snapshot` 一律是 `{"revealedFields":[...]}`；把 PII 寫進稽核快照，等於把「保護個資」的機制變成「複製個資」的機制，而稽核表的保留期是 730 天。
 4. **揭露欄位是白名單**：`name`／`phone`／`fullAddress`／`zipCode`，不得順手多回 email、身分證、付款資訊（§8.1.5）。
 
-> ✅ **已定版：不通知賣家，但必落稽核。** `ORDER_PII_REVEAL` 的稽核列 `notify_seller` **顯式寫入 `false`**，揭露不發完成事件、不通知賣家；揭露本身則**完整落庫**（actor／時刻／訂單／`revealedFields`／`operation_reason`／UA），`risk_level='high'` 計入 UI 的「風險操作 N 項」。
-> **必須說清楚這些稽核面都在平台側**：稽核 API（§6.1.11）掛 `requireAdmin()`、結束摘要是給操作者的查詢、§6.3.2 全書**只有一個** MQ 事件而 `notify_seller=false` 就不發 ⇒ **賣家在本期對「有人看了我的買家收件資訊」是完全不可見的**。這是本定版接受的**已知代價**（兩條出路見 [ADR：停權即時失效、通知通道與 PII 揭露](/docs/adr/2026-09-18-adm-delegation-suspension-and-notification.md)）；**不得**把它表述成「賣家的知情權由稽核保障」——被保障的是**平台的可稽核性**。
+> `ORDER_PII_REVEAL` 必落稽核；操作理由與案件編號從所屬工作階段讀取。逐筆揭露不發賣家通知，賣家活動查詢依 D76 由 B4-6b2f 提供。
 > **業務理由**：查看訂單是**高頻讀取**，通知是**低頻推播**，兩者的節奏差一個數量級。每揭露一次就推一則「管理員完成了一次操作」，賣家一天內會收到數十則語意相同的訊息，**被稀釋的是通知本身的鑑別力**——真正需要他立刻反應的那幾則（代行改了商品價格、代行發了貼文）會淹沒在噪音裡。⇒ 不通知不是少做一件事，是把賣家的注意力留給真的需要他的事件；知情權沒有被放棄，只是換成**可查**而不是**被推播**。
 > **不得依賴 DB 的 `DEFAULT true`**：`docs/modules/delegation.md` §6 的 DEFAULT 之所以是 `true`，是為了寫入類操作（改商品、發貼文）——揭露路徑**沒有**「通知賣家」勾選框，落到預設就會**靜默地**通知。這一處必須顯式寫 `false`，且它是 intent 階段寫入（confirm 只讀不寫）。
 > **方向改變的成本刻意留得很低**（這是附帶好處，不是理由）：稽核事實已完整保留，日後若裁決為「要通知」，可依 `action='ORDER_PII_REVEAL'` 的稽核列由維運補發（§12.4 的「補通知」SQL）；反過來，已經發出去的通知收不回。
@@ -4424,7 +4309,7 @@ sequenceDiagram
     participant PRD as product-service
     participant MQ as RabbitMQ
 
-    BFF->>GW: POST /admin/sellers/{storeId}/products/batch-unpublish<br/>Idempotency-Key: K｜operationReason 必填｜items[1..50]
+    BFF->>GW: POST /admin/sellers/{storeId}/products/batch-unpublish<br/>Idempotency-Key: K｜items[1..50]
     GW->>GW: delegatedHandle 宣告 cap=products.publish
     GW->>ACC: ① GetCurrentSession → Q1／Q2／Q3（**整批只付一次**）
     ACC-->>GW: status／target／capabilities
@@ -4432,7 +4317,7 @@ sequenceDiagram
     SEL-->>GW: 店家狀態（lifecycle_status）
     Note over GW: 店家已停權／關店／刪帳號 ⇒ 9272 · 422，整批不執行（§8.1.3 第 8 項）
 
-    alt 整批被拒（capability 不足／items 超量／productId 重複／operationReason 缺）
+    alt 整批被拒（capability 不足／items 超量／productId 重複）
         GW-->>BFF: response.Biz（HTTP 200）＋非零 code（9262／9260／9276）<br/>**沒有 results**——逐項根本沒開始跑
         Note over GW,BFF: 9276 DELEGATION_BATCH_PARTIAL_FAILED **只用於整批被拒**；<br/>部分失敗絕不使用它（見下方讀法 1）
     else 批次被受理
@@ -4446,7 +4331,7 @@ sequenceDiagram
         GW->>PRD: ④ BatchUpdateSellerProductStatus<br/>items[i] 帶 expectedVersion ＋ **auditLogId_i**（Gateway 填入、領域服務原樣回音）<br/>服務端逐項 try-catch ＋ 逐項 version CAS，**不用單一大交易**
         PRD-->>GW: 逐項 result：ok／code（9275／9266）／version／auditLogId 回音
 
-        GW->>ACC: ⑤ ConfirmAuditResultBatch（N 筆 SUCCEEDED／FAILED）<br/>**單一交易**：UPDATE N 列稽核 → 為 notify_seller=true 者發出完成事件
+        GW->>ACC: ⑤ ConfirmAuditResultBatch（N 筆 SUCCEEDED／FAILED）<br/>**單一交易**：UPDATE N 列稽核
         ACC-->>GW: 逐項 auditLogId ＋ result 回音
 
         GW-->>BFF: 200｜**頂層 code 恆為 0**｜data.requested／succeeded／failed／results[]
@@ -4605,7 +4490,7 @@ UPDATE product
 | 冪等 | 批次帶一把 `Idempotency-Key`，逐項的冪等鍵派生為 `{key}:{resourceId}`，重送不會重複寫入（§6.6.1） |
 | 回應 | HTTP 200 ＋ 逐項結果。**全成功與部分失敗一律 `code: 0`**，以 `data.failed > 0` ＋ 逐項各自的 `code` 表達失敗，**禁止整批假成功**、也**禁止**用非零的 envelope `code` 表達部分失敗——前端的 `unwrapUpstreamData` 對 `code !== 0` 會把整包判為失敗，逐項結果會被整批丟掉。`DELEGATION_BATCH_PARTIAL_FAILED` 保留給「整批被拒」 |
 | 事件 | 只有成功的項產生 完成事件，**每一項各發一則事件**，走既有機制。**本期不做合併**：合併需要一個窗口（等多久）與一個合併鍵（依什麼併），兩者都沒有定義；寫「由 notification-service 合併呈現」等於把一個不存在的機制寫成契約 —— 賣家實際會收到 N 則通知，而文件說會收到 1 則 |
-| 原因 | 批次操作的 `operationReason` **必填**（UI 的「批次下架需先確認原因」即此） |
+| 原因 | 本批各操作列由共同的 session 透過 `session_id` 取得理由，不在批次請求重複傳送 |
 
 #### 7.4.5 順序保證與不保證
 
@@ -4680,8 +4565,7 @@ sequenceDiagram
             else session 有效或僅到期
                 ACC-->>W: auditLogId（重試時 replayed=true，回同一列）
                 W->>SDB: 同 tx 發布貼文（只改 publish_status ＋ published_at）<br/>schedule_state='done'，清 lease<br/>單列 CAS（述詞含 pending＋租約持有者＋deleted_at／hidden_at）<br/>rows=0 即放棄本次發布，不做下一步（§7.6.2）
-                W->>ACC: ConfirmAuditResult SUCCEEDED（同 tx 發出事件）
-                ACC->>MQ: delegation.operation.completed
+                W->>ACC: ConfirmAuditResult SUCCEEDED（同 tx 更新稽核）
             end
         end
     end
@@ -4786,7 +4670,7 @@ UPDATE cms_post
 
 **定版：會執行。**
 
-理由：**排程發布在建立當下就已完成全部授權**——capability（`posts.publish`）已驗、`operationReason` 已填、稽核 intent 已落、目標與資源歸屬已綁定。到期的是「**操作者的操作權**」，不是「**已授權動作的效力**」。這兩者是不同的東西：
+理由：**排程發布在建立當下就已完成全部授權**——capability（`posts.publish`）已驗、稽核 intent 已落、目標與資源歸屬已綁定；理由由該 session 提供。到期的是「**操作者的操作權**」，不是「**已授權動作的效力**」。這兩者是不同的東西：
 
 - 到期之後 ADM **不能再**下新命令（任何互動式請求一律 `DELEGATION_SESSION_EXPIRED`）。
 - 到期之前已經下達、只是延後生效的命令，其效力來自下達當下的授權，不因操作者後來離開而失效。
@@ -5955,7 +5839,7 @@ UPDATE delegation.delegated_operation_sessions
 ```sql
 SELECT id, session_id, actor_admin_id, target_store_id,
        capability, action, resource_type, resource_id,
-       operation_reason, correlation_id, request_id,
+       correlation_id, request_id,
        created_at, resource_version_before
   FROM delegation.admin_operation_audit_logs
  WHERE result = 'PENDING'
@@ -5987,8 +5871,6 @@ SELECT id, session_id, actor_admin_id, target_store_id,
 | `request_id`／`correlation_id` | **維運工單號**（同一個值填兩欄即可） | 兩欄是 NOT NULL 追溯欄位，補正列沒有 HTTP 請求可繼承。填工單號讓「誰依據什麼做的補正」可回查；不要沿用 `:src` 的值——那會讓兩列看起來像同一次請求產生的 |
 | `risk_level` | **`'low'`** | 補正是紀錄行為，不觸及賣家資料。填 `high` 會污染 UI 的「風險操作 N 項」KPI |
 | `result` | `'SUCCEEDED'`，`confirmed_at = now()` | 補正這個動作本身是確定完成的（滿足 `admin_operation_audit_logs_confirmed_check`）；它不是「待確認」 |
-| `notify_seller` | **`false`** | 維運補正不對賣家發通知，因此不建立 完成事件 |
-| `operation_reason` | **必填**，1–100 字，寫明判定依據 | 補正列不屬於 `docs/modules/delegation.md` §6 三態中「被拒絕的列」那一態（它是一個確實發生的維運動作），因此不適用可空。例：「依 product.version 已由 7 前進至 8，判定 #123 的領域寫入成功，confirm 未回」 |
 | `before_snapshot` | `{"correctedAuditLogId": <:src.id>, "basis": "<對帳查詢與結果>"}` | 被補正列的 id 與判定依據的落點 |
 | `after_snapshot` | 補正後認定的結果（`{"correctedResult": "SUCCEEDED"}` 或 `"FAILED"`） | 讓「補正成什麼」可機械讀取，不必解析中文 |
 | `idempotency_key` | 一個**在該 session 內未用過**的值，建議 `correction:<:src.id>` | `uq_aoal_session_idempotency` 是 `(session_id, idempotency_key)`；沿用 `:src` 的鍵會直接撞唯一鍵。用 `correction:` 前綴同時保證「同一列不會被補正兩次」 |
@@ -6099,7 +5981,7 @@ SELECT id, seller_id, schedule_state, scheduled_publish_at,
 SELECT id, session_id, actor_admin_id, target_store_id,
        capability, action, resource_type, resource_id,
        resource_version_before, resource_version_after,
-       notify_seller, operation_reason,
+
        correlation_id, request_id, biz_code, created_at, confirmed_at
   FROM delegation.admin_operation_audit_logs
  WHERE result = 'FAILED'
@@ -6128,7 +6010,7 @@ SELECT id, session_id, actor_admin_id, target_store_id,
 把它寫成程式就是造一個會定期猜錯的東西。
 
 **驗證**：處置後該列在下一輪查詢中已有對應的 `AUDIT_CORRECTION` 列（或已被判為第三種答案並記錄於工單）；
-若補了通知，以 `audit_log_id` 查 notification-service 的投遞紀錄確認賣家實際收到（判準與 ④ 相同：`notified_at` 只代表事件發出）。
+逐筆寫入沒有通知事件；本次補正只會新增稽核列，不會建立賣家通知。
 
 ---
 
@@ -6190,7 +6072,6 @@ UPDATE delegation.seller_delegation_authorizations
 | **integration** | **通知消費端冪等**（notification-service ＋ 真 DB） | ① **重送同一則完成事件**（同一個 `audit_log_id`）→ 賣家站內訊息**恰一則**；第二次由既有 `UNIQUE (user_id, user_type, event_type, reference_id)` 擋下，consumer **視為成功 ack**（不進 DLQ、不無限重試）；② 兩則不同 `audit_log_id` 的事件 → **兩則**訊息 | 去重由 `reference_id = audit_log_id` 承擔（§4.5、`pkg/mq/events.go`），**不是**由 `event_id` 承擔。①防的是重複通知；②防的是把去重鍵寫成 session 級——那會讓同一個 session 的第二次操作**靜默不通知**，而且沒有任何錯誤 |
 | **integration** | 排程發布（social-service） | ① 排程時間到 → 發布成功且寫稽核；② **建立排程的 session 已到期 → 排程仍執行**；③ **該 session 被撤銷 → 未執行的排程被取消**；④ 兩個 worker 副本不重複發布；⑤ **排程 `pending` → 賣家刪除貼文 → 到點斷言未發布且 `schedule_state='cancelled_by_deletion'`**；⑥ 同上但走平台強制下架 → `cancelled_by_governance`；⑦ **反向對照：未刪除也未下架者到點必須發布** | ②③是同一個機制的兩面，只測一面會讓另一面靜默錯誤。⑦ 是 ⑤⑥ 的鑑別力：沒有它，一個「永遠不發布」的壞 worker 也會讓 ⑤⑥ 全綠。 |
 | **integration** | **店家狀態逐次重驗（第 8 項，互動路徑）** | ① 建立 session → 店家轉 `suspended` → **下一次代行寫入**回 9272，且**該筆 domain write 未發生**（回領域 DB 斷言資源未變）；② 同上，**下一次代行讀取**（`GET .../products`）同樣回 9272——**唯讀路徑不得放行**；③ ①之後再打**任一**代行請求 → 改回 **9271**（session 已轉終態），且 `GET /admin/delegated-operations/current` 回 `status='revoked'`、`revision` 已 +1、`revoke_reason='store_not_operable'`；④ 店家轉 `closed` → 拒絕並轉終態，但**碼是 9265 不是 9272**（`GetSeller` 把關店視同不存在，見 §8.1.3 第 8 項 ⛔ 段落）；店家不存在 → 同樣回 **9265**；⑤ **`GET current` 本身不跑第 8 項**：店家已停權時該端點仍必須回 200 ＋ session summary（而非 422）——否則前端永遠讀不到終態、工作區切不成阻擋畫面；⑥ **反向對照：`status='active'` 且未刪除者，同樣的請求必須成功**；⑦ **上游不可用**（單體 seller 回 `UNAVAILABLE`）→ 回 **9280**，domain write 未發生，且 **session 仍為 `active`**（`GET current` 斷言）——不得因為一次上游抖動就轉終態 | ⑤⑥⑦ 三條各自是前四條的鑑別力來源：⑥ 防「永遠拒絕」的壞實作、⑤ 防「把第 8 項掛到 session 端點」這個很自然但會讓 UI 卡死的錯掛、⑦ 防「確知」與「不知道」被混成同一條路徑（§8.1.3 明列的最易錯點）。**①與②必須各測一條**：一份「只在 mutation 路徑掛第 8 項」的實作會讓①綠②紅，而②正是「工作階段立即失效」與「只擋寫入」那個被否決選項的分界 |
-| **contract** | 與 hawkr-admin 的九支既有測試對齊（見下方「跨 repo 對齊」） | 逐條鏡像斷言：envelope `code` 為**數字 0** 且 `data` key 存在／`caseReference` 為 string 或**顯式 `null`**（Go `*string` 且**無 `omitempty`**）／`status` 恰為三個**小寫**值／`revision` 為非負安全整數／`capabilities` 非空去重且全落在九值內／**`ttlSeconds ∈ [1,1800]` 且 `expiresAt − issuedAt ∈ (0,1800s]`**（**同波前 admin repo 的值是 900，兩邊對不上時以本書為準並立即改前端**）／`operationCredential` 長度 16–8192 且不含空白／`;`／`,`／`reasonCode` 與 `caseReference` **原字串回音**／`DELETE` 回 `200 {code:0,data:{ended:true}}` 且對已終止 session 仍回同樣的 200<br/>**＋案件編號最低門檻的兩條負向斷言**：`caseReference` 長度 <4 或不含數字 ⇒ **9260**（`"1"`／`"----"` 皆須被拒）；某店家**從未開通** ⇒ preflight 回 `allowed:false` ＋ **9286**（逐店開通之下這是常態路徑，不是例外路徑，必須有正向測試），而**已撤回**的店家回 **9264**——**兩條都要，且必須是兩個不同的 case**：只寫一條的話，一份把兩種情形合成同一個碼的實作照樣全綠 | 這些斷言全部是「後端看起來 200 成功、UI 靜默失效」的形狀（§3.1.2／§3.1.3），**沒有任何錯誤 log 會告訴你踩到了** |
 | **contract** | 前端 fail-closed 五類各至少一條（A–E） | **A**（入口消失）：preflight 對「賣家不存在」**不得回 404**、對「服務暫時不可用」**不得回 503**，一律 `200 {allowed:false}`；**B**（契約作廢）：`capabilities` **空陣列 → 前端整份契約作廢**，因此後端**任何**路徑都不得回空陣列（含 `allowed:false` 的 preflight）——這是唯一仍會讓契約作廢的形狀，必須有專門的負向測試；至於 `capabilities` 出現**第 10 個值**，前端會忽略該值、保留已知，**不再是契約作廢**，它的同波保證不在契約測試層重複；**C**（進不了工作區）：create 回應缺 `operationCredential`／時間戳 4 位小數／`status` 大寫 → 各一條負向測試；**D**（結束卡死）：`DELETE` 回 `202`／`{ended:false}`／裸 `404` → 各一條負向測試斷言後端**不會**產生這些回應；**E**（輪詢誤判）：`GET current` 只能由 credential 解析 session，**不接受 storeId query** | 五類的共同特徵是後端無感。契約測試是唯一能在後端這側抓到它們的地方 |
 | **contract** | **稽核 API 的回應形狀**（§6.1.11 兩支） | ① `audit-logs` 每一列**必有** `actor`（`adminId`／`displayName`）與 `target`（`storeId`／`sellerAccountId`／`storeName`），且兩個物件的**欄位集合與 `GET summary` 的同名物件相等**（前端一份 parser 的前提）；② 回應**任一層都不得出現** `beforeSnapshot`／`afterSnapshot`／`before_snapshot`／`after_snapshot` 四個鍵中的任何一個（**負向斷言**）；③ `result='PENDING'` 的列必須**出現在 `records` 內**（不得被過濾掉），且 `confirmedAt` 為 `null`、`changedFields` 為 `[]`；④ `GET summary` 必回 `auditRetentionDays`，且其值**等於**當前 稽核保留天數 730（`internal/model.DelegationAuditRetentionDays`）（測試需以非預設值跑一次） | 四條都是「畫面看起來對、契約已經偏離」的形狀。**鑑別力逐條**：①漏了之後前端只能拿 session 級的 actor／target 冒充逐列快照，改名情境永遠對不上，而畫面上看不出來；②**把快照掛上 DTO 不會讓任何既有測試轉紅**，只會在某天回一包 6.4 MB，這條負向斷言是該定版的唯一機械保證；③被過濾掉之後 `pendingAuditCount` 與列表互相矛盾（摘要說有 N 筆、列表一列都看不到），而操作者手上沒有第二個查法（§12.4 ② 的 SQL 是維運路徑）；④**用預設值 730 測不出鑑別力**——寫死 `"730"` 的實作與正確實作在預設環境下完全一致 |
 | **contract** | **代行授權維護的七支端點**（§6.1.15） | ① **路由清冊**：七條路徑**逐字**加進 `delegated_route_assert_test.go` 的 `admOnly`（5 → 12），總數 31 → 38；斷言七條全部已掛載、且**七條皆不在 `adminNoAuth` 群組內**。⚠️ **registry 20 與 `adminNoAuth` 白名單 26 兩個數字不動**（那七支走 `requireAdmin`、不進 registry）；② **依賴閉包的鑑別力**：送 `["products.write"]`（缺 `products.read`）必須回 **9287**，而**拿掉閉包驗證後這條要轉紅**；③ **9264 與 9286 不得互換**：對「已撤回」的店打端點 5 回 9264、對「從未開通」的店打端點 5 回 9286，兩條各一；④ **全量取代語意**：帶 `effectiveUntil` 的授權列，以**不帶該欄**的 body 打端點 5 之後，回應的 `effectiveUntil` 必須是 `null`（不是沿用舊值）；⑤ **冪等**：端點 6 對已撤回的列回 `code:0 ＋ alreadyRevoked:true ＋ revokedSessionIds:[]`，且 `revokedAt` 仍是**第一次**的值；⑥ `*string` 可空欄位加上 `omitempty` 必須轉紅、空陣列不得序列化成 `null` | ①擋的是**最貴的一種誤掛**：一支被誤放進 credential-only 群組的開通端點，等於讓任何持有 operation credential 的人替自己開通任意店家的任意能力，而它**在 diff 裡看不出來**（兩個 group 的註冊行長得一模一樣）。②③④三條各自對應一種「回 200、畫面正確、資料錯了」的形狀：②是 DB 收得下但畫面憑空少一項；③是把管理員導向相反的處置；④是把一個有期限的授權**靜默**變成永久授權 |

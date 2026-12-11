@@ -313,13 +313,12 @@ export default function SessionAuditConsole({
 							</strong>
 						</li>
 						<li>
-							<MaterialSymbol name="notifications_active" />
-							<span>賣家通知</span>
+							<MaterialSymbol name="assignment" />
+							<span>代行原因</span>
 
 							<strong>
-								{report.notifiedSeller
-									? "本次已發送賣家通知"
-									: "本次未發送通知"}
+								{report.session.reason.label} · 案件編號{" "}
+								{report.session.caseReference}
 							</strong>
 						</li>
 						<li>
@@ -548,7 +547,7 @@ export default function SessionAuditConsole({
 												</span>
 											</td>
 											<td className="adm-audit-col-reason">
-												{entry.operationReason || "—"}
+												{report?.session.reason.label || entry.reasonLabel}
 											</td>
 											<td className="adm-audit-col-summary">
 												{changeSummaryOf(entry)}

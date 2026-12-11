@@ -125,22 +125,18 @@ type DelegatedProductSkuInput struct {
 }
 
 type DelegatedProductCreateRequest struct {
-	OperationReason string                          `json:"operationReason"`
-	NotifySeller    *bool                           `json:"notifySeller"`
-	Name            string                          `json:"name"`
-	CategoryID      string                          `json:"categoryId"`
-	Description     *ProductDescriptionInput        `json:"description"`
-	Images          []DelegatedProductImageInput    `json:"images"`
-	Skus            []DelegatedProductSkuInput      `json:"skus"`
-	Origin          string                          `json:"origin"`
-	Certifications  []DelegatedProductCertification `json:"certifications"`
-	Hashtags        []string                        `json:"hashtags"`
+	Name           string                          `json:"name"`
+	CategoryID     string                          `json:"categoryId"`
+	Description    *ProductDescriptionInput        `json:"description"`
+	Images         []DelegatedProductImageInput    `json:"images"`
+	Skus           []DelegatedProductSkuInput      `json:"skus"`
+	Origin         string                          `json:"origin"`
+	Certifications []DelegatedProductCertification `json:"certifications"`
+	Hashtags       []string                        `json:"hashtags"`
 }
 
 type DelegatedProductUpdateRequest struct {
 	ExpectedVersion string                          `json:"expectedVersion"`
-	OperationReason string                          `json:"operationReason"`
-	NotifySeller    *bool                           `json:"notifySeller"`
 	Name            *string                         `json:"name"`
 	CategoryID      *string                         `json:"categoryId"`
 	Description     *ProductDescriptionInput        `json:"description"`
@@ -155,8 +151,6 @@ type DelegatedProductUpdateRequest struct {
 
 type DelegatedProductStatusRequest struct {
 	ExpectedVersion string `json:"expectedVersion"`
-	OperationReason string `json:"operationReason"`
-	NotifySeller    *bool  `json:"notifySeller"`
 }
 
 type DelegatedBatchUnpublishItem struct {
@@ -165,9 +159,7 @@ type DelegatedBatchUnpublishItem struct {
 }
 
 type DelegatedBatchUnpublishRequest struct {
-	OperationReason string                        `json:"operationReason"`
-	NotifySeller    *bool                         `json:"notifySeller"`
-	Items           []DelegatedBatchUnpublishItem `json:"items"`
+	Items []DelegatedBatchUnpublishItem `json:"items"`
 }
 
 type DelegatedBatchResultItem struct {
@@ -268,10 +260,6 @@ func (h *Holder) CreateDelegatedProduct(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reason, ok := validateOperationReason(c, body.OperationReason)
-	if !ok {
-		return
-	}
 	if !validateProductName(c, &body.Name) ||
 		!validateProductCategoryID(c, &body.CategoryID) ||
 		!validateProductDescription(c, body.Description) ||
@@ -292,20 +280,18 @@ func (h *Holder) CreateDelegatedProduct(c *gin.Context) {
 
 	orch := h.orchestrator()
 	result, denial := orch.Orchestrate(c.Request.Context(), delegation.Spec{
-		Session:         req.Session,
-		Action:          "PRODUCT_CREATE",
-		ResourceType:    "product",
-		ReadCap:         authz.AdminCapProductsRead,
-		WriteCap:        authz.AdminCapProductsWrite,
-		SnapshotFields:  nil,
-		ResourceName:    body.Name,
-		OperationReason: reason,
-		NotifySeller:    notifySellerOrDefault(body.NotifySeller),
-		IdempotencyKey:  req.IdempotencyKey,
-		PayloadHash:     payloadHash,
-		RequestID:       req.RequestID,
-		CorrelationID:   req.CorrelationID,
-		UserAgent:       req.UserAgent,
+		Session:        req.Session,
+		Action:         "PRODUCT_CREATE",
+		ResourceType:   "product",
+		ReadCap:        authz.AdminCapProductsRead,
+		WriteCap:       authz.AdminCapProductsWrite,
+		SnapshotFields: nil,
+		ResourceName:   body.Name,
+		IdempotencyKey: req.IdempotencyKey,
+		PayloadHash:    payloadHash,
+		RequestID:      req.RequestID,
+		CorrelationID:  req.CorrelationID,
+		UserAgent:      req.UserAgent,
 		Write: func(ctx context.Context, dctx *commonpb.DelegationContext) (*delegation.Resource, *delegation.Denial) {
 			images := make([]*productpb.ProductImage, 0, len(body.Images))
 			for _, img := range body.Images {
@@ -360,10 +346,6 @@ func (h *Holder) UpdateDelegatedProduct(c *gin.Context) {
 	if !validateExpectedVersion(c, body.ExpectedVersion) {
 		return
 	}
-	reason, ok := validateOperationReason(c, body.OperationReason)
-	if !ok {
-		return
-	}
 	if !validateProductName(c, body.Name) ||
 		!validateProductCategoryID(c, body.CategoryID) ||
 		!validateProductDescription(c, body.Description) ||
@@ -392,20 +374,18 @@ func (h *Holder) UpdateDelegatedProduct(c *gin.Context) {
 	var before *DelegatedProductDetail
 	orch := h.orchestrator()
 	result, denial := orch.Orchestrate(c.Request.Context(), delegation.Spec{
-		Session:         req.Session,
-		Action:          "PRODUCT_UPDATE",
-		ResourceType:    "product",
-		ReadCap:         authz.AdminCapProductsRead,
-		WriteCap:        authz.AdminCapProductsWrite,
-		SnapshotFields:  nil,
-		OperationReason: reason,
-		NotifySeller:    notifySellerOrDefault(body.NotifySeller),
-		IdempotencyKey:  req.IdempotencyKey,
-		PayloadHash:     payloadHash,
-		RequestID:       req.RequestID,
-		CorrelationID:   req.CorrelationID,
-		UserAgent:       req.UserAgent,
-		ResourceID:      productID,
+		Session:        req.Session,
+		Action:         "PRODUCT_UPDATE",
+		ResourceType:   "product",
+		ReadCap:        authz.AdminCapProductsRead,
+		WriteCap:       authz.AdminCapProductsWrite,
+		SnapshotFields: nil,
+		IdempotencyKey: req.IdempotencyKey,
+		PayloadHash:    payloadHash,
+		RequestID:      req.RequestID,
+		CorrelationID:  req.CorrelationID,
+		UserAgent:      req.UserAgent,
+		ResourceID:     productID,
 		ReadBefore: func(ctx context.Context, dctx *commonpb.DelegationContext) (*delegation.Resource, *delegation.Denial) {
 			res, denial := h.readProduct(ctx, req.StoreID, productID, dctx)
 			if denial != nil {
@@ -511,27 +491,21 @@ func (h *Holder) changeDelegatedProductStatus(c *gin.Context, action, targetStat
 	if !validateExpectedVersion(c, body.ExpectedVersion) {
 		return
 	}
-	reason, ok := validateOperationReason(c, body.OperationReason)
-	if !ok {
-		return
-	}
 
 	orch := h.orchestrator()
 	result, denial := orch.Orchestrate(c.Request.Context(), delegation.Spec{
-		Session:         req.Session,
-		Action:          action,
-		ResourceType:    "product",
-		ReadCap:         authz.AdminCapProductsRead,
-		WriteCap:        authz.AdminCapProductsPublish,
-		SnapshotFields:  delegation.ScopeProductStatus(),
-		OperationReason: reason,
-		NotifySeller:    notifySellerOrDefault(body.NotifySeller),
-		IdempotencyKey:  req.IdempotencyKey,
-		PayloadHash:     payloadHash,
-		RequestID:       req.RequestID,
-		CorrelationID:   req.CorrelationID,
-		UserAgent:       req.UserAgent,
-		ResourceID:      productID,
+		Session:        req.Session,
+		Action:         action,
+		ResourceType:   "product",
+		ReadCap:        authz.AdminCapProductsRead,
+		WriteCap:       authz.AdminCapProductsPublish,
+		SnapshotFields: delegation.ScopeProductStatus(),
+		IdempotencyKey: req.IdempotencyKey,
+		PayloadHash:    payloadHash,
+		RequestID:      req.RequestID,
+		CorrelationID:  req.CorrelationID,
+		UserAgent:      req.UserAgent,
+		ResourceID:     productID,
 		ReadBefore: func(ctx context.Context, dctx *commonpb.DelegationContext) (*delegation.Resource, *delegation.Denial) {
 			return h.readProduct(ctx, req.StoreID, productID, dctx)
 		},
@@ -570,10 +544,6 @@ func (h *Holder) BatchUnpublishDelegatedProducts(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reason, ok := validateOperationReason(c, body.OperationReason)
-	if !ok {
-		return
-	}
 	if len(body.Items) < 1 || len(body.Items) > maxPageSize {
 		response.BizStatus(c, bizcode.DelegationInvalidCommand, "items 需為 1–50 筆")
 		return
@@ -603,14 +573,12 @@ func (h *Holder) BatchUnpublishDelegatedProducts(c *gin.Context) {
 
 		SnapshotFields: delegation.ScopeProductStatus(),
 
-		OperationReason: reason,
-		NotifySeller:    notifySellerOrDefault(body.NotifySeller),
-		IdempotencyKey:  req.IdempotencyKey,
-		PayloadHash:     payloadHash,
-		RequestID:       req.RequestID,
-		CorrelationID:   req.CorrelationID,
-		UserAgent:       req.UserAgent,
-		Items:           items,
+		IdempotencyKey: req.IdempotencyKey,
+		PayloadHash:    payloadHash,
+		RequestID:      req.RequestID,
+		CorrelationID:  req.CorrelationID,
+		UserAgent:      req.UserAgent,
+		Items:          items,
 		ReadBatch: func(ctx context.Context, dctx *commonpb.DelegationContext) (map[string]*delegation.Resource, *delegation.Denial) {
 			ids := make([]string, 0, len(items))
 			for _, it := range items {

@@ -4,7 +4,6 @@ import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
-import { targetStoreLabel } from "@/features/delegated-operations/confirm-content";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
 import { ossImageUrl } from "@/lib/media/cdn";
 import type { StorefrontWriteResult } from "@/lib/seller/repo";
@@ -28,8 +27,6 @@ export interface SellerProfileBrandingProps {
 
 	storeEtag: string;
 
-	savedStoreName?: string | null;
-
 	readOnly?: boolean;
 }
 
@@ -49,7 +46,6 @@ export function SellerProfileBranding({
 	onError,
 	onUploadingChange,
 	storeEtag,
-	savedStoreName,
 	readOnly = false,
 }: SellerProfileBrandingProps) {
 	const scope = useSellerDataScope();
@@ -139,23 +135,6 @@ export function SellerProfileBranding({
 			setBusy: (v: boolean) => void,
 		) => {
 			const logo = field === "logo";
-			const decision = await scope.confirmMutation({
-				title: logo ? "更換商店頭像" : "更換商店封面",
-				intent: `以 ADM 身分替「${targetStoreLabel(
-					savedStoreName || storeName,
-					scope.ownerStoreId,
-				)}」${logo ? "更換商店頭像" : "更換商店封面"}`,
-				hint: "圖片會立即顯示在買家看到的商店頁。",
-				reasonPlaceholder: logo
-					? "例：協助更換商店頭像"
-					: "例：協助更換商店封面",
-				expectedVersion: storeEtag,
-				confirmLabel: "確認更換",
-			});
-			if (!decision.ok) {
-				replaceLocalPreview(field, null);
-				return;
-			}
 			setBusy(true);
 			try {
 				const uploaded = await scope.repos.media.uploadImageFile(file);
@@ -163,12 +142,12 @@ export function SellerProfileBranding({
 					? await scope.repos.storefront.updateStoreLogo(
 							storeEtag,
 							uploaded.stagedToken,
-							decision.meta,
+							{ expectedVersion: storeEtag },
 						)
 					: await scope.repos.storefront.updateStoreCover(
 							storeEtag,
 							uploaded.stagedToken,
-							decision.meta,
+							{ expectedVersion: storeEtag },
 						);
 				await onSaved(written);
 			} catch (e) {
@@ -178,15 +157,7 @@ export function SellerProfileBranding({
 				setBusy(false);
 			}
 		},
-		[
-			onError,
-			onSaved,
-			replaceLocalPreview,
-			savedStoreName,
-			scope,
-			storeName,
-			storeEtag,
-		],
+		[onError, onSaved, replaceLocalPreview, scope, storeEtag],
 	);
 
 	const onFileInput =

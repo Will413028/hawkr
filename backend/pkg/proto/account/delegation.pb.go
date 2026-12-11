@@ -256,21 +256,17 @@ func (x *ReasonOption) GetCaseReferenceRequired() bool {
 // OperationSessionSummary 是對外唯一的工作階段投影。
 // 絕不得包含 operation credential、seller token、access/refresh token。
 type OperationSessionSummary struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	SessionId   string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`       // TSID 數字字串
-	DisplayCode string                 `protobuf:"bytes,2,opt,name=display_code,json=displayCode,proto3" json:"display_code,omitempty"` // OPS- ＋ base36(id) 左補零至 13 碼（完整值不截斷），見 §5.1.1
-	Target      *DelegationTarget      `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
-	Actor       *DelegationActor       `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
-	Reason      *DelegationReason      `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
-	// case_reference 未設定時必須輸出 JSON null，不可省略。
-	//
-	//	Go 端 DTO 用 *string 且**不得**加 omitempty；Java 端不得用 NON_NULL。
-	//	proto3 以 optional 標記，讓 Gateway 能區分「空字串」與「未設定」。
-	CaseReference *string  `protobuf:"bytes,6,opt,name=case_reference,json=caseReference,proto3,oneof" json:"case_reference,omitempty"`
-	Capabilities  []string `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`            // 9 個封閉列舉的子集，非空、去重
-	IssuedAt      string   `protobuf:"bytes,8,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`    // ISO 8601 UTC，秒精度，Z 結尾
-	ExpiresAt     string   `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // 同上；一經核發永不變動
-	Status        string   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`                       // active | expired | revoked（小寫）
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`       // TSID 數字字串
+	DisplayCode   string                 `protobuf:"bytes,2,opt,name=display_code,json=displayCode,proto3" json:"display_code,omitempty"` // OPS- ＋ base36(id) 左補零至 13 碼（完整值不截斷），見 §5.1.1
+	Target        *DelegationTarget      `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	Actor         *DelegationActor       `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	Reason        *DelegationReason      `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	CaseReference string                 `protobuf:"bytes,6,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
+	Capabilities  []string               `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`            // 9 個封閉列舉的子集，非空、去重
+	IssuedAt      string                 `protobuf:"bytes,8,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`    // ISO 8601 UTC，秒精度，Z 結尾
+	ExpiresAt     string                 `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // 同上；一經核發永不變動
+	Status        string                 `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`                       // active | expired | revoked（小寫）
 	// §4 數字對外 string 的例外（值域安全）：前端以 Number.isSafeInteger 驗證。
 	Revision      int64 `protobuf:"varint,11,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -343,8 +339,8 @@ func (x *OperationSessionSummary) GetReason() *DelegationReason {
 }
 
 func (x *OperationSessionSummary) GetCaseReference() string {
-	if x != nil && x.CaseReference != nil {
-		return *x.CaseReference
+	if x != nil {
+		return x.CaseReference
 	}
 	return ""
 }
@@ -465,8 +461,7 @@ type AuditLogEntry struct {
 	ResourceId            string                 `protobuf:"bytes,9,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
 	ResourceName          string                 `protobuf:"bytes,10,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
 	ResourceImageKey      string                 `protobuf:"bytes,11,opt,name=resource_image_key,json=resourceImageKey,proto3" json:"resource_image_key,omitempty"` // objectKey，非 URL（49 號設計書）
-	OperationReason       string                 `protobuf:"bytes,12,opt,name=operation_reason,json=operationReason,proto3" json:"operation_reason,omitempty"`
-	CaseReference         *string                `protobuf:"bytes,13,opt,name=case_reference,json=caseReference,proto3,oneof" json:"case_reference,omitempty"`
+	CaseReference         string                 `protobuf:"bytes,13,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
 	Result                string                 `protobuf:"bytes,14,opt,name=result,proto3" json:"result,omitempty"`                   // PENDING | SUCCEEDED | FAILED
 	BizCode               int32                  `protobuf:"varint,15,opt,name=biz_code,json=bizCode,proto3" json:"biz_code,omitempty"` // 沿用 §4.1 例外 2（Response int32 code）
 	ResourceVersionBefore string                 `protobuf:"bytes,16,opt,name=resource_version_before,json=resourceVersionBefore,proto3" json:"resource_version_before,omitempty"`
@@ -476,12 +471,6 @@ type AuditLogEntry struct {
 	RequestId             string                 `protobuf:"bytes,20,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	IdempotencyKey        string                 `protobuf:"bytes,21,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	UserAgent             string                 `protobuf:"bytes,23,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
-	// 語意 = 「代行完成事件已發布至 MQ 的時刻」，不是「賣家已收到」。
-	//
-	//	本期沒有 notification-service 回寫投遞結果的路徑，因此**不提供**
-	//	notification_status／notification_channels —— 回一個恆為 DELIVERED
-	//	的假值會讓稽核紀錄在爭議時反過來咬人。notify_seller=false 時為 null。
-	NotifiedAt *string `protobuf:"bytes,24,opt,name=notified_at,json=notifiedAt,proto3,oneof" json:"notified_at,omitempty"`
 	// 發起形態：interactive（操作者當下互動）／scheduled（代行期間設定的排程稍後自動執行）。
 	// 排程執行時工作階段通常已結束，授權事實只能靠 session_id ＋ 本欄一起舉證，故查詢面必須帶出。
 	Origin string `protobuf:"bytes,25,opt,name=origin,proto3" json:"origin,omitempty"`
@@ -491,6 +480,8 @@ type AuditLogEntry struct {
 	//	沿用本 message，那支端點的每一列 actor／target 必然互不相同。
 	Actor         *DelegationActor  `protobuf:"bytes,26,opt,name=actor,proto3" json:"actor,omitempty"`
 	Target        *DelegationTarget `protobuf:"bytes,27,opt,name=target,proto3" json:"target,omitempty"`
+	ReasonCode    string            `protobuf:"bytes,28,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ReasonLabel   string            `protobuf:"bytes,29,opt,name=reason_label,json=reasonLabel,proto3" json:"reason_label,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -602,16 +593,9 @@ func (x *AuditLogEntry) GetResourceImageKey() string {
 	return ""
 }
 
-func (x *AuditLogEntry) GetOperationReason() string {
-	if x != nil {
-		return x.OperationReason
-	}
-	return ""
-}
-
 func (x *AuditLogEntry) GetCaseReference() string {
-	if x != nil && x.CaseReference != nil {
-		return *x.CaseReference
+	if x != nil {
+		return x.CaseReference
 	}
 	return ""
 }
@@ -679,13 +663,6 @@ func (x *AuditLogEntry) GetUserAgent() string {
 	return ""
 }
 
-func (x *AuditLogEntry) GetNotifiedAt() string {
-	if x != nil && x.NotifiedAt != nil {
-		return *x.NotifiedAt
-	}
-	return ""
-}
-
 func (x *AuditLogEntry) GetOrigin() string {
 	if x != nil {
 		return x.Origin
@@ -705,6 +682,20 @@ func (x *AuditLogEntry) GetTarget() *DelegationTarget {
 		return x.Target
 	}
 	return nil
+}
+
+func (x *AuditLogEntry) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *AuditLogEntry) GetReasonLabel() string {
+	if x != nil {
+		return x.ReasonLabel
+	}
+	return ""
 }
 
 type PreflightRequest struct {
@@ -958,7 +949,7 @@ type CreateSessionRequest struct {
 	ActorDisplayName      string                 `protobuf:"bytes,2,opt,name=actor_display_name,json=actorDisplayName,proto3" json:"actor_display_name,omitempty"`
 	TargetStoreId         string                 `protobuf:"bytes,3,opt,name=target_store_id,json=targetStoreId,proto3" json:"target_store_id,omitempty"`
 	ReasonCode            string                 `protobuf:"bytes,4,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
-	CaseReference         *string                `protobuf:"bytes,5,opt,name=case_reference,json=caseReference,proto3,oneof" json:"case_reference,omitempty"` // 顯式未設定 = null
+	CaseReference         string                 `protobuf:"bytes,5,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
 	RequestedCapabilities []string               `protobuf:"bytes,6,rep,name=requested_capabilities,json=requestedCapabilities,proto3" json:"requested_capabilities,omitempty"`
 	RequestedTtlSeconds   int32                  `protobuf:"varint,7,opt,name=requested_ttl_seconds,json=requestedTtlSeconds,proto3" json:"requested_ttl_seconds,omitempty"`
 	IdempotencyKey        string                 `protobuf:"bytes,8,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -1028,8 +1019,8 @@ func (x *CreateSessionRequest) GetReasonCode() string {
 }
 
 func (x *CreateSessionRequest) GetCaseReference() string {
-	if x != nil && x.CaseReference != nil {
-		return *x.CaseReference
+	if x != nil {
+		return x.CaseReference
 	}
 	return ""
 }
@@ -2027,25 +2018,15 @@ func (x *RedeemHandoffData) GetSession() *OperationSessionSummary {
 }
 
 type RecordAuditIntentRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	SessionId    string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Capability   string                 `protobuf:"bytes,2,opt,name=capability,proto3" json:"capability,omitempty"`
-	Action       string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"` // DelegationAuditAction Value
-	ResourceType string                 `protobuf:"bytes,4,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
-	ResourceId   string                 `protobuf:"bytes,5,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"` // 建立類操作時為空字串（confirm 階段補寫）
-	ResourceName string                 `protobuf:"bytes,6,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
-	// 三態（§6.1.0 的表是 SSOT，本欄與 §5.1.3 的欄位可空性同源）：
-	//
-	//	寫入類 mutation → 必填；PII 揭露 → 必填；
-	//	讀取被拒絕而落的稽核列（STOREFRONT_READ／PRODUCT_READ／POST_READ／ORDER_READ）
-	//	→ 唯一可空的情境，傳空字串，稽核表存 NULL。
-	//
-	// 除上述第三態外，delegation 模組收到空字串一律回 INVALID_ARGUMENT，
-	//
-	//	不得靜默存成 NULL —— 稽核列少一個理由，事後就再也補不回來。
-	OperationReason       string `protobuf:"bytes,7,opt,name=operation_reason,json=operationReason,proto3" json:"operation_reason,omitempty"`
-	ResourceVersionBefore string `protobuf:"bytes,8,opt,name=resource_version_before,json=resourceVersionBefore,proto3" json:"resource_version_before,omitempty"`
-	BeforeSnapshotJson    string `protobuf:"bytes,9,opt,name=before_snapshot_json,json=beforeSnapshotJson,proto3" json:"before_snapshot_json,omitempty"` // allow-list 後的 JSON 字串；禁 token/PII
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SessionId             string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Capability            string                 `protobuf:"bytes,2,opt,name=capability,proto3" json:"capability,omitempty"`
+	Action                string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"` // DelegationAuditAction Value
+	ResourceType          string                 `protobuf:"bytes,4,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
+	ResourceId            string                 `protobuf:"bytes,5,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"` // 建立類操作時為空字串（confirm 階段補寫）
+	ResourceName          string                 `protobuf:"bytes,6,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	ResourceVersionBefore string                 `protobuf:"bytes,8,opt,name=resource_version_before,json=resourceVersionBefore,proto3" json:"resource_version_before,omitempty"`
+	BeforeSnapshotJson    string                 `protobuf:"bytes,9,opt,name=before_snapshot_json,json=beforeSnapshotJson,proto3" json:"before_snapshot_json,omitempty"` // allow-list 後的 JSON 字串；禁 token/PII
 	// GET 類（PII 揭露）刻意不去重，此欄留空；稽核表的唯一索引是
 	//
 	//	partial WHERE idempotency_key IS NOT NULL。
@@ -2056,16 +2037,6 @@ type RecordAuditIntentRequest struct {
 	// 請求 payload 的 SHA-256（allow-list 後）。GET 類無 payload 時留空；
 	// 有 payload 時必填 —— 「同一把 key 配不同 payload」只能靠它判定。
 	PayloadHash string `protobuf:"bytes,15,opt,name=payload_hash,json=payloadHash,proto3" json:"payload_hash,omitempty"`
-	// 「通知賣家」勾選狀態。在 intent 當下就已知，必須在這裡寫入；
-	//
-	//	ConfirmAuditResult 只讀不寫，否則本欄永遠只能是 true。
-	//
-	// proto3 scalar：「未設定」與 false 在 wire 上不可區分。寫入類端點
-	//
-	//	一律由 Gateway 顯式填 true（body 缺席時也填 true，§6.1.0），漏填
-	//	就是 false ⇒ W5 一列 outbox 都不建、賣家零通知且零錯誤訊號。
-	//	ORDER_PII_REVEAL 與 AUDIT_CORRECTION 反向：一律顯式填 false。
-	NotifySeller bool `protobuf:"varint,16,opt,name=notify_seller,json=notifySeller,proto3" json:"notify_seller,omitempty"`
 	// interactive | scheduled。排程觸發的發布走 scheduled，
 	// §7.6 的排程授權模型依賴本欄區分兩者。
 	Origin        string `protobuf:"bytes,17,opt,name=origin,proto3" json:"origin,omitempty"`
@@ -2145,13 +2116,6 @@ func (x *RecordAuditIntentRequest) GetResourceName() string {
 	return ""
 }
 
-func (x *RecordAuditIntentRequest) GetOperationReason() string {
-	if x != nil {
-		return x.OperationReason
-	}
-	return ""
-}
-
 func (x *RecordAuditIntentRequest) GetResourceVersionBefore() string {
 	if x != nil {
 		return x.ResourceVersionBefore
@@ -2199,13 +2163,6 @@ func (x *RecordAuditIntentRequest) GetPayloadHash() string {
 		return x.PayloadHash
 	}
 	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetNotifySeller() bool {
-	if x != nil {
-		return x.NotifySeller
-	}
-	return false
 }
 
 func (x *RecordAuditIntentRequest) GetOrigin() string {
@@ -3124,7 +3081,6 @@ type SessionSummaryData struct {
 	OperationCount     string                 `protobuf:"bytes,9,opt,name=operation_count,json=operationCount,proto3" json:"operation_count,omitempty"`
 	RiskOperationCount string                 `protobuf:"bytes,10,opt,name=risk_operation_count,json=riskOperationCount,proto3" json:"risk_operation_count,omitempty"` // risk_level=high 的筆數
 	PendingAuditCount  string                 `protobuf:"bytes,11,opt,name=pending_audit_count,json=pendingAuditCount,proto3" json:"pending_audit_count,omitempty"`    // result=PENDING 的筆數
-	NotifiedSeller     bool                   `protobuf:"varint,12,opt,name=notified_seller,json=notifiedSeller,proto3" json:"notified_seller,omitempty"`
 	// 以下兩者結構上恆為 "0"；非零 = 三層鎖定被打穿，P0 事故訊號。
 	FulfillmentActionCount string `protobuf:"bytes,13,opt,name=fulfillment_action_count,json=fulfillmentActionCount,proto3" json:"fulfillment_action_count,omitempty"`
 	FinanceActionCount     string `protobuf:"bytes,14,opt,name=finance_action_count,json=financeActionCount,proto3" json:"finance_action_count,omitempty"`
@@ -3259,13 +3215,6 @@ func (x *SessionSummaryData) GetPendingAuditCount() string {
 	return ""
 }
 
-func (x *SessionSummaryData) GetNotifiedSeller() bool {
-	if x != nil {
-		return x.NotifiedSeller
-	}
-	return false
-}
-
 func (x *SessionSummaryData) GetFulfillmentActionCount() string {
 	if x != nil {
 		return x.FulfillmentActionCount
@@ -3335,7 +3284,7 @@ type DelegatedOperationSessionRecord struct {
 	Target        *DelegationTarget      `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
 	Actor         *DelegationActor       `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
 	Reason        *DelegationReason      `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
-	CaseReference *string                `protobuf:"bytes,6,opt,name=case_reference,json=caseReference,proto3,oneof" json:"case_reference,omitempty"`
+	CaseReference string                 `protobuf:"bytes,6,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
 	Capabilities  []string               `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	IssuedAt      string                 `protobuf:"bytes,8,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"` // ISO 8601 UTC 秒精度
 	ExpiresAt     string                 `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
@@ -3418,8 +3367,8 @@ func (x *DelegatedOperationSessionRecord) GetReason() *DelegationReason {
 }
 
 func (x *DelegatedOperationSessionRecord) GetCaseReference() string {
-	if x != nil && x.CaseReference != nil {
-		return *x.CaseReference
+	if x != nil {
+		return x.CaseReference
 	}
 	return ""
 }
@@ -3874,7 +3823,7 @@ func (x *ListAllAuditLogsResponse) GetPageSize() string {
 }
 
 // DelegationAuthorization 是授權列對外的唯一投影。
-// 可空欄位一律以 proto3 optional 標記（與 case_reference／confirmed_at／ended_at 同一條
+// 可空欄位一律以 proto3 optional 標記（與 confirmed_at／ended_at 同一條
 //
 //	規則）：Gateway 的 DTO 對它們是 *string 且輸出 JSON null，用空字串當哨兵會讓
 //	「未撤回」與「撤回時間是空字串」在 wire 上無法區分，也讓漏填變成靜默的合法值。
@@ -5518,28 +5467,27 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\fReasonOption\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x126\n" +
-	"\x17case_reference_required\x18\x03 \x01(\bR\x15caseReferenceRequired\"\xd6\x03\n" +
+	"\x17case_reference_required\x18\x03 \x01(\bR\x15caseReferenceRequired\"\xbe\x03\n" +
 	"\x17OperationSessionSummary\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
 	"\fdisplay_code\x18\x02 \x01(\tR\vdisplayCode\x127\n" +
 	"\x06target\x18\x03 \x01(\v2\x1f.hawkr.account.DelegationTargetR\x06target\x124\n" +
 	"\x05actor\x18\x04 \x01(\v2\x1e.hawkr.account.DelegationActorR\x05actor\x127\n" +
-	"\x06reason\x18\x05 \x01(\v2\x1f.hawkr.account.DelegationReasonR\x06reason\x12*\n" +
-	"\x0ecase_reference\x18\x06 \x01(\tH\x00R\rcaseReference\x88\x01\x01\x12\"\n" +
+	"\x06reason\x18\x05 \x01(\v2\x1f.hawkr.account.DelegationReasonR\x06reason\x12%\n" +
+	"\x0ecase_reference\x18\x06 \x01(\tR\rcaseReference\x12\"\n" +
 	"\fcapabilities\x18\a \x03(\tR\fcapabilities\x12\x1b\n" +
 	"\tissued_at\x18\b \x01(\tR\bissuedAt\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\t \x01(\tR\texpiresAt\x12\x16\n" +
 	"\x06status\x18\n" +
 	" \x01(\tR\x06status\x12\x1a\n" +
-	"\brevision\x18\v \x01(\x03R\brevisionB\x11\n" +
-	"\x0f_case_reference\"h\n" +
+	"\brevision\x18\v \x01(\x03R\brevision\"h\n" +
 	"\fChangedField\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x04 \x01(\tR\x05after\"\xc7\b\n" +
+	"\x05after\x18\x04 \x01(\tR\x05after\"\xbd\b\n" +
 	"\rAuditLogEntry\x12 \n" +
 	"\faudit_log_id\x18\x01 \x01(\tR\n" +
 	"auditLogId\x12\x1d\n" +
@@ -5558,9 +5506,8 @@ const file_account_delegation_proto_rawDesc = "" +
 	"resourceId\x12#\n" +
 	"\rresource_name\x18\n" +
 	" \x01(\tR\fresourceName\x12,\n" +
-	"\x12resource_image_key\x18\v \x01(\tR\x10resourceImageKey\x12)\n" +
-	"\x10operation_reason\x18\f \x01(\tR\x0foperationReason\x12*\n" +
-	"\x0ecase_reference\x18\r \x01(\tH\x01R\rcaseReference\x88\x01\x01\x12\x16\n" +
+	"\x12resource_image_key\x18\v \x01(\tR\x10resourceImageKey\x12%\n" +
+	"\x0ecase_reference\x18\r \x01(\tR\rcaseReference\x12\x16\n" +
 	"\x06result\x18\x0e \x01(\tR\x06result\x12\x19\n" +
 	"\bbiz_code\x18\x0f \x01(\x05R\abizCode\x126\n" +
 	"\x17resource_version_before\x18\x10 \x01(\tR\x15resourceVersionBefore\x124\n" +
@@ -5571,15 +5518,14 @@ const file_account_delegation_proto_rawDesc = "" +
 	"request_id\x18\x14 \x01(\tR\trequestId\x12'\n" +
 	"\x0fidempotency_key\x18\x15 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
 	"\n" +
-	"user_agent\x18\x17 \x01(\tR\tuserAgent\x12$\n" +
-	"\vnotified_at\x18\x18 \x01(\tH\x02R\n" +
-	"notifiedAt\x88\x01\x01\x12\x16\n" +
+	"user_agent\x18\x17 \x01(\tR\tuserAgent\x12\x16\n" +
 	"\x06origin\x18\x19 \x01(\tR\x06origin\x124\n" +
 	"\x05actor\x18\x1a \x01(\v2\x1e.hawkr.account.DelegationActorR\x05actor\x127\n" +
-	"\x06target\x18\x1b \x01(\v2\x1f.hawkr.account.DelegationTargetR\x06targetB\x0f\n" +
-	"\r_confirmed_atB\x11\n" +
-	"\x0f_case_referenceB\x0e\n" +
-	"\f_notified_atJ\x04\b\x16\x10\x17R\tclient_ip\"\x90\x01\n" +
+	"\x06target\x18\x1b \x01(\v2\x1f.hawkr.account.DelegationTargetR\x06target\x12\x1f\n" +
+	"\vreason_code\x18\x1c \x01(\tR\n" +
+	"reasonCode\x12!\n" +
+	"\freason_label\x18\x1d \x01(\tR\vreasonLabelB\x0f\n" +
+	"\r_confirmed_atJ\x04\b\f\x10\rJ\x04\b\x16\x10\x17J\x04\b\x18\x10\x19R\x10operation_reasonR\tclient_ipR\vnotified_at\"\x90\x01\n" +
 	"\x10PreflightRequest\x12$\n" +
 	"\x0eactor_admin_id\x18\x01 \x01(\tR\factorAdminId\x12&\n" +
 	"\x0ftarget_store_id\x18\x02 \x01(\tR\rtargetStoreId\x12\x1d\n" +
@@ -5602,14 +5548,14 @@ const file_account_delegation_proto_rawDesc = "" +
 	"deniedCode\x12!\n" +
 	"\fdenied_label\x18\t \x01(\tR\vdeniedLabel\x12!\n" +
 	"\fidle_seconds\x18\n" +
-	" \x01(\x05R\vidleSeconds\"\xfc\x03\n" +
+	" \x01(\x05R\vidleSeconds\"\xe4\x03\n" +
 	"\x14CreateSessionRequest\x12$\n" +
 	"\x0eactor_admin_id\x18\x01 \x01(\tR\factorAdminId\x12,\n" +
 	"\x12actor_display_name\x18\x02 \x01(\tR\x10actorDisplayName\x12&\n" +
 	"\x0ftarget_store_id\x18\x03 \x01(\tR\rtargetStoreId\x12\x1f\n" +
 	"\vreason_code\x18\x04 \x01(\tR\n" +
-	"reasonCode\x12*\n" +
-	"\x0ecase_reference\x18\x05 \x01(\tH\x00R\rcaseReference\x88\x01\x01\x125\n" +
+	"reasonCode\x12%\n" +
+	"\x0ecase_reference\x18\x05 \x01(\tR\rcaseReference\x125\n" +
 	"\x16requested_capabilities\x18\x06 \x03(\tR\x15requestedCapabilities\x122\n" +
 	"\x15requested_ttl_seconds\x18\a \x01(\x05R\x13requestedTtlSeconds\x12'\n" +
 	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
@@ -5618,8 +5564,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x0ecorrelation_id\x18\n" +
 	" \x01(\tR\rcorrelationId\x12\x1d\n" +
 	"\n" +
-	"user_agent\x18\f \x01(\tR\tuserAgentB\x11\n" +
-	"\x0f_case_referenceJ\x04\b\v\x10\fR\tclient_ip\"{\n" +
+	"user_agent\x18\f \x01(\tR\tuserAgentJ\x04\b\v\x10\fR\tclient_ip\"{\n" +
 	"\x15CreateSessionResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x124\n" +
@@ -5683,7 +5628,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x04data\x18\x03 \x01(\v2 .hawkr.account.RedeemHandoffDataR\x04data\"\x88\x01\n" +
 	"\x11RedeemHandoffData\x121\n" +
 	"\x14operation_credential\x18\x01 \x01(\tR\x13operationCredential\x12@\n" +
-	"\asession\x18\x02 \x01(\v2&.hawkr.account.OperationSessionSummaryR\asession\"\xf0\x04\n" +
+	"\asession\x18\x02 \x01(\v2&.hawkr.account.OperationSessionSummaryR\asession\"\xcd\x04\n" +
 	"\x18RecordAuditIntentRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
@@ -5694,8 +5639,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\rresource_type\x18\x04 \x01(\tR\fresourceType\x12\x1f\n" +
 	"\vresource_id\x18\x05 \x01(\tR\n" +
 	"resourceId\x12#\n" +
-	"\rresource_name\x18\x06 \x01(\tR\fresourceName\x12)\n" +
-	"\x10operation_reason\x18\a \x01(\tR\x0foperationReason\x126\n" +
+	"\rresource_name\x18\x06 \x01(\tR\fresourceName\x126\n" +
 	"\x17resource_version_before\x18\b \x01(\tR\x15resourceVersionBefore\x120\n" +
 	"\x14before_snapshot_json\x18\t \x01(\tR\x12beforeSnapshotJson\x12'\n" +
 	"\x0fidempotency_key\x18\n" +
@@ -5705,9 +5649,8 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x0ecorrelation_id\x18\f \x01(\tR\rcorrelationId\x12\x1d\n" +
 	"\n" +
 	"user_agent\x18\x0e \x01(\tR\tuserAgent\x12!\n" +
-	"\fpayload_hash\x18\x0f \x01(\tR\vpayloadHash\x12#\n" +
-	"\rnotify_seller\x18\x10 \x01(\bR\fnotifySeller\x12\x16\n" +
-	"\x06origin\x18\x11 \x01(\tR\x06originJ\x04\b\r\x10\x0eR\tclient_ip\"\x83\x01\n" +
+	"\fpayload_hash\x18\x0f \x01(\tR\vpayloadHash\x12\x16\n" +
+	"\x06origin\x18\x11 \x01(\tR\x06originJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\x10operation_reasonR\tclient_ipR\rnotify_seller\"\x83\x01\n" +
 	"\x19RecordAuditIntentResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x128\n" +
@@ -5776,7 +5719,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x19GetSessionSummaryResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x125\n" +
-	"\x04data\x18\x03 \x01(\v2!.hawkr.account.SessionSummaryDataR\x04data\"\x8a\b\n" +
+	"\x04data\x18\x03 \x01(\v2!.hawkr.account.SessionSummaryDataR\x04data\"\xf8\a\n" +
 	"\x12SessionSummaryData\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
@@ -5790,8 +5733,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x0foperation_count\x18\t \x01(\tR\x0eoperationCount\x120\n" +
 	"\x14risk_operation_count\x18\n" +
 	" \x01(\tR\x12riskOperationCount\x12.\n" +
-	"\x13pending_audit_count\x18\v \x01(\tR\x11pendingAuditCount\x12'\n" +
-	"\x0fnotified_seller\x18\f \x01(\bR\x0enotifiedSeller\x128\n" +
+	"\x13pending_audit_count\x18\v \x01(\tR\x11pendingAuditCount\x128\n" +
 	"\x18fulfillment_action_count\x18\r \x01(\tR\x16fulfillmentActionCount\x120\n" +
 	"\x14finance_action_count\x18\x0e \x01(\tR\x12financeActionCount\x120\n" +
 	"\x14audit_retention_days\x18\x0f \x01(\tR\x12auditRetentionDays\x12\"\n" +
@@ -5805,28 +5747,27 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\v_revoked_atB\x16\n" +
 	"\x14_revoked_by_admin_idB \n" +
 	"\x1e_revoked_by_admin_display_nameB\x10\n" +
-	"\x0e_revoke_reason\"\x93\x06\n" +
+	"\x0e_revoke_reasonJ\x04\b\f\x10\rR\x0fnotified_seller\"\xfb\x05\n" +
 	"\x1fDelegatedOperationSessionRecord\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
 	"\fdisplay_code\x18\x02 \x01(\tR\vdisplayCode\x127\n" +
 	"\x06target\x18\x03 \x01(\v2\x1f.hawkr.account.DelegationTargetR\x06target\x124\n" +
 	"\x05actor\x18\x04 \x01(\v2\x1e.hawkr.account.DelegationActorR\x05actor\x127\n" +
-	"\x06reason\x18\x05 \x01(\v2\x1f.hawkr.account.DelegationReasonR\x06reason\x12*\n" +
-	"\x0ecase_reference\x18\x06 \x01(\tH\x00R\rcaseReference\x88\x01\x01\x12\"\n" +
+	"\x06reason\x18\x05 \x01(\v2\x1f.hawkr.account.DelegationReasonR\x06reason\x12%\n" +
+	"\x0ecase_reference\x18\x06 \x01(\tR\rcaseReference\x12\"\n" +
 	"\fcapabilities\x18\a \x03(\tR\fcapabilities\x12\x1b\n" +
 	"\tissued_at\x18\b \x01(\tR\bissuedAt\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\t \x01(\tR\texpiresAt\x12\x1e\n" +
 	"\bended_at\x18\n" +
-	" \x01(\tH\x01R\aendedAt\x88\x01\x01\x12\x16\n" +
+	" \x01(\tH\x00R\aendedAt\x88\x01\x01\x12\x16\n" +
 	"\x06status\x18\v \x01(\tR\x06status\x12\"\n" +
 	"\n" +
-	"revoked_at\x18\f \x01(\tH\x02R\trevokedAt\x88\x01\x01\x122\n" +
-	"\x13revoked_by_admin_id\x18\r \x01(\tH\x03R\x10revokedByAdminId\x88\x01\x01\x12E\n" +
-	"\x1drevoked_by_admin_display_name\x18\x0e \x01(\tH\x04R\x19revokedByAdminDisplayName\x88\x01\x01\x12(\n" +
-	"\rrevoke_reason\x18\x0f \x01(\tH\x05R\frevokeReason\x88\x01\x01B\x11\n" +
-	"\x0f_case_referenceB\v\n" +
+	"revoked_at\x18\f \x01(\tH\x01R\trevokedAt\x88\x01\x01\x122\n" +
+	"\x13revoked_by_admin_id\x18\r \x01(\tH\x02R\x10revokedByAdminId\x88\x01\x01\x12E\n" +
+	"\x1drevoked_by_admin_display_name\x18\x0e \x01(\tH\x03R\x19revokedByAdminDisplayName\x88\x01\x01\x12(\n" +
+	"\rrevoke_reason\x18\x0f \x01(\tH\x04R\frevokeReason\x88\x01\x01B\v\n" +
 	"\t_ended_atB\r\n" +
 	"\v_revoked_atB\x16\n" +
 	"\x14_revoked_by_admin_idB \n" +
@@ -6229,9 +6170,7 @@ func file_account_delegation_proto_init() {
 	if File_account_delegation_proto != nil {
 		return
 	}
-	file_account_delegation_proto_msgTypes[4].OneofWrappers = []any{}
 	file_account_delegation_proto_msgTypes[6].OneofWrappers = []any{}
-	file_account_delegation_proto_msgTypes[10].OneofWrappers = []any{}
 	file_account_delegation_proto_msgTypes[42].OneofWrappers = []any{}
 	file_account_delegation_proto_msgTypes[43].OneofWrappers = []any{}
 	file_account_delegation_proto_msgTypes[48].OneofWrappers = []any{}

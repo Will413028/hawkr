@@ -222,27 +222,6 @@ type SellerAfterSaleUpdatedEvent struct {
 	ChangedAt       string `json:"changedAt"`
 }
 
-type DelegationOperationCompletedEvent struct {
-	BaseEvent
-	AuditLogID          string `json:"audit_log_id"`
-	SessionID           string `json:"session_id"`
-	SessionDisplayCode  string `json:"session_display_code"`
-	ActorAdminID        string `json:"actor_admin_id"`
-	ActorDisplayName    string `json:"actor_display_name"`
-	TargetStoreID       string `json:"target_store_id"`
-	TargetSellerAccount string `json:"target_seller_account_id"`
-	Capability          string `json:"capability"`
-	Action              string `json:"action"`
-	ActionLabel         string `json:"action_label"`
-	RiskLevel           string `json:"risk_level"`
-	ResourceType        string `json:"resource_type"`
-	ResourceID          string `json:"resource_id"`
-	ResourceName        string `json:"resource_name,omitempty"`
-	OperationReason     string `json:"operation_reason,omitempty"`
-	CaseReference       string `json:"case_reference,omitempty"`
-	OccurredAt          string `json:"occurred_at"`
-}
-
 func ToJSON(event interface{}) ([]byte, error) {
 	return json.Marshal(event)
 }
