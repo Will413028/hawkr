@@ -249,6 +249,59 @@ func (q *Queries) GetDelegationAuditLogByIdempotencyKey(ctx context.Context, arg
 	return i, err
 }
 
+const getFirstSucceededOperationByRequest = `-- name: GetFirstSucceededOperationByRequest :one
+SELECT l.id, l.session_id, l.actor_admin_id, l.actor_display_name, l.target_store_id, l.target_seller_account_id, l.target_store_name, l.origin, l.capability, l.action, l.resource_type, l.resource_id, l.resource_name, l.result, l.biz_code, l.failure_reason, l.request_id, l.correlation_id, l.idempotency_key, l.payload_hash, l.before_snapshot, l.after_snapshot, l.changed_fields, l.resource_version_before, l.resource_version_after, l.user_agent, l.risk_level, l.created_at, l.confirmed_at FROM delegation.admin_operation_audit_logs l
+WHERE l.target_store_id = (SELECT s.target_store_id FROM delegation.delegated_operation_sessions s WHERE s.id = $1)
+  AND l.request_id = $2
+  AND l.action = $3
+  AND l.origin = 'INTERACTIVE' AND l.result = 'SUCCEEDED'
+ORDER BY l.created_at, l.id
+LIMIT 1
+`
+
+type GetFirstSucceededOperationByRequestParams struct {
+	SessionID int64
+	RequestID string
+	Action    string
+}
+
+func (q *Queries) GetFirstSucceededOperationByRequest(ctx context.Context, arg GetFirstSucceededOperationByRequestParams) (DelegationAdminOperationAuditLog, error) {
+	row := q.db.QueryRow(ctx, getFirstSucceededOperationByRequest, arg.SessionID, arg.RequestID, arg.Action)
+	var i DelegationAdminOperationAuditLog
+	err := row.Scan(
+		&i.ID,
+		&i.SessionID,
+		&i.ActorAdminID,
+		&i.ActorDisplayName,
+		&i.TargetStoreID,
+		&i.TargetSellerAccountID,
+		&i.TargetStoreName,
+		&i.Origin,
+		&i.Capability,
+		&i.Action,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ResourceName,
+		&i.Result,
+		&i.BizCode,
+		&i.FailureReason,
+		&i.RequestID,
+		&i.CorrelationID,
+		&i.IdempotencyKey,
+		&i.PayloadHash,
+		&i.BeforeSnapshot,
+		&i.AfterSnapshot,
+		&i.ChangedFields,
+		&i.ResourceVersionBefore,
+		&i.ResourceVersionAfter,
+		&i.UserAgent,
+		&i.RiskLevel,
+		&i.CreatedAt,
+		&i.ConfirmedAt,
+	)
+	return i, err
+}
+
 const insertDelegationAuditLog = `-- name: InsertDelegationAuditLog :one
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,

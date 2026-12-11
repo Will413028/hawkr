@@ -118,7 +118,7 @@ func (w *World) Input(title string, stock int32) catalog.ProductInput {
 
 func (w *World) Create(storeID, accountID int64, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
-	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, uuid.NewV7(), in, nil)
+	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, in, nil)
 	if err != nil {
 		w.T.Fatal(err)
 	}

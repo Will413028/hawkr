@@ -10,4 +10,4 @@
 - 代行寫入的成功與失敗列：每次嘗試一列：執行與重播是 `SUCCEEDED`，拒絕與業務失敗以 `db.WithoutTx` 另開 transaction 寫 `FAILED`，`failure_reason` 是拒絕的代碼、`ErrorReason` 或 `INTERNAL`（`model.FailureReasonOf`；`biz_code` 只有 gateway confirm 寫，A10 刪除）。守門：`TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow`、`TestSocialFailureLeavesNoSucceededRowButAFailedRow`、`TestRecordDelegatedFailureAndReplayEachWriteOneRow`、`TestFailureReasonOfClassifiesTheCause`、`TestFailureReasonCheckRejectsUnknownCodes`。規格：§6。
 - 稽核 intent 是寫入前置；confirm 只從 PENDING 轉移一次，不發逐筆代行操作通知。守門：`TestAuditIntentAndConfirm`。規格：§6。
 - 商品的代行寫入同貼文（`OnProductCreated` 等，能力與動作由 `ProductWriteFor` 一處決定）；批次下架（D29）是一個 `ProductsUnpublished` 事件、一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、名稱是商品數）加 `admin_operation_audit_log_items` 的逐項記錄（版本前後）。守門：`TestBatchUnpublishWritesOneAuditRowWithItsItems`、`TestBatchUnpublishConflictWritesNothingAndTheRetryRecordsOneRow`、`TestMissingProductCapabilityIsRejectedForEveryWriteAndLeavesFailedRows`。
-- `operation_replays` 已停寫，重送不再讀它；表、`ReplayedSnapshot` 與 `DeleteEndedSessionReplays` 由 B4-6b2a3b2 刪除。
+- 不存重送回應與重播快照：重送由 API 層冪等紀錄回應；`RecordReplay` 寫的重播列複製同店同 `request_id` 最早一列 `SUCCEEDED` 的資源、名稱、版本與批次品項。

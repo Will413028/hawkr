@@ -149,7 +149,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		if posted, err = s.Own(ctx, st.StoreID, row.ID); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.postWritten(posted, &out.PublishAt, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.postWritten(posted, actor)}, actor)
 	})
 	if err != nil {
 		return model.ScheduledPost{}, err

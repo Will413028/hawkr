@@ -56,7 +56,7 @@ func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *tes
 		t.Fatal(err)
 	}
 	if _, err := f.delegatedDo(f.caller(t, o, methodProductStockAdjust), f.op("補貨"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
-		return f.catalog.AdjustStock(ctx, st.StoreID, uuid.NewV7().String(), sku, 5, actor)
+		return f.catalog.AdjustStock(ctx, st.StoreID, sku, 5, actor)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *tes
 		t.Fatal(err)
 	}
 	if _, err := f.delegatedDo(f.caller(t, o, methodProductStockSet), f.op("盤點"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
-		return f.catalog.SetStock(ctx, st.StoreID, uuid.NewV7().String(), sku, 2, cur.Skus[0].StockQty, actor)
+		return f.catalog.SetStock(ctx, st.StoreID, sku, 2, cur.Skus[0].StockQty, actor)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -144,10 +144,10 @@ func TestOwnerDraftStockAndDeleteLeaveNoAuditRows(t *testing.T) {
 	if _, err := f.catalog.SetProductStatus(ctx, o.storeID, p.ID, p.Version, catalog.StatusDraft, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.catalog.AdjustStock(ctx, o.storeID, uuid.NewV7().String(), p.Skus[0].ID, 1, nil); err != nil {
+	if err := f.catalog.AdjustStock(ctx, o.storeID, p.Skus[0].ID, 1, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.catalog.SetStock(ctx, o.storeID, uuid.NewV7().String(), p.Skus[0].ID, 0, p.Skus[0].StockQty+1, nil); err != nil {
+	if err := f.catalog.SetStock(ctx, o.storeID, p.Skus[0].ID, 0, p.Skus[0].StockQty+1, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.catalog.DeleteProduct(ctx, o.storeID, p.ID, 0, nil); err != nil {
@@ -170,4 +170,93 @@ func (f *fixture) totalAuditRows(t *testing.T) int {
 func isCapabilityDenied(err error) bool {
 	d, ok := DelegationDenialOf(err)
 	return ok && d.Denial == DenialCapabilityDenied
+}
+
+func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "replay-copy", productCaps...)
+	sid := o.session.Session.ID
+	a, b := f.activeProduct(t, o, "甲"), f.activeProduct(t, o, "乙")
+
+	adjustCall := f.caller(t, o, methodProductStockAdjust)
+	adjustOp := f.op("補貨")
+	adjustWrite := DelegatedWrite{RequestID: adjustOp, PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 3)}
+	if _, err := f.m.DelegatedWrite(ctx, adjustCall, adjustWrite, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+		return f.catalog.AdjustStock(ctx, st.StoreID, a.Skus[0].ID, 3, actor)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.m.RecordDelegatedReplay(ctx, adjustCall, adjustWrite); err != nil {
+		t.Fatal(err)
+	}
+	var rows int
+	var resourceID, name string
+	var after *int64
+	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*), min(resource_id), min(resource_name), min(resource_version_after) FROM delegation.admin_operation_audit_logs
+		WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED' AND resource_id = $3`, sid, adjustOp.String(), a.ID.String()).Scan(&rows, &resourceID, &name, &after); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 || name != "甲" || after == nil {
+		t.Fatalf("庫存重送的稽核：帶資源 ID 的列 %d、名稱 %q、版本 %v，預期第一次與重送各一列、都指向商品 甲", rows, name, after)
+	}
+
+	batchCall := f.caller(t, o, methodProductBatch)
+	batchOp := f.op("全部下架")
+	items := versioned(a, b)
+	if _, err := f.batchUnpublish(batchCall, batchOp, items); err != nil {
+		t.Fatal(err)
+	}
+	batchWrite := DelegatedWrite{RequestID: batchOp, ResourceName: BatchResourceName(2), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, items)}
+	if err := f.m.RecordDelegatedReplay(ctx, batchCall, batchWrite); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := f.db.Pool().Query(ctx, `SELECT l.id, (SELECT count(*) FROM delegation.admin_operation_audit_log_items i WHERE i.audit_log_id = l.id)
+		FROM delegation.admin_operation_audit_logs l WHERE l.session_id = $1 AND l.request_id = $2 AND l.result = 'SUCCEEDED'`, sid, batchOp.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer counts.Close()
+	n := 0
+	for counts.Next() {
+		var id uuid.UUID
+		var items int
+		if err := counts.Scan(&id, &items); err != nil {
+			t.Fatal(err)
+		}
+		if items != 2 {
+			t.Fatalf("批次稽核列 %s 的品項 %d，預期 2", id, items)
+		}
+		n++
+	}
+	if n != 2 {
+		t.Fatalf("批次的第一次與重送共 %d 列，預期 2", n)
+	}
+}
+
+func TestDelegatedReplayOfAnOwnersFirstRequestStillLeavesOneAuditRowWithTheResource(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "owner-first", productCaps...)
+	sid := o.session.Session.ID
+	a := f.activeProduct(t, o, "丙")
+
+	call := f.caller(t, o, methodProductStockAdjust)
+	op := f.op("店主先送")
+	if err := f.catalog.AdjustStock(ctx, o.session.Session.Target.StoreID, a.Skus[0].ID, 2, nil); err != nil {
+		t.Fatal(err)
+	}
+	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丙", PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 2)}
+	if err := f.m.RecordDelegatedReplay(ctx, call, write); err != nil {
+		t.Fatalf("店主先送、代行重送：%v，預期仍記一列稽核", err)
+	}
+	var rows int
+	var resourceID, name string
+	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*), min(resource_id), min(resource_name) FROM delegation.admin_operation_audit_logs
+		WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED'`, sid, op.String()).Scan(&rows, &resourceID, &name); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 || resourceID != a.ID.String() || name != "丙" {
+		t.Fatalf("稽核列 %d、資源 %q、名稱 %q，預期一列指向商品 丙", rows, resourceID, name)
+	}
 }

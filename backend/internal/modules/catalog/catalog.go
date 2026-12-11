@@ -217,8 +217,6 @@ var (
 	ErrInvalidInput               = model.ErrInvalidInput
 
 	ErrVersionConflict = model.ErrVersionConflict
-	ErrCreateReplayed  = model.ErrCreateReplayed
-	ErrStockReplayed   = model.ErrStockReplayed
 	ErrNotPublished    = model.ErrNotPublished
 
 	ErrCollectionNotFound        = model.ErrCollectionNotFound
@@ -446,12 +444,12 @@ func (m *Module) RestoreStock(ctx context.Context, key, deductKey string, items 
 	return m.stock.Restore(ctx, key, deductKey, items)
 }
 
-func (m *Module) AdjustStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
-	return m.stock.Adjust(ctx, storeID, key, skuID, delta, actor)
+func (m *Module) AdjustStock(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
+	return m.stock.Adjust(ctx, storeID, skuID, delta, actor)
 }
 
-func (m *Module) SetStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
-	return m.stock.SetQuantity(ctx, storeID, key, skuID, quantity, expected, actor)
+func (m *Module) SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
+	return m.stock.SetQuantity(ctx, storeID, skuID, quantity, expected, actor)
 }
 
 func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductCard, error) {
@@ -507,8 +505,8 @@ func (m *Module) IsLeafCategory(ctx context.Context, id uuid.UUID) (bool, error)
 	return m.taxonomy.RequireLeaf(ctx, id)
 }
 
-func (m *Module) CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, requestID uuid.UUID, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
-	return m.product.Create(ctx, storeID, uploader, requestID, in, actor)
+func (m *Module) CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+	return m.product.Create(ctx, storeID, uploader, in, actor)
 }
 
 func (m *Module) UpdateProduct(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {

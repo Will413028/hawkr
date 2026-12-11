@@ -28,6 +28,8 @@ func (codec) Keep(err error) bool { return errors.Is(err, errBusiness) }
 
 func (codec) Encode(err error) ([]byte, error) { return []byte(err.Error()), nil }
 
+func (codec) Classify(error) (string, string) { return "failed_precondition", "BUSINESS_RULE" }
+
 type fixture struct {
 	db    *db.DB
 	store *idempotency.Store
@@ -124,6 +126,9 @@ func TestBusinessErrorIsStoredButItsWritesAreRolledBack(t *testing.T) {
 	res, err = f.store.Run(context.Background(), k, hash("a"), codec{}, f.write(1, []byte("ok"), nil))
 	if err != nil || !res.Replayed || string(res.Error) != errBusiness.Error() || res.Response != nil {
 		t.Fatalf("重送 = %+v %v，預期重播第一次的業務錯誤", res, err)
+	}
+	if res.ErrorKind != "failed_precondition" || res.ErrorReason != "BUSINESS_RULE" {
+		t.Fatalf("重送的錯誤種類與原因 = %q %q，預期紀錄存下的 failed_precondition BUSINESS_RULE", res.ErrorKind, res.ErrorReason)
 	}
 }
 

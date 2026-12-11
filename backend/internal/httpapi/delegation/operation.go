@@ -27,15 +27,14 @@ type Runner interface {
 	CheckDelegated(ctx context.Context, c moddelegation.DelegatedCaller) error
 	DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error)
 	RecordDelegatedFailure(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, cause error)
-	RecordDelegatedReplay(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, resourceID string) error
+	RecordDelegatedReplay(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) error
 }
 
 type Write[Resp proto.Message] struct {
-	Procedure  string
-	Request    proto.Message
-	Audit      moddelegation.DelegatedWrite
-	New        func() Resp
-	ResourceOf func(Resp) string
+	Procedure string
+	Request   proto.Message
+	Audit     moddelegation.DelegatedWrite
+	New       func() Resp
 }
 
 func IdempotentWrite[T any, Resp proto.Message](ctx context.Context, runner Runner, idem rpc.IdempotencyStore, log *slog.Logger, c moddelegation.DelegatedCaller, w Write[Resp],
@@ -68,13 +67,9 @@ func IdempotentWrite[T any, Resp proto.Message](ctx context.Context, runner Runn
 	})
 	switch {
 	case err != nil:
-		runner.RecordDelegatedFailure(ctx, c, w.Audit, rpc.AuditCause(err))
+		runner.RecordDelegatedFailure(ctx, c, w.Audit, info.Cause)
 	case info.Replayed:
-		resource := ""
-		if w.ResourceOf != nil {
-			resource = w.ResourceOf(out)
-		}
-		if rerr := runner.RecordDelegatedReplay(ctx, c, w.Audit, resource); rerr != nil {
+		if rerr := runner.RecordDelegatedReplay(ctx, c, w.Audit); rerr != nil {
 			log.ErrorContext(ctx, "httpapi/delegation：重送的代行請求沒有寫進稽核", "procedure", w.Procedure, "err", rerr)
 		}
 	}

@@ -55,8 +55,6 @@ var (
 	ErrInvalidInput = errors.New("catalog: invalid input")
 
 	ErrVersionConflict = errors.New("catalog: product version conflict")
-	ErrCreateReplayed  = errors.New("catalog: request_id already used for a product of this store")
-	ErrStockReplayed   = errors.New("catalog: request_id already used for a stock write of this store")
 	ErrNotPublished    = errors.New("catalog: a draft product cannot be unpublished by delegation")
 )
 

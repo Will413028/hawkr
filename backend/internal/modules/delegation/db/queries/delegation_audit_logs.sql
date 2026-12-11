@@ -152,3 +152,12 @@ ORDER BY resource_id;
 
 -- name: SucceededAuditLogExists :one
 SELECT EXISTS (SELECT 1 FROM delegation.admin_operation_audit_logs WHERE id = $1 AND result = 'SUCCEEDED');
+
+-- name: GetFirstSucceededOperationByRequest :one
+SELECT l.* FROM delegation.admin_operation_audit_logs l
+WHERE l.target_store_id = (SELECT s.target_store_id FROM delegation.delegated_operation_sessions s WHERE s.id = sqlc.arg(session_id))
+  AND l.request_id = sqlc.arg(request_id)
+  AND l.action = sqlc.arg(action)
+  AND l.origin = 'INTERACTIVE' AND l.result = 'SUCCEEDED'
+ORDER BY l.created_at, l.id
+LIMIT 1;

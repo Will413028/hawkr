@@ -99,8 +99,8 @@ func (f *fakeRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.D
 	f.failures = append(f.failures, cause)
 }
 
-func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, resourceID string) error {
-	f.replays = append(f.replays, resourceID)
+func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) error {
+	f.replays = append(f.replays, w.RequestID.String())
 	return nil
 }
 
@@ -617,14 +617,15 @@ func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingSocialAndAuditsTheAt
 	}
 	e.posts.err = apperr.NotFound("貼文已刪除")
 	e.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
-	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession))
+	op := delegatedOp()
+	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: op, Body: "x"}, goodSession))
 	if err != nil || resp.Msg.GetPost().GetId() != first || resp.Msg.GetPost().GetBody() != "第一次的結果" || resp.Msg.GetAuditLogId() != firstAudit {
 		t.Fatalf("重送 = %v %v，預期冪等紀錄存下的回應", resp, err)
 	}
 	if e.posts.create.Body != "" || slices.Contains(e.runner.calls, "write:"+string(moddelegation.AuditPostCreate)) {
 		t.Fatal("重送不得再呼叫 social 的寫入")
 	}
-	if !slices.Equal(e.runner.replays, []string{first}) || len(e.runner.failures) != 0 {
+	if !slices.Equal(e.runner.replays, []string{op}) || len(e.runner.failures) != 0 {
 		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送", e.runner.replays, e.runner.failures)
 	}
 }

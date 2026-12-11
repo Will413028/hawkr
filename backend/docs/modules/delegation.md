@@ -13,7 +13,7 @@
 
 ## 2. 資料
 
-七張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
+六張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
 
 - `admin_eligibilities`：管理員代行資格，只存管理員 ID；沒有列即未開通。
 - `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限；credential、handoff code 只存雜湊。主鍵是 bigint IDENTITY（舊 gateway 與 admin 契約以數字 ID 指稱）。
@@ -21,7 +21,6 @@
 - `delegation_authorization_audit_logs`：授權治理歷史及冪等紀錄，只追加。
 - `admin_operation_audit_logs`：先寫 PENDING intent、再以 CAS 確認一次；理由與案件編號按 `session_id` 從工作階段讀取，`resource_id` 原樣保存為 text。
 - `admin_operation_audit_log_items`：批次動作的逐項記錄，隨稽核列保存。
-- `operation_replays`：代行寫入的重送回應（寫入後的資源快照），主鍵兼外鍵 `audit_log_id`；session 結束後刪除（§6）。
 
 TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，不是環境變數。
 
@@ -77,14 +76,14 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 - 舊 gateway 的兩階段流程：寫入前先記 PENDING intent；confirm 只從 PENDING 轉移一次。沒有逐筆賣家通知，操作理由與案件編號由 intent 的 `session_id` 對應工作階段讀取；稽核列永不硬刪。
 - 排程到點發布走單段稽核：delegation 訂閱 social 的 `PostPublished`（origin SCHEDULED、發起者種類 DELEGATION），在發布的同一個 transaction 寫一列 `SUCCEEDED`（`POST_PUBLISH`、`posts.publish`、`SCHEDULED`），冪等鍵 `schedule:<排程 ID>`，重送撞唯一鍵當成功；理由與案件編號由事件的工作階段 ID 讀取。四個取消觸發點的 session 以 social 的 `PendingSchedulerRefs`（目前有待發布代行排程的 session ID）與該管理員沒被撤銷的 session 求交集，不依 session 年齡截斷。
-- 代行 Connect 的稽核（A7-D25；ADR `2026-12-08-delegation-module-consolidated`「代行 Connect」）：互動寫入由 social 在自己的 transaction 內發一般的貼文事件（A7-D26、A7-D27：代行者 `platform/delegatedactor` 是寫入方法的明確參數、事件的選用附帶資訊，delegation 不開外層 transaction），delegation 的訂閱者同 transaction 寫單段 `SUCCEEDED`（冪等鍵 = 請求的 `request_id`；呼叫 social 之前先查稽核表重送，並行的重送撞唯一鍵 rollback 後重讀收斂）；被拒絕的請求（能力不足、session 已失效、店家不可代行，含讀取）與寫入的業務失敗另開 transaction 寫 `FAILED`（沒有冪等鍵；`failure_reason` 是拒絕的代碼或業務失敗的 `ErrorReason` 值名、沒有原因是 `INTERNAL`，新路徑不寫數字 `biz_code`（它只留給 gateway 兩段式的過渡邊界）；讀取的 FAILED 用 `*_READ` 動作；憑證解析不到 session 不寫列、只記結構化安全 log；成功的讀取不稽核。gateway 的兩段式 intent／confirm 在 A10 統一到此模型後刪除。
+- 代行 Connect 的稽核（A7-D25；ADR `2026-12-08-delegation-module-consolidated`「代行 Connect」）：互動寫入由 social 在自己的 transaction 內發一般的貼文事件（A7-D26、A7-D27：代行者 `platform/delegatedactor` 是寫入方法的明確參數、事件的選用附帶資訊，delegation 不開外層 transaction），delegation 的訂閱者同 transaction 寫單段 `SUCCEEDED`（沒有冪等鍵，每次嘗試一列；重送由 API 層冪等紀錄回應，delegation 不查稽核表判重）；被拒絕的請求（能力不足、session 已失效、店家不可代行，含讀取）與寫入的業務失敗另開 transaction 寫 `FAILED`（沒有冪等鍵；`failure_reason` 是拒絕的代碼或業務失敗的 `ErrorReason` 值名、沒有原因是 `INTERNAL`，新路徑不寫數字 `biz_code`（它只留給 gateway 兩段式的過渡邊界）；讀取的 FAILED 用 `*_READ` 動作；憑證解析不到 session 不寫列、只記結構化安全 log；成功的讀取不稽核。gateway 的兩段式 intent／confirm 在 A10 統一到此模型後刪除。
 - `origin=scheduled` 是排程執行的 intent（gateway 的兩階段路徑，不動）：session 已到期仍可寫入，已撤銷仍拒絕；只支援貼文、必須帶 `resourceId`；理由由相同 session 提供，找不到有效工作階段回 9279。
 - 逐筆代行寫入不產生賣家通知；結束與撤銷也不發逐筆通知。session 結束摘要屬 B4-6b2f，不在本步實作。
 - intent 需要可用的工作階段與有效輸入；冪等鍵綁定指令、資源與 payload。
 - 批次上限 50。
 - 動作（24 個）、原因碼與能力（11 個）都有 DB CHECK。`products.delete` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete`），要代行刪除必須在授權裡明確授予（D75）。
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
-- 代行 Connect 的重送由 API 層的冪等紀錄回應（`platform/idempotency`，catalog 規格「request_id」一節），不再讀 `operation_replays`；重播在冪等紀錄的 transaction 之外記一列 `SUCCEEDED` 稽核（`RecordDelegatedReplay`），被拒的嘗試記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾）。session 檢查在冪等層之前與寫入內各做一次。`operation_replays` 已停寫，連同 `delegation.delete_ended_replays` 由 B4-6b2a3b2 刪除。
+- 代行 Connect 只有 API 層的單一冪等層（`platform/idempotency`，catalog 規格第 10 節「request_id」）：重送由冪等紀錄回應，delegation 不存重送回應，也沒有寫入後的資源快照。重播在冪等紀錄的 transaction 之外記一列 `SUCCEEDED` 稽核（`RecordDelegatedReplay`；資源 ID、名稱、版本與批次品項複製自同店同 `request_id` 最早的 `SUCCEEDED` 列，所以庫存與批次的重播列也帶資源），被拒的嘗試與重播的錯誤記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾；重播錯誤的 `failure_reason` 讀冪等紀錄的 `error_reason`，沒有就是 `error_kind` 的大寫）。代行貼文重播的回應是第一次存下的回應，所以回應裡的 `audit_log_id` 指第一次的稽核列，重播自己的稽核列 ID 不回給 client。session 檢查在冪等層之前與寫入內各做一次。
 
 ## 7. 管理員代行資格
 

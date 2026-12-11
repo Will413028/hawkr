@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -44,6 +43,7 @@ func RequestHash(req proto.Message) ([]byte, error) {
 type Idempotency struct {
 	Replayed bool
 	Err      error
+	Cause    error
 }
 
 func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key idempotency.Key, hash []byte, newResp func() Resp, do func(ctx context.Context) (Resp, error)) (Resp, Idempotency, error) {
@@ -59,23 +59,32 @@ func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key
 	case errors.Is(err, idempotency.ErrInProgress):
 		e := apperr.VersionConflict("%s", text.IdempotencyRequestInProgress(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonRequestInProgress)
 		e.RetryAfter = inProgressRetry
-		return zero, Idempotency{Err: e}, e
+		return zero, Idempotency{Err: e, Cause: e}, e
 	case errors.Is(err, idempotency.ErrKeyReused):
 		e := apperr.InvalidInput("%s", text.IdempotencyKeyReused(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonIdempotencyKeyReused)
-		return zero, Idempotency{Err: e}, e
+		return zero, Idempotency{Err: e, Cause: e}, e
 	case err != nil:
-		return zero, Idempotency{Err: err}, err
+		return zero, Idempotency{Err: err, Cause: err}, err
 	}
 	if res.Error != nil {
 		replayed, derr := decodeError(res.Error)
 		if derr != nil {
-			return zero, Idempotency{Err: derr}, derr
+			return zero, Idempotency{Err: derr, Cause: derr}, derr
 		}
-		return zero, Idempotency{Replayed: res.Replayed, Err: replayed}, replayed
+		cause := error(replayed)
+		if res.Replayed {
+			recorded, ok := apperr.Recorded(res.ErrorKind, res.ErrorReason)
+			if !ok {
+				cause = fmt.Errorf("rpc：冪等紀錄的錯誤種類 %q、原因 %q 不認得：%w", res.ErrorKind, res.ErrorReason, replayed)
+			} else {
+				cause = recorded
+			}
+		}
+		return zero, Idempotency{Replayed: res.Replayed, Err: replayed, Cause: cause}, replayed
 	}
 	out := newResp()
 	if err := proto.Unmarshal(res.Response, out); err != nil {
-		return zero, Idempotency{Err: err}, err
+		return zero, Idempotency{Err: err, Cause: err}, err
 	}
 	return out, Idempotency{Replayed: res.Replayed}, nil
 }
@@ -108,6 +117,14 @@ func (errorCodec) Keep(err error) bool {
 	}
 	var ae *apperr.Error
 	return errors.As(err, &ae) && keptKinds[ae.Kind()]
+}
+
+func (errorCodec) Classify(err error) (string, string) {
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		return apperr.KindInternal.String(), ""
+	}
+	return ae.Kind().String(), ae.Reason.String()
 }
 
 func (c errorCodec) Encode(err error) ([]byte, error) {
@@ -145,43 +162,4 @@ func decodeError(b []byte) (error, error) {
 		ce.AddDetail(d)
 	}
 	return &replayedError{ce: ce}, nil
-}
-
-func AuditCause(err error) error {
-	var re *replayedError
-	if !errors.As(err, &re) {
-		return err
-	}
-	msg := re.ce.Message()
-	var e *apperr.Error
-	switch re.ce.Code() {
-	case connect.CodeNotFound:
-		e = apperr.NotFound("%s", msg)
-	case connect.CodeAborted:
-		e = apperr.VersionConflict("%s", msg)
-	case connect.CodeAlreadyExists:
-		e = apperr.AlreadyExists("%s", msg)
-	case connect.CodeFailedPrecondition:
-		e = apperr.FailedPrecondition("%s", msg)
-	case connect.CodePermissionDenied:
-		e = apperr.PermissionDenied("%s", msg)
-	case connect.CodeCanceled, connect.CodeUnknown, connect.CodeInvalidArgument, connect.CodeDeadlineExceeded, connect.CodeResourceExhausted,
-		connect.CodeOutOfRange, connect.CodeUnimplemented, connect.CodeInternal, connect.CodeUnavailable, connect.CodeDataLoss, connect.CodeUnauthenticated:
-		return err
-	default:
-		return err
-	}
-	for _, d := range re.ce.Details() {
-		v, derr := d.Value()
-		info, ok := v.(*errdetails.ErrorInfo)
-		if derr != nil || !ok {
-			continue
-		}
-		for _, r := range apperr.Reasons() {
-			if r.String() == info.GetReason() {
-				return e.WithReason(r)
-			}
-		}
-	}
-	return e
 }

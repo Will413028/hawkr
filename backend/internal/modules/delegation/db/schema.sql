@@ -278,9 +278,3 @@ CREATE INDEX idx_delegation_authorization_audit_logs_store_created_at
 CREATE UNIQUE INDEX uidx_delegation_authorization_audit_logs_idempotency
     ON delegation.delegation_authorization_audit_logs (authorization_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
-
-CREATE TABLE delegation.operation_replays (
-    audit_log_id UUID        PRIMARY KEY REFERENCES delegation.admin_operation_audit_logs (id) ON DELETE CASCADE,
-    response     JSONB       NOT NULL,
-    created_at   TIMESTAMPTZ NOT NULL
-);

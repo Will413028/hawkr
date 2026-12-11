@@ -72,6 +72,25 @@ func newReason(name string) Reason {
 	return r
 }
 
+func Recorded(kind, reason string) (*Error, bool) {
+	for k := KindInternal; k <= KindResourceExhausted; k++ {
+		if k.String() != kind {
+			continue
+		}
+		e := &Error{kind: k}
+		if reason == "" {
+			return e, true
+		}
+		for _, r := range reasons {
+			if r.name == reason {
+				return e.WithReason(r), true
+			}
+		}
+		return nil, false
+	}
+	return nil, false
+}
+
 func Reasons() []Reason { return append([]Reason(nil), reasons...) }
 
 var ReasonVersionConflict = newReason("VERSION_CONFLICT")

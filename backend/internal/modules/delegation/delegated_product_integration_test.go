@@ -47,7 +47,7 @@ func handlerErr(err error) error {
 		return apperr.VersionConflict("商品已經被修改")
 	case errors.Is(err, catalog.ErrProductNotFound):
 		return apperr.NotFound("找不到這個商品")
-	case errors.Is(err, catalog.ErrCreateReplayed), errors.Is(err, catalog.ErrNotPublished):
+	case errors.Is(err, catalog.ErrNotPublished):
 		return apperr.FailedPrecondition("%v", err)
 	}
 	return err
@@ -79,7 +79,7 @@ func (f *fixture) createProduct(t *testing.T, c DelegatedCaller, op uuid.UUID, i
 	t.Helper()
 	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceName: AuditName(in.Title), PayloadHash: DelegatedPayloadHash(AuditProductCreate, in.Title, in.Gallery[0].Token)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
-			return f.catalog.CreateProduct(ctx, st.StoreID, f.uploader(st.StoreID), op, in, actor)
+			return f.catalog.CreateProduct(ctx, st.StoreID, f.uploader(st.StoreID), in, actor)
 		})
 }
 
@@ -154,7 +154,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Res.Replayed || created.Product.Status != catalog.StatusDraft || created.Product.StoreID != o.storeID {
+	if created.Product.Status != catalog.StatusDraft || created.Product.StoreID != o.storeID {
 		t.Fatalf("created = %+v", created)
 	}
 	updOp := f.op("修改標題")
@@ -304,9 +304,6 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItems(t *testing.T) {
 	res, err := f.batchUnpublish(call, op, items)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if res.Replayed || res.ResourceID != "" {
-		t.Fatalf("結果 = %+v，批次的稽核列沒有單一資源", res)
 	}
 	for _, p := range []catalog.Product{a, b, already} {
 		if st, _ := f.productStatus(t, o.storeID, p.ID); st != catalog.StatusArchived {
@@ -475,7 +472,7 @@ func TestOwnerProductWritesLeaveNoAuditRows(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
 	o := f.newOperator(t, "prod-owner", productCaps...)
-	p, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), uuid.NewV7(), f.productInput(t, "店主自己建的"), nil)
+	p, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), f.productInput(t, "店主自己建的"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,32 +485,6 @@ func TestOwnerProductWritesLeaveNoAuditRows(t *testing.T) {
 	}
 	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE target_store_id = $1`, o.storeID); n != 0 {
 		t.Fatalf("店主的寫入留下 %d 列代行稽核", n)
-	}
-}
-
-func TestDelegatedCreateWithARequestIDTheStoreAlreadyUsedFailsAPreconditionNotInternal(t *testing.T) {
-	f := build(t, true)
-	ctx := context.Background()
-	o := f.newOperator(t, "prod-used-rid", productCaps...)
-	sid := o.session.Session.ID
-	op := f.op("建立")
-	in := f.productInput(t, "店主先建的")
-	if _, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), op, in, nil); err != nil {
-		t.Fatal(err)
-	}
-	_, err := f.createProduct(t, f.caller(t, o, methodProductCreate), op, in)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("建立 = %v，預期 FAILED_PRECONDITION", err)
-	}
-	row := f.failedRow(t, sid, "PRODUCT_CREATE")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "FAILED_PRECONDITION" {
-		t.Fatalf("FAILED 列 = %+v，預期原因 FAILED_PRECONDITION", row)
-	}
-	if f.auditRows(t, sid, "PRODUCT_CREATE") != 1 || f.resultRows(t, sid, "SUCCEEDED") != 0 {
-		t.Fatal("被拒絕的建立不該留下 SUCCEEDED 列")
-	}
-	if n := f.count(t, `SELECT count(*) FROM catalog.products WHERE store_id = $1`, o.storeID); n != 1 {
-		t.Fatalf("商品 %d 個，預期 1", n)
 	}
 }
 

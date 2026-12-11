@@ -55,7 +55,7 @@ type Deps struct {
 }
 
 type auditor interface {
-	RecordReplay(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
+	RecordReplay(ctx context.Context, in model.OperationAuditInput) error
 	SucceededOperationExists(ctx context.Context, id uuid.UUID) (bool, error)
 	RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
@@ -65,7 +65,6 @@ type auditor interface {
 	ConfirmDelegationAudit(ctx context.Context, in model.AuditConfirmInput) (model.AuditLog, error)
 	ConfirmDelegationAudits(ctx context.Context, items []model.AuditConfirmInput) ([]model.AuditLog, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
-	DeleteEndedSessionReplays(ctx context.Context) (int64, error)
 }
 
 type Module struct {
@@ -460,10 +459,7 @@ func (m *Module) storeNotDelegable(ctx context.Context, storeID int64) error {
 
 func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) error {
 	if e.Actor != nil {
-		if e.Snapshot == nil {
-			return fmt.Errorf("delegation：代行發布貼文 %s 的事件沒有帶寫入後的快照", e.PostID)
-		}
-		return m.recordPostWriteBy(ctx, postPublishWrite, e.Actor, e.PostID, e.StoreID, e.Preview, e.Version, *e.Snapshot)
+		return m.recordPostWriteBy(ctx, postPublishWrite, e.Actor, e.PostID, e.StoreID, e.Preview, e.Version)
 	}
 	if e.Origin != social.OriginScheduled || e.ScheduledBy.Kind != social.ScheduleByDelegation {
 		return nil

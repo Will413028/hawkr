@@ -206,7 +206,7 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 
 	createOp := f.op("店家請我們代為建立")
 	created := f.mustCreate(t, o, createOp, "代行建立的貼文")
-	if created.Res.Replayed || created.Post.Status != social.StatusDraft {
+	if created.Post.Status != social.StatusDraft {
 		t.Fatalf("created = %+v", created)
 	}
 	updOp := f.op("修改錯字")

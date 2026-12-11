@@ -47,21 +47,6 @@ type DelegatedWrite struct {
 type DelegatedWriteResult struct {
 	Store      seller.Store
 	AuditLogID uuid.UUID
-	ResourceID string
-	Items      []model.AuditItem
-	Snapshot   json.RawMessage
-	Replayed   bool
-}
-
-func ReplayedSnapshot[T any](res DelegatedWriteResult) (T, error) {
-	var out T
-	if len(res.Snapshot) == 0 {
-		return out, fmt.Errorf("delegation：重送的稽核列 %s 沒有寫入後的快照", res.AuditLogID)
-	}
-	if err := json.Unmarshal(res.Snapshot, &out); err != nil {
-		return out, fmt.Errorf("delegation：重送的稽核列 %s 的快照：%w", res.AuditLogID, err)
-	}
-	return out, nil
 }
 
 func DelegatedPayloadHash(parts ...any) string {
@@ -144,8 +129,8 @@ func (m *Module) RecordDelegatedFailure(ctx context.Context, c DelegatedCaller, 
 	m.recordFailure(ctx, c, w, cause)
 }
 
-func (m *Module) RecordDelegatedReplay(ctx context.Context, c DelegatedCaller, w DelegatedWrite, resourceID string) error {
-	return m.audit.RecordReplay(db.WithoutTx(ctx), auditInput(c, w), model.OperationOutcome{ResourceID: resourceID, ResourceName: w.ResourceName})
+func (m *Module) RecordDelegatedReplay(ctx context.Context, c DelegatedCaller, w DelegatedWrite) error {
+	return m.audit.RecordReplay(db.WithoutTx(ctx), auditInput(c, w))
 }
 
 func auditPayloadHash(w DelegatedWrite) string {
@@ -238,23 +223,16 @@ func (m *Module) recordPostWrite(ctx context.Context, w postWrite, e social.Post
 	if a == nil {
 		return nil
 	}
-	return m.recordPostWriteBy(ctx, w, a, e.PostID, e.StoreID, e.Preview, e.Version, e.Snapshot)
+	return m.recordPostWriteBy(ctx, w, a, e.PostID, e.StoreID, e.Preview, e.Version)
 }
 
-func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID int64, preview string, version int64, snapshot social.PostSnapshot) error {
+func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID int64, preview string, version int64) error {
 	if err := m.checkWriteStore(ctx, "貼文", storeID, a); err != nil {
 		return err
 	}
-	if snapshot.Post.ID != postID {
-		return fmt.Errorf("delegation：貼文 %s 的寫入事件沒有帶寫入後的快照", postID)
-	}
-	snap, err := json.Marshal(snapshot)
-	if err != nil {
-		return fmt.Errorf("delegation：貼文 %s 的快照：%w", postID, err)
-	}
 	name := AuditName(preview)
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(w, ResourcePost, a, postID.String(), name),
-		model.OperationOutcome{ResourceID: postID.String(), ResourceName: name, VersionAfter: version, Snapshot: snap})
+		model.OperationOutcome{ResourceID: postID.String(), ResourceName: name, VersionAfter: version})
 }
 
 var (
@@ -348,16 +326,9 @@ func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.
 	if err := m.checkWriteStore(ctx, "商品", e.StoreID, a); err != nil {
 		return err
 	}
-	if e.Snapshot.ID != e.ProductID {
-		return fmt.Errorf("delegation：商品 %s 的寫入事件沒有帶寫入後的快照", e.ProductID)
-	}
-	snap, err := json.Marshal(e.Snapshot)
-	if err != nil {
-		return fmt.Errorf("delegation：商品 %s 的快照：%w", e.ProductID, err)
-	}
 	name := AuditName(e.Title)
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(w, ResourceProduct, a, e.ProductID.String(), name),
-		model.OperationOutcome{ResourceID: e.ProductID.String(), ResourceName: name, VersionAfter: e.Version, Snapshot: snap})
+		model.OperationOutcome{ResourceID: e.ProductID.String(), ResourceName: name, VersionAfter: e.Version})
 }
 
 func (m *Module) OnProductsUnpublished(ctx context.Context, e catalog.ProductsUnpublished) error {

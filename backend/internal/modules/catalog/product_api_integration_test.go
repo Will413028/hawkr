@@ -67,8 +67,8 @@ func TestStaleEtagIsRejectedAndStockChangesDoNotMoveIt(t *testing.T) {
 
 	sku := p.Skus[0].ID
 	key := func(s string) string { return uuid.NewV7().String() + s }
-	f.must(f.m.AdjustStock(f.ct, storeID, key("a"), sku, 5, nil))
-	f.must(f.m.SetStock(f.ct, storeID, key("s"), sku, 20, 15, nil))
+	f.must(f.m.AdjustStock(f.ct, storeID, sku, 5, nil))
+	f.must(f.m.SetStock(f.ct, storeID, sku, 20, 15, nil))
 	f.must(f.m.DeductStock(f.ct, key("d"), []StockItem{{SkuID: sku, Quantity: 3}}))
 	f.exec(`UPDATE catalog.products SET sales_count = sales_count + 1, favorite_count = favorite_count + 1 WHERE id = $1`, p.ID)
 	if got := f.mustProduct(storeID, p.ID); got.Version != p.Version {
@@ -108,15 +108,18 @@ func TestStaleEtagIsRejectedAndStockChangesDoNotMoveIt(t *testing.T) {
 	}
 }
 
-func TestDeleteIsIdempotentForTheOwnerAndHidesOtherStores(t *testing.T) {
+func TestDeletingAnAlreadyDeletedProductIsNotFoundForTheOwnerToo(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	other, _ := f.store()
 	p := f.create(storeID, acct, f.input("x"))
 	f.must(f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil))
-	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
-		t.Fatalf("deleting an already deleted own product succeeds: %v", err)
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); !errors.Is(err, ErrProductNotFound) {
+		t.Fatalf("deleting an already deleted own product = %v, want ErrProductNotFound", err)
+	}
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, testActor()); !errors.Is(err, ErrProductNotFound) {
+		t.Fatalf("a delegated delete of a deleted product = %v, want ErrProductNotFound", err)
 	}
 	if err := f.m.DeleteProduct(f.ct, other, p.ID, 0, nil); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("another store must not learn that it exists: %v", err)
@@ -126,123 +129,32 @@ func TestDeleteIsIdempotentForTheOwnerAndHidesOtherStores(t *testing.T) {
 	}
 }
 
-func TestCreateIsIdempotentByRequestID(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-	other, otherAcct := f.store()
-	up := media.Uploader{ID: acct}
-	in := f.input("山藥")
-	key := uuid.NewV7()
-
-	first, err := f.m.CreateProduct(f.ct, storeID, up, key, in, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := f.m.CreateProduct(f.ct, storeID, up, key, in, nil)
-	if err != nil || again.ID != first.ID {
-		t.Fatalf("a replay returns the first product: %v %v", again.ID, err)
-	}
-	if n := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); n != 1 {
-		t.Fatalf("a replay must not create a second product, got %d", n)
-	}
-	f.activate(storeID, first.ID)
-	if got, _ := f.m.CreateProduct(f.ct, storeID, up, key, in, nil); got.Status != StatusActive {
-		t.Fatalf("a replay shows the product as it is now: %s", got.Status)
-	}
-
-	changed := in
-	changed.Title = "地瓜"
-	if _, err := f.m.CreateProduct(f.ct, storeID, up, key, changed, nil); !errors.Is(err, ErrIdempotencyKeyReused) {
-		t.Fatalf("the same key with different content is rejected: %v", err)
-	}
-	if n := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); n != 1 {
-		t.Fatalf("a rejected replay must not create a product, got %d", n)
-	}
-
-	mine, err := f.m.CreateProduct(f.ct, other, media.Uploader{ID: otherAcct}, key, f.input("別家"), nil)
-	if err != nil || mine.ID == first.ID {
-		t.Fatalf("another store's key is its own: %v %v", mine.ID, err)
-	}
-
-	if _, err := f.m.CreateProduct(f.ct, storeID, up, uuid.Nil(), in, nil); !errors.Is(err, ErrInvalidInput) {
-		t.Fatalf("a create without a request id is a client error: %v", err)
-	}
-
-	f.must(f.m.DeleteProduct(f.ct, storeID, first.ID, 0, nil))
-	if _, err := f.m.CreateProduct(f.ct, storeID, up, key, in, nil); !errors.Is(err, ErrProductNotFound) {
-		t.Fatalf("a replay of a deleted product is not found: %v", err)
-	}
-}
-
-func TestConcurrentCreatesWithOneRequestIDMakeOneProduct(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-	in := ProductInput{Title: "併發", CategoryID: f.leaf(), Skus: []SkuInput{{Price: 100}}}
-	in.Gallery = []Image{{Token: "conc1"}}
-	key := uuid.NewV7()
-	const n = 10
-	ids := make([]uuid.UUID, n)
-	errs := make([]error, n)
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start
-			p, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, key, in, nil)
-			ids[i], errs[i] = p.ID, err
-		}()
-	}
-	close(start)
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("request %d: %v", i, err)
-		}
-		if ids[i] != ids[0] {
-			t.Fatalf("every concurrent request returns the same product: %v vs %v", ids[i], ids[0])
-		}
-	}
-	if got := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); got != 1 {
-		t.Fatalf("one product, got %d", got)
-	}
-	if got := f.count(`SELECT count(*) FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id WHERE p.store_id = $1`, storeID); got != 1 {
-		t.Fatalf("one SKU row set, got %d", got)
-	}
-	if got := f.count(`SELECT count(*) FROM catalog.product_images i JOIN catalog.products p ON p.id = i.product_id WHERE p.store_id = $1`, storeID); got != 1 {
-		t.Fatalf("one image row, got %d", got)
-	}
-}
-
 func TestSetStockChecksTheExpectedQuantityAndWritesTheLedger(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	sku := f.sku(10)
 
 	var mm *StockMismatchError
-	if err := f.m.SetStock(f.ct, f.storeID, "set:bad", sku, 99, 11, nil); !errors.As(err, &mm) || mm.Current != 10 || mm.SkuID != sku {
+	if err := f.m.SetStock(f.ct, f.storeID, sku, 99, 11, nil); !errors.As(err, &mm) || mm.Current != 10 || mm.SkuID != sku {
 		t.Fatalf("an expected value that is not the current one is a precondition failure carrying the current value: %v", err)
 	}
 	if got := f.stockOf(sku); got != 10 {
 		t.Fatalf("a mismatch must not write: %d", got)
 	}
-	if n := f.count(`SELECT count(*) FROM catalog.stock_operations WHERE idempotency_key = 'set:bad'`); n != 0 {
-		t.Fatalf("a failed set leaves no operation row (the key stays usable): %d", n)
+	if n := f.count(`SELECT count(*) FROM catalog.stock_operations WHERE kind = 'SET' AND store_id = $1`, f.storeID); n != 0 {
+		t.Fatalf("a failed set leaves no operation row: %d", n)
 	}
 
-	f.must(f.m.SetStock(f.ct, f.storeID, "set:1", sku, 25, 10, nil))
+	f.must(f.m.SetStock(f.ct, f.storeID, sku, 25, 10, nil))
 	if got := f.stockOf(sku); got != 25 {
 		t.Fatalf("stock = %d, want 25", got)
 	}
-	if got := f.count(`SELECT m.delta FROM catalog.stock_movements m JOIN catalog.stock_operations o ON o.id = m.operation_id WHERE o.idempotency_key = 'set:1' AND o.kind = 'SET'`); got != 15 {
+	if got := f.count(`SELECT m.delta FROM catalog.stock_movements m JOIN catalog.stock_operations o ON o.id = m.operation_id WHERE o.kind = 'SET' AND o.store_id = $1`, f.storeID); got != 15 {
 		t.Fatalf("the ledger records the difference, got %d", got)
 	}
-	f.must(f.m.SetStock(f.ct, f.storeID, "set:same", sku, 25, 25, nil))
-	if n := f.count(`SELECT count(*) FROM catalog.stock_operations WHERE idempotency_key = 'set:same'`); n != 1 {
-		t.Fatalf("a no-change set still records its operation: %d", n)
+	f.must(f.m.SetStock(f.ct, f.storeID, sku, 25, 25, nil))
+	if n := f.count(`SELECT count(*) FROM catalog.stock_operations WHERE kind = 'SET' AND store_id = $1`, f.storeID); n != 2 {
+		t.Fatalf("a no-change set still records its operation next to the first set: %d", n)
 	}
 
 	for name, c := range map[string]struct {
@@ -256,68 +168,9 @@ func TestSetStockChecksTheExpectedQuantityAndWritesTheLedger(t *testing.T) {
 		"negative quantity":   {f.storeID, sku, -1, 25, ErrInvalidStockInput},
 		"negative expected":   {f.storeID, sku, 1, -1, ErrInvalidStockInput},
 	} {
-		if err := f.m.SetStock(f.ct, c.store, "set:"+name, c.sku, c.qty, c.exp, nil); !errors.Is(err, c.want) {
+		if err := f.m.SetStock(f.ct, c.store, c.sku, c.qty, c.exp, nil); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
-	}
-}
-
-func TestSetStockReplaysOnceAndRejectsADifferentRequest(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-	sku, other := f.sku(10), f.sku(10)
-	f.must(f.m.SetStock(f.ct, f.storeID, "set:r", sku, 30, 10, nil))
-	f.must(f.m.SetStock(f.ct, f.storeID, "set:r", sku, 30, 10, nil))
-	if got := f.stockOf(sku); got != 30 {
-		t.Fatalf("stock = %d", got)
-	}
-	if n := f.count(`SELECT count(*) FROM catalog.stock_operations WHERE idempotency_key = 'set:r'`); n != 1 {
-		t.Fatalf("one operation, got %d", n)
-	}
-	for name, err := range map[string]error{
-		"quantity": f.m.SetStock(f.ct, f.storeID, "set:r", sku, 31, 10, nil),
-		"expected": f.m.SetStock(f.ct, f.storeID, "set:r", sku, 30, 11, nil),
-		"sku":      f.m.SetStock(f.ct, f.storeID, "set:r", other, 30, 10, nil),
-		"kind":     f.m.AdjustStock(f.ct, f.storeID, "set:r", sku, 1, nil),
-	} {
-		if !errors.Is(err, ErrIdempotencyKeyReused) {
-			t.Errorf("a different %s under the same key is rejected: %v", name, err)
-		}
-	}
-	f.must(f.m.AdjustStock(f.ct, f.storeID, "adj:k", sku, 1, nil))
-	if err := f.m.SetStock(f.ct, f.storeID, "adj:k", sku, 31, 31, nil); !errors.Is(err, ErrIdempotencyKeyReused) {
-		t.Fatalf("a SET under an ADJUST key is rejected: %v", err)
-	}
-}
-
-func TestConcurrentSameKeySetsOnce(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-	sku := f.sku(10)
-	const n = 10
-	errs := make([]error, n)
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start
-			errs[i] = f.m.SetStock(f.ct, f.storeID, "set:c", sku, 40, 10, nil)
-		}()
-	}
-	close(start)
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Errorf("request %d: %v", i, err)
-		}
-	}
-	if got := f.stockOf(sku); got != 40 {
-		t.Fatalf("stock = %d, want 40", got)
-	}
-	if got := f.count(`SELECT count(*) FROM catalog.stock_movements m JOIN catalog.stock_operations o ON o.id = m.operation_id WHERE o.idempotency_key = 'set:c'`); got != 1 {
-		t.Fatalf("one movement, got %d", got)
 	}
 }
 
@@ -334,7 +187,7 @@ func TestConcurrentSetStockWithTheSameExpectedValueLetsOneWin(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			errs[i] = f.m.SetStock(f.ct, f.storeID, fmt.Sprintf("set:w%d", i), sku, int32(100+i), 10, nil)
+			errs[i] = f.m.SetStock(f.ct, f.storeID, sku, int32(100+i), 10, nil)
 		}()
 	}
 	close(start)

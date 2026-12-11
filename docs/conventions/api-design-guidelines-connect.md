@@ -88,7 +88,7 @@
 - 並發修改以 etag 做樂觀鎖，規則在 ADR `2026-09-25-optimistic-concurrency-etag.md`，這裡是 Connect 的對應：
   - 可修改的資源帶 `string etag`，client 當成不透明的字串。
   - `Update`：資源裡的 `etag` 必填，沒帶回 `INVALID_ARGUMENT`；與目前版本不符回 `ABORTED`，`ErrorInfo.reason` 是 `VERSION_CONFLICT`，不寫入。
-  - `Delete`：請求的 `etag` 選填，帶了就同樣檢查。
+  - `Delete`：請求的 `etag` 選填，帶了就同樣檢查；方法的模組規格可以要求必填（例如代行的商品刪除，空的回 `INVALID_ARGUMENT`，見 catalog 規格）。
   - 整體取代的 `Update` 若寫入型別與讀取型別不同（寫入的 `ProductInput` 帶 staged token，讀取的資源帶 asset），資源不是請求本體，`etag` 放在請求上（偏離 AIP-134 的「資源帶 etag」，理由是讀寫型別不同；檢查與錯誤同上）。範例：catalog 的 `UpdateProductRequest.etag`。
   - 改變狀態的自訂方法（核准、合併、封存等）：決定依據的內容在狀態不變時仍可能被改的，請求的 `etag` 必填，檢查同 `Update`；決定只依據狀態機已經檢查的狀態、或依據不可變的內容的，不帶 etag（ADR `2026-09-25-optimistic-concurrency-etag.md` 修訂）。
   - 同一組裡只能有一筆的標記（預設、主要）不做成資源上可寫的布林：該欄位 `OUTPUT_ONLY`，改由自訂方法（`SetDefault<資源>`）設定，在同一個 transaction 鎖住整組的列、取消舊的再設定新的，稽核一筆。可寫布林會讓「設成 false」語意不明，並發設定時撞唯一索引。
@@ -135,6 +135,7 @@
   | （interceptor）身分不符 | `permission_denied` | `LocalizedMessage` |
 
 - 入口的中介層在 interceptor 之前擋下的請求（限流、認證時問不到資料庫、不是允許的後台帳號）由 connect-go 的 `ErrorWriter` 寫出 Connect 的錯誤（`rpc.RetryLater`、`rpc.UserError`），不帶 `ErrorInfo`。
+- 冪等（AIP-155）：寫入帶 `request_id`（UUIDv4），伺服器只在 API 層有一個冪等層（D79；ADR `2026-12-11-single-store-scoped-idempotency-layer.md`），模組層不另存鍵或雜湊。鍵的範圍是（被操作的店家、方法全名、`request_id`），與呼叫者無關；存第一次的回應與可重播的業務錯誤（連同錯誤種類與 reason），保存 24 小時。同鍵內容不同回 `INVALID_ARGUMENT`＋`IDEMPOTENCY_KEY_REUSED`，同鍵仍在處理中回 `ABORTED`＋`REQUEST_IN_PROGRESS`（帶 `RetryInfo`）。驗證失敗與內部錯誤不存。
 - client（四端相同）：`canceled` 不處理；方法可安全重送（`NO_SIDE_EFFECTS`、`IDEMPOTENT` 或帶 `request_id`）且錯誤可重試（`unavailable`、沒收到回應的傳輸失敗、帶 `RetryInfo` 的 `resource_exhausted`、帶 `request_id` 的方法回 `REQUEST_IN_PROGRESS` 的 `aborted`）才自動重試；`unauthenticated` 回到登入（session 由伺服器發放與撤銷，ADR `2026-10-30-identity-self-hosted-federated-login.md`）；認得的 reason 走它的流程；有 `BadRequest` 就標在欄位；其他顯示 `LocalizedMessage`，沒有就顯示該 code 的預設文字。
 
 ## 九、讀取與快取

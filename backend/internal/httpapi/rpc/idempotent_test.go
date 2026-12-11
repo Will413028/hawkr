@@ -35,7 +35,8 @@ func (s *stubStore) Run(ctx context.Context, _ idempotency.Key, _ []byte, codec 
 		if eerr != nil {
 			return idempotency.Result{}, eerr
 		}
-		s.res = idempotency.Result{Error: b}
+		kind, reason := codec.Classify(err)
+		s.res = idempotency.Result{Error: b, ErrorKind: kind, ErrorReason: reason}
 		return s.res, err
 	}
 	s.res = idempotency.Result{Response: out}
@@ -134,7 +135,7 @@ func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 	if !info.Replayed || called || code != connect.CodeAborted || reason != "VERSION_CONFLICT" || ConnectError(context.Background(), err).Message() != "商品已經被修改" {
 		t.Fatalf("重播 = %v %q %+v called=%v", code, reason, info, called)
 	}
-	cause := AuditCause(err)
+	cause := info.Cause
 	if apperr.KindOf(cause) != apperr.KindVersionConflict {
 		t.Fatalf("重播錯誤的稽核原因 = %v，預期版本衝突", cause)
 	}

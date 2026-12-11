@@ -160,7 +160,7 @@ func (f *productFixture) create(storeID, accountID int64, in ProductInput) Produ
 }
 
 func createP(m *Module, ct context.Context, storeID int64, up media.Uploader, in ProductInput) (Product, error) {
-	return m.CreateProduct(ct, storeID, up, uuid.NewV7(), in, nil)
+	return m.CreateProduct(ct, storeID, up, in, nil)
 }
 
 func updateP(m *Module, ct context.Context, storeID int64, up media.Uploader, id uuid.UUID, in ProductInput) (Product, error) {
@@ -929,7 +929,7 @@ func TestDeleteProductMakesItsSkusUndeductibleButRestorable(t *testing.T) {
 	if err := f.m.DeductStock(f.ct, "after-delete", items(sku, 1)); !errors.Is(err, ErrSkuNotFound) {
 		t.Fatalf("deduct after the product was deleted: %v", err)
 	}
-	if err := f.m.AdjustStock(f.ct, storeID, "adj-after-delete", sku, 1, nil); !errors.Is(err, ErrSkuNotFound) {
+	if err := f.m.AdjustStock(f.ct, storeID, sku, 1, nil); !errors.Is(err, ErrSkuNotFound) {
 		t.Fatalf("adjust after the product was deleted: %v", err)
 	}
 	if err := f.m.RestoreStock(f.ct, "restore", "before-delete", nil); err != nil {

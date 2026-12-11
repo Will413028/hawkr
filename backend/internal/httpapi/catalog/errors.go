@@ -55,7 +55,7 @@ func inputPaths(prefix string) rpc.FieldPaths {
 }
 
 var (
-	createPaths     = merge(inputPaths("product."), rpc.FieldPaths{"RequestID": "request_id"})
+	createPaths     = inputPaths("product.")
 	updatePaths     = merge(inputPaths("product."), rpc.FieldPaths{"Etag": "etag"})
 	statusPaths     = rpc.FieldPaths{"Status": "status", "Etag": "etag"}
 	deletePaths     = rpc.FieldPaths{"Etag": "etag"}
@@ -144,10 +144,6 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 			WithReason(apperr.ReasonProductNotPublished).WithMetadata("notPublishedProductIds", strings.Join(text, ","))
 	case errors.Is(err, catalog.ErrNotPublished):
 		return apperr.FailedPrecondition("草稿沒有上架過，不能下架").WithReason(apperr.ReasonProductNotPublished)
-	case errors.Is(err, catalog.ErrCreateReplayed):
-		return apperr.FailedPrecondition("這個 request_id 已經用來建立過這家店的商品，請改用新的 request_id")
-	case errors.Is(err, catalog.ErrStockReplayed):
-		return apperr.FailedPrecondition("這個 request_id 已經用來調整過這家店的庫存，請改用新的 request_id")
 	case errors.Is(err, catalog.ErrVersionConflict):
 		return apperr.VersionConflict("商品已經被修改，請重新讀取後再送出")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):
@@ -156,8 +152,6 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 		return apperr.FailedPrecondition("商品有進行中的下架措施，暫時不能重新上架").WithReason(apperr.ReasonProductHasActiveMeasure)
 	case errors.Is(err, catalog.ErrMatchReviewPending):
 		return apperr.FailedPrecondition("%s", catalog.MatchReviewPendingMessage(ctx)).WithReason(apperr.ReasonContentMatchReviewPending)
-	case errors.Is(err, catalog.ErrIdempotencyKeyReused):
-		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求").WithReason(apperr.ReasonIdempotencyKeyReused), paths)
 	case errors.As(err, &shortage):
 		return apperr.FailedPrecondition("調整後的庫存不得小於 0")
 	case errors.As(err, &mismatch):

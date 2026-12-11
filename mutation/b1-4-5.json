@@ -607,7 +607,7 @@
       "id": "social-post-no-replay-after-confirm-race",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/post/post.go",
-      "old": "if err != nil && in.RequestID != nil && errors.Is(err, media.ErrUploadAlreadyConfirmed) {",
+      "old": "if err != nil && in.RequestID != nil && (errors.Is(err, errRequestTaken) || errors.Is(err, media.ErrUploadAlreadyConfirmed)) {",
       "new": "if false {",
       "test": "internal/modules/social ^TestPostRequestIDConcurrentRetriesWithImageCreateOnePost$",
       "why": "並行重送輸家的 Confirm 回已確認，不再 replay 就回錯誤"

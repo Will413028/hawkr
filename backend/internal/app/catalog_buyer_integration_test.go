@@ -131,7 +131,7 @@ func (f *catalogBuyerFixture) product(ctx context.Context, stocks ...int32) cata
 			skus[i].Option1 = values[i]
 		}
 	}
-	p, err := f.catalog.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, uuid.NewV7(), input, nil)
+	p, err := f.catalog.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, input, nil)
 	if err != nil {
 		f.t.Fatal(err)
 	}

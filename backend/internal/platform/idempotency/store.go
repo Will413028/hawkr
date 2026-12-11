@@ -50,12 +50,15 @@ type Key struct {
 type ErrorCodec interface {
 	Keep(err error) bool
 	Encode(err error) ([]byte, error)
+	Classify(err error) (kind, reason string)
 }
 
 type Result struct {
-	Replayed bool
-	Response []byte
-	Error    []byte
+	Replayed    bool
+	Response    []byte
+	Error       []byte
+	ErrorKind   string
+	ErrorReason string
 }
 
 type Deps struct {
@@ -74,14 +77,14 @@ func NewStore(d Deps) *Store {
 
 const lockSQL = `SELECT pg_try_advisory_xact_lock(hashtextextended('idempotency:' || $1::bigint::text || ':' || $2::text || ':' || $3::uuid::text, 0))`
 
-const lookupSQL = `SELECT request_hash, outcome, response, error FROM idempotency.store_requests
+const lookupSQL = `SELECT request_hash, outcome, response, error, error_kind, error_reason FROM idempotency.store_requests
 WHERE store_id = $1 AND method = $2 AND request_id = $3 AND expires_at > $4`
 
-const saveSQL = `INSERT INTO idempotency.store_requests (store_id, method, request_id, request_hash, outcome, response, error, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+const saveSQL = `INSERT INTO idempotency.store_requests (store_id, method, request_id, request_hash, outcome, response, error, error_kind, error_reason, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (store_id, method, request_id) DO UPDATE SET
   request_hash = EXCLUDED.request_hash, outcome = EXCLUDED.outcome, response = EXCLUDED.response, error = EXCLUDED.error,
-  created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
+  error_kind = EXCLUDED.error_kind, error_reason = EXCLUDED.error_reason, created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
 WHERE idempotency.store_requests.expires_at <= EXCLUDED.created_at`
 
 const purgeSQL = `DELETE FROM idempotency.store_requests WHERE expires_at <= $1`
@@ -117,13 +120,14 @@ func (s *Store) Run(ctx context.Context, key Key, hash []byte, codec ErrorCodec,
 		now := s.d.Now().UTC()
 		var storedHash, response, stored []byte
 		var outcome string
-		err := conn.QueryRow(ctx, lookupSQL, key.StoreID, key.Method, key.RequestID, now).Scan(&storedHash, &outcome, &response, &stored)
+		var storedKind, storedReason *string
+		err := conn.QueryRow(ctx, lookupSQL, key.StoreID, key.Method, key.RequestID, now).Scan(&storedHash, &outcome, &response, &stored, &storedKind, &storedReason)
 		switch {
 		case err == nil:
 			if !bytes.Equal(storedHash, hash) {
 				return ErrKeyReused
 			}
-			res = Result{Replayed: true, Response: response, Error: stored}
+			res = Result{Replayed: true, Response: response, Error: stored, ErrorKind: deref(storedKind), ErrorReason: deref(storedReason)}
 			return nil
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
@@ -142,16 +146,17 @@ func (s *Store) Run(ctx context.Context, key Key, hash []byte, codec ErrorCodec,
 			if err != nil {
 				return errors.Join(doErr, err)
 			}
-			if err := s.save(ctx, key, hash, "ERROR", nil, encoded, now); err != nil {
+			kind, reason := codec.Classify(doErr)
+			if err := s.save(ctx, key, hash, "ERROR", nil, encoded, &kind, optional(reason), now); err != nil {
 				return err
 			}
-			res, kept = Result{Error: encoded}, doErr
+			res, kept = Result{Error: encoded, ErrorKind: kind, ErrorReason: reason}, doErr
 			return nil
 		}
 		if out == nil {
 			out = []byte{}
 		}
-		if err := s.save(ctx, key, hash, "OK", out, nil, now); err != nil {
+		if err := s.save(ctx, key, hash, "OK", out, nil, nil, nil, now); err != nil {
 			return err
 		}
 		res = Result{Response: out}
@@ -163,8 +168,8 @@ func (s *Store) Run(ctx context.Context, key Key, hash []byte, codec ErrorCodec,
 	return res, kept
 }
 
-func (s *Store) save(ctx context.Context, key Key, hash []byte, outcome string, response, stored []byte, now time.Time) error {
-	tag, err := s.d.DB.Conn(ctx).Exec(ctx, saveSQL, key.StoreID, key.Method, key.RequestID, hash, outcome, response, stored, now, now.Add(Retention))
+func (s *Store) save(ctx context.Context, key Key, hash []byte, outcome string, response, stored []byte, kind, reason *string, now time.Time) error {
+	tag, err := s.d.DB.Conn(ctx).Exec(ctx, saveSQL, key.StoreID, key.Method, key.RequestID, hash, outcome, response, stored, kind, reason, now, now.Add(Retention))
 	if err != nil {
 		return err
 	}
@@ -172,6 +177,20 @@ func (s *Store) save(ctx context.Context, key Key, hash []byte, outcome string, 
 		return fmt.Errorf("idempotency：%+v 已有未到期的紀錄", key)
 	}
 	return nil
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func (s *Store) Purge(ctx context.Context) (int64, error) {

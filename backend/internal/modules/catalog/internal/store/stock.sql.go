@@ -150,7 +150,7 @@ func (q *Queries) GetOwnSkuState(ctx context.Context, arg GetOwnSkuStateParams) 
 }
 
 const getStockOperationByKey = `-- name: GetStockOperationByKey :one
-SELECT id, idempotency_key, kind, store_id, deduct_operation_id, request_hash, created_at FROM catalog.stock_operations WHERE idempotency_key = $1 AND store_id IS NULL
+SELECT id, idempotency_key, kind, store_id, deduct_operation_id, created_at FROM catalog.stock_operations WHERE idempotency_key = $1::text AND store_id IS NULL
 `
 
 func (q *Queries) GetStockOperationByKey(ctx context.Context, idempotencyKey string) (CatalogStockOperation, error) {
@@ -162,31 +162,6 @@ func (q *Queries) GetStockOperationByKey(ctx context.Context, idempotencyKey str
 		&i.Kind,
 		&i.StoreID,
 		&i.DeductOperationID,
-		&i.RequestHash,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getStoreStockOperationByKey = `-- name: GetStoreStockOperationByKey :one
-SELECT id, idempotency_key, kind, store_id, deduct_operation_id, request_hash, created_at FROM catalog.stock_operations WHERE store_id = $1::bigint AND idempotency_key = $2
-`
-
-type GetStoreStockOperationByKeyParams struct {
-	StoreID        int64
-	IdempotencyKey string
-}
-
-func (q *Queries) GetStoreStockOperationByKey(ctx context.Context, arg GetStoreStockOperationByKeyParams) (CatalogStockOperation, error) {
-	row := q.db.QueryRow(ctx, getStoreStockOperationByKey, arg.StoreID, arg.IdempotencyKey)
-	var i CatalogStockOperation
-	err := row.Scan(
-		&i.ID,
-		&i.IdempotencyKey,
-		&i.Kind,
-		&i.StoreID,
-		&i.DeductOperationID,
-		&i.RequestHash,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -208,8 +183,8 @@ func (q *Queries) InsertStockMovement(ctx context.Context, arg InsertStockMoveme
 }
 
 const insertStockOperation = `-- name: InsertStockOperation :execrows
-INSERT INTO catalog.stock_operations (id, idempotency_key, kind, store_id, deduct_operation_id, request_hash, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO catalog.stock_operations (id, idempotency_key, kind, store_id, deduct_operation_id, created_at)
+VALUES ($1, $2::text, $3, $4, $5, $6)
 ON CONFLICT DO NOTHING
 `
 
@@ -219,7 +194,6 @@ type InsertStockOperationParams struct {
 	Kind              string
 	StoreID           *int64
 	DeductOperationID *uuid.UUID
-	RequestHash       []byte
 	Now               time.Time
 }
 
@@ -230,13 +204,34 @@ func (q *Queries) InsertStockOperation(ctx context.Context, arg InsertStockOpera
 		arg.Kind,
 		arg.StoreID,
 		arg.DeductOperationID,
-		arg.RequestHash,
 		arg.Now,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const insertStoreStockOperation = `-- name: InsertStoreStockOperation :exec
+INSERT INTO catalog.stock_operations (id, kind, store_id, created_at)
+VALUES ($1, $2, $3::bigint, $4)
+`
+
+type InsertStoreStockOperationParams struct {
+	ID      uuid.UUID
+	Kind    string
+	StoreID int64
+	Now     time.Time
+}
+
+func (q *Queries) InsertStoreStockOperation(ctx context.Context, arg InsertStoreStockOperationParams) error {
+	_, err := q.db.Exec(ctx, insertStoreStockOperation,
+		arg.ID,
+		arg.Kind,
+		arg.StoreID,
+		arg.Now,
+	)
+	return err
 }
 
 const listStockMovements = `-- name: ListStockMovements :many
@@ -269,7 +264,7 @@ func (q *Queries) ListStockMovements(ctx context.Context, operationID uuid.UUID)
 }
 
 const lockStockOperation = `-- name: LockStockOperation :one
-SELECT id, idempotency_key, kind, store_id, deduct_operation_id, request_hash, created_at FROM catalog.stock_operations WHERE id = $1 AND kind = 'DEDUCT' FOR UPDATE
+SELECT id, idempotency_key, kind, store_id, deduct_operation_id, created_at FROM catalog.stock_operations WHERE id = $1 AND kind = 'DEDUCT' FOR UPDATE
 `
 
 func (q *Queries) LockStockOperation(ctx context.Context, id uuid.UUID) (CatalogStockOperation, error) {
@@ -281,7 +276,6 @@ func (q *Queries) LockStockOperation(ctx context.Context, id uuid.UUID) (Catalog
 		&i.Kind,
 		&i.StoreID,
 		&i.DeductOperationID,
-		&i.RequestHash,
 		&i.CreatedAt,
 	)
 	return i, err

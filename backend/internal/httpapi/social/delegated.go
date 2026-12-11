@@ -107,7 +107,7 @@ func delegatedPostWrite[Resp proto.Message](ctx context.Context, h *Delegated, p
 		return zero, err
 	}
 	return httpdelegation.IdempotentWrite(ctx, h.runner, h.idem, h.log, c,
-		httpdelegation.Write[Resp]{Procedure: procedure, Request: req, Audit: w, New: newResp, ResourceOf: func(r Resp) string { return postIDOf(r) }},
+		httpdelegation.Write[Resp]{Procedure: procedure, Request: req, Audit: w, New: newResp},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
 			p, at, err := do(ctx, st, actor)
 			return writtenPost{post: p, store: st, publishAt: at}, err
@@ -119,19 +119,6 @@ func delegatedPostWrite[Resp proto.Message](ctx context.Context, h *Delegated, p
 			}
 			return respond(out, res.AuditLogID.String(), v.publishAt), nil
 		})
-}
-
-func postIDOf(m proto.Message) string {
-	r := m.ProtoReflect()
-	f := r.Descriptor().Fields().ByName("post")
-	if f == nil || !r.Has(f) {
-		return ""
-	}
-	post, ok := r.Get(f).Message().Interface().(*pb.Post)
-	if !ok {
-		return ""
-	}
-	return post.GetId()
 }
 
 func (h *Delegated) GetStoreSocialSummary(ctx context.Context, _ *connect.Request[pb.SocialDelegatedServiceGetStoreSocialSummaryRequest]) (*connect.Response[pb.SocialDelegatedServiceGetStoreSocialSummaryResponse], error) {

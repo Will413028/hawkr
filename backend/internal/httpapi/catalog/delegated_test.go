@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/proto"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
@@ -102,8 +103,8 @@ func (f *fakeRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.D
 	f.failures = append(f.failures, cause)
 }
 
-func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, resourceID string) error {
-	f.replays = append(f.replays, resourceID)
+func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) error {
+	f.replays = append(f.replays, w.RequestID.String())
 	return nil
 }
 
@@ -135,7 +136,6 @@ type fakeDelegatedModule struct {
 	versions  []int64
 	inputs    []catalog.ProductInput
 	actors    []*delegatedactor.Actor
-	requestID uuid.UUID
 	statuses  []catalog.ProductStatus
 	batch     []catalog.VersionedProduct
 	products  map[uuid.UUID]catalog.Product
@@ -165,9 +165,9 @@ func (f *fakeDelegatedModule) Product(_ context.Context, storeID int64, id uuid.
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, rid uuid.UUID, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeDelegatedModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("Create", storeID, a)
-	f.uploaders, f.requestID, f.inputs = append(f.uploaders, up), rid, append(f.inputs, in)
+	f.uploaders, f.inputs = append(f.uploaders, up), append(f.inputs, in)
 	return f.product, f.err
 }
 
@@ -209,12 +209,12 @@ func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID int64, _ 
 	return f.err
 }
 
-func (f *fakeDelegatedModule) AdjustStock(_ context.Context, storeID int64, _ string, _ uuid.UUID, _ int32, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) AdjustStock(_ context.Context, storeID int64, _ uuid.UUID, _ int32, a *delegatedactor.Actor) error {
 	f.rec("AdjustStock", storeID, a)
 	return f.err
 }
 
-func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID int64, _ string, _ uuid.UUID, _, _ int32, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID int64, _ uuid.UUID, _, _ int32, a *delegatedactor.Actor) error {
 	f.rec("SetStock", storeID, a)
 	return f.err
 }
@@ -510,15 +510,12 @@ func TestDelegatedWritesRequireAUUIDv4RequestID(t *testing.T) {
 	}
 }
 
-func TestCreatePassesTheOperationRequestIDAndNotifyDefault(t *testing.T) {
+func TestCreatePassesTheOperationRequestIDToTheRunner(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	op := operation()
 	if _, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: op, Product: sampleInput()})); err != nil {
 		t.Fatal(err)
-	}
-	if r.m.requestID.String() != op {
-		t.Fatalf("模組的 request_id = %s，預期 %s", r.m.requestID, op)
 	}
 	w := r.runner.write
 	if w.RequestID.String() != op {
@@ -621,12 +618,62 @@ func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingTheModuleAndAuditsTh
 	if len(r.m.calls) != 0 {
 		t.Fatalf("重送不該再讀或寫模組：%v", r.m.calls)
 	}
-	if !slices.Equal(r.runner.replays, []string{first.String()}) || len(r.runner.failures) != 0 {
+	if !slices.Equal(r.runner.replays, []string{rid}) || len(r.runner.failures) != 0 {
 		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送", r.runner.replays, r.runner.failures)
 	}
 	want := idempotency.Key{StoreID: sessionStore, Method: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, RequestID: uuid.MustParse(rid)}
 	if len(r.idem.keys) != 1 || r.idem.keys[0] != want {
 		t.Fatalf("冪等鍵 = %v，預期 %v", r.idem.keys, want)
+	}
+}
+
+func TestDelegatedDeleteWithoutAnEtagIsInvalidArgumentAndNeverReachesTheModule(t *testing.T) {
+	t.Parallel()
+	r := newDelegatedRig(t, allProductCaps...)
+	_, err := r.client.DeleteProduct(t.Context(), asSession(&pb.DeleteProductRequest{RequestId: operation(), ProductId: uuid.UUID{9}.String()}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("沒有 etag 的代行刪除 = %v，預期 invalid_argument", err)
+	}
+	if len(r.m.calls) != 0 || len(r.idem.keys) != 0 {
+		t.Fatalf("驗證失敗不該進冪等層或模組：%v %v", r.m.calls, r.idem.keys)
+	}
+}
+
+func TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason(t *testing.T) {
+	t.Parallel()
+	r := newDelegatedRig(t, allProductCaps...)
+	stored, err := proto.Marshal(&status.Status{Code: int32(connect.CodeAborted), Message: "第一次的錯誤"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.idem.replay = &idempotency.Result{Replayed: true, Error: stored, ErrorKind: "failed_precondition", ErrorReason: "PRODUCT_HAS_ACTIVE_MEASURE"}
+	_, err = r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
+	if connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("重播的錯誤 = %v，預期第一次的 aborted", err)
+	}
+	if len(r.runner.failures) != 1 || len(r.runner.replays) != 0 {
+		t.Fatalf("稽核 失敗=%v 重送=%v，預期一列失敗", r.runner.failures, r.runner.replays)
+	}
+	var got *apperr.Error
+	if !errors.As(r.runner.failures[0], &got) || got.Kind() != apperr.KindFailedPrecondition || got.Reason.String() != "PRODUCT_HAS_ACTIVE_MEASURE" {
+		t.Fatalf("稽核原因 = %v，預期紀錄存下的 failed_precondition／PRODUCT_HAS_ACTIVE_MEASURE", r.runner.failures[0])
+	}
+}
+
+func TestReplayedErrorWithAnUnknownRecordedKindStillReturnsTheStoredErrorAndAuditsGenerically(t *testing.T) {
+	t.Parallel()
+	r := newDelegatedRig(t, allProductCaps...)
+	stored, err := proto.Marshal(&status.Status{Code: int32(connect.CodeAborted), Message: "第一次的錯誤"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.idem.replay = &idempotency.Result{Replayed: true, Error: stored, ErrorKind: "retired_kind", ErrorReason: "RETIRED_REASON"}
+	_, err = r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
+	if connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("重播的錯誤 = %v，預期存下的 aborted 與訊息，不是 internal", err)
+	}
+	if len(r.runner.failures) != 1 || r.runner.failures[0] == nil {
+		t.Fatalf("稽核失敗 = %v，預期一列", r.runner.failures)
 	}
 }
 
@@ -858,14 +905,4 @@ func errorInfoOf(t *testing.T, err error) *errdetails.ErrorInfo {
 		}
 	}
 	return nil
-}
-
-func TestDelegatedCreateWithAUsedRequestIDIsFailedPrecondition(t *testing.T) {
-	t.Parallel()
-	r := newDelegatedRig(t, allProductCaps...)
-	r.m.err = catalog.ErrCreateReplayed
-	_, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("code = %v，預期 failed_precondition：%v", connect.CodeOf(err), err)
-	}
 }

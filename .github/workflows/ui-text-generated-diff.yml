@@ -8,6 +8,7 @@ on:
       - 'backend/internal/platform/uitext/**'
       - 'backend/internal/platform/policy/**'
       - 'backend/internal/modules/*/internal/text/**'
+      - 'backend/internal/httpapi/rpc/internal/text/**'
       - 'backend/internal/modules/*/internal/model/limits_gen.go'
       - 'packages/hawkr-ui-text-ts/src/**'
       - 'packages/hawkr-ui-text-ts/tests/**'
@@ -58,6 +59,7 @@ jobs:
             backend/internal/platform/uitext
             backend/internal/platform/policy
             'backend/internal/modules/*/internal/text'
+            backend/internal/httpapi/rpc/internal/text
             'backend/internal/modules/*/internal/model/limits_gen.go'
             packages/hawkr-ui-text-ts/src
             packages/hawkr-ui-text-ts/tests

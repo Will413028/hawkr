@@ -52,7 +52,6 @@ type fakeModule struct {
 	sorts       []catalog.ProductSort
 	sizes       []int32
 	versions    []int64
-	keys        []string
 	deltas      []int32
 	calls       []string
 	queries     []string
@@ -131,7 +130,7 @@ func (f *fakeModule) OwnSku(_ context.Context, storeID int64, _ uuid.UUID) (cata
 	return f.sku, f.err
 }
 
-func (f *fakeModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, _ uuid.UUID, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("CreateProduct")
 	f.stores, f.uploader = append(f.stores, storeID), append(f.uploader, up.ID)
 	return f.product, f.err
@@ -165,15 +164,15 @@ func (f *fakeModule) UnpublishProducts(_ context.Context, storeID int64, items [
 	return out, f.err
 }
 
-func (f *fakeModule) AdjustStock(_ context.Context, storeID int64, key string, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) AdjustStock(_ context.Context, storeID int64, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
 	f.rec("AdjustStock")
-	f.stores, f.keys, f.deltas = append(f.stores, storeID), append(f.keys, key), append(f.deltas, delta)
+	f.stores, f.deltas = append(f.stores, storeID), append(f.deltas, delta)
 	return f.err
 }
 
-func (f *fakeModule) SetStock(_ context.Context, storeID int64, key string, _ uuid.UUID, _, _ int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) SetStock(_ context.Context, storeID int64, _ uuid.UUID, _, _ int32, _ *delegatedactor.Actor) error {
 	f.rec("SetStock")
-	f.stores, f.keys = append(f.stores, storeID), append(f.keys, key)
+	f.stores = append(f.stores, storeID)
 	return f.err
 }
 
@@ -603,7 +602,6 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"上架沒有主圖", catalog.ErrActiveRequiresGalleryImage, noPaths, connect.CodeFailedPrecondition, "", nil},
 		{"商品有進行中的措施", catalog.ErrActiveMeasure, noPaths, connect.CodeFailedPrecondition, "PRODUCT_HAS_ACTIVE_MEASURE", nil},
 		{"商品有待處理的比對待審", catalog.ErrMatchReviewPending, noPaths, connect.CodeFailedPrecondition, "CONTENT_MATCH_REVIEW_PENDING", nil},
-		{"request_id 內容不同", catalog.ErrIdempotencyKeyReused, createPaths, connect.CodeInvalidArgument, "IDEMPOTENCY_KEY_REUSED", []string{"request_id"}},
 		{"庫存不足", &catalog.InsufficientStockError{}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
 		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
 		{"標題必填", &catalog.InvalidInputError{Field: "Title", Reason: catalog.ReasonRequired}, createPaths, connect.CodeInvalidArgument, "", []string{"product.title"}},
@@ -877,8 +875,8 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 	if _, err := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: -2, RequestId: rid})); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(r.m.keys, []string{rid}) || !slices.Equal(r.m.deltas, []int32{-2}) {
-		t.Fatalf("冪等鍵 %v、變動量 %v", r.m.keys, r.m.deltas)
+	if !slices.Equal(r.m.deltas, []int32{-2}) {
+		t.Fatalf("變動量 %v", r.m.deltas)
 	}
 }
 

@@ -28,51 +28,6 @@
    "why": "狀態切換不加版本：etag 涵蓋的範圍少了狀態，切換前後 etag 相同，測試要紅。"
   },
   {
-   "id": "create-does-not-dedupe-by-request-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\treturn row.ID, true, nil\n}",
-   "new": "\treturn uuid.Nil(), false, nil\n}",
-   "test": "internal/modules/catalog ^TestCreateIsIdempotentByRequestID$",
-   "why": "CreateProduct 不以 request_id 去重：同鍵重送找不到第一次的商品，不是回同一個商品，測試要紅。"
-  },
-  {
-   "id": "create-request-hash-not-compared",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "if !bytes.Equal(row.RequestHash, hash) {",
-   "new": "if false && !bytes.Equal(row.RequestHash, hash) {",
-   "test": "internal/modules/catalog ^TestCreateIsIdempotentByRequestID$",
-   "why": "拿掉請求雜湊比對：同鍵不同內容的建立被當成重送，測試要紅。"
-  },
-  {
-   "id": "adjust-does-not-dedupe-by-request-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "\t\tif n == 0 {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash, actor)\n\t\t}",
-   "new": "\t\tif n == 0 && false {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash, actor)\n\t\t}",
-   "test": "internal/modules/catalog ^TestAdjustReplayIsNoOpAndDifferentContentIsRejected$",
-   "why": "AdjustStock 不以 request_id 去重：同鍵重送又調整一次，庫存重複加減，測試要紅。"
-  },
-  {
-   "id": "set-does-not-dedupe-by-request-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "\t\tif n == 0 {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash, actor)\n\t\t}",
-   "new": "\t\tif n == 0 && false {\n\t\t\treturn s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash, actor)\n\t\t}",
-   "test": "internal/modules/catalog ^TestSetStockReplaysOnceAndRejectsADifferentRequest$",
-   "why": "SetStock 不以 request_id 去重：同鍵重送時現值已不是預期值，回預期值不符而不是成功，測試要紅。"
-  },
-  {
-   "id": "replay-request-hash-not-compared",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "if op.Kind != kind || !bytes.Equal(op.RequestHash, hash) {",
-   "new": "if op.Kind != kind {",
-   "test": "internal/modules/catalog ^TestSetStockReplaysOnceAndRejectsADifferentRequest$",
-   "why": "拿掉請求雜湊比對：同鍵不同內容的 SetStock 與 AdjustStock 被當成重送，測試要紅。"
-  },
-  {
    "id": "set-stock-does-not-compare-expected",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
@@ -109,15 +64,6 @@
    "why": "同狀態 no-op 不再先於 etag 比對：用切換前的舊 etag 重送同一個目標狀態回 VERSION_CONFLICT，不是成功，測試要紅。"
   },
   {
-   "id": "delete-already-deleted-is-not-found",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\t\tif deleted {\n\t\t\t\treturn nil\n\t\t\t}",
-   "new": "\t\t\tif deleted && false {\n\t\t\t\treturn nil\n\t\t\t}",
-   "test": "internal/modules/catalog ^TestDeleteIsIdempotentForTheOwnerAndHidesOtherStores$",
-   "why": "重送刪除已刪除的自己的商品回找不到而不是成功，測試要紅。"
-  },
-  {
    "id": "public-hashtag-filter-not-normalized",
    "stack": "go",
    "file": "backend/internal/modules/catalog/internal/product/read.go",
@@ -134,24 +80,6 @@
    "new": "",
    "test": "internal/modules/catalog/internal/model ^TestSuggestedSafetyStock$",
    "why": "超過 8 週的輸入全部加總卻仍除以 8：建議值被灌大，測試要紅。"
-  },
-  {
-   "id": "create-loser-skips-readback-after-token-confirmed-elsewhere",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "if errors.Is(err, media.ErrUploadAlreadyConfirmed) {",
-   "new": "if false && errors.Is(err, media.ErrUploadAlreadyConfirmed) {",
-   "test": "internal/modules/catalog ^TestCreateLoserReadsBackTheWinnerWhenItsImageTokenWasConfirmedElsewhere$",
-   "why": "輸家的圖片 token 已被贏家確認時不讀回贏家的商品：回的是圖片已使用的錯誤，不是同一個商品，測試要紅。"
-  },
-  {
-   "id": "migration-backfill-hash-wrong-encoding",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/db/migrations/20261125175058_product_api_support.sql",
-   "old": "'6:ADJUST|36:'",
-   "new": "'6:ADJUST|35:'",
-   "test": "internal/modules/catalog ^TestMigrationBackfillsTheRequestHashOfPreexistingAdjustOperations$",
-   "why": "回填的雜湊編碼和應用層 idempotency.Hash 不同：舊 ADJUST 操作的同鍵同內容重送被當成鍵重用，測試要紅。"
   },
   {
    "id": "public-list-exposure-join-dropped",
@@ -211,8 +139,8 @@
    "id": "seller-set-stock-expected-ignored",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor)",
-   "new": "h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetQuantity(), s.actor)",
+   "old": "h.m.SetStock(ctx, s.storeID, sku, msg.GetQuantity(), msg.GetExpectedQuantity(), s.actor)",
+   "new": "h.m.SetStock(ctx, s.storeID, sku, msg.GetQuantity(), msg.GetQuantity(), s.actor)",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "SetStock 把 expected_quantity 換成要設的值而不是請求送來的現值：以讀到的現值設定的合法呼叫被判定庫存不符，A 設定庫存成功的斷言要紅。"
   },
@@ -224,24 +152,6 @@
    "new": "h.m.SetProductStatus(ctx, s.storeID, id, version*0, to, s.actor)",
    "test": "internal/httpapi/catalog ^TestSellerWritesCarryEtagAndRequestID$",
    "why": "切換狀態的 etag 沒有傳進模組：過時的 etag 不再回 VERSION_CONFLICT（版本 0 被模組當成缺 etag），etag 測試要紅。"
-  },
-  {
-   "id": "seller-adjust-request-id-not-passed",
-   "stack": "go-integration",
-   "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "rid.String(), sku, msg.GetDelta()",
-   "new": "rid.String()[:0]+uuid.NewV7().String(), sku, msg.GetDelta()",
-   "test": "internal/httpapi/catalog ^TestSellerWritesCarryEtagAndRequestID$",
-   "why": "AdjustStock 每次用新的冪等鍵而不是請求的 request_id：同一個 request_id 重送生效兩次（庫存 7 不是 5），測試要紅。"
-  },
-  {
-   "id": "seller-set-stock-request-id-not-passed",
-   "stack": "go-integration",
-   "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "h.m.SetStock(ctx, s.storeID, rid.String(), sku, msg.GetQuantity()",
-   "new": "h.m.SetStock(ctx, s.storeID, rid.String()[:0]+uuid.NewV7().String(), sku, msg.GetQuantity()",
-   "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
-   "why": "SetStock 每次用新的冪等鍵而不是請求的 request_id：同一個 request_id 重送時現值已不是預期值，回預期值不符而不是成功，測試要紅。"
   },
   {
    "id": "public-filter-store-ids-dropped",

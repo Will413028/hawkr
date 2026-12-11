@@ -107,15 +107,6 @@
    "new": "VersionBefore: it.Version, VersionAfter: cur.ContentVersion})",
    "test": "internal/modules/catalog ^TestDelegatedUnpublishRejectsDraftsAndRecordsTheCurrentVersionOfUnchangedItems$",
    "why": "已經下架的批次項目 VersionBefore 記請求帶的 etag，不是目前版本"
-  },
-  {
-   "id": "delegated-create-replay-reports-the-product",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\tif actor != nil {\n\t\t\treturn model.Product{}, model.ErrCreateReplayed\n\t\t}\n\t\treturn s.Get(ctx, storeID, rep.id)",
-   "new": "\t\treturn s.Get(ctx, storeID, rep.id)",
-   "test": "internal/modules/catalog ^TestDelegatedCreateWithAUsedRequestIDReportsAReplayWithoutAnEvent$",
-   "why": "代行建立遇到已用過的 request_id 回既有商品、不報重送：delegation 找不到稽核列而回 INTERNAL"
   }
  ]
 }
