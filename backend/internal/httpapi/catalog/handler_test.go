@@ -148,19 +148,19 @@ func (f *fakeModule) SetProductStatus(_ context.Context, storeID int64, _ uuid.U
 	return f.product, f.err
 }
 
-func (f *fakeModule) DeleteProduct(_ context.Context, storeID int64, _ uuid.UUID, version int64) error {
+func (f *fakeModule) DeleteProduct(_ context.Context, storeID int64, _ uuid.UUID, version int64, _ *delegatedactor.Actor) error {
 	f.rec("DeleteProduct")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.err
 }
 
-func (f *fakeModule) AdjustStock(_ context.Context, storeID int64, key string, _ uuid.UUID, delta int32) error {
+func (f *fakeModule) AdjustStock(_ context.Context, storeID int64, key string, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
 	f.rec("AdjustStock")
 	f.stores, f.keys, f.deltas = append(f.stores, storeID), append(f.keys, key), append(f.deltas, delta)
 	return f.err
 }
 
-func (f *fakeModule) SetStock(_ context.Context, storeID int64, key string, _ uuid.UUID, _, _ int32) error {
+func (f *fakeModule) SetStock(_ context.Context, storeID int64, key string, _ uuid.UUID, _, _ int32, _ *delegatedactor.Actor) error {
 	f.rec("SetStock")
 	f.stores, f.keys = append(f.stores, storeID), append(f.keys, key)
 	return f.err

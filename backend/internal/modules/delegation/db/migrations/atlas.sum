@@ -1,4 +1,4 @@
-h1:+9KZudQ0wJZuOPwZr1IkKlN23B3Z5Y5QsH0vnYa/dFQ=
+h1:VFZpxf6QEEFUR7az+LJQ+jRcqPscHADKFOpvipahGb4=
 20260927153806_delegation_schema.sql h1:v1TWDk8q/cMgK2Dsb7NcY/HlIZuMMa0cQ/857ift7z8=
 20260927162008_delegation_tables.sql h1:6EgTOEtJdT+WGpjZhGHUrm6hYf4RDYmCEkECYRkHyHQ=
 20260928041020_eligibility_and_redeem_credential.sql h1:SVGa8yZ3y1poW6/BE5HLF4xUrHXx53X4vIhfkT9w7qY=
@@ -10,3 +10,4 @@ h1:+9KZudQ0wJZuOPwZr1IkKlN23B3Z5Y5QsH0vnYa/dFQ=
 20261208093001_operation_replays.sql h1:OJJ1J0aTq55skmLcVArCSQNLc7JFkz9rf1F+BAE1mP0=
 20261210135350_reason_per_session.sql h1:s2vBrLofj+C2SrZlrWdBlg+OlSPInTgMcBXgn8CmuCs=
 20261210160719_remove_audit_case_reference.sql h1:drGfBfTCsBIui6VwVE0FKmrjPCz1feXsuDBQZuQ+RsY=
+20261211054132_product_delete_stock_draft.sql h1:3jpQ53JPNiaRpJluU+ZvIjIhrafIKQhaYXcNzTf1wpo=

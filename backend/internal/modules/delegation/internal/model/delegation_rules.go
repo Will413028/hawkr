@@ -36,6 +36,7 @@ const (
 	CapabilityProductsRead    Capability = "products.read"
 	CapabilityProductsWrite   Capability = "products.write"
 	CapabilityProductsPublish Capability = "products.publish"
+	CapabilityProductsDelete  Capability = "products.delete"
 	CapabilityPostsRead       Capability = "posts.read"
 	CapabilityPostsWrite      Capability = "posts.write"
 	CapabilityPostsPublish    Capability = "posts.publish"
@@ -47,10 +48,14 @@ const (
 func Capabilities() []Capability {
 	return []Capability{
 		CapabilityStorefrontRead, CapabilityStorefrontWrite,
-		CapabilityProductsRead, CapabilityProductsWrite, CapabilityProductsPublish,
+		CapabilityProductsRead, CapabilityProductsWrite, CapabilityProductsPublish, CapabilityProductsDelete,
 		CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish,
 		CapabilityOrdersRead, CapabilityMediaUpload,
 	}
+}
+
+func DefaultCapabilities() []Capability {
+	return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete })
 }
 
 func (c Capability) Valid() bool { return slices.Contains(Capabilities(), c) }

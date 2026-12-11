@@ -82,7 +82,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 逐筆代行寫入不產生賣家通知；結束與撤銷也不發逐筆通知。session 結束摘要屬 B4-6b2f，不在本步實作。
 - intent 需要可用的工作階段與有效輸入；冪等鍵綁定指令、資源與 payload。
 - 批次上限 50。
-- 動作（19 個）、原因碼與能力都有 DB CHECK。
+- 動作（24 個）、原因碼與能力（11 個）都有 DB CHECK。`products.delete` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete`），要代行刪除必須在授權裡明確授予（D75）。
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
 - 代行 Connect 的單段寫入在同一個 transaction 另寫 `operation_replays` 一列（主鍵兼外鍵 `audit_log_id`），存寫入後的資源快照（商品、或貼文與排程時間）；同一個 session 的重送只從它回應、不讀資源；session 結束後週期 job `delegation.delete_ended_replays` 刪列，稽核列不動；回應列不在時當新請求重驗 session（ADR `2026-09-27-delegation-module`「代行重送回第一次的結果」修訂）。
 
@@ -97,6 +97,6 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 ## 9. 商品的代行寫入與批次下架（B4-5d）
 
-- 商品寫入事件（catalog 的 `ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`、`*Repeated`、`ProductsUnpublished`）由 `OnProduct*` 訂閱者以 `delegatedactor.AuditHandler` 具名訂閱，同 transaction 寫一列 SUCCEEDED（動作與能力由 `ProductWriteFor` 決定：建立與修改 `products.write`，上下架與批次下架 `products.publish`）；稽核列以 `session_id` 取得理由與案件編號，不發逐筆賣家通知。
+- 商品寫入事件（catalog 的 `ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`、`*Repeated`、`ProductsUnpublished`、`ProductDrafted`、`ProductDraftRepeated`、`ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`）由 `OnProduct*` 訂閱者以 `delegatedactor.AuditHandler` 具名訂閱，同 transaction 寫一列 SUCCEEDED（動作與能力由 `ProductWriteFor` 決定：建立、修改、調整與設定庫存 `products.write`，上下架、批次下架與轉草稿 `products.publish`，刪除 `products.delete`）；稽核列以 `session_id` 取得理由與案件編號，不發逐筆賣家通知。
 - 批次下架（D29）：一個 `request_id` 一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、`resource_name` 是商品數）；商品逐項記在 `admin_operation_audit_log_items`（`resource_id`、名稱、請求版本、寫入後版本；已下架的項目兩個版本相同）。`DelegatedWriteResult.Items` 在重送時帶回第一次的清單。
 

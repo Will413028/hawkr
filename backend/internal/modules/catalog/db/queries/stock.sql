@@ -61,7 +61,7 @@ WHERE s.id = sqlc.arg(id) AND s.deleted_at IS NULL
   AND s.stock_qty = sqlc.arg(expected)::integer;
 
 -- name: GetOwnLiveSku :one
-SELECT s.id, s.stock_qty FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
+SELECT s.id, s.product_id, s.stock_qty FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
 WHERE s.id = sqlc.arg(id) AND s.deleted_at IS NULL AND p.store_id = sqlc.arg(store_id) AND p.deleted_at IS NULL;
 
 -- name: SkuInStore :one

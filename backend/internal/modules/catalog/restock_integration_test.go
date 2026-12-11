@@ -76,7 +76,7 @@ func (f *productFixture) run() {
 
 func (f *productFixture) setStock(storeID int64, sku uuid.UUID, quantity, expected int32) {
 	f.t.Helper()
-	if err := f.m.SetStock(f.ct, storeID, uuid.NewV7().String(), sku, quantity, expected); err != nil {
+	if err := f.m.SetStock(f.ct, storeID, uuid.NewV7().String(), sku, quantity, expected, nil); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -94,10 +94,10 @@ func TestRestockIsEnqueuedOnEveryZeroToPurchasablePath(t *testing.T) {
 		act   func(e *env) error
 	}{
 		{"SetStock", func(e *env) {}, func(e *env) error {
-			return e.f.m.SetStock(e.f.ct, e.storeID, "k-set", e.sku, 5, 0)
+			return e.f.m.SetStock(e.f.ct, e.storeID, "k-set", e.sku, 5, 0, nil)
 		}},
 		{"AdjustStock", func(e *env) {}, func(e *env) error {
-			return e.f.m.AdjustStock(e.f.ct, e.storeID, "k-adj", e.sku, 4)
+			return e.f.m.AdjustStock(e.f.ct, e.storeID, "k-adj", e.sku, 4, nil)
 		}},
 		{"RestoreStock", func(e *env) {
 			e.f.setStock(e.storeID, e.sku, 3, 0)
@@ -194,7 +194,7 @@ func TestRestockIsNotEnqueuedWithoutAZeroToPurchasableTransition(t *testing.T) {
 
 	_, sku := f.stocked(storeID, acct, "有貨", 5, true)
 	f.setStock(storeID, sku, 7, 5)
-	if err := f.m.AdjustStock(f.ct, storeID, "adj-up", sku, 3); err != nil {
+	if err := f.m.AdjustStock(f.ct, storeID, "adj-up", sku, 3, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.DeductStock(f.ct, "order-pos", []StockItem{{SkuID: sku, Quantity: 2}}); err != nil {
@@ -239,7 +239,7 @@ func TestRestockIsNotEnqueuedWithoutAZeroToPurchasableTransition(t *testing.T) {
 	if err := f.m.DeductStock(f.ct, "order-deleted", []StockItem{{SkuID: s3, Quantity: 3}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.DeleteProduct(f.ct, storeID, p3.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, p3.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	f.clearQueues()
@@ -259,7 +259,7 @@ func TestRestockIsEnqueuedInTheCallersTransaction(t *testing.T) {
 
 	errRollback := errors.New("rollback on purpose")
 	err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		if err := f.m.SetStock(ctx, storeID, "tx-1", sku, 5, 0); err != nil {
+		if err := f.m.SetStock(ctx, storeID, "tx-1", sku, 5, 0, nil); err != nil {
 			return err
 		}
 		return errRollback
@@ -275,7 +275,7 @@ func TestRestockIsEnqueuedInTheCallersTransaction(t *testing.T) {
 		t.Fatalf("stock after rollback = %d, %v", stock, err)
 	}
 
-	if err := f.d.InTx(f.ct, func(ctx context.Context) error { return f.m.SetStock(ctx, storeID, "tx-2", sku, 5, 0) }); err != nil {
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error { return f.m.SetStock(ctx, storeID, "tx-2", sku, 5, 0, nil) }); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.queued(sku); got != 1 {
@@ -456,7 +456,7 @@ func TestRestockRechecksPurchasabilityWhenItRuns(t *testing.T) {
 		}, func() { f.activate(storeID, p.ID) }},
 		{"store not exposable", func() { f.setExposable(storeID, false) }, func() { f.setExposable(storeID, true) }},
 		{"product deleted", func() {
-			if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0); err != nil {
+			if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, func() {}},
@@ -604,7 +604,7 @@ func TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions(t *testing.T) {
 		t.Fatalf("an update that keeps every SKU purges nothing, got %d", got)
 	}
 
-	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	f.rn.failPurge = errors.New("purge down")

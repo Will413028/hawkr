@@ -21,6 +21,10 @@ const (
 	AuditProductPublish        AuditAction = "PRODUCT_PUBLISH"
 	AuditProductUnpublish      AuditAction = "PRODUCT_UNPUBLISH"
 	AuditProductBatchUnpublish AuditAction = "PRODUCT_BATCH_UNPUBLISH"
+	AuditProductDelete         AuditAction = "PRODUCT_DELETE"
+	AuditProductStockAdjust    AuditAction = "PRODUCT_STOCK_ADJUST"
+	AuditProductStockSet       AuditAction = "PRODUCT_STOCK_SET"
+	AuditProductDraft          AuditAction = "PRODUCT_DRAFT"
 	AuditPostCreate            AuditAction = "POST_CREATE"
 	AuditPostUpdate            AuditAction = "POST_UPDATE"
 	AuditPostPublish           AuditAction = "POST_PUBLISH"
@@ -57,6 +61,10 @@ var auditActions = map[AuditAction]auditActionRule{
 	AuditProductPublish:        {"上架商品", RiskHigh},
 	AuditProductUnpublish:      {"下架商品", RiskHigh},
 	AuditProductBatchUnpublish: {"批次下架商品", RiskHigh},
+	AuditProductDelete:         {"刪除商品", RiskHigh},
+	AuditProductStockAdjust:    {"調整庫存", RiskMedium},
+	AuditProductStockSet:       {"設定庫存", RiskMedium},
+	AuditProductDraft:          {"商品轉為草稿", RiskHigh},
 	AuditPostCreate:            {"建立貼文", RiskMedium},
 	AuditPostUpdate:            {"編輯貼文", RiskMedium},
 	AuditPostPublish:           {"發布貼文", RiskHigh},

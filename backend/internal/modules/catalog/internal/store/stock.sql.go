@@ -88,7 +88,7 @@ func (q *Queries) GetLiveSkuStock(ctx context.Context, arg GetLiveSkuStockParams
 }
 
 const getOwnLiveSku = `-- name: GetOwnLiveSku :one
-SELECT s.id, s.stock_qty FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
+SELECT s.id, s.product_id, s.stock_qty FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
 WHERE s.id = $1 AND s.deleted_at IS NULL AND p.store_id = $2 AND p.deleted_at IS NULL
 `
 
@@ -98,14 +98,15 @@ type GetOwnLiveSkuParams struct {
 }
 
 type GetOwnLiveSkuRow struct {
-	ID       uuid.UUID
-	StockQty int32
+	ID        uuid.UUID
+	ProductID uuid.UUID
+	StockQty  int32
 }
 
 func (q *Queries) GetOwnLiveSku(ctx context.Context, arg GetOwnLiveSkuParams) (GetOwnLiveSkuRow, error) {
 	row := q.db.QueryRow(ctx, getOwnLiveSku, arg.ID, arg.StoreID)
 	var i GetOwnLiveSkuRow
-	err := row.Scan(&i.ID, &i.StockQty)
+	err := row.Scan(&i.ID, &i.ProductID, &i.StockQty)
 	return i, err
 }
 

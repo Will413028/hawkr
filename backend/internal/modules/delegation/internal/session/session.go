@@ -59,7 +59,7 @@ func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.Deleg
 		Target:                model.DelegationTarget{StoreID: in.StoreID},
 		Actor:                 model.DelegationActor{AdminID: st.Admin.ID, DisplayName: st.Admin.Email},
 		ReasonOptions:         model.DelegationReasonOptions(),
-		Capabilities:          model.Capabilities(),
+		Capabilities:          model.DefaultCapabilities(),
 		TTL:                   model.DelegationTTL,
 		IdleTimeout:           model.DelegationIdleTimeout,
 		CaseReferenceRequired: model.AnyCaseReferenceRequired(),

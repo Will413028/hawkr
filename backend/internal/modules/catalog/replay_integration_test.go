@@ -125,14 +125,14 @@ func TestMigrationBackfillsTheRequestHashOfPreexistingAdjustOperations(t *testin
 	apply(targetFile)
 	f.m = New(Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return epoch }, Media: media.NewFake(), Events: events.NewBus(), Restock: stubNotifier{}, Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 
-	f.must(f.m.AdjustStock(ctx, 501, "legacy:1", sku, 7))
+	f.must(f.m.AdjustStock(ctx, 501, "legacy:1", sku, 7, nil))
 	if got := f.stockOf(sku); got != 12 {
 		t.Fatalf("a replay of a pre-migration operation must not apply again: stock = %d, want 12", got)
 	}
-	if err := f.m.AdjustStock(ctx, 501, "legacy:1", sku, 8); !errors.Is(err, ErrIdempotencyKeyReused) {
+	if err := f.m.AdjustStock(ctx, 501, "legacy:1", sku, 8, nil); !errors.Is(err, ErrIdempotencyKeyReused) {
 		t.Fatalf("different content under a pre-migration key = %v, want ErrIdempotencyKeyReused", err)
 	}
-	if err := f.m.AdjustStock(ctx, 501, "legacy:orphan", noMovementSku, 1); !errors.Is(err, ErrIdempotencyKeyReused) {
+	if err := f.m.AdjustStock(ctx, 501, "legacy:orphan", noMovementSku, 1, nil); !errors.Is(err, ErrIdempotencyKeyReused) {
 		t.Fatalf("an operation without a movement treats any replay as key reuse: %v", err)
 	}
 }

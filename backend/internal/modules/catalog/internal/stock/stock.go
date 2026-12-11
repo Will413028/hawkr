@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -34,6 +35,7 @@ type Deps struct {
 	Now   func() time.Time
 
 	Restock *restock.Service
+	Written func(ctx context.Context, storeID int64, productID uuid.UUID, set bool, actor *delegatedactor.Actor) error
 }
 
 type Service struct{ d Deps }
@@ -74,7 +76,7 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	})
 }
 
-func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32) error {
+func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
 	if err := checkKey(key); err != nil {
 		return err
 	}
@@ -111,11 +113,14 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID u
 		if err := q.InsertStockMovement(ctx, store.InsertStockMovementParams{OperationID: opID, SkuID: skuID, Delta: delta}); err != nil {
 			return err
 		}
-		return s.d.Restock.StockIncreased(ctx, skuID, delta)
+		if err := s.d.Restock.StockIncreased(ctx, skuID, delta); err != nil {
+			return err
+		}
+		return s.written(ctx, q, storeID, skuID, false, actor)
 	})
 }
 
-func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32) error {
+func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
 	if err := checkKey(key); err != nil {
 		return err
 	}
@@ -154,10 +159,23 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, sk
 			}
 		}
 		if expected == 0 {
-			return s.d.Restock.StockIncreased(ctx, skuID, quantity)
+			if err := s.d.Restock.StockIncreased(ctx, skuID, quantity); err != nil {
+				return err
+			}
 		}
-		return nil
+		return s.written(ctx, q, storeID, skuID, true, actor)
 	})
+}
+
+func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, skuID uuid.UUID, set bool, actor *delegatedactor.Actor) error {
+	if actor == nil {
+		return nil
+	}
+	sku, err := q.GetOwnLiveSku(ctx, store.GetOwnLiveSkuParams{ID: skuID, StoreID: storeID})
+	if err != nil {
+		return err
+	}
+	return s.d.Written(ctx, storeID, sku.ProductID, set, actor)
 }
 
 func (s *Service) replayOwn(ctx context.Context, q *store.Queries, storeID int64, key string, skuID uuid.UUID, kind string, hash []byte) error {

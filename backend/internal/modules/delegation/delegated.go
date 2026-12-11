@@ -306,6 +306,10 @@ var (
 	productPublishWrite        = postWrite{CapabilityProductsPublish, AuditProductPublish}
 	productUnpublishWrite      = postWrite{CapabilityProductsPublish, AuditProductUnpublish}
 	productBatchUnpublishWrite = postWrite{CapabilityProductsPublish, AuditProductBatchUnpublish}
+	productDraftWrite          = postWrite{CapabilityProductsPublish, AuditProductDraft}
+	productDeleteWrite         = postWrite{CapabilityProductsDelete, AuditProductDelete}
+	productStockAdjustWrite    = postWrite{CapabilityProductsWrite, AuditProductStockAdjust}
+	productStockSetWrite       = postWrite{CapabilityProductsWrite, AuditProductStockSet}
 )
 
 func ProductWriteFor(e any) (WriteAudit, bool) {
@@ -321,6 +325,14 @@ func ProductWriteFor(e any) (WriteAudit, bool) {
 		w = productUnpublishWrite
 	case catalog.ProductsUnpublished:
 		w = productBatchUnpublishWrite
+	case catalog.ProductDrafted, catalog.ProductDraftRepeated:
+		w = productDraftWrite
+	case catalog.ProductDeleted:
+		w = productDeleteWrite
+	case catalog.ProductStockAdjusted:
+		w = productStockAdjustWrite
+	case catalog.ProductStockSet:
+		w = productStockSetWrite
 	default:
 		return WriteAudit{}, false
 	}
@@ -349,6 +361,26 @@ func (m *Module) OnProductPublishRepeated(ctx context.Context, e catalog.Product
 
 func (m *Module) OnProductUnpublishRepeated(ctx context.Context, e catalog.ProductUnpublishRepeated) error {
 	return m.recordProductWrite(ctx, productUnpublishWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductDrafted(ctx context.Context, e catalog.ProductDrafted) error {
+	return m.recordProductWrite(ctx, productDraftWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductDraftRepeated(ctx context.Context, e catalog.ProductDraftRepeated) error {
+	return m.recordProductWrite(ctx, productDraftWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductDeleted(ctx context.Context, e catalog.ProductDeleted) error {
+	return m.recordProductWrite(ctx, productDeleteWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductStockAdjusted(ctx context.Context, e catalog.ProductStockAdjusted) error {
+	return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductStockSet(ctx context.Context, e catalog.ProductStockSet) error {
+	return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten)
 }
 
 func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.ProductWritten) error {

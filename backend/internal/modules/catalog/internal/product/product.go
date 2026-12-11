@@ -256,7 +256,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 }
 
 func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
-	if !to.Valid() || (actor != nil && to == model.StatusDraft) {
+	if !to.Valid() {
 		return model.Product{}, model.Invalid("Status", model.ReasonUnknown)
 	}
 	if version < 1 {
@@ -312,6 +312,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		case model.StatusArchived:
 			return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublishRepeated{ProductWritten: w}, actor)
 		case model.StatusDraft:
+			return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductDraftRepeated{ProductWritten: w}, actor)
 		}
 		return out, nil
 	}
@@ -364,6 +365,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 	case model.StatusArchived:
 		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublished{ProductWritten: w}, actor)
 	case model.StatusDraft:
+		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductDrafted{ProductWritten: w}, actor)
 	}
 	return out, nil
 }
@@ -425,11 +427,11 @@ func (s *Service) UnpublishMany(ctx context.Context, storeID int64, items []mode
 	return out, nil
 }
 
-func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID, version int64) error {
+func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		cur, err := s.lock(ctx, q, storeID, productID)
-		if errors.Is(err, model.ErrProductNotFound) {
+		if errors.Is(err, model.ErrProductNotFound) && actor == nil {
 			deleted, derr := q.OwnProductDeleted(ctx, store.OwnProductDeletedParams{ID: productID, StoreID: storeID})
 			if derr != nil {
 				return derr
@@ -443,6 +445,12 @@ func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID
 		}
 		if version != 0 && cur.ContentVersion != version {
 			return model.ErrVersionConflict
+		}
+		var before model.Product
+		if actor != nil {
+			if before, err = s.load(ctx, q, productID, storeID, nil); err != nil {
+				return err
+			}
 		}
 		now := s.d.Now()
 		live, err := q.LockLiveSkus(ctx, productID)
@@ -459,7 +467,10 @@ func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID
 		for i, l := range live {
 			ids[i] = l.ID
 		}
-		return s.d.Restock.SkusDeleted(ctx, ids)
+		if err := s.d.Restock.SkusDeleted(ctx, ids); err != nil || actor == nil {
+			return err
+		}
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductDeleted{ProductWritten: s.written(before, actor)}, actor)
 	})
 }
 
@@ -729,4 +740,16 @@ func inputHash(in model.ProductInput) []byte {
 		h.Put(k.Option1, k.Option2, strconv.FormatInt(k.Price, 10), cmp, strconv.Itoa(int(k.StockQty)))
 	}
 	return h.Sum()
+}
+
+func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uuid.UUID, set bool, actor *delegatedactor.Actor) error {
+	out, err := s.load(ctx, s.q(ctx), productID, storeID, nil)
+	if err != nil {
+		return err
+	}
+	w := s.written(out, actor)
+	if set {
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockSet{ProductWritten: w}, actor)
+	}
+	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w}, actor)
 }

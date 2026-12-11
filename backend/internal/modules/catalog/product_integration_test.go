@@ -307,10 +307,10 @@ func TestDeleteKeepsTheRowAndIsIrreversible(t *testing.T) {
 	storeID, acct := f.store()
 	other, _ := f.store()
 	p := f.create(storeID, acct, f.input("x"))
-	if err := f.m.DeleteProduct(f.ct, other, p.ID, 0); !errors.Is(err, ErrProductNotFound) {
+	if err := f.m.DeleteProduct(f.ct, other, p.ID, 0, nil); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("another store must not delete it: %v", err)
 	}
-	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(`SELECT count(*) FROM catalog.products WHERE id = $1 AND deleted_at IS NOT NULL`, p.ID); n != 1 {
@@ -570,7 +570,7 @@ func TestPublicListOnlyActiveProductsOfExposableStores(t *testing.T) {
 	}
 	deleted := f.create(okStore, okAcct, f.input("已刪除"))
 	f.activate(okStore, deleted.ID)
-	if err := f.m.DeleteProduct(f.ct, okStore, deleted.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, okStore, deleted.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	suspended := f.create(badStore, badAcct, f.input("停權店商品"))
@@ -624,7 +624,7 @@ func TestSellerListIsUnfilteredByStatusAndExposure(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone := f.create(storeID, acct, f.input("刪除"))
-	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	foreign := f.create(other, otherAcct, f.input("別家"))
@@ -923,13 +923,13 @@ func TestDeleteProductMakesItsSkusUndeductibleButRestorable(t *testing.T) {
 	if err := f.m.DeductStock(f.ct, "before-delete", items(sku, 3)); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.DeductStock(f.ct, "after-delete", items(sku, 1)); !errors.Is(err, ErrSkuNotFound) {
 		t.Fatalf("deduct after the product was deleted: %v", err)
 	}
-	if err := f.m.AdjustStock(f.ct, storeID, "adj-after-delete", sku, 1); !errors.Is(err, ErrSkuNotFound) {
+	if err := f.m.AdjustStock(f.ct, storeID, "adj-after-delete", sku, 1, nil); !errors.Is(err, ErrSkuNotFound) {
 		t.Fatalf("adjust after the product was deleted: %v", err)
 	}
 	if err := f.m.RestoreStock(f.ct, "restore", "before-delete", nil); err != nil {

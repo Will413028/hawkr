@@ -245,7 +245,7 @@ func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteP
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.DeleteProduct(ctx, c.storeID, id, version); err != nil {
+	if err := h.m.DeleteProduct(ctx, c.storeID, id, version, nil); err != nil {
 		return nil, failure(ctx, err, deletePaths)
 	}
 	return connect.NewResponse(&pb.DeleteProductResponse{}), nil
@@ -268,7 +268,7 @@ func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustSto
 	if msg.GetDelta() == 0 {
 		return nil, fieldError("delta", "調整的數量不得為 0")
 	}
-	if err := h.m.AdjustStock(ctx, c.storeID, rid.String(), sku, msg.GetDelta()); err != nil {
+	if err := h.m.AdjustStock(ctx, c.storeID, rid.String(), sku, msg.GetDelta(), nil); err != nil {
 		return nil, failure(ctx, err, adjustPaths)
 	}
 	out, err := h.stockResult(ctx, c, sku)
@@ -298,7 +298,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 	if msg.GetExpectedQuantity() < 0 {
 		return nil, fieldError("expected_quantity", "預期的庫存不得為負數")
 	}
-	if err := h.m.SetStock(ctx, c.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity()); err != nil {
+	if err := h.m.SetStock(ctx, c.storeID, rid.String(), sku, msg.GetQuantity(), msg.GetExpectedQuantity(), nil); err != nil {
 		return nil, failure(ctx, err, setPaths)
 	}
 	out, err := h.stockResult(ctx, c, sku)

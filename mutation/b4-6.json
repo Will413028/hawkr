@@ -467,6 +467,51 @@
       "new": "raw, _ := json.Marshal([]any{})",
       "test": "internal/modules/delegation ^TestReplayWithTheSamePayloadDoesNotCallSocialAgain$",
       "why": "忽略請求內容計算 payload hash，同 request_id 的不同內容會被當成重放。"
+    },
+    {
+      "id": "b4-6b2a2-delete-event-drops-actor",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "model.ProductDeleted{ProductWritten: s.written(before, actor)}",
+      "new": "model.ProductDeleted{ProductWritten: s.written(before, nil)}",
+      "stack": "go-integration",
+      "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+      "why": "刪除事件不帶代行者，稽核 handler 不會記列，代行刪除沒有稽核。"
+    },
+    {
+      "id": "b4-6b2a2-draft-audited-as-unpublish",
+      "file": "backend/internal/modules/delegation/delegated.go",
+      "old": "return m.recordProductWrite(ctx, productDraftWrite, e.ProductWritten)\n}\n\nfunc (m *Module) OnProductDraftRepeated",
+      "new": "return m.recordProductWrite(ctx, productUnpublishWrite, e.ProductWritten)\n}\n\nfunc (m *Module) OnProductDraftRepeated",
+      "stack": "go-integration",
+      "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+      "why": "轉草稿記成下架動作，稽核看不出商品被轉回草稿。"
+    },
+    {
+      "id": "b4-6b2a2-stock-set-audited-as-adjust",
+      "file": "backend/internal/modules/delegation/delegated.go",
+      "old": "return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten)",
+      "new": "return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten)",
+      "stack": "go-integration",
+      "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+      "why": "設定庫存記成調整庫存，兩種動作在稽核裡無法區分。"
+    },
+    {
+      "id": "b4-6b2a2-delete-granted-by-default",
+      "file": "backend/internal/modules/delegation/internal/model/delegation_rules.go",
+      "old": "return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete })",
+      "new": "return Capabilities()",
+      "stack": "go",
+      "test": "internal/modules/delegation/internal/model ^TestCapabilitiesAreTheClosedEleven$",
+      "why": "沒有授權紀錄時預設核發 products.delete，違反 D75 的預設不授予。"
+    },
+    {
+      "id": "b4-6b2a2-delegated-redelete-silently-succeeds",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "if errors.Is(err, model.ErrProductNotFound) && actor == nil {",
+      "new": "if errors.Is(err, model.ErrProductNotFound) {",
+      "stack": "go-integration",
+      "test": "internal/modules/catalog ^TestProductWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber$",
+      "why": "代行刪除已刪的商品不發事件就回成功，代行寫入沒有稽核列。"
     }
   ]
 }

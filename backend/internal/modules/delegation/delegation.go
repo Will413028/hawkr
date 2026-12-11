@@ -214,6 +214,7 @@ const (
 	CapabilityProductsRead    = model.CapabilityProductsRead
 	CapabilityProductsWrite   = model.CapabilityProductsWrite
 	CapabilityProductsPublish = model.CapabilityProductsPublish
+	CapabilityProductsDelete  = model.CapabilityProductsDelete
 	CapabilityPostsRead       = model.CapabilityPostsRead
 	CapabilityMediaUpload     = model.CapabilityMediaUpload
 	CapabilityPostsWrite      = model.CapabilityPostsWrite
@@ -266,6 +267,10 @@ const (
 	AuditProductPublish        = model.AuditProductPublish
 	AuditProductUnpublish      = model.AuditProductUnpublish
 	AuditProductBatchUnpublish = model.AuditProductBatchUnpublish
+	AuditProductDelete         = model.AuditProductDelete
+	AuditProductStockAdjust    = model.AuditProductStockAdjust
+	AuditProductStockSet       = model.AuditProductStockSet
+	AuditProductDraft          = model.AuditProductDraft
 	AuditPostCreate            = model.AuditPostCreate
 	AuditPostUpdate            = model.AuditPostUpdate
 	AuditPostPublish           = model.AuditPostPublish

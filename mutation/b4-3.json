@@ -211,8 +211,8 @@
    "id": "seller-set-stock-expected-ignored",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "msg.GetQuantity(), msg.GetExpectedQuantity()); err != nil",
-   "new": "msg.GetQuantity(), msg.GetQuantity()); err != nil",
+   "old": "msg.GetQuantity(), msg.GetExpectedQuantity(), nil); err != nil",
+   "new": "msg.GetQuantity(), msg.GetQuantity(), nil); err != nil",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "SetStock 把 expected_quantity 換成要設的值而不是請求送來的現值：以讀到的現值設定的合法呼叫被判定庫存不符，A 設定庫存成功的斷言要紅。"
   },
@@ -319,8 +319,8 @@
    "id": "restock-setstock-does-not-enqueue",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "\t\t\treturn s.d.Restock.StockIncreased(ctx, skuID, quantity)\n",
-   "new": "\t\t\treturn nil\n",
+   "old": "\t\t\tif err := s.d.Restock.StockIncreased(ctx, skuID, quantity); err != nil {\n",
+   "new": "\t\t\tif err := error(nil); err != nil {\n",
    "test": "internal/modules/catalog ^TestRestockIsEnqueuedOnEveryZeroToPurchasablePath$/^SetStock$",
    "why": "SetStock 由 0 設成正數不排補貨 job，賣家補庫存沒有通知，測試要紅。"
   },
@@ -328,8 +328,8 @@
    "id": "restock-adjust-does-not-enqueue",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/stock/stock.go",
-   "old": "\t\treturn s.d.Restock.StockIncreased(ctx, skuID, delta)\n",
-   "new": "\t\treturn nil\n",
+   "old": "\t\tif err := s.d.Restock.StockIncreased(ctx, skuID, delta); err != nil {\n",
+   "new": "\t\tif err := error(nil); err != nil {\n",
    "test": "internal/modules/catalog ^TestRestockIsEnqueuedOnEveryZeroToPurchasablePath$/^AdjustStock$",
    "why": "AdjustStock 由 0 增加不排補貨 job，測試要紅。"
   },
@@ -391,8 +391,8 @@
    "id": "delete-does-not-purge-subscriptions",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\treturn s.d.Restock.SkusDeleted(ctx, ids)\n",
-   "new": "\t\treturn nil\n",
+   "old": "\t\tif err := s.d.Restock.SkusDeleted(ctx, ids); err != nil || actor == nil {\n",
+   "new": "\t\tif err := error(nil); err != nil || actor == nil {\n",
    "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions$",
    "why": "刪除商品不排清補貨訂閱的 job，測試要紅。"
   },

@@ -29,12 +29,12 @@
 - 扣減（`DeductStock(ctx, key, items)`）：先插入 `stock_operations`（`ON CONFLICT DO NOTHING`），再依 SKU ID 升序逐一 `UPDATE … WHERE stock_qty >= n AND deleted_at IS NULL`，每個寫一筆 `stock_movements`（delta 為負）。任何一個 SKU 不足整次回滾，回 `*InsufficientStockError`（第一個不足的 SKU）；SKU 不存在或已刪除回 `ErrSkuNotFound`。
 - 重送：同一個 key 內容相同（品項與數量，不論順序）回成功且不改庫存；內容或種類不同回 `ErrIdempotencyKeyReused`。併發的同一個 key 在 UNIQUE 上排隊，後到的看到 0 列後走重送路徑。
 - 歸還（`RestoreStock(ctx, key, deductKey, items)`）：依 `deductKey` 找原扣減（不存在回 `ErrDeductionNotFound`），先鎖原扣減列，再檢查每個 SKU 的累計歸還量不超過原扣減量（`ErrRestoreExceedsDeduction`）；`items` 為空表示歸還剩下的全部（沒有剩下的也回 `ErrRestoreExceedsDeduction`）。歸還不檢查 SKU 是否已刪除。
-- 賣家調整（`AdjustStock(ctx, storeID, key, skuID, delta)`）：賣家改自己店家某個既有 SKU 的庫存，`storeID` 由呼叫端推導。用有號變動量而不是絕對值，因為 `stock_movements` 存的是有號 delta（`delta <> 0` 的只增不改帳本），變動量重送時內容固定可比對。先插入 `kind = 'ADJUST'` 的 `stock_operations`，再 `UPDATE … FROM products WHERE store_id = n AND 結果 BETWEEN 0 AND 2147483647`，寫一筆 movement。SKU 不存在、不屬於該店家或已刪除（含商品已刪除）回 `ErrSkuNotFound`；結果小於 0 回 `*InsufficientStockError`；結果超過 int32 上限回 `ErrInvalidStockInput`；失敗整筆回滾（含操作列）。重送規則同扣減，但鍵只在該店家內唯一：別家店或結帳用同一個 key 是各自獨立的操作，互相看不到。
+- 賣家調整（`AdjustStock(ctx, storeID, key, skuID, delta, actor)`）：賣家改自己店家某個既有 SKU 的庫存，`storeID` 由呼叫端推導。用有號變動量而不是絕對值，因為 `stock_movements` 存的是有號 delta（`delta <> 0` 的只增不改帳本），變動量重送時內容固定可比對。先插入 `kind = 'ADJUST'` 的 `stock_operations`，再 `UPDATE … FROM products WHERE store_id = n AND 結果 BETWEEN 0 AND 2147483647`，寫一筆 movement。SKU 不存在、不屬於該店家或已刪除（含商品已刪除）回 `ErrSkuNotFound`；結果小於 0 回 `*InsufficientStockError`；結果超過 int32 上限回 `ErrInvalidStockInput`；失敗整筆回滾（含操作列）。重送規則同扣減，但鍵只在該店家內唯一：別家店或結帳用同一個 key 是各自獨立的操作，互相看不到。
 - 輸入：key 1–200 字元、頭尾無空白；品項 1–100 個、數量為正、同一個 SKU 不重複；違反回 `ErrInvalidStockInput`。
 - transaction：全部寫入在呼叫方的 transaction 內，沒有時自己開一個；呼叫方 transaction 內失敗時必須整個回滾。
 - 扣減時點是「下單即扣、逾時未付歸還」（D2）；歸還的觸發在 B8。
 
-- 賣家設定（`SetStock(ctx, storeID, key, skuID, quantity, expected)`）：把自己店家某個 SKU 的庫存設成絕對值，比對與寫入是同一句條件式 `UPDATE … WHERE stock_qty = expected`；現值不等於 `expected` 回 `*StockMismatchError`（帶現值），整次不生效、不留操作列。成功記一列 `SET` 操作與差額 movement（差額為 0 時只有操作列）。`quantity`、`expected` 在 0 到 int32 上限。重送：同鍵且（SKU、quantity、expected）相同回成功、不再比對現值（第一次已生效）。
+- 賣家設定（`SetStock(ctx, storeID, key, skuID, quantity, expected, actor)`）：把自己店家某個 SKU 的庫存設成絕對值，比對與寫入是同一句條件式 `UPDATE … WHERE stock_qty = expected`；現值不等於 `expected` 回 `*StockMismatchError`（帶現值），整次不生效、不留操作列。成功記一列 `SET` 操作與差額 movement（差額為 0 時只有操作列）。`quantity`、`expected` 在 0 到 int32 上限。重送：同鍵且（SKU、quantity、expected）相同回成功、不再比對現值（第一次已生效）。
 - 冪等（`ADJUST`、`SET`）：鍵是賣家的 `request_id`，範圍是店家；`stock_operations.request_hash` 存請求內容（種類、SKU、delta 或 quantity／expected）的雜湊，同鍵內容或種類不同回 `ErrIdempotencyKeyReused`；併發同鍵靠插入操作列的 `ON CONFLICT DO NOTHING`，後到的讀回比對。庫存調整與設定不改商品的 etag。
 
 ## 4. 分類
@@ -100,7 +100,9 @@
 
 - `CreateProduct`、`UpdateProduct`、`SetProductStatus` 帶明確的代行者參數（店主傳 nil），成功的寫入在商品寫入的 transaction 內發事件（`ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`，已在目標狀態時發 `ProductPublishRepeated`、`ProductUnpublishRepeated`）；帶代行者的事件要有稽核 handler（`delegatedactor.AuditHandler`）才發得出去。重送的建立不寫入、不發事件；代行者建立時同一家店的 `request_id` 已建立過商品，回 `ErrCreateReplayed`（不發事件；同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前就回了第一次的結果）。`SetProductStatus` 回傳寫入後（no-op 時是目前）在同一個 transaction 內讀出的商品。
 - `UnpublishProducts`（D29）原子批次下架：商品依 ID 升序鎖列，任一項版本與目前不符整批回 `*BatchVersionConflictError`（`errors.Is(err, ErrVersionConflict)` 成立，列出全部衝突的商品）、沒有寫入；已經下架的項目視為成功（不改版本，`VersionBefore` 與 `VersionAfter` 都是目前版本）；代行者的批次裡有草稿商品整批回 `*BatchNotPublishedError`（`errors.Is(err, ErrNotPublished)`，列出全部草稿）、沒有寫入；別家或不存在的商品整批回 `ErrProductNotFound`；成功發一個 `ProductsUnpublished`（項目依商品 ID 升序），並把同一份項目回給呼叫方（呼叫方據它組回應，不再讀商品）。
-- 代行者不得把商品切成草稿（回 `*InvalidInputError`，`Field` 是 `Status`），也不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
+- 代行者可以把商品切回草稿（`ProductDrafted`，已是草稿時 `ProductDraftRepeated`；店主同樣發這兩個事件），不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
+- `DeleteProduct(ctx, storeID, productID, version, actor)`、`AdjustStock`、`SetStock` 帶代行者參數（店主傳 nil）。帶代行者時在寫入的 transaction 內發 `ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`，要有稽核 handler 才發得出去；店主呼叫不發這三個事件（沒有其他訂閱者，不為它多讀商品）。`ProductStockAdjusted`、`ProductStockSet` 帶寫入後讀出的商品；`ProductDeleted` 帶刪除前讀出的商品與當時的版本（刪除後讀不到商品，稽核記的是被刪掉的內容）。庫存寫入不改商品版本，事件的版本是當下版本。
+- 刪除已刪除的商品：店主回成功（冪等，沒有 `request_id`）；代行者回 `ErrProductNotFound`，因為沒有可記進稽核列的商品，同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前回第一次的結果。重送的庫存操作（同 key）不發事件。
 
 ## 10. 商品措施證據（B4-5c）
 

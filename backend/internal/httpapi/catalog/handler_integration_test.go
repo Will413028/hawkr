@@ -351,7 +351,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	draft := e.w.Create(store, acct, e.w.Input("草稿", 1))
 	_, err = get(draft.ID)
 	wantCode(t, err, connect.CodeNotFound)
-	if err := e.w.Module.DeleteProduct(ctx, store, p.ID, 0); err != nil {
+	if err := e.w.Module.DeleteProduct(ctx, store, p.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err = get(p.ID)

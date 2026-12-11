@@ -29,7 +29,7 @@ func TestAdjustRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 		"negative store": {-1, "k", sku, 1},
 	}
 	for name, c := range cases {
-		if err := s.Adjust(context.Background(), c.store, c.key, c.sku, c.delta); !errors.Is(err, model.ErrInvalidStockInput) {
+		if err := s.Adjust(context.Background(), c.store, c.key, c.sku, c.delta, nil); !errors.Is(err, model.ErrInvalidStockInput) {
 			t.Errorf("%s: err = %v, want ErrInvalidStockInput", name, err)
 		}
 	}

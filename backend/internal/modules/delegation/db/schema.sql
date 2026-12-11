@@ -66,10 +66,10 @@ CREATE TABLE delegation.delegated_operation_sessions (
     ),
     CONSTRAINT delegated_operation_sessions_display_code_check CHECK (display_code ~ '^OPS-[0-9A-Z]{13}$'),
     CONSTRAINT delegated_operation_sessions_capabilities_check CHECK (
-        cardinality(capabilities) >= 1 AND cardinality(capabilities) <= 10
+        cardinality(capabilities) >= 1 AND cardinality(capabilities) <= 11
         AND capabilities <@ ARRAY[
               'storefront.read', 'storefront.write',
-              'products.read', 'products.write', 'products.publish',
+              'products.read', 'products.write', 'products.publish', 'products.delete',
               'posts.read', 'posts.write', 'posts.publish',
               'orders.read', 'media.upload'
             ]::text[]
@@ -79,6 +79,7 @@ CREATE TABLE delegation.delegated_operation_sessions (
             + (CASE WHEN 'products.read'    = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'products.write'   = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'products.publish' = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'products.delete'  = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'posts.read'       = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'posts.write'      = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'posts.publish'    = ANY (capabilities) THEN 1 ELSE 0 END)
@@ -138,10 +139,10 @@ CREATE TABLE delegation.seller_delegation_authorizations (
         revoke_reason IS NULL OR char_length(revoke_reason) BETWEEN 1 AND 200
     ),
     CONSTRAINT seller_delegation_authorizations_capabilities_check CHECK (
-        cardinality(granted_capabilities) >= 1 AND cardinality(granted_capabilities) <= 10
+        cardinality(granted_capabilities) >= 1 AND cardinality(granted_capabilities) <= 11
         AND granted_capabilities <@ ARRAY[
               'storefront.read', 'storefront.write',
-              'products.read', 'products.write', 'products.publish',
+              'products.read', 'products.write', 'products.publish', 'products.delete',
               'posts.read', 'posts.write', 'posts.publish',
               'orders.read', 'media.upload'
             ]::text[]
@@ -151,6 +152,7 @@ CREATE TABLE delegation.seller_delegation_authorizations (
             + (CASE WHEN 'products.read'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'products.write'   = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'products.publish' = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'products.delete'  = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'posts.read'       = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'posts.write'      = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'posts.publish'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
@@ -210,6 +212,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
         action::text IN (
             'STOREFRONT_UPDATE', 'STOREFRONT_LOGO_UPDATE', 'STOREFRONT_COVER_UPDATE',
             'PRODUCT_CREATE', 'PRODUCT_UPDATE', 'PRODUCT_PUBLISH', 'PRODUCT_UNPUBLISH', 'PRODUCT_BATCH_UNPUBLISH',
+            'PRODUCT_DELETE', 'PRODUCT_STOCK_ADJUST', 'PRODUCT_STOCK_SET', 'PRODUCT_DRAFT',
             'POST_CREATE', 'POST_UPDATE', 'POST_PUBLISH', 'POST_UNPUBLISH', 'POST_SCHEDULE',
             'ORDER_PII_REVEAL', 'STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'AUDIT_CORRECTION', 'MEDIA_UPLOAD'
         )
@@ -217,7 +220,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     CONSTRAINT admin_operation_audit_logs_capability_check CHECK (
         capability::text IN (
             'storefront.read', 'storefront.write',
-            'products.read', 'products.write', 'products.publish',
+            'products.read', 'products.write', 'products.publish', 'products.delete',
             'posts.read', 'posts.write', 'posts.publish',
             'orders.read', 'media.upload'
         )

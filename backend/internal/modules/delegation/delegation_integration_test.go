@@ -115,6 +115,11 @@ func build(t *testing.T, withSocial bool) *fixture {
 	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductPublishRepeated)
 	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductUnpublishRepeated)
 	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductsUnpublished)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductDrafted)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductDraftRepeated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductDeleted)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductStockAdjusted)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductStockSet)
 	events.Subscribe(f.bus, f.m.OnStoreSuspended)
 	events.Subscribe(f.bus, f.m.OnStoreClosed)
 	return f

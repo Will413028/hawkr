@@ -276,7 +276,7 @@ func TestBuyerSkusReportsStockFromTheCatalogSnapshot(t *testing.T) {
 			t.Fatalf("%s: sku=%+v found=%v err=%v", name, got, found, err)
 		}
 	}
-	if err := f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0); err != nil {
+	if err := f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := skus.RestockSku(ctx, soldOut); err != nil || found {
