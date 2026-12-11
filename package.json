@@ -8,6 +8,6 @@
 		"check:comments": "node scripts/check-no-comments.ts && node --test scripts/check-no-comments.test.ts"
 	},
 	"devDependencies": {
-		"oxc-parser": "0.156.0"
+		"oxc-parser": "0.160.0"
 	}
 }
