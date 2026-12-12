@@ -65,7 +65,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("%s", text.PostVersionConflict(uitext.LocaleFrom(ctx)))
+	return apperr.VersionConflict("the post was modified since it was read")
 }
 
 func notFound(ctx context.Context) error {

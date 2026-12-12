@@ -51,7 +51,7 @@ func (s Selector) Select(ctx context.Context, in SelectInput) error {
 			return err
 		}
 		if !effective {
-			return apperr.VersionConflict("這個候選集已不是有效的候選集，請重新載入").WithMetadata("conflictTarget", "candidate_set")
+			return apperr.VersionConflict("the candidate set is no longer valid").WithMetadata("conflictTarget", "candidate_set")
 		}
 		n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{
 			ID: in.CandidateID, Selected: in.Selected, Now: s.Now(), CandidateSetID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID,

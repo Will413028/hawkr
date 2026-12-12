@@ -674,10 +674,10 @@ func TestCreateReviewMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		code   connect.Code
 		reason string
 	}{
-		{"已評價", withReason(apperr.AlreadyExists("已評價"), review.ReasonAlreadyExists), connect.CodeAlreadyExists, "REVIEW_ALREADY_EXISTS"},
-		{"訂單不能評價", withReason(apperr.FailedPrecondition("未完成"), review.ReasonOrderNotReviewable), connect.CodeFailedPrecondition, "ORDER_NOT_REVIEWABLE"},
-		{"超過期限", withReason(apperr.FailedPrecondition("過期"), review.ReasonWindowExpired), connect.CodeFailedPrecondition, "REVIEW_WINDOW_EXPIRED"},
-		{"訂單不存在不帶 reason", withReason(apperr.NotFound("找不到"), review.ReasonOrderNotFound), connect.CodeNotFound, ""},
+		{"已評價", withReason(apperr.AlreadyExists("developer message"), review.ReasonAlreadyExists), connect.CodeAlreadyExists, "REVIEW_ALREADY_EXISTS"},
+		{"訂單不能評價", withReason(apperr.FailedPrecondition("developer message"), review.ReasonOrderNotReviewable), connect.CodeFailedPrecondition, "ORDER_NOT_REVIEWABLE"},
+		{"超過期限", withReason(apperr.FailedPrecondition("developer message"), review.ReasonWindowExpired), connect.CodeFailedPrecondition, "REVIEW_WINDOW_EXPIRED"},
+		{"訂單不存在不帶 reason", withReason(apperr.NotFound("developer message"), review.ReasonOrderNotFound), connect.CodeNotFound, ""},
 		{"內容被擋不帶 reason", withReason(apperr.InvalidInputOn([]string{"Content"}, "不合規"), review.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
 	}
 	for _, c := range cases {

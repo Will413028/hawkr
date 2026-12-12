@@ -186,6 +186,8 @@ func cartErr(err error) error {
 		switch info.GetReason() {
 		case "PRODUCT_NOT_PURCHASABLE":
 			return fmt.Errorf("%w：%w", ErrNotPurchasable, err)
+		case "OUT_OF_STOCK":
+			return &StockError{Available: 0}
 		case "INSUFFICIENT_STOCK":
 			n, perr := strconv.ParseInt(info.GetMetadata()["availableQuantity"], 10, 64)
 			if perr != nil {

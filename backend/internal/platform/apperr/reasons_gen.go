@@ -69,6 +69,7 @@ var (
 	ReasonReviewHidden               = Reason{name: "REVIEW_HIDDEN"}
 	ReasonReviewReplyTakenDown       = Reason{name: "REVIEW_REPLY_TAKEN_DOWN"}
 	ReasonReviewItemHasNoProduct     = Reason{name: "REVIEW_ITEM_HAS_NO_PRODUCT"}
+	ReasonOutOfStock                 = Reason{name: "OUT_OF_STOCK"}
 )
 
 var allReasons = []Reason{
@@ -137,4 +138,5 @@ var allReasons = []Reason{
 	ReasonReviewHidden,
 	ReasonReviewReplyTakenDown,
 	ReasonReviewItemHasNoProduct,
+	ReasonOutOfStock,
 }

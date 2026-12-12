@@ -18,8 +18,14 @@
     "APPROVAL_PENDING": {
       "message": "You still have a question waiting for your reply. Please answer it or cancel before continuing."
     },
+    "ASSISTANT_TURN_FAILED": {
+      "message": "This reply didn't finish. Please send your message again."
+    },
     "ASSISTANT_TURN_IN_PROGRESS": {
       "message": "This conversation still has a reply in progress. Please wait for it to finish before sending."
+    },
+    "CART_LINE_LIMIT_REACHED": {
+      "message": "Your cart can hold at most {max} items. Remove some before adding more."
     },
     "CHAT_BLOCKED": {
       "message": "This conversation cannot send messages right now."
@@ -84,8 +90,14 @@
     "IMAGE_SAFETY_BLOCKED": {
       "message": "The image or prompt did not pass the safety check. Please use a different photo or change the prompt."
     },
+    "INSUFFICIENT_STOCK": {
+      "message": "Only {availableQuantity} left in stock"
+    },
     "ORDER_NOT_REVIEWABLE": {
       "message": "An order can be reviewed only after it is completed."
+    },
+    "OUT_OF_STOCK": {
+      "message": "This item is sold out"
     },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "This request is already being processed. Please try again once it finishes."
@@ -184,7 +196,7 @@
       "message": "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."
     },
     "VERSION_CONFLICT": {
-      "message": "This item has been changed or already exists. Please reload the latest version and try again."
+      "message": "This item has changed since you loaded it. Please reload the latest version and try again."
     }
   }
 }

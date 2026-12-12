@@ -129,9 +129,9 @@ func TestToConnectMapsErrors(t *testing.T) {
 	}{
 		{"InvalidInput", apperr.InvalidInput("標題必填"), connect.CodeInvalidArgument, "", "標題必填", false},
 		{"包過一層的 NotFound", fmt.Errorf("讀取：%w", apperr.NotFound("食譜不存在")), connect.CodeNotFound, "", "食譜不存在", false},
-		{"VersionConflict 帶業務原因", apperr.VersionConflict("已被修改"), connect.CodeAborted, "VERSION_CONFLICT", "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。", false},
-		{"AlreadyExists 帶模組給的原因", apperr.AlreadyExists("已經有人建立").WithReason(apperr.ReasonVersionConflict),
-			connect.CodeAlreadyExists, "VERSION_CONFLICT", "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。", false},
+		{"VersionConflict 帶業務原因", apperr.VersionConflict("modified"), connect.CodeAborted, "VERSION_CONFLICT", "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", false},
+		{"AlreadyExists 帶模組給的原因", apperr.AlreadyExists("already exists").WithReason(apperr.ReasonVersionConflict),
+			connect.CodeAlreadyExists, "VERSION_CONFLICT", "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", false},
 		{"AlreadyExists 沒有原因", apperr.AlreadyExists("名稱重複"), connect.CodeAlreadyExists, "", "名稱重複", false},
 		{"FailedPrecondition", apperr.FailedPrecondition("已達上限"), connect.CodeFailedPrecondition, "", "已達上限", false},
 		{"Unauthenticated", apperr.Unauthenticated("登入已失效"), connect.CodeUnauthenticated, "", "登入已失效", false},
@@ -181,11 +181,11 @@ func TestMetadataReachesErrorInfoOnlyWhenSet(t *testing.T) {
 		t.Fatal("沒有 ErrorInfo")
 		return nil
 	}
-	with := apperr.FailedPrecondition("相符").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7")
+	with := apperr.FailedPrecondition("prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7")
 	if got := metadata(with); len(got) != 1 || got["prospectIds"] != "3,7" {
 		t.Fatalf("metadata = %v", got)
 	}
-	if got := metadata(apperr.VersionConflict("過期")); len(got) != 0 {
+	if got := metadata(apperr.VersionConflict("expired")); len(got) != 0 {
 		t.Fatalf("沒有設定 Metadata 的錯誤不應帶 metadata：%v", got)
 	}
 }

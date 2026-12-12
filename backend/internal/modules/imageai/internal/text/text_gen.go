@@ -29,14 +29,6 @@ func AdminQuotaNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這家店沒有個別設定的額度", Locale: uitext.ZhTW}
 }
 
-func AdminQuotaStale(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The quota was changed by someone else. Please reload and try again", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "額度已被別人修改，請重新讀取後再送出", Locale: uitext.ZhTW}
-}
-
 func AdminQuotaStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -91,14 +83,6 @@ func AdminStyleNotFound(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The style was not found", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "找不到這個風格", Locale: uitext.ZhTW}
-}
-
-func AdminStyleStale(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The style was changed by someone else. Please reload and try again", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "風格已被別人修改，請重新讀取後再送出", Locale: uitext.ZhTW}
 }
 
 func AdminStyleThumbnailRequired(l uitext.Locale) uitext.Message {

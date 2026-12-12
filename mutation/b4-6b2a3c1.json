@@ -37,15 +37,6 @@
       "why": "Status.message 改回放在地化句子，隨請求語系變"
     },
     {
-      "id": "no-sentence-has-no-localized-fallback",
-      "stack": "go",
-      "file": "backend/internal/httpapi/rpc/errors.go",
-      "old": "Text: ae.Message, Locale: ae.Locale()}))\n\t}\n\tif ae.RetryAfter",
-      "new": "Text: \"\", Locale: ae.Locale()}))\n\t}\n\tif ae.RetryAfter",
-      "test": "internal/httpapi/rpc ^TestAReasonWithoutASentenceFallsBackToTheMessage$",
-      "why": "reason 還沒有句子時 LocalizedMessage 不再暫用 Message"
-    },
-    {
       "id": "lookup-key-misspelled",
       "stack": "go",
       "file": "backend/cmd/uitext-gen/emit_go.go",

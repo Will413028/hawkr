@@ -44,14 +44,40 @@ func TestAReasonErrorKeepsTheDeveloperMessageAcrossLocalesAndLocalizesTheSentenc
 	}
 }
 
-func TestAReasonWithoutASentenceFallsBackToTheMessage(t *testing.T) {
-	err := apperr.FailedPrecondition("商品已經被修改").WithReason(apperr.ReasonCartLineLimitReached)
-	ce := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
-	if ce.Message() != "商品已經被修改" {
-		t.Fatalf("Status.message = %q", ce.Message())
+func TestAReasonThatCannotRenderPanicsInTestMode(t *testing.T) {
+	for name, err := range map[string]error{
+		"missing metadata": apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock),
+		"non numeric":      apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "many"),
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s：產不出句子要 panic", name)
+				}
+			}()
+			_ = ConnectError(context.Background(), err)
+		}()
 	}
-	if _, text := localizedOf(t, ce); text != "商品已經被修改" {
-		t.Fatalf("沒有句子時 LocalizedMessage = %q，預期暫用 Message", text)
+}
+
+func TestAReasonThatCannotRenderFallsBackToTheGenericSentenceInProduction(t *testing.T) {
+	failOnUnrendered = func() bool { return false }
+	t.Cleanup(func() { failOnUnrendered = testing.Testing })
+	err := apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock)
+	c := toConnect(uitext.WithLocale(context.Background(), uitext.EN), err)
+	if !c.internal || c.unrendered != apperr.ReasonInsufficientStock {
+		t.Fatalf("internal = %v、unrendered = %v", c.internal, c.unrendered)
+	}
+	if _, text := localizedOf(t, c.err); text != CommonText(uitext.WithLocale(context.Background(), uitext.EN), connect.CodeInternal).Text {
+		t.Fatalf("LocalizedMessage = %q，預期通用的 Internal 句", text)
+	}
+}
+
+func TestALocalizedMessageComesFromTheReasonSentenceNotTheMessage(t *testing.T) {
+	err := apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3")
+	ce := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
+	if _, text := localizedOf(t, ce); text != "Only 3 left in stock" {
+		t.Fatalf("LocalizedMessage = %q", text)
 	}
 }
 
@@ -100,7 +126,7 @@ func TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale(t *testi
 		{apperr.ReasonShippingFeeNotConfigured, "店家還沒有設定運費，請先設定運費。", "This store has not set up shipping fees yet. Please set them up first."},
 		{apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店。", "Your account is suspended. You cannot open a store until the suspension is lifted."},
 		{apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。", "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."},
-		{apperr.ReasonVersionConflict, "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。", "This item has been changed or already exists. Please reload the latest version and try again."},
+		{apperr.ReasonVersionConflict, "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", "This item has changed since you loaded it. Please reload the latest version and try again."},
 	} {
 		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
@@ -202,6 +228,28 @@ func TestStoreOpeningReasonSentencesEqualTheAvailabilityText(t *testing.T) {
 			if _, text := localizedOf(t, ce); text != blocker.Text(locale).Text {
 				t.Errorf("%s %s：錯誤句子 %q 與可用性清單的句子 %q 不同", reason, locale, text, blocker.Text(locale).Text)
 			}
+		}
+	}
+}
+
+func TestCartAndAssistantReasonsRenderTheirSentencePerLocale(t *testing.T) {
+	for _, tc := range []struct {
+		err    *apperr.Error
+		zh, en string
+	}{
+		{apperr.FailedPrecondition("sold out").WithReason(apperr.ReasonOutOfStock), "這個商品規格已經售完", "This item is sold out"},
+		{apperr.FailedPrecondition("short").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3"), "這個商品規格目前只剩 3 件", "Only 3 left in stock"},
+		{apperr.FailedPrecondition("full").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", "100"), "購物車最多放 100 種規格，請先移除一些再加入", "Your cart can hold at most 100 items. Remove some before adding more."},
+		{apperr.Unavailable("failed").WithReason(apperr.ReasonAssistantTurnFailed), "這次回覆沒有完成，請重新送出。", "This reply didn't finish. Please send your message again."},
+		{apperr.VersionConflict("stale"), "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", "This item has changed since you loaded it. Please reload the latest version and try again."},
+	} {
+		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), tc.err)
+		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), tc.err)
+		if _, text := localizedOf(t, zh); text != tc.zh {
+			t.Errorf("zh-TW %s = %q", tc.err.Reason, text)
+		}
+		if _, text := localizedOf(t, en); text != tc.en {
+			t.Errorf("en %s = %q", tc.err.Reason, text)
 		}
 	}
 }

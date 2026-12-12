@@ -284,7 +284,7 @@ func TestSubmitTurnPassesTheBuyerAndMapsModuleErrors(t *testing.T) {
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "client_request_id" {
 		t.Errorf("重送內容不同 = %v，要 [client_request_id]", got)
 	}
-	m.submitErr = apperr.FailedPrecondition("進行中").WithReason(apperr.ReasonProcurementRunInProgress)
+	m.submitErr = apperr.FailedPrecondition("run in progress").WithReason(apperr.ReasonProcurementRunInProgress)
 	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{Message: "x", ClientRequestId: goodID}), accountID))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(t, err) != apperr.ReasonProcurementRunInProgress.String() {
 		t.Errorf("同需求進行中 = %v", err)
@@ -422,7 +422,7 @@ func TestStartCandidateSearchMapsErrorsAndResult(t *testing.T) {
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "client_request_id" {
 		t.Errorf("欄位 = %v", got)
 	}
-	m.searchErr = apperr.FailedPrecondition("還沒齊備").WithReason(apperr.ReasonRequirementNotReady)
+	m.searchErr = apperr.FailedPrecondition("requirement not ready").WithReason(apperr.ReasonRequirementNotReady)
 	_, err = c.StartCandidateSearch(t.Context(), as(connect.NewRequest(&pb.StartCandidateSearchRequest{RequestId: ownedRun.String(), ClientRequestId: goodID}), accountID))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(t, err) != apperr.ReasonRequirementNotReady.String() {
 		t.Errorf("需求未齊備 = %v", err)
@@ -580,7 +580,7 @@ func TestToggleSelectionPassesTheBuyerAndTargetStateAndMapsErrors(t *testing.T) 
 	if len(m.toggles) != 1 || m.toggles[0].BuyerID != buyerID || !m.toggles[0].Selected || m.toggles[0].RequestID.String() != goodID {
 		t.Fatalf("模組收到 %+v", m.toggles)
 	}
-	m.toggleErr = apperr.VersionConflict("過時").WithMetadata("conflictTarget", "candidate_set")
+	m.toggleErr = apperr.VersionConflict("stale").WithMetadata("conflictTarget", "candidate_set")
 	_, err = c.ToggleSelection(t.Context(), as(connect.NewRequest(req), accountID))
 	if connect.CodeOf(err) != connect.CodeAborted || reasonOf(t, err) != apperr.ReasonVersionConflict.String() {
 		t.Errorf("過時的候選集 = %v，要 ABORTED／VERSION_CONFLICT", err)
@@ -667,9 +667,9 @@ func TestSubmitAnswerAndRewindMapModuleErrors(t *testing.T) {
 		"略過":          {apperr.InvalidInputOn([]string{"Skip"}, "x"), connect.CodeInvalidArgument, "", []string{"skip"}},
 		"欄位不能用":       {apperr.InvalidInputOn([]string{"SlotKey"}, "x"), connect.CodeInvalidArgument, "", []string{"slot_key"}},
 		"重送內容不同":      {apperr.InvalidInputOn([]string{"client_request_id"}, "x"), connect.CodeInvalidArgument, "", []string{"client_request_id"}},
-		"版本過時":        {apperr.VersionConflict("過時").WithMetadata("conflictTarget", "request_revision"), connect.CodeAborted, apperr.ReasonVersionConflict.String(), nil},
-		"待回覆的中斷":      {apperr.FailedPrecondition("有中斷").WithReason(apperr.ReasonApprovalPending), connect.CodeFailedPrecondition, apperr.ReasonApprovalPending.String(), nil},
-		"進行中的 run":    {apperr.FailedPrecondition("進行中").WithReason(apperr.ReasonProcurementRunInProgress), connect.CodeFailedPrecondition, apperr.ReasonProcurementRunInProgress.String(), nil},
+		"版本過時":        {apperr.VersionConflict("stale").WithMetadata("conflictTarget", "request_revision"), connect.CodeAborted, apperr.ReasonVersionConflict.String(), nil},
+		"待回覆的中斷":      {apperr.FailedPrecondition("approval pending").WithReason(apperr.ReasonApprovalPending), connect.CodeFailedPrecondition, apperr.ReasonApprovalPending.String(), nil},
+		"進行中的 run":    {apperr.FailedPrecondition("run in progress").WithReason(apperr.ReasonProcurementRunInProgress), connect.CodeFailedPrecondition, apperr.ReasonProcurementRunInProgress.String(), nil},
 		"沒有可倒回的內容":    {apperr.FailedPrecondition("沒有可倒回的內容"), connect.CodeFailedPrecondition, "", nil},
 		"別人的需求":       {apperr.NotFound("找不到"), connect.CodeNotFound, "", nil},
 	} {

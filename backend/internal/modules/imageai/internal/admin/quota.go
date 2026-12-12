@@ -19,7 +19,7 @@ func storeNotFound(ctx context.Context, err error) error {
 }
 
 func quotaStale(ctx context.Context) *apperr.Error {
-	return apperr.VersionConflict("%s", text.AdminQuotaStale(loc(ctx)))
+	return apperr.VersionConflict("the quota was modified since it was read")
 }
 
 func (s *Service) toQuota(ctx context.Context, r store.ImageaiQuota) (model.AdminQuota, error) {

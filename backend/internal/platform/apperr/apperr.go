@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"testing"
 	"time"
+	"unicode"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -103,7 +105,19 @@ func newError(kind Kind, format string, args []any) *Error {
 
 func (e *Error) WithReason(r Reason) *Error {
 	e.Reason = r
+	e.AssertDeveloperMessage()
 	return e
+}
+
+func (e *Error) AssertDeveloperMessage() {
+	if !testing.Testing() || e.Reason == (Reason{}) {
+		return
+	}
+	for _, r := range e.Message {
+		if unicode.Is(unicode.Han, r) {
+			panic(fmt.Sprintf("apperr: reason %s carries a message with Han text %q; the user sentence belongs to the reason, write an English developer message", e.Reason, e.Message))
+		}
+	}
 }
 
 func (e *Error) WithMetadata(key, value string) *Error {

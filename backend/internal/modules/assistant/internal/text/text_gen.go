@@ -30,19 +30,3 @@ func ReturnPolicyTitle(l uitext.Locale) uitext.Message {
 	}
 	return uitext.Message{Text: "🔄 退貨申請流程說明：", Locale: uitext.ZhTW}
 }
-
-func TurnFailed(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The lookup failed. Please try again later.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "查詢失敗，請稍後再試。", Locale: uitext.ZhTW}
-}
-
-func TurnInterrupted(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The reply was interrupted. Please try again later.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "回應中斷，請稍後再試。", Locale: uitext.ZhTW}
-}

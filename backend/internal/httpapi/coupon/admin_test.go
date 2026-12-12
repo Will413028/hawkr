@@ -691,7 +691,7 @@ func wireReason(err error) string {
 
 func TestAdminErrorsCarryTheContractReason(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
-	r.module.err = apperr.FailedPrecondition("%s", "領完了")
+	r.module.err = apperr.FailedPrecondition("issue limit reached")
 	r.admin.reasonOf = func(error) coupon.Reason { return coupon.ReasonIssueLimitReached }
 	_, err := r.client.GrantVouchers(context.Background(), connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: campaignIDString(), BuyerIds: []string{"9"}}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || wireReason(err) != "COUPON_ISSUE_LIMIT_REACHED" {

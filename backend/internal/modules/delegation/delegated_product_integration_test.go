@@ -44,7 +44,7 @@ func handlerErr(err error) error {
 	var batch *catalog.BatchVersionConflictError
 	switch {
 	case errors.As(err, &batch), errors.Is(err, catalog.ErrVersionConflict):
-		return apperr.VersionConflict("商品已經被修改")
+		return apperr.VersionConflict("the product was modified")
 	case errors.Is(err, catalog.ErrProductNotFound):
 		return apperr.NotFound("找不到這個商品")
 	case errors.Is(err, catalog.ErrNotPublished):

@@ -41,10 +41,6 @@ func CommentReplyStoreOnly(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只有貼文所屬的店家能回覆留言", Locale: uitext.ZhTW}
 }
 
-func CommentVersionConflict(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "這則內容已被修改，請對照最新的內容後再送出", Locale: uitext.ZhTW}
-}
-
 func CommentBodyCommunityRules(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言不符社群守則", Locale: uitext.ZhTW}
 }
@@ -252,10 +248,6 @@ func PostUpdateEtagRequired(l uitext.Locale) uitext.Message {
 
 func PostUpdateTakenDown(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "被內容下架的貼文不能修改", Locale: uitext.ZhTW}
-}
-
-func PostVersionConflict(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "這篇貼文已被其他人修改，請對照最新的內容後再送出", Locale: uitext.ZhTW}
 }
 
 func PostBodyCommunityRules(l uitext.Locale) uitext.Message {

@@ -337,7 +337,7 @@
       "id": "draft-create-skips-existing-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/draft.go",
-      "old": "\t\t\t\treturn quote.VersionConflict(\"草稿已經被更新過，請重新載入\", TargetDraft)\n\t\t\t} else if",
+      "old": "\t\t\t\treturn quote.VersionConflict(\"the draft was updated\", TargetDraft)\n\t\t\t} else if",
       "new": "\t\t\t\t_ = 0\n\t\t\t} else if",
       "test": "internal/modules/procurement/internal/sellerside ^TestDraftSizeIsMeasuredByTheDatabase$",
       "why": "An oversized create against an existing draft reports the size error instead of the version conflict."

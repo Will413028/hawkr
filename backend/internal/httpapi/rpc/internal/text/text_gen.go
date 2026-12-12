@@ -4,6 +4,8 @@
 package text
 
 import (
+	"strconv"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -55,12 +57,32 @@ func ReasonApprovalPending(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你還有一個待回覆的問題，請先回覆或取消後再繼續。", Locale: uitext.ZhTW}
 }
 
+func ReasonAssistantTurnFailed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This reply didn't finish. Please send your message again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這次回覆沒有完成，請重新送出。", Locale: uitext.ZhTW}
+}
+
 func ReasonAssistantTurnInProgress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "This conversation still has a reply in progress. Please wait for it to finish before sending.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個對話還有一則回覆進行中，請等它結束再送出。", Locale: uitext.ZhTW}
+}
+
+type ReasonCartLineLimitReachedArgs struct {
+	Max int
+}
+
+func ReasonCartLineLimitReached(l uitext.Locale, a ReasonCartLineLimitReachedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your cart can hold at most " + strconv.Itoa(a.Max) + " items. Remove some before adding more.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "購物車最多放 " + strconv.Itoa(a.Max) + " 種規格，請先移除一些再加入", Locale: uitext.ZhTW}
 }
 
 func ReasonChatBlocked(l uitext.Locale) uitext.Message {
@@ -231,12 +253,32 @@ func ReasonImageSafetyBlocked(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "圖片或描述未通過安全性檢查，請換一張照片或修改描述。", Locale: uitext.ZhTW}
 }
 
+type ReasonInsufficientStockArgs struct {
+	AvailableQuantity int
+}
+
+func ReasonInsufficientStock(l uitext.Locale, a ReasonInsufficientStockArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only " + strconv.Itoa(a.AvailableQuantity) + " left in stock", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個商品規格目前只剩 " + strconv.Itoa(a.AvailableQuantity) + " 件", Locale: uitext.ZhTW}
+}
+
 func ReasonOrderNotReviewable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "An order can be reviewed only after it is completed.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "訂單完成後才能評價。", Locale: uitext.ZhTW}
+}
+
+func ReasonOutOfStock(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This item is sold out", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個商品規格已經售完", Locale: uitext.ZhTW}
 }
 
 func ReasonProcurementRunInProgress(l uitext.Locale) uitext.Message {
@@ -498,9 +540,9 @@ func ReasonStoreOpeningTerminated(l uitext.Locale) uitext.Message {
 func ReasonVersionConflict(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This item has been changed or already exists. Please reload the latest version and try again.", Locale: uitext.EN}
+		return uitext.Message{Text: "This item has changed since you loaded it. Please reload the latest version and try again.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", Locale: uitext.ZhTW}
 }
 
 func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.Message, bool) {
@@ -517,8 +559,16 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonApprovalAlreadyResolved(l), true
 	case "APPROVAL_PENDING":
 		return ReasonApprovalPending(l), true
+	case "ASSISTANT_TURN_FAILED":
+		return ReasonAssistantTurnFailed(l), true
 	case "ASSISTANT_TURN_IN_PROGRESS":
 		return ReasonAssistantTurnInProgress(l), true
+	case "CART_LINE_LIMIT_REACHED":
+		p0, ok := metaInt(metadata, "max")
+		if !ok {
+			return uitext.Message{}, false
+		}
+		return ReasonCartLineLimitReached(l, ReasonCartLineLimitReachedArgs{Max: p0}), true
 	case "CHAT_BLOCKED":
 		return ReasonChatBlocked(l), true
 	case "CONTACT_EMAIL_REQUIRED":
@@ -561,8 +611,16 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonImageRecitationBlocked(l), true
 	case "IMAGE_SAFETY_BLOCKED":
 		return ReasonImageSafetyBlocked(l), true
+	case "INSUFFICIENT_STOCK":
+		p0, ok := metaInt(metadata, "availableQuantity")
+		if !ok {
+			return uitext.Message{}, false
+		}
+		return ReasonInsufficientStock(l, ReasonInsufficientStockArgs{AvailableQuantity: p0}), true
 	case "ORDER_NOT_REVIEWABLE":
 		return ReasonOrderNotReviewable(l), true
+	case "OUT_OF_STOCK":
+		return ReasonOutOfStock(l), true
 	case "PROCUREMENT_RUN_IN_PROGRESS":
 		return ReasonProcurementRunInProgress(l), true
 	case "PRODUCT_HAS_ACTIVE_MEASURE":
@@ -631,4 +689,13 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonVersionConflict(l), true
 	}
 	return uitext.Message{}, false
+}
+
+func metaInt(metadata map[string]string, key string) (int, bool) {
+	v, ok := metadata[key]
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.Atoi(v)
+	return n, err == nil
 }

@@ -315,7 +315,7 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 }
 
 func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T) {
-	m := &prospectModule{err: apperr.VersionConflict("業者已被修改")}
+	m := &prospectModule{err: apperr.VersionConflict("the prospect was modified")}
 	h := prospectHandler(t, m)
 	_, err := h.ArchiveProspect(adminCtx(1), connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: "9", Etag: "1"}))
 	var ae *apperr.Error
@@ -325,7 +325,7 @@ func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T)
 }
 
 func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
-	matched := apperr.FailedPrecondition("相符").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
+	matched := apperr.FailedPrecondition("prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
 	m := &prospectModule{err: matched}
 	h := prospectHandler(t, m)
 	valid := &adminpb.CreateProspectRequest{Prospect: &adminpb.Prospect{DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_INDIVIDUAL}}

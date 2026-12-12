@@ -292,7 +292,7 @@ func (f fixture) expectedEvents(sessionID string) []model.Event {
 		case "text":
 			out = append(out, model.Event{Kind: model.EventText, Text: e.Text})
 		case "error":
-			ev := model.Event{Kind: model.EventError, Message: e.Message}
+			ev := model.Event{Kind: model.EventError}
 			switch e.Message {
 			case "查詢失敗，請稍後再試。":
 				ev.Failure = model.FailureNoOutput

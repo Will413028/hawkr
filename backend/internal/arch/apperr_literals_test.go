@@ -143,6 +143,7 @@ func f(ctx context.Context, err error) error {
 	_ = apperr.FailedPrecondition("沒有原因的句子").WithCause(err)
 	_ = model.WithReason(apperr.FailedPrecondition("the tag limit is reached"), model.ReasonTagLimit)
 	_ = apperr.InvalidInputOn([]string{apperr.IndexedField("Names", 1)}, "%s", text.Z(loc))
+	_ = apperr.VersionConflict("the row was modified since it was read")
 	return nil
 }
 `
@@ -154,7 +155,7 @@ func f(ctx context.Context, err error) error {
 		t.Fatalf("要抓到 5 處（Unavailable 的句子、兩段相加各一、Sprintf 的格式字串、沒帶 WithReason 的 FailedPrecondition），實際 %d：%v", len(got), got)
 	}
 	for _, v := range got {
-		if strings.Contains(v, "pending review") || strings.Contains(v, "tag limit") || strings.Contains(v, "Names") || strings.Contains(v, "other") || strings.Contains(v, `"%s"`) || strings.Contains(v, "ProductID") {
+		if strings.Contains(v, "pending review") || strings.Contains(v, "was modified") || strings.Contains(v, "tag limit") || strings.Contains(v, "Names") || strings.Contains(v, "other") || strings.Contains(v, `"%s"`) || strings.Contains(v, "ProductID") {
 			t.Errorf("不該被抓：%s", v)
 		}
 	}

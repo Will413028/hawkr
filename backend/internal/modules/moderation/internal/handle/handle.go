@@ -134,7 +134,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		}
 		c := view.Case(row)
 		if c.ClosedAt != nil {
-			return apperr.VersionConflict("%s", text.CaseClosed())
+			return apperr.VersionConflict("the case is already closed")
 		}
 		if in.Decision == model.DecisionViolation {
 			if !in.Action.AllowedOn(c.Target.Kind) {
@@ -203,7 +203,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, in model.DecideIn
 		return fmt.Errorf("moderation：結案 %s：%w", in.CaseID, err)
 	}
 	if n == 0 {
-		return apperr.VersionConflict("%s", text.CaseStale())
+		return apperr.VersionConflict("the case was modified since it was read")
 	}
 	return nil
 }

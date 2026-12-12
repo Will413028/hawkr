@@ -449,7 +449,7 @@ func (m *Service) checkActiveBannerLimit(ctx context.Context, except uuid.UUID) 
 }
 
 func bannerConflict() error {
-	return apperr.VersionConflict("這則 banner 已被其他人修改，請對照最新的內容後再送出")
+	return apperr.VersionConflict("the banner was modified by someone else")
 }
 
 func toBanner(r store.ContentBanner) model.Banner {

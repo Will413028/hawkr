@@ -589,11 +589,11 @@ func TestSendMessageMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		code   connect.Code
 		reason string
 	}{
-		{"自己傳給自己", withReason(apperr.InvalidInput("自己"), im.ReasonSelfMessageNotAllowed), connect.CodeInvalidArgument, "SELF_MESSAGE_NOT_ALLOWED"},
-		{"店家停權", withReason(apperr.PermissionDenied("停權"), im.ReasonSellerSuspended), connect.CodePermissionDenied, "SELLER_SUSPENDED"},
-		{"停業", withReason(apperr.FailedPrecondition("停業"), im.ReasonStoreClosed), connect.CodeFailedPrecondition, "STORE_CLOSED"},
-		{"封鎖", withReason(apperr.FailedPrecondition("封鎖"), im.ReasonChatBlocked), connect.CodeFailedPrecondition, "CHAT_BLOCKED"},
-		{"對方已刪除", withReason(apperr.FailedPrecondition("刪除"), im.ReasonReceiverDeleted), connect.CodeFailedPrecondition, "RECEIVER_DELETED"},
+		{"自己傳給自己", withReason(apperr.InvalidInput("developer message"), im.ReasonSelfMessageNotAllowed), connect.CodeInvalidArgument, "SELF_MESSAGE_NOT_ALLOWED"},
+		{"店家停權", withReason(apperr.PermissionDenied("developer message"), im.ReasonSellerSuspended), connect.CodePermissionDenied, "SELLER_SUSPENDED"},
+		{"停業", withReason(apperr.FailedPrecondition("developer message"), im.ReasonStoreClosed), connect.CodeFailedPrecondition, "STORE_CLOSED"},
+		{"封鎖", withReason(apperr.FailedPrecondition("developer message"), im.ReasonChatBlocked), connect.CodeFailedPrecondition, "CHAT_BLOCKED"},
+		{"對方已刪除", withReason(apperr.FailedPrecondition("developer message"), im.ReasonReceiverDeleted), connect.CodeFailedPrecondition, "RECEIVER_DELETED"},
 		{"詞典拒絕不帶 reason", withReason(apperr.InvalidInputOn([]string{"Text"}, "不合規"), im.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
 		{"找不到對方不帶 reason", apperr.NotFound("找不到對方"), connect.CodeNotFound, ""},
 		{"暫時無法驗證", apperr.Unavailable("稍後再試"), connect.CodeUnavailable, ""},

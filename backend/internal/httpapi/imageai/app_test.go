@@ -172,7 +172,7 @@ func TestTransformImageMapsModuleFieldsToRequestPaths(t *testing.T) {
 }
 
 func TestTransformImageCarriesTheModuleReasonAndMetadata(t *testing.T) {
-	m := &fakeModule{transformErr: apperr.ResourceExhausted(0, "用完").WithReason(apperr.ReasonImageQuotaExceeded).WithMetadata("remaining", "0").WithMetadata("resetTime", "2026-11-29T16:00:00Z")}
+	m := &fakeModule{transformErr: apperr.ResourceExhausted(0, "quota used up").WithReason(apperr.ReasonImageQuotaExceeded).WithMetadata("remaining", "0").WithMetadata("resetTime", "2026-11-29T16:00:00Z")}
 	c := setup(t, m)
 	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{}), sellerAccount))
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {

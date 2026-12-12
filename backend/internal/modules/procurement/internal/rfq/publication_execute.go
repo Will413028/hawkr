@@ -35,7 +35,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		if err != nil {
 			return err
 		}
-		stale := versionConflict("這份核准已經不是可執行的那一份，請重新確認後再試", TargetPublicationApproval)
+		stale := versionConflict("the approval is no longer executable", TargetPublicationApproval)
 		approval, err := q.GetApprovalForBuyer(ctx, store.GetApprovalForBuyerParams{ID: in.ApprovalID, BuyerID: &in.BuyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.NotFound("找不到這份發布核准")

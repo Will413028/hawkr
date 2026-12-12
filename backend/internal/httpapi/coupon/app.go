@@ -127,7 +127,7 @@ func failure(reasonOf func(error) coupon.Reason, err error, paths rpc.FieldPaths
 	}
 	var ae *apperr.Error
 	if r, ok := reasons[reasonOf(err)]; ok && errors.As(err, &ae) {
-		ae.Reason = r
+		_ = ae.WithReason(r)
 	}
 	return rpc.WithFieldPaths(err, paths)
 }

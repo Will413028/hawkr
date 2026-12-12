@@ -178,6 +178,7 @@ func Build(in Inputs) (*Model, error) {
 			m.Modules = append(m.Modules, mm)
 		}
 	}
+	checkReasonSentences(in, reasons, &errs)
 	if err := errs.err(); err != nil {
 		return nil, err
 	}
@@ -752,4 +753,24 @@ func (f *Func) Effective(m *Model, c *Case, a Audience, loc string) *Msg {
 		return msg
 	}
 	return c.Msgs[AudDefault][src]
+}
+
+func checkReasonSentences(in Inputs, reasons *EnumInfo, errs *errList) {
+	if reasons == nil {
+		return
+	}
+	var rpc *ModuleInput
+	for i := range in.Modules {
+		if in.Modules[i].Dir == rpcTextDir {
+			rpc = &in.Modules[i]
+		}
+	}
+	for _, v := range reasons.Values {
+		name := string(v.Name())
+		for _, loc := range in.Config.Locales {
+			if rpc == nil || rpc.Files[loc] == nil || strings.TrimSpace(rpc.Files[loc].Reasons[name].Message) == "" {
+				errs.addf("%s/%s.json reasons.%s：ErrorReason 成員缺 %s 句子（每個非零成員在每個語系都要恰好一句）", rpcTextDir, loc, name, loc)
+			}
+		}
+	}
 }

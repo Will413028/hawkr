@@ -87,7 +87,7 @@ func notFound(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 func loc(ctx context.Context) uitext.Locale { return uitext.LocaleFrom(ctx) }
 
 func styleStale(ctx context.Context) *apperr.Error {
-	return apperr.VersionConflict("%s", text.AdminStyleStale(loc(ctx)))
+	return apperr.VersionConflict("the style was modified since it was read")
 }
 
 func styleNotFound(ctx context.Context) *apperr.Error {

@@ -9,9 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func createInput() model.CreateStyleInput {
@@ -164,7 +162,7 @@ func TestUpdateStyleRequiresTheVersion(t *testing.T) {
 	_, err := h.s.UpdateStyle(context.Background(), updateInput(s.ID, 0))
 	wantKind(t, err, apperr.KindInvalidInput)
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message != "必須提供讀取時的版本" || ae.Message == text.AdminStyleStale(uitext.LocaleFrom(context.Background())).Text {
+	if !errors.As(err, &ae) || ae.Message != "必須提供讀取時的版本" || ae.Message == "the style was modified since it was read" {
 		t.Fatalf("缺 etag 要用自己的文字，得到 %v", err)
 	}
 }

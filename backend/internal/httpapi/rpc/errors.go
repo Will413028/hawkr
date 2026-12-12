@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"testing"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,6 +22,8 @@ import (
 )
 
 const errorDomain = "hawkr"
+
+var failOnUnrendered = testing.Testing
 
 func LocalizedMessage(m uitext.Message) *errdetails.LocalizedMessage {
 	return &errdetails.LocalizedMessage{Locale: string(m.Locale), Message: m.Text}
@@ -85,6 +88,8 @@ type converted struct {
 	err      *connect.Error
 	internal bool
 	unmapped []string
+
+	unrendered apperr.Reason
 }
 
 func toConnect(ctx context.Context, err error) converted {
@@ -116,8 +121,8 @@ func toConnect(ctx context.Context, err error) converted {
 			if errors.As(err, &re) {
 				desc = re.desc
 			}
-			ce, unmapped := fromAppErr(ctx, code, ae, paths, desc)
-			return converted{err: ce, unmapped: unmapped}
+			ce, unmapped, unrendered := fromAppErr(ctx, code, ae, paths, desc)
+			return converted{err: ce, unmapped: unmapped, unrendered: unrendered, internal: unrendered != (apperr.Reason{})}
 		}
 	}
 	switch {
@@ -132,15 +137,23 @@ func toConnect(ctx context.Context, err error) converted {
 	return converted{err: connect.NewError(connect.CodeInternal, errors.New(CommonText(ctx, connect.CodeInternal).Text)), internal: true}
 }
 
-func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths FieldPaths, request protoreflect.MessageDescriptor) (*connect.Error, []string) {
+func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths FieldPaths, request protoreflect.MessageDescriptor) (*connect.Error, []string, apperr.Reason) {
 	ce := connect.NewError(code, errors.New(ae.Message))
-	if ae.Reason != (apperr.Reason{}) {
-		addDetail(ce, &errdetails.ErrorInfo{Reason: ae.Reason.String(), Domain: errorDomain, Metadata: ae.Metadata})
-	}
-	if m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {
-		addDetail(ce, LocalizedMessage(m))
-	} else {
+	var unrendered apperr.Reason
+	if ae.Reason == (apperr.Reason{}) {
 		addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()}))
+	} else {
+		ae.AssertDeveloperMessage()
+		addDetail(ce, &errdetails.ErrorInfo{Reason: ae.Reason.String(), Domain: errorDomain, Metadata: ae.Metadata})
+		if m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {
+			addDetail(ce, LocalizedMessage(m))
+		} else {
+			if failOnUnrendered() {
+				panic(fmt.Sprintf("rpc: reason %s has no sentence that renders from metadata %v", ae.Reason, ae.Metadata))
+			}
+			unrendered = ae.Reason
+			addDetail(ce, LocalizedMessage(CommonText(ctx, connect.CodeInternal)))
+		}
 	}
 	if ae.RetryAfter > 0 {
 		addDetail(ce, &errdetails.RetryInfo{RetryDelay: durationpb.New(ae.RetryAfter)})
@@ -165,7 +178,7 @@ func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths 
 	if len(violations) > 0 {
 		addDetail(ce, &errdetails.BadRequest{FieldViolations: violations})
 	}
-	return ce, unmapped
+	return ce, unmapped, unrendered
 }
 
 func ReasonSentence(l uitext.Locale, reason string) (uitext.Message, bool) {

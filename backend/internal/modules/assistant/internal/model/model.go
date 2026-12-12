@@ -67,7 +67,6 @@ type Event struct {
 	SessionID string
 
 	Failure FailureKind
-	Message string
 }
 
 var (

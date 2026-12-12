@@ -78,13 +78,13 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 			return fmt.Errorf("sellerside：讀取回價的冪等鍵：%w", err)
 		}
 		if expectedPublication != v.pub.Version || in.ExpectedSellerFacingHash != v.hash {
-			return quote.VersionConflict("這筆詢價的內容已經更新，請重新載入", quote.TargetPublication)
+			return quote.VersionConflict("the request publication was updated", quote.TargetPublication)
 		}
 		if err := checkWritable(ctx, q, resp, v, now); err != nil {
 			return err
 		}
 		if expectedResponse != resp.LatestVersion {
-			return quote.VersionConflict("你的報價已經變動，請重新載入", quote.TargetSellerResponse)
+			return quote.VersionConflict("the seller response changed", quote.TargetSellerResponse)
 		}
 		if !n.Quote.ValidUntil.After(now) {
 			return apperr.InvalidInputOn([]string{"ValidUntil"}, "ValidUntil 必須在現在之後")

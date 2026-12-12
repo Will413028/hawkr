@@ -44,7 +44,7 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 			return owned(err, "則回價")
 		}
 		if resp.LatestVersion != in.ExpectedVersion || (resp.WithdrawnVersion != nil && *resp.WithdrawnVersion == in.ExpectedVersion) {
-			return VersionConflict("這份報價已經改版或撤回，請重新載入", TargetSellerResponse)
+			return VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse)
 		}
 		if resp.WriteClosedAt != nil {
 			return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
@@ -66,7 +66,7 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 			return err
 		}
 		if in.ExpectedSellerFacingHash != sellerHash {
-			return VersionConflict("賣家報價時依據的詢價內容與你看到的不同，請重新載入", TargetPublication)
+			return VersionConflict("the seller quoted against a different publication", TargetPublication)
 		}
 		qt, err := QuoteOf(version)
 		if err != nil {

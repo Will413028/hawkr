@@ -13,10 +13,6 @@
       "message": "這家店沒有個別設定的額度",
       "description": "DeleteAiQuota 的店沒有個別設定。"
     },
-    "admin.quota_stale": {
-      "message": "額度已被別人修改，請重新讀取後再送出",
-      "description": "etag 與目前的版本不符，或帶了 etag 但個別設定已被刪除。"
-    },
     "admin.quota_store_not_found": {
       "message": "找不到這家店",
       "description": "店家不存在（A9-D41）。"
@@ -44,10 +40,6 @@
     "admin.style_not_found": {
       "message": "找不到這個風格",
       "description": "更新或刪除的風格 ID 不存在。"
-    },
-    "admin.style_stale": {
-      "message": "風格已被別人修改，請重新讀取後再送出",
-      "description": "etag 與目前的版本不符（VERSION_CONFLICT）。"
     },
     "admin.style_thumbnail_required": {
       "message": "新增風格必須上傳縮圖",

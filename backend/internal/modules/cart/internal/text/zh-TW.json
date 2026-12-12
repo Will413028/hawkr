@@ -9,15 +9,6 @@
       },
       "description": "加入購物車時庫存少於要求數量，或顯示庫存限制可購買件數的提示。"
     },
-    "cart.line_limit_reached": {
-      "message": "購物車最多放 {max} 種規格，請先移除一些再加入",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "購物車已達列數上限，又加入新的規格。"
-    },
     "cart.line_not_found": {
       "message": "購物車裡沒有這個商品規格",
       "description": "修改數量時，購物車裡沒有這一列。"

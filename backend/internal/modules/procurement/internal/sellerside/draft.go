@@ -68,7 +68,7 @@ func (s Service) UpsertDraft(ctx context.Context, storeID int64, publicationID u
 		var row store.ProcurementSellerResponseDraft
 		if expected == 0 {
 			if _, err := q.GetSellerDraft(ctx, resp.ID); err == nil {
-				return quote.VersionConflict("草稿已經被更新過，請重新載入", TargetDraft)
+				return quote.VersionConflict("the draft was updated", TargetDraft)
 			} else if !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("sellerside：讀取草稿：%w", err)
 			}
@@ -77,7 +77,7 @@ func (s Service) UpsertDraft(ctx context.Context, storeID int64, publicationID u
 			row, err = q.UpdateSellerDraft(ctx, store.UpdateSellerDraftParams{SellerResponseID: resp.ID, Payload: payload, ExpectedVersion: expected, Now: s.Now()})
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
-			return quote.VersionConflict("草稿已經被更新過，請重新載入", TargetDraft)
+			return quote.VersionConflict("the draft was updated", TargetDraft)
 		}
 		if isDraftTooLarge(err) {
 			return invalid("Draft", "Draft 不得超過 16384 位元組")

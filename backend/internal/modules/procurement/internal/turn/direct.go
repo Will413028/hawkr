@@ -256,7 +256,7 @@ func (d Direct) lockState(ctx context.Context, q *store.Queries, c command) (dir
 		return none(fmt.Errorf("turn：讀取進行中的 run：%w", err))
 	}
 	if !hasActive || active.ID != c.expected {
-		return none(apperr.VersionConflict("需求已被改版，請重新載入").WithMetadata("conflictTarget", "request_revision"))
+		return none(apperr.VersionConflict("the request revision changed").WithMetadata("conflictTarget", "request_revision"))
 	}
 	st := directState{active: active}
 	if st.prior, err = loadPrior(ctx, q, req, &active, c.buyer, d.Now()); err != nil {

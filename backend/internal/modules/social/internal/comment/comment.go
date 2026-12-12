@@ -44,7 +44,7 @@ func (s *Service) postIsPublic(ctx context.Context, postID uuid.UUID, now time.T
 }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("%s", text.CommentVersionConflict(uitext.LocaleFrom(ctx)))
+	return apperr.VersionConflict("the comment was modified since it was read")
 }
 
 func commentNotFound(ctx context.Context) error {

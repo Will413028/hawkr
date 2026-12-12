@@ -484,7 +484,7 @@ func TestCreateCampaignAcceptsMemberTargetType(t *testing.T) {
 
 func TestCreateCampaignPublicCardRejectionDoesNotReadCardOrWarn(t *testing.T) {
 	r := newRig(t)
-	r.module.err = apperr.FailedPrecondition("店家尚未公開").WithReason(apperr.ReasonCouponStoreNotPublic)
+	r.module.err = apperr.FailedPrecondition("store not public").WithReason(apperr.ReasonCouponStoreNotPublic)
 	var warnings int
 	r.app.log = slog.New(&countLogHandler{count: &warnings})
 	_, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: cashInput()}))

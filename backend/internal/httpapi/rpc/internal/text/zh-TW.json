@@ -24,9 +24,22 @@
       "message": "你還有一個待回覆的問題，請先回覆或取消後再繼續。",
       "description": "需求有待回覆的中斷（run 停在等待輸入）時，又送出新的回答或倒回。"
     },
+    "ASSISTANT_TURN_FAILED": {
+      "message": "這次回覆沒有完成，請重新送出。",
+      "description": "助理這一輪沒有完成（中斷或沒有輸出）；細分只進伺服器 log。"
+    },
     "ASSISTANT_TURN_IN_PROGRESS": {
       "message": "這個對話還有一則回覆進行中，請等它結束再送出。",
       "description": "對話已有進行中的回覆，又送出新的訊息。"
+    },
+    "CART_LINE_LIMIT_REACHED": {
+      "message": "購物車最多放 {max} 種規格，請先移除一些再加入",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "購物車的列數已達上限；max 是上限列數。"
     },
     "CHAT_BLOCKED": {
       "message": "目前無法在這個對話傳送訊息。",
@@ -112,9 +125,22 @@
       "message": "圖片或描述未通過安全性檢查，請換一張照片或修改描述。",
       "description": "修圖模型以安全性擋下這次請求；額度退回。"
     },
+    "INSUFFICIENT_STOCK": {
+      "message": "這個商品規格目前只剩 {availableQuantity} 件",
+      "params": {
+        "availableQuantity": {
+          "type": "integer"
+        }
+      },
+      "description": "要求數量大於剩餘庫存（剩餘大於 0）；availableQuantity 是目前剩餘件數。"
+    },
     "ORDER_NOT_REVIEWABLE": {
       "message": "訂單完成後才能評價。",
       "description": "訂單狀態不是已完成。"
+    },
+    "OUT_OF_STOCK": {
+      "message": "這個商品規格已經售完",
+      "description": "規格庫存為 0（購物車加入或改數量）。"
     },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "這個需求正在處理中，請等它完成後再試。",
@@ -245,8 +271,8 @@
       "description": "帳號有生效中的終止合作，申請開店；與開店不可用原因 TERMINATED 的訊息同一句。"
     },
     "VERSION_CONFLICT": {
-      "message": "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。",
-      "description": "送出的版本與目前版本不符，或要建立的資料已存在；各模組共用同一句。"
+      "message": "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。",
+      "description": "client 讀到的版本已過時：更新或刪除時送出的版本與目前版本不符，或以版本 0 建立時資料現在已存在（AIP-133）；各模組共用同一句。"
     }
   }
 }

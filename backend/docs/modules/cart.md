@@ -16,7 +16,7 @@
 - 一位買家一台購物車：`cart.carts` 一列（`buyer_id`、建立與最後修改時間），購物車的列 `cart.cart_lines` 以 FK 掛在它底下（`ON DELETE CASCADE`）。第一次加入時建立；列被移除光之後主表那一列仍保留，到期才刪。
 - 一列是 `(buyer_id, sku_id)`，數量 1–99（`MaxLineQuantity`，DB CHECK 同值）。
 - 每位買家最多 100 列（`MaxLines`）。上限 ≤ catalog `MaxBatchIDs`（200），讀取時一次批次查得完。
-- `AddItem` 是加總：已在購物車就把數量加上去，不是冪等。加總超過 99 回 failed_precondition（不帶 reason）。購物車已有 100 列而且是新的規格回 failed_precondition 與 `CART_LINE_LIMIT_REACHED`；已有的規格加量不受列數限制。
+- `AddItem` 是加總：已在購物車就把數量加上去，不是冪等。加總超過 99 回 failed_precondition（不帶 reason）。購物車已有 100 列而且是新的規格回 failed_precondition 與 `CART_LINE_LIMIT_REACHED`，metadata `max` 是列數上限（`MaxLines`）；已有的規格加量不受列數限制。
 - 並發：每條寫入在碰任何列之前先鎖住該買家在 `cart.carts` 的那一列（加入以 upsert 建立或更新它，改數量、移除、ordering 扣件數以 `FOR UPDATE`，刪買家直接刪它），再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
 - `SetItemQuantity` 是絕對值、冪等；列不存在（含沒有購物車）回 not_found（拿鎖後最先檢查，早於 catalog 與自己店的檢查）；不受列數上限影響。數量不在 1–99 回 invalid_argument（0 不代表刪除）。
 - `RemoveItems` 收 1–100 個規格（重複的視為一個），不在購物車裡的忽略。
@@ -27,8 +27,8 @@
 - 寫入時（加入以加總後的數量、改數量以新數量）呼叫 catalog 的 `SkuSnapshot.Purchase`，規則只在 catalog：
   - 規格不存在（快照沒有這個 SKU）：加入回 not_found（買家送來的 ID）；改數量時購物車已有的列查不到是內部錯誤（§4 參照完整性）。已軟刪的規格算不能買。
   - 買家看不到或不能買：failed_precondition 與 `PRODUCT_NOT_PURCHASABLE`。
-  - 庫存 0：failed_precondition 與 `INSUFFICIENT_STOCK`，metadata `availableQuantity` = `0`。
-  - 庫存不足：同上，`availableQuantity` 是現有庫存，也就是這一列最多能放的件數（加入時已在購物車的數量也算在內，句子寫「只剩 N 件」）。
+  - 庫存 0：failed_precondition 與 `OUT_OF_STOCK`，沒有 metadata。
+  - 庫存不足（剩餘大於 0）：failed_precondition 與 `INSUFFICIENT_STOCK`，metadata `availableQuantity` 是現有庫存，也就是這一列最多能放的件數（加入時已在購物車的數量也算在內，句子寫「只剩 N 件」）。
 - 自己店的商品：商品店家在呼叫者帳號的店家清單裡，回 failed_precondition 與伺服器的句子，不帶 reason。seller 讀取失敗時整個請求失敗（不放行）。
 - 錯誤的句子在 `internal/text`（zh-TW、en）。
 

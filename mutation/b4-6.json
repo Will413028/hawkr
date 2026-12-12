@@ -292,8 +292,8 @@
       "id": "b4-6b1e1b-stale-layout-version-status",
       "stack": "go",
       "file": "backend/internal/httpapi/discovery/admin.go",
-      "old": "return nil, apperr.VersionConflict(\"首頁區塊已被修改，請重新讀取後再送出\")",
-      "new": "return nil, apperr.FailedPrecondition(\"首頁區塊已被修改，請重新讀取後再送出\")",
+      "old": "return nil, apperr.VersionConflict(\"the home block was modified\")",
+      "new": "return nil, apperr.FailedPrecondition(\"the home block was modified\")",
       "test": "internal/httpapi/discovery ^TestReplaceHomeLayoutMapsStaleVersionToVersionConflict$",
       "why": "過期 etag 不再回 ABORTED 與 VERSION_CONFLICT。"
     },

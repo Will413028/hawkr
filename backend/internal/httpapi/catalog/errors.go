@@ -119,7 +119,7 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 	case errors.Is(err, catalog.ErrCollectionNotFound):
 		return apperr.NotFound("找不到這個商品集合")
 	case errors.Is(err, catalog.ErrCollectionVersionConflict):
-		return apperr.VersionConflict("商品集合已經被修改，請重新讀取後再送出")
+		return apperr.VersionConflict("the product set was modified")
 	case errors.Is(err, catalog.ErrCollectionCursorStale):
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"PageToken"}, "商品集合已經變更，請從第一頁重新讀取"), rpc.FieldPaths{"PageToken": "page_token"})
 	case errors.Is(err, catalog.ErrEvidenceSnapshotNotFound):
@@ -134,7 +134,7 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 		for i, id := range ids {
 			text[i] = id.String()
 		}
-		return apperr.VersionConflict("有 %d 個商品已經被修改，請重新讀取後再送出", len(ids)).WithMetadata("conflictingProductIds", strings.Join(text, ","))
+		return apperr.VersionConflict("%d products were modified", len(ids)).WithMetadata("conflictingProductIds", strings.Join(text, ","))
 	case errors.As(err, &batchDrafts):
 		text := make([]string, len(batchDrafts.ProductIDs))
 		for i, id := range batchDrafts.ProductIDs {
@@ -145,7 +145,7 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 	case errors.Is(err, catalog.ErrNotPublished):
 		return apperr.FailedPrecondition("a draft that was never published cannot be unpublished").WithReason(apperr.ReasonProductNotPublished)
 	case errors.Is(err, catalog.ErrVersionConflict):
-		return apperr.VersionConflict("商品已經被修改，請重新讀取後再送出")
+		return apperr.VersionConflict("the product was modified")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):
 		return apperr.FailedPrecondition("上架中的商品至少要有一張主圖")
 	case errors.Is(err, catalog.ErrActiveMeasure):

@@ -183,7 +183,7 @@ func TestRfqMethodsMapModuleErrors(t *testing.T) {
 	}
 
 	execute := &pb.ExecuteRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ApprovalId: goodID, ApprovalVersion: "1", ExpectedRevisionId: goodID, PayloadHash: "s"}
-	m.rfq.err = apperr.VersionConflict("過時").WithMetadata("conflictTarget", "publication_approval")
+	m.rfq.err = apperr.VersionConflict("stale").WithMetadata("conflictTarget", "publication_approval")
 	_, err = c.ExecuteRfqPublication(t.Context(), as(connect.NewRequest(execute), accountID))
 	if connect.CodeOf(err) != connect.CodeAborted || reasonOf(t, err) != apperr.ReasonVersionConflict.String() {
 		t.Fatalf("核准過時 = %v，要 ABORTED／VERSION_CONFLICT", err)
@@ -193,7 +193,7 @@ func TestRfqMethodsMapModuleErrors(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("別人的核准 = %v，要 NOT_FOUND", err)
 	}
-	m.rfq.err = apperr.FailedPrecondition("算不出").WithReason(apperr.ReasonRequirementNotReady)
+	m.rfq.err = apperr.FailedPrecondition("requirement not ready").WithReason(apperr.ReasonRequirementNotReady)
 	_, err = c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(price), accountID))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(t, err) != apperr.ReasonRequirementNotReady.String() {
 		t.Fatalf("沒有單位 = %v", err)

@@ -220,7 +220,9 @@ func TestAddItemRejectsTheHundredAndFirstLineButAcceptsMoreOfAnExistingOne(t *te
 		f.add(ownerA, id, 1)
 	}
 	_, err := f.m.AddItem(context.Background(), ownerA, f.sku(storeX, 10, 50), 1)
-	wantErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonCartLineLimitReached)
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonCartLineLimitReached); e.Metadata["max"] != strconv.Itoa(cart.MaxLines) {
+		t.Fatalf("line limit metadata = %v, want max %d", e.Metadata, cart.MaxLines)
+	}
 	f.add(ownerA, first, 1)
 	got := f.lines(buyerA)
 	if len(got) != limit || got[first] != 2 {
@@ -309,8 +311,8 @@ func TestWritesCheckPurchasabilityAndStockAgainstTheCatalog(t *testing.T) {
 
 	soldOut := f.sku(storeX, 10, 0)
 	_, err = f.m.AddItem(ctx, ownerA, soldOut, 1)
-	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonInsufficientStock); e.Metadata["availableQuantity"] != "0" {
-		t.Fatalf("out of stock metadata = %v, want availableQuantity 0", e.Metadata)
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonOutOfStock); len(e.Metadata) != 0 {
+		t.Fatalf("out of stock metadata = %v, want none", e.Metadata)
 	}
 
 	few := f.sku(storeX, 10, 5)

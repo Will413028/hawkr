@@ -21,18 +21,6 @@ func CartInsufficientStock(l uitext.Locale, a CartInsufficientStockArgs) uitext.
 	return uitext.Message{Text: "這個商品規格目前只剩 " + strconv.Itoa(a.Available) + " 件", Locale: uitext.ZhTW}
 }
 
-type CartLineLimitReachedArgs struct {
-	Max int
-}
-
-func CartLineLimitReached(l uitext.Locale, a CartLineLimitReachedArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Your cart can hold at most " + strconv.Itoa(a.Max) + " items. Remove some before adding more.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "購物車最多放 " + strconv.Itoa(a.Max) + " 種規格，請先移除一些再加入", Locale: uitext.ZhTW}
-}
-
 func CartLineNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

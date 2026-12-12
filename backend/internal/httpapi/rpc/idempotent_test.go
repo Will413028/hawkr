@@ -121,7 +121,7 @@ func TestIdempotencyErrorsCarryTheirOwnSentencePerLocale(t *testing.T) {
 
 func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 	s := &stubStore{}
-	first := apperr.VersionConflict("商品已經被修改").WithReason(apperr.ReasonVersionConflict)
+	first := apperr.VersionConflict("the product was modified").WithReason(apperr.ReasonVersionConflict)
 	_, info, err := Idempotent(context.Background(), s, idemKey(), nil, newString,
 		func(context.Context) (*wrapperspb.StringValue, error) { return nil, first })
 	if !errors.Is(err, first) || info.Replayed {
@@ -132,7 +132,7 @@ func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 	_, info, err = Idempotent(context.Background(), s, idemKey(), nil, newString,
 		func(context.Context) (*wrapperspb.StringValue, error) { called = true; return nil, nil })
 	code, reason, _ := reasonOf(t, err)
-	if !info.Replayed || called || code != connect.CodeAborted || reason != "VERSION_CONFLICT" || ConnectError(context.Background(), err).Message() != "商品已經被修改" {
+	if !info.Replayed || called || code != connect.CodeAborted || reason != "VERSION_CONFLICT" || ConnectError(context.Background(), err).Message() != "the product was modified" {
 		t.Fatalf("重播 = %v %q %+v called=%v", code, reason, info, called)
 	}
 }

@@ -243,7 +243,7 @@ func TestDecideCaseRequiresTheEtagAndAValidID(t *testing.T) {
 }
 
 func TestDecideCaseVersionConflictIsAborted(t *testing.T) {
-	c := newAdminEnv(t, &fakeCases{err: apperr.VersionConflict("案件已被結案")})
+	c := newAdminEnv(t, &fakeCases{err: apperr.VersionConflict("the case was closed")})
 	_, err := c.DecideCase(t.Context(), connect.NewRequest(&adminpb.DecideCaseRequest{
 		Id: uuid.New().String(), Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION,
 	}))

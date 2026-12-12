@@ -9,10 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func CaseClosed() uitext.Message {
-	return uitext.Message{Text: "案件已結案", Locale: uitext.ZhTW}
-}
-
 func CaseListKindInvalid() uitext.Message {
 	return uitext.Message{Text: "對象種類不合法", Locale: uitext.ZhTW}
 }
@@ -23,10 +19,6 @@ func CaseListStateInvalid() uitext.Message {
 
 func CaseNotFound() uitext.Message {
 	return uitext.Message{Text: "案件不存在", Locale: uitext.ZhTW}
-}
-
-func CaseStale() uitext.Message {
-	return uitext.Message{Text: "案件已被結案或版本已過期，請重新讀取", Locale: uitext.ZhTW}
 }
 
 func DecideActionInvalid() uitext.Message {

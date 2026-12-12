@@ -139,7 +139,7 @@ func (m *Service) UpdateAppVersionGate(ctx context.Context, g model.AppVersionGa
 		if err != nil {
 			return model.AppVersionGate{}, fmt.Errorf("content：讀取 %s 的版本門檻：%w", g.AppType, err)
 		}
-		return model.AppVersionGate{}, apperr.VersionConflict("這組版本門檻已被其他人修改，請對照最新的設定後再送出")
+		return model.AppVersionGate{}, apperr.VersionConflict("the app version gate was modified by someone else")
 	}
 	if err != nil {
 		return model.AppVersionGate{}, fmt.Errorf("content：修改 %s 的版本門檻：%w", g.AppType, err)

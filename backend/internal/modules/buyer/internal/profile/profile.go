@@ -300,7 +300,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 			return err
 		}
 		if current.Version != input.ExpectedVersion {
-			return apperr.VersionConflict("買家資料已被修改")
+			return apperr.VersionConflict("the buyer profile was modified")
 		}
 		merged, textChanged, err := service.mergeChecked(stint.Profile(current), input)
 		if err != nil {
@@ -336,7 +336,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 				Version:     version,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("買家資料已被修改")
+				return apperr.VersionConflict("the buyer profile was modified")
 			}
 			if err != nil {
 				return err
@@ -357,7 +357,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 				Version:       version,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("買家資料已被修改")
+				return apperr.VersionConflict("the buyer profile was modified")
 			}
 			if err != nil {
 				return err

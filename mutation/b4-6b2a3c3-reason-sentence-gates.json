@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "uitext-gen-skips-the-en-sentence-check",
+   "stack": "go",
+   "file": "backend/cmd/uitext-gen/model.go",
+   "old": "strings.TrimSpace(rpc.Files[loc].Reasons[name].Message) == \"\"",
+   "new": "false",
+   "test": "cmd/uitext-gen ^TestEveryNonZeroReasonNeedsExactlyOneSentencePerLocale$",
+   "why": "一個 reason 缺任何語系的句子時產生器仍通過：缺句子靠審查才抓得到。"
+  },
+  {
+   "id": "uitext-gen-gate-not-called",
+   "stack": "go",
+   "file": "backend/cmd/uitext-gen/model.go",
+   "old": "\tcheckReasonSentences(in, reasons, &errs)\n",
+   "new": "",
+   "test": "cmd/uitext-gen ^TestEveryNonZeroReasonNeedsExactlyOneSentencePerLocale$",
+   "why": "缺句子守門整個沒接上。"
+  },
+  {
+   "id": "apperr-han-check-removed",
+   "stack": "go",
+   "file": "backend/internal/platform/apperr/apperr.go",
+   "old": "if unicode.Is(unicode.Han, r) {",
+   "new": "if false && unicode.Is(unicode.Han, r) {",
+   "test": "internal/platform/apperr ^TestReasonWithHanMessagePanicsInTestMode$",
+   "why": "帶 reason 的錯誤訊息含中文不再 panic：中文訊息可以殘留。"
+  },
+  {
+   "id": "apperr-with-reason-skips-the-assert",
+   "stack": "go",
+   "file": "backend/internal/platform/apperr/apperr.go",
+   "old": "\te.Reason = r\n\te.AssertDeveloperMessage()\n",
+   "new": "\te.Reason = r\n",
+   "test": "internal/platform/apperr ^TestReasonWithHanMessagePanicsInTestMode$",
+   "why": "WithReason 附上 reason 時不檢查訊息：先建構後掛 reason 的組法繞過守門。"
+  },
+  {
+   "id": "rpc-reason-without-sentence-uses-message",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/errors.go",
+   "old": "addDetail(ce, LocalizedMessage(CommonText(ctx, connect.CodeInternal)))",
+   "new": "addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()}))",
+   "test": "internal/httpapi/rpc ^TestAReasonThatCannotRenderFallsBackToTheGenericSentenceInProduction$",
+   "why": "產不出句子的 reason 退回把開發者 Message 當使用者文字。"
+  },
+  {
+   "id": "rpc-unrendered-reason-does-not-panic-in-tests",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/errors.go",
+   "old": "if failOnUnrendered() {",
+   "new": "if false && failOnUnrendered() {",
+   "test": "internal/httpapi/rpc ^TestAReasonThatCannotRenderPanicsInTestMode$",
+   "why": "測試模式下缺 metadata 的 reason 不再 panic：缺佔位符資料靜默通過。"
+  },
+  {
+   "id": "cart-sold-out-uses-insufficient-stock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "apperr.FailedPrecondition(\"the sku is out of stock\").WithReason(apperr.ReasonOutOfStock)",
+   "new": "apperr.FailedPrecondition(\"the sku is out of stock\").WithReason(apperr.ReasonInsufficientStock)",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "已售完又回 INSUFFICIENT_STOCK：一個 reason 兩種原因（D90）。"
+  },
+  {
+   "id": "cart-line-limit-drops-max-metadata",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": ".WithMetadata(\"max\", strconv.Itoa(model.MaxLines))",
+   "new": ".WithMetadata(\"max\", \"\")",
+   "test": "internal/modules/cart ^TestAddItemRejectsTheHundredAndFirstLineButAcceptsMoreOfAnExistingOne$",
+   "why": "列數上限的 reason 沒帶 max：句子的佔位符沒有資料。"
+  },
+  {
+   "id": "assistant-stream-error-uses-the-generic-sentence",
+   "stack": "go",
+   "file": "backend/internal/httpapi/assistant/app.go",
+   "old": "\tif !ok {\n\t\treturn rpc.CommonText(ctx, connect.CodeInternal).Text",
+   "new": "\tif true {\n\t\treturn rpc.CommonText(ctx, connect.CodeInternal).Text",
+   "test": "internal/httpapi/assistant ^TestWatchErrorEventCarriesTheTurnFailedReason$",
+   "why": "串流 error 事件不用 ASSISTANT_TURN_FAILED 的句子。"
+  },
+  {
+   "id": "website-detail-ignores-the-server-localized-message",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/errors.ts",
+   "old": "detail: errorText(connectErr, defaults),",
+   "new": "detail: defaults(connectErr.code),",
+   "test": "features/procurement-assistant/errors.unit.test.ts 文字取伺服器的 LocalizedMessage",
+   "why": "採購助理的錯誤文字改回固定對照，不讀伺服器的 LocalizedMessage。"
+  }
+ ]
+}

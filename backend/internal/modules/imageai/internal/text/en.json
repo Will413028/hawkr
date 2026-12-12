@@ -6,9 +6,6 @@
     "admin.quota_not_found": {
       "message": "This store has no custom quota"
     },
-    "admin.quota_stale": {
-      "message": "The quota was changed by someone else. Please reload and try again"
-    },
     "admin.quota_store_not_found": {
       "message": "The store was not found"
     },
@@ -29,9 +26,6 @@
     },
     "admin.style_not_found": {
       "message": "The style was not found"
-    },
-    "admin.style_stale": {
-      "message": "The style was changed by someone else. Please reload and try again"
     },
     "admin.style_thumbnail_required": {
       "message": "A thumbnail is required for a new style"

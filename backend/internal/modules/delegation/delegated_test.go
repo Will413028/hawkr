@@ -264,7 +264,7 @@ func TestRecordDelegatedFailureAndReplayEachWriteOneRow(t *testing.T) {
 	op := uuid.New()
 	w := DelegatedWrite{RequestID: op, PayloadHash: "h", ResourceName: "預覽"}
 	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
-	m.RecordDelegatedFailure(t.Context(), c, w, apperr.VersionConflict("版本衝突"))
+	m.RecordDelegatedFailure(t.Context(), c, w, apperr.VersionConflict("version conflict"))
 	if err := m.RecordDelegatedReplay(t.Context(), c, w); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestEveryDenialHasAFailureCode(t *testing.T) {
 }
 
 func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
-	wrapped := fmt.Errorf("wrap: %w", apperr.VersionConflict("版本過時"))
+	wrapped := fmt.Errorf("wrap: %w", apperr.VersionConflict("stale version"))
 	for name, tc := range map[string]struct {
 		err  error
 		want string

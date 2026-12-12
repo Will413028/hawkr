@@ -53,7 +53,7 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 			return err
 		}
 		if resp.LatestVersion != expected {
-			return quote.VersionConflict("你的報價已經變動，請重新載入", quote.TargetSellerResponse)
+			return quote.VersionConflict("the seller response changed", quote.TargetSellerResponse)
 		}
 		n, err := q.WithdrawSellerResponse(ctx, store.WithdrawSellerResponseParams{ID: resp.ID, Version: expected, ReasonCode: reason, Now: now})
 		if err != nil {

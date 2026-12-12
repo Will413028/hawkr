@@ -47,7 +47,7 @@ func TestReasonSentencesBecomeALookup(t *testing.T) {
 }
 
 func TestReasonSentencesAreNeverEmittedToTheClients(t *testing.T) {
-	_, out := outputs(t, withRPCReasons(boomEntry(), nil))
+	_, out := outputs(t, withRPCReasons(boomEntry(), map[string]Entry{"BOOM": {Message: "Boom"}}))
 	for p, b := range out {
 		if strings.HasPrefix(p, tsDir) && strings.Contains(string(b), "爆炸了") {
 			t.Errorf("%s 含有 reason 句子，client 只讀 LocalizedMessage", p)
@@ -126,4 +126,22 @@ func TestReviewTableListsEachRequestedReasonWithBothSentences(t *testing.T) {
 	if _, err := m.ReasonReviewTable([]string{"NOPE"}); err == nil {
 		t.Error("不存在的 reason 要失敗")
 	}
+}
+
+func TestEveryNonZeroReasonNeedsExactlyOneSentencePerLocale(t *testing.T) {
+	withBOOM := func(zh, en map[string]Entry) func(*Inputs) {
+		return func(in *Inputs) {
+			in.Modules = []ModuleInput{{Dir: rpcTextDir, Files: map[string]*File{"zh-TW": {Reasons: zh}, "en": {Reasons: en}}}}
+		}
+	}
+	enOnly := map[string]Entry{"BOOM": {Message: "Boom"}}
+	wantError(t, withBOOM(boomEntry(), nil), "reasons.BOOM：ErrorReason 成員缺 en 句子")
+	wantError(t, withBOOM(nil, enOnly), "reasons.BOOM：ErrorReason 成員缺 zh-TW 句子")
+	wantError(t, withBOOM(boomEntry(), map[string]Entry{"BOOM": {Message: "  "}}), "reasons.BOOM：ErrorReason 成員缺 en 句子")
+	in := validInputs()
+	in.Modules = nil
+	if _, err := Build(in); err == nil || !strings.Contains(err.Error(), "reasons.BOOM：ErrorReason 成員缺 en 句子") {
+		t.Errorf("沒有 rpc 文字集要失敗：%v", err)
+	}
+	mustBuild(t, withBOOM(boomEntry(), enOnly))
 }

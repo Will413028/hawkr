@@ -152,7 +152,7 @@ func (p *presenter) failure(err error) error {
 	}
 	var ae *apperr.Error
 	if r, ok := reasons[p.reasonOf(err)]; ok && errors.As(err, &ae) {
-		ae.Reason = r
+		_ = ae.WithReason(r)
 	}
 	return rpc.WithFieldPaths(err, reviewPaths)
 }

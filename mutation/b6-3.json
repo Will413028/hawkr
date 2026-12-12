@@ -40,8 +40,8 @@
    "id": "purchase-check-skipped",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\t\tif err := purchaseError(ctx, snap.Purchase(total)); err != nil {\n",
-   "new": "\t\tif err := purchaseError(ctx, snap.Purchase(1)); err != nil {\n",
+   "old": "\t\tif err := purchaseError(snap.Purchase(total)); err != nil {\n",
+   "new": "\t\tif err := purchaseError(snap.Purchase(1)); err != nil {\n",
    "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
    "why": "加入時只用本次數量判斷庫存：加總超過庫存仍放行。"
   },
@@ -220,10 +220,10 @@
    "id": "out-of-stock-accepted-by-cart",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn apperr.FailedPrecondition(\"%s\", text.CartOutOfStock(l)).WithReason(apperr.ReasonInsufficientStock).WithMetadata(\"availableQuantity\", \"0\")",
+   "old": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn apperr.FailedPrecondition(\"the sku is out of stock\").WithReason(apperr.ReasonOutOfStock)",
    "new": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn nil",
    "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
-   "why": "讓 OUT_OF_STOCK SKU 通過購物車寫入；售完 SKU 必須回 INSUFFICIENT_STOCK 且 availableQuantity 為 0。"
+   "why": "讓 OUT_OF_STOCK SKU 通過購物車寫入；售完 SKU 必須回 OUT_OF_STOCK。"
   }
  ]
 }

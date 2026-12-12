@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 const (
@@ -112,6 +113,9 @@ func (i *interceptor) finish(ctx context.Context, procedure string, start time.T
 	}
 	if len(c.unmapped) > 0 {
 		i.log.ErrorContext(ctx, "rpc：欄位沒有附給 client：欄位沒有對應到請求的路徑（handler 要以 rpc.WithFieldPaths 補上）", append(attrs, "fields", c.unmapped)...)
+	}
+	if c.unrendered != (apperr.Reason{}) {
+		i.log.ErrorContext(ctx, "rpc：reason 產不出句子（缺句子或缺佔位符需要的 metadata），回通用句", append(attrs, "reason", c.unrendered.String())...)
 	}
 	switch {
 	case ce == nil:
