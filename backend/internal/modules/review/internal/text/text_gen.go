@@ -57,14 +57,6 @@ func HideTextInvalid() uitext.Message {
 	return uitext.Message{Text: "文字不是有效的內容", Locale: uitext.ZhTW}
 }
 
-func ReviewAlreadyExists(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "You have already reviewed this item", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這個商品已經評價過了", Locale: uitext.ZhTW}
-}
-
 func ReviewAuthorInactive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -101,14 +93,6 @@ func ReviewFilterRatingInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "評分篩選必須是 0 到 5", Locale: uitext.ZhTW}
 }
 
-func ReviewItemHasNoProduct(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This order item has no product and cannot be reviewed", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "訂單項目沒有商品，無法評價", Locale: uitext.ZhTW}
-}
-
 func ReviewItemNotInOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -133,14 +117,6 @@ func ReviewNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這則評價", Locale: uitext.ZhTW}
 }
 
-func ReviewNotReplyable(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This review cannot be replied to right now", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這則評價目前不能回覆", Locale: uitext.ZhTW}
-}
-
 func ReviewNotYourReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -163,14 +139,6 @@ func ReviewOrderNotFound(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "We could not find this order", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "找不到這筆訂單", Locale: uitext.ZhTW}
-}
-
-func ReviewOrderNotReviewable(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "You can review an order after it is completed", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "訂單完成後才能評價", Locale: uitext.ZhTW}
 }
 
 func ReviewOrderRequired(l uitext.Locale) uitext.Message {
@@ -263,12 +231,4 @@ func ReviewTooManyImages(l uitext.Locale, a ReviewTooManyImagesArgs) uitext.Mess
 		return uitext.Message{Text: "You can attach at most " + strconv.Itoa(a.Max) + " images", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "附圖最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
-}
-
-func ReviewWindowExpired(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The review period has ended", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "已超過評價期限", Locale: uitext.ZhTW}
 }

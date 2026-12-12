@@ -430,7 +430,7 @@ func TestReplyRules(t *testing.T) {
 		t.Fatalf("空回覆：%v", err)
 	}
 	hide(t, f, r.ID)
-	if _, err := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "x"}); review.ReasonOf(err) != review.ReasonNotReplyable {
+	if _, err := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "x"}); review.ReasonOf(err) != review.ReasonHidden {
 		t.Fatalf("已隱藏不可回覆：%v", err)
 	}
 }
@@ -542,7 +542,7 @@ func TestReplyWaitsForAConcurrentHide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := <-replyErr; review.ReasonOf(err) != review.ReasonNotReplyable {
+	if err := <-replyErr; review.ReasonOf(err) != review.ReasonHidden {
 		t.Fatalf("並發隱藏後回覆要被拒：%v", err)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM review.reviews WHERE id = $1 AND reply_content IS NOT NULL", r.ID); n != 0 {

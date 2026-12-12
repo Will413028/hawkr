@@ -569,13 +569,13 @@ func TestReplyReviewReadsTheReviewStoreWithoutThePublicPredicateSoTheStoreIsDeri
 	}
 }
 
-func TestReplyReviewOfAHiddenReviewByTheOwnerReachesTheModuleAndGetsNotReplyable(t *testing.T) {
+func TestReplyReviewOfAHiddenReviewByTheOwnerReachesTheModuleAndGetsReviewHidden(t *testing.T) {
 	e := newEnv(t, ownStore())
 	e.reads.one = sampleReview(1)
 	e.reads.hidden = true
-	e.writes.err = withReason(apperr.FailedPrecondition("不能回覆"), review.ReasonNotReplyable)
+	e.writes.err = withReason(apperr.FailedPrecondition("the review is hidden"), review.ReasonHidden)
 	_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
-	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_NOT_REPLYABLE" || len(e.writes.calls) != 1 {
+	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_HIDDEN" || len(e.writes.calls) != 1 {
 		t.Fatalf("店主回覆被隱藏的評價：%v %q calls=%v", codeOf(err), reasonOf(err), e.writes.calls)
 	}
 }
@@ -692,21 +692,23 @@ func TestCreateReviewMapsModuleReasonsToTheContractReasons(t *testing.T) {
 	}
 }
 
-func TestReplyReviewMapsNotReplyableToTheContractReason(t *testing.T) {
-	e := newEnv(t, ownStore())
-	e.reads.one = sampleReview(1)
-	e.writes.err = withReason(apperr.FailedPrecondition("不能回覆"), review.ReasonNotReplyable)
-	_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
-	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_NOT_REPLYABLE" {
-		t.Fatalf("%v %q", codeOf(err), reasonOf(err))
+func TestReplyReviewMapsTheRefusalReasonsToTheContractReasons(t *testing.T) {
+	for r, want := range map[review.Reason]string{review.ReasonHidden: "REVIEW_HIDDEN", review.ReasonReplyTakenDown: "REVIEW_REPLY_TAKEN_DOWN"} {
+		e := newEnv(t, ownStore())
+		e.reads.one = sampleReview(1)
+		e.writes.err = withReason(apperr.FailedPrecondition("cannot reply"), r)
+		_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
+		if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != want {
+			t.Fatalf("%s：%v %q", r, codeOf(err), reasonOf(err))
+		}
 	}
 }
 
 func TestEveryModuleReasonTheClientBranchesOnIsMappedToAContractReason(t *testing.T) {
 	want := map[review.Reason]string{
 		review.ReasonAlreadyExists: "REVIEW_ALREADY_EXISTS", review.ReasonOrderNotReviewable: "ORDER_NOT_REVIEWABLE",
-		review.ReasonItemHasNoProduct: "ORDER_NOT_REVIEWABLE",
-		review.ReasonWindowExpired:    "REVIEW_WINDOW_EXPIRED", review.ReasonNotReplyable: "REVIEW_NOT_REPLYABLE",
+		review.ReasonItemHasNoProduct: "REVIEW_ITEM_HAS_NO_PRODUCT",
+		review.ReasonWindowExpired:    "REVIEW_WINDOW_EXPIRED", review.ReasonHidden: "REVIEW_HIDDEN", review.ReasonReplyTakenDown: "REVIEW_REPLY_TAKEN_DOWN",
 	}
 	if len(reasons) != len(want) {
 		t.Fatalf("對照表 %d 項，預期 %d", len(reasons), len(want))

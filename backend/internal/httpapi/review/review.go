@@ -140,9 +140,10 @@ var reviewPaths = rpc.FieldPaths{
 var reasons = map[review.Reason]apperr.Reason{
 	review.ReasonAlreadyExists:      apperr.ReasonReviewAlreadyExists,
 	review.ReasonOrderNotReviewable: apperr.ReasonOrderNotReviewable,
-	review.ReasonItemHasNoProduct:   apperr.ReasonOrderNotReviewable,
+	review.ReasonItemHasNoProduct:   apperr.ReasonReviewItemHasNoProduct,
 	review.ReasonWindowExpired:      apperr.ReasonReviewWindowExpired,
-	review.ReasonNotReplyable:       apperr.ReasonReviewNotReplyable,
+	review.ReasonHidden:             apperr.ReasonReviewHidden,
+	review.ReasonReplyTakenDown:     apperr.ReasonReviewReplyTakenDown,
 }
 
 func (p *presenter) failure(err error) error {

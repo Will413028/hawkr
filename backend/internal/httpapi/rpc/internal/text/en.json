@@ -21,6 +21,9 @@
     "ASSISTANT_TURN_IN_PROGRESS": {
       "message": "This conversation still has a reply in progress. Please wait for it to finish before sending."
     },
+    "CHAT_BLOCKED": {
+      "message": "This conversation cannot send messages right now."
+    },
     "CONTACT_EMAIL_REQUIRED": {
       "message": "Add a contact email before submitting your application."
     },
@@ -29,6 +32,39 @@
     },
     "CONTENT_TAKEDOWN_ACTIVE": {
       "message": "This content already has an active takedown. Work on that action, or revoke it first."
+    },
+    "COUPON_CAMPAIGN_NOT_ACTIVE": {
+      "message": "This coupon campaign is not active."
+    },
+    "COUPON_ISSUE_LIMIT_REACHED": {
+      "message": "All coupons for this campaign have been issued."
+    },
+    "COUPON_NOT_ELIGIBLE": {
+      "message": "This account is not eligible for this coupon campaign."
+    },
+    "COUPON_OUTSIDE_WINDOW": {
+      "message": "The current time is outside this coupon campaign's period."
+    },
+    "COUPON_QUOTA_EXCEEDED": {
+      "message": "This store has reached its limit of concurrent coupon campaigns."
+    },
+    "COUPON_STORE_NOT_FOUND": {
+      "message": "Store not found."
+    },
+    "COUPON_STORE_NOT_PUBLIC": {
+      "message": "This store is not public yet, so a coupon campaign cannot be created."
+    },
+    "COUPON_STORE_SUSPENDED": {
+      "message": "The store that issued this coupon campaign cannot offer coupons right now."
+    },
+    "CRM_CUSTOMER_TAG_LIMIT": {
+      "message": "This customer has reached the tag limit, so no more tags can be added."
+    },
+    "CRM_STORE_TAG_LIMIT": {
+      "message": "This store has reached its tag limit, so no more tags can be added."
+    },
+    "CRM_TAG_NAME_TAKEN": {
+      "message": "A tag with this name already exists."
     },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "This request was already sent with different content. Please start the action again."
@@ -47,6 +83,9 @@
     },
     "IMAGE_SAFETY_BLOCKED": {
       "message": "The image or prompt did not pass the safety check. Please use a different photo or change the prompt."
+    },
+    "ORDER_NOT_REVIEWABLE": {
+      "message": "An order can be reviewed only after it is completed."
     },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "This request is already being processed. Please try again once it finishes."
@@ -69,6 +108,9 @@
     "REAUTHENTICATION_REQUIRED": {
       "message": "This action needs you to sign in again to confirm your identity. Please sign in again and retry."
     },
+    "RECEIVER_DELETED": {
+      "message": "The recipient's account has been deleted, so the message cannot be sent."
+    },
     "REPLAY_CURSOR_AHEAD": {
       "message": "The position to resume from is not valid. Please reload the page."
     },
@@ -87,6 +129,21 @@
     "RESTOCK_SKU_IN_STOCK": {
       "message": "This option is in stock, so there is no need to subscribe to restock notifications."
     },
+    "REVIEW_ALREADY_EXISTS": {
+      "message": "This item has already been reviewed."
+    },
+    "REVIEW_HIDDEN": {
+      "message": "This review has been hidden by the platform, so it cannot be replied to."
+    },
+    "REVIEW_ITEM_HAS_NO_PRODUCT": {
+      "message": "This order item has no product, so it cannot be reviewed."
+    },
+    "REVIEW_REPLY_TAKEN_DOWN": {
+      "message": "The reply to this review was removed by the platform, so it cannot be replied to again."
+    },
+    "REVIEW_WINDOW_EXPIRED": {
+      "message": "The review period has ended."
+    },
     "RFQ_CHECKOUT_ALREADY_ACTIVE": {
       "message": "A quote has already been accepted for this request, so this action is no longer available."
     },
@@ -104,6 +161,9 @@
     },
     "RUN_NOT_ACTIVE": {
       "message": "This step is no longer waiting for your reply. Please reload to see the latest state."
+    },
+    "SELF_MESSAGE_NOT_ALLOWED": {
+      "message": "You cannot send a message to yourself."
     },
     "SELLER_REQUIREMENT_MISSING": {
       "message": "You do not meet the requirements for this action yet. Please complete them and try again."

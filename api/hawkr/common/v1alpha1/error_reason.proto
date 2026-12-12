@@ -76,9 +76,8 @@ enum ErrorReason {
   // 訂單已超過評價期限（搭配 failed_precondition）：訂單完成後 30 天內才能評價。client 顯示 LocalizedMessage，不再提供評價入口。
   // ReviewAppService.CreateReview。
   REVIEW_WINDOW_EXPIRED = 17;
-  // 這則評價目前不能回覆（搭配 failed_precondition）：被平台隱藏、作者已離開，或店家的回覆被下架。client 顯示 LocalizedMessage，重讀評價列表。
-  // ReviewAppService.ReplyReview。
-  REVIEW_NOT_REPLYABLE = 18;
+  reserved 18;
+  reserved "REVIEW_NOT_REPLYABLE";
   // 不能傳訊息給自己（搭配 invalid_argument）：買家帳號與店家帳號是同一個帳號。client 不提供對自己的店傳訊息的入口，顯示 LocalizedMessage。
   // ChatAppService.SendMessageToStore、SendMessageToBuyer。
   SELF_MESSAGE_NOT_ALLOWED = 19;
@@ -94,9 +93,8 @@ enum ErrorReason {
   // 同店已有同名標籤（搭配 already_exists）：標籤名稱在一家店內不能重複。client 顯示 LocalizedMessage，留在輸入框讓店家改名。
   // CrmAppService.CreateTag、UpdateTag。
   CRM_TAG_NAME_TAKEN = 23;
-  // 標籤數量已達上限（搭配 failed_precondition）：每家店最多 200 個標籤、每位客戶最多 20 個標籤。client 顯示 LocalizedMessage，不再提供新增入口。
-  // CrmAppService.CreateTag、AddCustomerTags。
-  CRM_TAG_LIMIT = 24;
+  reserved 24;
+  reserved "CRM_TAG_LIMIT";
   // 串流的 cursor 早於伺服器保留的事件範圍（搭配 failed_precondition）：procurement 的 server streaming（WatchRun）。
   // client 放棄接續，改讀 GetRuntimeSnapshot 重建畫面。assistant 的 WatchAssistantTurn 不用這個值：輪次被清除回 not_found。
   REPLAY_CURSOR_EXPIRED = 25;
@@ -180,4 +178,9 @@ enum ErrorReason {
   RESTOCK_PRODUCT_DISCONTINUED = 59;
   IDEMPOTENCY_KEY_REUSED = 60;
   REQUEST_IN_PROGRESS = 61;
+  CRM_STORE_TAG_LIMIT = 65;
+  CRM_CUSTOMER_TAG_LIMIT = 66;
+  REVIEW_HIDDEN = 67;
+  REVIEW_REPLY_TAKEN_DOWN = 68;
+  REVIEW_ITEM_HAS_NO_PRODUCT = 69;
 }

@@ -111,7 +111,8 @@ const (
 	ReasonOrderNotReviewable = model.ReasonOrderNotReviewable
 	ReasonItemHasNoProduct   = model.ReasonItemHasNoProduct
 	ReasonWindowExpired      = model.ReasonWindowExpired
-	ReasonNotReplyable       = model.ReasonNotReplyable
+	ReasonHidden             = model.ReasonHidden
+	ReasonReplyTakenDown     = model.ReasonReplyTakenDown
 	ReasonModerationRejected = model.ReasonModerationRejected
 )
 

@@ -21,13 +21,11 @@ var (
 	ReasonReviewAlreadyExists        = Reason{name: "REVIEW_ALREADY_EXISTS"}
 	ReasonOrderNotReviewable         = Reason{name: "ORDER_NOT_REVIEWABLE"}
 	ReasonReviewWindowExpired        = Reason{name: "REVIEW_WINDOW_EXPIRED"}
-	ReasonReviewNotReplyable         = Reason{name: "REVIEW_NOT_REPLYABLE"}
 	ReasonSelfMessageNotAllowed      = Reason{name: "SELF_MESSAGE_NOT_ALLOWED"}
 	ReasonStoreClosed                = Reason{name: "STORE_CLOSED"}
 	ReasonChatBlocked                = Reason{name: "CHAT_BLOCKED"}
 	ReasonReceiverDeleted            = Reason{name: "RECEIVER_DELETED"}
 	ReasonCrmTagNameTaken            = Reason{name: "CRM_TAG_NAME_TAKEN"}
-	ReasonCrmTagLimit                = Reason{name: "CRM_TAG_LIMIT"}
 	ReasonReplayCursorExpired        = Reason{name: "REPLAY_CURSOR_EXPIRED"}
 	ReasonReplayCursorAhead          = Reason{name: "REPLAY_CURSOR_AHEAD"}
 	ReasonRequirementNotReady        = Reason{name: "REQUIREMENT_NOT_READY"}
@@ -66,6 +64,11 @@ var (
 	ReasonRfqDeclinedBySeller        = Reason{name: "RFQ_DECLINED_BY_SELLER"}
 	ReasonRfqRequesterDeleted        = Reason{name: "RFQ_REQUESTER_DELETED"}
 	ReasonRfqResponseDeadlinePassed  = Reason{name: "RFQ_RESPONSE_DEADLINE_PASSED"}
+	ReasonCrmStoreTagLimit           = Reason{name: "CRM_STORE_TAG_LIMIT"}
+	ReasonCrmCustomerTagLimit        = Reason{name: "CRM_CUSTOMER_TAG_LIMIT"}
+	ReasonReviewHidden               = Reason{name: "REVIEW_HIDDEN"}
+	ReasonReviewReplyTakenDown       = Reason{name: "REVIEW_REPLY_TAKEN_DOWN"}
+	ReasonReviewItemHasNoProduct     = Reason{name: "REVIEW_ITEM_HAS_NO_PRODUCT"}
 )
 
 var allReasons = []Reason{
@@ -86,13 +89,11 @@ var allReasons = []Reason{
 	ReasonReviewAlreadyExists,
 	ReasonOrderNotReviewable,
 	ReasonReviewWindowExpired,
-	ReasonReviewNotReplyable,
 	ReasonSelfMessageNotAllowed,
 	ReasonStoreClosed,
 	ReasonChatBlocked,
 	ReasonReceiverDeleted,
 	ReasonCrmTagNameTaken,
-	ReasonCrmTagLimit,
 	ReasonReplayCursorExpired,
 	ReasonReplayCursorAhead,
 	ReasonRequirementNotReady,
@@ -131,4 +132,9 @@ var allReasons = []Reason{
 	ReasonRfqDeclinedBySeller,
 	ReasonRfqRequesterDeleted,
 	ReasonRfqResponseDeadlinePassed,
+	ReasonCrmStoreTagLimit,
+	ReasonCrmCustomerTagLimit,
+	ReasonReviewHidden,
+	ReasonReviewReplyTakenDown,
+	ReasonReviewItemHasNoProduct,
 }

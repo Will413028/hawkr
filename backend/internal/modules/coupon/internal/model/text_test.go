@@ -60,21 +60,44 @@ func checkBothLocales(t *testing.T, name string, f func(uitext.Locale) uitext.Me
 	}
 }
 
-func TestEveryReasonHasTextInBothLocales(t *testing.T) {
+func contractReasons() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range apperr.Reasons() {
+		out[r.String()] = true
+	}
+	return out
+}
+
+func TestEveryReasonHasExactlyOneSentenceSource(t *testing.T) {
 	reasons := constsOf(t, "Reason")
 	if len(reasons) == 0 {
 		t.Fatal("沒有讀到任何 Reason 常數")
 	}
+	contract := contractReasons()
+	moduleOwned := 0
 	for _, r := range reasons {
 		f, ok := reasonText[Reason(r)]
-		if !ok {
-			t.Errorf("Reason %s 沒有句子對照", r)
-			continue
+		switch {
+		case contract[r] && ok:
+			t.Errorf("Reason %s 是 ErrorReason 成員，句子屬於 reason，模組不該另有句子", r)
+		case contract[r]:
+		case !ok:
+			t.Errorf("Reason %s 不是 ErrorReason 成員，沒有句子對照", r)
+		default:
+			moduleOwned++
+			checkBothLocales(t, r, f)
 		}
-		checkBothLocales(t, r, f)
 	}
-	if len(reasonText) != len(reasons) {
-		t.Errorf("reasonText 有 %d 筆，Reason 常數有 %d 個", len(reasonText), len(reasons))
+	if len(reasonText) != moduleOwned {
+		t.Errorf("reasonText 有 %d 筆，模組自己的 Reason 常數有 %d 個", len(reasonText), moduleOwned)
+	}
+}
+
+func TestContractReasonErrorsCarryAnEnglishDeveloperMessage(t *testing.T) {
+	err := Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonIssueLimitReached)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Message != "coupon: issue limit reached" || ReasonOf(err) != ReasonIssueLimitReached {
+		t.Errorf("err = %v reason=%q", err, ReasonOf(err))
 	}
 }
 
@@ -100,7 +123,7 @@ func TestErrorsCarryTheLocaleTheSentenceWasProducedIn(t *testing.T) {
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		ctx := uitext.WithLocale(context.Background(), l)
 		for name, err := range map[string]error{
-			"precondition": Precondition(ctx, ReasonIssueLimitReached),
+			"precondition": Precondition(ctx, ReasonVoucherUnavailable),
 			"not found":    NotFound(ctx, ReasonCampaignNotFound),
 			"invalid":      Invalid(ctx, "Title", InvalidTitleLength),
 		} {
@@ -110,8 +133,8 @@ func TestErrorsCarryTheLocaleTheSentenceWasProducedIn(t *testing.T) {
 			}
 		}
 	}
-	zh := Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonIssueLimitReached).Error()
-	en := Precondition(uitext.WithLocale(context.Background(), uitext.EN), ReasonIssueLimitReached).Error()
+	zh := Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonVoucherUnavailable).Error()
+	en := Precondition(uitext.WithLocale(context.Background(), uitext.EN), ReasonVoucherUnavailable).Error()
 	if zh == en {
 		t.Errorf("en 的請求應拿到不同於 zh-TW 的句子：%q", en)
 	}

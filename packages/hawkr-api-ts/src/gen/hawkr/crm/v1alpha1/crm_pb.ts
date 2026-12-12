@@ -659,7 +659,7 @@ export const CrmAppService: GenService<{
     output: typeof UpdateCustomerResponseSchema;
   },
   /**
-   * CreateTag 建立標籤，名稱去掉前後空白後 1 到 50 個字元。同店已有同名標籤回 already_exists 與 CRM_TAG_NAME_TAKEN；每家店最多 200 個標籤，超過回 failed_precondition 與 CRM_TAG_LIMIT。
+   * CreateTag 建立標籤，名稱去掉前後空白後 1 到 50 個字元。同店已有同名標籤回 already_exists 與 CRM_TAG_NAME_TAKEN；每家店最多 200 個標籤，超過回 failed_precondition 與 CRM_STORE_TAG_LIMIT。
    *
    * @generated from rpc hawkr.crm.v1alpha1.CrmAppService.CreateTag
    */
@@ -700,7 +700,7 @@ export const CrmAppService: GenService<{
   },
   /**
    * AddCustomerTags 替客戶貼上一批標籤，名稱不存在的先建立，已貼的不重複；一次 1 到 20 個名稱。整批原子：任何一步失敗都沒有寫入。每位客戶最多 20 個標籤、每家店最多 200 個標籤，
-   * 超過回 failed_precondition 與 CRM_TAG_LIMIT。這家店沒有這位客戶回 not_found。回傳貼完之後的客戶。
+   * 超過依序回 failed_precondition 與 CRM_STORE_TAG_LIMIT、CRM_CUSTOMER_TAG_LIMIT。這家店沒有這位客戶回 not_found。回傳貼完之後的客戶。
    *
    * @generated from rpc hawkr.crm.v1alpha1.CrmAppService.AddCustomerTags
    */

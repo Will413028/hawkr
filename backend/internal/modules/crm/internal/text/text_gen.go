@@ -37,30 +37,6 @@ func CrmStoreIdsInvalid(l uitext.Locale, a CrmStoreIdsInvalidArgs) uitext.Messag
 	return uitext.Message{Text: "店家必須是 1 到 " + strconv.Itoa(a.Max) + " 個正整數", Locale: uitext.ZhTW}
 }
 
-type CrmTagLimitCustomerArgs struct {
-	Max int
-}
-
-func CrmTagLimitCustomer(l uitext.Locale, a CrmTagLimitCustomerArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A customer can have at most " + strconv.Itoa(a.Max) + " tags", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "每位客戶最多 " + strconv.Itoa(a.Max) + " 個標籤", Locale: uitext.ZhTW}
-}
-
-type CrmTagLimitStoreArgs struct {
-	Max int
-}
-
-func CrmTagLimitStore(l uitext.Locale, a CrmTagLimitStoreArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A store can have at most " + strconv.Itoa(a.Max) + " tags", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "每家店最多 " + strconv.Itoa(a.Max) + " 個標籤", Locale: uitext.ZhTW}
-}
-
 type CrmTagNameInvalidArgs struct {
 	Max int
 }
@@ -71,14 +47,6 @@ func CrmTagNameInvalid(l uitext.Locale, a CrmTagNameInvalidArgs) uitext.Message 
 		return uitext.Message{Text: "A tag name must be 1 to " + strconv.Itoa(a.Max) + " characters and cannot be only whitespace", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "標籤名稱必須是 1 到 " + strconv.Itoa(a.Max) + " 個字，且不可只有空白", Locale: uitext.ZhTW}
-}
-
-func CrmTagNameTaken(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A tag with this name already exists", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這個標籤名稱已經存在", Locale: uitext.ZhTW}
 }
 
 type CrmTagNamesInvalidArgs struct {

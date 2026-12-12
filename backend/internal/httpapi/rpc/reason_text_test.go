@@ -151,6 +151,47 @@ func TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale(t *test
 	}
 }
 
+func TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale(t *testing.T) {
+	for _, tc := range []struct {
+		reason apperr.Reason
+		zh, en string
+	}{
+		{apperr.ReasonChatBlocked, "目前無法在這個對話傳送訊息。", "This conversation cannot send messages right now."},
+		{apperr.ReasonReceiverDeleted, "對方的帳號已刪除，無法傳送訊息。", "The recipient's account has been deleted, so the message cannot be sent."},
+		{apperr.ReasonSelfMessageNotAllowed, "不能傳訊息給自己。", "You cannot send a message to yourself."},
+		{apperr.ReasonReviewAlreadyExists, "這個商品已經評價過了。", "This item has already been reviewed."},
+		{apperr.ReasonOrderNotReviewable, "訂單完成後才能評價。", "An order can be reviewed only after it is completed."},
+		{apperr.ReasonReviewWindowExpired, "已超過評價期限。", "The review period has ended."},
+		{apperr.ReasonReviewItemHasNoProduct, "這個訂單項目沒有對應的商品，無法評價。", "This order item has no product, so it cannot be reviewed."},
+		{apperr.ReasonReviewHidden, "這則評價已被平台隱藏，無法回覆。", "This review has been hidden by the platform, so it cannot be replied to."},
+		{apperr.ReasonReviewReplyTakenDown, "這則評價的回覆已被平台移除，目前無法再回覆。", "The reply to this review was removed by the platform, so it cannot be replied to again."},
+		{apperr.ReasonCrmTagNameTaken, "這個標籤名稱已經存在。", "A tag with this name already exists."},
+		{apperr.ReasonCrmStoreTagLimit, "這家店的標籤數量已達上限，無法再新增。", "This store has reached its tag limit, so no more tags can be added."},
+		{apperr.ReasonCrmCustomerTagLimit, "這位客戶的標籤數量已達上限，無法再新增。", "This customer has reached the tag limit, so no more tags can be added."},
+		{apperr.ReasonCouponCampaignNotActive, "這個優惠活動目前沒有進行。", "This coupon campaign is not active."},
+		{apperr.ReasonCouponOutsideWindow, "現在不在這個優惠活動的期間內。", "The current time is outside this coupon campaign's period."},
+		{apperr.ReasonCouponNotEligible, "這個帳號不符合這個優惠活動的資格。", "This account is not eligible for this coupon campaign."},
+		{apperr.ReasonCouponStoreSuspended, "發行這個優惠活動的店家目前無法使用優惠券。", "The store that issued this coupon campaign cannot offer coupons right now."},
+		{apperr.ReasonCouponIssueLimitReached, "這個優惠活動的優惠券已經發完。", "All coupons for this campaign have been issued."},
+		{apperr.ReasonCouponQuotaExceeded, "這家店同時進行的優惠活動數已達上限。", "This store has reached its limit of concurrent coupon campaigns."},
+		{apperr.ReasonCouponStoreNotFound, "找不到這家店。", "Store not found."},
+		{apperr.ReasonCouponStoreNotPublic, "這家店還沒有公開，無法建立優惠活動。", "This store is not public yet, so a coupon campaign cannot be created."},
+	} {
+		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
+		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
+		if zh.Message() != "developer message" || en.Message() != zh.Message() {
+			t.Errorf("%s Status.message zh-TW=%q en=%q", tc.reason, zh.Message(), en.Message())
+		}
+		if _, text := localizedOf(t, zh); text != tc.zh {
+			t.Errorf("%s zh-TW = %q", tc.reason, text)
+		}
+		if _, text := localizedOf(t, en); text != tc.en {
+			t.Errorf("%s en = %q", tc.reason, text)
+		}
+	}
+}
+
 func TestStoreOpeningReasonSentencesEqualTheAvailabilityText(t *testing.T) {
 	for blocker, reason := range map[seller.OpeningBlocker]apperr.Reason{
 		seller.OpeningSuspended:  apperr.ReasonStoreOpeningSuspended,

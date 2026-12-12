@@ -6,7 +6,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var kindCodes = map[apperr.Kind]connect.Code{
@@ -35,10 +37,17 @@ func connectError(err error) error {
 	return connect.NewError(code, err)
 }
 
-func userMessage(err error) string {
+type ReasonSentence func(l uitext.Locale, reason string) (uitext.Message, bool)
+
+func (s *Server) userMessage(ctx context.Context, err error) string {
 	var ae *apperr.Error
-	if errors.As(err, &ae) {
-		return ae.Message
+	if !errors.As(err, &ae) {
+		return err.Error()
 	}
-	return err.Error()
+	if r := coupon.ReasonOf(err); r != "" {
+		if m, ok := s.sentence(uitext.LocaleFrom(ctx), string(r)); ok {
+			return m.Text
+		}
+	}
+	return ae.Message
 }

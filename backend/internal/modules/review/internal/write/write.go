@@ -3,6 +3,7 @@ package write
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -79,7 +80,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		return model.Review{}, orderNotFound(l)
 	}
 	if order.Status != model.OrderStatusCompleted {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("%s", text.ReviewOrderNotReviewable(l)), model.ReasonOrderNotReviewable)
+		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the order is not completed"), model.ReasonOrderNotReviewable)
 	}
 	inactive, err := s.q(ctx).AuthorInactive(ctx, in.BuyerID)
 	if err != nil {
@@ -89,14 +90,14 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		return model.Review{}, apperr.FailedPrecondition("%s", text.ReviewAuthorInactive(l))
 	}
 	if s.d.Now().After(order.CompletedAt.Add(model.ReviewWindow)) {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("%s", text.ReviewWindowExpired(l)), model.ReasonWindowExpired)
+		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the review period has ended"), model.ReasonWindowExpired)
 	}
 	item, ok := findItem(order.Items, in.OrderItemID)
 	if !ok {
 		return model.Review{}, apperr.InvalidInputOn([]string{"OrderItemID"}, "%s", text.ReviewItemNotInOrder(l))
 	}
 	if item.ProductID == uuid.Nil() {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("%s", text.ReviewItemHasNoProduct(l)), model.ReasonItemHasNoProduct)
+		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the order item has no product"), model.ReasonItemHasNoProduct)
 	}
 
 	var uploader media.Uploader
@@ -124,7 +125,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 			Rating: rating, Content: optional(content), SkuName: item.SkuName, ItemImageKey: optional(item.ImageKey), Price: item.Price, CreatedAt: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.WithReason(apperr.AlreadyExists("%s", text.ReviewAlreadyExists(l)), model.ReasonAlreadyExists)
+			return model.WithReason(apperr.AlreadyExists("the order item has already been reviewed"), model.ReasonAlreadyExists)
 		}
 		if err != nil {
 			return err
@@ -251,18 +252,20 @@ func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review,
 			return err
 		}
 		now := s.d.Now().UTC()
-		row, err := q.ReplyToReview(ctx, store.ReplyToReviewParams{ID: in.ReviewID, StoreID: in.Store.StoreID, Content: &content, Now: &now})
+		params := store.ReplyToReviewParams{ID: in.ReviewID, StoreID: in.Store.StoreID, Content: &content, Now: &now}
+		row, err := q.ReplyToReview(ctx, params)
 		if errors.Is(err, pgx.ErrNoRows) {
-			existing, derr := q.GetReviewForDiagnosis(ctx, in.ReviewID)
-			switch {
-			case errors.Is(derr, pgx.ErrNoRows):
-				return apperr.NotFound("%s", text.ReviewNotFound(l))
-			case derr != nil:
+			if derr := s.diagnoseReply(ctx, q, in); !errors.Is(derr, errReplyRefusalUnexplained) {
 				return derr
-			case existing.StoreID != in.Store.StoreID:
-				return apperr.PermissionDenied("%s", text.ReviewNotYourReview(l))
 			}
-			return model.WithReason(apperr.FailedPrecondition("%s", text.ReviewNotReplyable(l)), model.ReasonNotReplyable)
+			row, err = q.ReplyToReview(ctx, params)
+			if errors.Is(err, pgx.ErrNoRows) {
+				derr := s.diagnoseReply(ctx, q, in)
+				if errors.Is(derr, errReplyRefusalUnexplained) {
+					return fmt.Errorf("review：回覆 %s 被拒絕但查不到原因", in.ReviewID)
+				}
+				return derr
+			}
 		}
 		if err != nil {
 			return err
@@ -275,6 +278,28 @@ func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review,
 		return nil
 	})
 	return out, err
+}
+
+var errReplyRefusalUnexplained = errors.New("review：回覆被拒絕但沒有任何事實能解釋")
+
+func (s *Service) diagnoseReply(ctx context.Context, q *store.Queries, in model.ReplyInput) error {
+	l := uitext.LocaleFrom(ctx)
+	existing, err := q.GetReviewForDiagnosis(ctx, in.ReviewID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return apperr.NotFound("%s", text.ReviewNotFound(l))
+	case err != nil:
+		return err
+	case existing.StoreID != in.Store.StoreID:
+		return apperr.PermissionDenied("%s", text.ReviewNotYourReview(l))
+	case existing.AuthorInactive:
+		return apperr.NotFound("%s", text.ReviewNotFound(l))
+	case existing.Hidden:
+		return model.WithReason(apperr.FailedPrecondition("the review is hidden"), model.ReasonHidden)
+	case existing.ReplyTakenDown:
+		return model.WithReason(apperr.FailedPrecondition("the reply to the review was taken down"), model.ReasonReplyTakenDown)
+	}
+	return errReplyRefusalUnexplained
 }
 
 func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {

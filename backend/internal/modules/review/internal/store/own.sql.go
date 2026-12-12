@@ -24,27 +24,32 @@ func (q *Queries) AuthorInactive(ctx context.Context, buyerID int64) (bool, erro
 }
 
 const getReviewForDiagnosis = `-- name: GetReviewForDiagnosis :one
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at,
+  EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden,
+  EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id) AS author_inactive,
+  EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id) AS reply_taken_down
 FROM review.reviews AS r
 WHERE r.id = $1
 `
 
 type GetReviewForDiagnosisRow struct {
-	ID           uuid.UUID
-	OrderNo      string
-	OrderItemID  int64
-	BuyerID      int64
-	StoreID      int64
-	ProductID    uuid.UUID
-	Rating       int16
-	Content      *string
-	SkuName      string
-	ItemImageKey *string
-	Price        int64
-	CreatedAt    time.Time
-	ReplyContent *string
-	RepliedAt    *time.Time
-	Hidden       bool
+	ID             uuid.UUID
+	OrderNo        string
+	OrderItemID    int64
+	BuyerID        int64
+	StoreID        int64
+	ProductID      uuid.UUID
+	Rating         int16
+	Content        *string
+	SkuName        string
+	ItemImageKey   *string
+	Price          int64
+	CreatedAt      time.Time
+	ReplyContent   *string
+	RepliedAt      *time.Time
+	Hidden         bool
+	AuthorInactive bool
+	ReplyTakenDown bool
 }
 
 func (q *Queries) GetReviewForDiagnosis(ctx context.Context, id uuid.UUID) (GetReviewForDiagnosisRow, error) {
@@ -66,6 +71,8 @@ func (q *Queries) GetReviewForDiagnosis(ctx context.Context, id uuid.UUID) (GetR
 		&i.ReplyContent,
 		&i.RepliedAt,
 		&i.Hidden,
+		&i.AuthorInactive,
+		&i.ReplyTakenDown,
 	)
 	return i, err
 }

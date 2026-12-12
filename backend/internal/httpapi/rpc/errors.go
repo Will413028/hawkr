@@ -168,6 +168,10 @@ func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths 
 	return ce, unmapped
 }
 
+func ReasonSentence(l uitext.Locale, reason string) (uitext.Message, bool) {
+	return text.Reason(l, reason, nil)
+}
+
 func reasonSentence(l uitext.Locale, reason apperr.Reason, metadata map[string]string) (uitext.Message, bool) {
 	if reason == (apperr.Reason{}) {
 		return uitext.Message{}, false

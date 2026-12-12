@@ -3,9 +3,6 @@
     "evidence.image_unavailable": {
       "message": "This content image is unavailable for takedown evidence. Check that the image is still available."
     },
-    "im.chat_blocked": {
-      "message": "Messages cannot be sent in this conversation"
-    },
     "im.conversation_not_found": {
       "message": "Conversation not found"
     },
@@ -30,20 +27,11 @@
     "im.presence_too_many": {
       "message": "Too many conversations were requested"
     },
-    "im.receiver_deleted": {
-      "message": "The recipient's account has been deleted"
-    },
     "im.request_id_invalid": {
       "message": "The request ID is not valid"
     },
     "im.request_id_reused": {
       "message": "This message differs from the one previously sent with the same request. Please refresh the page and try again."
-    },
-    "im.self_message_not_allowed": {
-      "message": "You cannot message yourself"
-    },
-    "im.seller_suspended": {
-      "message": "This seller account is suspended and cannot send messages"
     },
     "im.sender_inactive": {
       "message": "Your account is being deleted and cannot send messages"

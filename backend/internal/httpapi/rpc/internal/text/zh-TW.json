@@ -28,6 +28,10 @@
       "message": "這個對話還有一則回覆進行中，請等它結束再送出。",
       "description": "對話已有進行中的回覆，又送出新的訊息。"
     },
+    "CHAT_BLOCKED": {
+      "message": "目前無法在這個對話傳送訊息。",
+      "description": "買家與店家之間任一方向有封鎖，且沒有進行中的訂單或售後。"
+    },
     "CONTACT_EMAIL_REQUIRED": {
       "message": "請先填寫聯絡信箱，再送出申請。",
       "description": "帳號沒有聯絡信箱時送出身分認證申請。"
@@ -39,6 +43,50 @@
     "CONTENT_TAKEDOWN_ACTIVE": {
       "message": "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。",
       "description": "建立內容下架措施時，目標內容已有生效中的內容下架措施；後台貼文頁與 moderation 決定共用。"
+    },
+    "COUPON_CAMPAIGN_NOT_ACTIVE": {
+      "message": "這個優惠活動目前沒有進行。",
+      "description": "活動狀態不是進行中。"
+    },
+    "COUPON_ISSUE_LIMIT_REACHED": {
+      "message": "這個優惠活動的優惠券已經發完。",
+      "description": "發行數已達活動總量上限。"
+    },
+    "COUPON_NOT_ELIGIBLE": {
+      "message": "這個帳號不符合這個優惠活動的資格。",
+      "description": "買家不符合活動的資格類型或指定名單。"
+    },
+    "COUPON_OUTSIDE_WINDOW": {
+      "message": "現在不在這個優惠活動的期間內。",
+      "description": "現在早於活動開始或晚於活動結束。"
+    },
+    "COUPON_QUOTA_EXCEEDED": {
+      "message": "這家店同時進行的優惠活動數已達上限。",
+      "description": "店家同時進行的活動數已達配額。"
+    },
+    "COUPON_STORE_NOT_FOUND": {
+      "message": "找不到這家店。",
+      "description": "優惠活動所指的店家不存在。"
+    },
+    "COUPON_STORE_NOT_PUBLIC": {
+      "message": "這家店還沒有公開，無法建立優惠活動。",
+      "description": "建立限店活動時，店家尚未公開。"
+    },
+    "COUPON_STORE_SUSPENDED": {
+      "message": "發行這個優惠活動的店家目前無法使用優惠券。",
+      "description": "店家發行的活動在發行店家停權或待刪除期間不能領、不能鎖定。"
+    },
+    "CRM_CUSTOMER_TAG_LIMIT": {
+      "message": "這位客戶的標籤數量已達上限，無法再新增。",
+      "description": "加上這次新增後超過每位客戶的標籤上限。"
+    },
+    "CRM_STORE_TAG_LIMIT": {
+      "message": "這家店的標籤數量已達上限，無法再新增。",
+      "description": "新增後超過每家店的標籤上限。"
+    },
+    "CRM_TAG_NAME_TAKEN": {
+      "message": "這個標籤名稱已經存在。",
+      "description": "同一家店已有同名標籤（UNIQUE (store_id, name)）。"
     },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "這個請求已用不同的內容送出過，請重新操作。",
@@ -63,6 +111,10 @@
     "IMAGE_SAFETY_BLOCKED": {
       "message": "圖片或描述未通過安全性檢查，請換一張照片或修改描述。",
       "description": "修圖模型以安全性擋下這次請求；額度退回。"
+    },
+    "ORDER_NOT_REVIEWABLE": {
+      "message": "訂單完成後才能評價。",
+      "description": "訂單狀態不是已完成。"
     },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "這個需求正在處理中，請等它完成後再試。",
@@ -92,6 +144,10 @@
       "message": "這個操作需要你重新登入確認身分，請重新登入後再試。",
       "description": "要求最近重新驗證過的操作（例如撤銷登入裝置），而目前的登入沒有。"
     },
+    "RECEIVER_DELETED": {
+      "message": "對方的帳號已刪除，無法傳送訊息。",
+      "description": "收件人已關閉（買家）或已退場（店家）。"
+    },
     "REPLAY_CURSOR_AHEAD": {
       "message": "接續的位置不正確，請重新載入。",
       "description": "串流的接續位置超前於最新的事件（採購與助理的串流共用）。"
@@ -116,6 +172,26 @@
       "message": "這個規格目前有貨，不需要訂閱補貨通知。",
       "description": "訂閱補貨通知時，規格目前有貨。"
     },
+    "REVIEW_ALREADY_EXISTS": {
+      "message": "這個商品已經評價過了。",
+      "description": "同一個訂單項目已有評價（UNIQUE order_item_id）。"
+    },
+    "REVIEW_HIDDEN": {
+      "message": "這則評價已被平台隱藏，無法回覆。",
+      "description": "評價被平台隱藏，店家不能回覆。"
+    },
+    "REVIEW_ITEM_HAS_NO_PRODUCT": {
+      "message": "這個訂單項目沒有對應的商品，無法評價。",
+      "description": "訂單項目沒有商品 ID，不能建立評價。"
+    },
+    "REVIEW_REPLY_TAKEN_DOWN": {
+      "message": "這則評價的回覆已被平台移除，目前無法再回覆。",
+      "description": "店家對評價的回覆遭措施下架，不能再回覆。"
+    },
+    "REVIEW_WINDOW_EXPIRED": {
+      "message": "已超過評價期限。",
+      "description": "訂單完成已超過評價期限。"
+    },
     "RFQ_CHECKOUT_ALREADY_ACTIVE": {
       "message": "這張需求已經接受過一份報價，因此無法進行這項操作。",
       "description": "同一張需求已有進行中的成交（買家接受報價，或賣家在成交後寫入回價）；買家端的既有訂單編號在 metadata 的 orderNo（有才帶），由 client 導向，賣家端不帶。"
@@ -139,6 +215,10 @@
     "RUN_NOT_ACTIVE": {
       "message": "這一輪處理已不在等待你的回覆，請重新載入查看最新狀態。",
       "description": "對不在等待輸入的 run 送出回覆。"
+    },
+    "SELF_MESSAGE_NOT_ALLOWED": {
+      "message": "不能傳訊息給自己。",
+      "description": "買家帳號與店家帳號是同一個帳號。"
     },
     "SELLER_REQUIREMENT_MISSING": {
       "message": "目前還不符合執行這個操作的條件，請補齊後再試。",

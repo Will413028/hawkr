@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -41,6 +42,13 @@ func wantKind(t *testing.T, err error, kind apperr.Kind, reason crm.Reason) {
 	t.Helper()
 	if apperr.KindOf(err) != kind || crm.ReasonOf(err) != reason {
 		t.Fatalf("err=%v kind=%v reason=%q，預期 %v、%q", err, apperr.KindOf(err), crm.ReasonOf(err), kind, reason)
+	}
+}
+
+func wantEnglishDeveloperMessage(t *testing.T, err error) {
+	t.Helper()
+	if strings.ContainsFunc(err.Error(), func(r rune) bool { return r > unicode.MaxASCII }) {
+		t.Fatalf("帶 ErrorReason 的錯誤訊息要是英文開發者訊息，句子由 reason 提供：%q", err.Error())
 	}
 }
 
@@ -227,9 +235,10 @@ func TestTagLimits(t *testing.T) {
 		t.Fatalf("第 %d 個標籤被擋：%v", crm.MaxTagsPerStore, err)
 	}
 	_, err := f.m.CreateTag(ctx, f.storeA, "多一個")
-	wantKind(t, err, apperr.KindFailedPrecondition, crm.ReasonTagLimit)
+	wantKind(t, err, apperr.KindFailedPrecondition, crm.ReasonStoreTagLimit)
+	wantEnglishDeveloperMessage(t, err)
 	_, err = f.m.AddCustomerTags(ctx, f.storeA, buyer1, []string{"最後一個", "又一個新的"})
-	wantKind(t, err, apperr.KindFailedPrecondition, crm.ReasonTagLimit)
+	wantKind(t, err, apperr.KindFailedPrecondition, crm.ReasonStoreTagLimit)
 	if n := f.count("crm.customer_tags"); n != 0 {
 		t.Fatalf("超過每店上限的整批仍貼了 %d 筆", n)
 	}
@@ -240,7 +249,8 @@ func TestTagLimits(t *testing.T) {
 	}
 	f.mustAddTags(f.storeB, buyer1, names...)
 	_, err = f.m.AddCustomerTags(ctx, f.storeB, buyer1, []string{"c0", "超過"})
-	wantKind(t, err, apperr.KindFailedPrecondition, crm.ReasonTagLimit)
+	wantKind(t, err, apperr.KindFailedPrecondition, crm.ReasonCustomerTagLimit)
+	wantEnglishDeveloperMessage(t, err)
 	if got := f.tagNames(f.storeB); len(got) != crm.MaxTagsPerCustomer {
 		t.Fatalf("店 B 有 %d 個標籤，預期 %d（超過上限的整批要連新標籤一起回滾）", len(got), crm.MaxTagsPerCustomer)
 	}

@@ -4,10 +4,6 @@
       "message": "內容圖片目前無法作為下架證據，請確認圖片仍可使用",
       "description": "建立下架措施時，內容圖片已無法從 media 複製成證據副本。"
     },
-    "im.chat_blocked": {
-      "message": "無法傳送訊息",
-      "description": "買家與店家之間任一方向有封鎖，且沒有進行中的訂單或售後。"
-    },
     "im.conversation_not_found": {
       "message": "找不到這個對話",
       "description": "對話不存在，或呼叫者不是對話的一方（兩者同回應，不洩漏對話存在）。"
@@ -40,10 +36,6 @@
       "message": "一次查詢的對話過多",
       "description": "一次查詢在線狀態的對話數超過上限。"
     },
-    "im.receiver_deleted": {
-      "message": "對方帳號已刪除，無法傳送訊息",
-      "description": "收件人已關閉（買家）或已退場（店家）。"
-    },
     "im.request_id_invalid": {
       "message": "請求識別碼無效",
       "description": "送出訊息的 request_id 缺少，或不是 UUIDv4。"
@@ -51,14 +43,6 @@
     "im.request_id_reused": {
       "message": "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。",
       "description": "送出訊息：同一個對話、同一個寄件方的 request_id 已經用在內容不同的請求（AIP-155）。"
-    },
-    "im.self_message_not_allowed": {
-      "message": "不能傳訊息給自己",
-      "description": "買家帳號與店家帳號是同一個帳號。"
-    },
-    "im.seller_suspended": {
-      "message": "賣家帳號停權中，無法傳送訊息",
-      "description": "店家停權，且與對方之間沒有進行中的訂單或售後。"
     },
     "im.sender_inactive": {
       "message": "帳號刪除中，無法傳送訊息",

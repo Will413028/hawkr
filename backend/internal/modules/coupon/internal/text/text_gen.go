@@ -319,14 +319,6 @@ func ReasonBelowThreshold(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單金額未達使用門檻", Locale: uitext.ZhTW}
 }
 
-func ReasonCampaignNotActive(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This campaign is not active", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這個活動目前沒有進行", Locale: uitext.ZhTW}
-}
-
 func ReasonCampaignNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -341,14 +333,6 @@ func ReasonInvalidStatus(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "This action is not allowed in the current state", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "目前的狀態不能進行這個操作", Locale: uitext.ZhTW}
-}
-
-func ReasonIssueLimitReached(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "All coupons for this campaign have been issued", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這個活動的優惠券已經發完", Locale: uitext.ZhTW}
 }
 
 func ReasonNoDiscount(l uitext.Locale) uitext.Message {
@@ -383,60 +367,12 @@ func ReasonNotDesignated(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個活動不是指定對象的活動", Locale: uitext.ZhTW}
 }
 
-func ReasonNotEligible(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "You are not eligible for this campaign", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "你不符合這個活動的資格", Locale: uitext.ZhTW}
-}
-
 func ReasonOrderHoldsAnotherVoucher(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "This order already uses another coupon", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這筆訂單已經使用另一張優惠券", Locale: uitext.ZhTW}
-}
-
-func ReasonOutsideWindow(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This campaign is not running right now", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "現在不在活動期間內", Locale: uitext.ZhTW}
-}
-
-func ReasonQuotaExceeded(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "You have reached the limit of concurrent campaigns", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "同時進行的活動數已達上限", Locale: uitext.ZhTW}
-}
-
-func ReasonStoreNotFound(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Store not found", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "找不到這家店", Locale: uitext.ZhTW}
-}
-
-func ReasonStoreNotPublic(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This store is not public yet, so a coupon cannot be created", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "店家尚未公開，無法建立優惠券", Locale: uitext.ZhTW}
-}
-
-func ReasonStoreSuspended(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Coupons from this store are unavailable right now", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這家店目前無法使用優惠券", Locale: uitext.ZhTW}
 }
 
 func ReasonVoucherLockedByOtherOrder(l uitext.Locale) uitext.Message {

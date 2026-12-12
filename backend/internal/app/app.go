@@ -146,7 +146,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err != nil {
 		return serveGraph{}, err
 	}
-	path, couponHandler := couponconnect.NewCouponServiceHandler(couponserver.New(deps.Coupon, deps.Logger))
+	path, couponHandler := couponconnect.NewCouponServiceHandler(couponserver.New(deps.Coupon, deps.Logger, rpc.ReasonSentence))
 	legacyMux := http.NewServeMux()
 	legacyMux.Handle(path, couponHandler)
 	deps.MountLegacy(legacyMux)

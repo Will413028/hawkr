@@ -90,7 +90,7 @@ func (s *Service) lockCustomerParties(ctx context.Context, storeID, buyerID int6
 }
 
 func nameTaken(ctx context.Context) error {
-	return model.WithReason(apperr.AlreadyExists("%s", text.CrmTagNameTaken(uitext.LocaleFrom(ctx))), model.ReasonTagNameTaken)
+	return model.WithReason(apperr.AlreadyExists("a tag with this name already exists in the store"), model.ReasonTagNameTaken)
 }
 
 func NormalizeTagName(ctx context.Context, name string) (string, error) {
@@ -193,7 +193,7 @@ func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID i
 		return err
 	}
 	if count+int64(adding) > model.MaxTagsPerStore {
-		return model.WithReason(apperr.FailedPrecondition("%s", text.CrmTagLimitStore(uitext.LocaleFrom(ctx), text.CrmTagLimitStoreArgs{Max: model.MaxTagsPerStore})), model.ReasonTagLimit)
+		return model.WithReason(apperr.FailedPrecondition("the store has reached its tag limit"), model.ReasonStoreTagLimit)
 	}
 	return nil
 }
@@ -322,7 +322,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 			return err
 		}
 		if have+int64(len(uniq))-linked > model.MaxTagsPerCustomer {
-			return model.WithReason(apperr.FailedPrecondition("%s", text.CrmTagLimitCustomer(uitext.LocaleFrom(ctx), text.CrmTagLimitCustomerArgs{Max: model.MaxTagsPerCustomer})), model.ReasonTagLimit)
+			return model.WithReason(apperr.FailedPrecondition("the customer has reached its tag limit"), model.ReasonCustomerTagLimit)
 		}
 		now := s.d.Now().UTC()
 		for _, n := range missing {
