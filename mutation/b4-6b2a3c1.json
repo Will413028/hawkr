@@ -116,6 +116,15 @@
       "new": "",
       "test": "tests/delegated-operation-audit-display.test.ts 商品刪除、庫存調整、庫存設定、存為草稿各自顯示對應的中文標籤",
       "why": "PRODUCT_STOCK_SET 沒有中文標籤，稽核列與動作下拉退回顯示原始代碼"
+    },
+    {
+      "id": "apperr-literals-reasoned-not-exempt",
+      "stack": "go",
+      "file": "backend/internal/arch/apperr_literals.go",
+      "old": "if !ok || reasoned[call] {",
+      "new": "if !ok {",
+      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
+      "why": "帶 WithReason 的 apperr 呼叫不再豁免，句子來自 reason 的呼叫被誤抓"
     }
   ]
 }
