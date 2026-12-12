@@ -77,7 +77,7 @@
    "stack": "go",
    "file": "backend/internal/httpapi/assistant/app.go",
    "old": "\tif !ok {\n\t\treturn rpc.CommonText(ctx, connect.CodeInternal).Text",
-   "new": "\tif true {\n\t\treturn rpc.CommonText(ctx, connect.CodeInternal).Text",
+   "new": "\tif !ok || true {\n\t\treturn rpc.CommonText(ctx, connect.CodeInternal).Text",
    "test": "internal/httpapi/assistant ^TestWatchErrorEventCarriesTheTurnFailedReason$",
    "why": "串流 error 事件不用 ASSISTANT_TURN_FAILED 的句子。"
   },
