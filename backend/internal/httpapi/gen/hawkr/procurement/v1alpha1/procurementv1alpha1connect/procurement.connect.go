@@ -896,12 +896,12 @@ type SellerProcurementAppServiceClient interface {
 	// 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
 	// conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
 	// spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
-	// FAILED_PRECONDITION，reason 是 RFQ_RECIPIENT_CLOSED。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
+	// FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
 	// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
 	SubmitSellerResponse(context.Context, *connect.Request[v1alpha1.SubmitSellerResponseRequest]) (*connect.Response[v1alpha1.SubmitSellerResponseResponse], error)
 	// WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）：該版已撤回時回目前的結案狀態，不改動。
 	// expected_seller_response_version 不是目前的版本回 ABORTED，conflictTarget 是 seller_response。已停止寫入回
-	// FAILED_PRECONDITION，reason 是 RFQ_RECIPIENT_CLOSED。回價不是呼叫者的回 NOT_FOUND。
+	// FAILED_PRECONDITION（見檔頭）。回價不是呼叫者的回 NOT_FOUND。
 	WithdrawSellerResponse(context.Context, *connect.Request[v1alpha1.WithdrawSellerResponseRequest]) (*connect.Response[v1alpha1.WithdrawSellerResponseResponse], error)
 	// DeclineRfqPublication 婉拒一筆詢價，之後不能再回價（目標狀態的方法）：已婉拒時回第一次的結案狀態，不改動。已提交的正式回價保留，
 	// 買家端不能再接受它。
@@ -1021,12 +1021,12 @@ type SellerProcurementAppServiceHandler interface {
 	// 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
 	// conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
 	// spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
-	// FAILED_PRECONDITION，reason 是 RFQ_RECIPIENT_CLOSED。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
+	// FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
 	// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
 	SubmitSellerResponse(context.Context, *connect.Request[v1alpha1.SubmitSellerResponseRequest]) (*connect.Response[v1alpha1.SubmitSellerResponseResponse], error)
 	// WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）：該版已撤回時回目前的結案狀態，不改動。
 	// expected_seller_response_version 不是目前的版本回 ABORTED，conflictTarget 是 seller_response。已停止寫入回
-	// FAILED_PRECONDITION，reason 是 RFQ_RECIPIENT_CLOSED。回價不是呼叫者的回 NOT_FOUND。
+	// FAILED_PRECONDITION（見檔頭）。回價不是呼叫者的回 NOT_FOUND。
 	WithdrawSellerResponse(context.Context, *connect.Request[v1alpha1.WithdrawSellerResponseRequest]) (*connect.Response[v1alpha1.WithdrawSellerResponseResponse], error)
 	// DeclineRfqPublication 婉拒一筆詢價，之後不能再回價（目標狀態的方法）：已婉拒時回第一次的結案狀態，不改動。已提交的正式回價保留，
 	// 買家端不能再接受它。

@@ -31,7 +31,7 @@ ADR `2026-12-12-error-sentence-belongs-to-reason.md` 讓每個 `ErrorReason` 恰
 
 1. 新 reason `RFQ_DECLINED_BY_SELLER`（賣家寫入與買家接受報價共用，一句雙方都通的句子）、`RFQ_REQUESTER_DELETED`、`RFQ_RESPONSE_DEADLINE_PASSED`（回價期限 `response_deadline`；與既有 `RFQ_RESPONSE_EXPIRED`，即某份報價的有效期，是不同原因）；賣家端「需求已有進行中的成交」沿用 `RFQ_CHECKOUT_ALREADY_ACTIVE`，不帶 `orderNo`。刪除 `RFQ_RECIPIENT_CLOSED`，reserve 號碼與名稱。
 2. 多個原因同時成立時依序回第一個：婉拒、買家已刪除、期限已過、進行中的成交；順序寫進模組規格，是對外契約。
-3. `write_closed_reason` 改成 enum；賣家詢價清單與詳情帶「寫入已關閉＋原因 enum」（期限由既有 `response_deadline` 判斷，不重複）。賣家自填的 `reason_code`（婉拒、撤回的備註）用途不同，不動。
+3. `write_closed_reason` 改成 enum；賣家詢價清單與詳情帶「寫入已關閉＋原因 enum」，值與寫入檢查同一個函式算出（含期限已過），讀取與寫入錯誤永遠指向同一個原因。賣家自填的 `reason_code`（婉拒、撤回的備註）用途不同，不動。
 4. 同批處理 `UnverifiableFact.reason`：讀程式後確認它已在讀取時依請求語系由模組 `internal/text` 組字（`search/read.go` → `reply.CandidateFacts`），符合多語系 ADR；缺陷只在欄位名 `reason` 讓人以為是機器代碼。改名為表示顯示文字的名稱，語意寫進模組規格。
 
 ## 理由

@@ -59,6 +59,18 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 		for _, st := range states {
 			byPublication[st.PublicationID] = st
 		}
+		requestIDs := make([]uuid.UUID, len(rows))
+		for i, r := range rows {
+			requestIDs[i] = r.ProcurementRfqPublication.RequestID
+		}
+		activeIDs, err := q.ListActiveAcceptanceRequests(ctx, requestIDs)
+		if err != nil {
+			return fmt.Errorf("sellerside：讀取需求的成交：%w", err)
+		}
+		activeAcceptance := make(map[uuid.UUID]bool, len(activeIDs))
+		for _, id := range activeIDs {
+			activeAcceptance[id] = true
+		}
 		now := s.Now()
 		for _, r := range rows {
 			v, err := newView(r.ProcurementRfqPublication, r.ProcurementRfqPublicationApproval, r.ProcurementRequestRevision)
@@ -66,13 +78,16 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 				return err
 			}
 			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload}
+			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID]}
 			if st, ok := byPublication[v.pub.ID]; ok {
+				facts.Declined = st.WriteClosedAt != nil
 				item.HasDraft = st.HasDraft
 				if st.LatestVersion > 0 && st.ValidUntil != nil {
 					status := quote.VersionStatus(st.LatestVersion, st.LatestVersion, st.WithdrawnVersion, *st.ValidUntil, now)
 					item.LatestResponseStatus = &status
 				}
 			}
+			item.WriteClosedReason = facts.cause()
 			out.Items = append(out.Items, item)
 		}
 		if more {
@@ -99,13 +114,21 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 			return err
 		}
 		out = model.SellerPublicationDetail{Summary: v.summary(), Payload: v.payload}
+		active, err := q.HasActiveAcceptance(ctx, v.pub.RequestID)
+		if err != nil {
+			return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", v.pub.RequestID, err)
+		}
+		facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active}
 		resp, err := q.GetSellerResponse(ctx, store.GetSellerResponseParams{PublicationID: publicationID, StoreID: storeID})
 		if errors.Is(err, pgx.ErrNoRows) {
+			out.WriteClosedReason = facts.cause()
 			return nil
 		}
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取回價身分列：%w", err)
 		}
+		facts.Declined = resp.WriteClosedAt != nil
+		out.WriteClosedReason = facts.cause()
 		draft, err := q.GetSellerDraft(ctx, resp.ID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):

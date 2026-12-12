@@ -35,7 +35,6 @@ var (
 	ReasonApprovalAlreadyResolved    = Reason{name: "APPROVAL_ALREADY_RESOLVED"}
 	ReasonRunNotActive               = Reason{name: "RUN_NOT_ACTIVE"}
 	ReasonRfqResponseExpired         = Reason{name: "RFQ_RESPONSE_EXPIRED"}
-	ReasonRfqRecipientClosed         = Reason{name: "RFQ_RECIPIENT_CLOSED"}
 	ReasonRfqCheckoutAlreadyActive   = Reason{name: "RFQ_CHECKOUT_ALREADY_ACTIVE"}
 	ReasonAgentMonthlyQuotaExceeded  = Reason{name: "AGENT_MONTHLY_QUOTA_EXCEEDED"}
 	ReasonImageQuotaExceeded         = Reason{name: "IMAGE_QUOTA_EXCEEDED"}
@@ -64,6 +63,9 @@ var (
 	ReasonRestockProductDiscontinued = Reason{name: "RESTOCK_PRODUCT_DISCONTINUED"}
 	ReasonIdempotencyKeyReused       = Reason{name: "IDEMPOTENCY_KEY_REUSED"}
 	ReasonRequestInProgress          = Reason{name: "REQUEST_IN_PROGRESS"}
+	ReasonRfqDeclinedBySeller        = Reason{name: "RFQ_DECLINED_BY_SELLER"}
+	ReasonRfqRequesterDeleted        = Reason{name: "RFQ_REQUESTER_DELETED"}
+	ReasonRfqResponseDeadlinePassed  = Reason{name: "RFQ_RESPONSE_DEADLINE_PASSED"}
 )
 
 var allReasons = []Reason{
@@ -98,7 +100,6 @@ var allReasons = []Reason{
 	ReasonApprovalAlreadyResolved,
 	ReasonRunNotActive,
 	ReasonRfqResponseExpired,
-	ReasonRfqRecipientClosed,
 	ReasonRfqCheckoutAlreadyActive,
 	ReasonAgentMonthlyQuotaExceeded,
 	ReasonImageQuotaExceeded,
@@ -127,4 +128,7 @@ var allReasons = []Reason{
 	ReasonRestockProductDiscontinued,
 	ReasonIdempotencyKeyReused,
 	ReasonRequestInProgress,
+	ReasonRfqDeclinedBySeller,
+	ReasonRfqRequesterDeleted,
+	ReasonRfqResponseDeadlinePassed,
 }

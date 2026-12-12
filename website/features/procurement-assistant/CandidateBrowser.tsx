@@ -176,7 +176,7 @@ function CandidateRow({
 						{unverifiableFacts.map((fact) => (
 							<li key={fact.key}>
 								<AppIcon name="warning" size={15} aria-hidden="true" />
-								<span>{fact.reason}</span>
+								<span>{fact.description}</span>
 							</li>
 						))}
 					</ul>
@@ -314,7 +314,7 @@ function SellerRow({
 						{group.unverifiableFacts.map((fact) => (
 							<li key={fact.key}>
 								<AppIcon name="warning" size={15} aria-hidden="true" />
-								<span>{fact.reason}</span>
+								<span>{fact.description}</span>
 							</li>
 						))}
 					</ul>

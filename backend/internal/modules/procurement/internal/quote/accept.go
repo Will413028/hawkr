@@ -47,7 +47,7 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 			return VersionConflict("這份報價已經改版或撤回，請重新載入", TargetSellerResponse)
 		}
 		if resp.WriteClosedAt != nil {
-			return apperr.FailedPrecondition("賣家已停止這筆詢價的回價").WithReason(apperr.ReasonRfqRecipientClosed)
+			return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
 		}
 		version, err := q.GetSellerResponseVersion(ctx, store.GetSellerResponseVersionParams{SellerResponseID: resp.ID, Version: in.ExpectedVersion})
 		if err != nil {

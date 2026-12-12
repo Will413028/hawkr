@@ -37,8 +37,20 @@
       "description": "需求還沒備妥（必填欄位未填滿、狀態不允許或沒有單位）時搜尋候選、預覽或發布詢價、試算計價。"
     },
     "RFQ_CHECKOUT_ALREADY_ACTIVE": {
-      "message": "這張需求已經接受過一份報價，請到該筆訂單繼續。",
-      "description": "同一張需求已有進行中的成交；既有訂單編號在 metadata 的 orderNo（有才帶），由 client 導向。"
+      "message": "這張需求已經接受過一份報價，因此無法進行這項操作。",
+      "description": "同一張需求已有進行中的成交（買家接受報價，或賣家在成交後寫入回價）；買家端的既有訂單編號在 metadata 的 orderNo（有才帶），由 client 導向，賣家端不帶。"
+    },
+    "RFQ_DECLINED_BY_SELLER": {
+      "message": "賣家已婉拒這筆詢價。",
+      "description": "賣家已婉拒詢價之後，賣家再寫入回價，或買家接受該賣家的報價；賣家與買家共用同一句。"
+    },
+    "RFQ_REQUESTER_DELETED": {
+      "message": "發出這筆詢價的買家已刪除帳號，這筆詢價不再收報價。",
+      "description": "詢價的買家已刪除帳號，賣家再寫入回價。"
+    },
+    "RFQ_RESPONSE_DEADLINE_PASSED": {
+      "message": "這筆詢價的回價期限已過。",
+      "description": "詢價的回價期限（response_deadline，台北時區當日結束）已過，賣家再寫入回價；與某份報價的有效期（RFQ_RESPONSE_EXPIRED）不同。"
     },
     "RFQ_RESPONSE_EXPIRED": {
       "message": "這份報價已過有效期限，無法接受。",

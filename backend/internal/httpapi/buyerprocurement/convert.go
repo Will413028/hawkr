@@ -280,7 +280,7 @@ func candidateSearchToProto(s procurement.CandidateSearch, cards map[int64]*comm
 			if err != nil {
 				return nil, err
 			}
-			cand.UnverifiableFacts = append(cand.UnverifiableFacts, &pb.UnverifiableFact{SlotKey: k, Reason: f.Reason})
+			cand.UnverifiableFacts = append(cand.UnverifiableFacts, &pb.UnverifiableFact{SlotKey: k, Description: f.Description})
 		}
 		out.Candidates = append(out.Candidates, cand)
 	}

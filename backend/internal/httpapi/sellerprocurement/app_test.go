@@ -248,7 +248,7 @@ func TestWithdrawDeclineAndReadsUseTheDerivedStore(t *testing.T) {
 	}
 	d, err := app.DeclineRfqPublication(signedIn(), connect.NewRequest(&pb.DeclineRfqPublicationRequest{PublicationId: pub, ReasonCode: "BUSY"}))
 	if err != nil || m.declined != "BUSY" || d.Msg.GetClosure().GetLatestVersion() != "" || d.Msg.GetClosure().GetWithdrawnVersion() != "" ||
-		d.Msg.GetClosure().GetWriteClosedReason() != "DECLINED" || d.Msg.GetClosure().GetWriteClosedTime() == nil {
+		d.Msg.GetClosure().GetWriteClosedReason() != pb.WriteClosedReason_WRITE_CLOSED_REASON_DECLINED || d.Msg.GetClosure().GetWriteClosedTime() == nil {
 		t.Fatalf("婉拒：%v、%v", err, d)
 	}
 	if _, err := app.WithdrawSellerResponse(signedIn(), connect.NewRequest(&pb.WithdrawSellerResponseRequest{PublicationId: "x", SellerResponseId: resp})); err == nil {
@@ -274,5 +274,28 @@ func TestNoStoreOrAdminNeverReachesTheModule(t *testing.T) {
 	}
 	if len(m.calls) != 0 {
 		t.Fatalf("不該到模組：%v", m.calls)
+	}
+}
+
+func TestReadModelsCarryTheWriteClosedReason(t *testing.T) {
+	cases := map[string]pb.WriteClosedReason{
+		"":                  pb.WriteClosedReason_WRITE_CLOSED_REASON_UNSPECIFIED,
+		"DECLINED":          pb.WriteClosedReason_WRITE_CLOSED_REASON_DECLINED,
+		"REQUESTER_DELETED": pb.WriteClosedReason_WRITE_CLOSED_REASON_REQUESTER_DELETED,
+		"ACTIVE_ACCEPTANCE": pb.WriteClosedReason_WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE,
+		"DEADLINE_PASSED":   pb.WriteClosedReason_WRITE_CLOSED_REASON_DEADLINE_PASSED,
+	}
+	for code, want := range cases {
+		item, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: code})
+		if err != nil || item.GetWriteClosedReason() != want {
+			t.Errorf("清單 %q：%v、%v", code, err, item.GetWriteClosedReason())
+		}
+		detail, err := detailToProto(procurement.SellerPublicationDetail{WriteClosedReason: code})
+		if err != nil || detail.GetWriteClosedReason() != want {
+			t.Errorf("詳情 %q：%v、%v", code, err, detail.GetWriteClosedReason())
+		}
+	}
+	if _, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: "BOGUS"}); err == nil {
+		t.Error("沒有對應列舉的原因要回錯誤，不靜默變成 UNSPECIFIED")
 	}
 }

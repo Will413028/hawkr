@@ -28,7 +28,16 @@
       "message": "This request is not ready yet. Please finish answering the required questions first."
     },
     "RFQ_CHECKOUT_ALREADY_ACTIVE": {
-      "message": "A quote has already been accepted for this request. Please continue with that order."
+      "message": "A quote has already been accepted for this request, so this action is no longer available."
+    },
+    "RFQ_DECLINED_BY_SELLER": {
+      "message": "The seller has declined this quote request."
+    },
+    "RFQ_REQUESTER_DELETED": {
+      "message": "The buyer who sent this quote request has deleted their account, so it no longer accepts quotes."
+    },
+    "RFQ_RESPONSE_DEADLINE_PASSED": {
+      "message": "The deadline to respond to this quote request has passed."
     },
     "RFQ_RESPONSE_EXPIRED": {
       "message": "This quote has expired and can no longer be accepted."

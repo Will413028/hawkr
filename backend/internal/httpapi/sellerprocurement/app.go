@@ -231,7 +231,11 @@ func (h *App) WithdrawSellerResponse(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, withdrawPaths)
 	}
-	return connect.NewResponse(&pb.WithdrawSellerResponseResponse{Closure: closureToProto(c)}), nil
+	closure, err := closureToProto(c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.WithdrawSellerResponseResponse{Closure: closure}), nil
 }
 
 func (h *App) DeclineRfqPublication(ctx context.Context, req *connect.Request[pb.DeclineRfqPublicationRequest]) (*connect.Response[pb.DeclineRfqPublicationResponse], error) {
@@ -248,5 +252,9 @@ func (h *App) DeclineRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, declinePaths)
 	}
-	return connect.NewResponse(&pb.DeclineRfqPublicationResponse{Closure: closureToProto(c)}), nil
+	closure, err := closureToProto(c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.DeclineRfqPublicationResponse{Closure: closure}), nil
 }

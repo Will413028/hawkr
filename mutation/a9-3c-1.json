@@ -4,8 +4,8 @@
       "id": "block-declined-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "case resp.WriteClosedAt != nil:",
-      "new": "case false && resp.WriteClosedAt != nil:",
+      "old": "Declined:         resp.WriteClosedAt != nil,",
+      "new": "Declined:         false,",
       "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
       "why": "A seller who declined can still write a draft, submit and withdraw."
     },
@@ -13,8 +13,8 @@
       "id": "block-buyer-deleted-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "case buyerID == nil:",
-      "new": "case false && buyerID == nil:",
+      "old": "RequesterDeleted: buyerID == nil,",
+      "new": "RequesterDeleted: false && buyerID == nil,",
       "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletedKeepsTheInviteReadableButClosesWrites$",
       "why": "Writes stay open after the buyer is deleted although nobody can accept the quote any more."
     },
@@ -22,8 +22,8 @@
       "id": "block-deadline-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "case v.payload.ResponseDate != nil && rfq.DeadlinePassed(*v.payload.ResponseDate, now):",
-      "new": "case false && v.payload.ResponseDate != nil && rfq.DeadlinePassed(*v.payload.ResponseDate, now):",
+      "old": "DeadlinePassed:   deadlinePassed(v.payload, now),",
+      "new": "DeadlinePassed:   false,",
       "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
       "why": "Writes stay open after the response deadline."
     },
@@ -31,8 +31,8 @@
       "id": "block-active-acceptance-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "if active {",
-      "new": "if false && active {",
+      "old": "ActiveAcceptance: active,",
+      "new": "ActiveAcceptance: false && active,",
       "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
       "why": "Writes stay open while the request has an ACTIVE acceptance."
     },

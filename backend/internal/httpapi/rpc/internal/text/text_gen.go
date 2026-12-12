@@ -82,9 +82,33 @@ func ReasonRequirementNotReady(l uitext.Locale) uitext.Message {
 func ReasonRfqCheckoutAlreadyActive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A quote has already been accepted for this request. Please continue with that order.", Locale: uitext.EN}
+		return uitext.Message{Text: "A quote has already been accepted for this request, so this action is no longer available.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "這張需求已經接受過一份報價，請到該筆訂單繼續。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "這張需求已經接受過一份報價，因此無法進行這項操作。", Locale: uitext.ZhTW}
+}
+
+func ReasonRfqDeclinedBySeller(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller has declined this quote request.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家已婉拒這筆詢價。", Locale: uitext.ZhTW}
+}
+
+func ReasonRfqRequesterDeleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer who sent this quote request has deleted their account, so it no longer accepts quotes.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "發出這筆詢價的買家已刪除帳號，這筆詢價不再收報價。", Locale: uitext.ZhTW}
+}
+
+func ReasonRfqResponseDeadlinePassed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The deadline to respond to this quote request has passed.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆詢價的回價期限已過。", Locale: uitext.ZhTW}
 }
 
 func ReasonRfqResponseExpired(l uitext.Locale) uitext.Message {
@@ -125,6 +149,12 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRequirementNotReady(l), true
 	case "RFQ_CHECKOUT_ALREADY_ACTIVE":
 		return ReasonRfqCheckoutAlreadyActive(l), true
+	case "RFQ_DECLINED_BY_SELLER":
+		return ReasonRfqDeclinedBySeller(l), true
+	case "RFQ_REQUESTER_DELETED":
+		return ReasonRfqRequesterDeleted(l), true
+	case "RFQ_RESPONSE_DEADLINE_PASSED":
+		return ReasonRfqResponseDeadlinePassed(l), true
 	case "RFQ_RESPONSE_EXPIRED":
 		return ReasonRfqResponseExpired(l), true
 	case "RUN_NOT_ACTIVE":

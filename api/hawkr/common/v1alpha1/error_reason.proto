@@ -114,9 +114,11 @@ enum ErrorReason {
   RUN_NOT_ACTIVE = 30;
   // 被接受的賣家回價版本已過有效期（搭配 failed_precondition）：AcceptSellerQuote。不可接受，也不自動改接受別版。
   RFQ_RESPONSE_EXPIRED = 31;
-  // 賣家對這筆詢價已經不能再寫入（搭配 failed_precondition）：賣家已婉拒、這張需求已有進行中的成交、買家已刪除，或回價期限已過。
-  // SellerProcurementAppService 的 SubmitSellerResponse、WithdrawSellerResponse、UpsertSellerResponseDraft。
-  RFQ_RECIPIENT_CLOSED = 32;
+  RFQ_DECLINED_BY_SELLER = 62;
+  RFQ_REQUESTER_DELETED = 63;
+  RFQ_RESPONSE_DEADLINE_PASSED = 64;
+  reserved 32;
+  reserved "RFQ_RECIPIENT_CLOSED";
   // 同一張需求已經有進行中的成交（搭配 failed_precondition）：AcceptSellerQuote。ErrorInfo.metadata 的 orderNo 是既有訂單，
   // client 引導買家去付款，不是叫他重新接受。
   RFQ_CHECKOUT_ALREADY_ACTIVE = 33;

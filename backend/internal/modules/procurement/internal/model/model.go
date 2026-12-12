@@ -14,8 +14,8 @@ type MatchedFact struct {
 }
 
 type UnverifiableFact struct {
-	SlotKey SlotKey
-	Reason  string
+	SlotKey     SlotKey
+	Description string
 }
 
 type Candidate struct {
