@@ -55,3 +55,12 @@ A 是業界基線，偏離它的約束都是 self-imposed。未上線時拆 reas
 
 - 簡報在本機 scratchpad（未進版控），經一輪獨立審查（7 項，全修進簡報）。
 - ADR `2026-12-12-error-sentence-belongs-to-reason.md`、`2026-12-06-multi-locale-architecture-consolidated.md`。
+
+## 修訂（2026-12-12，Will）
+
+同一原則套用到 c2 batch 4（計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D88、D89）：
+
+- D88：`CRM_TAG_LIMIT` 原本同時代表店家標籤上限與單一客戶標籤上限，兩者上限值與 client 的處置不同（刪店家標籤，或移除這位客戶的標籤）。拆成 `CRM_STORE_TAG_LIMIT`、`CRM_CUSTOMER_TAG_LIMIT`，舊值 reserved。不選：維持一個 reason 配不帶數字的中性句（client 無法分辨要清哪一邊）。
+- D89：`REVIEW_NOT_REPLYABLE` 拆分，見 `2026-11-23-review-im-crm-a6-execution-decisions.md` 的修訂段。
+- 同批另依此原則新增 `REVIEW_ITEM_HAS_NO_PRODUCT`，不再借用 `ORDER_NOT_REVIEWABLE`（`/code-review` 發現句子對該原因不成立）。
+

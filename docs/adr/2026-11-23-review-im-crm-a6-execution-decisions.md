@@ -72,5 +72,5 @@ review、im、crm 三個舊服務（34 支 RPC、7 張表、14 列事件、33 �
 - 店家自己的回覆被措施下架：`REVIEW_REPLY_TAKEN_DOWN`。
 - 判斷順序：作者已停用、隱藏、回覆下架；非店主的分支不變。`REVIEW_NOT_REPLYABLE` 從 `ErrorReason` 移除並 reserve。規則寫在 `backend/docs/modules/review.md`，`review.proto` 不再放說明。
 
-不選：維持一個 reason（句子寫不成單一原因）。
+不選：維持一個 reason（句子寫不成單一原因，店主分不出被處置還是作者離開）；三種各一個 reason（作者已停用的評價店家讀不到、即將清除，給 reason 等於揭露它）。業界基準：AIP-193 的 reason 指出直接原因；審核處置要告知被處置的一方（DSA 第 17 條，憑記憶未查證）。
 
