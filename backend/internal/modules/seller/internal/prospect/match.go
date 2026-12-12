@@ -113,13 +113,13 @@ func errTaxIDHeld(holder store.LiveProspectByTaxIDRow, op taxIDOp) error {
 	var e *apperr.Error
 	switch {
 	case op == opCreate:
-		e = apperr.AlreadyExists("統一編號已由業者 %d 使用", holder.ProspectID)
+		e = apperr.AlreadyExists("tax id is held by prospect %d", holder.ProspectID)
 	case op == opRestore:
-		e = apperr.FailedPrecondition("統一編號已由業者 %d 使用，是同一家的話不需要還原", holder.ProspectID)
+		e = apperr.FailedPrecondition("tax id is held by prospect %d, restoring is not needed if it is the same business", holder.ProspectID)
 	case model.ProspectStatus(holder.Status) == model.ProspectStatusConverted:
-		e = apperr.FailedPrecondition("統一編號已由已入駐的業者 %d 使用；是同一家的話請封存這筆", holder.ProspectID)
+		e = apperr.FailedPrecondition("tax id is held by converted prospect %d, archive this one if it is the same business", holder.ProspectID)
 	default:
-		e = apperr.FailedPrecondition("統一編號已由業者 %d 使用，該做的是合併", holder.ProspectID)
+		e = apperr.FailedPrecondition("tax id is held by prospect %d, merge them", holder.ProspectID)
 	}
 	return e.WithReason(apperr.ReasonProspectTaxIDHeld).WithMetadata("prospectIds", id)
 }

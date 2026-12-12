@@ -1,10 +1,12 @@
 package model
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -67,7 +69,14 @@ func TestOpeningErrorMessageEqualsTheAvailabilityMessage(t *testing.T) {
 		}
 		seen[msg] = b
 		err := b.Err(uitext.ZhTW)
-		if err == nil || !strings.Contains(err.Error(), msg) {
+		var ae *apperr.Error
+		if !errors.As(err, &ae) {
+			t.Errorf("%s：沒有錯誤", b)
+		} else if ae.Reason != (apperr.Reason{}) {
+			if strings.Contains(err.Error(), msg) {
+				t.Errorf("%s：帶 reason 的錯誤 %v 的訊息要是英文開發者訊息，不含使用者句子 %q", b, err, msg)
+			}
+		} else if !strings.Contains(err.Error(), msg) {
 			t.Errorf("%s：錯誤 %v 不含可用性句子 %q", b, err, msg)
 		}
 	}
@@ -134,7 +143,7 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 	}
 	for b, want := range map[OpeningBlocker]string{
 		OpeningTerminated:      "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。",
-		OpeningSuspended:       "帳號停權中，解除停權前不能開店",
+		OpeningSuspended:       "帳號停權中，解除停權前不能開店。",
 		OpeningAccountDeleting: "帳號正在刪除，不能申請開店",
 		OpeningStoreExists:     "你已經是賣家，不需要重複申請",
 	} {

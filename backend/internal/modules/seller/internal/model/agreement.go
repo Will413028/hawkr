@@ -59,7 +59,7 @@ func CheckAgreements(required []AgreementKind, accepted []AgreementAcceptance) e
 	}
 	for _, k := range required {
 		if seen[k] != CurrentAgreements[k].Version {
-			return apperr.FailedPrecondition("文件已更新，請重新閱讀並同意").WithReason(apperr.ReasonAgreementOutdated)
+			return apperr.FailedPrecondition("agreement documents have been updated").WithReason(apperr.ReasonAgreementOutdated)
 		}
 	}
 	return nil

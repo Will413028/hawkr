@@ -89,15 +89,15 @@ func (s *Service) requireContactEmail(ctx context.Context, accountID int64) (str
 		return "", err
 	}
 	if !ok {
-		return "", apperr.FailedPrecondition("請先填寫聯絡信箱").WithReason(apperr.ReasonContactEmailRequired)
+		return "", apperr.FailedPrecondition("contact email is required").WithReason(apperr.ReasonContactEmailRequired)
 	}
 	return email, nil
 }
 
-func errVersionConflict() error { return apperr.VersionConflict("申請資料已被修改") }
+func errVersionConflict() error { return apperr.VersionConflict("application was modified") }
 
 func errAlreadyExists() error {
-	return apperr.AlreadyExists("店家已經有申請，要修改請帶讀到的版本").WithReason(apperr.ReasonVersionConflict)
+	return apperr.AlreadyExists("application already exists, update it with the version you read").WithReason(apperr.ReasonVersionConflict)
 }
 
 func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID int64, c model.Capability) (store.SellerStore, error) {

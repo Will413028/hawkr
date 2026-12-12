@@ -1,7 +1,13 @@
 {
   "reasons": {
+    "ACCOUNT_HAS_STORE": {
+      "message": "This account owns a store and cannot be suspended. Handle the store first (an enforcement action or closing it), then suspend the account."
+    },
     "AGENT_MONTHLY_QUOTA_EXCEEDED": {
       "message": "You have used up this period's Hawkr Agent quota. Please try again when the next period starts."
+    },
+    "AGREEMENT_OUTDATED": {
+      "message": "The documents have been updated. Please review and accept them again before submitting."
     },
     "APPROVAL_ALREADY_RESOLVED": {
       "message": "This question has already been answered. Please reload to see the latest state."
@@ -9,11 +15,29 @@
     "APPROVAL_PENDING": {
       "message": "You still have a question waiting for your reply. Please answer it or cancel before continuing."
     },
+    "CONTACT_EMAIL_REQUIRED": {
+      "message": "Add a contact email before submitting your application."
+    },
+    "CONTENT_TAKEDOWN_ACTIVE": {
+      "message": "This content already has an active takedown. Work on that action, or revoke it first."
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "This request was already sent with different content. Please start the action again."
     },
+    "IDENTITY_ALREADY_LINKED": {
+      "message": "This sign-in method is already linked to another account. Sign in with that account, or use a different sign-in method."
+    },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "This request is already being processed. Please try again once it finishes."
+    },
+    "PROSPECT_MATCH_FOUND": {
+      "message": "These contact details match other prospects. Please check whether they are the same business."
+    },
+    "PROSPECT_TAX_ID_HELD": {
+      "message": "This tax ID is already used by another prospect."
+    },
+    "REAUTHENTICATION_REQUIRED": {
+      "message": "This action needs you to sign in again to confirm your identity. Please sign in again and retry."
     },
     "REPLAY_CURSOR_AHEAD": {
       "message": "The position to resume from is not valid. Please reload the page."
@@ -44,6 +68,24 @@
     },
     "RUN_NOT_ACTIVE": {
       "message": "This step is no longer waiting for your reply. Please reload to see the latest state."
+    },
+    "SELLER_REQUIREMENT_MISSING": {
+      "message": "You do not meet the requirements for this action yet. Please complete them and try again."
+    },
+    "SELLER_SUSPENDED": {
+      "message": "Your seller account is suspended, so this action is not available."
+    },
+    "SHIPPING_FEE_NOT_CONFIGURED": {
+      "message": "This store has not set up shipping fees yet. Please set them up first."
+    },
+    "STORE_OPENING_SUSPENDED": {
+      "message": "Your account is suspended. You cannot open a store until the suspension is lifted."
+    },
+    "STORE_OPENING_TERMINATED": {
+      "message": "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."
+    },
+    "VERSION_CONFLICT": {
+      "message": "This item has been changed or already exists. Please reload the latest version and try again."
     }
   }
 }

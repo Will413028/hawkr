@@ -182,7 +182,7 @@
       "description": "開店不可用：帳號已經有目前的店家（STORE_EXISTS）。"
     },
     "opening.unavailable.suspended": {
-      "message": "帳號停權中，解除停權前不能開店",
+      "message": "帳號停權中，解除停權前不能開店。",
       "description": "開店不可用：帳號有生效中的停權（SUSPENDED）。"
     },
     "opening.unavailable.terminated": {
@@ -247,10 +247,6 @@
       },
       "description": "登入的檢舉人重複送出，而原本那一筆的補充已達上限（MaxSupplements）。max 是上限。"
     },
-    "shipping_fee.already_exists": {
-      "message": "店家已經有運費設定；要修改請帶上讀取時的版本。",
-      "description": "建立運費設定時已存在設定列。"
-    },
     "shipping_fee.flat_fee_negative": {
       "message": "固定運費不能是負數。",
       "description": "運費設定：固定運費小於 0。"
@@ -263,10 +259,6 @@
       "message": "這家店還沒有設定運費。",
       "description": "報價：店家沒有運費設定列（還沒設定），不給預設值。"
     },
-    "shipping_fee.settings_not_found": {
-      "message": "找不到店家的運費設定。",
-      "description": "讀取呼叫者店家的運費設定時尚未設定。"
-    },
     "shipping_fee.subtotal_negative": {
       "message": "商品小計不能是負數。",
       "description": "運費報價：商品小計小於 0。"
@@ -278,10 +270,6 @@
     "shipping_fee.threshold_requires_positive_flat_fee": {
       "message": "設定免運門檻時，固定運費必須大於 0。",
       "description": "運費設定：免運門檻有值但固定運費為 0。"
-    },
-    "shipping_fee.version_conflict": {
-      "message": "運費設定已被修改。",
-      "description": "運費設定的版本與目前版本不符。"
     },
     "shipping_fee.version_invalid": {
       "message": "運費設定版本不能是負數。",
@@ -441,25 +429,13 @@
       "message": "這筆來函已撤銷登記。",
       "description": "來函不能完成、延長保存、記下告知或撤銷登記：已撤銷登記（登記錯誤；AuthorityOrderUnavailableReason.REVOKED）。"
     },
-    "authority_order.version_conflict": {
-      "message": "這筆來函剛被更新，請重新讀取後再送出。",
-      "description": "完成來函、延長保存或記下告知時，etag 與來函目前的版本不符（VERSION_CONFLICT，conflictTarget 是 authority_order）。"
-    },
     "case.awaiting_seller_with_closed": {
       "message": "「等賣家」只能和進行中的案件一起篩選。",
       "description": "案件清單：awaiting_seller 與 state = CLOSED 一起設。"
     },
-    "case.category_case_opened": {
-      "message": "這個類別剛有進行中的案件，請重新選擇。",
-      "description": "分案或移動要開新案件，而這家店這個類別剛有了進行中的案件（版本衝突，ErrorInfo.metadata 的 conflictTarget 是 category_case_opened）：管理員沒看過那個案件，重新讀取後去處會變成加入它。"
-    },
     "case.not_found": {
       "message": "找不到這個案件。",
       "description": "案件不存在（後台讀取或指令；建立措施帶的來源案件不存在時也用它）。"
-    },
-    "case.target_version_conflict": {
-      "message": "要移入的案件剛被更新，請重新選擇。",
-      "description": "分案或移動要加入的案件此刻不成立（版本衝突，ErrorInfo.metadata 的 conflictTarget 是 target_case）：要加入的案件已關閉或版本已前進。要開新案件的類別剛有了進行中的案件用 case.category_case_opened；請求自己的通報或案件 etag 過時用 report.version_conflict、case.version_conflict。"
     },
     "case.unavailable.closed": {
       "message": "案件已結案。",
@@ -484,10 +460,6 @@
     "case.unavailable.unrevoked_measure_exists": {
       "message": "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。",
       "description": "案件不能決定不採取措施：有未撤銷的導出措施（CaseBlock.UNREVOKED_MEASURE_EXISTS）。"
-    },
-    "case.version_conflict": {
-      "message": "這個案件剛被更新，請重新讀取後再送出。",
-      "description": "案件的 etag 與目前的版本不符（成員進出、成員有了結果、改嚴重度、決定或自動關閉讓版本前進）；案件指令（結案、改嚴重度）自己帶的 etag 過時。分案與移動的去處不成立另用 case.target_version_conflict。"
     },
     "decide.decision_required": {
       "message": "請選擇結案結果。",
@@ -573,10 +545,6 @@
       "message": "案件不是這家店的。",
       "description": "建立措施帶的來源案件不是措施的店家的。"
     },
-    "measure.takedown_already_active": {
-      "message": "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。",
-      "description": "建立內容下架措施：目標內容已有生效中的內容下架措施（ErrorReason CONTENT_TAKEDOWN_ACTIVE，failed_precondition）；後台貼文頁與 moderation 決定共用。"
-    },
     "move.same_category": {
       "message": "新的平台判定類別和目前相同。",
       "description": "移動：新的平台判定類別和通報目前的相同。"
@@ -616,10 +584,6 @@
     "report.unavailable.resolved": {
       "message": "這筆通報已經有結果。",
       "description": "通報不能做動作：已有結果（ReportBlock.RESOLVED）。"
-    },
-    "report.version_conflict": {
-      "message": "這筆通報剛被更新，請重新讀取後再送出。",
-      "description": "通報的 etag 與目前的版本不符（補充、分案、設定結果或移動讓版本前進）。"
     },
     "resolve.note_length": {
       "message": "結果說明最多 2000 字。",

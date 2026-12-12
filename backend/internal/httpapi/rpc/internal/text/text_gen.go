@@ -7,12 +7,28 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+func ReasonAccountHasStore(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This account owns a store and cannot be suspended. Handle the store first (an enforcement action or closing it), then suspend the account.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。", Locale: uitext.ZhTW}
+}
+
 func ReasonAgentMonthlyQuotaExceeded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "You have used up this period's Hawkr Agent quota. Please try again when the next period starts.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "本期的 Hawkr Agent 使用額度已用完，下一期開始後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonAgreementOutdated(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The documents have been updated. Please review and accept them again before submitting.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "文件已更新，請重新閱讀並同意後再送出。", Locale: uitext.ZhTW}
 }
 
 func ReasonApprovalAlreadyResolved(l uitext.Locale) uitext.Message {
@@ -31,6 +47,22 @@ func ReasonApprovalPending(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你還有一個待回覆的問題，請先回覆或取消後再繼續。", Locale: uitext.ZhTW}
 }
 
+func ReasonContactEmailRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Add a contact email before submitting your application.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請先填寫聯絡信箱，再送出申請。", Locale: uitext.ZhTW}
+}
+
+func ReasonContentTakedownActive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This content already has an active takedown. Work on that action, or revoke it first.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。", Locale: uitext.ZhTW}
+}
+
 func ReasonIdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -39,12 +71,44 @@ func ReasonIdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個請求已用不同的內容送出過，請重新操作。", Locale: uitext.ZhTW}
 }
 
+func ReasonIdentityAlreadyLinked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This sign-in method is already linked to another account. Sign in with that account, or use a different sign-in method.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個登入方式已連結到另一個帳號，請改用那個帳號登入，或換一個登入方式。", Locale: uitext.ZhTW}
+}
+
 func ReasonProcurementRunInProgress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "This request is already being processed. Please try again once it finishes.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個需求正在處理中，請等它完成後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonProspectMatchFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "These contact details match other prospects. Please check whether they are the same business.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "聯絡方式與其他業者相同，請確認是否為同一家。", Locale: uitext.ZhTW}
+}
+
+func ReasonProspectTaxIdHeld(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This tax ID is already used by another prospect.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個統一編號已被另一個業者使用。", Locale: uitext.ZhTW}
+}
+
+func ReasonReauthenticationRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action needs you to sign in again to confirm your identity. Please sign in again and retry.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個操作需要你重新登入確認身分，請重新登入後再試。", Locale: uitext.ZhTW}
 }
 
 func ReasonReplayCursorAhead(l uitext.Locale) uitext.Message {
@@ -127,18 +191,82 @@ func ReasonRunNotActive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這一輪處理已不在等待你的回覆，請重新載入查看最新狀態。", Locale: uitext.ZhTW}
 }
 
+func ReasonSellerRequirementMissing(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You do not meet the requirements for this action yet. Please complete them and try again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "目前還不符合執行這個操作的條件，請補齊後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonSellerSuspended(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller account is suspended, so this action is not available.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家帳號停權中，無法執行此操作。", Locale: uitext.ZhTW}
+}
+
+func ReasonShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store has not set up shipping fees yet. Please set them up first.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家還沒有設定運費，請先設定運費。", Locale: uitext.ZhTW}
+}
+
+func ReasonStoreOpeningSuspended(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your account is suspended. You cannot open a store until the suspension is lifted.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "帳號停權中，解除停權前不能開店。", Locale: uitext.ZhTW}
+}
+
+func ReasonStoreOpeningTerminated(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。", Locale: uitext.ZhTW}
+}
+
+func ReasonVersionConflict(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This item has been changed or already exists. Please reload the latest version and try again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。", Locale: uitext.ZhTW}
+}
+
 func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.Message, bool) {
 	switch reason {
+	case "ACCOUNT_HAS_STORE":
+		return ReasonAccountHasStore(l), true
 	case "AGENT_MONTHLY_QUOTA_EXCEEDED":
 		return ReasonAgentMonthlyQuotaExceeded(l), true
+	case "AGREEMENT_OUTDATED":
+		return ReasonAgreementOutdated(l), true
 	case "APPROVAL_ALREADY_RESOLVED":
 		return ReasonApprovalAlreadyResolved(l), true
 	case "APPROVAL_PENDING":
 		return ReasonApprovalPending(l), true
+	case "CONTACT_EMAIL_REQUIRED":
+		return ReasonContactEmailRequired(l), true
+	case "CONTENT_TAKEDOWN_ACTIVE":
+		return ReasonContentTakedownActive(l), true
 	case "IDEMPOTENCY_KEY_REUSED":
 		return ReasonIdempotencyKeyReused(l), true
+	case "IDENTITY_ALREADY_LINKED":
+		return ReasonIdentityAlreadyLinked(l), true
 	case "PROCUREMENT_RUN_IN_PROGRESS":
 		return ReasonProcurementRunInProgress(l), true
+	case "PROSPECT_MATCH_FOUND":
+		return ReasonProspectMatchFound(l), true
+	case "PROSPECT_TAX_ID_HELD":
+		return ReasonProspectTaxIdHeld(l), true
+	case "REAUTHENTICATION_REQUIRED":
+		return ReasonReauthenticationRequired(l), true
 	case "REPLAY_CURSOR_AHEAD":
 		return ReasonReplayCursorAhead(l), true
 	case "REPLAY_CURSOR_EXPIRED":
@@ -159,6 +287,18 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRfqResponseExpired(l), true
 	case "RUN_NOT_ACTIVE":
 		return ReasonRunNotActive(l), true
+	case "SELLER_REQUIREMENT_MISSING":
+		return ReasonSellerRequirementMissing(l), true
+	case "SELLER_SUSPENDED":
+		return ReasonSellerSuspended(l), true
+	case "SHIPPING_FEE_NOT_CONFIGURED":
+		return ReasonShippingFeeNotConfigured(l), true
+	case "STORE_OPENING_SUSPENDED":
+		return ReasonStoreOpeningSuspended(l), true
+	case "STORE_OPENING_TERMINATED":
+		return ReasonStoreOpeningTerminated(l), true
+	case "VERSION_CONFLICT":
+		return ReasonVersionConflict(l), true
 	}
 	return uitext.Message{}, false
 }

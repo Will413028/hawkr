@@ -71,7 +71,7 @@ func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microse
 func errMeasureNotFound() error { return apperr.NotFound("找不到這筆措施") }
 
 func errMeasureVersion() error {
-	return apperr.VersionConflict("措施已被修改，請重新讀取後再送出")
+	return apperr.VersionConflict("measure was modified")
 }
 
 func pageSize(size int32) (int32, error) { return pagination.PageSize(size, 20, 100) }

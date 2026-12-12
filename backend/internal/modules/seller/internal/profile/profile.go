@@ -40,7 +40,7 @@ type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-func errVersionConflict() error { return apperr.VersionConflict("店家資料已被修改") }
+func errVersionConflict() error { return apperr.VersionConflict("store profile was modified") }
 
 func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Store, error) {
 	if err := model.Positive(accountID); err != nil {

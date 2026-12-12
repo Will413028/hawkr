@@ -101,7 +101,7 @@ const matchFound = (ids: string) =>
 const taxIdHeld = (id: string) =>
 	failure(
 		Code.FailedPrecondition,
-		`統一編號已由業者 ${id} 使用，該做的是合併`,
+		"這個統一編號已被另一個業者使用。",
 		"PROSPECT_TAX_ID_HELD",
 		{ prospectIds: id },
 	);
@@ -633,7 +633,7 @@ test("修改撞到統編：持有者進行中 → 提示有合併按鈕，開出
 	await type(byId("prospect-edit-tax-id"), "12345678");
 	await click("儲存變更");
 	await until(
-		() => bodyText().includes("統一編號已由業者 11 使用，該做的是合併"),
+		() => bodyText().includes("這個統一編號已被另一個業者使用。"),
 		"伺服器句子",
 	);
 	await until(
@@ -665,7 +665,7 @@ test("修改撞到統編：持有者已入駐、沒有 reason 的 failed_precond
 		}),
 	];
 	const texts = [
-		"統一編號已由業者 11 使用",
+		"這個統一編號已被另一個業者使用。",
 		"只有進行中的業者可以修改",
 		"賣家已停權",
 	];
@@ -750,7 +750,7 @@ test("相符對話框的重送撞到 PROSPECT_TAX_ID_HELD：對話框關閉，�
 		"統編出口",
 	);
 	assert.doesNotMatch(bodyText(), /可能是同一家業者/u);
-	assert.match(bodyText(), /統一編號已由業者 12 使用/u);
+	assert.match(bodyText(), /這個統一編號已被另一個業者使用。/u);
 });
 
 test("從編輯頁合併成功：目前這筆是敗方 → 導到勝方詳情；是勝方 → 表單以新版本重設，不出現衝突提示", async () => {

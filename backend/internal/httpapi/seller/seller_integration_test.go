@@ -566,7 +566,7 @@ func TestGetMyShippingFeeNotConfiguredReasonAndEnglishLocale(t *testing.T) {
 			localized = message
 		}
 	}
-	if localized == nil || localized.GetLocale() != "en" || localized.GetMessage() != "Shipping fee settings could not be found." {
+	if localized == nil || localized.GetLocale() != "en" || localized.GetMessage() != "This store has not set up shipping fees yet. Please set them up first." {
 		t.Fatalf("localized message=%v", localized)
 	}
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
