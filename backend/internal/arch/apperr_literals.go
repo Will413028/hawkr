@@ -21,6 +21,11 @@ func CheckApperrLiterals(filename string, src []byte) ([]string, error) {
 				if recv, ok := sel.X.(*ast.CallExpr); ok {
 					reasoned[recv] = true
 				}
+				if len(call.Args) == 2 {
+					if inner, ok := call.Args[0].(*ast.CallExpr); ok {
+						reasoned[inner] = true
+					}
+				}
 			}
 		}
 		return true
@@ -35,7 +40,7 @@ func CheckApperrLiterals(filename string, src []byte) ([]string, error) {
 		if !ok {
 			return true
 		}
-		if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "apperr" {
+		if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "apperr" || sel.Sel.Name == "IndexedField" {
 			return true
 		}
 		for _, arg := range call.Args {

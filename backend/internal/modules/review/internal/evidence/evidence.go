@@ -16,7 +16,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -34,6 +33,8 @@ type Media interface {
 }
 
 var _ Media = (*media.Module)(nil)
+
+var ErrEvidenceTargetNotFound = errors.New("review: evidence target not found")
 
 type Ref struct {
 	Kind contentkind.Kind
@@ -104,7 +105,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 		return nil, errors.New("review: evidence freeze requires the caller's transaction")
 	}
 	if (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.ID == uuid.Nil() && in.PrepareCapture == nil) || (in.CaptureID != uuid.Nil() && in.Holder.ID != in.CaptureID) || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
-		return nil, apperr.InvalidInput("evidence capture is invalid")
+		return nil, errors.New("review: invalid evidence capture")
 	}
 	refs := slices.Clone(in.Refs)
 	slices.SortFunc(refs, func(a, b Ref) int {
@@ -136,7 +137,7 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 	}
 	q := s.q(ctx)
 	if _, err := q.LockReviewForEvidence(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {
-		return Snapshot{}, false, apperr.NotFound("review evidence target not found")
+		return Snapshot{}, false, ErrEvidenceTargetNotFound
 	} else if err != nil {
 		return Snapshot{}, false, err
 	}
@@ -157,13 +158,13 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 	}
 	r, err := q.ReplyForEvidence(ctx, ref.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Snapshot{}, false, apperr.NotFound("review evidence target not found")
+		return Snapshot{}, false, fmt.Errorf("review: locked review %s is missing", ref.ID)
 	}
 	if err != nil {
 		return Snapshot{}, false, err
 	}
 	if r.ReplyContent == nil || r.RepliedAt == nil {
-		return Snapshot{}, false, apperr.NotFound("review evidence target not found")
+		return Snapshot{}, false, ErrEvidenceTargetNotFound
 	}
 	content := Content{Body: *r.ReplyContent, AuthoredAt: r.RepliedAt.UTC(), ProductID: r.ProductID, ReviewerID: r.BuyerID}
 	contentHash, err := hashContent(ref.Kind, content, r.StoreID, storeAuthor, r.StoreID, nil)
@@ -204,7 +205,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	q := s.q(ctx)
 	r, err := q.ReviewForEvidence(ctx, ref.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Snapshot{}, false, apperr.NotFound("review evidence target not found")
+		return Snapshot{}, false, fmt.Errorf("review: locked review %s is missing", ref.ID)
 	}
 	if err != nil {
 		return Snapshot{}, false, err
