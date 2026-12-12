@@ -89,6 +89,15 @@ describe("procurementFailureFrom", () => {
 		});
 	});
 
+	it("賣家已婉拒有自己的 code", () => {
+		expect(
+			procurementFailureFrom(
+				failure(Code.FailedPrecondition, { reason: "RFQ_DECLINED_BY_SELLER" }),
+				defaults,
+			),
+		).toMatchObject({ code: "RFQ_DECLINED_BY_SELLER", retryable: false });
+	});
+
 	it("沒有收到回應與 unavailable 才可原操作重試", () => {
 		const net = new ConnectError(
 			"x",

@@ -34,10 +34,10 @@ func (w Watcher) Watch(ctx context.Context, buyerID int64, runID uuid.UUID, curs
 		return readRunError(err)
 	}
 	if after+1 < r.MinAvailableSeq {
-		return apperr.FailedPrecondition("這個位置的事件已過保留期").WithReason(apperr.ReasonReplayCursorExpired)
+		return apperr.FailedPrecondition("cursor is older than the retained events").WithReason(apperr.ReasonReplayCursorExpired)
 	}
 	if after > r.LastEventSeq {
-		return apperr.FailedPrecondition("這個位置超前於最新的事件").WithReason(apperr.ReasonReplayCursorAhead)
+		return apperr.FailedPrecondition("cursor is ahead of the latest event").WithReason(apperr.ReasonReplayCursorAhead)
 	}
 	sub, err := w.Hub.Subscribe(runID)
 	if err != nil {

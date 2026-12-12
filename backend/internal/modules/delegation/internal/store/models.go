@@ -106,12 +106,6 @@ type DelegationDelegationAuthorizationAuditLog struct {
 	CreatedAt            time.Time
 }
 
-type DelegationOperationReplay struct {
-	AuditLogID uuid.UUID
-	Response   []byte
-	CreatedAt  time.Time
-}
-
 type DelegationSellerDelegationAuthorization struct {
 	ID                  uuid.UUID
 	TargetStoreID       *int64

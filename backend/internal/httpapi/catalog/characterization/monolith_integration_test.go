@@ -44,6 +44,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -100,6 +101,8 @@ type monolith struct {
 	sellers    *seller.Module
 	srv        *httptest.Server
 	adminToken string
+	delegation *delegation.Module
+	media      *media.Fake
 }
 
 func startMonolith(t *testing.T) *monolith {
@@ -112,6 +115,7 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalogmod.Migrations()},
+		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
@@ -133,14 +137,17 @@ func startMonolith(t *testing.T) *monolith {
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Now: time.Now, Logger: log})
-	catalogModule := catalogmod.New(catalogmod.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	fakeMedia := media.NewFake()
+	catalogModule := catalogmod.New(catalogmod.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: fakeMedia, Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
+	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: sellers, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	subscribeProductAudit(bus, delegations)
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: time.Now, Logger: log}),
+		Delegation: delegations,
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{},
 		IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
@@ -156,7 +163,7 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	ch.GrantAdminOwner(t, id, adminToken)
-	return &monolith{db: d, identity: id, buyers: buyers, sellers: sellers, srv: srv, adminToken: adminToken}
+	return &monolith{media: fakeMedia, db: d, identity: id, buyers: buyers, sellers: sellers, srv: srv, adminToken: adminToken, delegation: delegations}
 }
 
 func (m *monolith) newCustomer(t *testing.T, withStore bool) (token, storeID string) {

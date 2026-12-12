@@ -4,51 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
-
-func (m *Module) LookupOperation(ctx context.Context, in model.OperationAuditInput) (model.AuditLog, bool, error) {
-	if err := validateOperation(in); err != nil {
-		return model.AuditLog{}, false, err
-	}
-	existing, err := m.q(ctx).GetDelegationAuditLogByIdempotencyKey(ctx, store.GetDelegationAuditLogByIdempotencyKeyParams{
-		SessionID: in.SessionID, IdempotencyKey: model.Optional(in.RequestID),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AuditLog{}, false, nil
-	}
-	if err != nil {
-		return model.AuditLog{}, false, fmt.Errorf("delegation：讀取稽核的冪等鍵：%w", err)
-	}
-	if !sameOperation(existing, in) {
-		return model.AuditLog{}, false, model.Deny(model.DenialIdempotencyKeyReused, "request_id 已用於不同的請求內容")
-	}
-	out := toAuditLog(existing)
-	replay, err := m.q(ctx).GetOperationReplay(ctx, existing.ID)
-	switch {
-	case err == nil:
-		out.Replay = replay
-	case !errors.Is(err, pgx.ErrNoRows):
-		return model.AuditLog{}, false, fmt.Errorf("delegation：讀取代行重送的回應：%w", err)
-	}
-	if model.AuditAction(existing.Action) == model.AuditProductBatchUnpublish {
-		items, err := m.q(ctx).ListDelegationAuditLogItems(ctx, existing.ID)
-		if err != nil {
-			return model.AuditLog{}, false, fmt.Errorf("delegation：讀取批次稽核的商品清單：%w", err)
-		}
-		for _, it := range items {
-			out.Items = append(out.Items, model.AuditItem{
-				ResourceID: it.ResourceID, ResourceName: deref(it.ResourceName),
-				VersionBefore: deref(it.ResourceVersionBefore), VersionAfter: deref(it.ResourceVersionAfter),
-			})
-		}
-	}
-	return out, true, nil
-}
 
 func deref[T any](p *T) T {
 	var zero T
@@ -71,8 +33,12 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 		return err
 	}
 	q := m.q(ctx)
+	id := in.AuditID
+	if id == (uuid.UUID{}) {
+		id = m.d.NewID()
+	}
 	row, err := q.InsertSucceededAuditLog(ctx, store.InsertSucceededAuditLogParams{
-		ID:                    m.d.NewID(),
+		ID:                    id,
 		SessionID:             s.ID,
 		ActorAdminID:          s.Actor.AdminID,
 		ActorDisplayName:      s.Actor.DisplayName,
@@ -86,16 +52,12 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 		ResourceName:          model.Optional(truncateRunes(in.ResourceName, model.ResourceNameMaxRunes)),
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
-		IdempotencyKey:        in.RequestID,
 		PayloadHash:           model.Optional(in.PayloadHash),
 		ResourceVersionBefore: in.ResourceVersionBefore,
 		UserAgent:             model.Optional(in.UserAgent),
 		RiskLevel:             string(in.Action.RiskLevel()),
 		Now:                   now,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ErrOperationKeyTaken
-	}
 	if err != nil {
 		return fmt.Errorf("delegation：寫入代行稽核：%w", err)
 	}
@@ -115,11 +77,6 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 	if len(outcome.Items) > 0 && in.Action != model.AuditProductBatchUnpublish {
 		return fmt.Errorf("delegation：只有批次動作的稽核列帶商品清單，卻收到 %s 的 %d 項", in.Action, len(outcome.Items))
 	}
-	if len(outcome.Snapshot) > 0 {
-		if err := q.InsertOperationReplay(ctx, store.InsertOperationReplayParams{AuditLogID: row.ID, Response: outcome.Snapshot, Now: now}); err != nil {
-			return fmt.Errorf("delegation：寫入代行重送的回應：%w", err)
-		}
-	}
 	for _, it := range outcome.Items {
 		before, after := it.VersionBefore, it.VersionAfter
 		if err := q.InsertDelegationAuditLogItem(ctx, store.InsertDelegationAuditLogItemParams{
@@ -132,14 +89,40 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 	return nil
 }
 
-func sameOperation(l store.DelegationAdminOperationAuditLog, in model.OperationAuditInput) bool {
-	if l.Action != string(in.Action) || l.ResourceType != string(in.ResourceType) {
-		return false
+func (m *Module) SucceededOperationExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	ok, err := m.q(ctx).SucceededAuditLogExists(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("delegation：讀取這次代行寫入的稽核列：%w", err)
 	}
-	if in.ResourceID != "" && (l.ResourceID == nil || *l.ResourceID != in.ResourceID) {
-		return false
-	}
-	return l.PayloadHash != nil && *l.PayloadHash == in.PayloadHash
+	return ok, nil
+}
+
+func (m *Module) RecordReplay(ctx context.Context, in model.OperationAuditInput) error {
+	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
+		first, err := m.q(ctx).GetFirstSucceededOperationByRequest(ctx, store.GetFirstSucceededOperationByRequestParams{
+			SessionID: in.SessionID, RequestID: in.RequestID, Action: string(in.Action),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return m.RecordOperation(ctx, in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName})
+		}
+		if err != nil {
+			return fmt.Errorf("delegation：讀取重送的第一次稽核列：%w", err)
+		}
+		outcome := model.OperationOutcome{ResourceID: deref(first.ResourceID), ResourceName: deref(first.ResourceName), VersionAfter: deref(first.ResourceVersionAfter)}
+		if in.Action == model.AuditProductBatchUnpublish {
+			items, err := m.q(ctx).ListDelegationAuditLogItems(ctx, first.ID)
+			if err != nil {
+				return fmt.Errorf("delegation：讀取批次稽核的商品清單：%w", err)
+			}
+			for _, it := range items {
+				outcome.Items = append(outcome.Items, model.AuditItem{
+					ResourceID: it.ResourceID, ResourceName: deref(it.ResourceName),
+					VersionBefore: deref(it.ResourceVersionBefore), VersionAfter: deref(it.ResourceVersionAfter),
+				})
+			}
+		}
+		return m.RecordOperation(ctx, in, outcome)
+	})
 }
 
 func validateOperation(in model.OperationAuditInput) error {

@@ -249,6 +249,59 @@ func (q *Queries) GetDelegationAuditLogByIdempotencyKey(ctx context.Context, arg
 	return i, err
 }
 
+const getFirstSucceededOperationByRequest = `-- name: GetFirstSucceededOperationByRequest :one
+SELECT l.id, l.session_id, l.actor_admin_id, l.actor_display_name, l.target_store_id, l.target_seller_account_id, l.target_store_name, l.origin, l.capability, l.action, l.resource_type, l.resource_id, l.resource_name, l.result, l.biz_code, l.failure_reason, l.request_id, l.correlation_id, l.idempotency_key, l.payload_hash, l.before_snapshot, l.after_snapshot, l.changed_fields, l.resource_version_before, l.resource_version_after, l.user_agent, l.risk_level, l.created_at, l.confirmed_at FROM delegation.admin_operation_audit_logs l
+WHERE l.target_store_id = (SELECT s.target_store_id FROM delegation.delegated_operation_sessions s WHERE s.id = $1)
+  AND l.request_id = $2
+  AND l.action = $3
+  AND l.origin = 'INTERACTIVE' AND l.result = 'SUCCEEDED'
+ORDER BY l.created_at, l.id
+LIMIT 1
+`
+
+type GetFirstSucceededOperationByRequestParams struct {
+	SessionID int64
+	RequestID string
+	Action    string
+}
+
+func (q *Queries) GetFirstSucceededOperationByRequest(ctx context.Context, arg GetFirstSucceededOperationByRequestParams) (DelegationAdminOperationAuditLog, error) {
+	row := q.db.QueryRow(ctx, getFirstSucceededOperationByRequest, arg.SessionID, arg.RequestID, arg.Action)
+	var i DelegationAdminOperationAuditLog
+	err := row.Scan(
+		&i.ID,
+		&i.SessionID,
+		&i.ActorAdminID,
+		&i.ActorDisplayName,
+		&i.TargetStoreID,
+		&i.TargetSellerAccountID,
+		&i.TargetStoreName,
+		&i.Origin,
+		&i.Capability,
+		&i.Action,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ResourceName,
+		&i.Result,
+		&i.BizCode,
+		&i.FailureReason,
+		&i.RequestID,
+		&i.CorrelationID,
+		&i.IdempotencyKey,
+		&i.PayloadHash,
+		&i.BeforeSnapshot,
+		&i.AfterSnapshot,
+		&i.ChangedFields,
+		&i.ResourceVersionBefore,
+		&i.ResourceVersionAfter,
+		&i.UserAgent,
+		&i.RiskLevel,
+		&i.CreatedAt,
+		&i.ConfirmedAt,
+	)
+	return i, err
+}
+
 const insertDelegationAuditLog = `-- name: InsertDelegationAuditLog :one
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
@@ -582,11 +635,10 @@ INSERT INTO delegation.admin_operation_audit_logs (
     $5, $6, $7,
     'INTERACTIVE', $8, $9, $10, $11::text, $12,
     'SUCCEEDED',
-    $13, $14, $15::text, $16,
-    $17, $18,
-    $19, $20::timestamptz, date_trunc('second', $20::timestamptz)
+    $13, $14, NULL, $15,
+    $16, $17,
+    $18, $19::timestamptz, date_trunc('second', $19::timestamptz)
 )
-ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
@@ -605,7 +657,6 @@ type InsertSucceededAuditLogParams struct {
 	ResourceName          *string
 	RequestID             string
 	CorrelationID         string
-	IdempotencyKey        string
 	PayloadHash           *string
 	ResourceVersionBefore *int64
 	UserAgent             *string
@@ -629,7 +680,6 @@ func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceed
 		arg.ResourceName,
 		arg.RequestID,
 		arg.CorrelationID,
-		arg.IdempotencyKey,
 		arg.PayloadHash,
 		arg.ResourceVersionBefore,
 		arg.UserAgent,
@@ -859,4 +909,15 @@ func (q *Queries) SetAuditLogOutcome(ctx context.Context, arg SetAuditLogOutcome
 		&i.ConfirmedAt,
 	)
 	return i, err
+}
+
+const succeededAuditLogExists = `-- name: SucceededAuditLogExists :one
+SELECT EXISTS (SELECT 1 FROM delegation.admin_operation_audit_logs WHERE id = $1 AND result = 'SUCCEEDED')
+`
+
+func (q *Queries) SucceededAuditLogExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, succeededAuditLogExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

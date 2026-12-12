@@ -62,7 +62,7 @@ func notReady(msg string) error {
 
 func checkPublishable(req store.ProcurementRequest) error {
 	if !search.Searchable(req.Status) {
-		return notReady("需求還沒有備妥，不能發布詢價")
+		return notReady("request is not ready to publish an rfq")
 	}
 	return nil
 }

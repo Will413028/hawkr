@@ -97,6 +97,8 @@ func f(ctx context.Context, err error) error {
 	_ = apperr.PermissionDenied("需要" + "登入")
 	_ = apperr.InvalidInput(fmt.Sprintf("bad %d", 1))
 	_ = other.Thing("字串")
+	_ = apperr.FailedPrecondition("the post has a pending review").WithReason(apperr.ReasonX)
+	_ = apperr.FailedPrecondition("沒有原因的句子").WithCause(err)
 	return nil
 }
 `
@@ -104,11 +106,11 @@ func f(ctx context.Context, err error) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 4 {
-		t.Fatalf("要抓到 4 處（Unavailable 的句子、兩段相加各一、Sprintf 的格式字串），實際 %d：%v", len(got), got)
+	if len(got) != 5 {
+		t.Fatalf("要抓到 5 處（Unavailable 的句子、兩段相加各一、Sprintf 的格式字串、沒帶 WithReason 的 FailedPrecondition），實際 %d：%v", len(got), got)
 	}
 	for _, v := range got {
-		if strings.Contains(v, "other") || strings.Contains(v, `"%s"`) || strings.Contains(v, "ProductID") {
+		if strings.Contains(v, "pending review") || strings.Contains(v, "other") || strings.Contains(v, `"%s"`) || strings.Contains(v, "ProductID") {
 			t.Errorf("不該被抓：%s", v)
 		}
 	}

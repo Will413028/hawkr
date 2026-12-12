@@ -101,6 +101,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Deps struct {
@@ -112,6 +113,7 @@ type Deps struct {
 	SocialProducts httpsocial.Products
 	Deletion       *accountdeletion.Module
 	Delegation     *delegation.Module
+	Idempotency    *idempotency.Store
 	Discovery      *discovery.Module
 
 	ReviewQueue *reviewqueue.Module
@@ -187,6 +189,9 @@ const compressMinBytes = 1 << 10
 func NewHandler(deps Deps) (http.Handler, error) {
 	if deps.Delegation == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAdminService 需要 Delegation")
+	}
+	if deps.Idempotency == nil {
+		return nil, fmt.Errorf("httpapi：店家寫入需要 Idempotency")
 	}
 	if deps.Deletion == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAppService 需要 Deletion")
@@ -271,9 +276,13 @@ func mediaUploads(m *media.Module) httpmedia.DelegatedUploads {
 	return m
 }
 
+func delegableProcedures() []string {
+	return httpcatalog.DelegatedDeclaration.Procedures()
+}
+
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
 	return []connect.HandlerOption{
-		connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)),
+		connect.WithInterceptors(rpc.NewInterceptor(log, delegableProcedures()...), adminauth.NewInterceptor(log)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 		connect.WithCompressMinBytes(compressMinBytes),
 	}
@@ -373,7 +382,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	}
 	var h http.Handler = mux
 	h = withSubject(deps.OriginAuth, deps.ClientIP, deps.Now, h)
-	h = withSession(deps.Identity, deps.Logger, h)
+	h = withSession(deps.Identity, deps.Logger, rpc.NewDelegable(delegableProcedures()...), h)
 	h = withCookieCSRF(cookieCSRFOrigins(deps.WebOrigin, deps.Origins), h)
 	h = csrf.Handler(h)
 	h = withPaymentWebhook(deps.Payment, deps.Logger, h)
@@ -492,20 +501,15 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
-	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Images, deps.Logger)
+	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Delegation, deps.Idempotency, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, opts...))
 	catalogDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpcatalog.DelegatedDeclaration)
 	if err != nil {
 		return nil, err
 	}
-	delegatedCatalog, err := httpcatalog.NewDelegated(deps.Delegation, deps.Catalog, deps.Images, deps.Logger)
-	if err != nil {
-		return nil, err
-	}
-	add(catalogv1alpha1connect.NewCatalogDelegatedServiceHandler(delegatedCatalog, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
+	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
 	catalogAdmin, err := httpcatalog.NewAdmin(deps.Catalog, deps.Images)
 	if err != nil {
 		return nil, err
@@ -586,7 +590,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
+	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Idempotency, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

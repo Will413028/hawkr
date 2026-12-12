@@ -134,10 +134,10 @@ const (
 	// run 的狀態不允許這個命令，因為它已不在進行中（搭配 failed_precondition）：ResumeRun。client 重讀 GetSnapshot。
 	ErrorReason_RUN_NOT_ACTIVE ErrorReason = 30
 	// 被接受的賣家回價版本已過有效期（搭配 failed_precondition）：AcceptSellerQuote。不可接受，也不自動改接受別版。
-	ErrorReason_RFQ_RESPONSE_EXPIRED ErrorReason = 31
-	// 賣家對這筆詢價已經不能再寫入（搭配 failed_precondition）：賣家已婉拒、這張需求已有進行中的成交、買家已刪除，或回價期限已過。
-	// SellerProcurementAppService 的 SubmitSellerResponse、WithdrawSellerResponse、UpsertSellerResponseDraft。
-	ErrorReason_RFQ_RECIPIENT_CLOSED ErrorReason = 32
+	ErrorReason_RFQ_RESPONSE_EXPIRED         ErrorReason = 31
+	ErrorReason_RFQ_DECLINED_BY_SELLER       ErrorReason = 62
+	ErrorReason_RFQ_REQUESTER_DELETED        ErrorReason = 63
+	ErrorReason_RFQ_RESPONSE_DEADLINE_PASSED ErrorReason = 64
 	// 同一張需求已經有進行中的成交（搭配 failed_precondition）：AcceptSellerQuote。ErrorInfo.metadata 的 orderNo 是既有訂單，
 	// client 引導買家去付款，不是叫他重新接受。
 	ErrorReason_RFQ_CHECKOUT_ALREADY_ACTIVE ErrorReason = 33
@@ -195,6 +195,8 @@ const (
 	ErrorReason_INSUFFICIENT_STOCK           ErrorReason = 57
 	ErrorReason_CART_LINE_LIMIT_REACHED      ErrorReason = 58
 	ErrorReason_RESTOCK_PRODUCT_DISCONTINUED ErrorReason = 59
+	ErrorReason_IDEMPOTENCY_KEY_REUSED       ErrorReason = 60
+	ErrorReason_REQUEST_IN_PROGRESS          ErrorReason = 61
 )
 
 // Enum value maps for ErrorReason.
@@ -232,7 +234,9 @@ var (
 		29: "APPROVAL_ALREADY_RESOLVED",
 		30: "RUN_NOT_ACTIVE",
 		31: "RFQ_RESPONSE_EXPIRED",
-		32: "RFQ_RECIPIENT_CLOSED",
+		62: "RFQ_DECLINED_BY_SELLER",
+		63: "RFQ_REQUESTER_DELETED",
+		64: "RFQ_RESPONSE_DEADLINE_PASSED",
 		33: "RFQ_CHECKOUT_ALREADY_ACTIVE",
 		35: "AGENT_MONTHLY_QUOTA_EXCEEDED",
 		36: "IMAGE_QUOTA_EXCEEDED",
@@ -259,6 +263,8 @@ var (
 		57: "INSUFFICIENT_STOCK",
 		58: "CART_LINE_LIMIT_REACHED",
 		59: "RESTOCK_PRODUCT_DISCONTINUED",
+		60: "IDEMPOTENCY_KEY_REUSED",
+		61: "REQUEST_IN_PROGRESS",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":     0,
@@ -293,7 +299,9 @@ var (
 		"APPROVAL_ALREADY_RESOLVED":    29,
 		"RUN_NOT_ACTIVE":               30,
 		"RFQ_RESPONSE_EXPIRED":         31,
-		"RFQ_RECIPIENT_CLOSED":         32,
+		"RFQ_DECLINED_BY_SELLER":       62,
+		"RFQ_REQUESTER_DELETED":        63,
+		"RFQ_RESPONSE_DEADLINE_PASSED": 64,
 		"RFQ_CHECKOUT_ALREADY_ACTIVE":  33,
 		"AGENT_MONTHLY_QUOTA_EXCEEDED": 35,
 		"IMAGE_QUOTA_EXCEEDED":         36,
@@ -320,6 +328,8 @@ var (
 		"INSUFFICIENT_STOCK":           57,
 		"CART_LINE_LIMIT_REACHED":      58,
 		"RESTOCK_PRODUCT_DISCONTINUED": 59,
+		"IDEMPOTENCY_KEY_REUSED":       60,
+		"REQUEST_IN_PROGRESS":          61,
 	}
 )
 
@@ -354,7 +364,7 @@ var File_hawkr_common_v1alpha1_error_reason_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xee\f\n" +
+	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xfe\r\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10VERSION_CONFLICT\x10\x01\x12\x14\n" +
@@ -388,8 +398,10 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x10APPROVAL_PENDING\x10\x1c\x12\x1d\n" +
 	"\x19APPROVAL_ALREADY_RESOLVED\x10\x1d\x12\x12\n" +
 	"\x0eRUN_NOT_ACTIVE\x10\x1e\x12\x18\n" +
-	"\x14RFQ_RESPONSE_EXPIRED\x10\x1f\x12\x18\n" +
-	"\x14RFQ_RECIPIENT_CLOSED\x10 \x12\x1f\n" +
+	"\x14RFQ_RESPONSE_EXPIRED\x10\x1f\x12\x1a\n" +
+	"\x16RFQ_DECLINED_BY_SELLER\x10>\x12\x19\n" +
+	"\x15RFQ_REQUESTER_DELETED\x10?\x12 \n" +
+	"\x1cRFQ_RESPONSE_DEADLINE_PASSED\x10@\x12\x1f\n" +
 	"\x1bRFQ_CHECKOUT_ALREADY_ACTIVE\x10!\x12 \n" +
 	"\x1cAGENT_MONTHLY_QUOTA_EXCEEDED\x10#\x12\x18\n" +
 	"\x14IMAGE_QUOTA_EXCEEDED\x10$\x12\x18\n" +
@@ -415,7 +427,9 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x1cCONTENT_MATCH_REVIEW_PENDING\x108\x12\x16\n" +
 	"\x12INSUFFICIENT_STOCK\x109\x12\x1b\n" +
 	"\x17CART_LINE_LIMIT_REACHED\x10:\x12 \n" +
-	"\x1cRESTOCK_PRODUCT_DISCONTINUED\x10;\"\x04\b\"\x10\"*\x13RFQ_ALREADY_AWARDEDB\x82\x02\n" +
+	"\x1cRESTOCK_PRODUCT_DISCONTINUED\x10;\x12\x1a\n" +
+	"\x16IDEMPOTENCY_KEY_REUSED\x10<\x12\x17\n" +
+	"\x13REQUEST_IN_PROGRESS\x10=\"\x04\b \x10 \"\x04\b\"\x10\"*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDEDB\x82\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x10ErrorReasonProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (

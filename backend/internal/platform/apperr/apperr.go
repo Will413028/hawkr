@@ -64,130 +64,26 @@ type Reason struct{ name string }
 
 func (r Reason) String() string { return r.name }
 
-var reasons []Reason
-
-func newReason(name string) Reason {
-	r := Reason{name}
-	reasons = append(reasons, r)
-	return r
+func Recorded(kind, reason string) (*Error, bool) {
+	for k := KindInternal; k <= KindResourceExhausted; k++ {
+		if k.String() != kind {
+			continue
+		}
+		e := &Error{kind: k}
+		if reason == "" {
+			return e, true
+		}
+		for _, r := range allReasons {
+			if r.name == reason {
+				return e.WithReason(r), true
+			}
+		}
+		return nil, false
+	}
+	return nil, false
 }
 
-func Reasons() []Reason { return append([]Reason(nil), reasons...) }
-
-var ReasonVersionConflict = newReason("VERSION_CONFLICT")
-
-var ReasonSellerSuspended = newReason("SELLER_SUSPENDED")
-
-var ReasonProspectMatchFound = newReason("PROSPECT_MATCH_FOUND")
-
-var ReasonProspectTaxIDHeld = newReason("PROSPECT_TAX_ID_HELD")
-
-var ReasonAgreementOutdated = newReason("AGREEMENT_OUTDATED")
-
-var ReasonSellerRequirementMissing = newReason("SELLER_REQUIREMENT_MISSING")
-
-var ReasonStoreOpeningSuspended = newReason("STORE_OPENING_SUSPENDED")
-
-var ReasonStoreOpeningTerminated = newReason("STORE_OPENING_TERMINATED")
-
-var ReasonAccountHasStore = newReason("ACCOUNT_HAS_STORE")
-
-var ReasonAccountSuspended = newReason("ACCOUNT_SUSPENDED")
-
-var ReasonIdentityAlreadyLinked = newReason("IDENTITY_ALREADY_LINKED")
-
-var ReasonReauthenticationRequired = newReason("REAUTHENTICATION_REQUIRED")
-
-var ReasonContactEmailRequired = newReason("CONTACT_EMAIL_REQUIRED")
-
-var ReasonContentTakedownActive = newReason("CONTENT_TAKEDOWN_ACTIVE")
-
-var ReasonReviewAlreadyExists = newReason("REVIEW_ALREADY_EXISTS")
-
-var ReasonOrderNotReviewable = newReason("ORDER_NOT_REVIEWABLE")
-
-var ReasonReviewWindowExpired = newReason("REVIEW_WINDOW_EXPIRED")
-
-var ReasonReviewNotReplyable = newReason("REVIEW_NOT_REPLYABLE")
-
-var ReasonSelfMessageNotAllowed = newReason("SELF_MESSAGE_NOT_ALLOWED")
-
-var ReasonStoreClosed = newReason("STORE_CLOSED")
-
-var ReasonChatBlocked = newReason("CHAT_BLOCKED")
-
-var ReasonReceiverDeleted = newReason("RECEIVER_DELETED")
-
-var ReasonCrmTagNameTaken = newReason("CRM_TAG_NAME_TAKEN")
-
-var ReasonCrmTagLimit = newReason("CRM_TAG_LIMIT")
-
-var ReasonReplayCursorExpired = newReason("REPLAY_CURSOR_EXPIRED")
-
-var ReasonReplayCursorAhead = newReason("REPLAY_CURSOR_AHEAD")
-
-var ReasonRequirementNotReady = newReason("REQUIREMENT_NOT_READY")
-
-var ReasonApprovalPending = newReason("APPROVAL_PENDING")
-
-var ReasonApprovalAlreadyResolved = newReason("APPROVAL_ALREADY_RESOLVED")
-
-var ReasonRunNotActive = newReason("RUN_NOT_ACTIVE")
-
-var ReasonRfqResponseExpired = newReason("RFQ_RESPONSE_EXPIRED")
-
-var ReasonRfqRecipientClosed = newReason("RFQ_RECIPIENT_CLOSED")
-
-var ReasonRfqCheckoutAlreadyActive = newReason("RFQ_CHECKOUT_ALREADY_ACTIVE")
-
-var ReasonAgentMonthlyQuotaExceeded = newReason("AGENT_MONTHLY_QUOTA_EXCEEDED")
-
-var ReasonImageQuotaExceeded = newReason("IMAGE_QUOTA_EXCEEDED")
-
-var ReasonImageSafetyBlocked = newReason("IMAGE_SAFETY_BLOCKED")
-
-var ReasonImageRecitationBlocked = newReason("IMAGE_RECITATION_BLOCKED")
-
-var ReasonImageNotProduced = newReason("IMAGE_NOT_PRODUCED")
-
-var ReasonProcurementRunInProgress = newReason("PROCUREMENT_RUN_IN_PROGRESS")
-
-var ReasonAssistantTurnInProgress = newReason("ASSISTANT_TURN_IN_PROGRESS")
-
-var ReasonAssistantTurnFailed = newReason("ASSISTANT_TURN_FAILED")
-
-var ReasonCouponCampaignNotActive = newReason("COUPON_CAMPAIGN_NOT_ACTIVE")
-
-var ReasonCouponOutsideWindow = newReason("COUPON_OUTSIDE_WINDOW")
-
-var ReasonCouponNotEligible = newReason("COUPON_NOT_ELIGIBLE")
-
-var ReasonCouponStoreSuspended = newReason("COUPON_STORE_SUSPENDED")
-
-var ReasonCouponIssueLimitReached = newReason("COUPON_ISSUE_LIMIT_REACHED")
-
-var ReasonCouponQuotaExceeded = newReason("COUPON_QUOTA_EXCEEDED")
-
-var ReasonCouponStoreNotFound = newReason("COUPON_STORE_NOT_FOUND")
-
-var ReasonCouponStoreNotPublic = newReason("COUPON_STORE_NOT_PUBLIC")
-
-var ReasonRestockSKUInStock = newReason("RESTOCK_SKU_IN_STOCK")
-
-var ReasonProductNotPublished = newReason("PRODUCT_NOT_PUBLISHED")
-
-var ReasonProductNotPurchasable = newReason("PRODUCT_NOT_PURCHASABLE")
-
-var ReasonShippingFeeNotConfigured = newReason("SHIPPING_FEE_NOT_CONFIGURED")
-
-var ReasonProductHasActiveMeasure = newReason("PRODUCT_HAS_ACTIVE_MEASURE")
-
-var ReasonContentMatchReviewPending = newReason("CONTENT_MATCH_REVIEW_PENDING")
-
-var ReasonInsufficientStock = newReason("INSUFFICIENT_STOCK")
-
-var ReasonCartLineLimitReached = newReason("CART_LINE_LIMIT_REACHED")
-var ReasonRestockProductDiscontinued = newReason("RESTOCK_PRODUCT_DISCONTINUED")
+func Reasons() []Reason { return slices.Clone(allReasons) }
 
 type FieldViolation struct {
 	Field   string

@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 147 份 ADR：現行有效 112 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 151 份 ADR：現行有效 116 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -24,6 +24,10 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-12 | [詢價停止寫入依原因拆成各自的 ErrorReason，讀取面以 enum 暴露關閉原因](2026-12-12-rfq-write-closure-reasons-by-cause.md) |  |
+| 2026-12-12 | [業務錯誤的使用者句子屬於 ErrorReason，回應時依請求語系組字；冪等重播也依當次語系重組](2026-12-12-error-sentence-belongs-to-reason.md) |  |
+| 2026-12-11 | [寫入的防重送是 API 層單一元件：範圍是被操作的店家＋方法＋request_id，店主與代行共用](2026-12-11-single-store-scoped-idempotency-layer.md) |  |
+| 2026-12-11 | [代行治理改走 Connect：稽核動作與能力是 delegation 擁有的 proto enum，由宣告表命名](2026-12-11-delegation-governance-connect-enums.md) |  |
 | 2026-12-10 | [代行的理由只記在 session，賣家透明度改成一律可見的活動頁＋結束摘要](2026-12-10-delegation-reason-per-session-and-seller-activity-log.md) | accepted（Will，2026-12-10）；取代… |
 | 2026-12-10 | [代行與店主共用同一支資源 service：代行是另一種身分，不是另一套 API](2026-12-10-delegated-access-same-resource-service.md) | accepted（Will，2026-12-10）；取代 `2026-12-08-delegation-module-consolidated.md`「代行 C… |
 | 2026-12-09 | [對外 API 的行為寫在模組規格，proto 不寫說明](2026-12-09-api-semantics-in-module-specs.md) |  |
@@ -39,7 +43,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史） |
+| 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史）；「代行 Connect… |
 | 2026-12-06 | [身分驗證自建：Google、LINE 聯合登入、opaque session 與後端 OAuth（整合版）](2026-12-06-identity-self-hosted-federated-login-consolidated.md) | accepted（整合並取代 `2026-10-30-identity-self-hosted-federated-login.md` 的原決策與 4 則修訂；… |
 | 2026-11-22 | [停用身分的事實與守門只在擁有者](2026-11-22-deactivated-identity-guard-at-owner.md) |  |
 | 2026-10-29 | [帳號停權的單一入口、受限登入與檢舉案件粒度](2026-10-29-account-suspension-and-moderation.md) |  |

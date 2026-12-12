@@ -493,8 +493,8 @@ ProductService,GetProductList,product-service,http: catalog Public／賣家 App�
 ProductService,GetProductForAdmin,product-service,http: catalog Admin Connect 商品詳情（B4-3）
 ProductService,UpdateProductStatus,product-service,http: admin 強制下架改成商品限制措施（B4-5、D7）
 ProductService,UpdateSellerProductStatus,product-service,http: catalog 賣家 App 上下架 active／archived（B4-3、D16）
-ProductService,BatchUpdateSellerProductStatus,product-service,http: CatalogDelegatedService 批次下架（B4-5d、D9）
-ProductService,BatchGetSellerProductsForDelegation,product-service,http: CatalogDelegatedService 批次讀取（B4-5d、D9）
+ProductService,BatchUpdateSellerProductStatus,product-service,http: SellerCatalogAppService.BatchArchiveProducts（店主與代行共用，B4-6b2a3、D74）
+ProductService,BatchGetSellerProductsForDelegation,product-service,http: SellerCatalogAppService.ListMyProducts、GetMyProduct（店主與代行共用，B4-6b2a3、D74）
 ProductService,PurgeProductCache,product-service,removed: 無 client（B4 D5）
 ProductService,DeductStock,product-service,api: catalog 扣庫存（stock_movements 冪等，D2）；B8 前經 legacy/catalogserver（D1）
 ProductService,RestoreStock,product-service,api: catalog 依原扣減歸還（D2）；B8 前經 legacy/catalogserver 與 catalogconsumer（D1）

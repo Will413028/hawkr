@@ -55,7 +55,8 @@ type Deps struct {
 }
 
 type auditor interface {
-	LookupOperation(ctx context.Context, in model.OperationAuditInput) (model.AuditLog, bool, error)
+	RecordReplay(ctx context.Context, in model.OperationAuditInput) error
+	SucceededOperationExists(ctx context.Context, id uuid.UUID) (bool, error)
 	RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
@@ -64,7 +65,6 @@ type auditor interface {
 	ConfirmDelegationAudit(ctx context.Context, in model.AuditConfirmInput) (model.AuditLog, error)
 	ConfirmDelegationAudits(ctx context.Context, items []model.AuditConfirmInput) ([]model.AuditLog, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
-	DeleteEndedSessionReplays(ctx context.Context) (int64, error)
 }
 
 type Module struct {
@@ -74,6 +74,7 @@ type Module struct {
 	authorization        *authorization.Module
 	audit                auditor
 	session              *session.Module
+	newID                func() uuid.UUID
 }
 
 func storeStateOf(s Seller) func(context.Context, int64) (model.StoreState, error) {
@@ -146,6 +147,7 @@ func New(d Deps) *Module {
 		cancelStoreSchedules: cancelStoreSchedules,
 		session:              s,
 		audit:                auditModule,
+		newID:                d.NewID,
 		seller:               d.Seller,
 		logger:               d.Logger,
 		authorization: authorization.New(authorization.Deps{
@@ -214,6 +216,7 @@ const (
 	CapabilityProductsRead    = model.CapabilityProductsRead
 	CapabilityProductsWrite   = model.CapabilityProductsWrite
 	CapabilityProductsPublish = model.CapabilityProductsPublish
+	CapabilityProductsDelete  = model.CapabilityProductsDelete
 	CapabilityPostsRead       = model.CapabilityPostsRead
 	CapabilityMediaUpload     = model.CapabilityMediaUpload
 	CapabilityPostsWrite      = model.CapabilityPostsWrite
@@ -266,6 +269,10 @@ const (
 	AuditProductPublish        = model.AuditProductPublish
 	AuditProductUnpublish      = model.AuditProductUnpublish
 	AuditProductBatchUnpublish = model.AuditProductBatchUnpublish
+	AuditProductDelete         = model.AuditProductDelete
+	AuditProductStockAdjust    = model.AuditProductStockAdjust
+	AuditProductStockSet       = model.AuditProductStockSet
+	AuditProductDraft          = model.AuditProductDraft
 	AuditPostCreate            = model.AuditPostCreate
 	AuditPostUpdate            = model.AuditPostUpdate
 	AuditPostPublish           = model.AuditPostPublish
@@ -452,10 +459,7 @@ func (m *Module) storeNotDelegable(ctx context.Context, storeID int64) error {
 
 func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) error {
 	if e.Actor != nil {
-		if e.Snapshot == nil {
-			return fmt.Errorf("delegation：代行發布貼文 %s 的事件沒有帶寫入後的快照", e.PostID)
-		}
-		return m.recordPostWriteBy(ctx, postPublishWrite, e.Actor, e.PostID, e.StoreID, e.Preview, e.Version, *e.Snapshot)
+		return m.recordPostWriteBy(ctx, postPublishWrite, e.Actor, e.PostID, e.StoreID, e.Preview, e.Version)
 	}
 	if e.Origin != social.OriginScheduled || e.ScheduledBy.Kind != social.ScheduleByDelegation {
 		return nil

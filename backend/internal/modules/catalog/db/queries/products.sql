@@ -1,20 +1,13 @@
 
--- name: InsertProduct :execrows
-INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, searchable_text, low_stock_threshold, request_id, request_hash, created_at, updated_at)
+-- name: InsertProduct :exec
+INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, searchable_text, low_stock_threshold, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(store_id), sqlc.arg(category_id), sqlc.arg(title), sqlc.arg(description), sqlc.arg(status), sqlc.narg(first_published_at),
-        sqlc.arg(min_price), sqlc.arg(max_price), sqlc.arg(searchable_text), sqlc.narg(low_stock_threshold), sqlc.arg(request_id), sqlc.arg(request_hash), sqlc.arg(now), sqlc.arg(now))
-ON CONFLICT DO NOTHING;
-
--- name: GetProductByRequest :one
-SELECT id, request_hash, deleted_at FROM catalog.products WHERE store_id = sqlc.arg(store_id) AND request_id = sqlc.arg(request_id);
+        sqlc.arg(min_price), sqlc.arg(max_price), sqlc.arg(searchable_text), sqlc.narg(low_stock_threshold), sqlc.arg(now), sqlc.arg(now));
 
 -- name: LockOwnProduct :one
 SELECT id, title, status, first_published_at, content_version FROM catalog.products
 WHERE id = sqlc.arg(id) AND store_id = sqlc.arg(store_id) AND deleted_at IS NULL
 FOR UPDATE;
-
--- name: OwnProductDeleted :one
-SELECT EXISTS (SELECT 1 FROM catalog.products WHERE id = sqlc.arg(id) AND store_id = sqlc.arg(store_id) AND deleted_at IS NOT NULL);
 
 -- name: UpdateProductContent :exec
 UPDATE catalog.products

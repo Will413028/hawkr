@@ -21,7 +21,7 @@ ORDER BY p.published_at DESC, p.id DESC
 LIMIT @page_size;
 
 -- name: ListSellerResponseStates :many
-SELECT r.publication_id, r.latest_version, r.withdrawn_version, v.valid_until, (d.seller_response_id IS NOT NULL)::boolean AS has_draft
+SELECT r.publication_id, r.latest_version, r.withdrawn_version, r.write_closed_at, v.valid_until, (d.seller_response_id IS NOT NULL)::boolean AS has_draft
 FROM procurement.seller_responses r
 LEFT JOIN procurement.seller_response_versions v ON v.seller_response_id = r.id AND v.version = r.latest_version
 LEFT JOIN procurement.seller_response_drafts d ON d.seller_response_id = r.id
@@ -43,6 +43,9 @@ SELECT buyer_id FROM procurement.rfq_publications WHERE id = @id FOR SHARE;
 
 -- name: HasActiveAcceptance :one
 SELECT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances WHERE request_id = @request_id AND state = 'ACTIVE') AS active;
+
+-- name: ListActiveAcceptanceRequests :many
+SELECT DISTINCT request_id FROM procurement.buyer_quote_acceptances WHERE request_id = ANY(@request_ids::uuid[]) AND state = 'ACTIVE';
 
 -- name: GetSellerDraft :one
 SELECT * FROM procurement.seller_response_drafts WHERE seller_response_id = @seller_response_id;

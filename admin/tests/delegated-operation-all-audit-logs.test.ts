@@ -140,6 +140,24 @@ test("被拒絕的上傳列（MEDIA_UPLOAD／media）可以解析，不會讓整
 	assert.equal(parsed.records[0].resourceType, "media");
 });
 
+test("商品刪除、庫存調整、庫存設定、存為草稿的稽核列可以解析，不會讓整頁 fail-closed", () => {
+	for (const action of [
+		"PRODUCT_DELETE",
+		"PRODUCT_STOCK_ADJUST",
+		"PRODUCT_STOCK_SET",
+		"PRODUCT_DRAFT",
+	]) {
+		const parsed = parseDelegatedAuditLogPage({
+			...PAGE,
+			records: [
+				{ ...ENTRY, action, actionLabel: "", capability: "products.write" },
+			],
+		});
+		assert.ok(parsed, `${action} 的頁面被拒絕`);
+		assert.equal(parsed.records[0].action, action);
+	}
+});
+
 test("真的空集合是合法回應，不得與解析失敗混為一談", () => {
 	const empty = parseDelegatedAuditLogPage({
 		records: [],

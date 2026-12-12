@@ -460,7 +460,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				return err
 			}
 			if lockedReview.Version != in.ExpectedVersion {
-				return apperr.VersionConflict("待審項目已被修改，請重新讀取後再送出")
+				return apperr.VersionConflict("review item was modified")
 			}
 			if lockedReview.Status != string(model.MatchReviewOpen) {
 				return apperr.FailedPrecondition("這個待審項目已結案")

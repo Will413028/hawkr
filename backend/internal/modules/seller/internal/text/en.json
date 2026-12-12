@@ -174,9 +174,6 @@
     "report.supplement_limit": {
       "message": "{max, plural, one {This report has already been supplemented {max} time and cannot be supplemented again.} other {This report has already been supplemented {max} times and cannot be supplemented again.}}"
     },
-    "shipping_fee.already_exists": {
-      "message": "This store already has shipping fee settings. Include the version you read to update them."
-    },
     "shipping_fee.flat_fee_negative": {
       "message": "The flat shipping fee cannot be negative."
     },
@@ -186,9 +183,6 @@
     "shipping_fee.not_configured": {
       "message": "This store has not set up shipping fees yet."
     },
-    "shipping_fee.settings_not_found": {
-      "message": "Shipping fee settings could not be found."
-    },
     "shipping_fee.subtotal_negative": {
       "message": "The item subtotal cannot be negative."
     },
@@ -197,9 +191,6 @@
     },
     "shipping_fee.threshold_requires_positive_flat_fee": {
       "message": "A free shipping threshold requires a flat shipping fee greater than 0."
-    },
-    "shipping_fee.version_conflict": {
-      "message": "The shipping fee settings have changed."
     },
     "shipping_fee.version_invalid": {
       "message": "The settings version cannot be negative."

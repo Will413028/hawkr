@@ -26,11 +26,12 @@ var DelegationAuditActions = map[string]struct{}{
 	"STOREFRONT_UPDATE": {}, "STOREFRONT_LOGO_UPDATE": {}, "STOREFRONT_COVER_UPDATE": {},
 	"PRODUCT_CREATE": {}, "PRODUCT_UPDATE": {}, "PRODUCT_PUBLISH": {},
 	"PRODUCT_UNPUBLISH": {}, "PRODUCT_BATCH_UNPUBLISH": {},
+	"PRODUCT_DELETE": {}, "PRODUCT_STOCK_ADJUST": {}, "PRODUCT_STOCK_SET": {}, "PRODUCT_DRAFT": {},
 	"POST_CREATE": {}, "POST_UPDATE": {}, "POST_PUBLISH": {},
 	"POST_UNPUBLISH": {}, "POST_SCHEDULE": {},
 	"ORDER_PII_REVEAL": {},
 	"STOREFRONT_READ":  {}, "PRODUCT_READ": {}, "POST_READ": {}, "ORDER_READ": {},
-	"AUDIT_CORRECTION": {},
+	"AUDIT_CORRECTION": {}, "MEDIA_UPLOAD": {},
 }
 
 func IsKnownDelegationAuditAction(action string) bool {

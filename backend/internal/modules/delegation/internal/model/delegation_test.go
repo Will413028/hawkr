@@ -10,24 +10,31 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func TestCapabilitiesAreTheClosedTen(t *testing.T) {
-	want := []Capability{
+func TestCapabilitiesAreTheClosedEleven(t *testing.T) {
+	defaults := []Capability{
 		"storefront.read", "storefront.write", "products.read", "products.write", "products.publish",
 		"posts.read", "posts.write", "posts.publish", "orders.read", "media.upload",
 	}
-	if got := Capabilities(); !slices.Equal(got, want) {
+	all := slices.Insert(slices.Clone(defaults), 5, "products.delete")
+	if got := Capabilities(); !slices.Equal(got, all) {
 		t.Fatalf("Capabilities() = %v", got)
+	}
+	if got := DefaultCapabilities(); !slices.Equal(got, defaults) {
+		t.Fatalf("DefaultCapabilities() = %v", got)
+	}
+	if !CapabilityProductsDelete.Valid() {
+		t.Error("products.delete 應是可授權的能力")
 	}
 	for _, c := range []Capability{"STOREFRONT.READ", "orders.write", "payments.read", ""} {
 		if c.Valid() {
-			t.Errorf("%q 不在封閉的十個值內", c)
+			t.Errorf("%q 不在封閉的十一個值內", c)
 		}
 	}
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 20 {
-		t.Fatalf("登錄的動作 %d 個，預期 20", n)
+	if n := len(AuditActions()); n != 24 {
+		t.Fatalf("登錄的動作 %d 個，預期 24", n)
 	}
 	cases := []struct {
 		action AuditAction
@@ -36,6 +43,10 @@ func TestAuditActionRules(t *testing.T) {
 	}{
 		{AuditProductUpdate, RiskMedium, "編輯商品"},
 		{AuditProductPublish, RiskHigh, "上架商品"},
+		{AuditProductDelete, RiskHigh, "刪除商品"},
+		{AuditProductStockAdjust, RiskMedium, "調整庫存"},
+		{AuditProductStockSet, RiskMedium, "設定庫存"},
+		{AuditProductDraft, RiskHigh, "商品轉為草稿"},
 		{AuditOrderPIIReveal, RiskHigh, "查看訂單完整收件資訊"},
 		{AuditOrderRead, RiskLow, "查看訂單（被拒絕）"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},

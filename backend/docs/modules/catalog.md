@@ -13,10 +13,10 @@
 | 表 | 內容 |
 |---|---|
 | `categories` | 兩層分類樹；名稱 `LocalizedText`（JSONB，必有 zh-TW）；葉節點有 `shopify_taxonomy_id` |
-| `products` | 商品：`DRAFT`／`ACTIVE`／`ARCHIVED`、`deleted_at`、價格區間、反正規化計數、描述區塊 JSON、`searchable_text`（含選項軸名稱與值，pg_trgm GIN 索引）、`content_version`（etag）、`low_stock_threshold`（選填，預設 5）、`request_id`＋`request_hash`（建立的冪等） |
+| `products` | 商品：`DRAFT`／`ACTIVE`／`ARCHIVED`、`deleted_at`、價格區間、反正規化計數、描述區塊 JSON、`searchable_text`（含選項軸名稱與值，pg_trgm GIN 索引）、`content_version`（etag）、`low_stock_threshold`（選填，預設 5） |
 | `product_option_axes`、`product_option_values` | 0–2 個選項軸與有序的值 |
 | `product_skus` | 選項值的組合；`price`、`compare_at_price`、`stock_qty`、`deleted_at` |
-| `stock_operations`、`stock_movements` | 庫存帳本：一次操作一列（冪等鍵：結帳的操作全域唯一、賣家調整依 `store_id` 在店家內唯一，各一個部分唯一索引），明細是有號 delta；賣家的 `ADJUST`／`SET` 操作記 `request_hash` |
+| `stock_operations`、`stock_movements` | 庫存帳本：一次操作一列（冪等鍵只有結帳的 `DEDUCT`／`RESTORE` 有，全域唯一，一個部分唯一索引；賣家的 `ADJUST`／`SET` 沒有鍵），明細是有號 delta |
 | `product_images` | 圖庫與描述圖片的資產引用 |
 | `product_hashtags` | 商品的 hashtag 值集合 |
 | `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
@@ -29,13 +29,13 @@
 - 扣減（`DeductStock(ctx, key, items)`）：先插入 `stock_operations`（`ON CONFLICT DO NOTHING`），再依 SKU ID 升序逐一 `UPDATE … WHERE stock_qty >= n AND deleted_at IS NULL`，每個寫一筆 `stock_movements`（delta 為負）。任何一個 SKU 不足整次回滾，回 `*InsufficientStockError`（第一個不足的 SKU）；SKU 不存在或已刪除回 `ErrSkuNotFound`。
 - 重送：同一個 key 內容相同（品項與數量，不論順序）回成功且不改庫存；內容或種類不同回 `ErrIdempotencyKeyReused`。併發的同一個 key 在 UNIQUE 上排隊，後到的看到 0 列後走重送路徑。
 - 歸還（`RestoreStock(ctx, key, deductKey, items)`）：依 `deductKey` 找原扣減（不存在回 `ErrDeductionNotFound`），先鎖原扣減列，再檢查每個 SKU 的累計歸還量不超過原扣減量（`ErrRestoreExceedsDeduction`）；`items` 為空表示歸還剩下的全部（沒有剩下的也回 `ErrRestoreExceedsDeduction`）。歸還不檢查 SKU 是否已刪除。
-- 賣家調整（`AdjustStock(ctx, storeID, key, skuID, delta)`）：賣家改自己店家某個既有 SKU 的庫存，`storeID` 由呼叫端推導。用有號變動量而不是絕對值，因為 `stock_movements` 存的是有號 delta（`delta <> 0` 的只增不改帳本），變動量重送時內容固定可比對。先插入 `kind = 'ADJUST'` 的 `stock_operations`，再 `UPDATE … FROM products WHERE store_id = n AND 結果 BETWEEN 0 AND 2147483647`，寫一筆 movement。SKU 不存在、不屬於該店家或已刪除（含商品已刪除）回 `ErrSkuNotFound`；結果小於 0 回 `*InsufficientStockError`；結果超過 int32 上限回 `ErrInvalidStockInput`；失敗整筆回滾（含操作列）。重送規則同扣減，但鍵只在該店家內唯一：別家店或結帳用同一個 key 是各自獨立的操作，互相看不到。
+- 賣家調整（`AdjustStock(ctx, storeID, skuID, delta, actor)`）：賣家改自己店家某個既有 SKU 的庫存，`storeID` 由呼叫端推導。用有號變動量而不是絕對值，因為 `stock_movements` 存的是有號 delta（`delta <> 0` 的只增不改帳本）。先插入 `kind = 'ADJUST'` 的 `stock_operations`，再 `UPDATE … FROM products WHERE store_id = n AND 結果 BETWEEN 0 AND 2147483647`，寫一筆 movement。SKU 不存在、不屬於該店家或已刪除（含商品已刪除）回 `ErrSkuNotFound`；結果小於 0 回 `*InsufficientStockError`；結果超過 int32 上限回 `ErrInvalidStockInput`；失敗整筆回滾（含操作列）。模組層沒有冪等鍵：同一個呼叫再做一次就是再調整一次，重送由 API 層的冪等紀錄擋下（第 10 節）。
 - 輸入：key 1–200 字元、頭尾無空白；品項 1–100 個、數量為正、同一個 SKU 不重複；違反回 `ErrInvalidStockInput`。
 - transaction：全部寫入在呼叫方的 transaction 內，沒有時自己開一個；呼叫方 transaction 內失敗時必須整個回滾。
 - 扣減時點是「下單即扣、逾時未付歸還」（D2）；歸還的觸發在 B8。
 
-- 賣家設定（`SetStock(ctx, storeID, key, skuID, quantity, expected)`）：把自己店家某個 SKU 的庫存設成絕對值，比對與寫入是同一句條件式 `UPDATE … WHERE stock_qty = expected`；現值不等於 `expected` 回 `*StockMismatchError`（帶現值），整次不生效、不留操作列。成功記一列 `SET` 操作與差額 movement（差額為 0 時只有操作列）。`quantity`、`expected` 在 0 到 int32 上限。重送：同鍵且（SKU、quantity、expected）相同回成功、不再比對現值（第一次已生效）。
-- 冪等（`ADJUST`、`SET`）：鍵是賣家的 `request_id`，範圍是店家；`stock_operations.request_hash` 存請求內容（種類、SKU、delta 或 quantity／expected）的雜湊，同鍵內容或種類不同回 `ErrIdempotencyKeyReused`；併發同鍵靠插入操作列的 `ON CONFLICT DO NOTHING`，後到的讀回比對。庫存調整與設定不改商品的 etag。
+- 賣家設定（`SetStock(ctx, storeID, skuID, quantity, expected, actor)`）：把自己店家某個 SKU 的庫存設成絕對值，比對與寫入是同一句條件式 `UPDATE … WHERE stock_qty = expected`；現值不等於 `expected` 回 `*StockMismatchError`（帶現值），整次不生效、不留操作列。成功記一列 `SET` 操作與差額 movement（差額為 0 時只有操作列）。`quantity`、`expected` 在 0 到 int32 上限。重送：同鍵且（SKU、quantity、expected）相同回成功、不再比對現值（第一次已生效）。
+- `ADJUST`、`SET` 沒有模組層的冪等：沒有鍵也沒有請求雜湊，防重送只有 API 層的單一冪等層（第 10 節）。庫存調整與設定不改商品的 etag。
 
 ## 4. 分類
 
@@ -61,7 +61,7 @@
 - `Product`（賣家，任何狀態、沒刪除）、`PublicProduct`（ACTIVE 或 ARCHIVED、沒刪除、店家在 `at` 可曝光；草稿回 `ErrProductNotFound`，下架的商品頁保留，D24 Q10）與 `AdminProduct`（任何店家、任何狀態、沒刪除）回完整內容：描述區塊、圖庫、選項軸、SKU、hashtag、`LowStockThreshold`、`Version`。
 - 供貨狀態（D70，ADR `docs/adr/2026-12-09-public-product-availability-states.md`）：`AvailabilityOf(status, inStock)` 是唯一規則，公開商品、卡片、SKU、收藏卡片、補貨訂閱與賣家 SKU 回應都用它。商品不是 `ACTIVE`（下架、草稿、已刪的 SKU）是 `DISCONTINUED`；`ACTIVE` 時 SKU 庫存大於 0、商品至少一個 SKU 庫存大於 0 是 `IN_STOCK`，否則 `OUT_OF_STOCK`。對外是 `ProductAvailability` 的同名值，client 只依它分支，不由庫存推導。
 - 版本與 etag（D24 Q5）：`Product.Version` 起始為 1，只在賣家可編輯的內容（`UpdateProduct`）與狀態（`SetProductStatus` 實際改變狀態）改變時加一；庫存調整與設定、扣減與歸還、銷量、收藏數、評分、價格區間重算都不加。`UpdateProduct` 與 `SetProductStatus` 的 `version` 必填（`< 1` 回 `*InvalidInputError`），在鎖住商品列之後比對，不符回 `ErrVersionConflict`；`DeleteProduct` 的 `version` 選填（0 不比對）。對外 etag 是 `Etag(version)`，`ParseEtag` 還原。
-- 建立的冪等（D24 Q4）：`CreateProduct(…, requestID, in)`；`(store_id, request_id)` 唯一，`request_hash` 是原始輸入（含新圖 token）的雜湊。同鍵同內容回第一次建立的商品目前的樣子（不再 Confirm 新圖），不同內容回 `ErrIdempotencyKeyReused`，已刪除的回 `ErrProductNotFound`。同鍵併發：`INSERT … ON CONFLICT DO NOTHING` 回 0 列的請求整筆回滾（新圖的 Confirm 也不留），在 transaction 外讀回先到的那筆、比對雜湊。帶新圖 token 的併發重送，後到者可能先在 `Confirm` 失敗（token 已被先到者用掉）而不是走重送路徑。
+- 建立沒有模組層的冪等：`CreateProduct(ctx, storeID, uploader, in, actor)` 不帶 `request_id`，每次呼叫建立一個商品，`products` 沒有請求鍵與請求雜湊的欄位；防重送只有 API 層的單一冪等層（第 10 節）。新圖的 `Confirm` 與商品寫入在同一個 transaction，失敗一起回滾。
 - 賣家清單與計數（Q6a、Q11）：`ListSellerProducts(storeID, SellerFilter{Status, StockStatus, Query}, after, size)` 與 `CountSellerProducts` 共用篩選。`Query` 以 `searchable_text ILIKE %query%` 比對（`%`、`_`、`\` 跳脫）；`StockStatus` 的 `LOW`、`OUT_OF_STOCK` 只比對 ACTIVE 的商品：`LOW` 是至少一個沒刪除的 SKU 庫存大於 0 且小於或等於商品的門檻（`low_stock_threshold`，沒設用 `DefaultLowStockThreshold` = 5），`OUT_OF_STOCK` 是至少一個 SKU 庫存為 0，兩者各自獨立。門檻範圍 0–9999（0 表示只有售完才提醒）。
 - 建議安全庫存（Q6b）：`SuggestedSafetyStock(weeklySales)`：最近 8 週每週銷量（舊到新，缺的週算 0）；沒有銷量是 10，否則 `max(5, ceil(平均週銷量 × 2))`。銷量的來源是訂單，不在 catalog；這個函式只做規則，由呼叫端提供銷量（B4-3b）。
 - `ListPublicProducts(at, PublicFilter, sort, after, size)`：只含買家看得到的商品（標準可見性條件：ACTIVE、沒刪除、店家在 `at` 可曝光（`seller.pub_exposable_stores(at)`）、沒有生效中的 `PRODUCT` 下架措施（`seller.pub_content_takedowns()`）、沒有 `OPEN` 的重刊比對待審（`seller.pub_open_match_reviews()`）；條件文字只定義在 `internal/arch` 的 `CatalogVisibilityPredicate`，內嵌於每支買家面 query、由 arch lint 逐字強制；不用 DB 函式（單體規則 2、6）；單筆頁用含 ARCHIVED 的 viewable 版本）；`at` 是請求的 clock。購物車與結帳快照的 `Active`、`Purchasability` 與 `DeductStock` 用同一個定義，不可見的商品扣庫存回 `ErrProductNotPurchasable`（`PRODUCT_NOT_PURCHASABLE`）；`ProductCards` 回 `Visible`，已下架的商品直接連結仍可瀏覽（`Visible` 真、`available` 假），被措施下架、有 `OPEN` 重刊比對待審、店家不可曝光或商品沒有上架過的卡片 `Visible` 為假、買家 API 只回 id 與 `visible`，client 顯示「已無法瀏覽」且不可點；已刪除的商品只回 id 與 `deleted`。`PRODUCT_NOT_PURCHASABLE` 搭配 failed_precondition，涵蓋商品沒上架、被平台下架、有 `OPEN` 重刊比對待審與店家不可曝光（含停權），client 提示商品已無法購買並請買家從購物車移除。篩選：分類（頂層展開成它底下的葉節點）、價格區間（與 [min_price, max_price] 有交集）、hashtag（ANY／ALL）、店家、關鍵字（`searchable_text ILIKE`，GIN trigram 索引）。排序 `LATEST`（預設）、`PRICE_ASC`、`PRICE_DESC`、`SALES`、`RATING`、`RELEVANCE`（`word_similarity`，要有關鍵字）。`ListPublicProductsOfStores(at, storeIDs, …)` 是指定店家的最新上架，`storeIDs` 為空回空頁（供 buyer 的追蹤中動態）。`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags` 只算可見商品。
@@ -98,9 +98,19 @@
 
 ## 9. 代行寫入與批次下架（B4-5d）
 
-- `CreateProduct`、`UpdateProduct`、`SetProductStatus` 帶明確的代行者參數（店主傳 nil），成功的寫入在商品寫入的 transaction 內發事件（`ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`，已在目標狀態時發 `ProductPublishRepeated`、`ProductUnpublishRepeated`）；帶代行者的事件要有稽核 handler（`delegatedactor.AuditHandler`）才發得出去。重送的建立不寫入、不發事件；代行者建立時同一家店的 `request_id` 已建立過商品，回 `ErrCreateReplayed`（不發事件；同 session 同 `request_id` 的重送由 delegation 的稽核列在呼叫之前就回了第一次的結果）。`SetProductStatus` 回傳寫入後（no-op 時是目前）在同一個 transaction 內讀出的商品。
+- `CreateProduct`、`UpdateProduct`、`SetProductStatus` 帶明確的代行者參數（店主傳 nil），成功的寫入在商品寫入的 transaction 內發事件（`ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`，已在目標狀態時發 `ProductPublishRepeated`、`ProductUnpublishRepeated`）；帶代行者的事件要有稽核 handler（`delegatedactor.AuditHandler`）才發得出去。重送由 API 層的冪等紀錄在呼叫模組之前就回了第一次的結果，不進模組、不發事件。`SetProductStatus` 回傳寫入後（no-op 時是目前）在同一個 transaction 內讀出的商品。
 - `UnpublishProducts`（D29）原子批次下架：商品依 ID 升序鎖列，任一項版本與目前不符整批回 `*BatchVersionConflictError`（`errors.Is(err, ErrVersionConflict)` 成立，列出全部衝突的商品）、沒有寫入；已經下架的項目視為成功（不改版本，`VersionBefore` 與 `VersionAfter` 都是目前版本）；代行者的批次裡有草稿商品整批回 `*BatchNotPublishedError`（`errors.Is(err, ErrNotPublished)`，列出全部草稿）、沒有寫入；別家或不存在的商品整批回 `ErrProductNotFound`；成功發一個 `ProductsUnpublished`（項目依商品 ID 升序），並把同一份項目回給呼叫方（呼叫方據它組回應，不再讀商品）。
-- 代行者不得把商品切成草稿（回 `*InvalidInputError`，`Field` 是 `Status`），也不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
+- 代行者可以把商品切回草稿（`ProductDrafted`，已是草稿時 `ProductDraftRepeated`；店主同樣發這兩個事件），不得下架草稿商品（回 `ErrNotPublished`，與 social 的代行下架同規則）。
+- `DeleteProduct(ctx, storeID, productID, version, actor)`、`AdjustStock`、`SetStock` 帶代行者參數（店主傳 nil）。帶代行者時在寫入的 transaction 內發 `ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`，要有稽核 handler 才發得出去；店主呼叫不發這三個事件（沒有其他訂閱者，不為它多讀商品）。`ProductStockAdjusted`、`ProductStockSet` 帶寫入後讀出的商品；`ProductDeleted` 帶刪除前讀出的商品與當時的版本（刪除後讀不到商品，稽核記的是被刪掉的內容）。庫存寫入不改商品版本，事件的版本是當下版本。
+- 刪除已刪除的商品：店主與代行者都回 `ErrProductNotFound`（`NOT_FOUND`，AIP-135；D79 不依呼叫者分歧）；API 層同店同 `request_id` 的重送由冪等層在呼叫之前回第一次的結果（第 10 節），所以刪除後以同一個 `request_id` 重送仍回第一次的成功。代行的 `DeleteProduct` 必須帶 `etag`，空的回 `INVALID_ARGUMENT`（欄位 `etag`）；店主的 `etag` 選填，帶了才比對。
+
+## 9a. 店主與代行共用的 `SellerCatalogAppService`（B4-6b2a3，D74、D75）
+
+- 店主與代行呼叫同一支 service（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）；沒有 `CatalogDelegatedService`。請求帶 `X-HK-Operation-Session` 就是代行：目標店家只來自 session，以 session 的代行能力授權，不讀帳號；沒帶就是店主，以帳號的賣家能力（`seller.CapProductManage`）授權。
+- 每支方法在 `internal/httpapi/catalog/declaration.go` 同時宣告賣家能力與代行能力、稽核動作，缺漏或多出都不能啟動：`ListMyProducts`、`GetMyProduct`、`CountMyProducts` 是 `products.read`；`CreateProduct`、`UpdateProduct`、`AdjustStock`、`SetStock` 是 `products.write`；`SetProductStatus`、`BatchArchiveProducts` 是 `products.publish`；`DeleteProduct` 是 `products.delete`（預設不授予，D75）。`SetProductStatus` 的稽核動作依目標狀態：`ACTIVE` 記 `PRODUCT_PUBLISH`、`ARCHIVED` 記 `PRODUCT_UNPUBLISH`、`DRAFT` 記 `PRODUCT_DRAFT`。
+- 所有寫入必填 `request_id`（UUIDv4，AIP-155），API 層統一當冪等鍵（D79）：範圍是（被操作的店家、Connect 方法全名、`request_id`），店主與代行共用，換 session 或換人重送不重做。紀錄與寫入在同一個 transaction 提交，保存 24 小時，之後由每小時的 `idempotency.purge` 清除，到期後同鍵當新請求。存第一次的回應：成功與業務錯誤（`NOT_FOUND`、`ABORTED`、`ALREADY_EXISTS`、`FAILED_PRECONDITION`、`PERMISSION_DENIED`）原樣重播，重播不讀目前的資源；錯誤文字是第一次請求的語系；代行 session 或店家狀態的拒絕不存；驗證失敗、未登入、暫時不可用與內部錯誤不存，可用同鍵重試；圖片還在處理或尚未就緒屬於驗證失敗（`INVALID_ARGUMENT` 的欄位違規），不存，圖片就緒後同鍵重送會執行。同鍵內容不同（請求去掉 `request_id` 後的雜湊）回 `INVALID_ARGUMENT`＋`IDEMPOTENCY_KEY_REUSED`；同鍵的請求還在處理中回 `ABORTED`＋`REQUEST_IN_PROGRESS` 與 `RetryInfo`（D81），client 退避後重送。這是唯一的冪等層：模組層沒有 `request_id` 欄位、雜湊或重送分支。代行時每次嘗試都記一列稽核：執行與重播的成功是 `SUCCEEDED`（重播的列複製第一次稽核列的資源 ID、名稱、版本與批次品項），其餘是 `FAILED` 帶 reason；重播的錯誤其 reason 讀冪等紀錄存下的錯誤種類與原因（`error_kind`、`error_reason`），不從 Connect code 反推。代行的 `audit_log_id` 不進回應。
+- 代行的 `ListMyProducts` 每頁最多 50 筆（`page_size` 更大時夾到 50），店主照共通上限。
+- `BatchArchiveProducts`：1 到 50 項 `{product_id, etag}`，商品不得重複；整批原子（第 9 節 `UnpublishProducts`）：任一項版本不符回 `ABORTED` 與 `VERSION_CONFLICT`（`conflictingProductIds`），代行的批次含草稿回 `FAILED_PRECONDITION` 與 `PRODUCT_NOT_PUBLISHED`（`notPublishedProductIds`），都不寫入；回應依請求順序列出每項的新 etag 與 `ARCHIVED`。冪等比對的請求內容含項目順序（重播的回應依第一次的請求順序），同一個 `request_id` 換順序重送回 `IDEMPOTENCY_KEY_REUSED`。
 
 ## 10. 商品措施證據（B4-5c）
 

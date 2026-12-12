@@ -121,7 +121,7 @@ func (s *Service) confirmImage(ctx context.Context, st seller.Store, token strin
 	return &a, nil
 }
 
-var errReplayed = errors.New("social：貼文的重送沿用原本那一篇")
+var errRequestTaken = errors.New("social：貼文的 request_id 已被另一個請求搶先寫入")
 
 func (s *Service) writeTags(ctx context.Context, q *store.Queries, postID uuid.UUID, tags []hashtag.Tag) error {
 	if err := q.DeletePostHashtags(ctx, postID); err != nil {
@@ -143,33 +143,18 @@ func (s *Service) publishedEvent(ctx context.Context, p store.SocialPost, now ti
 	if origin == model.OriginScheduled {
 		e.ScheduleID, e.ScheduledBy = sc.ID, model.ScheduledBy{Kind: model.ScheduleKind(sc.ScheduledByKind), Ref: sc.ScheduledByRef}
 	}
-	if actor != nil {
-		w, err := s.rowWritten(ctx, p, actor)
-		if err != nil {
-			return err
-		}
-		e.Snapshot = &w.Snapshot
-	}
 	return delegatedactor.Publish(ctx, s.d.Events, e, actor)
 }
 
-func (s *Service) postWritten(p model.Post, publishAt *time.Time, actor *delegatedactor.Actor) model.PostWritten {
+func (s *Service) postWritten(p model.Post, actor *delegatedactor.Actor) model.PostWritten {
 	return model.PostWritten{
 		EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), PostID: p.ID, StoreID: p.StoreID,
 		Preview: model.TruncateRunes(p.Body, model.PreviewMaxRunes), Version: p.Version, Actor: actor,
-		Snapshot: model.PostSnapshot{Post: p, PublishAt: publishAt},
 	}
 }
 
-func (s *Service) rowWritten(ctx context.Context, row store.SocialPost, actor *delegatedactor.Actor) (model.PostWritten, error) {
-	if actor == nil {
-		return s.postWritten(model.Post{ID: row.ID, StoreID: row.StoreID, Body: row.Body, Version: row.Version}, nil, nil), nil
-	}
-	p, err := s.Own(ctx, row.StoreID, row.ID)
-	if err != nil {
-		return model.PostWritten{}, err
-	}
-	return s.postWritten(p, nil, actor), nil
+func (s *Service) rowWritten(row store.SocialPost, actor *delegatedactor.Actor) model.PostWritten {
+	return s.postWritten(model.Post{ID: row.ID, StoreID: row.StoreID, Body: row.Body, Version: row.Version}, actor)
 }
 
 func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store.SocialPost, now time.Time, origin model.PostOrigin, sc store.SocialPostSchedule, actor *delegatedactor.Actor) error {
@@ -201,7 +186,7 @@ func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) err
 		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
 	}
 	if pending {
-		return apperr.FailedPrecondition("%s", text.PostMatchReviewPending(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonContentMatchReviewPending)
+		return apperr.FailedPrecondition("the post has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	}
 	return nil
 }
@@ -258,17 +243,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		}
 		row, err := q.InsertPost(ctx, params)
 		if errors.Is(err, pgx.ErrNoRows) {
-			existing, ok, rerr := s.replay(ctx, q, st.StoreID, in.RequestID, hash)
-			if rerr != nil {
-				return rerr
-			}
-			if !ok {
-				return fmt.Errorf("social：貼文的 request_id %s 衝突，卻查不到原本那一篇", in.RequestID)
-			}
-			if out, err = s.Own(ctx, st.StoreID, existing.ID); err != nil {
-				return err
-			}
-			return errReplayed
+			return errRequestTaken
 		}
 		if err != nil {
 			return fmt.Errorf("social：新增貼文：%w", err)
@@ -290,9 +265,9 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		if out, err = s.Own(ctx, st.StoreID, id); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostCreated{PostWritten: s.postWritten(out, nil, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostCreated{PostWritten: s.postWritten(out, actor)}, actor)
 	})
-	if err != nil && in.RequestID != nil && errors.Is(err, media.ErrUploadAlreadyConfirmed) {
+	if err != nil && in.RequestID != nil && (errors.Is(err, errRequestTaken) || errors.Is(err, media.ErrUploadAlreadyConfirmed)) {
 		row, ok, rerr := s.replay(ctx, s.q(ctx), st.StoreID, in.RequestID, hash)
 		if rerr != nil {
 			return model.Post{}, rerr
@@ -302,7 +277,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		}
 		return model.Post{}, err
 	}
-	if err != nil && !errors.Is(err, errReplayed) {
+	if err != nil {
 		return model.Post{}, err
 	}
 	return out, nil
@@ -482,7 +457,7 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 		if out, err = s.Own(ctx, st.StoreID, in.PostID); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostUpdated{PostWritten: s.postWritten(out, nil, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostUpdated{PostWritten: s.postWritten(out, actor)}, actor)
 	})
 	if err != nil {
 		return model.Post{}, err
@@ -511,10 +486,7 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 			return err
 		}
 		if row.Status == string(model.StatusPublished) {
-			w, err := s.rowWritten(ctx, row, actor)
-			if err != nil {
-				return err
-			}
+			w := s.rowWritten(row, actor)
 			return delegatedactor.Publish(ctx, s.d.Events, model.PostPublishRepeated{PostWritten: w}, actor)
 		}
 		if row.Version != version {
@@ -550,10 +522,7 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		}
 		switch model.PostStatus(row.Status) {
 		case model.StatusUnpublished:
-			w, err := s.rowWritten(ctx, row, actor)
-			if err != nil {
-				return err
-			}
+			w := s.rowWritten(row, actor)
 			return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublishRepeated{PostWritten: w}, actor)
 		case model.StatusDraft:
 			return apperr.FailedPrecondition("%s", text.PostUnpublishDraft(uitext.LocaleFrom(ctx)))
@@ -572,10 +541,7 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		if err := s.d.Cache.BustPost(ctx, postID, st.StoreID); err != nil {
 			return err
 		}
-		w, err := s.rowWritten(ctx, upd, actor)
-		if err != nil {
-			return err
-		}
+		w := s.rowWritten(upd, actor)
 		return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublished{PostWritten: w}, actor)
 	})
 	if err != nil {

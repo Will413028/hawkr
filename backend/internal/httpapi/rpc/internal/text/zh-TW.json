@@ -1,0 +1,172 @@
+{
+  "reasons": {
+    "ACCOUNT_HAS_STORE": {
+      "message": "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。",
+      "description": "停權帳號時，帳號擁有商店；只出現在後台與內部的處分路徑。"
+    },
+    "ACCOUNT_SUSPENDED": {
+      "message": "帳號停權中，無法執行這個操作。",
+      "description": "帳號停權中，這個操作不在停權時仍可做的範圍。"
+    },
+    "AGENT_MONTHLY_QUOTA_EXCEEDED": {
+      "message": "本期的 Hawkr Agent 使用額度已用完，下一期開始後再試。",
+      "description": "本期的採購助理額度已用完；下一期開始時間在 metadata 的 resetTime，由 client 自行顯示。"
+    },
+    "AGREEMENT_OUTDATED": {
+      "message": "文件已更新，請重新閱讀並同意後再送出。",
+      "description": "賣家送出的同意書版本不是目前的版本。"
+    },
+    "APPROVAL_ALREADY_RESOLVED": {
+      "message": "這個問題已經回覆過了，請重新載入查看最新狀態。",
+      "description": "對已回覆的中斷重複送出回答。"
+    },
+    "APPROVAL_PENDING": {
+      "message": "你還有一個待回覆的問題，請先回覆或取消後再繼續。",
+      "description": "需求有待回覆的中斷（run 停在等待輸入）時，又送出新的回答或倒回。"
+    },
+    "ASSISTANT_TURN_IN_PROGRESS": {
+      "message": "這個對話還有一則回覆進行中，請等它結束再送出。",
+      "description": "對話已有進行中的回覆，又送出新的訊息。"
+    },
+    "CONTACT_EMAIL_REQUIRED": {
+      "message": "請先填寫聯絡信箱，再送出申請。",
+      "description": "帳號沒有聯絡信箱時送出身分認證申請。"
+    },
+    "CONTENT_MATCH_REVIEW_PENDING": {
+      "message": "這則內容正在審核中，審核完成前暫時無法發布。",
+      "description": "商品上架或貼文發布、排程時，內容的相符比對正在審核中。"
+    },
+    "CONTENT_TAKEDOWN_ACTIVE": {
+      "message": "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。",
+      "description": "建立內容下架措施時，目標內容已有生效中的內容下架措施；後台貼文頁與 moderation 決定共用。"
+    },
+    "IDEMPOTENCY_KEY_REUSED": {
+      "message": "這個請求已用不同的內容送出過，請重新操作。",
+      "description": "同一個 request_id 帶了與先前不同的請求內容。"
+    },
+    "IDENTITY_ALREADY_LINKED": {
+      "message": "這個登入方式已連結到另一個帳號，請改用那個帳號登入，或換一個登入方式。",
+      "description": "要連結的登入方式（Google、LINE）已連結到另一個帳號，包含已刪除帳號留下的身分。"
+    },
+    "IMAGE_NOT_PRODUCED": {
+      "message": "這次沒有成功產生圖片，請再試一次。",
+      "description": "修圖模型沒有產出圖片，已重試一次仍失敗；額度退回。"
+    },
+    "IMAGE_QUOTA_EXCEEDED": {
+      "message": "本週的修圖次數已用完。",
+      "description": "本週的修圖額度用完；下一次可用的時間在 metadata 的 resetTime，由 client 自行顯示。"
+    },
+    "IMAGE_RECITATION_BLOCKED": {
+      "message": "產生的圖片與版權內容過於相似，請換一張照片。",
+      "description": "修圖模型以著作權複誦擋下這次請求；額度退回。"
+    },
+    "IMAGE_SAFETY_BLOCKED": {
+      "message": "圖片或描述未通過安全性檢查，請換一張照片或修改描述。",
+      "description": "修圖模型以安全性擋下這次請求；額度退回。"
+    },
+    "PROCUREMENT_RUN_IN_PROGRESS": {
+      "message": "這個需求正在處理中，請等它完成後再試。",
+      "description": "同一個需求已有進行中的 run，又送出新的一輪。"
+    },
+    "PRODUCT_HAS_ACTIVE_MEASURE": {
+      "message": "商品有進行中的下架措施，暫時不能重新上架。",
+      "description": "重新上架時，商品有生效中的內容下架措施。"
+    },
+    "PRODUCT_NOT_PUBLISHED": {
+      "message": "草稿沒有上架過，不能下架。",
+      "description": "下架的商品是沒有上架過的草稿；批次下架時，草稿的商品編號在 metadata 的 notPublishedProductIds（逗號分隔）。"
+    },
+    "PRODUCT_NOT_PURCHASABLE": {
+      "message": "這個商品目前無法購買。",
+      "description": "商品目前不可購買：加入購物車或結帳時，商品不在可購買的狀態。"
+    },
+    "PROSPECT_MATCH_FOUND": {
+      "message": "聯絡方式與其他業者相同，請確認是否為同一家。",
+      "description": "業者的聯絡方式與其他業者相同；相符的業者編號在 metadata 的 prospectIds（逗號分隔），由 client 顯示。"
+    },
+    "PROSPECT_TAX_ID_HELD": {
+      "message": "這個統一編號已被另一個業者使用。",
+      "description": "業者的統一編號已被另一個進行中或已入駐的業者使用；持有者的業者編號在 metadata 的 prospectIds，下一步建議由 client 依情境顯示。"
+    },
+    "REAUTHENTICATION_REQUIRED": {
+      "message": "這個操作需要你重新登入確認身分，請重新登入後再試。",
+      "description": "要求最近重新驗證過的操作（例如撤銷登入裝置），而目前的登入沒有。"
+    },
+    "REPLAY_CURSOR_AHEAD": {
+      "message": "接續的位置不正確，請重新載入。",
+      "description": "串流的接續位置超前於最新的事件（採購與助理的串流共用）。"
+    },
+    "REPLAY_CURSOR_EXPIRED": {
+      "message": "畫面停留太久，部分進度已無法接續，請重新載入。",
+      "description": "WatchRun 的接續位置早於伺服器保留的事件範圍。"
+    },
+    "REQUEST_IN_PROGRESS": {
+      "message": "相同的請求仍在處理中，請稍後再試。",
+      "description": "同一個 request_id 的請求仍在處理，尚未完成。"
+    },
+    "REQUIREMENT_NOT_READY": {
+      "message": "這個需求的必填欄位還沒填完，請先回答完問題再繼續。",
+      "description": "需求還沒備妥（必填欄位未填滿、狀態不允許或沒有單位）時搜尋候選、預覽或發布詢價、試算計價。"
+    },
+    "RESTOCK_PRODUCT_DISCONTINUED": {
+      "message": "這個商品已停售，不接受補貨通知。",
+      "description": "訂閱補貨通知時，商品已停售。"
+    },
+    "RESTOCK_SKU_IN_STOCK": {
+      "message": "這個規格目前有貨，不需要訂閱補貨通知。",
+      "description": "訂閱補貨通知時，規格目前有貨。"
+    },
+    "RFQ_CHECKOUT_ALREADY_ACTIVE": {
+      "message": "這張需求已經接受過一份報價，因此無法進行這項操作。",
+      "description": "同一張需求已有進行中的成交（買家接受報價，或賣家在成交後寫入回價）；買家端的既有訂單編號在 metadata 的 orderNo（有才帶），由 client 導向，賣家端不帶。"
+    },
+    "RFQ_DECLINED_BY_SELLER": {
+      "message": "賣家已婉拒這筆詢價。",
+      "description": "賣家已婉拒詢價之後，賣家再寫入回價，或買家接受該賣家的報價；賣家與買家共用同一句。"
+    },
+    "RFQ_REQUESTER_DELETED": {
+      "message": "發出這筆詢價的買家已刪除帳號，這筆詢價不再收報價。",
+      "description": "詢價的買家已刪除帳號，賣家再寫入回價。"
+    },
+    "RFQ_RESPONSE_DEADLINE_PASSED": {
+      "message": "這筆詢價的回價期限已過。",
+      "description": "詢價的回價期限（response_deadline，台北時區當日結束）已過，賣家再寫入回價；與某份報價的有效期（RFQ_RESPONSE_EXPIRED）不同。"
+    },
+    "RFQ_RESPONSE_EXPIRED": {
+      "message": "這份報價已過有效期限，無法接受。",
+      "description": "接受的賣家回價版本已過有效期。"
+    },
+    "RUN_NOT_ACTIVE": {
+      "message": "這一輪處理已不在等待你的回覆，請重新載入查看最新狀態。",
+      "description": "對不在等待輸入的 run 送出回覆。"
+    },
+    "SELLER_REQUIREMENT_MISSING": {
+      "message": "目前還不符合執行這個操作的條件，請補齊後再試。",
+      "description": "賣家做這個操作需要的前置條件沒有滿足；缺的條件在 metadata 的 missingRequirements（逗號分隔），由 client 依它顯示。"
+    },
+    "SELLER_SUSPENDED": {
+      "message": "賣家帳號停權中，無法執行此操作。",
+      "description": "賣家帳號停權中，這個操作不在停權時仍可做的範圍。"
+    },
+    "SHIPPING_FEE_NOT_CONFIGURED": {
+      "message": "店家還沒有設定運費，請先設定運費。",
+      "description": "店家尚未設定運費：讀取運費設定，或在沒有運費設定時上架商品。"
+    },
+    "STORE_CLOSED": {
+      "message": "這家店已停止營業，無法使用聊天。",
+      "description": "店家已停業：買家對它傳訊息，或店家的聊天事件串流因店家失去資格而結束。"
+    },
+    "STORE_OPENING_SUSPENDED": {
+      "message": "帳號停權中，解除停權前不能開店。",
+      "description": "帳號停權中，申請開店；與開店不可用原因 SUSPENDED 的訊息同一句。"
+    },
+    "STORE_OPENING_TERMINATED": {
+      "message": "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。",
+      "description": "帳號有生效中的終止合作，申請開店；與開店不可用原因 TERMINATED 的訊息同一句。"
+    },
+    "VERSION_CONFLICT": {
+      "message": "這筆資料已被修改過，或已經存在。請重新載入最新內容後再試。",
+      "description": "送出的版本與目前版本不符，或要建立的資料已存在；各模組共用同一句。"
+    }
+  }
+}

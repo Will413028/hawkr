@@ -47,7 +47,7 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 			return VersionConflict("這份報價已經改版或撤回，請重新載入", TargetSellerResponse)
 		}
 		if resp.WriteClosedAt != nil {
-			return apperr.FailedPrecondition("賣家已停止這筆詢價的回價").WithReason(apperr.ReasonRfqRecipientClosed)
+			return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
 		}
 		version, err := q.GetSellerResponseVersion(ctx, store.GetSellerResponseVersionParams{SellerResponseID: resp.ID, Version: in.ExpectedVersion})
 		if err != nil {
@@ -55,7 +55,7 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 		}
 		now := s.Now()
 		if now.After(version.ValidUntil) {
-			return apperr.FailedPrecondition("這份報價已過有效期限").WithReason(apperr.ReasonRfqResponseExpired)
+			return apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired)
 		}
 		pub, err := q.GetPublication(ctx, store.GetPublicationParams{ID: resp.PublicationID, BuyerID: &in.BuyerID})
 		if err != nil {
@@ -125,7 +125,7 @@ func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Accept
 }
 
 func liveCollision(ctx context.Context, q *store.Queries, in AcceptInput) error {
-	e := apperr.FailedPrecondition("這張需求已經有進行中的成交").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
+	e := apperr.FailedPrecondition("request already has an active acceptance").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
 	live, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("quote：讀取進行中的成交：%w", err)

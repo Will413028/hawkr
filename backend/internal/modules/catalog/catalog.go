@@ -124,6 +124,11 @@ type (
 	ProductPublishRepeated    = model.ProductPublishRepeated
 	ProductUnpublishRepeated  = model.ProductUnpublishRepeated
 	ProductsUnpublished       = model.ProductsUnpublished
+	ProductDrafted            = model.ProductDrafted
+	ProductDraftRepeated      = model.ProductDraftRepeated
+	ProductDeleted            = model.ProductDeleted
+	ProductStockAdjusted      = model.ProductStockAdjusted
+	ProductStockSet           = model.ProductStockSet
 	UnpublishedItem           = model.UnpublishedItem
 	VersionedProduct          = model.VersionedProduct
 	BatchVersionConflictError = model.BatchVersionConflictError
@@ -212,7 +217,6 @@ var (
 	ErrInvalidInput               = model.ErrInvalidInput
 
 	ErrVersionConflict = model.ErrVersionConflict
-	ErrCreateReplayed  = model.ErrCreateReplayed
 	ErrNotPublished    = model.ErrNotPublished
 
 	ErrCollectionNotFound        = model.ErrCollectionNotFound
@@ -238,10 +242,6 @@ func SuggestedSafetyStock(weeklySales []int32) int32 { return model.SuggestedSaf
 
 func EvidenceImageUnavailableText(ctx context.Context) string {
 	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
-}
-
-func MatchReviewPendingMessage(ctx context.Context) uitext.Message {
-	return text.ProductMatchReviewPending(uitext.LocaleFrom(ctx))
 }
 
 type Deps struct {
@@ -308,7 +308,7 @@ func New(d Deps) *Module {
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
-		stock:      stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs}),
+		stock:      stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs, Written: products.StockWritten}),
 		taxonomy:   tax,
 		product:    products,
 		counter:    counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
@@ -440,12 +440,12 @@ func (m *Module) RestoreStock(ctx context.Context, key, deductKey string, items 
 	return m.stock.Restore(ctx, key, deductKey, items)
 }
 
-func (m *Module) AdjustStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32) error {
-	return m.stock.Adjust(ctx, storeID, key, skuID, delta)
+func (m *Module) AdjustStock(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
+	return m.stock.Adjust(ctx, storeID, skuID, delta, actor)
 }
 
-func (m *Module) SetStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32) error {
-	return m.stock.SetQuantity(ctx, storeID, key, skuID, quantity, expected)
+func (m *Module) SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
+	return m.stock.SetQuantity(ctx, storeID, skuID, quantity, expected, actor)
 }
 
 func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductCard, error) {
@@ -501,8 +501,8 @@ func (m *Module) IsLeafCategory(ctx context.Context, id uuid.UUID) (bool, error)
 	return m.taxonomy.RequireLeaf(ctx, id)
 }
 
-func (m *Module) CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, requestID uuid.UUID, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
-	return m.product.Create(ctx, storeID, uploader, requestID, in, actor)
+func (m *Module) CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+	return m.product.Create(ctx, storeID, uploader, in, actor)
 }
 
 func (m *Module) UpdateProduct(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
@@ -517,8 +517,8 @@ func (m *Module) UnpublishProducts(ctx context.Context, storeID int64, items []V
 	return m.product.UnpublishMany(ctx, storeID, items, actor)
 }
 
-func (m *Module) DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64) error {
-	return m.product.Delete(ctx, storeID, productID, version)
+func (m *Module) DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+	return m.product.Delete(ctx, storeID, productID, version, actor)
 }
 
 func (m *Module) Product(ctx context.Context, storeID int64, productID uuid.UUID) (Product, error) {

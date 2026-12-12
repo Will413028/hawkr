@@ -233,7 +233,7 @@ func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderId
 				return fmt.Errorf("identity：讀取身分：%w", err)
 			}
 			if existing.AccountID != accountID {
-				return apperr.AlreadyExists("這個登入方式已連結到另一個帳號").WithReason(apperr.ReasonIdentityAlreadyLinked)
+				return apperr.AlreadyExists("identity is already linked to another account").WithReason(apperr.ReasonIdentityAlreadyLinked)
 			}
 			if err := q.UpdateIdentityClaims(ctx, store.UpdateIdentityClaimsParams{
 				Provider: string(id.Provider), Subject: id.Subject, Email: nonEmpty(id.Email), EmailVerified: id.EmailVerified, AutoLinkEligible: AutoLinkEligible(id), Now: now,

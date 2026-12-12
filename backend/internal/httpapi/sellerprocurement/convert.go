@@ -99,6 +99,10 @@ func itemToProto(it procurement.SellerPublicationItem) (*pb.SellerPublicationLis
 	out := &pb.SellerPublicationListItem{
 		Publication: summaryToProto(it.Summary), SellerFacingPayload: procurementwire.SellerFacing(it.Payload, versionString(it.Summary.Version)), HasDraft: it.HasDraft,
 	}
+	var err error
+	if out.WriteClosedReason, err = writeClosedReasonToProto(it.WriteClosedReason); err != nil {
+		return nil, err
+	}
 	if it.LatestResponseStatus != nil {
 		status, err := procurementwire.Enum[pb.SellerResponseStatus](pb.SellerResponseStatus_value, "SELLER_RESPONSE_STATUS_", "回價狀態", *it.LatestResponseStatus)
 		if err != nil {
@@ -137,8 +141,11 @@ func versionToProto(v procurement.SellerResponseVersion) (*pb.SellerResponseVers
 }
 
 func detailToProto(d procurement.SellerPublicationDetail) (*pb.GetSellerPublicationResponse, error) {
-	var err error
 	out := &pb.GetSellerPublicationResponse{Publication: summaryToProto(d.Summary), SellerFacingPayload: procurementwire.SellerFacing(d.Payload, versionString(d.Summary.Version))}
+	var err error
+	if out.WriteClosedReason, err = writeClosedReasonToProto(d.WriteClosedReason); err != nil {
+		return nil, err
+	}
 	if d.Draft != nil {
 		if out.Draft, err = draftToProto(d.Draft); err != nil {
 			return nil, err
@@ -152,13 +159,24 @@ func detailToProto(d procurement.SellerPublicationDetail) (*pb.GetSellerPublicat
 	return out, nil
 }
 
-func closureToProto(c procurement.SellerResponseClosure) *pb.SellerResponseClosure {
+func writeClosedReasonToProto(code string) (pb.WriteClosedReason, error) {
+	if code == "" {
+		return pb.WriteClosedReason_WRITE_CLOSED_REASON_UNSPECIFIED, nil
+	}
+	return procurementwire.Enum[pb.WriteClosedReason](pb.WriteClosedReason_value, "WRITE_CLOSED_REASON_", "停止寫入原因", code)
+}
+
+func closureToProto(c procurement.SellerResponseClosure) (*pb.SellerResponseClosure, error) {
+	reason, err := writeClosedReasonToProto(c.WriteClosedReason)
+	if err != nil {
+		return nil, err
+	}
 	out := &pb.SellerResponseClosure{
 		SellerResponseId: c.ResponseID.String(), PublicationId: c.PublicationID.String(), LatestVersion: versionString(c.LatestVersion),
-		WithdrawnVersion: versionString(c.WithdrawnVersion), WriteClosedReason: c.WriteClosedReason,
+		WithdrawnVersion: versionString(c.WithdrawnVersion), WriteClosedReason: reason,
 	}
 	if c.WriteClosedAt != nil {
 		out.WriteClosedTime = timestamppb.New(*c.WriteClosedAt)
 	}
-	return out
+	return out, nil
 }

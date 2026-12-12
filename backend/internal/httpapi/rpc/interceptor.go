@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -16,12 +17,41 @@ const (
 	maxTimeout     = 60 * time.Second
 )
 
-func NewInterceptor(log *slog.Logger) connect.Interceptor {
-	return &interceptor{log: log}
+const OperationSessionHeader = "X-HK-Operation-Session"
+
+type Delegable map[string]bool
+
+func NewDelegable(procedures ...string) Delegable {
+	set := make(Delegable, len(procedures))
+	for _, p := range procedures {
+		set[p] = true
+	}
+	return set
+}
+
+func (d Delegable) Delegated(r *http.Request) bool {
+	return r.Header.Get(OperationSessionHeader) != "" && d[r.URL.Path]
+}
+
+func NewInterceptor(log *slog.Logger, delegable ...string) connect.Interceptor {
+	return &interceptor{log: log, delegable: NewDelegable(delegable...)}
 }
 
 type interceptor struct {
-	log *slog.Logger
+	log       *slog.Logger
+	delegable Delegable
+}
+
+func (i *interceptor) authorize(ctx context.Context, procedure string, header http.Header) error {
+	if header.Get(OperationSessionHeader) != "" {
+		if audience, _ := AudienceOf(procedure); audience == AudienceApp {
+			if i.delegable[procedure] {
+				return nil
+			}
+			return userError(connect.CodePermissionDenied, CommonText(ctx, connect.CodePermissionDenied))
+		}
+	}
+	return authorize(ctx, procedure)
 }
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
@@ -31,7 +61,7 @@ func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		ctx, varies := withRequestLocale(ctx, procedure, req.Header())
 		ctx, cancel := bounded(ctx)
 		defer cancel()
-		err := authorize(ctx, procedure)
+		err := i.authorize(ctx, procedure, req.Header())
 		var resp connect.AnyResponse
 		if err == nil {
 			resp, err = next(ctx, req)
@@ -60,7 +90,7 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 		if varies {
 			markVary(conn.ResponseHeader())
 		}
-		err := authorize(ctx, procedure)
+		err := i.authorize(ctx, procedure, conn.RequestHeader())
 		if err == nil {
 			err = next(ctx, conn)
 		}

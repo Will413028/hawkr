@@ -36,7 +36,7 @@
 
 ### D3 伺服器產生文字與後台公告例外
 
-- **模組句子**：每個模組的句子放自己的 `text/zh-TW.json`、`text/en.json` 生成 `text_gen.go`；`apperr` 收依 tag 延後組字的文字值；`Status.message` 與 `FieldViolation.description` 給開發者除錯（不隨語系變），給使用者看一律附 `LocalizedMessage`（已拿掉 client 在 `description` 的退路）。
+- **模組句子**：每個模組的句子放自己的 `text/zh-TW.json`、`text/en.json` 生成 `text_gen.go`；共用 HTTP 層 `httpapi/rpc` 也擁有一組同格式的伺服器句子（`backend/internal/httpapi/rpc/internal/text`，例如冪等請求處理中、同鍵不同內容）；`apperr` 收依 tag 延後組字的文字值；`Status.message` 與 `FieldViolation.description` 給開發者除錯（不隨語系變），給使用者看一律附 `LocalizedMessage`（已拿掉 client 在 `description` 的退路）。
 - **後台系統公告例外（2026-11-24 修訂）**：`notification` 的後台系統公告（`docs/adr/2026-11-23-notification-a8-execution-decisions.md` D17）固定只寫單一英文 `title`／`body`，不分語系、不依請求語系選擇，作為 `zh-TW／en` 與 `admin 固定 zh-TW` 的唯一明文例外。
 
 ### D4 CI 守門與 TMS 流程

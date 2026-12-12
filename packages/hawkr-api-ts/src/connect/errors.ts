@@ -60,7 +60,11 @@ export function classifyError(f: ErrorFacts): ErrorDecision {
 	const retryable =
 		f.code === Code.Unavailable ||
 		f.noResponse ||
-		(f.code === Code.ResourceExhausted && f.retryDelayMs !== undefined);
+		(f.code === Code.ResourceExhausted && f.retryDelayMs !== undefined) ||
+		(f.code === Code.Aborted &&
+			f.hasRequestId &&
+			f.reasonDomain === ERROR_DOMAIN &&
+			f.reason === "REQUEST_IN_PROGRESS");
 	if (safe && retryable) {
 		return { action: "retry", retryDelayMs: f.retryDelayMs };
 	}

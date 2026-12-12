@@ -43,6 +43,11 @@ func assertAuditHandlers(t *testing.T, bus *events.Bus) {
 		"ProductPublishRepeated":   events.HasNamed[catalog.ProductPublishRepeated](bus, delegatedactor.AuditHandler),
 		"ProductUnpublishRepeated": events.HasNamed[catalog.ProductUnpublishRepeated](bus, delegatedactor.AuditHandler),
 		"ProductsUnpublished":      events.HasNamed[catalog.ProductsUnpublished](bus, delegatedactor.AuditHandler),
+		"ProductDrafted":           events.HasNamed[catalog.ProductDrafted](bus, delegatedactor.AuditHandler),
+		"ProductDraftRepeated":     events.HasNamed[catalog.ProductDraftRepeated](bus, delegatedactor.AuditHandler),
+		"ProductDeleted":           events.HasNamed[catalog.ProductDeleted](bus, delegatedactor.AuditHandler),
+		"ProductStockAdjusted":     events.HasNamed[catalog.ProductStockAdjusted](bus, delegatedactor.AuditHandler),
+		"ProductStockSet":          events.HasNamed[catalog.ProductStockSet](bus, delegatedactor.AuditHandler),
 	} {
 		if !ok {
 			t.Errorf("%s 沒有訂閱者", name)

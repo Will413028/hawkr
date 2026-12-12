@@ -122,7 +122,7 @@ describe("群組的查核結果與時間", () => {
 				candidateId: "1",
 				storeId: "1001",
 				matchedFacts: [{ key: "item", label: "品項" }],
-				unverifiableFacts: [{ key: "quantity", reason: "需向商家確認" }],
+				unverifiableFacts: [{ key: "quantity", description: "需向商家確認" }],
 			}),
 			candidate({
 				candidateId: "2",
@@ -131,7 +131,7 @@ describe("群組的查核結果與時間", () => {
 					{ key: "item", label: "品項" },
 					{ key: "budget_per_unit", label: "預算" },
 				],
-				unverifiableFacts: [{ key: "quantity", reason: "需向商家確認" }],
+				unverifiableFacts: [{ key: "quantity", description: "需向商家確認" }],
 			}),
 		]);
 		expect(groups[0].matchedFacts.map((f) => f.key)).toEqual([

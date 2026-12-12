@@ -102,7 +102,7 @@ function CandidateDetail({ candidate }: { candidate: ProcurementCandidate }) {
 						{candidate.unverifiableFacts.map((fact) => (
 							<li key={fact.key} data-status="pending">
 								<AppIcon name="clock" size={17} aria-hidden="true" />
-								<span>{fact.reason}</span>
+								<span>{fact.description}</span>
 							</li>
 						))}
 					</ul>

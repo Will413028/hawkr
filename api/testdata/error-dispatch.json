@@ -72,6 +72,21 @@
       "expected": {"action": "reason", "reason": "VERSION_CONFLICT", "message": "banner 已被其他人修改，請對照最新的內容後再送出"}
     },
     {
+      "name": "同一個 request_id 仍在處理中：帶 request_id 的寫入照 RetryInfo 重試",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": true}, "error": {"code": "aborted", "errorInfo": {"reason": "REQUEST_IN_PROGRESS", "domain": "hawkr"}, "localizedMessage": "資料已被其他人修改，請重新整理後再試", "retryDelayMs": 1000}},
+      "expected": {"action": "retry", "retryDelayMs": 1000}
+    },
+    {
+      "name": "同一個 request_id 仍在處理中：沒帶 request_id 不重試，走 reason",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": false}, "error": {"code": "aborted", "errorInfo": {"reason": "REQUEST_IN_PROGRESS", "domain": "hawkr"}, "localizedMessage": "資料已被其他人修改，請重新整理後再試", "retryDelayMs": 1000}},
+      "expected": {"action": "reason", "reason": "REQUEST_IN_PROGRESS", "message": "資料已被其他人修改，請重新整理後再試"}
+    },
+    {
+      "name": "同一個 request_id 帶了不同內容走 IDEMPOTENCY_KEY_REUSED",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": true}, "error": {"code": "invalid_argument", "errorInfo": {"reason": "IDEMPOTENCY_KEY_REUSED", "domain": "hawkr"}, "localizedMessage": "請求的內容不正確"}},
+      "expected": {"action": "reason", "reason": "IDEMPOTENCY_KEY_REUSED", "message": "請求的內容不正確"}
+    },
+    {
       "name": "已經有人建立也是 VERSION_CONFLICT",
       "input": {"method": {"idempotency": "UNKNOWN", "requestId": false}, "error": {"code": "already_exists", "errorInfo": {"reason": "VERSION_CONFLICT", "domain": "hawkr"}, "localizedMessage": "已經有人建立了"}},
       "expected": {"action": "reason", "reason": "VERSION_CONFLICT", "message": "已經有人建立了"}

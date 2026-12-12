@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
@@ -171,6 +172,10 @@ func (o *sellerOwners) OwnerActive(ctx context.Context, storeID int64) (bool, er
 
 func newInbox(d *db.DB, jc jobs.Enqueuer, log *slog.Logger) *inbox.Inbox {
 	return inbox.New(inbox.Deps{DB: d, Jobs: jc, Now: time.Now, Logger: log})
+}
+
+func newIdempotency(d *db.DB) *idempotency.Store {
+	return idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
 }
 
 func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, orders payment.PaymentOrders, log *slog.Logger) (*payment.Module, *sellerOwners) {

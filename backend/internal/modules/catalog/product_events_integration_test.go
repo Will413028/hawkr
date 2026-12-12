@@ -27,6 +27,11 @@ func (f *productFixture) listen(named bool) *[]string {
 	subscribeEvent(f.bus, named, func(context.Context, ProductUnpublished) error { record("unpublished"); return nil })
 	subscribeEvent(f.bus, named, func(context.Context, ProductPublishRepeated) error { record("publish-repeated"); return nil })
 	subscribeEvent(f.bus, named, func(context.Context, ProductUnpublishRepeated) error { record("unpublish-repeated"); return nil })
+	subscribeEvent(f.bus, named, func(context.Context, ProductDrafted) error { record("drafted"); return nil })
+	subscribeEvent(f.bus, named, func(context.Context, ProductDraftRepeated) error { record("draft-repeated"); return nil })
+	subscribeEvent(f.bus, named, func(context.Context, ProductStockAdjusted) error { record("stock-adjusted"); return nil })
+	subscribeEvent(f.bus, named, func(context.Context, ProductStockSet) error { record("stock-set"); return nil })
+	subscribeEvent(f.bus, named, func(context.Context, ProductDeleted) error { record("deleted"); return nil })
 	return &got
 }
 
@@ -48,7 +53,7 @@ func TestProductWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(
 	if _, err := f.m.UpdateProduct(f.ct, storeID, up, p.ID, p.Version, f.input("山藥二號"), nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, to := range []ProductStatus{StatusActive, StatusActive, StatusArchived, StatusArchived} {
+	for _, to := range []ProductStatus{StatusActive, StatusActive, StatusArchived, StatusArchived, StatusDraft, StatusDraft} {
 		cur, err := f.m.Product(f.ct, storeID, p.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -57,21 +62,49 @@ func TestProductWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(
 			t.Fatal(err)
 		}
 	}
-	want := []string{"created", "updated", "published", "publish-repeated", "unpublished", "unpublish-repeated"}
+	sku := p.Skus[0].ID
+	if err := f.m.AdjustStock(f.ct, storeID, sku, 2, nil); err != nil {
+		t.Fatal(err)
+	}
+	cur, _ := f.m.Product(f.ct, storeID, p.ID)
+	if err := f.m.SetStock(f.ct, storeID, sku, 1, cur.Skus[0].StockQty, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); !errors.Is(err, ErrProductNotFound) {
+		t.Fatalf("owner re-delete = %v, want ErrProductNotFound", err)
+	}
+	want := []string{"created", "updated", "published", "publish-repeated", "unpublished", "unpublish-repeated", "drafted", "draft-repeated"}
 	if !slices.Equal(*got, want) {
 		t.Fatalf("events = %v, want %v", *got, want)
 	}
 
 	before := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID)
-	if _, err := f.m.CreateProduct(f.ct, storeID, up, uuid.NewV7(), f.input("代行"), testActor()); !errors.Is(err, events.ErrNoSubscriber) {
+	if _, err := f.m.CreateProduct(f.ct, storeID, up, f.input("代行"), testActor()); !errors.Is(err, events.ErrNoSubscriber) {
 		t.Fatalf("delegated create without an audit handler = %v, want ErrNoSubscriber", err)
 	}
 	if after := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); after != before {
 		t.Fatalf("a failed-closed delegated create left %d products, want %d", after, before)
 	}
-	cur, _ := f.m.Product(f.ct, storeID, p.ID)
-	if _, err := f.m.SetProductStatus(f.ct, storeID, p.ID, cur.Version, StatusDraft, testActor()); !errors.Is(err, ErrInvalidInput) {
-		t.Fatalf("delegated set to draft = %v, want ErrInvalidInput", err)
+	live := f.create(storeID, acct, f.input("代行目標"))
+	f.activate(storeID, live.ID)
+	live, _ = f.m.Product(f.ct, storeID, live.ID)
+	if _, err := f.m.SetProductStatus(f.ct, storeID, live.ID, live.Version, StatusDraft, testActor()); !errors.Is(err, events.ErrNoSubscriber) {
+		t.Fatalf("delegated set to draft without an audit handler = %v, want ErrNoSubscriber", err)
+	}
+	if err := f.m.AdjustStock(f.ct, storeID, live.Skus[0].ID, 1, testActor()); !errors.Is(err, events.ErrNoSubscriber) {
+		t.Fatalf("delegated stock adjust without an audit handler = %v, want ErrNoSubscriber", err)
+	}
+	if err := f.m.DeleteProduct(f.ct, storeID, live.ID, 0, testActor()); !errors.Is(err, events.ErrNoSubscriber) {
+		t.Fatalf("delegated delete without an audit handler = %v, want ErrNoSubscriber", err)
+	}
+	if got, _ := f.m.Product(f.ct, storeID, live.ID); got.Status != StatusActive || got.Version != live.Version {
+		t.Fatalf("failed-closed delegated writes changed the product: %s v%d", got.Status, got.Version)
+	}
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, testActor()); !errors.Is(err, ErrProductNotFound) {
+		t.Fatalf("delegated delete of a deleted product = %v, want ErrProductNotFound", err)
 	}
 }
 
@@ -89,7 +122,7 @@ func TestDelegatedWritesCarryTheActorAndShareTheWriteTransaction(t *testing.T) {
 		}
 		return nil
 	})
-	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, uuid.NewV7(), f.input("代行建立"), actor); err != nil {
+	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, f.input("代行建立"), actor); err != nil {
 		t.Fatal(err)
 	}
 	if len(seen) != 1 || seen[0] != actor {
@@ -97,7 +130,7 @@ func TestDelegatedWritesCarryTheActorAndShareTheWriteTransaction(t *testing.T) {
 	}
 	failNext = true
 	before := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID)
-	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, uuid.NewV7(), f.input("會被回滾"), testActor()); err == nil {
+	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, f.input("會被回滾"), testActor()); err == nil {
 		t.Fatal("a refusing audit handler must fail the write")
 	}
 	if after := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); after != before {
@@ -204,38 +237,6 @@ func TestUnpublishProductsIsAllOrNothing(t *testing.T) {
 		if _, err := f.m.UnpublishProducts(f.ct, storeID, in, nil); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("%s batch = %v, want ErrInvalidInput", name, err)
 		}
-	}
-}
-
-func TestDelegatedCreateWithAUsedRequestIDReportsAReplayWithoutAnEvent(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
-	var created int
-	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e ProductCreated) error {
-		if e.Actor != nil {
-			created++
-		}
-		return nil
-	})
-	rid, in := uuid.NewV7(), f.input("原本")
-	first, err := f.m.CreateProduct(f.ct, storeID, up, rid, in, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.m.CreateProduct(f.ct, storeID, up, rid, in, testActor()); !errors.Is(err, ErrCreateReplayed) {
-		t.Fatalf("delegated create with a used request_id = %v, want ErrCreateReplayed", err)
-	}
-	if created != 0 {
-		t.Fatalf("a replayed delegated create published %d delegated events", created)
-	}
-	again, err := f.m.CreateProduct(f.ct, storeID, up, rid, in, nil)
-	if err != nil || again.ID != first.ID {
-		t.Fatalf("the owner's replay = %v, %v; want the first product %s", again.ID, err, first.ID)
-	}
-	if n := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); n != 1 {
-		t.Fatalf("products = %d, want 1", n)
 	}
 }
 

@@ -16,7 +16,6 @@ type ProductWritten struct {
 	Title      string
 	Version    int64
 	Actor      *delegatedactor.Actor
-	Snapshot   Product
 }
 
 type ProductCreated struct{ ProductWritten }
@@ -30,6 +29,16 @@ type ProductUnpublished struct{ ProductWritten }
 type ProductPublishRepeated struct{ ProductWritten }
 
 type ProductUnpublishRepeated struct{ ProductWritten }
+
+type ProductDrafted struct{ ProductWritten }
+
+type ProductDraftRepeated struct{ ProductWritten }
+
+type ProductDeleted struct{ ProductWritten }
+
+type ProductStockAdjusted struct{ ProductWritten }
+
+type ProductStockSet struct{ ProductWritten }
 
 type ProductsUnpublished struct {
 	EventID    uuid.UUID

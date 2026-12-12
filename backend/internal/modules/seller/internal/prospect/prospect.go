@@ -32,7 +32,7 @@ type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-func errVersionConflict() error { return apperr.VersionConflict("業者資料已被修改") }
+func errVersionConflict() error { return apperr.VersionConflict("prospect was modified") }
 
 func errNotFound() error { return apperr.NotFound("找不到業者") }
 

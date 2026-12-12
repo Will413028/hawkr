@@ -336,7 +336,10 @@ test("確認框重送失敗且帶 reason（非 PROSPECT_MATCH_FOUND）：關閉�
 				},
 				{
 					desc: LocalizedMessageSchema,
-					value: { locale: "zh-TW", message: "統一編號已由業者 5 使用" },
+					value: {
+						locale: "zh-TW",
+						message: "這個統一編號已被另一個業者使用。",
+					},
 				},
 			]);
 		}),
@@ -346,7 +349,7 @@ test("確認框重送失敗且帶 reason（非 PROSPECT_MATCH_FOUND）：關閉�
 		"對話框關閉",
 	);
 	await until(
-		() => bodyText().includes("統一編號已由業者 5 使用"),
+		() => bodyText().includes("這個統一編號已被另一個業者使用。"),
 		"onFailure",
 	);
 });

@@ -275,7 +275,7 @@ func purchaseError(ctx context.Context, p catalog.Purchase) error {
 	case catalog.PurchaseInsufficientStock:
 		return apperr.FailedPrecondition("%s", text.CartInsufficientStock(l, text.CartInsufficientStockArgs{Available: int(p.Available)})).WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
 	case catalog.PurchaseNotPurchasable:
-		return apperr.FailedPrecondition("%s", text.CartNotPurchasable(l)).WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	}
-	return apperr.FailedPrecondition("%s", text.CartNotPurchasable(l)).WithReason(apperr.ReasonProductNotPurchasable)
+	return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 }

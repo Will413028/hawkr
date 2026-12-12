@@ -19,13 +19,7 @@ type PostPublished struct {
 	ScheduleID  uuid.UUID
 	ScheduledBy ScheduledBy
 
-	Actor    *delegatedactor.Actor
-	Snapshot *PostSnapshot
-}
-
-type PostSnapshot struct {
-	Post      Post
-	PublishAt *time.Time
+	Actor *delegatedactor.Actor
 }
 
 type PostScheduleCanceled struct {
@@ -85,7 +79,6 @@ type PostWritten struct {
 	Preview    string
 	Version    int64
 	Actor      *delegatedactor.Actor
-	Snapshot   PostSnapshot
 }
 
 type PostCreated struct{ PostWritten }

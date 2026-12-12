@@ -45,7 +45,7 @@ export const REMEDIATION_SENTENCE = {
 export const OPENING_SENTENCE = {
 	TERMINATED:
 		"此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。",
-	SUSPENDED: "帳號停權中，解除停權前不能開店",
+	SUSPENDED: "帳號停權中，解除停權前不能開店。",
 	ACCOUNT_DELETING: "帳號正在刪除，不能申請開店",
 	STORE_EXISTS: "你已經是賣家，不需要重複申請",
 } as const;

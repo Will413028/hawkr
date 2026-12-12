@@ -100,7 +100,7 @@ func (d *connectDriver) Listed(ctx context.Context, seller ch.Caller, price int6
 	p := created.Msg.GetProduct()
 	if p.GetStatus() != catalogpb.ProductStatus_PRODUCT_STATUS_ACTIVE {
 		if _, err := d.sellers[seller].SetProductStatus(ctx, connect.NewRequest(&catalogpb.SetProductStatusRequest{
-			ProductId: p.GetId(), Status: catalogpb.ProductStatus_PRODUCT_STATUS_ACTIVE, Etag: p.GetEtag(),
+			ProductId: p.GetId(), Status: catalogpb.ProductStatus_PRODUCT_STATUS_ACTIVE, Etag: p.GetEtag(), RequestId: uuid.NewV4().String(),
 		})); err != nil {
 			return Sku{}, fmt.Errorf("上架：%w", err)
 		}
@@ -132,7 +132,7 @@ func (d *connectDriver) Unlist(ctx context.Context, seller ch.Caller, sku Sku) e
 		return err
 	}
 	_, err = d.sellers[seller].SetProductStatus(ctx, connect.NewRequest(&catalogpb.SetProductStatusRequest{
-		ProductId: sku.ProductID, Status: catalogpb.ProductStatus_PRODUCT_STATUS_ARCHIVED, Etag: cur.Msg.GetProduct().GetEtag(),
+		ProductId: sku.ProductID, Status: catalogpb.ProductStatus_PRODUCT_STATUS_ARCHIVED, Etag: cur.Msg.GetProduct().GetEtag(), RequestId: uuid.NewV4().String(),
 	}))
 	return err
 }

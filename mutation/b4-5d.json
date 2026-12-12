@@ -30,38 +30,20 @@
   {
    "id": "declared-capability-ignored-by-interceptor",
    "stack": "go",
-   "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "catalogv1alpha1connect.CatalogDelegatedServiceUnpublishStoreProductProcedure:       writeMethod(catalog.ProductUnpublished{}),",
-   "new": "catalogv1alpha1connect.CatalogDelegatedServiceUnpublishStoreProductProcedure: productMethod(moddelegation.CapabilityProductsRead, moddelegation.AuditProductUnpublish),",
-   "test": "internal/httpapi/catalog ^TestSessionWithoutPublishCapabilityCannotPublishOrUnpublish$",
-   "why": "下架的宣告被改成只要 products.read：沒有 products.publish 的代行不再被 interceptor 拒絕"
+   "file": "backend/internal/httpapi/catalog/declaration.go",
+   "old": "catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: requires(seller.CapProductManage, writeMethod(catalog.ProductsUnpublished{})),",
+   "new": "catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: requires(seller.CapProductManage, productMethod(moddelegation.CapabilityProductsRead, moddelegation.AuditProductBatchUnpublish)),",
+   "test": "internal/httpapi/catalog ^TestSessionWithoutPublishCapabilityCannotChangeStatusOrBatchArchive$",
+   "why": "批次下架的代行宣告被改成只要 products.read：沒有 products.publish 的代行不再被 interceptor 擋下"
   },
   {
    "id": "create-store-from-admin-id",
    "stack": "go",
-   "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "h.m.CreateProduct(ctx, st.StoreID, uploaderOf(c, st), requestID, in, actor)",
-   "new": "h.m.CreateProduct(ctx, c.Session.Actor.AdminID, uploaderOf(c, st), requestID, in, actor)",
+   "file": "backend/internal/httpapi/catalog/seller.go",
+   "old": "return scope{storeID: st.StoreID, uploader: media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, actor: actor}",
+   "new": "return scope{storeID: c.Session.Actor.AdminID, uploader: media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, actor: actor}",
    "test": "internal/httpapi/catalog ^TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor$",
-   "why": "建立商品的店家不來自代行 session 的目標店家"
-  },
-  {
-   "id": "batch-store-from-admin-id",
-   "stack": "go",
-   "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "h.m.UnpublishProducts(ctx, st.StoreID, items, actor)",
-   "new": "h.m.UnpublishProducts(ctx, c.Session.Actor.AdminID, items, actor)",
-   "test": "internal/httpapi/catalog ^TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor$",
-   "why": "批次下架的店家不來自代行 session 的目標店家"
-  },
-  {
-   "id": "read-store-from-admin-id",
-   "stack": "go",
-   "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "p, err := h.m.Product(ctx, st.StoreID, id)\n\t\tif err != nil {\n\t\t\treturn failure(ctx, err, noPaths)\n\t\t}\n\t\tout.Product, err = sellerProduct",
-   "new": "p, err := h.m.Product(ctx, c.Session.Actor.AdminID, id)\n\t\tif err != nil {\n\t\t\treturn failure(ctx, err, noPaths)\n\t\t}\n\t\tout.Product, err = sellerProduct",
-   "test": "internal/httpapi/catalog ^TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor$",
-   "why": "讀取商品的店家不來自代行 session 的目標店家"
+   "why": "代行呼叫的店家不來自代行 session 的目標店家"
   },
   {
    "id": "actor-store-from-admin-id",
@@ -125,33 +107,6 @@
    "new": "VersionBefore: it.Version, VersionAfter: cur.ContentVersion})",
    "test": "internal/modules/catalog ^TestDelegatedUnpublishRejectsDraftsAndRecordsTheCurrentVersionOfUnchangedItems$",
    "why": "已經下架的批次項目 VersionBefore 記請求帶的 etag，不是目前版本"
-  },
-  {
-   "id": "concurrent-loser-not-converted-to-replay",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/delegation/delegated.go",
-   "old": "if log, found, lerr := m.audit.LookupOperation(ctx, in); lerr == nil && found {",
-   "new": "if log, found, lerr := m.audit.LookupOperation(ctx, in); false && lerr == nil && found {",
-   "test": "internal/modules/delegation ^TestConcurrentWritesWithTheSameRequestIDAllReturnTheFirstResultAndRecordOneRow$",
-   "why": "do 失敗後不再重查同 request_id：並行的輸家回版本衝突並寫 FAILED，不是第一次的結果"
-  },
-  {
-   "id": "delegated-create-replay-reports-the-product",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\tif actor != nil {\n\t\t\treturn model.Product{}, model.ErrCreateReplayed\n\t\t}\n\t\treturn s.Get(ctx, storeID, rep.id)",
-   "new": "\t\treturn s.Get(ctx, storeID, rep.id)",
-   "test": "internal/modules/catalog ^TestDelegatedCreateWithAUsedRequestIDReportsAReplayWithoutAnEvent$",
-   "why": "代行建立遇到已用過的 request_id 回既有商品、不報重送：delegation 找不到稽核列而回 INTERNAL"
-  },
-  {
-   "id": "batch-replay-rereads-products",
-   "stack": "go",
-   "file": "backend/internal/httpapi/catalog/delegated.go",
-   "old": "\t\t\tafter[id] = it.VersionAfter",
-   "new": "\t\t\tafter[id] = it.VersionAfter + 1",
-   "test": "internal/httpapi/catalog ^TestBatchUnpublishReplayAnswersFromTheRecordedItemsWithoutReadingProducts$",
-   "why": "重送的批次回應版本不是稽核列記下的 VersionAfter"
   }
  ]
 }

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
@@ -47,21 +47,6 @@ type DelegatedWrite struct {
 type DelegatedWriteResult struct {
 	Store      seller.Store
 	AuditLogID uuid.UUID
-	ResourceID string
-	Items      []model.AuditItem
-	Snapshot   json.RawMessage
-	Replayed   bool
-}
-
-func ReplayedSnapshot[T any](res DelegatedWriteResult) (T, error) {
-	var out T
-	if len(res.Snapshot) == 0 {
-		return out, fmt.Errorf("delegation：重送的稽核列 %s 沒有寫入後的快照", res.AuditLogID)
-	}
-	if err := json.Unmarshal(res.Snapshot, &out); err != nil {
-		return out, fmt.Errorf("delegation：重送的稽核列 %s 的快照：%w", res.AuditLogID, err)
-	}
-	return out, nil
 }
 
 func DelegatedPayloadHash(parts ...any) string {
@@ -106,26 +91,47 @@ func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, read func
 	return read(ctx, st)
 }
 
-func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
-	if w.PayloadHash == "" {
-		err := model.Deny(model.DenialInvalidCommand, "請求內容雜湊為必填")
-		m.recordFailure(ctx, c, w, err)
-		return DelegatedWriteResult{}, err
+func (m *Module) CheckDelegated(ctx context.Context, c DelegatedCaller) error {
+	err := model.CheckSession(c.Session, c.Method.Capability)
+	if err == nil {
+		_, err = m.operableStore(ctx, c.Session.Target.StoreID)
 	}
-	res, err := m.delegatedWrite(ctx, c, w, do)
-	if err != nil {
-		var rr replayReadError
-		if !errors.As(err, &rr) {
-			m.recordFailure(ctx, c, w, err)
-		}
-		return DelegatedWriteResult{}, err
-	}
-	return res, nil
+	return err
 }
 
-type replayReadError struct{ error }
+func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
+	if w.PayloadHash == "" {
+		return DelegatedWriteResult{}, model.Deny(model.DenialInvalidCommand, "請求內容雜湊為必填")
+	}
+	if err := model.CheckSession(c.Session, c.Method.Capability); err != nil {
+		return DelegatedWriteResult{}, err
+	}
+	st, err := m.operableStore(ctx, c.Session.Target.StoreID)
+	if err != nil {
+		return DelegatedWriteResult{}, err
+	}
+	in := auditInput(c, w)
+	in.AuditID = m.newID()
+	if err := do(ctx, st, actorOf(in, c)); err != nil {
+		return DelegatedWriteResult{}, err
+	}
+	found, err := m.audit.SucceededOperationExists(ctx, in.AuditID)
+	if err != nil {
+		return DelegatedWriteResult{}, err
+	}
+	if !found {
+		return DelegatedWriteResult{}, fmt.Errorf("delegation：代行寫入 %s 成功，卻沒有稽核列（不變式被破壞：資源模組沒發事件？）", in.RequestID)
+	}
+	return DelegatedWriteResult{Store: st, AuditLogID: in.AuditID}, nil
+}
 
-func (e replayReadError) Unwrap() error { return e.error }
+func (m *Module) RecordDelegatedFailure(ctx context.Context, c DelegatedCaller, w DelegatedWrite, cause error) {
+	m.recordFailure(ctx, c, w, cause)
+}
+
+func (m *Module) RecordDelegatedReplay(ctx context.Context, c DelegatedCaller, w DelegatedWrite) error {
+	return m.audit.RecordReplay(db.WithoutTx(ctx), auditInput(c, w))
+}
 
 func auditPayloadHash(w DelegatedWrite) string {
 	return w.PayloadHash
@@ -139,74 +145,10 @@ func auditInput(c DelegatedCaller, w DelegatedWrite) model.OperationAuditInput {
 	}
 }
 
-func (m *Module) delegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
-	in := auditInput(c, w)
-	log, found, err := m.audit.LookupOperation(ctx, in)
-	if err != nil {
-		return DelegatedWriteResult{}, err
-	}
-	if found {
-		return m.replayResult(ctx, c, log)
-	}
-	if err := model.CheckSession(c.Session, c.Method.Capability); err != nil {
-		return DelegatedWriteResult{}, err
-	}
-	st, err := m.operableStore(ctx, c.Session.Target.StoreID)
-	if err != nil {
-		return DelegatedWriteResult{}, err
-	}
-	doErr := do(ctx, st, actorOf(in, c))
-	if doErr != nil {
-		if log, found, lerr := m.audit.LookupOperation(ctx, in); lerr == nil && found {
-			return m.replayResult(ctx, c, log)
-		}
-		if errors.Is(doErr, model.ErrOperationKeyTaken) {
-			return DelegatedWriteResult{}, fmt.Errorf("delegation：並行的請求 %s 寫下的稽核列讀不到", in.RequestID)
-		}
-		return DelegatedWriteResult{}, doErr
-	}
-	log, found, err = m.audit.LookupOperation(ctx, in)
-	if err != nil {
-		return DelegatedWriteResult{}, err
-	}
-	if !found {
-		return DelegatedWriteResult{}, fmt.Errorf("delegation：代行寫入 %s 成功，卻沒有稽核列（不變式被破壞：資源模組沒發事件？）", in.RequestID)
-	}
-	out := DelegatedWriteResult{Store: st, AuditLogID: log.ID}
-	if log.ResourceID != nil {
-		out.ResourceID = *log.ResourceID
-	}
-	return out, nil
-}
-
-func (m *Module) replayResult(ctx context.Context, c DelegatedCaller, log model.AuditLog) (DelegatedWriteResult, error) {
-	if len(log.Items) == 0 && len(log.Replay) == 0 {
-		if err := model.CheckSession(c.Session, c.Method.Capability); err != nil {
-			return DelegatedWriteResult{}, err
-		}
-		return DelegatedWriteResult{}, replayReadError{fmt.Errorf("delegation：session 還能用，重送的稽核列 %s 卻沒有回應", log.ID)}
-	}
-	st, state, err := readStore(ctx, m.seller, c.Session.Target.StoreID)
-	if err != nil {
-		return DelegatedWriteResult{}, replayReadError{err}
-	}
-	if !state.Found {
-		return DelegatedWriteResult{}, replayReadError{fmt.Errorf("delegation：重送的稽核列 %s 的店家 %d 不存在", log.ID, c.Session.Target.StoreID)}
-	}
-	out := DelegatedWriteResult{Store: st, AuditLogID: log.ID, Replayed: true, Items: log.Items, Snapshot: log.Replay}
-	if log.ResourceID != nil {
-		out.ResourceID = *log.ResourceID
-	}
-	if out.ResourceID == "" && len(out.Items) == 0 {
-		return DelegatedWriteResult{}, replayReadError{fmt.Errorf("delegation：重送的稽核列 %s 沒有資源 ID", log.ID)}
-	}
-	return out, nil
-}
-
 func actorOf(in model.OperationAuditInput, c DelegatedCaller) *delegatedactor.Actor {
 	return &delegatedactor.Actor{
 		SessionID: c.Session.ID, AdminID: c.Session.Actor.AdminID, StoreID: c.Session.Target.StoreID,
-		RequestID: in.RequestID, PayloadHash: in.PayloadHash,
+		RequestID: in.RequestID, PayloadHash: in.PayloadHash, AuditID: in.AuditID,
 		ResourceVersionBefore: in.ResourceVersionBefore, CorrelationID: in.CorrelationID, UserAgent: in.UserAgent,
 	}
 }
@@ -281,23 +223,16 @@ func (m *Module) recordPostWrite(ctx context.Context, w postWrite, e social.Post
 	if a == nil {
 		return nil
 	}
-	return m.recordPostWriteBy(ctx, w, a, e.PostID, e.StoreID, e.Preview, e.Version, e.Snapshot)
+	return m.recordPostWriteBy(ctx, w, a, e.PostID, e.StoreID, e.Preview, e.Version)
 }
 
-func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID int64, preview string, version int64, snapshot social.PostSnapshot) error {
+func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID int64, preview string, version int64) error {
 	if err := m.checkWriteStore(ctx, "貼文", storeID, a); err != nil {
 		return err
 	}
-	if snapshot.Post.ID != postID {
-		return fmt.Errorf("delegation：貼文 %s 的寫入事件沒有帶寫入後的快照", postID)
-	}
-	snap, err := json.Marshal(snapshot)
-	if err != nil {
-		return fmt.Errorf("delegation：貼文 %s 的快照：%w", postID, err)
-	}
 	name := AuditName(preview)
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(w, ResourcePost, a, postID.String(), name),
-		model.OperationOutcome{ResourceID: postID.String(), ResourceName: name, VersionAfter: version, Snapshot: snap})
+		model.OperationOutcome{ResourceID: postID.String(), ResourceName: name, VersionAfter: version})
 }
 
 var (
@@ -306,6 +241,10 @@ var (
 	productPublishWrite        = postWrite{CapabilityProductsPublish, AuditProductPublish}
 	productUnpublishWrite      = postWrite{CapabilityProductsPublish, AuditProductUnpublish}
 	productBatchUnpublishWrite = postWrite{CapabilityProductsPublish, AuditProductBatchUnpublish}
+	productDraftWrite          = postWrite{CapabilityProductsPublish, AuditProductDraft}
+	productDeleteWrite         = postWrite{CapabilityProductsDelete, AuditProductDelete}
+	productStockAdjustWrite    = postWrite{CapabilityProductsWrite, AuditProductStockAdjust}
+	productStockSetWrite       = postWrite{CapabilityProductsWrite, AuditProductStockSet}
 )
 
 func ProductWriteFor(e any) (WriteAudit, bool) {
@@ -321,6 +260,14 @@ func ProductWriteFor(e any) (WriteAudit, bool) {
 		w = productUnpublishWrite
 	case catalog.ProductsUnpublished:
 		w = productBatchUnpublishWrite
+	case catalog.ProductDrafted, catalog.ProductDraftRepeated:
+		w = productDraftWrite
+	case catalog.ProductDeleted:
+		w = productDeleteWrite
+	case catalog.ProductStockAdjusted:
+		w = productStockAdjustWrite
+	case catalog.ProductStockSet:
+		w = productStockSetWrite
 	default:
 		return WriteAudit{}, false
 	}
@@ -351,6 +298,26 @@ func (m *Module) OnProductUnpublishRepeated(ctx context.Context, e catalog.Produ
 	return m.recordProductWrite(ctx, productUnpublishWrite, e.ProductWritten)
 }
 
+func (m *Module) OnProductDrafted(ctx context.Context, e catalog.ProductDrafted) error {
+	return m.recordProductWrite(ctx, productDraftWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductDraftRepeated(ctx context.Context, e catalog.ProductDraftRepeated) error {
+	return m.recordProductWrite(ctx, productDraftWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductDeleted(ctx context.Context, e catalog.ProductDeleted) error {
+	return m.recordProductWrite(ctx, productDeleteWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductStockAdjusted(ctx context.Context, e catalog.ProductStockAdjusted) error {
+	return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten)
+}
+
+func (m *Module) OnProductStockSet(ctx context.Context, e catalog.ProductStockSet) error {
+	return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten)
+}
+
 func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.ProductWritten) error {
 	a := e.Actor
 	if a == nil {
@@ -359,16 +326,9 @@ func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.
 	if err := m.checkWriteStore(ctx, "商品", e.StoreID, a); err != nil {
 		return err
 	}
-	if e.Snapshot.ID != e.ProductID {
-		return fmt.Errorf("delegation：商品 %s 的寫入事件沒有帶寫入後的快照", e.ProductID)
-	}
-	snap, err := json.Marshal(e.Snapshot)
-	if err != nil {
-		return fmt.Errorf("delegation：商品 %s 的快照：%w", e.ProductID, err)
-	}
 	name := AuditName(e.Title)
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(w, ResourceProduct, a, e.ProductID.String(), name),
-		model.OperationOutcome{ResourceID: e.ProductID.String(), ResourceName: name, VersionAfter: e.Version, Snapshot: snap})
+		model.OperationOutcome{ResourceID: e.ProductID.String(), ResourceName: name, VersionAfter: e.Version})
 }
 
 func (m *Module) OnProductsUnpublished(ctx context.Context, e catalog.ProductsUnpublished) error {
@@ -411,6 +371,7 @@ func (m *Module) writeAuditInput(w postWrite, rt AuditResourceType, a *delegated
 		SessionID: a.SessionID, Capability: w.capability, Action: w.action, ResourceType: rt,
 		ResourceID: resourceID, ResourceName: name, ResourceVersionBefore: a.ResourceVersionBefore,
 		RequestID: a.RequestID, CorrelationID: a.CorrelationID, UserAgent: a.UserAgent, PayloadHash: a.PayloadHash,
+		AuditID: a.AuditID,
 	}
 }
 
@@ -424,7 +385,7 @@ func (m *Module) recordFailure(ctx context.Context, c DelegatedCaller, w Delegat
 	if requestID == "" {
 		requestID = uuid.New().String()
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(db.WithoutTx(ctx)), failureTimeout)
 	defer cancel()
 	err := m.audit.RecordFailure(ctx, model.FailureAuditInput{
 		Session: c.Session, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource,

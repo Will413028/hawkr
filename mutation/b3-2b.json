@@ -14,7 +14,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/product/product.go",
       "old": "\tfrom := model.ProductStatus(cur.Status)\n",
-      "new": "\tfrom := model.ProductStatus(cur.Status)\n\tif ok, _ := s.d.ShippingFeeSet(ctx, storeID); !ok && to == model.StatusActive {\n\t\treturn apperr.FailedPrecondition(\"%s\", text.ProductShippingFeeRequired(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)\n\t}\n",
+      "new": "\tfrom := model.ProductStatus(cur.Status)\n\tif ok, _ := s.d.ShippingFeeSet(ctx, storeID); !ok && to == model.StatusActive {\n\t\treturn model.Product{}, apperr.FailedPrecondition(\"shipping fee settings are required to publish a product\").WithReason(apperr.ReasonShippingFeeNotConfigured)\n\t}\n",
       "test": "internal/modules/catalog ^TestActivationRequiresStoreShippingFee$",
       "why": "運費檢查也套到已上架商品的重送，違反 R6 已上架商品不受影響"
     },

@@ -57,7 +57,7 @@ func NewRequirementMissing(missing []Requirement) *apperr.Error {
 	for i, r := range sorted {
 		labels[i] = string(r)
 	}
-	return apperr.FailedPrecondition("還沒滿足執行此操作的條件").
+	return apperr.FailedPrecondition("requirements for this operation are not met").
 		WithReason(apperr.ReasonSellerRequirementMissing).WithMetadata(MissingRequirementsMetadataKey, strings.Join(labels, ","))
 }
 

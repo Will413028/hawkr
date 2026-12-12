@@ -141,10 +141,9 @@ service BuyerProcurementAppService {
 // SellerProcurementAppService 是登入的賣家的回價方法。店家取自呼叫者目前的店家，需要賣家能力 CAP_MARKETING。
 // 只能看到發給自己的詢價，也只能處理自己的回價；其他的一律回 not_found（包含詢價的買家已刪除：被邀請的店照常讀得到）。
 //
-// 寫入（UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse）在下列任一情況回 FAILED_PRECONDITION，
-// reason 是 RFQ_RECIPIENT_CLOSED：賣家已婉拒這筆詢價、這張需求已有進行中的成交（買家已接受某家報價且尚未因建單失敗而解除）、
-// 買家已刪除帳號（沒有人能再接受報價）、詢價的回價期限（response_deadline，台北時區當日結束）已過。讀取不受影響。
-// DeclineRfqPublication 不受這些條件限制（婉拒隨時可以，重複婉拒回第一次的結果）。
+// 寫入（UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
+// reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE（多個同時成立時的順序見模組規格）。
+// 讀取不受影響。DeclineRfqPublication 不受這些條件限制。
 service SellerProcurementAppService {
   // ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
   rpc ListSellerPublications(ListSellerPublicationsRequest) returns (ListSellerPublicationsResponse) {
@@ -164,13 +163,13 @@ service SellerProcurementAppService {
   // 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
   // conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
   // spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
-  // FAILED_PRECONDITION，reason 是 RFQ_RECIPIENT_CLOSED。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
+  // FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
   // 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
   rpc SubmitSellerResponse(SubmitSellerResponseRequest) returns (SubmitSellerResponseResponse);
 
   // WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）：該版已撤回時回目前的結案狀態，不改動。
   // expected_seller_response_version 不是目前的版本回 ABORTED，conflictTarget 是 seller_response。已停止寫入回
-  // FAILED_PRECONDITION，reason 是 RFQ_RECIPIENT_CLOSED。回價不是呼叫者的回 NOT_FOUND。
+  // FAILED_PRECONDITION（見檔頭）。回價不是呼叫者的回 NOT_FOUND。
   rpc WithdrawSellerResponse(WithdrawSellerResponseRequest) returns (WithdrawSellerResponseResponse);
 
   // DeclineRfqPublication 婉拒一筆詢價，之後不能再回價（目標狀態的方法）：已婉拒時回第一次的結案狀態，不改動。已提交的正式回價保留，
@@ -359,6 +358,14 @@ enum SellerResponseStatus {
   SELLER_RESPONSE_STATUS_SUPERSEDED = 2;
   SELLER_RESPONSE_STATUS_WITHDRAWN = 3;
   SELLER_RESPONSE_STATUS_EXPIRED = 4;
+}
+
+enum WriteClosedReason {
+  WRITE_CLOSED_REASON_UNSPECIFIED = 0;
+  WRITE_CLOSED_REASON_DECLINED = 1;
+  WRITE_CLOSED_REASON_REQUESTER_DELETED = 2;
+  WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE = 3;
+  WRITE_CLOSED_REASON_DEADLINE_PASSED = 4;
 }
 
 // QuoteAcceptability 是買家能不能接受一份回價。
@@ -614,7 +621,7 @@ message MatchedFact {
 message UnverifiableFact {
   SlotKey slot_key = 1;
   // 伺服器依買家填的值組出來的具體說明，例如需向賣家確認什麼。
-  string reason = 2;
+  string description = 2;
 }
 
 // Candidate 是一位候選賣家：只有結構化欄位，不含研究摘要、定位等自由文字。
@@ -1183,7 +1190,7 @@ message SellerResponseClosure {
   string withdrawn_version = 4;
   // 仍可寫入時不設。
   optional google.protobuf.Timestamp write_closed_time = 5;
-  string write_closed_reason = 6;
+  WriteClosedReason write_closed_reason = 6;
 }
 
 message SellerPublicationListItem {
@@ -1192,6 +1199,7 @@ message SellerPublicationListItem {
   // 呼叫者還沒有正式回價時不設。
   optional SellerResponseStatus latest_response_status = 3;
   bool has_draft = 4;
+  WriteClosedReason write_closed_reason = 5;
 }
 
 message ListSellerPublicationsRequest {
@@ -1216,6 +1224,7 @@ message GetSellerPublicationResponse {
   // 還沒有正式回價時不設。
   optional SellerResponseVersion latest_response = 3;
   SellerFacingRfq seller_facing_payload = 4;
+  WriteClosedReason write_closed_reason = 5;
 }
 
 message UpsertSellerResponseDraftRequest {

@@ -2,31 +2,27 @@ package delegation
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
 type recorder struct {
 	auditor
 	got        []model.FailureAuditInput
-	opsGot     []model.OperationAuditInput
-	replayed   bool
 	ran        bool
 	noAuditRow bool
 	recorded   []model.OperationAuditInput
 	outcomes   []model.OperationOutcome
-	lookupErr  error
+	replays    []model.OperationAuditInput
+	auditID    uuid.UUID
 }
 
 func (r *recorder) RecordFailure(_ context.Context, in model.FailureAuditInput) error {
@@ -87,7 +83,9 @@ func denialOf(t *testing.T, err error) DelegationDenial {
 	return d.Denial
 }
 
-func newTestModule(rec *recorder, s Seller) *Module { return &Module{seller: s, audit: rec} }
+func newTestModule(rec *recorder, s Seller) *Module {
+	return &Module{seller: s, audit: rec, newID: uuid.New}
+}
 
 func TestAuthorizeDelegatedRecordsAFailedRowForEveryDenial(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -164,95 +162,71 @@ func (r *recorder) RecordOperation(_ context.Context, in model.OperationAuditInp
 	return nil
 }
 
-func (r *recorder) LookupOperation(_ context.Context, in model.OperationAuditInput) (model.AuditLog, bool, error) {
-	r.opsGot = append(r.opsGot, in)
-	if r.lookupErr != nil {
-		return model.AuditLog{}, false, r.lookupErr
-	}
-	if r.replayed || r.ran && !r.noAuditRow {
-		id := "res-1"
-		return model.AuditLog{ResourceID: &id, Replay: json.RawMessage(`{}`)}, true, nil
-	}
-	return model.AuditLog{}, false, nil
+func (r *recorder) SucceededOperationExists(_ context.Context, id uuid.UUID) (bool, error) {
+	r.auditID = id
+	return r.ran && !r.noAuditRow, nil
 }
 
-func TestDelegatedWriteChecksTheStoreBeforeTheWriteAndRecordsTheFailure(t *testing.T) {
-	op := uuid.New()
-	w := DelegatedWrite{RequestID: op, PayloadHash: "h", ResourceName: "預覽", ResourceID: "r-1"}
+func (r *recorder) RecordReplay(_ context.Context, in model.OperationAuditInput) error {
+	r.replays = append(r.replays, in)
+	return nil
+}
+
+func TestDelegatedWriteRechecksTheStoreBeforeTheWriteAndLeavesTheFailureAuditToTheCaller(t *testing.T) {
+	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h", ResourceName: "預覽", ResourceID: "r-1"}
 	rec := &recorder{}
-	m := &Module{seller: fixedSeller{store: closedStore()}, audit: rec}
 	did := false
-	_, err := m.DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w, func(context.Context, seller.Store, *delegatedactor.Actor) error {
-		did = true
-		return nil
-	})
-	if denialOf(t, err) != DenialStoreClosed || did {
-		t.Fatalf("err=%v do=%v，預期 StoreClosed、do 不執行", err, did)
-	}
-	if len(rec.got) != 1 {
-		t.Fatalf("FAILED 紀錄 %d 筆", len(rec.got))
-	}
-	if in := rec.got[0]; in.RequestID != op.String() || in.Action != AuditPostCreate || in.ResourceName != "預覽" || in.ResourceID != "r-1" {
-		t.Errorf("FAILED 紀錄 = %+v", in)
+	_, err := (&Module{seller: fixedSeller{store: closedStore()}, audit: rec, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
+	if denialOf(t, err) != DenialStoreClosed || did || len(rec.got) != 0 {
+		t.Fatalf("err=%v do=%v FAILED=%d，預期 StoreClosed、do 不執行、稽核交給呼叫端", err, did, len(rec.got))
 	}
 }
 
-func TestDelegatedWriteChecksSessionAndCapabilityBeforeTheWrite(t *testing.T) {
+func TestDelegatedWriteRechecksSessionAndCapabilityBeforeTheWrite(t *testing.T) {
 	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	rec := &recorder{}
-	m := &Module{seller: fixedSeller{store: openStore()}, audit: rec}
 	did := false
-	_, err := m.DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsRead), w, func(context.Context, seller.Store, *delegatedactor.Actor) error {
-		did = true
-		return nil
-	})
-	if denialOf(t, err) != DenialCapabilityDenied || did {
-		t.Fatalf("err=%v do=%v，預期 CapabilityDenied、do 不執行", err, did)
-	}
-	if len(rec.got) != 1 || model.FailureReasonOf(rec.got[0].Cause) != failureReasonOf(DenialCapabilityDenied) {
-		t.Fatalf("FAILED 紀錄 = %+v", rec.got)
+	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsRead), w,
+		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
+	if denialOf(t, err) != DenialCapabilityDenied || did || len(rec.got) != 0 {
+		t.Fatalf("err=%v do=%v FAILED=%d，預期 CapabilityDenied、do 不執行", err, did, len(rec.got))
 	}
 }
 
-func TestDelegatedWriteReplayReturnsTheFirstResultWhateverTheStoreState(t *testing.T) {
-	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
-	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
-	for name, st := range map[string]seller.Store{"可代行": openStore(), "已關閉": closedStore(), "等待刪除": storeIn(seller.PendingDeletion)} {
-		rec := &recorder{replayed: true}
-		did := false
-		res, err := (&Module{seller: fixedSeller{store: st}, audit: rec}).DelegatedWrite(t.Context(), c, w, func(context.Context, seller.Store, *delegatedactor.Actor) error {
-			did = true
-			return nil
-		})
-		if err != nil || !res.Replayed || res.ResourceID != "res-1" || res.Store.StoreID != 5 || did {
-			t.Fatalf("%s 的重送：%+v %v do=%v", name, res, err, did)
-		}
-		if len(rec.got) != 0 {
-			t.Fatalf("%s：重送不該寫 FAILED：%+v", name, rec.got)
+func TestCheckDelegatedChecksSessionCapabilityAndStore(t *testing.T) {
+	for name, tc := range map[string]struct {
+		m      *Module
+		c      DelegatedCaller
+		denial DelegationDenial
+	}{
+		"已撤銷":  {&Module{seller: fixedSeller{store: openStore()}}, caller(DelegationRevoked, writeMethod, CapabilityPostsWrite), DenialSessionRevoked},
+		"缺能力":  {&Module{seller: fixedSeller{store: openStore()}}, caller(DelegationActive, writeMethod, CapabilityPostsRead), DenialCapabilityDenied},
+		"店家關閉": {&Module{seller: fixedSeller{store: closedStore()}}, caller(DelegationActive, writeMethod, CapabilityPostsWrite), DenialStoreClosed},
+	} {
+		if err := tc.m.CheckDelegated(t.Context(), tc.c); denialOf(t, err) != tc.denial {
+			t.Errorf("%s：%v，預期 %v", name, err, tc.denial)
 		}
 	}
-	rec := &recorder{replayed: true}
-	if _, err := (&Module{seller: fixedSeller{err: notFound()}, audit: rec}).DelegatedWrite(t.Context(), c, w, nil); err == nil || len(rec.got) != 0 {
-		t.Fatalf("店家不存在的重送：err=%v FAILED=%d", err, len(rec.got))
+	if err := (&Module{seller: fixedSeller{store: openStore()}}).CheckDelegated(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite)); err != nil {
+		t.Fatalf("可代行：%v", err)
 	}
 }
 
-func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
+func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) {
 	op := uuid.New()
 	v := int64(3)
 	w := DelegatedWrite{RequestID: op, PayloadHash: "h", ResourceID: "r-1", Version: &v}
 	rec := &recorder{}
+	id := uuid.New()
 	called := false
-	res, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
-		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	res, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: func() uuid.UUID { return id }}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+		func(_ context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			called = true
 			rec.ran = true
-			if _, ok := db.TxFrom(ctx); ok {
-				t.Error("do 的 ctx 帶著 transaction：delegation 不得開外層 transaction")
-			}
 			a := actor
 			if a == nil || a.SessionID != 7 || a.StoreID != 5 || a.RequestID != op.String() ||
-				a.PayloadHash != auditPayloadHash(w) || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
+				a.PayloadHash != auditPayloadHash(w) || a.AuditID != id || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
 				t.Errorf("明確傳給 do 的代行者 = %+v", a)
 			}
 			if st.StoreID != 5 {
@@ -260,51 +234,45 @@ func TestDelegatedWriteOpensNoTransactionAroundTheResourceWrite(t *testing.T) {
 			}
 			return nil
 		})
-	if err != nil || !called || res.Replayed || res.ResourceID != "res-1" {
+	if err != nil || !called || res.AuditLogID != id || rec.auditID != id || res.Store.StoreID != 5 {
 		t.Fatalf("res=%+v err=%v called=%v", res, err, called)
-	}
-}
-
-func TestDelegatedWriteConvergesOnAConcurrentReplay(t *testing.T) {
-	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
-	rec := &recorder{}
-	res, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
-		func(context.Context, seller.Store, *delegatedactor.Actor) error {
-			rec.ran = true
-			return fmt.Errorf("events：處理：%w", model.ErrOperationKeyTaken)
-		})
-	if err != nil || !res.Replayed || res.ResourceID != "res-1" || len(rec.got) != 0 {
-		t.Fatalf("res=%+v err=%v FAILED=%d", res, err, len(rec.got))
 	}
 }
 
 func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
 	rec := &recorder{noAuditRow: true}
-	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { rec.ran = true; return nil })
-	if err == nil || len(rec.got) != 1 {
-		t.Fatalf("err=%v FAILED=%d", err, len(rec.got))
-	}
-}
-
-func TestDelegatedWriteBusinessFailureRecordsAFailedRow(t *testing.T) {
-	w := DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}
-	rec := &recorder{}
-	boom := apperr.VersionConflict("版本衝突")
-	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
-		func(context.Context, seller.Store, *delegatedactor.Actor) error { return boom })
-	if !errors.Is(err, boom) || len(rec.got) != 1 {
-		t.Fatalf("err=%v FAILED=%d", err, len(rec.got))
+	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
+		t.Fatalf("err=%v，預期內部錯誤", err)
 	}
 }
 
 func TestDelegatedWriteRejectsAnEmptyPayloadHash(t *testing.T) {
+	did := false
+	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: &recorder{}, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), DelegatedWrite{RequestID: uuid.New()},
+		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
+	if denialOf(t, err) != DenialInvalidCommand || did {
+		t.Fatalf("err=%v do=%v，預期 INVALID_COMMAND 且不執行", err, did)
+	}
+}
+
+func TestRecordDelegatedFailureAndReplayEachWriteOneRow(t *testing.T) {
 	rec := &recorder{}
-	w := DelegatedWrite{RequestID: uuid.New()}
-	_, err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w, nil)
-	if denialOf(t, err) != DenialInvalidCommand || len(rec.opsGot) != 0 {
-		t.Fatalf("err=%v 稽核寫入=%d，預期 INVALID_COMMAND 且沒有寫入", err, len(rec.opsGot))
+	m := &Module{seller: fixedSeller{store: openStore()}, audit: rec}
+	op := uuid.New()
+	w := DelegatedWrite{RequestID: op, PayloadHash: "h", ResourceName: "預覽"}
+	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
+	m.RecordDelegatedFailure(t.Context(), c, w, apperr.VersionConflict("版本衝突"))
+	if err := m.RecordDelegatedReplay(t.Context(), c, w); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.got) != 1 || rec.got[0].RequestID != op.String() || rec.got[0].Action != AuditPostCreate {
+		t.Fatalf("FAILED 紀錄 = %+v", rec.got)
+	}
+	if len(rec.replays) != 1 || rec.replays[0].RequestID != op.String() || rec.replays[0].PayloadHash != "h" {
+		t.Fatalf("重送紀錄 = %+v", rec.replays)
 	}
 }
 
@@ -334,19 +302,6 @@ func TestAuditPayloadHashUsesRequestContentOnly(t *testing.T) {
 	}
 	if auditPayloadHash(DelegatedWrite{RequestID: uuid.New(), PayloadHash: "h"}) != h {
 		t.Error("request_id 不屬於請求內容雜湊")
-	}
-	ops := &recorder{}
-	m := &Module{seller: fixedSeller{store: openStore()}, audit: ops}
-	if _, err := m.DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), base, func(context.Context, seller.Store, *delegatedactor.Actor) error { ops.ran = true; return nil }); err != nil {
-		t.Fatal(err)
-	}
-	for _, in := range ops.opsGot {
-		if in.PayloadHash != h {
-			t.Fatalf("交給稽核的雜湊 = %+v，預期 %s", in, h)
-		}
-	}
-	if len(ops.opsGot) == 0 {
-		t.Fatal("沒有交給稽核")
 	}
 }
 
@@ -446,9 +401,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 	actor := &delegatedactor.Actor{
 		SessionID: 7, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h",
 	}
-	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	snap := social.PostSnapshot{Post: social.Post{ID: post, StoreID: 5, Body: "  預覽  ", Version: 4}, PublishAt: &at}
-	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor, Snapshot: snap}
+	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor}
 	m := func(rec *recorder, st seller.Store) *Module {
 		return &Module{seller: fixedSeller{store: st}, audit: rec}
 	}
@@ -478,7 +431,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 			return m.OnPostUnpublishRepeated(c, social.PostUnpublishRepeated{PostWritten: w})
 		}, AuditPostUnpublish, CapabilityPostsPublish},
 		{"PostPublished", func(m *Module, c context.Context, w social.PostWritten) error {
-			return m.OnPostPublished(c, social.PostPublished{PostID: w.PostID, StoreID: w.StoreID, Preview: w.Preview, Version: w.Version, Origin: social.OriginDirect, Actor: w.Actor, Snapshot: &w.Snapshot})
+			return m.OnPostPublished(c, social.PostPublished{PostID: w.PostID, StoreID: w.StoreID, Preview: w.Preview, Version: w.Version, Origin: social.OriginDirect, Actor: w.Actor})
 		}, AuditPostPublish, CapabilityPostsPublish},
 	}
 	for _, tc := range cases {
@@ -492,18 +445,6 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 				rec.outcomes[0].VersionAfter != 4 {
 				t.Fatalf("寫入的稽核 = %+v %+v，預期動作 %s 能力 %s", rec.recorded, rec.outcomes, tc.action, tc.cap)
 			}
-			got, err := ReplayedSnapshot[social.PostSnapshot](DelegatedWriteResult{Snapshot: rec.outcomes[0].Snapshot})
-			if err != nil || got.Post.ID != post || got.Post.Body != snap.Post.Body || got.PublishAt == nil || !got.PublishAt.Equal(at) {
-				t.Fatalf("稽核列的快照 = %+v %v，預期事件帶來的 %+v", got, err, snap)
-			}
-
-			bare := w
-			bare.Snapshot = social.PostSnapshot{}
-			rec = &recorder{}
-			if err := tc.call(m(rec, openStore()), t.Context(), bare); err == nil || len(rec.recorded) != 0 {
-				t.Errorf("沒有快照的代行寫入：err=%v 稽核=%d，預期拒絕", err, len(rec.recorded))
-			}
-
 			owner := w
 			owner.Actor = nil
 			rec = &recorder{}
@@ -518,7 +459,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 				t.Errorf("店家不一致：err=%v 稽核=%d", err, len(rec.recorded))
 			}
 			rec = &recorder{}
-			err = tc.call(m(rec, closedStore()), t.Context(), w)
+			err := tc.call(m(rec, closedStore()), t.Context(), w)
 			if denialOf(t, err) != DenialStoreClosed || len(rec.recorded) != 0 {
 				t.Errorf("店家已關閉：err=%v 稽核=%d", err, len(rec.recorded))
 			}

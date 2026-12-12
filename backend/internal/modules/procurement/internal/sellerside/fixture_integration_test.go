@@ -218,11 +218,14 @@ func wantConflict(t *testing.T, err error, target string) {
 	}
 }
 
-func wantClosed(t *testing.T, err error) {
+func wantClosed(t *testing.T, err error, want apperr.Reason) {
 	t.Helper()
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonRfqRecipientClosed {
-		t.Fatalf("要 FAILED_PRECONDITION／RFQ_RECIPIENT_CLOSED，得到 %v", err)
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != want {
+		t.Fatalf("要 FAILED_PRECONDITION／%s，得到 %v", want, err)
+	}
+	if _, ok := ae.Metadata["orderNo"]; ok {
+		t.Fatalf("賣家端的停止寫入不帶 orderNo：%v", ae.Metadata)
 	}
 }
 

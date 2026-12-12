@@ -3,7 +3,6 @@ package social
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"maps"
@@ -17,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 const (
@@ -87,10 +88,33 @@ type fakeRunner struct {
 	caller   moddelegation.DelegatedCaller
 	write    moddelegation.DelegatedWrite
 	audit    uuid.UUID
-	replayed bool
-	replayID string
-	snapshot json.RawMessage
 	err      error
+	failures []error
+	replays  []string
+}
+
+func (f *fakeRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error { return nil }
+
+func (f *fakeRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {
+	f.failures = append(f.failures, cause)
+}
+
+func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) error {
+	f.replays = append(f.replays, w.RequestID.String())
+	return nil
+}
+
+type fakeIdem struct{ replay *idempotency.Result }
+
+func (f *fakeIdem) Run(ctx context.Context, _ idempotency.Key, _ []byte, _ idempotency.ErrorCodec, do func(ctx context.Context) ([]byte, error)) (idempotency.Result, error) {
+	if f.replay != nil {
+		return *f.replay, nil
+	}
+	out, err := do(ctx)
+	if err != nil {
+		return idempotency.Result{}, err
+	}
+	return idempotency.Result{Response: out}, nil
 }
 
 func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(context.Context, seller.Store) error) error {
@@ -110,9 +134,6 @@ func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.Delegat
 		return moddelegation.DelegatedWriteResult{}, f.err
 	}
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
-	if f.replayed {
-		return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit, ResourceID: f.replayID, Snapshot: f.snapshot, Replayed: true}, nil
-	}
 	if err := do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}); err != nil {
 		return moddelegation.DelegatedWriteResult{}, err
 	}
@@ -217,6 +238,7 @@ func (delegatedCards) StoresBlockingBuyer(context.Context, int64, []int64) (map[
 type delegatedEnv struct {
 	sessions *fakeSessions
 	runner   *fakeRunner
+	idem     *fakeIdem
 	posts    *fakePosts
 	client   socialv1alpha1connect.SocialDelegatedServiceClient
 	logs     *bytes.Buffer
@@ -237,7 +259,8 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	p := &fakePosts{post: social.Post{ID: uuid.New(), StoreID: delegatedStore, Body: "內文", Version: 3, Status: social.StatusDraft, CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}}
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	h, err := NewDelegated(r, p, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
+	idem := &fakeIdem{}
+	h, err := NewDelegated(r, idem, p, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +273,7 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &delegatedEnv{sessions: s, runner: r, posts: p, logs: logs, client: socialv1alpha1connect.NewSocialDelegatedServiceClient(srv.Client(), srv.URL)}
+	return &delegatedEnv{sessions: s, runner: r, idem: idem, posts: p, logs: logs, client: socialv1alpha1connect.NewSocialDelegatedServiceClient(srv.Client(), srv.URL)}
 }
 
 func withCredential[T any](msg *T, c string) *connect.Request[T] {
@@ -584,31 +607,26 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	}
 }
 
-func TestReplayAnswersFromTheAuditSnapshotWithoutReadingThePost(t *testing.T) {
+func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingSocialAndAuditsTheAttempt(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	first := e.posts.post
-	first.Body = "第一次的結果"
-	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	snap, err := json.Marshal(social.PostSnapshot{Post: first, PublishAt: &at})
+	first := e.posts.post.ID.String()
+	firstAudit := uuid.New().String()
+	stored, err := proto.Marshal(&pb.CreateStorePostResponse{Post: &pb.Post{Id: first, Body: "第一次的結果"}, AuditLogId: firstAudit})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.posts.err = apperr.NotFound("貼文已刪除")
-	e.runner.replayed, e.runner.replayID, e.runner.snapshot = true, first.ID.String(), snap
-	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession))
-	if err != nil || resp.Msg.GetPost().GetId() != first.ID.String() || resp.Msg.GetPost().GetBody() != first.Body || resp.Msg.GetAuditLogId() != e.runner.audit.String() {
-		t.Fatalf("重送 = %v %v", resp, err)
+	e.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
+	op := delegatedOp()
+	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: op, Body: "x"}, goodSession))
+	if err != nil || resp.Msg.GetPost().GetId() != first || resp.Msg.GetPost().GetBody() != "第一次的結果" || resp.Msg.GetAuditLogId() != firstAudit {
+		t.Fatalf("重送 = %v %v，預期冪等紀錄存下的回應", resp, err)
 	}
-	if e.posts.create.Body != "" {
+	if e.posts.create.Body != "" || slices.Contains(e.runner.calls, "write:"+string(moddelegation.AuditPostCreate)) {
 		t.Fatal("重送不得再呼叫 social 的寫入")
 	}
-	sched, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: first.ID.String(), Etag: "3", PublishTime: timestamppb.New(at.Add(time.Hour))}, goodSession))
-	if err != nil || !sched.Msg.GetPublishTime().AsTime().Equal(at) {
-		t.Fatalf("排程的重送 = %v %v，預期第一次的排程時間", sched, err)
-	}
-	e.runner.snapshot = nil
-	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession)); connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("稽核列沒有快照：%v，預期 internal", err)
+	if !slices.Equal(e.runner.replays, []string{op}) || len(e.runner.failures) != 0 {
+		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送", e.runner.replays, e.runner.failures)
 	}
 }
 

@@ -33,7 +33,7 @@ type Accounts interface {
 const ConflictTargetAuthorityOrder = "authority_order"
 
 func errAuthorityOrderVersion() error {
-	return apperr.VersionConflict("%s", text.AuthorityOrderVersionConflict().Text).WithMetadata(ConflictTargetKey, ConflictTargetAuthorityOrder)
+	return apperr.VersionConflict("authority order was modified").WithMetadata(ConflictTargetKey, ConflictTargetAuthorityOrder)
 }
 
 func errAuthorityOrderNotFound() error {

@@ -246,12 +246,12 @@ func (d Direct) lockState(ctx context.Context, q *store.Queries, c command) (dir
 		return none(fmt.Errorf("turn：鎖需求：%w", err))
 	}
 	if _, err := q.GetOpenInterruptForRequest(ctx, store.GetOpenInterruptForRequestParams{RequestID: c.request, BuyerID: c.buyer}); err == nil {
-		return none(apperr.FailedPrecondition("這個需求有待回答的問題，請用 ResumeRun 回答").WithReason(apperr.ReasonApprovalPending))
+		return none(apperr.FailedPrecondition("request has an open interrupt; answer it with ResumeRun").WithReason(apperr.ReasonApprovalPending))
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("turn：讀取待回覆的中斷：%w", err))
 	}
 	if _, err := q.GetInProgressRunForRequest(ctx, store.GetInProgressRunForRequestParams{RequestID: c.request, BuyerID: c.buyer}); err == nil {
-		return none(apperr.FailedPrecondition("這個需求已有進行中的 run").WithReason(apperr.ReasonProcurementRunInProgress))
+		return none(apperr.FailedPrecondition("request already has a run in progress").WithReason(apperr.ReasonProcurementRunInProgress))
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("turn：讀取進行中的 run：%w", err))
 	}

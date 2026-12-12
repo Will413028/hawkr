@@ -497,10 +497,10 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 		return nil, apperr.NotFound("找不到商品規格")
 	}
 	if sku.Availability == catalog.AvailabilityDiscontinued {
-		return nil, apperr.FailedPrecondition("這個商品已停售，不接受補貨通知").WithReason(apperr.ReasonRestockProductDiscontinued)
+		return nil, apperr.FailedPrecondition("restock notifications are not accepted for a discontinued product").WithReason(apperr.ReasonRestockProductDiscontinued)
 	}
 	if sku.Availability == catalog.AvailabilityInStock {
-		return nil, apperr.FailedPrecondition("這個規格目前有貨，不需要訂閱補貨通知").WithReason(apperr.ReasonRestockSKUInStock)
+		return nil, apperr.FailedPrecondition("the sku is in stock, so a restock notification is not needed").WithReason(apperr.ReasonRestockSKUInStock)
 	}
 	if err := h.lists().SubscribeRestock(ctx, buyerID, productID, skuID); err != nil {
 		return nil, err

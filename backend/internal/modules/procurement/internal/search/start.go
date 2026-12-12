@@ -90,5 +90,5 @@ func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (
 }
 
 func notReady() error {
-	return apperr.FailedPrecondition("需求的必填欄位還沒有填滿，不能搜尋候選").WithReason(apperr.ReasonRequirementNotReady)
+	return apperr.FailedPrecondition("requirement is not ready for candidate search").WithReason(apperr.ReasonRequirementNotReady)
 }

@@ -56,7 +56,7 @@ func suspendedEntry() http.Handler {
 		at, suspended := rpc.SuspensionFrom(r.Context())
 		_ = json.NewEncoder(w).Encode(seen{Called: true, Principal: principal, Suspended: suspended, At: at})
 	})
-	return withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), probe)
+	return withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), nil, probe)
 }
 
 func callAs(t *testing.T, h http.Handler, token, method, path string) (*httptest.ResponseRecorder, seen) {
@@ -221,7 +221,7 @@ func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 			Message string `json:"message"`
 			Reason  string `json:"reason"`
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message == "" || body.Reason != "ACCOUNT_SUSPENDED" || s.Called {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" || body.Reason != "ACCOUNT_SUSPENDED" || s.Called {
 			t.Fatalf("%s /api/v1：%d %q called=%v，預期 gateway 形狀的 403", m, rec.Code, rec.Body, s.Called)
 		}
 		if body.Reason != "ACCOUNT_SUSPENDED" {
@@ -256,7 +256,7 @@ func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
 	for _, d := range descriptors {
 		methods += d.Methods().Len()
 	}
-	if methods != len(customerEffects) || len(descriptors) != 29 {
+	if methods != len(customerEffects) || len(descriptors) != 28 {
 		t.Fatalf("掛載 %d 個顧客 service、%d 支方法；宣告 %d 支", len(descriptors), methods, len(customerEffects))
 	}
 }
@@ -340,7 +340,7 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 			Message string `json:"message"`
 			Reason  string `json:"reason"`
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message == "" {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" {
 			t.Fatalf("%s：%d %q，預期 gateway 形狀的 403", name, rec.Code, rec.Body)
 		}
 	}
@@ -381,5 +381,62 @@ func TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken(t *te
 		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
 			t.Errorf("%s：%d %q，預期 ACCOUNT_SUSPENDED", m, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestOperationSessionHeaderUnlocksOnlyDelegableProceduresForASuspendedCustomer(t *testing.T) {
+	const delegableProc = "/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct"
+	delegable := rpc.NewDelegable(delegableProc)
+	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, principal := rpc.PrincipalFrom(r.Context())
+		_ = json.NewEncoder(w).Encode(seen{Called: true, Principal: principal})
+	})
+	h := withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), delegable, probe)
+	call := func(proc string, header bool) (*httptest.ResponseRecorder, seen) {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, proc, strings.NewReader("{}"))
+		r.Header.Set("Authorization", "Bearer suspended")
+		r.Header.Set("Content-Type", "application/json")
+		if header {
+			r.Header.Set(rpc.OperationSessionHeader, "op")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		var s seen
+		if rec.Code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return rec, s
+	}
+	if rec, s := call(delegableProc, true); rec.Code != http.StatusOK || !s.Called || s.Principal {
+		t.Fatalf("delegable procedure 帶 header：%d %+v，預期以訪客放行", rec.Code, s)
+	}
+	for name, c := range map[string]struct {
+		proc   string
+		header bool
+	}{
+		"delegable 沒有 header":          {delegableProc, false},
+		"非 delegable 的 App 寫入帶 header": {procAddFavorite, true},
+	} {
+		rec, s := call(c.proc, c.header)
+		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
+			t.Fatalf("%s：%d %q，預期 403 ACCOUNT_SUSPENDED", name, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestSuspendedAccountOnLegacyRESTGetsTheSentenceInTheRequestLocale(t *testing.T) {
+	h := suspendedEntry()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", strings.NewReader("{}"))
+	r.Header.Set("Authorization", "Bearer suspended")
+	r.Header.Set("Accept-Language", "en")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Message != "This account is suspended, so this action is not available." {
+		t.Fatalf("%d %q，預期 en 的停權句子", rec.Code, rec.Body)
 	}
 }

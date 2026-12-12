@@ -116,9 +116,9 @@ func (b OpeningBlocker) Text(l uitext.Locale) uitext.Message {
 func (b OpeningBlocker) Err(l uitext.Locale) error {
 	switch b {
 	case OpeningTerminated:
-		return apperr.FailedPrecondition("%s", b.Text(l).Text).WithReason(apperr.ReasonStoreOpeningTerminated)
+		return apperr.FailedPrecondition("account has an effective termination").WithReason(apperr.ReasonStoreOpeningTerminated)
 	case OpeningSuspended:
-		return apperr.FailedPrecondition("%s", b.Text(l).Text).WithReason(apperr.ReasonStoreOpeningSuspended)
+		return apperr.FailedPrecondition("account is suspended").WithReason(apperr.ReasonStoreOpeningSuspended)
 	case OpeningAccountDeleting:
 		return apperr.FailedPrecondition("%s", b.Text(l).Text)
 	case OpeningStoreExists:

@@ -28,8 +28,6 @@ type PostUnpublishRepeated = model.PostUnpublishRepeated
 
 type PostWritten = model.PostWritten
 
-type PostSnapshot = model.PostSnapshot
-
 type ContentHidden = model.ContentHidden
 
 type ContentRestored = model.ContentRestored

@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -90,6 +91,10 @@ func toConnect(ctx context.Context, err error) converted {
 	if err == nil {
 		return converted{}
 	}
+	var re *replayedError
+	if errors.As(err, &re) {
+		return converted{err: re.ce}
+	}
 	var te *transportError
 	if errors.As(err, &te) {
 		ce := connect.NewError(te.code, errors.New(te.message))
@@ -111,7 +116,7 @@ func toConnect(ctx context.Context, err error) converted {
 			if errors.As(err, &re) {
 				desc = re.desc
 			}
-			ce, unmapped := fromAppErr(code, ae, paths, desc)
+			ce, unmapped := fromAppErr(ctx, code, ae, paths, desc)
 			return converted{err: ce, unmapped: unmapped}
 		}
 	}
@@ -127,12 +132,16 @@ func toConnect(ctx context.Context, err error) converted {
 	return converted{err: connect.NewError(connect.CodeInternal, errors.New(CommonText(ctx, connect.CodeInternal).Text)), internal: true}
 }
 
-func fromAppErr(code connect.Code, ae *apperr.Error, paths FieldPaths, request protoreflect.MessageDescriptor) (*connect.Error, []string) {
+func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths FieldPaths, request protoreflect.MessageDescriptor) (*connect.Error, []string) {
 	ce := connect.NewError(code, errors.New(ae.Message))
 	if ae.Reason != (apperr.Reason{}) {
 		addDetail(ce, &errdetails.ErrorInfo{Reason: ae.Reason.String(), Domain: errorDomain, Metadata: ae.Metadata})
 	}
-	addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()}))
+	if m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {
+		addDetail(ce, LocalizedMessage(m))
+	} else {
+		addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()}))
+	}
 	if ae.RetryAfter > 0 {
 		addDetail(ce, &errdetails.RetryInfo{RetryDelay: durationpb.New(ae.RetryAfter)})
 	}
@@ -157,6 +166,13 @@ func fromAppErr(code connect.Code, ae *apperr.Error, paths FieldPaths, request p
 		addDetail(ce, &errdetails.BadRequest{FieldViolations: violations})
 	}
 	return ce, unmapped
+}
+
+func reasonSentence(l uitext.Locale, reason apperr.Reason, metadata map[string]string) (uitext.Message, bool) {
+	if reason == (apperr.Reason{}) {
+		return uitext.Message{}, false
+	}
+	return text.Reason(l, reason.String(), metadata)
 }
 
 func addDetail(ce *connect.Error, m proto.Message) {

@@ -46,69 +46,6 @@
       "why": "catalog 的 service 沒掛載而契約測試不再豁免。"
     },
     {
-      "id": "catalog-replay-reads-back-product",
-      "stack": "go",
-      "file": "backend/internal/httpapi/catalog/delegated.go",
-      "old": "\t\tif p, err = moddelegation.ReplayedSnapshot[catalog.Product](res); err != nil {",
-      "new": "\t\tif p, err = h.m.Product(ctx, res.Store.StoreID, uuid.MustParse(res.ResourceID)); err != nil {",
-      "test": "internal/httpapi/catalog ^TestReplayAnswersFromTheAuditSnapshotWithoutReadingOrWritingTheProduct$",
-      "why": "代行商品重送改回讀回資源，兩次之間商品被刪就回 NOT_FOUND。"
-    },
-    {
-      "id": "social-replay-drops-schedule-time",
-      "stack": "go",
-      "file": "backend/internal/httpapi/social/delegated.go",
-      "old": "\t\tpost, publishAt = snap.Post, snap.PublishAt",
-      "new": "\t\tpost, publishAt = snap.Post, nil",
-      "test": "internal/httpapi/social ^TestReplayAnswersFromTheAuditSnapshotWithoutReadingThePost$",
-      "why": "代行排程重送不回第一次的排程時間。"
-    },
-    {
-      "id": "product-audit-without-snapshot",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\tsnap, err := json.Marshal(e.Snapshot)\n",
-      "new": "\tvar snap json.RawMessage\n\t_, err := json.Marshal(e.Snapshot)\n",
-      "test": "internal/modules/delegation ^TestDelegatedProductReplayAnswersFromTheAuditRowAfterTheProductIsGone$",
-      "why": "商品代行稽核列不存寫入後的快照，重送沒有結果可回。"
-    },
-    {
-      "id": "post-audit-without-snapshot",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\tsnap, err := json.Marshal(snapshot)\n",
-      "new": "\tvar snap json.RawMessage\n\t_, err := json.Marshal(snapshot)\n",
-      "test": "internal/modules/delegation ^TestReplayWithTheSamePayloadDoesNotCallSocialAgain$",
-      "why": "貼文代行稽核列不存寫入後的快照，重送沒有結果可回。"
-    },
-    {
-      "id": "replay-sweep-ignores-session-state",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/internal/store/operation_replays.sql.go",
-      "old": "WHERE s.ended_at IS NOT NULL OR",
-      "new": "WHERE true OR s.ended_at IS NOT NULL OR",
-      "test": "internal/modules/delegation ^TestReplayResponsesAreDeletedAfterTheSessionEndsAndTheAuditRowIsUntouched$",
-      "why": "清理不看 session 是否結束，進行中的 session 重送沒有結果可回。"
-    },
-    {
-      "id": "replay-expired-key-is-internal-error",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\t\tif err := model.CheckSession(c.Session, c.Method.Capability); err != nil {\n\t\t\treturn DelegatedWriteResult{}, err\n\t\t}\n\t\treturn DelegatedWriteResult{}, replayReadError{",
-      "new": "\t\treturn DelegatedWriteResult{}, replayReadError{",
-      "test": "internal/modules/delegation ^TestReplayResponsesAreDeletedAfterTheSessionEndsAndTheAuditRowIsUntouched$",
-      "why": "回應刪掉後的重送不當成新請求重驗 session，回內部錯誤而不是 session 的拒絕。"
-    },
-    {
-      "id": "replay-snapshot-sweep-not-registered",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "\tregistry.addPeriodic(deps.Events.Delegation.PeriodicJobs())\n",
-      "new": "",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "worker 不排刪除重送回應的週期 job，賣家內容永久留在回應表。"
-    },
-    {
       "id": "b4-6b1-search-total-never-lower-bound",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/product/read.go",
@@ -152,15 +89,6 @@
       "new": "case catalog.PurchaseNotPurchasable:\n\t\tavailability = catalog.AvailabilityOutOfStock",
       "test": "internal/app ^TestBuyerSkusReportsAnArchivedProductAsDiscontinued$",
       "why": "補貨的 SKU 查詢不看商品狀態，下架商品被當成售完而可訂閱（D70）。"
-    },
-    {
-      "id": "b4-6b1c4-deleted-sku-not-discontinued",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/product/read.go",
-      "old": "\tif !r.Live {",
-      "new": "\tif false {",
-      "test": "internal/httpapi/catalog ^TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted$",
-      "why": "已刪除的 SKU 回應仍依庫存報有貨（D70）。"
     },
     {
       "id": "b4-6b1c4-card-offers-restock-when-discontinued",
@@ -455,18 +383,270 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/delegation/internal/session/session.go",
       "old": "if err := model.ValidateCaseReference(in.CaseReference); err != nil {\n\t\treturn err\n\t}",
-    "new": "if err := model.ValidateCaseReference(in.CaseReference); err != nil && in.CaseReference != \"\" {\n\t\treturn err\n\t}",
+      "new": "if err := model.ValidateCaseReference(in.CaseReference); err != nil && in.CaseReference != \"\" {\n\t\treturn err\n\t}",
       "test": "internal/modules/delegation ^TestStartDelegationValidatesAndReevaluatesTheGrant$",
       "why": "略過缺少 case_reference 的檢查，session 建立錯誤地成功。"
     },
     {
-      "id": "b4-6b2a1-payload-hash-ignores-content",
+      "id": "b4-6b2a2-delete-event-drops-actor",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "model.ProductDeleted{ProductWritten: s.written(before, actor)}",
+      "new": "model.ProductDeleted{ProductWritten: s.written(before, nil)}",
       "stack": "go-integration",
+      "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+      "why": "刪除事件不帶代行者，稽核 handler 不會記列，代行刪除沒有稽核。"
+    },
+    {
+      "id": "b4-6b2a2-draft-audited-as-unpublish",
       "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "raw, _ := json.Marshal(parts)",
-      "new": "raw, _ := json.Marshal([]any{})",
-      "test": "internal/modules/delegation ^TestReplayWithTheSamePayloadDoesNotCallSocialAgain$",
-      "why": "忽略請求內容計算 payload hash，同 request_id 的不同內容會被當成重放。"
+      "old": "return m.recordProductWrite(ctx, productDraftWrite, e.ProductWritten)\n}\n\nfunc (m *Module) OnProductDraftRepeated",
+      "new": "return m.recordProductWrite(ctx, productUnpublishWrite, e.ProductWritten)\n}\n\nfunc (m *Module) OnProductDraftRepeated",
+      "stack": "go-integration",
+      "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+      "why": "轉草稿記成下架動作，稽核看不出商品被轉回草稿。"
+    },
+    {
+      "id": "b4-6b2a2-stock-set-audited-as-adjust",
+      "file": "backend/internal/modules/delegation/delegated.go",
+      "old": "return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten)",
+      "new": "return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten)",
+      "stack": "go-integration",
+      "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+      "why": "設定庫存記成調整庫存，兩種動作在稽核裡無法區分。"
+    },
+    {
+      "id": "b4-6b2a2-delete-granted-by-default",
+      "file": "backend/internal/modules/delegation/internal/model/delegation_rules.go",
+      "old": "return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete })",
+      "new": "return Capabilities()",
+      "stack": "go",
+      "test": "internal/modules/delegation/internal/model ^TestCapabilitiesAreTheClosedEleven$",
+      "why": "沒有授權紀錄時預設核發 products.delete，違反 D75 的預設不授予。"
+    },
+    {
+      "id": "b4-6b2a3-delete-capability-not-checked",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/declaration.go",
+      "old": "catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductDeleted{})),",
+      "new": "catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        requires(seller.CapProductManage, productMethod(moddelegation.CapabilityProductsWrite, moddelegation.AuditProductDelete)),",
+      "test": "internal/httpapi/catalog ^TestSessionWithoutDeleteCapabilityCannotDelete$",
+      "why": "代行刪除不檢查 products.delete（D75 預設不授予），只有寫入能力的代行就能刪"
+    },
+    {
+      "id": "b4-6b2a3-delegated-write-skips-audit",
+      "stack": "go",
+      "file": "backend/internal/httpapi/delegation/operation.go",
+      "old": "\t\tres, err := runner.DelegatedWrite(ctx, c, w.Audit, func(",
+      "new": "\t\tres, err := func(ctx context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, f func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {\n\t\t\treturn moddelegation.DelegatedWriteResult{}, f(ctx, seller.Store{StoreID: c.Session.Target.StoreID}, nil)\n\t\t}(ctx, c, w.Audit, func(",
+      "test": "internal/httpapi/catalog ^TestEveryDelegatedWriteGoesThroughTheAuditedComponent$",
+      "why": "代行寫入略過 DelegatedWrite：不稽核、不防重送"
+    },
+    {
+      "id": "b4-6b2a3-delegable-set-not-checked",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/interceptor.go",
+      "old": "\t\t\tif i.delegable[procedure] {",
+      "new": "\t\t\tif true || i.delegable[procedure] {",
+      "test": "internal/httpapi/catalog ^TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader$",
+      "why": "帶代行標頭的 App 請求不檢查可代行集合，任何 App 方法都略過帳號檢查"
+    },
+    {
+      "id": "b4-6b2a3-delegable-set-not-checked-monolith",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/interceptor.go",
+      "old": "\t\t\tif i.delegable[procedure] {",
+      "new": "\t\t\tif true || i.delegable[procedure] {",
+      "test": "internal/httpapi/catalog/characterization ^TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader$",
+      "why": "同上，在組裝好的單體上：不在集合的 App 方法帶代行標頭要被拒"
+    },
+    {
+      "id": "b4-6b2a3-status-audit-ignores-target",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/declaration.go",
+      "old": "\tcatalog.StatusArchived: writeMethod(catalog.ProductUnpublished{}),",
+      "new": "\tcatalog.StatusArchived: writeMethod(catalog.ProductPublished{}),",
+      "test": "internal/httpapi/catalog ^TestSetProductStatusAuditsTheActionOfTheTargetStatus$",
+      "why": "SetProductStatus 的稽核動作不依目標狀態：下架記成上架"
+    },
+    {
+      "id": "b4-6b2a3-delegation-interceptor-required-on-app",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/delegation/interceptor.go",
+      "old": "\t\tif audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp {\n\t\t\treturn ctx, nil\n\t\t}",
+      "new": "\t\tif audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp && false {\n\t\t\treturn ctx, nil\n\t\t}",
+      "test": "internal/httpapi/catalog/characterization ^TestMonolith$",
+      "why": "App service 上的代行 interceptor 變成必填：沒有代行標頭的店主請求被拒"
+    },
+    {
+      "id": "b4-6b2a3-delegated-page-size-zero-unclamped",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/seller.go",
+      "old": "ok && (size <= 0 || size > maxDelegatedPageSize) {",
+      "new": "ok && size > maxDelegatedPageSize {",
+      "test": "internal/httpapi/catalog ^TestListClampsThePageSizeAndBindsTheTokenToTheSessionStoreAndFilter$",
+      "why": "代行沒帶 page_size 時落到模組的預設 100，超過代行每頁 50 的上限"
+    },
+    {
+      "id": "b4-6b2a3b1-idempotency-hash-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\t\tif !bytes.Equal(storedHash, hash) {",
+      "new": "\t\t\tif false && !bytes.Equal(storedHash, hash) {",
+      "test": "internal/platform/idempotency ^TestDifferentContentUnderTheSameKeyIsRejected$",
+      "why": "同鍵不同內容不比對雜湊，重播了別的請求的回應"
+    },
+    {
+      "id": "b4-6b2a3b1-idempotency-replay-reruns",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\t\tres = Result{Replayed: true, Response: response, Error: stored, ErrorKind: deref(storedKind), ErrorReason: deref(storedReason)}\n\t\t\treturn nil\n",
+      "new": "\t\t\t_, _, _, _ = response, stored, storedKind, storedReason\n",
+      "test": "internal/platform/idempotency ^TestSuccessIsStoredWithTheWriteAndReplayedWithoutRunningAgain$",
+      "why": "重送不回存下的回應而重新執行，讀到目前的資源"
+    },
+    {
+      "id": "b4-6b2a3b1-idempotency-record-outside-tx",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\tif err := s.save(ctx, key, hash, \"OK\", out, nil, nil, nil, now); err != nil {",
+      "new": "\t\tif err := s.save(db.WithoutTx(ctx), key, hash, \"OK\", out, nil, nil, nil, now); err != nil {",
+      "test": "internal/platform/idempotency ^TestTheRecordCommitsWithTheWriteOrNotAtAll$",
+      "why": "冪等紀錄不在寫入的 transaction 內，寫入回滾時紀錄仍留下"
+    },
+    {
+      "id": "b4-6b2a3b1-social-delegated-post-key-never-repeats",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/social/delegated.go",
+      "old": "socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure, msg, moddelegation.DelegatedWrite{",
+      "new": "socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure+uuid.NewV4().String(), msg, moddelegation.DelegatedWrite{",
+      "test": "internal/httpapi/social/characterization ^TestDelegatedPostRetryReturnsTheFirstResponse$",
+      "why": "代行建立貼文每次用不同的冪等鍵，等於沒走 rpc.Idempotent：重送再寫一篇貼文、不回第一次的回應。"
+    },
+    {
+      "id": "b4-6b2a3b1-delegated-key-scoped-to-session",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/delegation/operation.go",
+      "old": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure, RequestID: w.Audit.RequestID}",
+      "new": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure + string(rune(0x100+c.Session.ID)), RequestID: w.Audit.RequestID}",
+      "test": "internal/httpapi/catalog/characterization ^TestTheSameRequestIDFromAnotherSessionDoesNotRerun$",
+      "why": "冪等鍵帶進代行 session：換一個工作階段送同一個 request_id 會重新執行，建立第二個商品。"
+    },
+    {
+      "id": "b4-6b2a3b1-in-progress-drops-retry-info",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\t\te.RetryAfter = inProgressRetry\n",
+      "new": "\t\te.RetryAfter = 0\n",
+      "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
+      "why": "處理中的同鍵請求回 ABORTED 但不帶 RetryInfo，client 不知道多久後重試。"
+    },
+    {
+      "id": "b4-6b2a3b1-in-progress-reason-lost",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": ".WithReason(apperr.ReasonRequestInProgress)",
+      "new": "",
+      "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
+      "why": "處理中的同鍵請求沒有 REQUEST_IN_PROGRESS 的 ErrorInfo reason，client 分不出是處理中還是版本衝突。"
+    },
+    {
+      "id": "b4-6b2a3b1-in-progress-generic-text",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "\treturn text.Reason(l, reason.String(), metadata)\n",
+      "new": "\t_ = text.Reason\n\treturn uitext.Message{}, false\n",
+      "test": "internal/httpapi/catalog/characterization ^TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason$",
+      "why": "處理中的同鍵請求退回通用的 ABORTED 句子，使用者看不出是同一個請求還在處理。"
+    },
+    {
+      "id": "b4-6b2a3b1-key-reused-generic-text",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "\treturn text.Reason(l, reason.String(), metadata)\n",
+      "new": "\t_ = text.Reason\n\treturn uitext.Message{}, false\n",
+      "test": "internal/httpapi/catalog/characterization ^TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires$",
+      "why": "同鍵不同內容退回通用的 INVALID_ARGUMENT 句子，使用者看不出是請求內容與先前不同。"
+    },
+    {
+      "id": "b4-6b2a3b1-delegated-blocked-by-suspended-cookie",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/session.go",
+      "old": "\t\tif delegable.Delegated(r) {\n\t\t\treturn accessGuest\n\t\t}\n",
+      "new": "\t\t_ = delegable\n",
+      "test": "internal/httpapi/catalog/characterization ^TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached$",
+      "why": "代行寫入同時帶著停權顧客的 session 時被當成 App 寫入擋下（ACCOUNT_SUSPENDED），代行操作被無關的顧客憑證破壞。"
+    },
+    {
+      "id": "b4-6b2a3b1-media-wait-stored",
+      "stack": "go-integration",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\tapperr.KindNotFound:           true,\n",
+      "new": "\tapperr.KindNotFound:           true,\n\tapperr.KindInvalidInput:       true,\n",
+      "test": "internal/httpapi/catalog/characterization ^TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain$",
+      "why": "驗證失敗（圖片還在處理）被存下並重播：圖片就緒後用同一個 request_id 重送仍拿到舊錯誤 24 小時。"
+    },
+    {
+      "id": "b4-6b2a3b2-owner-redelete-succeeds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif version != 0 && cur.ContentVersion != version {",
+      "new": "\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif errors.Is(err, model.ErrProductNotFound) && actor == nil {\n\t\t\treturn nil\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif version != 0 && cur.ContentVersion != version {",
+      "test": "internal/modules/catalog ^TestDeletingAnAlreadyDeletedProductIsNotFoundForTheOwnerToo$",
+      "why": "店主刪已刪除的商品又回成功（舊的店主專屬分支），與代行者的 NOT_FOUND 分歧。"
+    },
+    {
+      "id": "b4-6b2a3b2-delegated-delete-etag-optional",
+      "stack": "go",
+      "file": "backend/internal/httpapi/catalog/seller.go",
+      "old": "return rpc.RequiredVersionField(etag, \"etag\")",
+      "new": "return rpc.VersionFromEtag(etag)",
+      "test": "internal/httpapi/catalog ^TestDelegatedDeleteWithoutAnEtagIsInvalidArgumentAndNeverReachesTheModule$",
+      "why": "代行刪除不帶 etag 也被放行（空 etag 不檢查版本），代行者能刪掉他沒看過版本的商品。"
+    },
+    {
+      "id": "b4-6b2a3b2-replay-audit-drops-first-resource",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+      "old": "outcome := model.OperationOutcome{ResourceID: deref(first.ResourceID), ResourceName",
+      "new": "outcome := model.OperationOutcome{ResourceName",
+      "test": "internal/modules/delegation ^TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems$",
+      "why": "庫存重播的稽核列沒有資源 ID（請求只帶店家與 SKU，商品 ID 只在第一次的稽核列）。"
+    },
+    {
+      "id": "b4-6b2a3b2-replay-audit-drops-batch-items",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+      "old": "\t\tif in.Action == model.AuditProductBatchUnpublish {\n\t\t\titems, err := m.q(ctx).ListDelegationAuditLogItems(ctx, first.ID)",
+      "new": "\t\tif false {\n\t\t\titems, err := m.q(ctx).ListDelegationAuditLogItems(ctx, first.ID)",
+      "test": "internal/modules/delegation ^TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems$",
+      "why": "批次封存重播的稽核列沒有品項。"
+    },
+    {
+      "id": "b4-6b2a3b2-replayed-error-cause-from-connect-code",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\t\t\tcause = recorded\n",
+      "new": "\t\t\t_ = recorded\n",
+      "test": "internal/httpapi/catalog ^TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason$",
+      "why": "重播錯誤的稽核原因不讀冪等紀錄存下的種類與 reason，而是退回 Connect 錯誤本身，分不出業務種類與 reason。"
+    },
+    {
+      "id": "b4-6b2a3b2-replay-without-first-row-fails",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+      "old": "\t\t\treturn m.RecordOperation(ctx, in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName})\n",
+      "new": "\t\t\treturn fmt.Errorf(\"delegation：重送的請求 %s 找不到第一次的稽核列\", in.RequestID)\n",
+      "test": "internal/modules/delegation ^TestDelegatedReplayOfAnOwnersFirstRequestStillLeavesOneAuditRowWithTheResource$",
+      "why": "店主先送、代行重送同一個 request_id 時找不到第一次的代行稽核列就報錯，代行者的這次呼叫沒有稽核列。"
+    },
+    {
+      "id": "b4-6b2a3b2-unknown-recorded-kind-becomes-internal",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\t\t\t\tcause = fmt.Errorf(\"rpc：冪等紀錄的錯誤種類 %q、原因 %q 不認得：%w\", res.ErrorKind, res.ErrorReason, replayed)\n",
+      "new": "\t\t\t\tderr := fmt.Errorf(\"rpc：冪等紀錄的錯誤種類 %q、原因 %q 不認得\", res.ErrorKind, res.ErrorReason)\n\t\t\t\treturn zero, Idempotency{Err: derr, Cause: derr}, derr\n",
+      "test": "internal/httpapi/catalog ^TestReplayedErrorWithAnUnknownRecordedKindStillReturnsTheStoredErrorAndAuditsGenerically$",
+      "why": "冪等紀錄存的錯誤種類對不上時，client 拿到 internal 而不是存下的回應。"
     }
   ]
 }

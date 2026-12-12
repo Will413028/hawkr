@@ -679,7 +679,7 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in model.Creat
 		return err
 	}
 	if taken {
-		return apperr.FailedPrecondition("%s", text.MeasureTakedownAlreadyActive().Text).WithReason(apperr.ReasonContentTakedownActive)
+		return apperr.FailedPrecondition("content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
 	}
 	return nil
 }
