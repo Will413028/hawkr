@@ -64,3 +64,12 @@ A 是業界基線，偏離它的約束都是 self-imposed。未上線時拆 reas
 - D89：`REVIEW_NOT_REPLYABLE` 拆分，見 `2026-11-23-review-im-crm-a6-execution-decisions.md` 的修訂段。
 - 同批另依此原則新增 `REVIEW_ITEM_HAS_NO_PRODUCT`，不再借用 `ORDER_NOT_REVIEWABLE`（`/code-review` 發現句子對該原因不成立）。
 
+
+## 修訂（2026-12-13，Will）
+
+c3 的缺句子守門抓到三個沒有句子的 reason（計畫 D90）。基準是 AIP-193：reason 區分 client 的不同動作，動態值放 metadata。
+
+- `INSUFFICIENT_STOCK` 原本同時代表已售完與庫存不足兩種原因，文案不同，`cart.proto` 的購物車行狀態也已分開。拆出 `OUT_OF_STOCK`（已售完），`INSUFFICIENT_STOCK` 只留給要求數量大於剩餘（大於 0）並帶 `availableQuantity`。不選：一個 reason 依 metadata 分兩種句子（一個 reason 兩種原因，正是 D84 要消除的）。
+- `ASSISTANT_TURN_FAILED` 維持一個 reason、一句中性句子；中斷與沒有輸出的細分只進伺服器 log（proto 原本的語意）。不選：拆成中斷與失敗兩個 reason（兩者使用者都只能重送，不構成不同的 client 動作）。
+- 有 reason 卻產不出句子（例如缺佔位符需要的 metadata）視為程式錯誤：測試模式 panic，正式環境回通用句並記 log。不選：每個 reason 另立 metadata 宣告表（D85 否決過另立宣告來源；目前帶佔位符的 reason 句子只有兩句）。
+- 簡報在本機 scratchpad（未進版控），經一輪獨立審查（11 項，blocking 4 項全修進簡報）。
