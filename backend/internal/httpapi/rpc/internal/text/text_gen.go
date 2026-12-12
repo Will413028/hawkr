@@ -540,9 +540,9 @@ func ReasonStoreOpeningTerminated(l uitext.Locale) uitext.Message {
 func ReasonVersionConflict(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This item has changed since you loaded it. Please reload the latest version and try again.", Locale: uitext.EN}
+		return uitext.Message{Text: "A newer version of this item exists. Review the latest version, then submit again.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", Locale: uitext.ZhTW}
 }
 
 func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.Message, bool) {

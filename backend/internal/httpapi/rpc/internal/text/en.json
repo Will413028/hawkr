@@ -196,7 +196,7 @@
       "message": "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."
     },
     "VERSION_CONFLICT": {
-      "message": "This item has changed since you loaded it. Please reload the latest version and try again."
+      "message": "A newer version of this item exists. Review the latest version, then submit again."
     }
   }
 }

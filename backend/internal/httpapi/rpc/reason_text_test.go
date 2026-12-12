@@ -126,7 +126,7 @@ func TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale(t *testi
 		{apperr.ReasonShippingFeeNotConfigured, "店家還沒有設定運費，請先設定運費。", "This store has not set up shipping fees yet. Please set them up first."},
 		{apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店。", "Your account is suspended. You cannot open a store until the suspension is lifted."},
 		{apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。", "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."},
-		{apperr.ReasonVersionConflict, "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", "This item has changed since you loaded it. Please reload the latest version and try again."},
+		{apperr.ReasonVersionConflict, "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", "A newer version of this item exists. Review the latest version, then submit again."},
 	} {
 		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
@@ -241,7 +241,7 @@ func TestCartAndAssistantReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		{apperr.FailedPrecondition("short").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3"), "這個商品規格目前只剩 3 件", "Only 3 left in stock"},
 		{apperr.FailedPrecondition("full").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", "100"), "購物車最多放 100 種規格，請先移除一些再加入", "Your cart can hold at most 100 items. Remove some before adding more."},
 		{apperr.Unavailable("failed").WithReason(apperr.ReasonAssistantTurnFailed), "這次回覆沒有完成，請重新送出。", "This reply didn't finish. Please send your message again."},
-		{apperr.VersionConflict("stale"), "這筆資料在你讀取之後已被變更。請重新載入最新內容後再試。", "This item has changed since you loaded it. Please reload the latest version and try again."},
+		{apperr.VersionConflict("stale"), "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", "A newer version of this item exists. Review the latest version, then submit again."},
 	} {
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), tc.err)
 		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), tc.err)
