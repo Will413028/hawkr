@@ -73,3 +73,4 @@ c3 的缺句子守門抓到三個沒有句子的 reason（計畫 D90）。基準
 - `ASSISTANT_TURN_FAILED` 維持一個 reason、一句中性句子；中斷與沒有輸出的細分只進伺服器 log（proto 原本的語意）。不選：拆成中斷與失敗兩個 reason（兩者使用者都只能重送，不構成不同的 client 動作）。
 - 有 reason 卻產不出句子（例如缺佔位符需要的 metadata）視為程式錯誤：測試模式 panic，正式環境回通用句並記 log。不選：每個 reason 另立 metadata 宣告表（D85 否決過另立宣告來源；目前帶佔位符的 reason 句子只有兩句）。
 - 簡報在本機 scratchpad（未進版控），經一輪獨立審查（11 項，blocking 4 項全修進簡報）。
+- `VERSION_CONFLICT` 的單一原因是「送出的內容根據的是舊的狀態」，涵蓋更新時版本過時與 `Create` 時資料已存在（API 慣例：`Create` 不帶 etag）。句子依慣例的 client 處置（保留輸入、顯示最新版本）寫成「這筆資料已有較新的版本。請查看最新內容，確認後再送出。」（`/code-review` 指出「在你讀取之後已被變更」對 `Create` 不成立）。
