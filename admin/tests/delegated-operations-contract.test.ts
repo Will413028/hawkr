@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { delegationCapabilityLabel } from "../src/features/delegated-operations/labels";
 import {
 	canRenderDelegatedWorkspace,
 	deriveDelegatedOperationState,
@@ -38,6 +39,7 @@ test("capability and prohibited-area policies are closed enumerations", () => {
 		"products.read",
 		"products.write",
 		"products.publish",
+		"products.delete",
 		"posts.read",
 		"posts.write",
 		"posts.publish",
@@ -107,6 +109,15 @@ test("unknown, duplicate, and dependency-less capabilities are dropped one by on
 		grantedOf(["products.read", "products.write", "products.publish"]),
 		["products.read", "products.write", "products.publish"],
 	);
+});
+
+test("a granted products.delete capability is parsed and labelled", () => {
+	const parsed = parseDelegatedOperationSessionSummary({
+		...summary,
+		capabilities: ["products.read", "products.delete"],
+	});
+	assert.deepEqual(parsed?.capabilities, ["products.read", "products.delete"]);
+	assert.equal(delegationCapabilityLabel("products.delete"), "刪除商品");
 });
 
 test("a grant with nothing usable left still fails closed", () => {

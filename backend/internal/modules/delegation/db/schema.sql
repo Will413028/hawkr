@@ -196,7 +196,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     risk_level               TEXT         NOT NULL,
     created_at               TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     confirmed_at             TIMESTAMPTZ,
-    CONSTRAINT admin_operation_audit_logs_result_check CHECK (result::text IN ('PENDING', 'SUCCEEDED', 'FAILED')),
+    CONSTRAINT admin_operation_audit_logs_result_check CHECK (result::text IN ('PENDING', 'SUCCEEDED', 'FAILED', 'REPLAYED')),
     CONSTRAINT admin_operation_audit_logs_confirmed_check CHECK ((result = 'PENDING') = (confirmed_at IS NULL)),
     CONSTRAINT admin_operation_audit_logs_biz_code_check CHECK (result = 'FAILED' OR biz_code IS NULL),
     CONSTRAINT admin_operation_audit_logs_failure_reason_check CHECK (

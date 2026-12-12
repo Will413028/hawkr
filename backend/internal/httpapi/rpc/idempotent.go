@@ -44,7 +44,6 @@ func RequestHash(req proto.Message) ([]byte, error) {
 type Idempotency struct {
 	Replayed bool
 	Err      error
-	Cause    error
 }
 
 func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key idempotency.Key, hash []byte, newResp func() Resp, do func(ctx context.Context) (Resp, error)) (Resp, Idempotency, error) {
@@ -60,32 +59,23 @@ func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key
 	case errors.Is(err, idempotency.ErrInProgress):
 		e := apperr.VersionConflict("the same request_id is still being processed").WithReason(apperr.ReasonRequestInProgress)
 		e.RetryAfter = inProgressRetry
-		return zero, Idempotency{Err: e, Cause: e}, e
+		return zero, Idempotency{Err: e}, e
 	case errors.Is(err, idempotency.ErrKeyReused):
 		e := apperr.InvalidInput("the same request_id was sent with different content").WithReason(apperr.ReasonIdempotencyKeyReused)
-		return zero, Idempotency{Err: e, Cause: e}, e
+		return zero, Idempotency{Err: e}, e
 	case err != nil:
-		return zero, Idempotency{Err: err, Cause: err}, err
+		return zero, Idempotency{Err: err}, err
 	}
 	if res.Error != nil {
 		replayed, derr := decodeError(ctx, res.Error)
 		if derr != nil {
-			return zero, Idempotency{Err: derr, Cause: derr}, derr
+			return zero, Idempotency{Err: derr}, derr
 		}
-		cause := error(replayed)
-		if res.Replayed {
-			recorded, ok := apperr.Recorded(res.ErrorKind, res.ErrorReason)
-			if !ok {
-				cause = fmt.Errorf("rpc：冪等紀錄的錯誤種類 %q、原因 %q 不認得：%w", res.ErrorKind, res.ErrorReason, replayed)
-			} else {
-				cause = recorded
-			}
-		}
-		return zero, Idempotency{Replayed: res.Replayed, Err: replayed, Cause: cause}, replayed
+		return zero, Idempotency{Replayed: res.Replayed, Err: replayed}, replayed
 	}
 	out := newResp()
 	if err := proto.Unmarshal(res.Response, out); err != nil {
-		return zero, Idempotency{Err: err, Cause: err}, err
+		return zero, Idempotency{Err: err}, err
 	}
 	return out, Idempotency{Replayed: res.Replayed}, nil
 }

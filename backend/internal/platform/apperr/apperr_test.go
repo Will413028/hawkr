@@ -136,18 +136,3 @@ func TestLocaleFollowsTheUitextMessageArgument(t *testing.T) {
 		t.Errorf("字面值的語系 = %q", l)
 	}
 }
-
-func TestRecordedRebuildsEveryGeneratedReasonAndRejectsUnknownOnes(t *testing.T) {
-	for _, r := range Reasons() {
-		e, ok := Recorded(KindFailedPrecondition.String(), r.String())
-		if !ok || e.Kind() != KindFailedPrecondition || e.Reason != r {
-			t.Errorf("Recorded(%q) = %v %v，預期還原 reason", r, e, ok)
-		}
-	}
-	if _, ok := Recorded(KindFailedPrecondition.String(), "NO_SUCH_REASON"); ok {
-		t.Error("不認得的 reason 不能還原")
-	}
-	if _, ok := Recorded("no_such_kind", ""); ok {
-		t.Error("不認得的 kind 不能還原")
-	}
-}

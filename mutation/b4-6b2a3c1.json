@@ -73,15 +73,6 @@
       "why": "共用文案目錄接受 reasons 段，reason 句子可能出現在 client 的 TS 輸出"
     },
     {
-      "id": "recorded-ignores-generated-list",
-      "stack": "go",
-      "file": "backend/internal/platform/apperr/apperr.go",
-      "old": "for _, r := range allReasons {",
-      "new": "for _, r := range []Reason{} {",
-      "test": "internal/platform/apperr ^TestRecordedRebuildsEveryGeneratedReasonAndRejectsUnknownOnes$",
-      "why": "Recorded 不再依生成的 reason 清單還原稽核錯誤"
-    },
-    {
       "id": "admin-audit-action-set-drops-a-product-action",
       "stack": "admin",
       "file": "admin/src/features/delegated-operations/governance.ts",

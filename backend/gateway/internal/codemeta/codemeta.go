@@ -44,5 +44,5 @@ var DelegationResourceTypes = map[string]struct{}{
 }
 
 var DelegationAuditResults = map[string]struct{}{
-	"PENDING": {}, "SUCCEEDED": {}, "FAILED": {},
+	"PENDING": {}, "SUCCEEDED": {}, "FAILED": {}, "REPLAYED": {},
 }

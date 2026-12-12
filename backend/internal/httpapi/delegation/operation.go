@@ -66,12 +66,12 @@ func IdempotentWrite[T any, Resp proto.Message](ctx context.Context, runner Runn
 		return respond(ctx, v, res)
 	})
 	switch {
-	case err != nil:
-		runner.RecordDelegatedFailure(ctx, c, w.Audit, info.Cause)
 	case info.Replayed:
 		if rerr := runner.RecordDelegatedReplay(ctx, c, w.Audit); rerr != nil {
 			log.ErrorContext(ctx, "httpapi/delegation：重送的代行請求沒有寫進稽核", "procedure", w.Procedure, "err", rerr)
 		}
+	case err != nil:
+		runner.RecordDelegatedFailure(ctx, c, w.Audit, err)
 	}
 	return out, err
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
@@ -194,10 +195,10 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 	var resourceID, name string
 	var after *int64
 	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*), min(resource_id), min(resource_name), min(resource_version_after) FROM delegation.admin_operation_audit_logs
-		WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED' AND resource_id = $3`, sid, adjustOp.String(), a.ID.String()).Scan(&rows, &resourceID, &name, &after); err != nil {
+		WHERE session_id = $1 AND request_id = $2 AND result IN ('SUCCEEDED', 'REPLAYED') AND resource_id = $3`, sid, adjustOp.String(), a.ID.String()).Scan(&rows, &resourceID, &name, &after); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 2 || name != "甲" || after == nil {
+	if rows != 2 || name != "甲" || after == nil || f.succeededRowsOfRequest(t, sid, adjustOp.String()) != 1 {
 		t.Fatalf("庫存重送的稽核：帶資源 ID 的列 %d、名稱 %q、版本 %v，預期第一次與重送各一列、都指向商品 甲", rows, name, after)
 	}
 
@@ -212,7 +213,7 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 		t.Fatal(err)
 	}
 	counts, err := f.db.Pool().Query(ctx, `SELECT l.id, (SELECT count(*) FROM delegation.admin_operation_audit_log_items i WHERE i.audit_log_id = l.id)
-		FROM delegation.admin_operation_audit_logs l WHERE l.session_id = $1 AND l.request_id = $2 AND l.result = 'SUCCEEDED'`, sid, batchOp.String())
+		FROM delegation.admin_operation_audit_logs l WHERE l.session_id = $1 AND l.request_id = $2 AND l.result IN ('SUCCEEDED', 'REPLAYED')`, sid, batchOp.String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,8 +230,8 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 		}
 		n++
 	}
-	if n != 2 {
-		t.Fatalf("批次的第一次與重送共 %d 列，預期 2", n)
+	if n != 2 || f.succeededRowsOfRequest(t, sid, batchOp.String()) != 1 {
+		t.Fatalf("批次的第一次與重送共 %d 列、其中 SUCCEEDED %d 列，預期 2 列、1 列", n, f.succeededRowsOfRequest(t, sid, batchOp.String()))
 	}
 }
 
@@ -253,10 +254,57 @@ func TestDelegatedReplayOfAnOwnersFirstRequestStillLeavesOneAuditRowWithTheResou
 	var rows int
 	var resourceID, name string
 	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*), min(resource_id), min(resource_name) FROM delegation.admin_operation_audit_logs
-		WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED'`, sid, op.String()).Scan(&rows, &resourceID, &name); err != nil {
+		WHERE session_id = $1 AND request_id = $2 AND result = 'REPLAYED'`, sid, op.String()).Scan(&rows, &resourceID, &name); err != nil {
 		t.Fatal(err)
 	}
 	if rows != 1 || resourceID != a.ID.String() || name != "丙" {
 		t.Fatalf("稽核列 %d、資源 %q、名稱 %q，預期一列指向商品 丙", rows, resourceID, name)
+	}
+	if n := f.succeededRowsOfRequest(t, sid, op.String()); n != 0 {
+		t.Fatalf("重送留下 %d 列 SUCCEEDED，預期 0", n)
+	}
+}
+
+func TestReplayWithoutAnyFirstSucceededRowLeavesOneReplayRowAndNoFailedRow(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "replay-error", productCaps...)
+	sid := o.session.Session.ID
+	a := f.activeProduct(t, o, "丁")
+
+	call := f.caller(t, o, methodProductStockAdjust)
+	op := f.op("先失敗")
+	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丁", PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 2)}
+	f.m.RecordDelegatedFailure(ctx, call, write, apperr.NotFound("商品不存在"))
+	if err := f.m.RecordDelegatedReplay(ctx, call, write); err != nil {
+		t.Fatalf("先失敗後重送：%v，預期仍留一列重送稽核", err)
+	}
+	if f.resultRows(t, sid, "FAILED") != 1 || f.resultRows(t, sid, "REPLAYED") != 1 || f.succeededRowsOfRequest(t, sid, op.String()) != 0 {
+		t.Fatalf("FAILED %d、REPLAYED %d、這個 request_id 的 SUCCEEDED %d，預期 1、1、0", f.resultRows(t, sid, "FAILED"), f.resultRows(t, sid, "REPLAYED"), f.succeededRowsOfRequest(t, sid, op.String()))
+	}
+}
+
+func TestDelegatedReplayStillWritesItsRowWhenTheRequestContextIsCancelled(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "replay-cancelled", productCaps...)
+	sid := o.session.Session.ID
+	a := f.activeProduct(t, o, "戊")
+
+	call := f.caller(t, o, methodProductStockAdjust)
+	op := f.op("取消後重送")
+	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "戊", PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 2)}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := f.m.RecordDelegatedReplay(cancelled, call, write); err != nil {
+		t.Fatalf("請求 context 已取消：%v，預期重送稽核仍寫入", err)
+	}
+	var rows int
+	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*) FROM delegation.admin_operation_audit_logs
+		WHERE session_id = $1 AND request_id = $2 AND result = 'REPLAYED'`, sid, op.String()).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Fatalf("REPLAYED 列 %d，預期 1", rows)
 	}
 }

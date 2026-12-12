@@ -532,6 +532,108 @@ func (q *Queries) InsertFailedAuditLog(ctx context.Context, arg InsertFailedAudi
 	return i, err
 }
 
+const insertOperationAuditLog = `-- name: InsertOperationAuditLog :one
+INSERT INTO delegation.admin_operation_audit_logs (
+    id, session_id, actor_admin_id, actor_display_name,
+    target_store_id, target_seller_account_id, target_store_name,
+    origin, capability, action, resource_type, resource_id, resource_name,
+    result,
+    request_id, correlation_id, idempotency_key, payload_hash,
+    resource_version_before, user_agent,
+    risk_level, created_at, confirmed_at
+) VALUES (
+    $1, $2, $3, $4,
+    $5, $6, $7,
+    'INTERACTIVE', $8, $9, $10, $11::text, $12,
+    $13::text,
+    $14, $15, NULL, $16,
+    $17, $18,
+    $19, $20::timestamptz, date_trunc('second', $20::timestamptz)
+)
+RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
+`
+
+type InsertOperationAuditLogParams struct {
+	ID                    uuid.UUID
+	SessionID             int64
+	ActorAdminID          int64
+	ActorDisplayName      string
+	TargetStoreID         int64
+	TargetSellerAccountID int64
+	TargetStoreName       string
+	Capability            string
+	Action                string
+	ResourceType          string
+	ResourceID            *string
+	ResourceName          *string
+	Result                string
+	RequestID             string
+	CorrelationID         string
+	PayloadHash           *string
+	ResourceVersionBefore *int64
+	UserAgent             *string
+	RiskLevel             string
+	Now                   time.Time
+}
+
+func (q *Queries) InsertOperationAuditLog(ctx context.Context, arg InsertOperationAuditLogParams) (DelegationAdminOperationAuditLog, error) {
+	row := q.db.QueryRow(ctx, insertOperationAuditLog,
+		arg.ID,
+		arg.SessionID,
+		arg.ActorAdminID,
+		arg.ActorDisplayName,
+		arg.TargetStoreID,
+		arg.TargetSellerAccountID,
+		arg.TargetStoreName,
+		arg.Capability,
+		arg.Action,
+		arg.ResourceType,
+		arg.ResourceID,
+		arg.ResourceName,
+		arg.Result,
+		arg.RequestID,
+		arg.CorrelationID,
+		arg.PayloadHash,
+		arg.ResourceVersionBefore,
+		arg.UserAgent,
+		arg.RiskLevel,
+		arg.Now,
+	)
+	var i DelegationAdminOperationAuditLog
+	err := row.Scan(
+		&i.ID,
+		&i.SessionID,
+		&i.ActorAdminID,
+		&i.ActorDisplayName,
+		&i.TargetStoreID,
+		&i.TargetSellerAccountID,
+		&i.TargetStoreName,
+		&i.Origin,
+		&i.Capability,
+		&i.Action,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ResourceName,
+		&i.Result,
+		&i.BizCode,
+		&i.FailureReason,
+		&i.RequestID,
+		&i.CorrelationID,
+		&i.IdempotencyKey,
+		&i.PayloadHash,
+		&i.BeforeSnapshot,
+		&i.AfterSnapshot,
+		&i.ChangedFields,
+		&i.ResourceVersionBefore,
+		&i.ResourceVersionAfter,
+		&i.UserAgent,
+		&i.RiskLevel,
+		&i.CreatedAt,
+		&i.ConfirmedAt,
+	)
+	return i, err
+}
+
 const insertScheduledPublishAuditLog = `-- name: InsertScheduledPublishAuditLog :one
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
@@ -583,106 +685,6 @@ func (q *Queries) InsertScheduledPublishAuditLog(ctx context.Context, arg Insert
 		arg.RequestID,
 		arg.CorrelationID,
 		arg.IdempotencyKey,
-		arg.RiskLevel,
-		arg.Now,
-	)
-	var i DelegationAdminOperationAuditLog
-	err := row.Scan(
-		&i.ID,
-		&i.SessionID,
-		&i.ActorAdminID,
-		&i.ActorDisplayName,
-		&i.TargetStoreID,
-		&i.TargetSellerAccountID,
-		&i.TargetStoreName,
-		&i.Origin,
-		&i.Capability,
-		&i.Action,
-		&i.ResourceType,
-		&i.ResourceID,
-		&i.ResourceName,
-		&i.Result,
-		&i.BizCode,
-		&i.FailureReason,
-		&i.RequestID,
-		&i.CorrelationID,
-		&i.IdempotencyKey,
-		&i.PayloadHash,
-		&i.BeforeSnapshot,
-		&i.AfterSnapshot,
-		&i.ChangedFields,
-		&i.ResourceVersionBefore,
-		&i.ResourceVersionAfter,
-		&i.UserAgent,
-		&i.RiskLevel,
-		&i.CreatedAt,
-		&i.ConfirmedAt,
-	)
-	return i, err
-}
-
-const insertSucceededAuditLog = `-- name: InsertSucceededAuditLog :one
-INSERT INTO delegation.admin_operation_audit_logs (
-    id, session_id, actor_admin_id, actor_display_name,
-    target_store_id, target_seller_account_id, target_store_name,
-    origin, capability, action, resource_type, resource_id, resource_name,
-    result,
-    request_id, correlation_id, idempotency_key, payload_hash,
-    resource_version_before, user_agent,
-    risk_level, created_at, confirmed_at
-) VALUES (
-    $1, $2, $3, $4,
-    $5, $6, $7,
-    'INTERACTIVE', $8, $9, $10, $11::text, $12,
-    'SUCCEEDED',
-    $13, $14, NULL, $15,
-    $16, $17,
-    $18, $19::timestamptz, date_trunc('second', $19::timestamptz)
-)
-RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
-`
-
-type InsertSucceededAuditLogParams struct {
-	ID                    uuid.UUID
-	SessionID             int64
-	ActorAdminID          int64
-	ActorDisplayName      string
-	TargetStoreID         int64
-	TargetSellerAccountID int64
-	TargetStoreName       string
-	Capability            string
-	Action                string
-	ResourceType          string
-	ResourceID            *string
-	ResourceName          *string
-	RequestID             string
-	CorrelationID         string
-	PayloadHash           *string
-	ResourceVersionBefore *int64
-	UserAgent             *string
-	RiskLevel             string
-	Now                   time.Time
-}
-
-func (q *Queries) InsertSucceededAuditLog(ctx context.Context, arg InsertSucceededAuditLogParams) (DelegationAdminOperationAuditLog, error) {
-	row := q.db.QueryRow(ctx, insertSucceededAuditLog,
-		arg.ID,
-		arg.SessionID,
-		arg.ActorAdminID,
-		arg.ActorDisplayName,
-		arg.TargetStoreID,
-		arg.TargetSellerAccountID,
-		arg.TargetStoreName,
-		arg.Capability,
-		arg.Action,
-		arg.ResourceType,
-		arg.ResourceID,
-		arg.ResourceName,
-		arg.RequestID,
-		arg.CorrelationID,
-		arg.PayloadHash,
-		arg.ResourceVersionBefore,
-		arg.UserAgent,
 		arg.RiskLevel,
 		arg.Now,
 	)

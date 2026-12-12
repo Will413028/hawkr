@@ -622,31 +622,13 @@
       "why": "批次封存重播的稽核列沒有品項。"
     },
     {
-      "id": "b4-6b2a3b2-replayed-error-cause-from-connect-code",
-      "stack": "go",
-      "file": "backend/internal/httpapi/rpc/idempotent.go",
-      "old": "\t\t\tcause = recorded\n",
-      "new": "\t\t\t_ = recorded\n",
-      "test": "internal/httpapi/catalog ^TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason$",
-      "why": "重播錯誤的稽核原因不讀冪等紀錄存下的種類與 reason，而是退回 Connect 錯誤本身，分不出業務種類與 reason。"
-    },
-    {
       "id": "b4-6b2a3b2-replay-without-first-row-fails",
       "stack": "go-integration",
       "file": "backend/internal/modules/delegation/internal/audit/operation.go",
-      "old": "\t\t\treturn m.RecordOperation(ctx, in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName})\n",
+      "old": "\t\t\treturn m.recordOperation(ctx, in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName}, model.AuditReplayed)\n",
       "new": "\t\t\treturn fmt.Errorf(\"delegation：重送的請求 %s 找不到第一次的稽核列\", in.RequestID)\n",
       "test": "internal/modules/delegation ^TestDelegatedReplayOfAnOwnersFirstRequestStillLeavesOneAuditRowWithTheResource$",
       "why": "店主先送、代行重送同一個 request_id 時找不到第一次的代行稽核列就報錯，代行者的這次呼叫沒有稽核列。"
-    },
-    {
-      "id": "b4-6b2a3b2-unknown-recorded-kind-becomes-internal",
-      "stack": "go",
-      "file": "backend/internal/httpapi/rpc/idempotent.go",
-      "old": "\t\t\t\tcause = fmt.Errorf(\"rpc：冪等紀錄的錯誤種類 %q、原因 %q 不認得：%w\", res.ErrorKind, res.ErrorReason, replayed)\n",
-      "new": "\t\t\t\tderr := fmt.Errorf(\"rpc：冪等紀錄的錯誤種類 %q、原因 %q 不認得\", res.ErrorKind, res.ErrorReason)\n\t\t\t\treturn zero, Idempotency{Err: derr, Cause: derr}, derr\n",
-      "test": "internal/httpapi/catalog ^TestReplayedErrorWithAnUnknownRecordedKindStillReturnsTheStoredErrorAndAuditsGenerically$",
-      "why": "冪等紀錄存的錯誤種類對不上時，client 拿到 internal 而不是存下的回應。"
     }
   ]
 }

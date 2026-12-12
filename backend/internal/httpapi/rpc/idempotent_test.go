@@ -135,14 +135,6 @@ func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 	if !info.Replayed || called || code != connect.CodeAborted || reason != "VERSION_CONFLICT" || ConnectError(context.Background(), err).Message() != "商品已經被修改" {
 		t.Fatalf("重播 = %v %q %+v called=%v", code, reason, info, called)
 	}
-	cause := info.Cause
-	if apperr.KindOf(cause) != apperr.KindVersionConflict {
-		t.Fatalf("重播錯誤的稽核原因 = %v，預期版本衝突", cause)
-	}
-	var ae *apperr.Error
-	if !errors.As(cause, &ae) || ae.Reason != apperr.ReasonVersionConflict {
-		t.Fatalf("重播錯誤的稽核 reason = %v", cause)
-	}
 }
 
 func TestOnlyBusinessErrorsAreKept(t *testing.T) {

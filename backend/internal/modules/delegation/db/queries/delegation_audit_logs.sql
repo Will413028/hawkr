@@ -40,7 +40,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING *;
 
--- name: InsertSucceededAuditLog :one
+-- name: InsertOperationAuditLog :one
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
@@ -53,7 +53,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
     sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name),
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'INTERACTIVE', sqlc.arg(capability), sqlc.arg(action), sqlc.arg(resource_type), sqlc.narg(resource_id)::text, sqlc.narg(resource_name),
-    'SUCCEEDED',
+    sqlc.arg(result)::text,
     sqlc.arg(request_id), sqlc.arg(correlation_id), NULL, sqlc.arg(payload_hash),
     sqlc.narg(resource_version_before), sqlc.narg(user_agent),
     sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)

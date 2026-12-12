@@ -19,6 +19,7 @@ export const DELEGATED_OPERATION_CAPABILITY_LABELS: Record<
 	"products.read": "查看商品",
 	"products.write": "編輯商品",
 	"products.publish": "上架與下架商品",
+	"products.delete": "刪除商品",
 	"posts.read": "查看貼文",
 	"posts.write": "編輯貼文",
 	"posts.publish": "發布與下架貼文",
@@ -66,6 +67,7 @@ export const DELEGATED_AUDIT_RESULT_LABELS: Record<
 	SUCCEEDED: "成功",
 	FAILED: "失敗",
 	PENDING: "結果未確認",
+	REPLAYED: "重送（重播）",
 };
 
 export const DELEGATED_AUDIT_RESOURCE_TYPE_LABELS: Record<

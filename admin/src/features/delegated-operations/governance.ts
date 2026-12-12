@@ -4,6 +4,7 @@ export const DELEGATED_AUDIT_RESULTS = [
 	"SUCCEEDED",
 	"FAILED",
 	"PENDING",
+	"REPLAYED",
 ] as const;
 export type DelegatedAuditResult = (typeof DELEGATED_AUDIT_RESULTS)[number];
 

@@ -639,7 +639,7 @@ func TestDelegatedDeleteWithoutAnEtagIsInvalidArgumentAndNeverReachesTheModule(t
 	}
 }
 
-func TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason(t *testing.T) {
+func TestReplayedStoredErrorIsAuditedAsAReplayNotAFailure(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	stored, err := proto.Marshal(&status.Status{Code: int32(connect.CodeAborted), Message: "第一次的錯誤"})
@@ -651,16 +651,12 @@ func TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason(t *testing.T) 
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("重播的錯誤 = %v，預期第一次的 aborted", err)
 	}
-	if len(r.runner.failures) != 1 || len(r.runner.replays) != 0 {
-		t.Fatalf("稽核 失敗=%v 重送=%v，預期一列失敗", r.runner.failures, r.runner.replays)
-	}
-	var got *apperr.Error
-	if !errors.As(r.runner.failures[0], &got) || got.Kind() != apperr.KindFailedPrecondition || got.Reason.String() != "PRODUCT_HAS_ACTIVE_MEASURE" {
-		t.Fatalf("稽核原因 = %v，預期紀錄存下的 failed_precondition／PRODUCT_HAS_ACTIVE_MEASURE", r.runner.failures[0])
+	if len(r.runner.failures) != 0 || len(r.runner.replays) != 1 {
+		t.Fatalf("稽核 失敗=%v 重送=%v，預期一列重送、沒有失敗列", r.runner.failures, r.runner.replays)
 	}
 }
 
-func TestReplayedErrorWithAnUnknownRecordedKindStillReturnsTheStoredErrorAndAuditsGenerically(t *testing.T) {
+func TestReplayedErrorWithAnUnknownRecordedKindStillReturnsTheStoredErrorAndAuditsAReplay(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	stored, err := proto.Marshal(&status.Status{Code: int32(connect.CodeAborted), Message: "第一次的錯誤"})
@@ -672,8 +668,8 @@ func TestReplayedErrorWithAnUnknownRecordedKindStillReturnsTheStoredErrorAndAudi
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("重播的錯誤 = %v，預期存下的 aborted 與訊息，不是 internal", err)
 	}
-	if len(r.runner.failures) != 1 || r.runner.failures[0] == nil {
-		t.Fatalf("稽核失敗 = %v，預期一列", r.runner.failures)
+	if len(r.runner.failures) != 0 || len(r.runner.replays) != 1 {
+		t.Fatalf("稽核 失敗=%v 重送=%v，預期一列重送", r.runner.failures, r.runner.replays)
 	}
 }
 

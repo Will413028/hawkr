@@ -1348,7 +1348,7 @@ func TestDelegationCodeValuesMatchTheChecks(t *testing.T) {
 		{"delegated_operation_sessions_capabilities_check", fromCapabilities(model.Capabilities())},
 		{"seller_delegation_authorizations_capabilities_check", fromCapabilities(model.Capabilities())},
 		{"admin_operation_audit_logs_capability_check", fromCapabilities(model.Capabilities())},
-		{"admin_operation_audit_logs_result_check", []string{string(model.AuditPending), string(model.AuditSucceeded), string(model.AuditFailed)}},
+		{"admin_operation_audit_logs_result_check", []string{string(model.AuditPending), string(model.AuditSucceeded), string(model.AuditFailed), string(model.AuditReplayed)}},
 		{"admin_operation_audit_logs_origin_check", []string{string(model.AuditInteractive), string(model.AuditScheduled)}},
 		{"admin_operation_audit_logs_resource_type_check", []string{string(model.ResourceStorefront), string(ResourceProduct), string(model.ResourcePost), string(model.ResourceOrder), string(model.ResourceMedia)}},
 		{"admin_operation_audit_logs_risk_level_check", []string{string(model.RiskLow), string(RiskMedium), string(model.RiskHigh)}},

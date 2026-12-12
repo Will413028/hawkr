@@ -83,7 +83,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 批次上限 50。
 - 動作（24 個）、原因碼與能力（11 個）都有 DB CHECK。`products.delete` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete`），要代行刪除必須在授權裡明確授予（D75）。
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
-- 代行 Connect 只有 API 層的單一冪等層（`platform/idempotency`，catalog 規格第 10 節「request_id」）：重送由冪等紀錄回應，delegation 不存重送回應，也沒有寫入後的資源快照。重播在冪等紀錄的 transaction 之外記一列 `SUCCEEDED` 稽核（`RecordDelegatedReplay`；資源 ID、名稱、版本與批次品項複製自同店同 `request_id` 最早的 `SUCCEEDED` 列，所以庫存與批次的重播列也帶資源），被拒的嘗試與重播的錯誤記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾；重播錯誤的 `failure_reason` 讀冪等紀錄的 `error_reason`，沒有就是 `error_kind` 的大寫）。代行貼文重播的回應是第一次存下的回應，所以回應裡的 `audit_log_id` 指第一次的稽核列，重播自己的稽核列 ID 不回給 client。session 檢查在冪等層之前與寫入內各做一次。
+- 代行 Connect 只有 API 層的單一冪等層（`platform/idempotency`，catalog 規格第 10 節「request_id」）：重送由冪等紀錄回應，delegation 不存重送回應，也沒有寫入後的資源快照。重播（成功與存下的錯誤都算）在冪等紀錄的 transaction 之外記一列 `REPLAYED` 稽核（`RecordDelegatedReplay`，D86；資源 ID、名稱、版本與批次品項複製自同店同 `request_id` 最早的 `SUCCEEDED` 列，所以庫存與批次的重播列也帶資源；第一次是失敗、沒有 `SUCCEEDED` 列時不複製，列仍寫出），被拒的嘗試與第一次執行的錯誤記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾；`failure_reason` 是拒絕的代碼或錯誤的原因）。代行貼文重播的回應是第一次存下的回應，所以回應裡的 `audit_log_id` 指第一次的稽核列，重播自己的稽核列 ID 不回給 client。session 檢查在冪等層之前與寫入內各做一次。
 
 ## 7. 管理員代行資格
 

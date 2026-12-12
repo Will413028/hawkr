@@ -9,6 +9,7 @@ import {
 	parseDelegatedSessionReport,
 	parseDelegatedSessionRevocation,
 } from "../src/features/delegated-operations/governance";
+import { DELEGATED_AUDIT_RESULT_LABELS } from "../src/features/delegated-operations/labels";
 
 const auditEntry = {
 	auditLogId: "7494008268352651264",
@@ -114,6 +115,18 @@ test("PENDING 是合法終態：confirmedAt 為 null、changedFields 為空仍�
 	assert.ok(page);
 	assert.equal(page.records[0].result, "PENDING");
 	assert.equal(page.records[0].confirmedAt, null);
+});
+
+test("REPLAYED 是合法結果：重送的稽核列解析得出且有中文標籤", () => {
+	const page = parseDelegatedAuditLogPage({
+		records: [{ ...auditEntry, result: "REPLAYED" }],
+		total: "1",
+		page: "1",
+		pageSize: "20",
+	});
+	assert.ok(page);
+	assert.equal(page.records[0].result, "REPLAYED");
+	assert.equal(DELEGATED_AUDIT_RESULT_LABELS.REPLAYED, "重送（重播）");
 });
 
 test("失敗列帶著後端下發的業務碼說明，前端不自建碼→文案對照表", () => {

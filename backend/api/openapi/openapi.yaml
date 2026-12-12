@@ -922,6 +922,7 @@ paths:
           - PENDING
           - SUCCEEDED
           - FAILED
+          - REPLAYED
       - name: date_from
         in: query
         description: 起始時間，ISO 8601 UTC（比對 createdAt）

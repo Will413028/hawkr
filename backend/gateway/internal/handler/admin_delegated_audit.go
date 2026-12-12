@@ -420,7 +420,7 @@ func (h *Holder) ListDelegatedOperations(c *gin.Context) {
 // @Param        store_id        query  string  false  "精確比對某一家店的 store_id"
 // @Param        action          query  string  false  "動作篩選，單值；值域為 DelegationAuditAction"
 // @Param        resource_type   query  string  false  "資源類型篩選，單值"  Enums(storefront, product, post, order)
-// @Param        result          query  string  false  "結果篩選，單值"  Enums(PENDING, SUCCEEDED, FAILED)
+// @Param        result          query  string  false  "結果篩選，單值"  Enums(PENDING, SUCCEEDED, FAILED, REPLAYED)
 // @Param        date_from       query  string  false  "起始時間，ISO 8601 UTC（比對 createdAt）"
 // @Param        date_to         query  string  false  "結束時間，ISO 8601 UTC（比對 createdAt）"
 // @Param        page            query  string  false  "頁碼，預設 1"

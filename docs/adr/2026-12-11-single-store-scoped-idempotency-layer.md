@@ -58,6 +58,10 @@ D74 讓代行走店主的 `SellerCatalogAppService` 後（B4-6b2a3），同一�
 
 - 計畫 B4-6b2a3b 實作（共用元件＋catalog 改用＋delegation 稽核改造）；social 併入步驟沿用。
 
+## 修訂（2026-12-12，Will）
+
+D86：重播的稽核列用獨立的結果值 `REPLAYED`，不再記 `SUCCEEDED`。原因：重播沒有執行寫入，記成 `SUCCEEDED` 會讓稽核的成功列數與實際寫入數不符，也分不出哪些列是重送；重播存下的業務錯誤也記 `REPLAYED`，不是 `FAILED`（`FAILED` 只留給實際發生的拒絕與失敗）。`REPLAYED` 列照舊複製同店同 `request_id` 最早一列 `SUCCEEDED` 的資源、名稱、版本與批次品項，第一次是失敗、沒有 `SUCCEEDED` 列時不複製。不選：維持 `SUCCEEDED`（無法區分執行與重播）；重播不記列（稽核要求每次嘗試都記錄）。
+
 ## 撤銷條件
 
 - 出現代行與店主必須隔離冪等範圍的法遵或安全要求。

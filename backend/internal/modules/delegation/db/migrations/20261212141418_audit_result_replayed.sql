@@ -1,0 +1,1 @@
+ALTER TABLE "delegation"."admin_operation_audit_logs" DROP CONSTRAINT "admin_operation_audit_logs_result_check", ADD CONSTRAINT "admin_operation_audit_logs_result_check" CHECK (result = ANY (ARRAY['PENDING'::text, 'SUCCEEDED'::text, 'FAILED'::text, 'REPLAYED'::text]));

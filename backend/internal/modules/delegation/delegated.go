@@ -130,7 +130,9 @@ func (m *Module) RecordDelegatedFailure(ctx context.Context, c DelegatedCaller, 
 }
 
 func (m *Module) RecordDelegatedReplay(ctx context.Context, c DelegatedCaller, w DelegatedWrite) error {
-	return m.audit.RecordReplay(db.WithoutTx(ctx), auditInput(c, w))
+	ctx, cancel := detachedAuditContext(ctx)
+	defer cancel()
+	return m.audit.RecordReplay(ctx, auditInput(c, w))
 }
 
 func auditPayloadHash(w DelegatedWrite) string {
@@ -377,6 +379,10 @@ func (m *Module) writeAuditInput(w postWrite, rt AuditResourceType, a *delegated
 
 const failureTimeout = 5 * time.Second
 
+func detachedAuditContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(db.WithoutTx(ctx)), failureTimeout)
+}
+
 func (m *Module) recordFailure(ctx context.Context, c DelegatedCaller, w DelegatedWrite, cause error) {
 	requestID := w.RequestID.String()
 	if w.RequestID == (uuid.UUID{}) {
@@ -385,7 +391,7 @@ func (m *Module) recordFailure(ctx context.Context, c DelegatedCaller, w Delegat
 	if requestID == "" {
 		requestID = uuid.New().String()
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(db.WithoutTx(ctx)), failureTimeout)
+	ctx, cancel := detachedAuditContext(ctx)
 	defer cancel()
 	err := m.audit.RecordFailure(ctx, model.FailureAuditInput{
 		Session: c.Session, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource,

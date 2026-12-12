@@ -4,6 +4,7 @@ export const KNOWN_DELEGATED_OPERATION_CAPABILITIES = [
 	"products.read",
 	"products.write",
 	"products.publish",
+	"products.delete",
 	"posts.read",
 	"posts.write",
 	"posts.publish",
@@ -36,6 +37,7 @@ const CAPABILITY_DEPENDENCIES: Partial<
 	"products.publish": ["products.read", "products.write"],
 	"posts.write": ["posts.read"],
 	"posts.publish": ["posts.read", "posts.write"],
+	"products.delete": [],
 	"media.upload": [],
 };
 

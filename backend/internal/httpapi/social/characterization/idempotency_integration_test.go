@@ -150,8 +150,8 @@ func TestDelegatedPostRetryReturnsTheFirstResponse(t *testing.T) {
 		t.Fatalf("同鍵不同內容 = %v（reason %q），預期 INVALID_ARGUMENT 與 IDEMPOTENCY_KEY_REUSED", err, reasonOf(err))
 	}
 	got := m.attempts(t, s.id, rid)
-	if got["SUCCEEDED:"] != 2 || got["FAILED:IDEMPOTENCY_KEY_REUSED"] != 1 || len(got) != 2 {
-		t.Fatalf("稽核 = %v，預期執行與重播各一列成功、一列 KEY_REUSED", got)
+	if got["SUCCEEDED:"] != 1 || got["REPLAYED:"] != 1 || got["FAILED:IDEMPOTENCY_KEY_REUSED"] != 1 || len(got) != 3 {
+		t.Fatalf("稽核 = %v，預期執行一列 SUCCEEDED、重播一列 REPLAYED、一列 KEY_REUSED", got)
 	}
 	if n := m.count(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, store); n != 1 {
 		t.Fatalf("KEY_REUSED 後貼文數 = %d，預期仍是 1", n)

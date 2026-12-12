@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -627,6 +628,23 @@ func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingSocialAndAuditsTheAt
 	}
 	if !slices.Equal(e.runner.replays, []string{op}) || len(e.runner.failures) != 0 {
 		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送", e.runner.replays, e.runner.failures)
+	}
+}
+
+func TestReplayOfAStoredBusinessErrorIsAuditedAsAReplayNotAFailure(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	stored, err := proto.Marshal(&status.Status{Code: int32(connect.CodeNotFound), Message: "貼文已刪除"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.idem.replay = &idempotency.Result{Replayed: true, Error: stored, ErrorKind: apperr.KindNotFound.String()}
+	op := delegatedOp()
+	_, err = e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: op, Body: "x"}, goodSession))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("重送 = %v，預期回存下的 NOT_FOUND", err)
+	}
+	if !slices.Equal(e.runner.replays, []string{op}) || len(e.runner.failures) != 0 {
+		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送、沒有失敗列", e.runner.replays, e.runner.failures)
 	}
 }
 

@@ -121,6 +121,7 @@ const (
 	AuditPending   AuditResult = "PENDING"
 	AuditSucceeded AuditResult = "SUCCEEDED"
 	AuditFailed    AuditResult = "FAILED"
+	AuditReplayed  AuditResult = "REPLAYED"
 )
 
 type AuditOrigin string

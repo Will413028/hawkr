@@ -21,6 +21,10 @@ func deref[T any](p *T) T {
 }
 
 func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error {
+	return m.recordOperation(ctx, in, outcome, model.AuditSucceeded)
+}
+
+func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome, result model.AuditResult) error {
 	if err := validateOperation(in); err != nil {
 		return err
 	}
@@ -37,7 +41,8 @@ func (m *Module) RecordOperation(ctx context.Context, in model.OperationAuditInp
 	if id == (uuid.UUID{}) {
 		id = m.d.NewID()
 	}
-	row, err := q.InsertSucceededAuditLog(ctx, store.InsertSucceededAuditLogParams{
+	row, err := q.InsertOperationAuditLog(ctx, store.InsertOperationAuditLogParams{
+		Result:                string(result),
 		ID:                    id,
 		SessionID:             s.ID,
 		ActorAdminID:          s.Actor.AdminID,
@@ -103,7 +108,7 @@ func (m *Module) RecordReplay(ctx context.Context, in model.OperationAuditInput)
 			SessionID: in.SessionID, RequestID: in.RequestID, Action: string(in.Action),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return m.RecordOperation(ctx, in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName})
+			return m.recordOperation(ctx, in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName}, model.AuditReplayed)
 		}
 		if err != nil {
 			return fmt.Errorf("delegation：讀取重送的第一次稽核列：%w", err)
@@ -121,7 +126,7 @@ func (m *Module) RecordReplay(ctx context.Context, in model.OperationAuditInput)
 				})
 			}
 		}
-		return m.RecordOperation(ctx, in, outcome)
+		return m.recordOperation(ctx, in, outcome, model.AuditReplayed)
 	})
 }
 
