@@ -1,8 +1,5 @@
 {
   "default": {
-    "admin.quota_exists": {
-      "message": "This store already has a custom quota. Please reload and try again"
-    },
     "admin.quota_limit_range": {
       "message": "The weekly limit must be an integer from 0 to {max}"
     },
@@ -57,9 +54,6 @@
     "transform.mime_unsupported": {
       "message": "Only JPEG, PNG and WebP images are supported"
     },
-    "transform.not_produced": {
-      "message": "No image was produced this time. Please try again"
-    },
     "transform.prompt_length": {
       "message": "The prompt must be 1 to {max} characters"
     },
@@ -68,15 +62,6 @@
     },
     "transform.provider_unavailable": {
       "message": "AI image editing is temporarily unavailable. Please try again later"
-    },
-    "transform.quota_exceeded": {
-      "message": "You have used all of this week's image edits"
-    },
-    "transform.recitation_blocked": {
-      "message": "The result was too similar to copyrighted content. Please use a different photo"
-    },
-    "transform.safety_blocked": {
-      "message": "The image or prompt did not pass the safety check. Please use a different photo or change the prompt"
     },
     "transform.store_unavailable": {
       "message": "This store cannot use image editing"

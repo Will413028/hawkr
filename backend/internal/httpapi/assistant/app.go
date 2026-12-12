@@ -100,7 +100,7 @@ func sendError(err error) error {
 	case errors.Is(err, model.ErrSessionNotFound):
 		return apperr.NotFound("找不到這個對話")
 	case errors.Is(err, model.ErrTurnInProgress):
-		return apperr.FailedPrecondition("這個對話還有一則回覆進行中，請等它結束再送出").WithReason(apperr.ReasonAssistantTurnInProgress)
+		return apperr.FailedPrecondition("a reply is still in progress in this conversation").WithReason(apperr.ReasonAssistantTurnInProgress)
 	case errors.Is(err, model.ErrTooManyTurns), errors.Is(err, model.ErrRateLimited):
 		var le *model.LimitError
 		var retry time.Duration

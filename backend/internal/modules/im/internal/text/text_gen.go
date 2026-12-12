@@ -189,14 +189,6 @@ func ImSenderInactive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "帳號刪除中，無法傳送訊息", Locale: uitext.ZhTW}
 }
 
-func ImStoreClosed(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This store is closed and messages cannot be sent", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這家店已停止營業，無法傳送訊息", Locale: uitext.ZhTW}
-}
-
 func ImStreamLimit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

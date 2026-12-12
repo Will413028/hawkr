@@ -2,9 +2,6 @@
   "default": {
     "evidence.image_unavailable": {
       "message": "This product image is unavailable for takedown evidence. Check that the image is still available."
-    },
-    "product.match_review_pending": {
-      "message": "This product is under review and can't be listed until the review is complete"
     }
   }
 }

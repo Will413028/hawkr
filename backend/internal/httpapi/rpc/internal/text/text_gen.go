@@ -15,6 +15,14 @@ func ReasonAccountHasStore(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。", Locale: uitext.ZhTW}
 }
 
+func ReasonAccountSuspended(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This account is suspended, so this action is not available.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "帳號停權中，無法執行這個操作。", Locale: uitext.ZhTW}
+}
+
 func ReasonAgentMonthlyQuotaExceeded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -47,12 +55,28 @@ func ReasonApprovalPending(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你還有一個待回覆的問題，請先回覆或取消後再繼續。", Locale: uitext.ZhTW}
 }
 
+func ReasonAssistantTurnInProgress(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This conversation still has a reply in progress. Please wait for it to finish before sending.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個對話還有一則回覆進行中，請等它結束再送出。", Locale: uitext.ZhTW}
+}
+
 func ReasonContactEmailRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "Add a contact email before submitting your application.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "請先填寫聯絡信箱，再送出申請。", Locale: uitext.ZhTW}
+}
+
+func ReasonContentMatchReviewPending(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This content is under review and cannot be published until the review is complete.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這則內容正在審核中，審核完成前暫時無法發布。", Locale: uitext.ZhTW}
 }
 
 func ReasonContentTakedownActive(l uitext.Locale) uitext.Message {
@@ -79,12 +103,68 @@ func ReasonIdentityAlreadyLinked(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個登入方式已連結到另一個帳號，請改用那個帳號登入，或換一個登入方式。", Locale: uitext.ZhTW}
 }
 
+func ReasonImageNotProduced(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "No image was produced this time. Please try again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這次沒有成功產生圖片，請再試一次。", Locale: uitext.ZhTW}
+}
+
+func ReasonImageQuotaExceeded(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You have used all of this week's image edits.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "本週的修圖次數已用完。", Locale: uitext.ZhTW}
+}
+
+func ReasonImageRecitationBlocked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The result was too similar to copyrighted content. Please use a different photo.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "產生的圖片與版權內容過於相似，請換一張照片。", Locale: uitext.ZhTW}
+}
+
+func ReasonImageSafetyBlocked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The image or prompt did not pass the safety check. Please use a different photo or change the prompt.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "圖片或描述未通過安全性檢查，請換一張照片或修改描述。", Locale: uitext.ZhTW}
+}
+
 func ReasonProcurementRunInProgress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "This request is already being processed. Please try again once it finishes.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個需求正在處理中，請等它完成後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonProductHasActiveMeasure(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This product has an active enforcement action, so it cannot be listed again for now.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品有進行中的下架措施，暫時不能重新上架。", Locale: uitext.ZhTW}
+}
+
+func ReasonProductNotPublished(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A draft that was never published cannot be unpublished.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "草稿沒有上架過，不能下架。", Locale: uitext.ZhTW}
+}
+
+func ReasonProductNotPurchasable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This product is not available to buy right now.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個商品目前無法購買。", Locale: uitext.ZhTW}
 }
 
 func ReasonProspectMatchFound(l uitext.Locale) uitext.Message {
@@ -141,6 +221,22 @@ func ReasonRequirementNotReady(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "This request is not ready yet. Please finish answering the required questions first.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個需求的必填欄位還沒填完，請先回答完問題再繼續。", Locale: uitext.ZhTW}
+}
+
+func ReasonRestockProductDiscontinued(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This product has been discontinued and does not accept restock notifications.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個商品已停售，不接受補貨通知。", Locale: uitext.ZhTW}
+}
+
+func ReasonRestockSkuInStock(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This option is in stock, so there is no need to subscribe to restock notifications.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個規格目前有貨，不需要訂閱補貨通知。", Locale: uitext.ZhTW}
 }
 
 func ReasonRfqCheckoutAlreadyActive(l uitext.Locale) uitext.Message {
@@ -215,6 +311,14 @@ func ReasonShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家還沒有設定運費，請先設定運費。", Locale: uitext.ZhTW}
 }
 
+func ReasonStoreClosed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store is closed, so chat is not available.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這家店已停止營業，無法使用聊天。", Locale: uitext.ZhTW}
+}
+
 func ReasonStoreOpeningSuspended(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -243,6 +347,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 	switch reason {
 	case "ACCOUNT_HAS_STORE":
 		return ReasonAccountHasStore(l), true
+	case "ACCOUNT_SUSPENDED":
+		return ReasonAccountSuspended(l), true
 	case "AGENT_MONTHLY_QUOTA_EXCEEDED":
 		return ReasonAgentMonthlyQuotaExceeded(l), true
 	case "AGREEMENT_OUTDATED":
@@ -251,16 +357,34 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonApprovalAlreadyResolved(l), true
 	case "APPROVAL_PENDING":
 		return ReasonApprovalPending(l), true
+	case "ASSISTANT_TURN_IN_PROGRESS":
+		return ReasonAssistantTurnInProgress(l), true
 	case "CONTACT_EMAIL_REQUIRED":
 		return ReasonContactEmailRequired(l), true
+	case "CONTENT_MATCH_REVIEW_PENDING":
+		return ReasonContentMatchReviewPending(l), true
 	case "CONTENT_TAKEDOWN_ACTIVE":
 		return ReasonContentTakedownActive(l), true
 	case "IDEMPOTENCY_KEY_REUSED":
 		return ReasonIdempotencyKeyReused(l), true
 	case "IDENTITY_ALREADY_LINKED":
 		return ReasonIdentityAlreadyLinked(l), true
+	case "IMAGE_NOT_PRODUCED":
+		return ReasonImageNotProduced(l), true
+	case "IMAGE_QUOTA_EXCEEDED":
+		return ReasonImageQuotaExceeded(l), true
+	case "IMAGE_RECITATION_BLOCKED":
+		return ReasonImageRecitationBlocked(l), true
+	case "IMAGE_SAFETY_BLOCKED":
+		return ReasonImageSafetyBlocked(l), true
 	case "PROCUREMENT_RUN_IN_PROGRESS":
 		return ReasonProcurementRunInProgress(l), true
+	case "PRODUCT_HAS_ACTIVE_MEASURE":
+		return ReasonProductHasActiveMeasure(l), true
+	case "PRODUCT_NOT_PUBLISHED":
+		return ReasonProductNotPublished(l), true
+	case "PRODUCT_NOT_PURCHASABLE":
+		return ReasonProductNotPurchasable(l), true
 	case "PROSPECT_MATCH_FOUND":
 		return ReasonProspectMatchFound(l), true
 	case "PROSPECT_TAX_ID_HELD":
@@ -275,6 +399,10 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRequestInProgress(l), true
 	case "REQUIREMENT_NOT_READY":
 		return ReasonRequirementNotReady(l), true
+	case "RESTOCK_PRODUCT_DISCONTINUED":
+		return ReasonRestockProductDiscontinued(l), true
+	case "RESTOCK_SKU_IN_STOCK":
+		return ReasonRestockSkuInStock(l), true
 	case "RFQ_CHECKOUT_ALREADY_ACTIVE":
 		return ReasonRfqCheckoutAlreadyActive(l), true
 	case "RFQ_DECLINED_BY_SELLER":
@@ -293,6 +421,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonSellerSuspended(l), true
 	case "SHIPPING_FEE_NOT_CONFIGURED":
 		return ReasonShippingFeeNotConfigured(l), true
+	case "STORE_CLOSED":
+		return ReasonStoreClosed(l), true
 	case "STORE_OPENING_SUSPENDED":
 		return ReasonStoreOpeningSuspended(l), true
 	case "STORE_OPENING_TERMINATED":

@@ -1,9 +1,5 @@
 {
   "default": {
-    "admin.quota_exists": {
-      "message": "這家店已經有個別設定的額度，請重新讀取後再送出",
-      "description": "沒帶 etag 的 UpdateAiQuota 遇到已有的個別設定（ALREADY_EXISTS，VERSION_CONFLICT）。"
-    },
     "admin.quota_limit_range": {
       "message": "每週額度必須是 0 到 {max} 的整數",
       "params": {
@@ -86,10 +82,6 @@
       "message": "只支援 JPEG、PNG、WebP 格式的圖片",
       "description": "伺服器依內容判斷的格式不在白名單。"
     },
-    "transform.not_produced": {
-      "message": "這次沒有成功產生圖片，請再試一次",
-      "description": "模型沒有產出圖片（IMAGE_NOT_PRODUCED），已重試一次仍失敗；額度退回。"
-    },
     "transform.prompt_length": {
       "message": "修圖描述必須是 1 到 {max} 個字",
       "params": {
@@ -106,18 +98,6 @@
     "transform.provider_unavailable": {
       "message": "AI 修圖暫時無法使用，請稍後再試",
       "description": "模型供應商無法呼叫、逾時或尚未開通；額度退回。"
-    },
-    "transform.quota_exceeded": {
-      "message": "本週的修圖次數已用完",
-      "description": "本週額度用完（IMAGE_QUOTA_EXCEEDED）。"
-    },
-    "transform.recitation_blocked": {
-      "message": "產生的圖片與版權內容過於相似，請換一張照片",
-      "description": "模型以著作權複誦擋下（IMAGE_RECITATION_BLOCKED）；額度退回。"
-    },
-    "transform.safety_blocked": {
-      "message": "圖片或描述未通過安全性檢查，請換一張照片或修改描述",
-      "description": "模型以安全性擋下（IMAGE_SAFETY_BLOCKED）；額度退回。"
     },
     "transform.store_unavailable": {
       "message": "這家店目前無法使用修圖",

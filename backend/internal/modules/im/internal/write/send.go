@@ -287,7 +287,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			if inactive {
 				return s.closedGuardError(l, nil, authErr, sender.Kind)
 			}
-			return model.WithReason(apperr.FailedPrecondition("%s", text.ImStoreClosed(l)), model.ReasonStoreClosed)
+			return model.WithReason(apperr.FailedPrecondition("the store is closed and cannot receive messages"), model.ReasonStoreClosed)
 		}
 		return unavailable(l, authErr)
 	}

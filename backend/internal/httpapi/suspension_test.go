@@ -221,7 +221,7 @@ func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 			Message string `json:"message"`
 			Reason  string `json:"reason"`
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message == "" || body.Reason != "ACCOUNT_SUSPENDED" || s.Called {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" || body.Reason != "ACCOUNT_SUSPENDED" || s.Called {
 			t.Fatalf("%s /api/v1：%d %q called=%v，預期 gateway 形狀的 403", m, rec.Code, rec.Body, s.Called)
 		}
 		if body.Reason != "ACCOUNT_SUSPENDED" {
@@ -340,7 +340,7 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 			Message string `json:"message"`
 			Reason  string `json:"reason"`
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message == "" {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" {
 			t.Fatalf("%s：%d %q，預期 gateway 形狀的 403", name, rec.Code, rec.Body)
 		}
 	}
@@ -423,5 +423,20 @@ func TestOperationSessionHeaderUnlocksOnlyDelegableProceduresForASuspendedCustom
 		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
 			t.Fatalf("%s：%d %q，預期 403 ACCOUNT_SUSPENDED", name, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestSuspendedAccountOnLegacyRESTGetsTheSentenceInTheRequestLocale(t *testing.T) {
+	h := suspendedEntry()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", strings.NewReader("{}"))
+	r.Header.Set("Authorization", "Bearer suspended")
+	r.Header.Set("Accept-Language", "en")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Message != "This account is suspended, so this action is not available." {
+		t.Fatalf("%d %q，預期 en 的停權句子", rec.Code, rec.Body)
 	}
 }

@@ -66,7 +66,7 @@ func classifyEnd(err error) (error, bool) {
 	}
 	switch ended.Reason {
 	case im.EndLostEligibility:
-		return apperr.FailedPrecondition("店家已停業，無法再收到聊天事件").WithReason(apperr.ReasonStoreClosed), true
+		return apperr.FailedPrecondition("the store is closed and can no longer receive chat events").WithReason(apperr.ReasonStoreClosed), true
 	case im.EndShutdown:
 	}
 	return apperr.WithCause(apperr.Unavailable("服務重新啟動中，請稍後重連"), err), true

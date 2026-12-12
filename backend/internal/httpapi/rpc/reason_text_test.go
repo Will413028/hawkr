@@ -117,6 +117,40 @@ func TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale(t *testi
 	}
 }
 
+func TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale(t *testing.T) {
+	for _, tc := range []struct {
+		reason apperr.Reason
+		zh, en string
+	}{
+		{apperr.ReasonRestockProductDiscontinued, "這個商品已停售，不接受補貨通知。", "This product has been discontinued and does not accept restock notifications."},
+		{apperr.ReasonRestockSKUInStock, "這個規格目前有貨，不需要訂閱補貨通知。", "This option is in stock, so there is no need to subscribe to restock notifications."},
+		{apperr.ReasonImageQuotaExceeded, "本週的修圖次數已用完。", "You have used all of this week's image edits."},
+		{apperr.ReasonImageSafetyBlocked, "圖片或描述未通過安全性檢查，請換一張照片或修改描述。", "The image or prompt did not pass the safety check. Please use a different photo or change the prompt."},
+		{apperr.ReasonImageRecitationBlocked, "產生的圖片與版權內容過於相似，請換一張照片。", "The result was too similar to copyrighted content. Please use a different photo."},
+		{apperr.ReasonImageNotProduced, "這次沒有成功產生圖片，請再試一次。", "No image was produced this time. Please try again."},
+		{apperr.ReasonAccountSuspended, "帳號停權中，無法執行這個操作。", "This account is suspended, so this action is not available."},
+		{apperr.ReasonStoreClosed, "這家店已停止營業，無法使用聊天。", "This store is closed, so chat is not available."},
+		{apperr.ReasonProductNotPurchasable, "這個商品目前無法購買。", "This product is not available to buy right now."},
+		{apperr.ReasonProductNotPublished, "草稿沒有上架過，不能下架。", "A draft that was never published cannot be unpublished."},
+		{apperr.ReasonProductHasActiveMeasure, "商品有進行中的下架措施，暫時不能重新上架。", "This product has an active enforcement action, so it cannot be listed again for now."},
+		{apperr.ReasonContentMatchReviewPending, "這則內容正在審核中，審核完成前暫時無法發布。", "This content is under review and cannot be published until the review is complete."},
+		{apperr.ReasonAssistantTurnInProgress, "這個對話還有一則回覆進行中，請等它結束再送出。", "This conversation still has a reply in progress. Please wait for it to finish before sending."},
+	} {
+		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
+		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
+		if zh.Message() != "developer message" || en.Message() != zh.Message() {
+			t.Errorf("%s Status.message zh-TW=%q en=%q", tc.reason, zh.Message(), en.Message())
+		}
+		if _, text := localizedOf(t, zh); text != tc.zh {
+			t.Errorf("%s zh-TW = %q", tc.reason, text)
+		}
+		if _, text := localizedOf(t, en); text != tc.en {
+			t.Errorf("%s en = %q", tc.reason, text)
+		}
+	}
+}
+
 func TestStoreOpeningReasonSentencesEqualTheAvailabilityText(t *testing.T) {
 	for blocker, reason := range map[seller.OpeningBlocker]apperr.Reason{
 		seller.OpeningSuspended:  apperr.ReasonStoreOpeningSuspended,

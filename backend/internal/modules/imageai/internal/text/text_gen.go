@@ -9,14 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func AdminQuotaExists(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This store already has a custom quota. Please reload and try again", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這家店已經有個別設定的額度，請重新讀取後再送出", Locale: uitext.ZhTW}
-}
-
 type AdminQuotaLimitRangeArgs struct {
 	Max int
 }
@@ -169,14 +161,6 @@ func TransformMimeUnsupported(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只支援 JPEG、PNG、WebP 格式的圖片", Locale: uitext.ZhTW}
 }
 
-func TransformNotProduced(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "No image was produced this time. Please try again", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這次沒有成功產生圖片，請再試一次", Locale: uitext.ZhTW}
-}
-
 type TransformPromptLengthArgs struct {
 	Max int
 }
@@ -203,30 +187,6 @@ func TransformProviderUnavailable(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "AI image editing is temporarily unavailable. Please try again later", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "AI 修圖暫時無法使用，請稍後再試", Locale: uitext.ZhTW}
-}
-
-func TransformQuotaExceeded(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "You have used all of this week's image edits", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "本週的修圖次數已用完", Locale: uitext.ZhTW}
-}
-
-func TransformRecitationBlocked(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The result was too similar to copyrighted content. Please use a different photo", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "產生的圖片與版權內容過於相似，請換一張照片", Locale: uitext.ZhTW}
-}
-
-func TransformSafetyBlocked(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The image or prompt did not pass the safety check. Please use a different photo or change the prompt", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "圖片或描述未通過安全性檢查，請換一張照片或修改描述", Locale: uitext.ZhTW}
 }
 
 func TransformStoreUnavailable(l uitext.Locale) uitext.Message {

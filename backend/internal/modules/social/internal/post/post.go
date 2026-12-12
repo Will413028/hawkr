@@ -186,7 +186,7 @@ func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) err
 		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
 	}
 	if pending {
-		return apperr.FailedPrecondition("%s", text.PostMatchReviewPending(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonContentMatchReviewPending)
+		return apperr.FailedPrecondition("the post has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	}
 	return nil
 }

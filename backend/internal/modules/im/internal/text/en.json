@@ -48,9 +48,6 @@
     "im.sender_inactive": {
       "message": "Your account is being deleted and cannot send messages"
     },
-    "im.store_closed": {
-      "message": "This store is closed and messages cannot be sent"
-    },
     "im.stream_limit": {
       "message": "Too many chat streams are open for this account; close one and try again"
     },

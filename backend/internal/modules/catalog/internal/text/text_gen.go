@@ -14,11 +14,3 @@ func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	}
 	return uitext.Message{Text: "商品圖片目前無法作為下架證據，請確認圖片仍可使用", Locale: uitext.ZhTW}
 }
-
-func ProductMatchReviewPending(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This product is under review and can't be listed until the review is complete", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這件商品正在審核中，審核完成前暫時無法上架", Locale: uitext.ZhTW}
-}
