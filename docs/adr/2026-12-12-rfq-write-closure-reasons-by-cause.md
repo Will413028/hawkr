@@ -1,10 +1,11 @@
 # 詢價停止寫入依原因拆成各自的 ErrorReason，讀取面以 enum 暴露關閉原因
 
-| 欄位 | 內容 |
+| 項目 | 值 |
 |---|---|
-| 狀態 | 已決 |
+| 狀態 | accepted（Will，2026-12-12） |
+| 領域 | contract |
 | 日期 | 2026-12-12 |
-| 決定者 | Will |
+| 影響範圍 | `api/hawkr/common/v1alpha1/error_reason.proto`、`api/hawkr/procurement/v1alpha1/procurement.proto`、procurement 的 `sellerside`、`quote`、`reply`、`httpapi/sellerprocurement`、`httpapi/buyerprocurement`、website 採購助理 |
 | 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D84、B4-6b2a3c2；ADR `2026-12-12-error-sentence-belongs-to-reason.md` |
 
 ## 脈絡
