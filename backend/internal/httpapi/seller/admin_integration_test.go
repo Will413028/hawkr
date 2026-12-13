@@ -178,7 +178,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Now: time.Now, Logger: log})
-	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		DB: d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},

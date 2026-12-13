@@ -114,6 +114,12 @@ func New(d Deps) *Module {
 	if d.Social == nil {
 		panic("delegation: missing dependency Social")
 	}
+	if d.Events == nil {
+		panic("delegation: missing dependency Events")
+	}
+	if d.NewID == nil {
+		panic("delegation: missing dependency NewID")
+	}
 	storeState := storeStateOf(d.Seller)
 	s := session.New(session.Deps{
 		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, StoreState: storeState,

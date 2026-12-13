@@ -410,8 +410,8 @@ func TestMissingCapabilityIsRejectedAndLeavesFailedRows(t *testing.T) {
 	if _, err := f.readPost(f.caller(t, o, methodRead), p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.auditRows(t, sid, "POST_READ"); n != 0 {
-		t.Fatalf("成功的讀取留下 %d 列稽核", n)
+	if n := f.auditRows(t, sid, "POST_READ"); n != 1 || f.resultRows(t, sid, "SUCCEEDED") < 1 {
+		t.Fatalf("成功的讀取要留下恰好 1 列 POST_READ 稽核：%d", n)
 	}
 	w := f.newOperator(t, "noposts", CapabilityProductsRead)
 	_, err = f.readPost(f.caller(t, w, methodRead), p.ID)
@@ -675,5 +675,38 @@ func TestMediaUploadDenialLeavesAFailedRowAndSuccessLeavesNone(t *testing.T) {
 	}
 	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1`, yes.session.Session.ID); n != 0 {
 		t.Fatalf("成功的上傳留下 %d 列稽核，預期 0", n)
+	}
+}
+
+func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "reader")
+	sid := o.session.Session.ID
+	c := f.caller(t, o, methodRead)
+	c.CorrelationID = "corr-read-1"
+	if err := f.m.DelegatedRead(ctx, c, func(context.Context, seller.Store) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.auditRows(t, sid, string(AuditPostRead)); got != 1 || f.succeededRowsOfRequest(t, sid, "corr-read-1") != 1 {
+		t.Fatalf("一次成功的讀取要恰好一列 SUCCEEDED 稽核：%d", got)
+	}
+	failing := errors.New("not found")
+	if err := f.m.DelegatedRead(ctx, c, func(context.Context, seller.Store) error { return failing }); !errors.Is(err, failing) {
+		t.Fatal(err)
+	}
+	if got := f.auditRows(t, sid, string(AuditPostRead)); got != 1 {
+		t.Fatalf("讀取失敗不寫成功稽核：%d", got)
+	}
+	page, err := f.m.StoreDelegationActions(ctx, o.session.Session.Target.StoreID, sid, DelegationPaging{Page: 1, PageSize: 10})
+	if err != nil || len(page.Actions) != 1 || page.Actions[0].Action != AuditPostRead {
+		t.Fatalf("賣家的活動頁要看到這次讀取：%+v %v", page, err)
+	}
+	seen := f.collectEnded()
+	if err := f.m.EndDelegation(ctx, o.session.Credential); err != nil {
+		t.Fatal(err)
+	}
+	if len(*seen) != 1 || (*seen)[0].ReadCount != 1 || (*seen)[0].ChangeCount != 0 {
+		t.Fatalf("結束摘要要算到 1 次讀取：%+v", *seen)
 	}
 }

@@ -48,7 +48,7 @@ func TestAuditActionRules(t *testing.T) {
 		{AuditProductStockSet, RiskMedium, "設定庫存"},
 		{AuditProductDraft, RiskHigh, "商品轉為草稿"},
 		{AuditOrderPIIReveal, RiskHigh, "查看訂單完整收件資訊"},
-		{AuditOrderRead, RiskLow, "查看訂單（被拒絕）"},
+		{AuditOrderRead, RiskLow, "查看訂單"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},
 	}
 	for _, c := range cases {
@@ -147,8 +147,8 @@ func TestEveryDenialIsClassified(t *testing.T) {
 }
 
 func TestMediaUploadAuditIsDenialOnly(t *testing.T) {
-	if !AuditMediaUpload.Known() || !AuditMediaUpload.DenialOnly() || AuditMediaUpload.ReadDenial() || AuditMediaUpload.RiskLevel() != RiskLow {
-		t.Fatalf("MEDIA_UPLOAD 規則不符：known=%v denial=%v readDenial=%v risk=%v", AuditMediaUpload.Known(), AuditMediaUpload.DenialOnly(), AuditMediaUpload.ReadDenial(), AuditMediaUpload.RiskLevel())
+	if !AuditMediaUpload.Known() || !AuditMediaUpload.DenialOnly() || AuditMediaUpload.IsRead() || AuditMediaUpload.RiskLevel() != RiskLow {
+		t.Fatalf("MEDIA_UPLOAD 規則不符：known=%v denial=%v isRead=%v risk=%v", AuditMediaUpload.Known(), AuditMediaUpload.DenialOnly(), AuditMediaUpload.IsRead(), AuditMediaUpload.RiskLevel())
 	}
 	if !ResourceMedia.Valid() || !CapabilityMediaUpload.Valid() {
 		t.Fatal("MEDIA 資源與 media.upload 能力必須在封閉集合內")

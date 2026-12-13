@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -52,9 +51,6 @@ func idsOf(rows []store.DelegationDelegatedOperationSession) []int64 {
 func (m *Module) finish(ctx context.Context, in finishInput) ([]store.DelegationDelegatedOperationSession, error) {
 	if in.Scope != scopeStale && !in.Reason.Valid() {
 		return nil, fmt.Errorf("delegation：結束代行缺少合法的結束原因 %q", in.Reason)
-	}
-	if m.d.Events == nil {
-		return nil, errors.New("delegation：結束代行需要事件匯流排（Deps.Events）")
 	}
 	var out []store.DelegationDelegatedOperationSession
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {

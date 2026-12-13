@@ -133,12 +133,12 @@ func (m *Module) RecordReplay(ctx context.Context, in model.OperationAuditInput)
 func validateOperation(in model.OperationAuditInput) error {
 	switch {
 	case !in.Action.Known() || in.Action.DenialOnly():
-		return model.Deny(model.DenialInvalidCommand, "action 不是代行的寫入動作")
+		return model.Deny(model.DenialInvalidCommand, "action 不是代行可記成功的動作")
 	case !in.ResourceType.Valid():
 		return model.Deny(model.DenialInvalidCommand, "resourceType 不正確")
 	case !in.Capability.Valid():
 		return model.Deny(model.DenialInvalidCommand, "capability 不正確")
-	case in.RequestID == "" || in.PayloadHash == "":
+	case in.RequestID == "" || (in.PayloadHash == "" && !in.Action.IsRead()):
 		return model.Deny(model.DenialInvalidCommand, "requestId 與請求內容雜湊為必填")
 	}
 	return nil

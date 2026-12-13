@@ -71,10 +71,10 @@ var auditActions = map[AuditAction]auditActionRule{
 	AuditPostUnpublish:         {"下架貼文", RiskHigh},
 	AuditPostSchedule:          {"排程發布貼文", RiskHigh},
 	AuditOrderPIIReveal:        {"查看訂單完整收件資訊", RiskHigh},
-	AuditStorefrontRead:        {"查看店面內容（被拒絕）", RiskLow},
-	AuditProductRead:           {"查看商品（被拒絕）", RiskLow},
-	AuditPostRead:              {"查看貼文（被拒絕）", RiskLow},
-	AuditOrderRead:             {"查看訂單（被拒絕）", RiskLow},
+	AuditStorefrontRead:        {"查看店面內容", RiskLow},
+	AuditProductRead:           {"查看商品", RiskLow},
+	AuditPostRead:              {"查看貼文", RiskLow},
+	AuditOrderRead:             {"查看訂單", RiskLow},
 	AuditCorrection:            {"稽核補正（維運）", RiskLow},
 	AuditMediaUpload:           {"上傳檔案（被拒絕）", RiskLow},
 }
@@ -107,12 +107,12 @@ func (a AuditAction) RiskLevel() RiskLevel {
 	return RiskHigh
 }
 
-func (a AuditAction) ReadDenial() bool {
+func (a AuditAction) IsRead() bool {
 	return a == AuditStorefrontRead || a == AuditProductRead || a == AuditPostRead || a == AuditOrderRead
 }
 
 func (a AuditAction) DenialOnly() bool {
-	return a.ReadDenial() || a == AuditMediaUpload
+	return a == AuditMediaUpload
 }
 
 type AuditResult string

@@ -62,6 +62,24 @@
    "new": "pageSize: params.pageSize ?? DELEGATION_SESSIONS_PAGE_SIZE,\n\t\tpageToken: \"\",",
    "test": "features/seller-delegation-activity/repo.unit.test.ts sends the previous page token to get the next page",
    "why": "the next page request stops carrying the previous page token"
+  },
+  {
+   "id": "successful-read-writes-no-audit",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "\tif !c.Method.Action.IsRead() {\n\t\treturn nil",
+   "new": "\tif true {\n\t\treturn nil",
+   "test": "internal/modules/delegation ^TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary$",
+   "why": "a successful delegated read leaves no audit row, so the activity page and the summary read count stay zero"
+  },
+  {
+   "id": "new-without-events-does-not-fail",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/delegation.go",
+   "old": "\tif d.Events == nil {\n\t\tpanic(\"delegation: missing dependency Events\")",
+   "new": "\tif false {\n\t\tpanic(\"delegation: missing dependency Events\")",
+   "test": "internal/modules/delegation ^TestNewFailsAtConstructionWithoutEventsOrIDs$",
+   "why": "New accepts a missing event bus and only fails when a session ends"
   }
  ]
 }

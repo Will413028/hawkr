@@ -146,13 +146,16 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	read := false
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead),
 		func(_ context.Context, st seller.Store) error { read = st.StoreID == 5; return nil }); err != nil || !read || len(rec.got) != 0 {
-		t.Fatalf("成功的讀取：err=%v 讀到店家=%v FAILED 紀錄=%d，預期成功、拿到 session 的店家、不稽核", err, read, len(rec.got))
+		t.Fatalf("成功的讀取：err=%v 讀到店家=%v FAILED 紀錄=%d，預期成功、拿到 session 的店家、沒有失敗紀錄", err, read, len(rec.got))
+	}
+	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditPostRead || rec.recorded[0].PayloadHash != "" || rec.recorded[0].RequestID != "trace-1" {
+		t.Fatalf("成功的讀取要寫一列稽核（動作 POST_READ、無內容雜湊、請求代碼取自 correlation）：%+v", rec.recorded)
 	}
 	rec = &recorder{}
 	boom := errors.New("not found")
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead),
-		func(context.Context, seller.Store) error { return boom }); !errors.Is(err, boom) || len(rec.got) != 0 {
-		t.Fatalf("讀取的業務失敗：err=%v FAILED 紀錄=%d", err, len(rec.got))
+		func(context.Context, seller.Store) error { return boom }); !errors.Is(err, boom) || len(rec.got) != 0 || len(rec.recorded) != 0 {
+		t.Fatalf("讀取的業務失敗：err=%v FAILED 紀錄=%d 成功稽核=%d，預期都沒有", err, len(rec.got), len(rec.recorded))
 	}
 }
 

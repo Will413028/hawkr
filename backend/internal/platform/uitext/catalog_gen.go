@@ -632,13 +632,13 @@ func (t Text) DelegationAuditAction(v string) (string, bool) {
 	case "ORDER_PII_REVEAL":
 		return "查看訂單完整收件資訊", true
 	case "STOREFRONT_READ":
-		return "查看店面內容（被拒絕）", true
+		return "查看店面內容", true
 	case "PRODUCT_READ":
-		return "查看商品（被拒絕）", true
+		return "查看商品", true
 	case "POST_READ":
-		return "查看貼文（被拒絕）", true
+		return "查看貼文", true
 	case "ORDER_READ":
-		return "查看訂單（被拒絕）", true
+		return "查看訂單", true
 	case "AUDIT_CORRECTION":
 		return "稽核補正（維運）", true
 	case "MEDIA_UPLOAD":

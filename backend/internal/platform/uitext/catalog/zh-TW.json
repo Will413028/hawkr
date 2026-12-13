@@ -506,9 +506,9 @@
       "descriptionOverride": "代行稽核紀錄的動作：查看訂單完整收件資訊"
     },
     "delegation.AuditAction.AUDIT_ACTION_ORDER_READ": {
-      "message": "查看訂單（被拒絕）",
-      "description": "代行稽核紀錄的動作：查看訂單（被拒絕）",
-      "descriptionOverride": "代行稽核紀錄的動作：查看訂單（被拒絕）"
+      "message": "查看訂單",
+      "description": "代行稽核紀錄的動作：查看訂單",
+      "descriptionOverride": "代行稽核紀錄的動作：查看訂單"
     },
     "delegation.AuditAction.AUDIT_ACTION_POST_CREATE": {
       "message": "建立貼文",
@@ -521,9 +521,9 @@
       "descriptionOverride": "代行稽核紀錄的動作：發布貼文"
     },
     "delegation.AuditAction.AUDIT_ACTION_POST_READ": {
-      "message": "查看貼文（被拒絕）",
-      "description": "代行稽核紀錄的動作：查看貼文（被拒絕）",
-      "descriptionOverride": "代行稽核紀錄的動作：查看貼文（被拒絕）"
+      "message": "查看貼文",
+      "description": "代行稽核紀錄的動作：查看貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：查看貼文"
     },
     "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE": {
       "message": "排程發布貼文",
@@ -566,9 +566,9 @@
       "descriptionOverride": "代行稽核紀錄的動作：上架商品"
     },
     "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ": {
-      "message": "查看商品（被拒絕）",
-      "description": "代行稽核紀錄的動作：查看商品（被拒絕）",
-      "descriptionOverride": "代行稽核紀錄的動作：查看商品（被拒絕）"
+      "message": "查看商品",
+      "description": "代行稽核紀錄的動作：查看商品",
+      "descriptionOverride": "代行稽核紀錄的動作：查看商品"
     },
     "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST": {
       "message": "調整庫存",
@@ -601,9 +601,9 @@
       "descriptionOverride": "代行稽核紀錄的動作：更新商店 Logo"
     },
     "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ": {
-      "message": "查看店面內容（被拒絕）",
-      "description": "代行稽核紀錄的動作：查看店面內容（被拒絕）",
-      "descriptionOverride": "代行稽核紀錄的動作：查看店面內容（被拒絕）"
+      "message": "查看店面內容",
+      "description": "代行稽核紀錄的動作：查看店面內容",
+      "descriptionOverride": "代行稽核紀錄的動作：查看店面內容"
     },
     "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE": {
       "message": "更新店面資料",
