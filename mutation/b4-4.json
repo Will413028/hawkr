@@ -317,12 +317,12 @@
   },
   {
    "id": "rating-fail-uses-canceled-context",
-   "stack": "go",
+   "stack": "go-integration",
    "file": "backend/internal/platform/workqueue/workqueue.go",
-   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n\tdefer cancel()\n\tnow := q.d.Now()\n\tvar failedAt",
-   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n\tdefer cancel()\n\tnow := q.d.Now()\n\tvar failedAt",
-   "test": "internal/platform/workqueue ^TestFailureIsRecordedEvenWhenTheContextIsCancelledDuringTheRollback$",
-   "why": "記失敗沿用已取消的 ctx：job 逾時時失敗沒有寫進列、租約也沒放掉，測試要紅。"
+   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n\tdefer cancel()\n\tvar errs []error",
+   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n\tdefer cancel()\n\tvar errs []error",
+   "test": "internal/modules/review ^TestShutdownDuringProjectionReleasesTheRowWithItsAttemptsRestored$",
+   "why": "放掉項目沿用已取消的 ctx：關機時租約沒有放掉、attempts 沒有還原，測試要紅。"
   },
   {
    "id": "rating-finish-ignores-claim-token",

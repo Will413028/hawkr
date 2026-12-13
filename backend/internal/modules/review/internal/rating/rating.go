@@ -37,12 +37,13 @@ const (
 	backoffBase = time.Minute
 	backoffMax  = time.Hour
 	runTimeout  = 4 * time.Minute
+	itemTimeout = 30 * time.Second
 	stopMargin  = 15 * time.Second
 	failTimeout = 10 * time.Second
 )
 
 var queueConfig = workqueue.Config{
-	Name: "review：評分重算", Interval: Interval, Lease: Lease, MaxRun: runTimeout,
+	Name: "review：評分重算", Interval: Interval, Lease: Lease, MaxRun: runTimeout, ItemTimeout: itemTimeout,
 	BatchSize: BatchSize, MaxAttempts: MaxAttempts, BackoffBase: backoffBase, BackoffMax: backoffMax,
 	StopMargin: stopMargin, FailTimeout: failTimeout,
 }
@@ -108,12 +109,16 @@ func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.I
 	return out, nil
 }
 
+func (s queueStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+	return s.q(ctx).StartRatingRecompute(ctx, store.StartRatingRecomputeParams{ProductID: it.Key, ClaimToken: token})
+}
+
 func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).FinishRatingRecompute(ctx, store.FinishRatingRecomputeParams{ProductID: it.Key, Seq: it.Seq, ClaimToken: token})
 }
 
 func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
-	return s.q(ctx).RearmRatingRecompute(ctx, store.RearmRatingRecomputeParams{ProductID: it.Key, DueAt: dueAt, ClaimToken: token})
+	return s.q(ctx).RearmRatingRecompute(ctx, store.RearmRatingRecomputeParams{ProductID: it.Key, DueAt: dueAt, Attempts: it.Attempts, ClaimToken: token})
 }
 
 func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {

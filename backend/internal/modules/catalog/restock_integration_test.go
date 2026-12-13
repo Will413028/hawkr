@@ -5,6 +5,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -414,6 +415,64 @@ func TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires(t *testing.T) {
 	}
 	if got := f.queued(sku); got != 0 {
 		t.Fatalf("processed, got %d rows", got)
+	}
+}
+
+func TestRestockStartCountsTheAttemptBeforeNotifyAndACrashedRowIsReclaimedWithIt(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	_, sku := f.stocked(storeID, acct, "崩潰", 0, true)
+	f.setStock(storeID, sku, 5, 0)
+	f.advance(restock.Delay)
+
+	var seen int32
+	f.rn.onNotify = func() {
+		seen = f.row("restock_queue", sku).Attempts
+		runtime.Goexit()
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = f.m.restock.Run(f.ct)
+	}()
+	<-done
+	if seen != 1 {
+		t.Fatalf("the attempt is committed before the handler runs, handler saw %d", seen)
+	}
+	if r := f.row("restock_queue", sku); r.Attempts != 1 || r.ClaimedUntil == nil {
+		t.Fatalf("a crashed worker leaves the claim and the counted attempt: %+v", r)
+	}
+
+	f.advance(restock.Lease + time.Second)
+	f.rn.onNotify = func() { seen = f.row("restock_queue", sku).Attempts }
+	f.run()
+	if seen != 2 || f.queued(sku) != 0 {
+		t.Fatalf("the reclaimed row counts a second attempt, handler saw %d, %d rows left", seen, f.queued(sku))
+	}
+}
+
+func TestRestockShutdownReleasesTheRowWithItsAttemptsRestoredAndDueNow(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	_, sku := f.stocked(storeID, acct, "關機", 0, true)
+	f.setStock(storeID, sku, 5, 0)
+	f.advance(restock.Delay)
+	f.rn.failNotify = errors.New("fanout down")
+	f.run()
+	f.rn.failNotify = errors.New("interrupted")
+	f.advance(restock.Backoff(1))
+
+	ctx, cancel := context.WithCancel(f.ct)
+	defer cancel()
+	f.rn.onNotify = cancel
+	if err := f.m.restock.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r := f.row("restock_queue", sku)
+	if r.Attempts != 1 || r.ClaimedUntil != nil || r.ClaimToken != nil || r.FailedAt != nil || r.DueAt.After(f.clock()) {
+		t.Fatalf("a shutdown restores the attempts, drops the claim and is due now: %+v", r)
 	}
 }
 

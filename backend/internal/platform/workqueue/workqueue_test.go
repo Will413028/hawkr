@@ -17,7 +17,7 @@ var epoch = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 func cfg() workqueue.Config {
 	return workqueue.Config{
-		Name: "test", Interval: 30 * time.Second, Lease: 5 * time.Minute, MaxRun: 4 * time.Minute,
+		Name: "test", Interval: 30 * time.Second, Lease: 5 * time.Minute, MaxRun: 4 * time.Minute, ItemTimeout: 30 * time.Second,
 		BatchSize: 2, MaxAttempts: 3, BackoffBase: time.Minute, BackoffMax: 4 * time.Minute,
 		StopMargin: 15 * time.Second, FailTimeout: 10 * time.Second, RerunDelay: 2 * time.Minute,
 	}
@@ -31,6 +31,9 @@ type fakeStore struct {
 	finishErr   error
 	failRows    int64
 	finishes    []string
+	starts      []string
+	startRows   *int64
+	attempts    map[string]int32
 	rearms      []time.Time
 	rearmed     []workqueue.Item[string]
 	fails       []workqueue.Failure
@@ -52,7 +55,22 @@ func (s *fakeStore) Claim(_ context.Context, c workqueue.Claim) ([]workqueue.Ite
 	}
 	b := s.batches[0]
 	s.batches = s.batches[1:]
+	if s.attempts == nil {
+		s.attempts = map[string]int32{}
+	}
+	for _, it := range b {
+		s.attempts[it.Key] = it.Attempts
+	}
 	return b, nil
+}
+
+func (s *fakeStore) Start(_ context.Context, it workqueue.Item[string], _ uuid.UUID) (int64, error) {
+	if s.startRows != nil && *s.startRows == 0 {
+		return 0, nil
+	}
+	s.starts = append(s.starts, it.Key)
+	s.attempts[it.Key]++
+	return 1, nil
 }
 
 func (s *fakeStore) Finish(_ context.Context, it workqueue.Item[string], _ uuid.UUID) (int64, error) {
@@ -67,6 +85,7 @@ func (s *fakeStore) Rearm(ctx context.Context, it workqueue.Item[string], _ uuid
 	s.rearmCtxErr = append(s.rearmCtxErr, ctx.Err())
 	s.rearms = append(s.rearms, due)
 	s.rearmed = append(s.rearmed, it)
+	s.attempts[it.Key] = it.Attempts
 	return 1, nil
 }
 
@@ -89,8 +108,12 @@ func (t fakeTx) InTx(ctx context.Context, fn func(ctx context.Context) error) er
 }
 
 func newQueue(s *fakeStore, tx workqueue.Tx) *workqueue.Queue[string] {
-	return workqueue.New(cfg(), workqueue.Deps[string]{
-		Store: s, Tx: tx, Now: func() time.Time { return epoch }, NewID: uuid.NewV7,
+	return newQueueWith(s, tx, cfg(), func() time.Time { return epoch })
+}
+
+func newQueueWith(s *fakeStore, tx workqueue.Tx, c workqueue.Config, now func() time.Time) *workqueue.Queue[string] {
+	return workqueue.New(c, workqueue.Deps[string]{
+		Store: s, Tx: tx, Now: now, NewID: uuid.NewV7,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 }
@@ -210,73 +233,174 @@ func TestHandlerAndFinishShareTheTransactionAndFailureIsRecordedOutsideIt(t *tes
 	}
 }
 
-type cancelAfterFailureTx struct{ cancel func() }
-
-func (t cancelAfterFailureTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	err := fn(ctx)
+func TestStartCommitsTheAttemptBeforeTheHandlerRuns(t *testing.T) {
+	t.Parallel()
+	s := &fakeStore{batches: [][]workqueue.Item[string]{items(1, "a")}, finishRows: 1}
+	var seen int32
+	err := newQueue(s, nil).Drain(t.Context(), func(_ context.Context, it workqueue.Item[string]) error {
+		seen = s.attempts[it.Key]
+		return nil
+	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if seen != 2 || len(s.starts) != 1 {
+		t.Fatalf("attempts seen by the handler = %d starts %v, want 2 and one start", seen, s.starts)
+	}
+}
+
+func TestAStartThatTouchesNoRowSkipsTheItem(t *testing.T) {
+	t.Parallel()
+	zero := int64(0)
+	s := &fakeStore{batches: [][]workqueue.Item[string]{items(0, "a")}, startRows: &zero}
+	called := false
+	err := newQueue(s, nil).Drain(t.Context(), func(context.Context, workqueue.Item[string]) error {
+		called = true
+		return nil
+	})
+	if err != nil || called || len(s.finishes) != 0 || len(s.fails) != 0 {
+		t.Fatalf("err %v called %v finishes %v fails %d: an item whose lease was taken over must not run", err, called, s.finishes, len(s.fails))
+	}
+}
+
+func TestAnItemThatAlwaysExceedsItsTimeoutBacksOffReachesFailedAtAndOthersProgress(t *testing.T) {
+	t.Parallel()
+	c := cfg()
+	c.ItemTimeout = 20 * time.Millisecond
+	for _, tc := range []struct {
+		attempts int32
+		due      time.Duration
+		stopped  bool
+	}{{0, time.Minute, false}, {1, 2 * time.Minute, false}, {2, 4 * time.Minute, true}} {
+		s := &fakeStore{batches: [][]workqueue.Item[string]{append(items(tc.attempts, "slow"), items(0, "fast")...)}, finishRows: 1, failRows: 1}
+		handled := []string{}
+		err := newQueueWith(s, nil, c, func() time.Time { return epoch }).Drain(t.Context(), func(ctx context.Context, it workqueue.Item[string]) error {
+			handled = append(handled, it.Key)
+			if it.Key == "slow" {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(10 * time.Second):
+					t.Error("the item context has no timeout")
+					return nil
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(handled) != 2 || len(s.finishes) != 1 || s.finishes[0] != "fast" {
+			t.Fatalf("attempts %d: handled %v finishes %v: the slow item must not block the others", tc.attempts, handled, s.finishes)
+		}
+		if len(s.fails) != 1 || len(s.rearms) != 0 {
+			t.Fatalf("attempts %d: fails %d rearms %d, a timeout is a failure and not a release", tc.attempts, len(s.fails), len(s.rearms))
+		}
+		f := s.fails[0]
+		if s.failCtxErr[0] != nil {
+			t.Fatalf("attempts %d: the failure write used a dead context: %v", tc.attempts, s.failCtxErr[0])
+		}
+		if !f.DueAt.Equal(epoch.Add(tc.due)) || (f.FailedAt != nil) != tc.stopped {
+			t.Fatalf("attempts %d: failure %+v, want due %v stopped %v", tc.attempts, f, tc.due, tc.stopped)
+		}
+		if s.attempts["slow"] != tc.attempts+1 {
+			t.Fatalf("attempts %d: stored attempts %d, want %d", tc.attempts, s.attempts["slow"], tc.attempts+1)
+		}
+	}
+}
+
+type shutdownTx struct {
+	cancel func()
+	at     string
+}
+
+func (t shutdownTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	if t.at == "begin" {
 		t.cancel()
+		return errors.New("begin failed")
+	}
+	err := fn(ctx)
+	if t.at == "commit" && err == nil {
+		t.cancel()
+		return errors.New("commit failed")
 	}
 	return err
 }
 
-func TestFailureIsRecordedEvenWhenTheContextIsCancelledDuringTheRollback(t *testing.T) {
+func TestShutdownAtBeginHandlerOrCommitReleasesTheItemWithItsAttemptsRestored(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(t.Context())
-	s := &fakeStore{batches: [][]workqueue.Item[string]{items(0, "a")}, failRows: 1}
-	err := newQueue(s, cancelAfterFailureTx{cancel: cancel}).Drain(ctx, func(context.Context, workqueue.Item[string]) error {
-		return errors.New("bad")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(s.fails) != 1 || s.failCtxErr[0] != nil {
-		t.Fatalf("fails %d ctx err %v: the failure write must not use the cancelled context", len(s.fails), s.failCtxErr)
-	}
-}
-
-func TestInterruptedItemIsReleasedNotFailedAndTheRestOfTheBatchIsReleased(t *testing.T) {
-	t.Parallel()
-	ctx, cancel := context.WithCancel(t.Context())
-	s := &fakeStore{batches: [][]workqueue.Item[string]{items(1, "a", "b", "c")}, finishRows: 1, failRows: 1}
-	var handled []string
-	err := newQueue(s, nil).Drain(ctx, func(ctx context.Context, it workqueue.Item[string]) error {
-		handled = append(handled, it.Key)
-		cancel()
-		return ctx.Err()
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(handled) != 1 {
-		t.Fatalf("handled %v: after the context ends no further item may start", handled)
-	}
-	if len(s.fails) != 0 {
-		t.Fatalf("an interrupted item is not an attempt, got %d failures", len(s.fails))
-	}
-	if len(s.rearmed) != 3 {
-		t.Fatalf("the interrupted item and the unprocessed ones are released, got %d", len(s.rearmed))
-	}
-	for i, it := range s.rearmed {
-		if it.Attempts != 1 || !s.rearms[i].Equal(epoch) || s.rearmCtxErr[i] != nil {
-			t.Fatalf("release %d: attempts %d due %v ctx err %v, want attempts kept, due now, a live context", i, it.Attempts, s.rearms[i], s.rearmCtxErr[i])
+	for _, at := range []string{"begin", "handler", "commit"} {
+		ctx, cancel := context.WithCancel(t.Context())
+		s := &fakeStore{batches: [][]workqueue.Item[string]{items(1, "a", "b")}, finishRows: 1, failRows: 1}
+		var handled []string
+		err := newQueueWith(s, shutdownTx{cancel: cancel, at: at}, cfg(), func() time.Time { return epoch }).Drain(ctx, func(_ context.Context, it workqueue.Item[string]) error {
+			handled = append(handled, it.Key)
+			if at == "handler" {
+				cancel()
+				return errors.New("handler failed")
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", at, err)
+		}
+		if len(s.fails) != 0 {
+			t.Fatalf("%s: a shutdown is not a failure, got %d", at, len(s.fails))
+		}
+		if len(s.rearmed) != 2 {
+			t.Fatalf("%s: the in-flight item and the unstarted one are released, got %d", at, len(s.rearmed))
+		}
+		for i, it := range s.rearmed {
+			if s.attempts[it.Key] != 1 || !s.rearms[i].Equal(epoch) || s.rearmCtxErr[i] != nil {
+				t.Fatalf("%s: release %d: stored attempts %d due %v ctx err %v, want attempts restored to 1, due now, a live context", at, i, s.attempts[it.Key], s.rearms[i], s.rearmCtxErr[i])
+			}
+		}
+		if len(s.claims) != 1 {
+			t.Fatalf("%s: claims = %d, want 1: a stopping queue claims no more", at, len(s.claims))
 		}
 	}
-	if len(s.claims) != 1 {
-		t.Fatalf("claims = %d, want 1: a stopping queue claims no more", len(s.claims))
+}
+
+func TestDrainStopsWhenTheRemainingBudgetCannotFitAnItemAndReleasesTheUnstartedOnes(t *testing.T) {
+	t.Parallel()
+	c := cfg()
+	deadline := time.Now().Add(time.Hour)
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	clock := deadline.Add(-(c.ItemTimeout + c.StopMargin) - time.Second)
+	s := &fakeStore{batches: [][]workqueue.Item[string]{items(1, "a", "b", "c")}, finishRows: 1}
+	var handled []string
+	err := newQueueWith(s, nil, c, func() time.Time { return clock }).Drain(ctx, func(_ context.Context, it workqueue.Item[string]) error {
+		handled = append(handled, it.Key)
+		clock = clock.Add(2 * time.Second)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(handled) != 1 || len(s.starts) != 1 || len(s.fails) != 0 {
+		t.Fatalf("handled %v starts %v fails %d: the second item would not fit and must not start", handled, s.starts, len(s.fails))
+	}
+	if len(s.rearmed) != 2 || len(s.claims) != 1 {
+		t.Fatalf("released %d claims %d, want the two unstarted items released and no further claim", len(s.rearmed), len(s.claims))
+	}
+	for i, it := range s.rearmed {
+		if s.attempts[it.Key] != 1 || !s.rearms[i].Equal(clock) {
+			t.Fatalf("release %d: attempts %d due %v, want attempts untouched and due now", i, s.attempts[it.Key], s.rearms[i])
+		}
 	}
 }
 
-func TestDrainStopsBeforeTheJobDeadlineAndOnCancel(t *testing.T) {
+func TestDrainDoesNotClaimWhenTheBudgetCannotFitAnItemAndStopsOnCancel(t *testing.T) {
 	t.Parallel()
-	s := &fakeStore{batches: [][]workqueue.Item[string]{items(0, "a")}, finishRows: 1}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	c := cfg()
+	deadline := time.Now().Add(time.Hour)
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
 	defer cancel()
-	if err := newQueue(s, nil).Drain(ctx, ok); err != nil {
-		t.Fatal(err)
-	}
-	if len(s.claims) != 0 {
-		t.Fatalf("a deadline inside the stop margin must not claim, got %d claims", len(s.claims))
+	s := &fakeStore{batches: [][]workqueue.Item[string]{items(0, "a")}, finishRows: 1}
+	tight := deadline.Add(-(c.ItemTimeout + c.StopMargin) + time.Second)
+	if err := newQueueWith(s, nil, c, func() time.Time { return tight }).Drain(ctx, ok); err != nil || len(s.claims) != 0 {
+		t.Fatalf("err %v claims %d: a budget below item timeout plus margin must not claim", err, len(s.claims))
 	}
 	cctx, ccancel := context.WithCancel(t.Context())
 	ccancel()
@@ -302,6 +426,22 @@ func TestAFailedFinishIsRecordedAsTheItemsFailure(t *testing.T) {
 	}
 	if len(s.fails) != 2 {
 		t.Fatalf("fails = %d, want 2", len(s.fails))
+	}
+}
+
+func TestItemTimeoutMustBePositiveAndShorterThanTheLease(t *testing.T) {
+	t.Parallel()
+	for _, d := range []time.Duration{0, 5 * time.Minute} {
+		c := cfg()
+		c.ItemTimeout = d
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("item timeout %v must be rejected", d)
+				}
+			}()
+			workqueue.New(c, workqueue.Deps[string]{Store: &fakeStore{}, Now: time.Now, NewID: uuid.NewV7, Logger: slog.Default()})
+		}()
 	}
 }
 

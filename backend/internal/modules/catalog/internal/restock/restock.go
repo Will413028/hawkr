@@ -31,6 +31,7 @@ const (
 	backoffBase = time.Minute
 	backoffMax  = time.Hour
 	runTimeout  = 4 * time.Minute
+	itemTimeout = 30 * time.Second
 	stopMargin  = 15 * time.Second
 	failTimeout = 10 * time.Second
 
@@ -38,7 +39,7 @@ const (
 )
 
 var queueConfig = workqueue.Config{
-	Name: "catalog：補貨佇列", Interval: Interval, Lease: Lease, MaxRun: runTimeout,
+	Name: "catalog：補貨佇列", Interval: Interval, Lease: Lease, MaxRun: runTimeout, ItemTimeout: itemTimeout,
 	BatchSize: BatchSize, MaxAttempts: MaxAttempts, BackoffBase: backoffBase, BackoffMax: backoffMax,
 	StopMargin: stopMargin, FailTimeout: failTimeout, RerunDelay: Delay,
 }
@@ -167,12 +168,16 @@ func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.I
 	return out, nil
 }
 
+func (s queueStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+	return s.q(ctx).StartRestock(ctx, store.StartRestockParams{SkuID: it.Key, ClaimToken: token})
+}
+
 func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).FinishRestock(ctx, store.FinishRestockParams{SkuID: it.Key, Seq: it.Seq, ClaimToken: token})
 }
 
 func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
-	return s.q(ctx).RearmRestock(ctx, store.RearmRestockParams{SkuID: it.Key, ClaimToken: token, DueAt: dueAt})
+	return s.q(ctx).RearmRestock(ctx, store.RearmRestockParams{SkuID: it.Key, ClaimToken: token, DueAt: dueAt, Attempts: it.Attempts})
 }
 
 func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {

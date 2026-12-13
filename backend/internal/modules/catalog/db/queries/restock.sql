@@ -30,15 +30,19 @@ UPDATE catalog.restock_queue AS q SET claimed_until = sqlc.arg(lease_until)::tim
 FROM picked AS p WHERE q.sku_id = p.sku_id
 RETURNING q.sku_id, q.seq, q.attempts;
 
+-- name: StartRestock :execrows
+UPDATE catalog.restock_queue SET attempts = attempts + 1
+WHERE sku_id = sqlc.arg(sku_id) AND claim_token = sqlc.arg(claim_token)::uuid;
+
 -- name: FinishRestock :execrows
 DELETE FROM catalog.restock_queue WHERE sku_id = sqlc.arg(sku_id) AND seq = sqlc.arg(seq) AND claim_token = sqlc.arg(claim_token)::uuid;
 
 -- name: RearmRestock :execrows
-UPDATE catalog.restock_queue SET claimed_until = NULL, claim_token = NULL, due_at = sqlc.arg(due_at)
+UPDATE catalog.restock_queue SET claimed_until = NULL, claim_token = NULL, due_at = sqlc.arg(due_at), attempts = sqlc.arg(attempts)
 WHERE sku_id = sqlc.arg(sku_id) AND claim_token = sqlc.arg(claim_token)::uuid;
 
 -- name: FailRestock :execrows
-UPDATE catalog.restock_queue SET attempts = attempts + 1, due_at = sqlc.arg(due_at), claimed_until = NULL, claim_token = NULL, last_error = sqlc.arg(last_error), failed_at = sqlc.narg(failed_at)
+UPDATE catalog.restock_queue SET due_at = sqlc.arg(due_at), claimed_until = NULL, claim_token = NULL, last_error = sqlc.arg(last_error), failed_at = sqlc.narg(failed_at)
 WHERE sku_id = sqlc.arg(sku_id) AND seq = sqlc.arg(seq) AND claim_token = sqlc.arg(claim_token)::uuid;
 
 -- name: EnqueueRestockOfProduct :exec

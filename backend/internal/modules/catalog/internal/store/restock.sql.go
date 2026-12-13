@@ -109,7 +109,7 @@ func (q *Queries) EnqueueRestockOfProduct(ctx context.Context, arg EnqueueRestoc
 }
 
 const failRestock = `-- name: FailRestock :execrows
-UPDATE catalog.restock_queue SET attempts = attempts + 1, due_at = $1, claimed_until = NULL, claim_token = NULL, last_error = $2, failed_at = $3
+UPDATE catalog.restock_queue SET due_at = $1, claimed_until = NULL, claim_token = NULL, last_error = $2, failed_at = $3
 WHERE sku_id = $4 AND seq = $5 AND claim_token = $6::uuid
 `
 
@@ -211,18 +211,42 @@ func (q *Queries) LockSkuForSubscription(ctx context.Context, arg LockSkuForSubs
 }
 
 const rearmRestock = `-- name: RearmRestock :execrows
-UPDATE catalog.restock_queue SET claimed_until = NULL, claim_token = NULL, due_at = $1
-WHERE sku_id = $2 AND claim_token = $3::uuid
+UPDATE catalog.restock_queue SET claimed_until = NULL, claim_token = NULL, due_at = $1, attempts = $2
+WHERE sku_id = $3 AND claim_token = $4::uuid
 `
 
 type RearmRestockParams struct {
 	DueAt      time.Time
+	Attempts   int32
 	SkuID      uuid.UUID
 	ClaimToken uuid.UUID
 }
 
 func (q *Queries) RearmRestock(ctx context.Context, arg RearmRestockParams) (int64, error) {
-	result, err := q.db.Exec(ctx, rearmRestock, arg.DueAt, arg.SkuID, arg.ClaimToken)
+	result, err := q.db.Exec(ctx, rearmRestock,
+		arg.DueAt,
+		arg.Attempts,
+		arg.SkuID,
+		arg.ClaimToken,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const startRestock = `-- name: StartRestock :execrows
+UPDATE catalog.restock_queue SET attempts = attempts + 1
+WHERE sku_id = $1 AND claim_token = $2::uuid
+`
+
+type StartRestockParams struct {
+	SkuID      uuid.UUID
+	ClaimToken uuid.UUID
+}
+
+func (q *Queries) StartRestock(ctx context.Context, arg StartRestockParams) (int64, error) {
+	result, err := q.db.Exec(ctx, startRestock, arg.SkuID, arg.ClaimToken)
 	if err != nil {
 		return 0, err
 	}

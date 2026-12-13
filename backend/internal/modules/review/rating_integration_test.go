@@ -256,7 +256,7 @@ func TestReconcileDoesNotResetStoppedRowButLiveRequestDoes(t *testing.T) {
 	}
 }
 
-func TestInterruptedProjectionIsReleasedWithoutCountingAnAttempt(t *testing.T) {
+func TestShutdownDuringProjectionReleasesTheRowWithItsAttemptsRestored(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.submit(t, f.newBuyer(t), f.exposableStore(t), 700, 4, "好")
@@ -268,8 +268,8 @@ func TestInterruptedProjectionIsReleasedWithoutCountingAnAttempt(t *testing.T) {
 	if err := f.module.RunRatingProjection(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if row, ok := f.queueRow(t, pid(700)); !ok || row.attempts != 0 || row.claimed || row.failed {
-		t.Fatalf("取消的處理不算一次嘗試，要放掉租約：%+v ok=%v", row, ok)
+	if row, ok := f.queueRow(t, pid(700)); !ok || row.attempts != 0 || row.claimed || row.failed || row.dueAt.After(f.clock()) {
+		t.Fatalf("關機中斷的處理要把嘗試次數還原、放掉租約並立刻到期：%+v ok=%v", row, ok)
 	}
 }
 
@@ -299,8 +299,8 @@ func TestStaleLeaseOwnerCannotFinishOrFailTheRow(t *testing.T) {
 		f.ratings.err = errors.New("catalog 暫時不可用")
 		f.ratings.onLock = func() { tok = takeover(f, t) }
 		f.runRatings(t)
-		if row, ok := f.queueRow(t, pid(700)); !ok || !row.claimed || row.token != tok || row.attempts != 0 {
-			t.Fatalf("接手後舊 worker 不能記失敗：%+v ok=%v", row, ok)
+		if row, ok := f.queueRow(t, pid(700)); !ok || !row.claimed || row.token != tok || row.attempts != 1 {
+			t.Fatalf("接手後舊 worker 不能記失敗（開始時已累計的一次不動）：%+v ok=%v", row, ok)
 		}
 	})
 }

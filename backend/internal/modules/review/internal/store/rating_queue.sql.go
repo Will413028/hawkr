@@ -63,7 +63,7 @@ func (q *Queries) ClaimRatingRecompute(ctx context.Context, arg ClaimRatingRecom
 }
 
 const failRatingRecompute = `-- name: FailRatingRecompute :execrows
-UPDATE review.rating_recompute_queue SET attempts = attempts + 1, due_at = $1, claimed_until = NULL, claim_token = NULL, last_error = $2, failed_at = $3
+UPDATE review.rating_recompute_queue SET due_at = $1, claimed_until = NULL, claim_token = NULL, last_error = $2, failed_at = $3
 WHERE product_id = $4 AND seq = $5 AND claim_token = $6::uuid
 `
 
@@ -110,18 +110,24 @@ func (q *Queries) FinishRatingRecompute(ctx context.Context, arg FinishRatingRec
 }
 
 const rearmRatingRecompute = `-- name: RearmRatingRecompute :execrows
-UPDATE review.rating_recompute_queue SET claimed_until = NULL, claim_token = NULL, due_at = $1
-WHERE product_id = $2 AND claim_token = $3::uuid
+UPDATE review.rating_recompute_queue SET claimed_until = NULL, claim_token = NULL, due_at = $1, attempts = $2
+WHERE product_id = $3 AND claim_token = $4::uuid
 `
 
 type RearmRatingRecomputeParams struct {
 	DueAt      time.Time
+	Attempts   int32
 	ProductID  uuid.UUID
 	ClaimToken uuid.UUID
 }
 
 func (q *Queries) RearmRatingRecompute(ctx context.Context, arg RearmRatingRecomputeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, rearmRatingRecompute, arg.DueAt, arg.ProductID, arg.ClaimToken)
+	result, err := q.db.Exec(ctx, rearmRatingRecompute,
+		arg.DueAt,
+		arg.Attempts,
+		arg.ProductID,
+		arg.ClaimToken,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -191,4 +197,22 @@ func (q *Queries) RequestRatingReconcileBatch(ctx context.Context, arg RequestRa
 		return nil, err
 	}
 	return items, nil
+}
+
+const startRatingRecompute = `-- name: StartRatingRecompute :execrows
+UPDATE review.rating_recompute_queue SET attempts = attempts + 1
+WHERE product_id = $1 AND claim_token = $2::uuid
+`
+
+type StartRatingRecomputeParams struct {
+	ProductID  uuid.UUID
+	ClaimToken uuid.UUID
+}
+
+func (q *Queries) StartRatingRecompute(ctx context.Context, arg StartRatingRecomputeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, startRatingRecompute, arg.ProductID, arg.ClaimToken)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -31,6 +31,7 @@ type Failure struct {
 
 type Store[K comparable] interface {
 	Claim(ctx context.Context, c Claim) ([]Item[K], error)
+	Start(ctx context.Context, it Item[K], token uuid.UUID) (int64, error)
 	Finish(ctx context.Context, it Item[K], token uuid.UUID) (int64, error)
 	Rearm(ctx context.Context, it Item[K], token uuid.UUID, dueAt time.Time) (int64, error)
 	Fail(ctx context.Context, it Item[K], f Failure) (int64, error)
@@ -45,6 +46,7 @@ type Config struct {
 	Interval    time.Duration
 	Lease       time.Duration
 	MaxRun      time.Duration
+	ItemTimeout time.Duration
 	BatchSize   int32
 	MaxAttempts int32
 	BackoffBase time.Duration
@@ -66,6 +68,8 @@ func (c Config) validate() error {
 		return errors.New("stop margin and rerun delay must not be negative and fail timeout must be positive")
 	case c.MaxRun <= 0 || c.Lease <= c.MaxRun:
 		return errors.New("lease must be longer than max run")
+	case c.ItemTimeout <= 0 || c.ItemTimeout >= c.Lease:
+		return errors.New("item timeout must be positive and shorter than the lease")
 	}
 	return nil
 }
@@ -134,22 +138,29 @@ func (q *Queue[K]) stopping(ctx context.Context) bool {
 		return true
 	}
 	dl, ok := ctx.Deadline()
-	return ok && time.Until(dl) < q.cfg.StopMargin
+	return ok && dl.Sub(q.d.Now()) < q.cfg.ItemTimeout+q.cfg.StopMargin
 }
 
-func (q *Queue[K]) process(ctx context.Context, it Item[K], token uuid.UUID, handle func(ctx context.Context, it Item[K]) error) error {
-	interrupted := false
-	run := func(ctx context.Context) error {
-		err := handle(ctx, it)
-		if err == nil {
-			err = q.settle(ctx, it, token)
+func (q *Queue[K]) process(parent context.Context, it Item[K], token uuid.UUID, handle func(ctx context.Context, it Item[K]) error) error {
+	n, err := q.d.Store.Start(parent, it, token)
+	if err != nil {
+		if parent.Err() != nil {
+			return errors.Join(q.release(parent, []Item[K]{it}, token)...)
 		}
-		if err != nil {
-			interrupted = ctx.Err() != nil
-		}
-		return err
+		return fmt.Errorf("%s：開始處理：%w", q.cfg.Name, err)
 	}
-	var err error
+	if n == 0 {
+		q.d.Logger.WarnContext(parent, q.cfg.Name+"：租約已被接手，略過", "key", it.Key)
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(parent, q.cfg.ItemTimeout)
+	defer cancel()
+	run := func(ctx context.Context) error {
+		if err := handle(ctx, it); err != nil {
+			return err
+		}
+		return q.settle(ctx, it, token)
+	}
 	if q.d.Tx != nil {
 		err = q.d.Tx.InTx(ctx, run)
 	} else {
@@ -158,10 +169,10 @@ func (q *Queue[K]) process(ctx context.Context, it Item[K], token uuid.UUID, han
 	if err == nil {
 		return nil
 	}
-	if interrupted {
-		return errors.Join(q.release(ctx, []Item[K]{it}, token)...)
+	if parent.Err() != nil {
+		return errors.Join(q.release(parent, []Item[K]{it}, token)...)
 	}
-	return q.fail(ctx, it, token, err)
+	return q.fail(parent, it, token, err)
 }
 
 func (q *Queue[K]) release(ctx context.Context, items []Item[K], token uuid.UUID) []error {
