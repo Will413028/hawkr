@@ -5,10 +5,6 @@ import io.github.will413028.hawkr.common.obs.log.ObsLogger;
 import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutRequest;
 import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutResponse;
 import io.github.will413028.hawkr.product.grpc.DeductStockRequest;
-import io.github.will413028.hawkr.product.grpc.GetProductResponse;
-import io.github.will413028.hawkr.product.grpc.GetPublicProductRequest;
-import io.github.will413028.hawkr.product.grpc.GetStockRequest;
-import io.github.will413028.hawkr.product.grpc.GetStockResponse;
 import io.github.will413028.hawkr.product.grpc.ProductServiceGrpc;
 import io.github.will413028.hawkr.product.grpc.RestoreStockRequest;
 import io.github.will413028.hawkr.product.grpc.StockItem;
@@ -53,29 +49,6 @@ public class ProductGrpcClient {
                 .withDeadlineAfter(INTERNAL_READ_DEADLINE_SEC, TimeUnit.SECONDS)
                 .restoreStock(request);
         log.info("ProductGrpcClient.restoreStock.done", "歸還庫存完成", "status", response.getStatus());
-        return response;
-    }
-
-    public GetStockResponse getStock(List<String> skuIds) {
-        GetStockRequest request = GetStockRequest.newBuilder()
-                .addAllSkuIds(skuIds)
-                .build();
-        return productStub
-                .withDeadlineAfter(INTERNAL_READ_DEADLINE_SEC, TimeUnit.SECONDS)
-                .getStock(request);
-    }
-
-    public GetProductResponse getPublicProduct(String productId) {
-        log.info("ProductGrpcClient.getPublicProduct.start", "取得商品資訊",
-                "productId", productId);
-        GetPublicProductRequest request = GetPublicProductRequest.newBuilder()
-                .setProductId(productId)
-                .build();
-        GetProductResponse response = productStub
-                .withDeadlineAfter(INTERNAL_READ_DEADLINE_SEC, TimeUnit.SECONDS)
-                .getPublicProduct(request);
-        log.info("ProductGrpcClient.getPublicProduct.done", "取得商品資訊完成",
-                "productId", productId);
         return response;
     }
 

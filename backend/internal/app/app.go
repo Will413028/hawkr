@@ -23,6 +23,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/bizcalendarrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
+	"github.com/Will413028/hawkr/backend/internal/legacy/catalogconsumer"
+	"github.com/Will413028/hawkr/backend/internal/legacy/catalogserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/crmconsumer"
@@ -32,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/paymentserver"
@@ -505,6 +508,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
 			mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
 			mux.Handle(paymentconnect.NewPaymentServiceHandler(paymentserver.New(payments)))
+			mux.Handle(productconnect.NewProductServiceHandler(catalogserver.New(catalogModule, log)))
 			mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, ratingPorts.legacy, buyerModule, log)))
 			mux.Handle(accountconnect.NewDelegationServiceHandler(delegationservice.New(del, log)))
 		},
@@ -613,6 +617,7 @@ type workerAssemblyDeps struct {
 	BuyerConsumer     *buyerconsumer.Consumer
 	CRMConsumer       *crmconsumer.Consumer
 	CouponConsumer    consumerRunner
+	CatalogConsumer   consumerRunner
 	BuyerRunner       consumerRunner
 	CRMRunner         consumerRunner
 	Revalidate        *revalidate.Worker
@@ -699,6 +704,9 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.CouponConsumer == nil {
 		return errors.New("app: missing required worker dependency CouponConsumer")
+	}
+	if deps.CatalogConsumer == nil {
+		return errors.New("app: missing required worker dependency CatalogConsumer")
 	}
 	if deps.BuyerRunner == nil {
 		return errors.New("app: missing required worker dependency BuyerRunner")
@@ -830,15 +838,16 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{
 		workers: registry.workers, periodic: registry.periodic,
-		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.RabbitURL, deps.Logger),
+		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.CatalogConsumer, deps.RabbitURL, deps.Logger),
 	}
 }
 
-func newWorkerConsumers(buyer, crm, coupon consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
+func newWorkerConsumers(buyer, crm, coupon, catalog consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
 	return []workerConsumer{
 		{name: "buyer", run: func(ctx context.Context) { buyer.Run(ctx, rabbitURL, logger) }},
 		{name: "crm", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},
 		{name: "coupon", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},
+		{name: "catalog", run: func(ctx context.Context) { catalog.Run(ctx, rabbitURL, logger) }},
 	}
 }
 
@@ -1031,6 +1040,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
 	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
+	catalogConsumer := catalogconsumer.Consumer{Catalog: catalogModule}
 	publisher := rabbitmq.NewWorker(pub)
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
@@ -1039,7 +1049,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
 		Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
-		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer,
+		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer, CatalogConsumer: catalogConsumer,
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,

@@ -5,11 +5,11 @@ groups:
       - alert: RevalidateAllFailing
         expr: |
           sum by (environment) (
-            count_over_time({service_name=~"product-service|order-service"} |= "revalidate.send.error" [15m])
+            count_over_time({service_name="order-service"} |= "revalidate.send.error" [15m])
           ) > 0
           unless
           sum by (environment) (
-            count_over_time({service_name=~"product-service|order-service"} |= "revalidate.send.success" [15m])
+            count_over_time({service_name="order-service"} |= "revalidate.send.success" [15m])
           ) > 0
         for: 5m
         labels:

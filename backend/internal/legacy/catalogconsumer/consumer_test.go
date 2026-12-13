@@ -234,3 +234,20 @@ func TestSalesRetriesStorageFailures(t *testing.T) {
 		t.Fatalf("資料庫錯誤要可重試：%v", err)
 	}
 }
+
+func TestBindingsConsumeBothOrderEventsOnTheMonolithQueues(t *testing.T) {
+	got := map[string]string{}
+	for _, b := range (Consumer{}).Bindings() {
+		if b.Exchange != "hawkr.order" || b.Handle == nil {
+			t.Fatalf("binding %+v", b)
+		}
+		got[b.Queue] = b.Key
+	}
+	want := map[string]string{
+		"hawkr.monolith.catalog.order.cancelled":         "order.cancelled",
+		"hawkr.monolith.catalog.order.sales.accumulated": "order.sales.accumulated",
+	}
+	if len(got) != len(want) || got["hawkr.monolith.catalog.order.cancelled"] != "order.cancelled" || got["hawkr.monolith.catalog.order.sales.accumulated"] != "order.sales.accumulated" {
+		t.Fatalf("bindings = %v, want %v", got, want)
+	}
+}

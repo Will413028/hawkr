@@ -102,9 +102,9 @@ order.sales.accumulated,hawkr.order,order-service,product-service,product.order.
 order.shipment.create_requested,hawkr.order,order-service,shipping-service,shipping.shipment.create_requested,backstop retry create shipment,yes,STATE,
 order.shipment.creation_failed,hawkr.order,order-service,aftersales-service,aftersales.shipment.creation_failed,system-cancel order after shipment create timeout,yes,STATE,
 payout.completed,hawkr.order,order-service,notification-service,notification.order,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.approved,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.rejected,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.revoked,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
+product.certification.approved,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut；B4 CD11、6c 刪除）
+product.certification.rejected,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut；B4 CD11、6c 刪除）
+product.certification.revoked,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut；B4 CD11、6c 刪除）
 product.certification.verify.requested,hawkr.product,product-service,product-service,product.certification.verify,background certification verification,yes,STATE,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
 product.restock,hawkr.product,product-service,buyer-service,buyer.product.restock,fan-out restock subscribers -> product.restock.target,yes,SIDE_EFFECT,in-tx-event: catalog 補貨時發模組事件，buyer 同 transaction 排 fan-out job（B4-3）；legacy consumer 與 queue 刪（B4-4）
 product.restock.target,hawkr.product,buyer-service,notification-service,notification.product,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,in-tx-event: notification 的 product_restocked 經 buyer.RestockTargeted fan-out（A8-3b、D28）；舊 wire 於 A8-3d1 刪除

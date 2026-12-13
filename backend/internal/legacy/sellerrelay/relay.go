@@ -31,14 +31,11 @@ type storeFields struct {
 	AccountID int64 `json:"account_id"`
 }
 
-type StoreRetiredArgs struct{ storeFields }
-
 type StoreSuspendedArgs struct {
 	storeFields
 	PeriodID int64 `json:"period_id"`
 }
 
-func (StoreRetiredArgs) Kind() string   { return "legacy.seller_store_retired" }
 func (StoreSuspendedArgs) Kind() string { return "legacy.seller_store_suspended" }
 
 func fields(id fmt.Stringer, at time.Time) eventFields {
@@ -47,12 +44,6 @@ func fields(id fmt.Stringer, at time.Time) eventFields {
 
 func store(f eventFields, storeID, accountID int64) storeFields {
 	return storeFields{eventFields: f, StoreID: storeID, AccountID: accountID}
-}
-
-func OnStoreRetired(q jobs.Enqueuer) func(context.Context, seller.StoreRetired) error {
-	return func(ctx context.Context, e seller.StoreRetired) error {
-		return q.Enqueue(ctx, StoreRetiredArgs{store(fields(e.EventID, e.OccurredAt), e.StoreID, e.AccountID)}, nil)
-	}
 }
 
 func OnStoreSuspended(q jobs.Enqueuer) func(context.Context, seller.StoreSuspended) error {
@@ -87,7 +78,6 @@ func (w *typedWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 }
 
 func (w *Worker) AddWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &typedWorker[StoreRetiredArgs]{work: w.storeRetired})
 	river.AddWorker(workers, &typedWorker[StoreSuspendedArgs]{work: w.storeSuspended})
 }
 
@@ -101,12 +91,6 @@ type baseEvent struct {
 
 func base(f eventFields, eventType string) baseEvent {
 	return baseEvent{EventID: f.EventID, EventType: eventType, Version: "1.0", Timestamp: f.Occurred.UTC(), Source: source}
-}
-
-type sellerDeleted struct {
-	baseEvent
-	AccountID int64 `json:"accountId"`
-	StoreID   int64 `json:"store_id"`
 }
 
 type sellerSuspended struct {
@@ -124,12 +108,6 @@ func (w *Worker) enqueuePublish(ctx context.Context, eventID, exchange, key stri
 		return err
 	}
 	return w.Jobs.Enqueue(ctx, rabbitmq.PublishArgs{EventID: eventID, Exchange: exchange, RoutingKey: key, Body: body}, rabbitmq.InsertOpts())
-}
-
-func (w *Worker) storeRetired(ctx context.Context, a StoreRetiredArgs) error {
-	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.deleted", sellerDeleted{
-		baseEvent: base(a.eventFields, "SELLER_DELETED"), AccountID: a.AccountID, StoreID: a.StoreID,
-	})
 }
 
 func (w *Worker) storeSuspended(ctx context.Context, a StoreSuspendedArgs) error {

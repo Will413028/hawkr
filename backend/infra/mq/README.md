@@ -294,7 +294,7 @@ python3 -m unittest discover -p 'test_*.py'
 `topology.yaml` 無關——**但有一個例外**：
 
 `test_expand.py` 的 `test_expanded_resource_counts_are_pinned` 拿**真實的** `topology.yaml` 跑展開，
-把結果釘死在 **94 exchanges / 147 queues / 0 json-args / 193 bindings / 434 total**。
+把結果釘死在 **21 exchanges / 25 queues / 0 json-args / 41 bindings / 87 total**。
 
 這是「**過度產生**」的唯一防線。少產資源你會發現（服務連不上），多產不會——展開規則寫錯多生出
 一批 queue，plan 會照建、apply 會成功、broker 上多一堆沒人用的東西，沒有任何人會察覺。所以那組

@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -115,6 +116,33 @@ func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
 	}
 }
 
+func TestServeAppLegacyListenerServesCatalogStockProcedures(t *testing.T) {
+	options := builderTestOptions(t)
+	app, err := buildServeApp(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := app.close(); err != nil {
+			t.Errorf("close serve app: %v", err)
+		}
+	})
+	for _, procedure := range []string{
+		productconnect.ProductServiceDeductStockProcedure,
+		productconnect.ProductServiceRestoreStockProcedure,
+		productconnect.ProductServiceBatchGetProductForCheckoutProcedure,
+	} {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader("{"))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Connect-Protocol-Version", "1")
+		response := httptest.NewRecorder()
+		app.graph.legacyMux.ServeHTTP(response, request)
+		if response.Code == http.StatusNotFound || response.Code == http.StatusOK {
+			t.Fatalf("%s returned %d: %s", procedure, response.Code, response.Body.String())
+		}
+	}
+}
+
 func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) {
 	options := builderTestOptions(t)
 	app, err := buildWorkerApp(t.Context(), options)
@@ -156,7 +184,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 			t.Errorf("River rejected registered kind %q: %v", kind, err)
 		}
 	}
-	wantConsumers := []string{"buyer", "crm", "coupon"}
+	wantConsumers := []string{"buyer", "crm", "coupon", "catalog"}
 	gotConsumers := make([]string, 0, len(app.graph.consumers))
 	for _, consumer := range app.graph.consumers {
 		gotConsumers = append(gotConsumers, consumer.name)

@@ -96,7 +96,7 @@ src/main/java/io/github/will413028/hawkr/order/
 
 | 服務             | 用途              | gRPC 端口 |
 |------------------|-------------------|-----------|
-| product-service  | 庫存扣減/歸還     | 9913      |
+| monolith         | 庫存扣減/歸還     | 9941      |
 | payment-service  | 原路退款（TODO）  | 9931      |
 | monolith         | 優惠券退款        | 9941      |
 

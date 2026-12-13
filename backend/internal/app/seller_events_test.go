@@ -16,7 +16,7 @@ func TestConstructedBusRegistersOnlyStoreRelayEvents(t *testing.T) {
 		registered     bool
 		wantRegistered bool
 	}{
-		{"seller.relay_store_retired", events.HasNamed[seller.StoreRetired](bus, "seller.relay_store_retired"), true},
+		{"seller.relay_store_retired", events.HasNamed[seller.StoreRetired](bus, "seller.relay_store_retired"), false},
 		{"seller.relay_store_suspended", events.HasNamed[seller.StoreSuspended](bus, "seller.relay_store_suspended"), true},
 		{"seller.relay_store_unsuspended", events.HasNamed[seller.StoreUnsuspended](bus, "seller.relay_store_unsuspended"), false},
 	}

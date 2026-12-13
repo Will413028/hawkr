@@ -53,7 +53,6 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 	return d
 }
 
-func (d *connectDriver) Legacy() bool               { return false }
 func (d *connectDriver) StoreOf(c ch.Caller) string { return d.stores[c] }
 func (d *connectDriver) Unknown() string            { return "00000000-0000-7000-8000-000000000001" }
 func newRequestID() string                          { return uuid.NewV4().String() }

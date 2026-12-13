@@ -30,7 +30,6 @@ fi
 declare -a SEEDS=(
   "01-account.sql:hawkr:帳號與買家"
   "@dev-seed-stores:hawkr:賣家（seller 模組）"
-  "04-product.sql:hawkr_product:商品"
 )
 
 declare -a MAKE_ARGS=()
@@ -107,5 +106,4 @@ echo "  買家 2001 (王小明)"
 echo "  買家 2002 (林美玲)"
 echo "  買家 3001 (陳大偉，還沒開店)"
 echo ""
-echo "商品: 10001~10008 (8 件商品, 10 個 SKU)"
 echo "優惠券: 50001~50004 (4 張模板, 4 張實例)"

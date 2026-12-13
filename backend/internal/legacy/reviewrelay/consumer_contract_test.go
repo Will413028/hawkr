@@ -1,27 +1,13 @@
 package reviewrelay
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 )
 
-const statsConsumer = "../../../services/java/product-service/src/main/java/io/github/will413028/hawkr/product/mq/ReviewStatsConsumer.java"
-
 func TestProductStatsConsumerContract(t *testing.T) {
-	src, err := os.ReadFile(filepath.Clean(statsConsumer))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{`"product_id"`, `"product_avg_rating"`, `"product_review_count"`} {
-		if !strings.Contains(string(src), key) {
-			t.Fatalf("ReviewStatsConsumer 不再讀 %s：契約變了，更新這個測試與 payload", key)
-		}
-	}
 	check := func(t *testing.T, m map[string]any, wantRating, wantCount float64) {
 		t.Helper()
 		if id, ok := m["product_id"].(string); !ok || id != product700.String() {

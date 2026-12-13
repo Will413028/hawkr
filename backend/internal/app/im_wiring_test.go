@@ -46,15 +46,16 @@ func TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers(t *testing.T) {
 		workerRunnerProbe{run: func(context.Context) { called["buyer"] = true }},
 		workerRunnerProbe{run: func(context.Context) { called["crm"] = true }},
 		workerRunnerProbe{run: func(context.Context) { called["coupon"] = true }},
+		workerRunnerProbe{run: func(context.Context) { called["catalog"] = true }},
 		"rabbitmq://test", nil,
 	)
 	for _, consumer := range consumers {
 		consumer.run(t.Context())
 	}
-	if got := []string{consumers[0].name, consumers[1].name, consumers[2].name}; !slices.Equal(got, []string{"buyer", "crm", "coupon"}) {
+	if got := []string{consumers[0].name, consumers[1].name, consumers[2].name, consumers[3].name}; !slices.Equal(got, []string{"buyer", "crm", "coupon", "catalog"}) {
 		t.Fatalf("worker consumer names = %v", got)
 	}
-	if len(called) != 3 {
+	if len(called) != 4 {
 		t.Fatalf("consumers called = %v", called)
 	}
 }

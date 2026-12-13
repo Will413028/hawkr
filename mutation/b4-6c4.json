@@ -1,0 +1,31 @@
+{
+ "mutants": [
+  {
+   "id": "legacy-listener-drops-the-catalog-registration",
+   "stack": "go-integration",
+   "file": "backend/internal/app/app.go",
+   "old": "\t\t\tmux.Handle(productconnect.NewProductServiceHandler(catalogserver.New(catalogModule, log)))\n",
+   "new": "\t\t\t_, _ = catalogserver.New, productconnect.NewProductServiceHandler\n",
+   "test": "internal/app ^TestServeAppLegacyListenerServesCatalogStockProcedures$",
+   "why": "legacy listener 不註冊 catalogserver：order-service 扣庫存、歸還、結帳查詢打到 404，單體 legacy 監聽測試要紅。"
+  },
+  {
+   "id": "worker-drops-the-catalog-consumer",
+   "stack": "go",
+   "file": "backend/internal/app/app.go",
+   "old": "\t\t{name: \"catalog\", run: func(ctx context.Context) { catalog.Run(ctx, rabbitURL, logger) }},\n",
+   "new": "",
+   "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers$",
+   "why": "worker 不登記 catalog consumer：order.cancelled 不歸還庫存、order.sales.accumulated 不記銷量（product-service 已刪，沒有別的消費者），worker consumer 登記測試要紅。"
+  },
+  {
+   "id": "catalog-consumer-drops-the-sales-binding",
+   "stack": "go",
+   "file": "backend/internal/legacy/catalogconsumer/rabbitmq.go",
+   "old": "\t\t{Queue: \"hawkr.monolith.catalog.order.sales.accumulated\", Exchange: \"hawkr.order\", Key: \"order.sales.accumulated\", Handle: c.OrderSalesAccumulated},\n",
+   "new": "",
+   "test": "internal/legacy/catalogconsumer ^TestBindingsConsumeBothOrderEventsOnTheMonolithQueues$",
+   "why": "catalog consumer 少綁 order.sales.accumulated 的 queue：銷量不再累計，bindings 測試要紅。"
+  }
+ ]
+}

@@ -85,8 +85,6 @@ func run[E any](t *testing.T, stores Stores, on func(jobs.Enqueuer) func(context
 func work(w *Worker, args river.JobArgs) error {
 	ctx := context.Background()
 	switch a := args.(type) {
-	case StoreRetiredArgs:
-		return w.storeRetired(ctx, a)
 	case StoreSuspendedArgs:
 		return w.storeSuspended(ctx, a)
 	}
@@ -101,14 +99,6 @@ func check(t *testing.T, name string, a rabbitmq.PublishArgs, payload map[string
 	if !reflect.DeepEqual(payload, want) {
 		t.Errorf("%s: payload\n got  %#v\n want %#v", name, payload, want)
 	}
-}
-
-func TestSellerDeletedWire(t *testing.T) {
-	a, got := run(t, &fakeStores{}, OnStoreRetired, seller.StoreRetired{OccurredAt: occurredAt, EventID: eventID, StoreID: 91, StoreCode: 26100000091, AccountID: 7})
-	check(t, "seller.deleted", a, got, "hawkr.seller", "seller.deleted", map[string]any{
-		"event_id": eventID.String(), "event_type": "SELLER_DELETED", "version": "1.0", "timestamp": wireTimestamp, "source": "seller-service",
-		"accountId": float64(7), "store_id": float64(91),
-	})
 }
 
 func TestSellerSuspendedWireForARiskSuspension(t *testing.T) {
@@ -156,33 +146,5 @@ func TestSellerSuspendedReadFailureIsRetriedNotPublishedWithoutAReason(t *testin
 	w := NewWorker(&fakeStores{err: context.DeadlineExceeded}, published, nil)
 	if err := work(w, relayed.args[0]); err == nil || len(published.args) != 0 {
 		t.Fatalf("err=%v published=%d", err, len(published.args))
-	}
-}
-
-func TestOnXReturnsTheEnqueueError(t *testing.T) {
-	q := failingJobs{}
-	if err := OnStoreRetired(q)(context.Background(), seller.StoreRetired{EventID: eventID}); err == nil {
-		t.Fatal("an enqueue failure must fail the publishing transaction")
-	}
-}
-
-type failingJobs struct{}
-
-func (failingJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
-	return context.Canceled
-}
-
-func TestKindsAreDistinct(t *testing.T) {
-	seen := map[string]bool{}
-	for _, a := range []river.JobArgs{
-		StoreRetiredArgs{}, StoreSuspendedArgs{},
-	} {
-		if seen[a.Kind()] {
-			t.Errorf("duplicate kind %s", a.Kind())
-		}
-		seen[a.Kind()] = true
-	}
-	if len(seen) != 2 {
-		t.Fatalf("kinds=%d", len(seen))
 	}
 }
