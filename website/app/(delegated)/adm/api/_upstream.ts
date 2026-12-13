@@ -171,6 +171,54 @@ export async function callDelegatedFile(
 	}
 }
 
+export interface DelegatedRpcRequest {
+	procedure: string;
+	timeout: DelegatedUpstreamTimeout;
+	credential: string;
+	visitorIp?: string | null;
+	contentType: string;
+	protocolVersion: string | null;
+	acceptLanguage: string | null;
+	body: ArrayBuffer;
+}
+
+export async function callDelegatedRpc(
+	request: DelegatedRpcRequest,
+): Promise<Response> {
+	const url = `${connectBaseUrl(false)}${request.procedure}`;
+	const headers = new Headers({
+		"X-HK-Operation-Session": request.credential,
+		"Content-Type": request.contentType,
+	});
+	if (request.protocolVersion !== null) {
+		headers.set("Connect-Protocol-Version", request.protocolVersion);
+	}
+	if (request.acceptLanguage !== null) {
+		headers.set("Accept-Language", request.acceptLanguage);
+	}
+	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
+		"@/lib/api/origin-auth.server"
+	);
+	const attestation = await signOriginAuth({
+		method: "POST",
+		url,
+		visitorIp: request.visitorIp ?? undefined,
+	});
+	if (attestation) headers.set(ORIGIN_AUTH_HEADER, attestation);
+	try {
+		return await fetch(url, {
+			method: "POST",
+			headers,
+			body: request.body,
+			cache: "no-store",
+			redirect: "manual",
+			signal: AbortSignal.timeout(TIMEOUT_MS[request.timeout]),
+		});
+	} catch (error) {
+		throw new DelegatedUpstreamUnavailableError(error);
+	}
+}
+
 export function delegatedJson(
 	body: { code: number | string; data?: unknown; traceId?: string | null },
 	status: number,

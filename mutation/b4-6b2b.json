@@ -1,0 +1,58 @@
+{
+ "mutants": [
+  {
+   "id": "delegated-scope-uses-seller-transport",
+   "stack": "website",
+   "file": "website/features/delegated-operations/state/delegated-scope.ts",
+   "old": "import { delegatedTransport } from \"@/lib/connect/transport\";",
+   "new": "import { authedTransport as delegatedTransport } from \"@/lib/connect/transport\";",
+   "test": "features/delegated-operations/state/delegated-scope.unit.test.ts sends product RPCs to the delegated Connect forwarder",
+   "why": "the delegated scope injects the seller transport, so product RPCs leave the delegated Connect forwarder"
+  },
+  {
+   "id": "shared-page-imports-delegated-code",
+   "stack": "website",
+   "file": "website/features/seller-center/products/ProductEditDrawer.tsx",
+   "old": "\"use client\";\n",
+   "new": "\"use client\";\nimport \"@/features/delegated-operations/labels\";\n",
+   "test": "features/delegated-operations/shared-pages-boundary.unit.test.ts 共用賣家頁不 import 代行專用程式",
+   "why": "a shared seller page imports delegated-only code and the architecture test must fail"
+  },
+  {
+   "id": "forwarder-drops-session-header",
+   "stack": "website",
+   "file": "website/app/(delegated)/adm/api/_upstream.ts",
+   "old": "\t\t\"X-HK-Operation-Session\": request.credential,\n\t\t\"Content-Type\": request.contentType,",
+   "new": "\t\t\"Content-Type\": request.contentType,",
+   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 帶 session 標頭打到同一個 procedure",
+   "why": "the Connect forwarder stops sending the operation session header upstream"
+  },
+  {
+   "id": "forwarder-skips-method-allowlist",
+   "stack": "website",
+   "file": "website/app/(delegated)/adm/api/_forward.ts",
+   "old": "if (!service?.methods.some((m) => m.name === target.method)) {",
+   "new": "if (!service) {",
+   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 只放行白名單 service",
+   "why": "the forwarder accepts any method name on an allowlisted service"
+  },
+  {
+   "id": "repo-drops-page-token",
+   "stack": "website",
+   "file": "website/lib/products/repo.ts",
+   "old": "pageToken: pageToken ?? \"\" }",
+   "new": "pageToken: \"\" }",
+   "test": "lib/products/repo.unit.test.ts pages with the server token",
+   "why": "the next page request no longer carries the previous page token"
+  },
+  {
+   "id": "repo-drops-etag-on-update",
+   "stack": "website",
+   "file": "website/lib/products/repo.ts",
+   "old": "\t\t\t\tproductId,\n\t\t\t\tetag,\n\t\t\t\tproduct,",
+   "new": "\t\t\t\tproductId,\n\t\t\t\tproduct,",
+   "test": "lib/products/repo.unit.test.ts updates with the etag",
+   "why": "update stops sending the etag the caller read"
+  }
+ ]
+}

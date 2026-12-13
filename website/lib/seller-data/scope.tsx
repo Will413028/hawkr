@@ -1,10 +1,13 @@
 "use client";
 
+import type { Transport } from "@connectrpc/connect";
 import * as React from "react";
 import type { DelegatedMutationMeta } from "@/lib/api/delegated";
+import { authedTransport } from "@/lib/connect/transport";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { type MediaUploadRepo, mediaUploadRepo } from "@/lib/media/upload";
 import { type OrderRepo, orderRepo } from "@/lib/orders/repo";
+import { createProductRepo, type ProductRepo } from "@/lib/products/repo";
 import {
 	type SellerProductRepo,
 	sellerProductRepo,
@@ -67,6 +70,7 @@ export interface SellerDataKeys {
 export interface SellerDataScope {
 	mode: "seller" | "delegated";
 	repos: SellerDataRepos;
+	transport: Transport;
 	keys: SellerDataKeys;
 
 	canRead(area: SellerDataArea, sellerGate: boolean): boolean;
@@ -114,6 +118,7 @@ export function useSellerDataScope(): SellerDataScope {
 		() => ({
 			mode: "seller",
 			repos: sellerDataRepos,
+			transport: authedTransport(),
 			keys: {
 				storefront: () => queryKeys.seller.self(identity),
 				products: (params) => queryKeys.seller.products(identity, params),
@@ -134,4 +139,9 @@ export function useSellerDataScope(): SellerDataScope {
 	);
 
 	return injected ?? sellerScope;
+}
+
+export function useProductRepo(): ProductRepo {
+	const { transport } = useSellerDataScope();
+	return React.useMemo(() => createProductRepo(transport), [transport]);
 }

@@ -1,22 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { queryKeys } from "@/lib/query/keys";
 import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
-import {
-	type SellerDataArea,
-	type SellerDataScope,
-	SellerDataScopeProvider,
-} from "@/lib/seller-data/scope";
+import { SellerDataScopeProvider } from "@/lib/seller-data/scope";
 import { useDelegatedSession } from "./DelegatedSessionContext";
+import { createDelegatedScope } from "./delegated-scope";
 import { type DelegatedIdentity, delegatedIdentityOf } from "./session";
-
-const AREA_READ_CAPABILITY: Record<SellerDataArea, string> = {
-	storefront: "storefront.read",
-	products: "products.read",
-	posts: "posts.read",
-	orders: "orders.read",
-};
 
 export default function DelegatedSellerDataProvider({
 	storeId,
@@ -36,33 +25,15 @@ export default function DelegatedSellerDataProvider({
 		[storeId, summary],
 	);
 
-	const scope = React.useMemo<SellerDataScope>(
-		() => ({
-			mode: "delegated",
-			repos: bundle.repos,
-			keys: {
-				storefront: () => queryKeys.delegated.storefront(identity),
-				products: (params) => queryKeys.delegated.products(identity, params),
-				posts: (_sellerId, params) =>
-					queryKeys.delegated.posts(identity, params),
-				orders: (params) => queryKeys.delegated.orders(identity, params),
-				order: (orderNo, params) =>
-					queryKeys.delegated.order(identity, orderNo, params),
-				orderCounts: (params) =>
-					queryKeys.delegated.orders(identity, { counts: true, ...params }),
-			},
-			canRead: (area) =>
-				Boolean(summary) && capabilities.includes(AREA_READ_CAPABILITY[area]),
-			ownerStoreId: storeId,
-			ownerStoreName: summary?.target.storeName ?? null,
-			hasCapability: (capability) => capabilities.includes(capability),
-			delegatedCommands: {
-				batchUnpublishProducts: (items, meta) =>
-					bundle.products.batchUnpublish(items, meta),
-				publishPost: (postId, meta, schedule) =>
-					bundle.posts.publish(postId, meta, schedule),
-			},
-		}),
+	const scope = React.useMemo(
+		() =>
+			createDelegatedScope({
+				storeId,
+				bundle,
+				identity,
+				summary,
+				capabilities,
+			}),
 		[bundle, capabilities, identity, storeId, summary],
 	);
 

@@ -143,6 +143,33 @@ export function authedTransport(opts: TransportOptions = {}): Transport {
 	);
 }
 
+export const DELEGATED_CONNECT_PATH = "/adm/api/connect";
+
+export function delegatedTransport(opts: TransportOptions = {}): Transport {
+	return createConnectTransport({
+		baseUrl: DELEGATED_CONNECT_PATH,
+		defaultTimeoutMs: getEnv().apiTimeoutMs,
+		fetch: delegatedFetch,
+		interceptors: [
+			languageInterceptor({ locale: "zh-TW", ...opts }),
+			reportInterceptor(sentryCapture("authed")),
+			retryInterceptor({ server: false }),
+		],
+	});
+}
+
+const delegatedFetch: typeof fetch = (input, init) => {
+	const headers = new Headers(init?.headers);
+	headers.set("X-Requested-With", "XMLHttpRequest");
+	return fetch(input, {
+		...init,
+		headers,
+		credentials: "same-origin",
+		cache: "no-store",
+		redirect: "manual",
+	});
+};
+
 export function streamTransport(opts: TransportOptions = {}): Transport {
 	const isBrowser = typeof window !== "undefined";
 	return delegatedGuard(
