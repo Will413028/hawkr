@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"time"
 	"uuid"
@@ -130,26 +129,6 @@ type StockMismatchError struct {
 func (e *StockMismatchError) Error() string {
 	return fmt.Sprintf("catalog: stock of sku %s is %d, not the expected quantity", e.SkuID, e.Current)
 }
-
-func SuggestedSafetyStock(weeklySales []int32) int32 {
-	weeklySales = weeklySales[max(0, len(weeklySales)-SalesWindowWeeks):]
-	var sum int64
-	for _, w := range weeklySales {
-		sum += int64(w)
-	}
-	if sum <= 0 {
-		return SafetyStockNoSales
-	}
-	n := (sum*SafeCoverWeeks + SalesWindowWeeks - 1) / SalesWindowWeeks
-	return int32(min(max(n, int64(SafetyStockFloor)), int64(math.MaxInt32)))
-}
-
-const (
-	SalesWindowWeeks         = 8
-	SafeCoverWeeks           = 2
-	SafetyStockFloor   int32 = 5
-	SafetyStockNoSales int32 = 10
-)
 
 const (
 	ReasonRequired   = "REQUIRED"

@@ -233,7 +233,10 @@ func (d *connectDriver) SellerSetStock(ctx context.Context, c ch.Caller, id stri
 	_, err = d.seller(c).SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{
 		SkuId: cur.GetSkus()[0].GetId(), Quantity: int32(quantity), ExpectedQuantity: int32(expected), RequestId: newRequestID(), //nolint:gosec // 情境的庫存很小
 	}))
-	return preconditionAs(err, ErrStockMismatch)
+	if err != nil && connect.CodeOf(err) == connect.CodeAborted {
+		return apperr.WithCause(ErrStockMismatch, err)
+	}
+	return ch.ConnectKind(err)
 }
 
 func (d *connectDriver) SellerSetListed(ctx context.Context, c ch.Caller, id string, listed bool) error {

@@ -5,19 +5,14 @@ import { buyerAppClient } from "../connect/buyer";
 import { imageUri } from "../media/image";
 
 export async function subscribeRestock(
-	productId: number | string,
-	skuId: number | string,
+	productId: string,
+	skuId: string,
 ): Promise<void> {
-	await buyerAppClient().subscribeRestock({
-		productId: String(productId),
-		skuId: String(skuId),
-	});
+	await buyerAppClient().subscribeRestock({ productId, skuId });
 }
 
-export async function unsubscribeRestock(
-	skuId: number | string,
-): Promise<void> {
-	await buyerAppClient().unsubscribeRestock({ skuId: String(skuId) });
+export async function unsubscribeRestock(skuId: string): Promise<void> {
+	await buyerAppClient().unsubscribeRestock({ skuId });
 }
 
 export interface RestockSubscriptionItem {
@@ -68,4 +63,19 @@ export async function fetchRestockSubscriptions(
 		hasMore: Boolean(page.nextPageToken),
 		nextCursorId: page.nextPageToken,
 	};
+}
+
+const SUBSCRIPTION_SCAN_PAGE_SIZE = 100;
+
+export async function hasRestockSubscription(skuId: string): Promise<boolean> {
+	let cursorId: string | undefined;
+	do {
+		const page = await fetchRestockSubscriptions({
+			cursorId,
+			pageSize: SUBSCRIPTION_SCAN_PAGE_SIZE,
+		});
+		if (page.records.some((r) => r.skuId === skuId)) return true;
+		cursorId = page.hasMore ? page.nextCursorId : undefined;
+	} while (cursorId !== undefined);
+	return false;
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -147,17 +148,19 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 	case errors.Is(err, catalog.ErrVersionConflict):
 		return apperr.VersionConflict("the product was modified")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):
-		return apperr.FailedPrecondition("上架中的商品至少要有一張主圖")
+		return apperr.FailedPrecondition("%s", catalog.ActiveRequiresGalleryImageText(ctx))
 	case errors.Is(err, catalog.ErrActiveMeasure):
 		return apperr.FailedPrecondition("the product has an active takedown measure and cannot be republished").WithReason(apperr.ReasonProductHasActiveMeasure)
 	case errors.Is(err, catalog.ErrMatchReviewPending):
 		return apperr.FailedPrecondition("the product has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	case errors.As(err, &shortage):
-		return apperr.FailedPrecondition("調整後的庫存不得小於 0")
+		return apperr.FailedPrecondition("%s", catalog.StockBelowZeroText(ctx))
 	case errors.As(err, &mismatch):
-		return apperr.FailedPrecondition("庫存已經變動（現在是 %d），請重新讀取後再設定", mismatch.Current)
+		return apperr.VersionConflict("the stock of the sku is not the expected quantity").
+			WithMetadata("conflictTarget", "stock").
+			WithMetadata("currentQuantity", strconv.FormatInt(int64(mismatch.Current), 10))
 	case errors.Is(err, catalog.ErrInvalidStockInput):
-		return apperr.InvalidInput("庫存的數量不合法")
+		return apperr.InvalidInput("%s", catalog.StockQuantityInvalidText(ctx))
 	}
 	return err
 }

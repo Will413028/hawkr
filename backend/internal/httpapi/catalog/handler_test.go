@@ -612,7 +612,7 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"商品有進行中的措施", catalog.ErrActiveMeasure, noPaths, connect.CodeFailedPrecondition, "PRODUCT_HAS_ACTIVE_MEASURE", nil},
 		{"商品有待處理的比對待審", catalog.ErrMatchReviewPending, noPaths, connect.CodeFailedPrecondition, "CONTENT_MATCH_REVIEW_PENDING", nil},
 		{"庫存不足", &catalog.InsufficientStockError{}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
-		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, adjustPaths, connect.CodeFailedPrecondition, "", nil},
+		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, setPaths, connect.CodeAborted, "VERSION_CONFLICT", nil},
 		{"標題必填", &catalog.InvalidInputError{Field: "Title", Reason: catalog.ReasonRequired}, createPaths, connect.CodeInvalidArgument, "", []string{"product.title"}},
 		{"第二個 SKU 價格", &catalog.InvalidInputError{Field: "Skus[1].Price", Reason: catalog.ReasonOutOfRange}, updatePaths, connect.CodeInvalidArgument, "", []string{"product.skus[1].price"}},
 		{"初始庫存", &catalog.InvalidInputError{Field: "Skus[0].StockQty", Reason: catalog.ReasonOutOfRange}, createPaths, connect.CodeInvalidArgument, "", []string{"product.skus[0].initial_stock"}},

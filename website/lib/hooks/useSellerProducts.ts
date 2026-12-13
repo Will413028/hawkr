@@ -13,42 +13,9 @@ import type {
 	ProductListPage,
 	ProductRepo,
 } from "@/lib/products/repo";
-import type { ProductListResult } from "@/lib/products/seller-repo";
 import { queryKeys } from "@/lib/query/keys";
 import { useProductRepo, useSellerDataScope } from "@/lib/seller-data/scope";
 import { useQueryIdentity } from "./useQueryIdentity";
-
-interface UseSellerProductsResult {
-	data: ProductListResult | null;
-	loading: boolean;
-	error: string | null;
-	refresh: () => Promise<void>;
-}
-
-export function useSellerProducts(
-	params?: { page?: number; pageSize?: number; status?: number | string },
-	options?: { enabled?: boolean },
-): UseSellerProductsResult {
-	const identity = useQueryIdentity();
-	const scope = useSellerDataScope();
-	const query = useQuery({
-		queryKey: scope.keys.products(params),
-		queryFn: () => scope.repos.products.fetchSellerProducts(params ?? {}),
-		enabled:
-			scope.canRead("products", identity.activeRole === "seller") &&
-			(options?.enabled ?? true),
-		staleTime: 30_000,
-		refetchOnWindowFocus: true,
-	});
-	return {
-		data: query.data ?? null,
-		loading: query.isLoading,
-		error: query.error instanceof Error ? query.error.message : null,
-		refresh: async () => {
-			await query.refetch();
-		},
-	};
-}
 
 export function useInvalidateSellerProducts(): () => Promise<void> {
 	const queryClient = useQueryClient();
@@ -119,7 +86,7 @@ export function useMyProducts(
 	);
 	return {
 		products,
-		loading: query.isPending,
+		loading: query.isLoading,
 		loadingMore: query.isFetchingNextPage,
 		hasMore: query.hasNextPage,
 		error: query.error,
@@ -150,7 +117,7 @@ export function useMyProductCount(
 	});
 	return {
 		data: query.data ?? null,
-		loading: query.isPending,
+		loading: query.isLoading,
 		error: query.error,
 	};
 }
@@ -174,7 +141,7 @@ export function useMyProductKpi(options?: { enabled?: boolean }): {
 	});
 	return {
 		data: query.data ?? null,
-		loading: query.isPending,
+		loading: query.isLoading,
 		error: query.error,
 	};
 }

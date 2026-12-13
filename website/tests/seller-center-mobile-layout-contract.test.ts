@@ -228,7 +228,10 @@ test("summary card groups opt into one device-width horizontal rail", () => {
 	assert.match(dashboardSkeleton, /seller-stats seller-summary-rail/);
 
 	for (const staticRail of [inventory, dashboard, customers, customerDetail]) {
-		assert.match(staticRail, /aria-label="[^"]+"[\s\S]*?tabIndex=\{0\}/);
+		assert.match(
+			staticRail,
+			/aria-label=(?:"[^"]+"|\{[^}]+\})[\s\S]*?tabIndex=\{0\}/,
+		);
 	}
 
 	assert.doesNotMatch(

@@ -24,7 +24,7 @@ import { usePathname } from "@/lib/intl/navigation";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { derivePurchaseAvailability } from "@/lib/products/publication";
 import {
-	fetchRestockSubscriptions,
+	hasRestockSubscription,
 	subscribeRestock,
 	unsubscribeRestock,
 } from "@/lib/restock-subscriptions/repo";
@@ -118,26 +118,28 @@ export default function ProductPurchaseBox({
 		: catalogProductAvailability(ProductAvailability.OUT_OF_STOCK);
 	const unavailableLabel = unavailableMessage ? ut(unavailableMessage) : "";
 
+	const selectedSkuKey = selected?.id ?? "";
+
 	React.useEffect(() => {
+		void selectedSkuKey;
 		setRestockOn(initialRestockSubscribed);
-	}, [initialRestockSubscribed]);
+	}, [initialRestockSubscribed, selectedSkuKey]);
 
 	React.useEffect(() => {
 		if (
 			previewMode ||
 			status !== "signedIn" ||
 			!purchaseAvailability.canSubscribeRestock ||
-			initialRestockSubscribed
+			initialRestockSubscribed ||
+			selectedSkuKey === ""
 		)
 			return;
 		let cancelled = false;
 		void (async () => {
 			try {
-				const page = await fetchRestockSubscriptions({ pageSize: 50 });
+				const subscribed = await hasRestockSubscription(selectedSkuKey);
 				if (cancelled) return;
-				if (page.records.some((r) => r.productId === String(productId))) {
-					setRestockOn(true);
-				}
+				if (subscribed) setRestockOn(true);
 			} catch {}
 		})();
 		return () => {
@@ -147,7 +149,7 @@ export default function ProductPurchaseBox({
 		previewMode,
 		status,
 		purchaseAvailability.canSubscribeRestock,
-		productId,
+		selectedSkuKey,
 		initialRestockSubscribed,
 	]);
 

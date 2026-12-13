@@ -240,7 +240,17 @@ func Etag(version int64) string { return model.Etag(version) }
 
 func ParseEtag(etag string) (int64, error) { return model.ParseEtag(etag) }
 
-func SuggestedSafetyStock(weeklySales []int32) int32 { return model.SuggestedSafetyStock(weeklySales) }
+func ActiveRequiresGalleryImageText(ctx context.Context) uitext.Message {
+	return text.GalleryActiveRequiresImage(uitext.LocaleFrom(ctx))
+}
+
+func StockBelowZeroText(ctx context.Context) uitext.Message {
+	return text.StockBelowZero(uitext.LocaleFrom(ctx))
+}
+
+func StockQuantityInvalidText(ctx context.Context) uitext.Message {
+	return text.StockQuantityInvalid(uitext.LocaleFrom(ctx))
+}
 
 func EvidenceImageUnavailableText(ctx context.Context) string {
 	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text

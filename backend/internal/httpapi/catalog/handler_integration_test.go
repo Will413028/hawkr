@@ -18,6 +18,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -215,6 +216,36 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	}
 }
 
+func TestSetStockMismatchIsAVersionConflictCarryingTheCurrentQuantity(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	storeID, acct := e.w.Store()
+	p := e.w.Active(storeID, acct, e.w.Input("山藥", 5))
+	req := &pb.SetStockRequest{SkuId: p.Skus[0].ID.String(), Quantity: 9, ExpectedQuantity: 4, RequestId: uuid.NewV4().String()}
+	_, err := e.seller(acct).SetStock(ctx, connect.NewRequest(req))
+	wantCode(t, err, connect.CodeAborted)
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatal(err)
+	}
+	var info *errdetails.ErrorInfo
+	for _, d := range ce.Details() {
+		if v, vErr := d.Value(); vErr == nil {
+			if x, ok := v.(*errdetails.ErrorInfo); ok {
+				info = x
+			}
+		}
+	}
+	if info == nil || info.GetReason() != "VERSION_CONFLICT" || info.GetMetadata()["conflictTarget"] != "stock" || info.GetMetadata()["currentQuantity"] != "5" {
+		t.Fatalf("ErrorInfo = %v", info)
+	}
+	got, err := e.w.Module.Product(ctx, storeID, p.ID)
+	if err != nil || got.Skus[0].StockQty != 5 {
+		t.Fatalf("a mismatch must not write: %+v, %v", got, err)
+	}
+}
+
 func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -257,7 +288,7 @@ func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 		t.Fatalf("上架後 = %v", active.Msg.GetProduct())
 	}
 	_, err = s.SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{SkuId: p.GetSkus()[0].GetId(), Quantity: 1, ExpectedQuantity: 3, RequestId: uuid.NewV4().String()}))
-	wantCode(t, err, connect.CodeFailedPrecondition)
+	wantCode(t, err, connect.CodeAborted)
 	count, err := s.CountMyProducts(ctx, connect.NewRequest(&pb.CountMyProductsRequest{Filter: &pb.MyProductFilter{Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE, StockStatus: pb.StockStatus_STOCK_STATUS_LOW}}))
 	if err != nil || count.Msg.GetCount() != 1 || count.Msg.GetDefaultLowStockThreshold() != catalog.DefaultLowStockThreshold {
 		t.Fatalf("低庫存計數 = %v, %v", count, err)

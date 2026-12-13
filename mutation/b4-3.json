@@ -46,15 +46,6 @@
    "why": "低庫存計數不過濾 ACTIVE：草稿與下架的商品也算偏低，計數多於 ACTIVE 的商品，測試要紅。"
   },
   {
-   "id": "safety-stock-without-floor",
-   "stack": "go",
-   "file": "backend/internal/modules/catalog/internal/model/product.go",
-   "old": "int32(min(max(n, int64(SafetyStockFloor)), int64(math.MaxInt32)))",
-   "new": "int32(min(n, int64(math.MaxInt32)))",
-   "test": "internal/modules/catalog/internal/model ^TestSuggestedSafetyStock$",
-   "why": "建議安全庫存拿掉下限 5：銷量很低的商品建議值低於 5，測試要紅。"
-  },
-  {
    "id": "status-same-target-checks-etag-first",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
@@ -71,15 +62,6 @@
    "new": "\tfor _, n := range raw {\n\t\tif hashtag.ValidName(n) != nil {\n\t\t\treturn nil, model.Invalid(\"Hashtags\", model.ReasonInvalid)\n\t\t}\n\t}\n\treturn raw, nil",
    "test": "internal/modules/catalog/internal/product ^TestFilterHashtagsNormalizesAndDeduplicates$",
    "why": "篩選標籤不正規化也不去重：#tea、tea 重複算兩個，HashtagAll 的基數被灌大，測試要紅。"
-  },
-  {
-   "id": "safety-stock-sums-beyond-window",
-   "stack": "go",
-   "file": "backend/internal/modules/catalog/internal/model/product.go",
-   "old": "\tweeklySales = weeklySales[max(0, len(weeklySales)-SalesWindowWeeks):]\n",
-   "new": "",
-   "test": "internal/modules/catalog/internal/model ^TestSuggestedSafetyStock$",
-   "why": "超過 8 週的輸入全部加總卻仍除以 8：建議值被灌大，測試要紅。"
   },
   {
    "id": "public-list-exposure-join-dropped",

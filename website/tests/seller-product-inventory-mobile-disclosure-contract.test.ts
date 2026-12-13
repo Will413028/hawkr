@@ -48,31 +48,27 @@ test("商品摘要只放正式圖片、名稱、價格與唯讀狀態，操作�
 	);
 });
 
-test("庫存摘要只放商品、當前庫存與既有預警判定，展開顯示預測與調整入口", () => {
+test("庫存摘要只放商品與總庫存，展開顯示逐規格庫存調整與編輯入口", () => {
 	assert.match(
 		inventory,
-		/function inventoryDisclosureSummary[\s\S]*title: name,[\s\S]*meta: `\$\{item\.row\.stock\} 件`[\s\S]*item\.row\.isLow[\s\S]*庫存不足/s,
+		/const inventoryDisclosureSummary[\s\S]*title: name,[\s\S]*meta: t\("stockUnits", \{ count: p\.totalStock \}\)/s,
 	);
-	assert.match(inventory, /建議安全庫存/);
-	assert.match(inventory, /<Sparkline values=\{item\.weekly\} \/>/);
-	assert.match(inventory, /item\.eta\.label/);
-	assert.match(
-		inventory,
-		/Math\.round\(item\.row\.value\)\.toLocaleString\(\)/,
-	);
-	assert.match(inventory, />\s*調整庫存\s*<\/Link>/);
+	assert.match(inventory, /<SkuStockPanel/);
+	assert.match(inventory, /deferDetailsUntilExpanded/);
+	assert.match(inventory, /<ProductEditLink/);
+	assert.doesNotMatch(inventory, /seller-repo|fetchProducts|Sparkline/);
 });
 
 test("庫存手機工具列與商品清單同層，保留數量、搜尋與狀態篩選", () => {
 	assert.match(
 		inventory,
-		/className="seller-inventory__mobile-toolbar-title"[\s\S]*顯示 \{showSkeleton \? "—" : visible\.length\.toLocaleString\(\)\} 件/s,
+		/className="seller-inventory__mobile-toolbar-title"[\s\S]*t\("shown"/s,
 	);
 	assert.match(
 		inventory,
-		/className="seller-orders__search seller-inventory__mobile-search"[\s\S]*aria-label="搜尋庫存"/s,
+		/seller-orders__search seller-inventory__mobile-search/,
 	);
-	assert.match(inventory, /aria-label="篩選庫存狀態"/);
+	assert.match(inventory, /aria-label=\{t\("filterLabel"\)\}/);
 	assert.match(
 		inventory,
 		/className="seller-inventory__card seller-mobile-disclosure-desktop"/,

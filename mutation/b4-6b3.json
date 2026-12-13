@@ -1,0 +1,112 @@
+{
+ "mutants": [
+  {
+   "id": "restock-subscribes-with-product-id",
+   "stack": "website",
+   "file": "website/lib/restock-subscriptions/repo.ts",
+   "old": "await buyerAppClient().subscribeRestock({ productId, skuId });",
+   "new": "await buyerAppClient().subscribeRestock({ productId, skuId: productId });",
+   "test": "lib/restock-subscriptions/repo.unit.test.ts subscribe sends product_id and sku_id",
+   "why": "補貨訂閱送商品 ID 而不是 SKU ID"
+  },
+  {
+   "id": "restock-lookup-matches-product",
+   "stack": "website",
+   "file": "website/lib/restock-subscriptions/repo.ts",
+   "old": "page.records.some((r) => r.skuId === skuId)",
+   "new": "page.records.some((r) => r.productId === skuId)",
+   "test": "lib/restock-subscriptions/repo.unit.test.ts lookup matches the sku id, not the product id",
+   "why": "商品頁以商品而不是 SKU 判斷是否已訂閱"
+  },
+  {
+   "id": "set-stock-omits-expected-in-action",
+   "stack": "website",
+   "file": "website/features/seller-center/inventory/stockActions.ts",
+   "old": "\t\t\t\texpectedQuantity,\n\t\t\t\trequestId,\n\t\t\t}),",
+   "new": "\t\t\t\texpectedQuantity: 0,\n\t\t\t\trequestId,\n\t\t\t}),",
+   "test": "features/seller-center/inventory/stockActions.unit.test.ts sends the displayed value as expected_quantity",
+   "why": "SetStock 不帶畫面上看到的現值"
+  },
+  {
+   "id": "set-stock-omits-expected-in-repo",
+   "stack": "website",
+   "file": "website/lib/products/stock.ts",
+   "old": "\t\t\t\texpectedQuantity,\n\t\t\t\trequestId,\n\t\t\t});",
+   "new": "\t\t\t\trequestId,\n\t\t\t});",
+   "test": "lib/products/stock.unit.test.ts SetStock carries quantity, expected quantity and request id",
+   "why": "repo 層送出 SetStock 時漏掉 expected_quantity"
+  },
+  {
+   "id": "client-drops-current-quantity",
+   "stack": "website",
+   "file": "website/features/seller-center/inventory/stockActions.ts",
+   "old": "return parseStockInput(facts.metadata.currentQuantity ?? \"\");",
+   "new": "return null;",
+   "test": "features/seller-center/inventory/stockActions.unit.test.ts reports currentQuantity from the conflict and applies nothing",
+   "why": "庫存不符時 client 不讀 ErrorInfo 的 currentQuantity，現值沒顯示"
+  },
+  {
+   "id": "resend-always-renews-request-id",
+   "stack": "website",
+   "file": "website/features/seller-center/inventory/stockActions.ts",
+   "old": "if (!resendable(err)) deps.requestIds.settle(skuId, key);",
+   "new": "deps.requestIds.settle(skuId, key);",
+   "test": "features/seller-center/inventory/stockActions.unit.test.ts reuses the request id after a lost response and renews it after success",
+   "why": "回應遺失後重送換了新的 request_id，冪等失效"
+  },
+  {
+   "id": "adjust-sends-reversed-delta",
+   "stack": "website",
+   "file": "website/features/seller-center/inventory/stockActions.ts",
+   "old": "deps.stock.adjust({ skuId: sku.id, delta, requestId }),",
+   "new": "deps.stock.adjust({ skuId: sku.id, delta: -delta, requestId }),",
+   "test": "features/seller-center/inventory/stockActions.unit.test.ts sends the signed delta with a request id",
+   "why": "調整庫存送反向變動量"
+  },
+  {
+   "id": "server-mismatch-drops-current-quantity",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/catalog/errors.go",
+   "old": "WithMetadata(\"currentQuantity\", strconv.FormatInt(int64(mismatch.Current), 10))",
+   "new": "WithMetadata(\"currentQuantity\", strconv.FormatInt(0*int64(mismatch.Current), 10))",
+   "test": "internal/httpapi/catalog ^TestSetStockMismatchIsAVersionConflictCarryingTheCurrentQuantity$",
+   "why": "SetStock 預期值不符的 ErrorInfo 沒帶目前庫存"
+  },
+  {
+   "id": "server-mismatch-drops-conflict-target",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/catalog/errors.go",
+   "old": "WithMetadata(\"conflictTarget\", \"stock\").",
+   "new": "WithMetadata(\"conflictTarget\", \"product\").",
+   "test": "internal/httpapi/catalog ^TestSetStockMismatchIsAVersionConflictCarryingTheCurrentQuantity$",
+   "why": "SetStock 預期值不符沒標 conflictTarget=stock"
+  },
+  {
+   "id": "request-id-kept-across-successful-write",
+   "stack": "website",
+   "file": "website/features/seller-center/inventory/stockActions.ts",
+   "old": "deps.requestIds.settleSku(skuId);",
+   "new": "deps.requestIds.settle(skuId, key);",
+   "test": "features/seller-center/inventory/stockActions.unit.test.ts renews the request id for a repeated increment once another write succeeded",
+   "why": "成功寫入後沒清掉該 SKU 懸著的 request_id，之後同樣的 +1 重播舊回應而遺失增量"
+  },
+  {
+   "id": "kpi-hook-pending-when-disabled",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerProducts.ts",
+   "old": "\t\tqueryFn: ({ signal }) => fetchProductKpi(repo, signal),\n\t\tenabled:\n\t\t\tscope.canRead(\"products\", identity.activeRole === \"seller\") &&\n\t\t\t(options?.enabled ?? true),\n\t\tstaleTime: 30_000,\n\t\trefetchOnWindowFocus: true,\n\t});\n\treturn {\n\t\tdata: query.data ?? null,\n\t\tloading: query.isLoading,",
+   "new": "\t\tqueryFn: ({ signal }) => fetchProductKpi(repo, signal),\n\t\tenabled:\n\t\t\tscope.canRead(\"products\", identity.activeRole === \"seller\") &&\n\t\t\t(options?.enabled ?? true),\n\t\tstaleTime: 30_000,\n\t\trefetchOnWindowFocus: true,\n\t});\n\treturn {\n\t\tdata: query.data ?? null,\n\t\tloading: query.isPending,",
+   "test": "lib/hooks/useMyProducts.unit.test.ts are not loading when the query is disabled by the read capability",
+   "why": "useMyProductKpi 查詢停用時仍回 loading，骨架永遠不消失"
+  },
+  {
+   "id": "count-hook-pending-when-disabled",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerProducts.ts",
+   "old": "\t\tqueryFn: ({ signal }) => repo.count(filter, { signal }),\n\t\tenabled:\n\t\t\tscope.canRead(\"products\", identity.activeRole === \"seller\") &&\n\t\t\t(options?.enabled ?? true),\n\t\tstaleTime: 30_000,\n\t\trefetchOnWindowFocus: true,\n\t});\n\treturn {\n\t\tdata: query.data ?? null,\n\t\tloading: query.isLoading,",
+   "new": "\t\tqueryFn: ({ signal }) => repo.count(filter, { signal }),\n\t\tenabled:\n\t\t\tscope.canRead(\"products\", identity.activeRole === \"seller\") &&\n\t\t\t(options?.enabled ?? true),\n\t\tstaleTime: 30_000,\n\t\trefetchOnWindowFocus: true,\n\t});\n\treturn {\n\t\tdata: query.data ?? null,\n\t\tloading: query.isPending,",
+   "test": "lib/hooks/useMyProducts.unit.test.ts are not loading when the query is disabled by the read capability",
+   "why": "useMyProductCount 查詢停用時仍回 loading，骨架永遠不消失"
+  }
+ ]
+}
