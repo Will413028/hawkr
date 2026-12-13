@@ -65,10 +65,7 @@ ADMIN_ENUMS=(
     SellerSuspensionReason AfterSalePlatformDecisionOutcome
     ProductStatus ProductPublicationState
     ReportStatus ReportTargetType ReportReasonCode ReportResolveAction
-    CertificationType ProductCertificationStatus ProductCertificationSource
-    ProductCertificationGovVerifyState ProductCertificationValidity
-    ProductCertificationReviewAction ProductCertificationActorRole
-    ProductCertificationRejectReason
+    CertificationType
     InvoiceDocumentStatus InvoiceOperationStatus InvoiceAdjustmentStatus InvoiceCorrectionStatus
     InvoiceComplaintStatus SellerTaxReviewStatus InvoiceProviderAccountStatus
     InvoiceIssuerType InvoiceRecipientType InvoiceDocumentKind InvoiceFulfillmentMode

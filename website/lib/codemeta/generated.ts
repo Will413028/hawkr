@@ -852,26 +852,6 @@ export const INVOICE_PROVIDER_ACCOUNT_STATUS_LABEL: Record<string, string> = {
 	"CONFIG_ERROR": "配置錯誤",
 };
 
-export const ProductCertificationStatus = {
-	SUBMITTED: "SUBMITTED",
-	APPROVED: "APPROVED",
-	REJECTED: "REJECTED",
-	WITHDRAWN: "WITHDRAWN",
-	SUPERSEDED: "SUPERSEDED",
-	REVOKED: "REVOKED",
-} as const;
-export type ProductCertificationStatusCode = keyof typeof ProductCertificationStatus;
-export type ProductCertificationStatusValue = (typeof ProductCertificationStatus)[ProductCertificationStatusCode];
-
-export const PRODUCT_CERTIFICATION_STATUS_LABEL: Record<string, string> = {
-	"SUBMITTED": "審核中",
-	"APPROVED": "已通過",
-	"REJECTED": "未通過",
-	"WITHDRAWN": "已撤回",
-	"SUPERSEDED": "已被新號碼取代",
-	"REVOKED": "已撤銷",
-};
-
 export const ReceiptStatus = {
 	PENDING: "PENDING",
 	BUYER_CONFIRMED: "BUYER_CONFIRMED",
@@ -1632,46 +1612,6 @@ export const SELLER_TAX_ENTITY_TYPE_LABEL: Record<string, string> = {
 	"PARTNERSHIP": "合夥事業",
 	"COMPANY": "公司",
 	"OTHER": "其他",
-};
-
-export const ProductCertificationGovVerifyState = {
-	PENDING: "PENDING",
-	VERIFIED: "VERIFIED",
-	NOT_FOUND: "NOT_FOUND",
-	EXPIRED: "EXPIRED",
-	UNSUPPORTED: "UNSUPPORTED",
-	UNAVAILABLE: "UNAVAILABLE",
-} as const;
-export type ProductCertificationGovVerifyStateCode = keyof typeof ProductCertificationGovVerifyState;
-export type ProductCertificationGovVerifyStateValue = (typeof ProductCertificationGovVerifyState)[ProductCertificationGovVerifyStateCode];
-
-export const PRODUCT_CERTIFICATION_GOV_VERIFY_STATE_LABEL: Record<string, string> = {
-	"PENDING": "待查驗",
-	"VERIFIED": "查驗通過",
-	"NOT_FOUND": "查無此編號",
-	"EXPIRED": "證書已失效",
-	"UNSUPPORTED": "不支援線上查驗",
-	"UNAVAILABLE": "查驗服務不可用",
-};
-
-export const ProductCertificationRejectReason = {
-	CERT_NOT_FOUND: "CERT_NOT_FOUND",
-	CERT_EXPIRED: "CERT_EXPIRED",
-	CERT_PRODUCT_MISMATCH: "CERT_PRODUCT_MISMATCH",
-	CERT_HOLDER_MISMATCH: "CERT_HOLDER_MISMATCH",
-	CERT_EVIDENCE_UNCLEAR: "CERT_EVIDENCE_UNCLEAR",
-	OTHER: "OTHER",
-} as const;
-export type ProductCertificationRejectReasonCode = keyof typeof ProductCertificationRejectReason;
-export type ProductCertificationRejectReasonValue = (typeof ProductCertificationRejectReason)[ProductCertificationRejectReasonCode];
-
-export const PRODUCT_CERTIFICATION_REJECT_REASON_LABEL: Record<string, string> = {
-	"CERT_NOT_FOUND": "查無此證書",
-	"CERT_EXPIRED": "證書已失效",
-	"CERT_PRODUCT_MISMATCH": "證書與商品不符",
-	"CERT_HOLDER_MISMATCH": "證書非本店所有",
-	"CERT_EVIDENCE_UNCLEAR": "資料不清",
-	"OTHER": "其他原因",
 };
 
 export const CommerceModel = {

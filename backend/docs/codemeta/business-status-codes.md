@@ -1004,31 +1004,6 @@ match `[A-Z][A-Z0-9_]+[A-Z0-9]`、domain 內唯一且穩定）。
 
 ---
 
-## ProductCertificationStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 賣家 web 的三個認證輸入面（商品建立／編輯、CSV 匯入逐筆編輯、代營運工作區）都要渲染狀態徽章，`GET /app/products/{product_id}/certification_applications` 的每一列直接帶 `status`（19 §9.1）
-- **使用服務**: product, gateway
-- **DB 儲存欄位**: `product_certification_application.status`（VARCHAR(16)，存 Value；值域由 `ck_pca_status` 約束）。另 `product_certification_review_event.from_status` / `.to_status` 存同一值域的快照
-- **說明**: 商品農產品認證申請的審核狀態。核心不變式是「**只有 `APPROVED` 會進入 `product.certifications` 公開投影**」——賣家填了什麼不等於平台認可什麼。四個終態（`REJECTED`／`WITHDRAWN`／`SUPERSEDED`／`REVOKED`）不再轉出。`WITHDRAWN` 與 `REJECTED` 刻意分開：前者是賣家自己停止宣稱、後者是平台判定不成立，合併會讓稽核誣指平台駁回。`SUPERSEDED` 與 `WITHDRAWN` 也刻意分開：換號碼時舊項要退場但保留歷程，歸到 `WITHDRAWN` 會把「換號」記成「停止宣稱」。
-- **歷史背景**: 2026-08 隨 #2755 新建。在此之前 `product.certifications` 是賣家自填即公開的 JSONB，平台對假標章沒有任何治理手段。
-- **編碼選擇**: Value 採 UPPER_SNAKE 字串（同 `ReportStatus` 慣例），不佔數字值段——本值直接寫進 VARCHAR 欄位並由 DB CHECK `ck_pca_status` 逐字比對，換成數字碼會讓約束與碼表對不上。
-- **🔴 值域改動的連帶義務**: `ck_pca_status` 是本值域**刻意的第二份拷貝**（DB 層 fail-closed 比應用層 validator 更難繞過），而 `generate.sh` **不會碰 SQL**、也沒有任何 gate 守著它。改本表值域時**必須在同一個 PR 內補一支 `V{N+1}__*.sql` 同步該 CHECK**，否則新代碼寫入時 DB 直接以 `23514` 拒絕，而錯誤訊息不會告訴你是 CodeMeta 漂移。
-- **為什麼沒有 `EXPIRED`**: 政府 API 的效期來源不穩定——3702 產銷履歷無狀態欄、3703 CAS 既無狀態欄也無效期欄（19 §8.1 實測）。以「有效期」自動退場會在資料缺失時誤殺合法標章，故本值域**不做自動退場**，事後退場一律走 ADM 手動 `REVOKED`（19 §5.2／§17）。
-- **相關設計書**: [19 §5](../detailed-design/19-certification-verification-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| SUBMITTED | SUBMITTED | SUBMITTED | 審核中 | 賣家已宣稱、平台尚未認可；**不出現在公開投影**。同一 `(product, type)` 最多一筆（partial unique `uk_pca_pending`） |
-| APPROVED | APPROVED | APPROVED | 已通過 | 平台已認可，**出現在公開投影**；投影重算的唯一輸入集合。同一 `(product, type)` 最多一筆（partial unique `uk_pca_active`） |
-| REJECTED | REJECTED | REJECTED | 未通過 | ADM 判定不成立（終態）。`reason_code` 必填；重送同一組號碼會帶 `requires_manual_review=true`，不得因政府查驗剛好通過就繞過裁決 |
-| WITHDRAWN | WITHDRAWN | WITHDRAWN | 已撤回 | 賣家停止宣稱（終態）：專用 withdraw 端點、該 type 在全量取代中完全沒送、或**商品被軟刪**（#2820，連帶撤回該商品全部 `SUBMITTED`；此路徑的事件 `actor_role=SYSTEM`，見 `business-type-codes.md` 的 `ProductCertificationReviewAction.WITHDRAW`） |
-| SUPERSEDED | SUPERSEDED | SUPERSEDED | 已被新號碼取代 | 被同 type 的新號碼取代（終態）。由系統在核准新號碼的第一步寫入，保留換號歷程 |
-| REVOKED | REVOKED | REVOKED | 已撤銷 | ADM 事後撤銷已公開的標章（終態），`reason_code` 必填。**唯一的治理手段**——政府 API 只驗「號碼存在」不驗「歸屬」，盜用他人證號會自動通過查驗 |
-
----
-
 ## ReceiptStatus
 
 - **類別**: 業務狀態碼
