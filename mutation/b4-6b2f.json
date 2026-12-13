@@ -80,6 +80,87 @@
    "new": "\tif false {\n\t\tpanic(\"delegation: missing dependency Events\")",
    "test": "internal/modules/delegation ^TestNewFailsAtConstructionWithoutEventsOrIDs$",
    "why": "New accepts a missing event bus and only fails when a session ends"
+  },
+  {
+   "id": "revoked-notice-uses-the-expired-title",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "Title: text.DelegationSessionEndedRevokedTitle(l),",
+   "new": "Title: text.DelegationSessionEndedExpiredTitle(l),",
+   "test": "internal/modules/notification/internal/registry ^TestGoldenGovernanceRendering$",
+   "why": "a revoked session's summary reads with the expiry sentence"
+  },
+  {
+   "id": "revoked-end-reason-maps-to-ended",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/intake/governance_intents.go",
+   "old": "\tcase delegation.EndRevoked:\n\t\treturn registry.DelegationEndKindRevoked",
+   "new": "\tcase delegation.EndRevoked:\n\t\treturn registry.DelegationEndKindExpired",
+   "test": "internal/modules/notification/internal/intake ^TestDelegationEndKindSplitsExpiredAndRevoked$",
+   "why": "a revoked session is summarised as expired"
+  },
+  {
+   "id": "activity-page-loads-actions-before-expanding",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/DelegationActivityPage.tsx",
+   "old": "{open ? (\n\t\t\t\t<div id={panelId}>",
+   "new": "{true ? (\n\t\t\t\t<div id={panelId}>",
+   "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts loads actions only when a row is expanded",
+   "why": "the activity page fetches every session's actions up front instead of on expand"
+  },
+  {
+   "id": "activity-page-never-loads-actions",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/DelegationActivityPage.tsx",
+   "old": "listDelegationActions(sessionId, { pageToken: pageParam }),",
+   "new": "Promise.resolve({ actions: [], nextPageToken: \"\" }),",
+   "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts loads actions only when a row is expanded",
+   "why": "expanding a session never calls ListMyDelegationActions"
+  },
+  {
+   "id": "offline-cli-bus-has-no-notification-subscription",
+   "stack": "go-integration",
+   "file": "backend/internal/app/delegation.go",
+   "old": "\tsubscribeNotification(bus, newNotificationOffline(d, id, jc, log))\n",
+   "new": "\t_ = newNotificationOffline\n",
+   "test": "internal/app ^TestAdminRoleCLIRevokeEndsRunningDelegations$",
+   "why": "the offline CLI revokes a session but nobody subscribes to SessionEnded, so the seller never gets the summary"
+  },
+  {
+   "id": "gateway-successful-product-read-records-nothing",
+   "stack": "go:backend/gateway",
+   "file": "backend/gateway/internal/handler/admin_delegated_product.go",
+   "old": "if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess(\"product\", \"\")); denial != nil {",
+   "new": "if denial := (*delegation.Denial)(nil); denial != nil {",
+   "test": "internal/handler ^TestDelegatedReadsRecordOneSucceededAuditRowPerRequest$",
+   "why": "a successful delegated product list through the legacy gateway leaves no audit row"
+  },
+  {
+   "id": "admin-operation-count-includes-reads",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",
+   "old": "WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\\_READ')",
+   "new": "WHERE result = 'SUCCEEDED')",
+   "test": "internal/modules/delegation ^TestAdminOperationCountAndDefaultListExcludeSucceededReads$",
+   "why": "the admin operation count grows with every read"
+  },
+  {
+   "id": "admin-default-list-includes-succeeded-reads",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",
+   "old": "  AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action LIKE '%\\_READ'))\n",
+   "new": "",
+   "test": "internal/modules/delegation ^TestAdminOperationCountAndDefaultListExcludeSucceededReads$",
+   "why": "the admin audit list is flooded by successful reads by default"
+  },
+  {
+   "id": "gateway-successful-order-detail-records-nothing",
+   "stack": "go:backend/gateway",
+   "file": "backend/gateway/internal/handler/admin_delegated_order.go",
+   "old": "if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess(\"order\", orderNo)); denial != nil {",
+   "new": "if denial := (*delegation.Denial)(nil); denial != nil {",
+   "test": "internal/handler ^TestDelegatedReadsRecordOneSucceededAuditRowPerRequest$",
+   "why": "a successful delegated order detail read through the legacy gateway leaves no audit row"
   }
  ]
 }

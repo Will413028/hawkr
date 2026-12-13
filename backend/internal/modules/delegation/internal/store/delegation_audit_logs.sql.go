@@ -92,6 +92,7 @@ WHERE ($1::bigint IS NULL OR session_id = $1::bigint)
   AND ($2::bigint IS NULL OR actor_admin_id = $2::bigint)
   AND ($3::bigint IS NULL OR target_store_id = $3::bigint)
   AND ($4::text = '' OR action = $4::text)
+  AND ($4::text <> '' OR NOT (result = 'SUCCEEDED' AND action LIKE '%\_READ'))
   AND ($5::text = '' OR resource_type = $5::text)
   AND ($6::text = '' OR result = $6::text)
   AND ($7::timestamptz IS NULL OR created_at >= $7::timestamptz)
@@ -126,7 +127,7 @@ func (q *Queries) CountDelegationAuditLogs(ctx context.Context, arg CountDelegat
 }
 
 const delegationAuditSummary = `-- name: DelegationAuditSummary :one
-SELECT count(*) FILTER (WHERE result = 'SUCCEEDED')                         AS succeeded_count,
+SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\_READ')    AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
        count(*) FILTER (WHERE result = 'PENDING')                           AS pending_count,
        count(*) FILTER (WHERE lower(action) LIKE ANY ($1::text[])) AS fulfillment_count,
@@ -764,6 +765,7 @@ WHERE ($1::bigint IS NULL OR a.session_id = $1::bigint)
   AND ($2::bigint IS NULL OR a.actor_admin_id = $2::bigint)
   AND ($3::bigint IS NULL OR a.target_store_id = $3::bigint)
   AND ($4::text = '' OR a.action = $4::text)
+  AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action LIKE '%\_READ'))
   AND ($5::text = '' OR a.resource_type = $5::text)
   AND ($6::text = '' OR a.result = $6::text)
   AND ($7::timestamptz IS NULL OR a.created_at >= $7::timestamptz)

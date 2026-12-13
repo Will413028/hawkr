@@ -114,6 +114,7 @@ WHERE (sqlc.narg(session_id)::bigint IS NULL OR a.session_id = sqlc.narg(session
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR a.actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(action)::text = '' OR a.action = sqlc.arg(action)::text)
+  AND (sqlc.arg(action)::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action LIKE '%\_READ'))
   AND (sqlc.arg(resource_type)::text = '' OR a.resource_type = sqlc.arg(resource_type)::text)
   AND (sqlc.arg(result)::text = '' OR a.result = sqlc.arg(result)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR a.created_at >= sqlc.narg(date_from)::timestamptz)
@@ -129,13 +130,14 @@ WHERE (sqlc.narg(session_id)::bigint IS NULL OR session_id = sqlc.narg(session_i
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(action)::text = '' OR action = sqlc.arg(action)::text)
+  AND (sqlc.arg(action)::text <> '' OR NOT (result = 'SUCCEEDED' AND action LIKE '%\_READ'))
   AND (sqlc.arg(resource_type)::text = '' OR resource_type = sqlc.arg(resource_type)::text)
   AND (sqlc.arg(result)::text = '' OR result = sqlc.arg(result)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR created_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR created_at <= sqlc.narg(date_to)::timestamptz);
 
 -- name: DelegationAuditSummary :one
-SELECT count(*) FILTER (WHERE result = 'SUCCEEDED')                         AS succeeded_count,
+SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\_READ')    AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
        count(*) FILTER (WHERE result = 'PENDING')                           AS pending_count,
        count(*) FILTER (WHERE lower(action) LIKE ANY (sqlc.arg(fulfillment_patterns)::text[])) AS fulfillment_count,

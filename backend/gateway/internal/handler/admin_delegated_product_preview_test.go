@@ -29,7 +29,7 @@ func delegatedProductDetailJSON(t *testing.T, detail *productpb.ProductDetail) m
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
-	h := &Holder{Product: grpcclient.NewProductClientForTest(&previewProductStub{detail: detail})}
+	h := &Holder{Product: grpcclient.NewProductClientForTest(&previewProductStub{detail: detail}), Account: grpcclient.NewAccountDelegationClientForTest(&delegationStub{})}
 	r := gin.New()
 	g := r.Group("/api/v1/admin")
 	g.Use(func(c *gin.Context) {

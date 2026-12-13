@@ -214,6 +214,11 @@ func (h *Holder) ListDelegatedProducts(c *gin.Context) {
 		return
 	}
 
+	if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess("product", "")); denial != nil {
+		denyDelegated(c, denial)
+		return
+	}
+
 	records := make([]DelegatedProductListItem, 0, len(resp.GetProducts()))
 	for _, p := range resp.GetProducts() {
 		records = append(records, DelegatedProductListItem{
@@ -244,6 +249,10 @@ func (h *Holder) GetDelegatedProduct(c *gin.Context) {
 		orch.Context(delegation.Spec{Session: req.Session}, authz.AdminCapProductsRead, ""))
 	if denial != nil {
 		h.recordProductReadDenial(c, orch, req, productID, denial.Code)
+		denyDelegated(c, denial)
+		return
+	}
+	if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess("product", productID)); denial != nil {
 		denyDelegated(c, denial)
 		return
 	}

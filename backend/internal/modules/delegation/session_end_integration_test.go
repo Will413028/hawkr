@@ -204,6 +204,48 @@ func TestSummaryCountsChangesAndRevealsOfTheSession(t *testing.T) {
 	}
 }
 
+func TestAdminOperationCountAndDefaultListExcludeSucceededReads(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+	f.grant(t, admin, testStore)
+	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityProductsRead, model.CapabilityProductsWrite))
+	f.succeeded(t, s.Session.ID, intentInput(s.Session.ID, "ik-a"))
+	read := func(key string) AuditIntentInput {
+		return AuditIntentInput{
+			SessionID: s.Session.ID, Capability: model.CapabilityProductsRead, Action: model.AuditProductRead, ResourceType: model.ResourceProduct,
+			RequestID: "req-" + key, CorrelationID: "corr-" + key, Origin: model.AuditInteractive,
+		}
+	}
+	for _, key := range []string{"r1", "r2", "r3"} {
+		f.succeeded(t, s.Session.ID, read(key))
+	}
+	denied := f.intent(t, read("r4"))
+	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: denied.AuditLogID, Result: model.AuditFailed, BizCode: 9280}); err != nil {
+		t.Fatal(err)
+	}
+
+	sum, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
+	if err != nil || sum.OperationCount != 1 {
+		t.Fatalf("admin 的操作數不含讀取：%+v, %v", sum, err)
+	}
+	page, err := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID}, DelegationPaging{})
+	if err != nil || page.Total != 2 || len(page.Logs) != 2 {
+		t.Fatalf("預設清單不含成功的讀取、保留被拒的讀取：%+v, %v", page, err)
+	}
+	page, err = f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID, Action: model.AuditProductRead}, DelegationPaging{})
+	if err != nil || page.Total != 4 {
+		t.Fatalf("指定讀取動作時列出全部讀取：%+v, %v", page, err)
+	}
+	ended := f.collectEnded()
+	if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+		t.Fatal(err)
+	}
+	if e := (*ended)[0]; e.ReadCount != 3 || e.ChangeCount != 1 {
+		t.Fatalf("賣家面的讀取數不受影響：%+v", e)
+	}
+}
+
 func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)

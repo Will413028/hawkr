@@ -80,7 +80,11 @@ func requestTraceValue(c *gin.Context, contextKey, headerName string) string {
 }
 
 func (h *Holder) orchestrator() *delegation.Orchestrator {
-	return &delegation.Orchestrator{Audit: h.Account, Cfg: h.Delegation}
+	o := &delegation.Orchestrator{Cfg: h.Delegation}
+	if h.Account != nil {
+		o.Audit = h.Account
+	}
+	return o
 }
 
 func (r *delegatedRequest) readDenial(resourceType, resourceID string, code int32) delegation.ReadDenial {
@@ -89,6 +93,17 @@ func (r *delegatedRequest) readDenial(resourceType, resourceID string, code int3
 		ResourceType:  resourceType,
 		ResourceID:    resourceID,
 		BizCode:       code,
+		RequestID:     r.RequestID,
+		CorrelationID: r.CorrelationID,
+		UserAgent:     r.UserAgent,
+	}
+}
+
+func (r *delegatedRequest) readSuccess(resourceType, resourceID string) delegation.ReadSuccess {
+	return delegation.ReadSuccess{
+		Session:       r.Session,
+		ResourceType:  resourceType,
+		ResourceID:    resourceID,
 		RequestID:     r.RequestID,
 		CorrelationID: r.CorrelationID,
 		UserAgent:     r.UserAgent,

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 	"uuid"
@@ -79,6 +80,16 @@ func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.
 		DB: d, Identity: id, Buyer: b, Seller: sl, Directory: notification.NewDirectory(b, sl), Resolver: notification.NewResolver(b, sl, reporters), Validity: notification.NewValidity(coupons), StoreCodes: notification.NewStoreCodes(sl), Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: id, Locales: id, Push: p.push, Mail: p.mail, ImageURL: pushImageURL(images), SuppressionKeys: p.suppression, Inbox: box, ResendWebhookSecret: p.webhookSecret,
 	})
+}
+
+type offlineValidity struct{}
+
+func (offlineValidity) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) {
+	return false, errors.New("app: 離線指令不送出通知，不能重查票券")
+}
+
+func newNotificationOffline(d *db.DB, id *identity.Module, jc jobs.Enqueuer, log *slog.Logger) *notification.Module {
+	return notification.New(notification.Deps{DB: d, Identity: id, Validity: offlineValidity{}, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 }
 
 func subscribeNotification(bus *events.Bus, m *notification.Module) { m.Subscribe(bus) }

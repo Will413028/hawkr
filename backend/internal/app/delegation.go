@@ -60,5 +60,6 @@ func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *s
 	})
 	m := newDelegation(bus, deps)
 	subscribeDelegation(bus, m)
+	subscribeNotification(bus, newNotificationOffline(d, id, jc, log))
 	return m, nil
 }
