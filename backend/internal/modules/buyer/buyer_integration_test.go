@@ -106,6 +106,7 @@ func setup(t *testing.T) *fixture {
 		DB:             database,
 		Events:         fixture.bus,
 		Media:          &markDeletedFailer{Module: fixture.media, fail: &fixture.failMarkDeleted},
+		SKUs:           foundSKUs{},
 		Now:            func() time.Time { return fixture.now },
 		NicknameNumber: func() int { return 42 },
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -696,3 +697,9 @@ func TestEnumChecksMatchGo(t *testing.T) {
 }
 
 func ptr[T any](value T) *T { return &value }
+
+type foundSKUs struct{}
+
+func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}

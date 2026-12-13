@@ -20,7 +20,7 @@
 | `product_images` | 圖庫與描述圖片的資產引用 |
 | `product_hashtags` | 商品的 hashtag 值集合 |
 | `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
-| `restock_queue`、`restock_purge_queue` | 補貨通知與清訂閱的佇列（D26）：`sku_id` 主鍵，`due_at`、`requested_at`、`claimed_until`（租約）、`attempts`、`last_error`、`failed_at` |
+| `restock_queue` | 補貨通知的佇列（D26）：`sku_id` 主鍵，`seq`、`due_at`、`claimed_until`（租約）、`claim_token`、`attempts`、`last_error`、`failed_at` |
 | `product_collections`、`product_collection_items` | 商品集合（D66）：`kind` 是 `RULE`（篩選欄位 `category_ids`、`price_min`／`price_max`、`hashtags`＋`hashtag_all`、`store_ids`、`on_sale` 與 `sort`）或 `MANUAL`（篩選欄位全空、`sort` 為 NULL，CHECK 強制），`version` 是 etag；人工集合的商品以 `position`（0 起、集合內唯一）排序，刪集合連帶刪項目。初版 7 個集合由 migration seed（固定 UUID `01a21100-0000-7000-8000-00000000000N`） |
 | `evidence_snapshots` | `capture_id`、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(capture_id, content_kind, content_id, content_sha256)`，建立後不可改內容 |
 
@@ -78,10 +78,10 @@
 - `SetRating(ctx, productID, average, count)`：review 在自己的 transaction 內把商品的評分平均（0 到 5）與評價則數設成絕對值；沒有版本欄，並行呼叫靠商品列的行鎖序列化，後提交的勝出；不改 etag。`count` 為 0 時 `average` 必為 0，不合法回 `*InvalidInputError`，商品不存在回 `ErrProductNotFound`（已刪除的商品仍更新）。
 - `RecordSales(ctx, orderNo, items)`：把一筆訂單的銷量累計到各商品（同商品先加總），同一個 `orderNo` 只累計一次（`sales_orders` 去重），重送回 nil 不再累計。與呼叫方的 transaction 同進退；任何商品不存在整筆回滾並回 `ErrProductNotFound`。在呼叫方的 transaction 內回 error 時，呼叫方必須回滾那個 transaction（這裡不開 savepoint，否則登記了訂單卻沒累計，之後的重送被去重擋下）。
 - 補貨通知（D26）：SKU 由不可買變可買（庫存大於 0、SKU 未刪、商品 ACTIVE 且未刪、店家可曝光），來源不限（`SetStock`、`AdjustStock`、`RestoreStock`、商品切成 ACTIVE）。偵測與排入在寫入的 transaction 內：庫存增加後該 SKU 庫存等於增加量（即原本是 0）且此刻可買，就寫一列 `restock_queue`，`due_at` 是請求時間加 5 分鐘；商品切成 ACTIVE 對它每個沒刪除的 SKU 都寫一列，不讀庫存。
-- 合併與處理中的請求：沒被認領的列不動（保留較早的 `due_at`）；被認領處理中的列只把 `requested_at` 往後推至少 1 微秒。worker 完成時只在 `requested_at` 沒變才刪，變了就放掉租約、`due_at` 重設成現在加 5 分鐘，所以處理中的轉換不會遺失。
+- 合併與處理中的請求：沒被認領的列不動（保留較早的 `due_at`）；被認領處理中的列只把 `seq` 加一。worker 完成時只在 `seq` 與 claim token 都沒變才刪，變了就放掉租約、`due_at` 設成現在加 5 分鐘（`RerunDelay`）、`attempts` 保留，所以處理中的轉換不會遺失。
 - worker（River 週期 job，每 30 秒，`PeriodicJobs()` 與 `AddWorkers` 匯出，B4-6 接線）：以 `FOR UPDATE SKIP LOCKED` 認領到期且沒被認領（或租約已過）的列並寫 5 分鐘租約，在 transaction 外重新確認可買、讀最新的名稱與主圖，呼叫 `RestockNotifier.NotifyRestocked`；不可買就不通知、刪列。通知是一次性訂閱，重處理安全。
 - 失敗：同一列 `attempts` 加一、`due_at` 退避（1 分鐘起倍增，上限 1 小時）、記 `last_error`；累計 5 次設 `failed_at` 停手，列保留，新請求會重置。
-- 清訂閱：商品或 SKU 刪除的 transaction 內寫 `restock_purge_queue`（立即到期），worker 把一輪認領的 SKU 合併成一次 `PurgeSKUSubscriptions`，語意同上。
+- 清訂閱：商品或 SKU 刪除的 transaction 內排一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`，最多 10 次），worker 呼叫 `PurgeSKUSubscriptions`。買家訂閱前由 `LockSKUForSubscription` 在訂閱的 transaction 內 `FOR SHARE` 鎖 SKU 列並確認未刪，所以刪除提交後不會再有該 SKU 的訂閱。
 - 不以店家恢復曝光觸發通知（Will 2026-11-27）。
 
 ## 8. 給別的模組與轉接層的批次讀取與收藏數（B4-4a）
@@ -127,6 +127,6 @@
 
 ## 11. 內部結構
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列與 River 週期 worker（不經 `platform/jobs`）；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、清訂閱 job 與買家訂閱的 SKU 守衛；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `internal/app` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。

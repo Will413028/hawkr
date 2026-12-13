@@ -119,21 +119,12 @@ type CatalogProductSku struct {
 	UpdatedAt      time.Time
 }
 
-type CatalogRestockPurgeQueue struct {
-	SkuID        uuid.UUID
-	DueAt        time.Time
-	RequestedAt  time.Time
-	ClaimedUntil *time.Time
-	Attempts     int32
-	LastError    *string
-	FailedAt     *time.Time
-}
-
 type CatalogRestockQueue struct {
 	SkuID        uuid.UUID
+	Seq          int64
 	DueAt        time.Time
-	RequestedAt  time.Time
 	ClaimedUntil *time.Time
+	ClaimToken   *uuid.UUID
 	Attempts     int32
 	LastError    *string
 	FailedAt     *time.Time

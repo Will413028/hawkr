@@ -3,7 +3,7 @@ package restock
 import (
 	"context"
 	"errors"
-	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -13,6 +13,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
 const (
@@ -29,25 +31,47 @@ const (
 	backoffBase = time.Minute
 	backoffMax  = time.Hour
 	runTimeout  = 4 * time.Minute
+	stopMargin  = 15 * time.Second
+	failTimeout = 10 * time.Second
+
+	purgeAttempts = 10
 )
 
-func Backoff(attempts int32) time.Duration {
-	d := backoffBase
-	for i := int32(1); i < attempts && d < backoffMax; i++ {
-		d *= 2
-	}
-	return min(d, backoffMax)
+var queueConfig = workqueue.Config{
+	Name: "catalog：補貨佇列", Interval: Interval, Lease: Lease, MaxRun: runTimeout,
+	BatchSize: BatchSize, MaxAttempts: MaxAttempts, BackoffBase: backoffBase, BackoffMax: backoffMax,
+	StopMargin: stopMargin, FailTimeout: failTimeout, RerunDelay: Delay,
 }
+
+func Backoff(attempts int32) time.Duration { return queueConfig.Backoff(attempts) }
 
 type Deps struct {
 	DB       *db.DB
 	Now      func() time.Time
+	NewID    func() uuid.UUID
+	Logger   *slog.Logger
+	Jobs     jobs.Enqueuer
 	Notifier model.RestockNotifier
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d     Deps
+	queue *workqueue.Queue[uuid.UUID]
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	if d.NewID == nil {
+		d.NewID = uuid.NewV7
+	}
+	s := &Service{d: d}
+	s.queue = workqueue.New(queueConfig, workqueue.Deps[uuid.UUID]{
+		Store: queueStore{db: d.DB}, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
+	})
+	return s
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
@@ -67,26 +91,36 @@ func (s *Service) StockIncreased(ctx context.Context, skuID uuid.UUID, added int
 		return nil
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		return s.q(ctx).EnqueueRestock(ctx, store.EnqueueRestockParams{SkuID: skuID, DueAt: now.Add(Delay), Now: now})
+		return s.q(ctx).EnqueueRestock(ctx, store.EnqueueRestockParams{SkuID: skuID, DueAt: now.Add(Delay)})
 	})
 }
 
 func (s *Service) ProductActivated(ctx context.Context, productID uuid.UUID) error {
 	now := s.d.Now()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		return s.q(ctx).EnqueueRestockOfProduct(ctx, store.EnqueueRestockOfProductParams{ProductID: productID, DueAt: now.Add(Delay), Now: now})
+		return s.q(ctx).EnqueueRestockOfProduct(ctx, store.EnqueueRestockOfProductParams{ProductID: productID, DueAt: now.Add(Delay)})
 	})
+}
+
+func (s *Service) LockSkuForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return false, errors.New("catalog：鎖定 SKU 必須在 transaction 內")
+	}
+	_, err := s.q(ctx).LockSkuForSubscription(ctx, store.LockSkuForSubscriptionParams{SkuID: skuID, ProductID: productID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func (s *Service) SkusDeleted(ctx context.Context, skuIDs []uuid.UUID) error {
 	if len(skuIDs) == 0 {
 		return nil
 	}
-	now := s.d.Now()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
+		opts := PurgeSKUArgs{}.InsertOpts()
 		for _, id := range skuIDs {
-			if err := q.EnqueuePurge(ctx, store.EnqueuePurgeParams{SkuID: id, DueAt: now, Now: now}); err != nil {
+			if err := s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: id}, &opts); err != nil {
 				return err
 			}
 		}
@@ -94,35 +128,11 @@ func (s *Service) SkusDeleted(ctx context.Context, skuIDs []uuid.UUID) error {
 	})
 }
 
-func (s *Service) Run(ctx context.Context) error {
-	return errors.Join(s.runRestock(ctx), s.runPurge(ctx))
-}
+func (s *Service) Run(ctx context.Context) error { return s.queue.Drain(ctx, s.handle) }
 
-type claimed struct {
-	skuID       uuid.UUID
-	requestedAt time.Time
-	attempts    int32
-}
-
-func (s *Service) runRestock(ctx context.Context) error {
+func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
 	now := s.d.Now()
-	rows, err := s.q(ctx).ClaimRestock(ctx, store.ClaimRestockParams{Now: now, LeaseUntil: now.Add(Lease), MaxRows: BatchSize})
-	if err != nil {
-		return fmt.Errorf("restock：認領：%w", err)
-	}
-	var errs []error
-	for _, r := range rows {
-		c := claimed{skuID: r.SkuID, requestedAt: r.RequestedAt, attempts: r.Attempts}
-		if err := s.settle(ctx, c, s.notify(ctx, c.skuID), s.finishRestock, s.failRestock, s.rearmRestock); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
-func (s *Service) notify(ctx context.Context, skuID uuid.UUID) error {
-	now := s.d.Now()
-	st, err := s.q(ctx).GetSkuRestockState(ctx, store.GetSkuRestockStateParams{ID: skuID, At: now})
+	st, err := s.q(ctx).GetSkuRestockState(ctx, store.GetSkuRestockStateParams{ID: it.Key, At: now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -133,86 +143,40 @@ func (s *Service) notify(ctx context.Context, skuID uuid.UUID) error {
 		return nil
 	}
 	return s.d.Notifier.NotifyRestocked(ctx, model.RestockedSKU{
-		ProductID: st.ProductID, SKUID: skuID, StoreID: st.StoreID, Name: st.Title, ImageKey: st.CoverKey, OccurredAt: now,
+		ProductID: st.ProductID, SKUID: it.Key, StoreID: st.StoreID, Name: st.Title, ImageKey: st.CoverKey, OccurredAt: now,
 	})
 }
 
-func (s *Service) runPurge(ctx context.Context) error {
-	now := s.d.Now()
-	rows, err := s.q(ctx).ClaimPurge(ctx, store.ClaimPurgeParams{Now: now, LeaseUntil: now.Add(Lease), MaxRows: BatchSize})
+func (s *Service) PurgeSKU(ctx context.Context, skuID uuid.UUID) error {
+	return s.d.Notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuID})
+}
+
+type queueStore struct{ db *db.DB }
+
+func (s queueStore) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
+
+func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[uuid.UUID], error) {
+	rows, err := s.q(ctx).ClaimRestock(ctx, store.ClaimRestockParams{Now: c.Now, LeaseUntil: c.LeaseUntil, ClaimToken: c.Token, MaxRows: c.Max})
 	if err != nil {
-		return fmt.Errorf("restock：認領清訂閱：%w", err)
+		return nil, err
 	}
-	if len(rows) == 0 {
-		return nil
-	}
-	ids := make([]uuid.UUID, len(rows))
+	out := make([]workqueue.Item[uuid.UUID], len(rows))
 	for i, r := range rows {
-		ids[i] = r.SkuID
+		out[i] = workqueue.Item[uuid.UUID]{Key: r.SkuID, Seq: r.Seq, Attempts: r.Attempts}
 	}
-	callErr := s.d.Notifier.PurgeSKUSubscriptions(ctx, ids)
-	var errs []error
-	for _, r := range rows {
-		c := claimed{skuID: r.SkuID, requestedAt: r.RequestedAt, attempts: r.Attempts}
-		if err := s.settle(ctx, c, callErr, s.finishPurge, s.failPurge, s.rearmPurge); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
+	return out, nil
 }
 
-func (s *Service) settle(ctx context.Context, c claimed, procErr error,
-	finish func(context.Context, claimed) (int64, error),
-	fail func(context.Context, claimed, time.Time, string, *time.Time) (int64, error),
-	rearm func(context.Context, claimed, time.Time) error,
-) error {
-	now := s.d.Now()
-	if procErr == nil {
-		n, err := finish(ctx, c)
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return rearm(ctx, c, now.Add(Delay))
-		}
-		return nil
-	}
-	var failedAt *time.Time
-	if c.attempts+1 >= MaxAttempts {
-		failedAt = &now
-	}
-	n, err := fail(ctx, c, now.Add(Backoff(c.attempts+1)), procErr.Error(), failedAt)
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return rearm(ctx, c, now.Add(Delay))
-	}
-	return nil
+func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+	return s.q(ctx).FinishRestock(ctx, store.FinishRestockParams{SkuID: it.Key, Seq: it.Seq, ClaimToken: token})
 }
 
-func (s *Service) finishRestock(ctx context.Context, c claimed) (int64, error) {
-	return s.q(ctx).FinishRestock(ctx, store.FinishRestockParams{SkuID: c.skuID, RequestedAt: c.requestedAt})
+func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
+	return s.q(ctx).RearmRestock(ctx, store.RearmRestockParams{SkuID: it.Key, ClaimToken: token, DueAt: dueAt})
 }
 
-func (s *Service) failRestock(ctx context.Context, c claimed, due time.Time, msg string, failedAt *time.Time) (int64, error) {
-	return s.q(ctx).FailRestock(ctx, store.FailRestockParams{SkuID: c.skuID, RequestedAt: c.requestedAt, DueAt: due, LastError: &msg, FailedAt: failedAt})
-}
-
-func (s *Service) rearmRestock(ctx context.Context, c claimed, due time.Time) error {
-	return s.q(ctx).RearmRestock(ctx, store.RearmRestockParams{SkuID: c.skuID, DueAt: due})
-}
-
-func (s *Service) finishPurge(ctx context.Context, c claimed) (int64, error) {
-	return s.q(ctx).FinishPurge(ctx, store.FinishPurgeParams{SkuID: c.skuID, RequestedAt: c.requestedAt})
-}
-
-func (s *Service) failPurge(ctx context.Context, c claimed, due time.Time, msg string, failedAt *time.Time) (int64, error) {
-	return s.q(ctx).FailPurge(ctx, store.FailPurgeParams{SkuID: c.skuID, RequestedAt: c.requestedAt, DueAt: due, LastError: &msg, FailedAt: failedAt})
-}
-
-func (s *Service) rearmPurge(ctx context.Context, c claimed, due time.Time) error {
-	return s.q(ctx).RearmPurge(ctx, store.RearmPurgeParams{SkuID: c.skuID, DueAt: due})
+func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {
+	return s.q(ctx).FailRestock(ctx, store.FailRestockParams{SkuID: it.Key, Seq: it.Seq, ClaimToken: f.Token, DueAt: f.DueAt, LastError: &f.Message, FailedAt: f.FailedAt})
 }
 
 type RunArgs struct{}
@@ -228,7 +192,27 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
-func AddWorkers(workers *river.Workers, s *Service) { river.AddWorker(workers, &runWorker{svc: s}) }
+type PurgeSKUArgs struct {
+	SkuID uuid.UUID `json:"sku_id" river:"unique"`
+}
+
+func (PurgeSKUArgs) Kind() string { return "catalog.restock_purge_sku" }
+
+func (PurgeSKUArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(purgeAttempts) }
+
+type purgeWorker struct {
+	river.WorkerDefaults[PurgeSKUArgs]
+	svc *Service
+}
+
+func (w *purgeWorker) Work(ctx context.Context, job *river.Job[PurgeSKUArgs]) error {
+	return w.svc.PurgeSKU(ctx, job.Args.SkuID)
+}
+
+func AddWorkers(workers *river.Workers, s *Service) {
+	river.AddWorker(workers, &runWorker{svc: s})
+	river.AddWorker(workers, &purgeWorker{svc: s})
+}
 
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{

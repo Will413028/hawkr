@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -276,6 +277,7 @@ type Deps struct {
 	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 
 	Restock RestockNotifier
+	Logger  *slog.Logger
 }
 
 type Module struct {
@@ -312,7 +314,7 @@ func New(d Deps) *Module {
 	if d.ShippingFeeConfigured == nil {
 		panic("catalog：ShippingFeeConfigured 是必要的")
 	}
-	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, Notifier: d.Restock})
+	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
 	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Now: d.Now})
 	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: sc.Enqueue})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
@@ -329,6 +331,10 @@ func New(d Deps) *Module {
 		screen:     sc,
 		jobs:       d.Jobs,
 	}
+}
+
+func (m *Module) LockSKUForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
+	return m.restock.LockSkuForSubscription(ctx, productID, skuID)
 }
 
 func (m *Module) AddWorkers(workers *river.Workers) {

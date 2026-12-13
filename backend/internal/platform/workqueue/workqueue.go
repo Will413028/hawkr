@@ -1,0 +1,197 @@
+package workqueue
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+	"uuid"
+)
+
+type Item[K comparable] struct {
+	Key      K
+	Seq      int64
+	Attempts int32
+}
+
+type Claim struct {
+	Now        time.Time
+	LeaseUntil time.Time
+	Token      uuid.UUID
+	Max        int32
+}
+
+type Failure struct {
+	Token    uuid.UUID
+	DueAt    time.Time
+	Message  string
+	FailedAt *time.Time
+}
+
+type Store[K comparable] interface {
+	Claim(ctx context.Context, c Claim) ([]Item[K], error)
+	Finish(ctx context.Context, it Item[K], token uuid.UUID) (int64, error)
+	Rearm(ctx context.Context, it Item[K], token uuid.UUID, dueAt time.Time) (int64, error)
+	Fail(ctx context.Context, it Item[K], f Failure) (int64, error)
+}
+
+type Tx interface {
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+type Config struct {
+	Name        string
+	Interval    time.Duration
+	Lease       time.Duration
+	MaxRun      time.Duration
+	BatchSize   int32
+	MaxAttempts int32
+	BackoffBase time.Duration
+	BackoffMax  time.Duration
+	StopMargin  time.Duration
+	FailTimeout time.Duration
+	RerunDelay  time.Duration
+}
+
+func (c Config) validate() error {
+	switch {
+	case c.Name == "":
+		return errors.New("name is required")
+	case c.Interval <= 0 || c.BatchSize <= 0 || c.MaxAttempts <= 0:
+		return errors.New("interval, batch size and max attempts must be positive")
+	case c.BackoffBase <= 0 || c.BackoffMax < c.BackoffBase:
+		return errors.New("backoff base must be positive and not above backoff max")
+	case c.StopMargin < 0 || c.FailTimeout <= 0 || c.RerunDelay < 0:
+		return errors.New("stop margin and rerun delay must not be negative and fail timeout must be positive")
+	case c.MaxRun <= 0 || c.Lease <= c.MaxRun:
+		return errors.New("lease must be longer than max run")
+	}
+	return nil
+}
+
+func (c Config) Backoff(attempts int32) time.Duration {
+	d := c.BackoffBase
+	for i := int32(1); i < attempts && d < c.BackoffMax; i++ {
+		d *= 2
+	}
+	return min(d, c.BackoffMax)
+}
+
+type Deps[K comparable] struct {
+	Store  Store[K]
+	Tx     Tx
+	Now    func() time.Time
+	NewID  func() uuid.UUID
+	Logger *slog.Logger
+}
+
+type Queue[K comparable] struct {
+	cfg Config
+	d   Deps[K]
+}
+
+func New[K comparable](cfg Config, d Deps[K]) *Queue[K] {
+	if err := cfg.validate(); err != nil {
+		panic(fmt.Sprintf("workqueue %q: %v", cfg.Name, err))
+	}
+	if d.Store == nil || d.Now == nil || d.NewID == nil || d.Logger == nil {
+		panic(fmt.Sprintf("workqueue %q: Store, Now, NewID and Logger are required", cfg.Name))
+	}
+	return &Queue[K]{cfg: cfg, d: d}
+}
+
+func (q *Queue[K]) Config() Config { return q.cfg }
+
+func (q *Queue[K]) Drain(ctx context.Context, handle func(ctx context.Context, it Item[K]) error) error {
+	var errs []error
+	for !q.stopping(ctx) {
+		now := q.d.Now()
+		token := q.d.NewID()
+		items, err := q.d.Store.Claim(ctx, Claim{Now: now, LeaseUntil: now.Add(q.cfg.Lease), Token: token, Max: q.cfg.BatchSize})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s：認領：%w", q.cfg.Name, err))
+			break
+		}
+		if len(items) == 0 {
+			break
+		}
+		for _, it := range items {
+			if ctx.Err() != nil {
+				break
+			}
+			if err := q.process(ctx, it, token, handle); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (q *Queue[K]) stopping(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return true
+	}
+	dl, ok := ctx.Deadline()
+	return ok && time.Until(dl) < q.cfg.StopMargin
+}
+
+func (q *Queue[K]) process(ctx context.Context, it Item[K], token uuid.UUID, handle func(ctx context.Context, it Item[K]) error) error {
+	run := func(ctx context.Context) error {
+		if err := handle(ctx, it); err != nil {
+			return err
+		}
+		return q.settle(ctx, it, token)
+	}
+	var err error
+	if q.d.Tx != nil {
+		err = q.d.Tx.InTx(ctx, run)
+	} else {
+		err = run(ctx)
+	}
+	if err == nil {
+		return nil
+	}
+	return q.fail(ctx, it, token, err)
+}
+
+func (q *Queue[K]) settle(ctx context.Context, it Item[K], token uuid.UUID) error {
+	n, err := q.d.Store.Finish(ctx, it, token)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return q.rearm(ctx, it, token, q.d.Now().Add(q.cfg.RerunDelay))
+	}
+	return nil
+}
+
+func (q *Queue[K]) rearm(ctx context.Context, it Item[K], token uuid.UUID, due time.Time) error {
+	n, err := q.d.Store.Rearm(ctx, it, token, due)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		q.d.Logger.WarnContext(ctx, q.cfg.Name+"：租約已被接手，不動該列", "key", it.Key)
+	}
+	return nil
+}
+
+func (q *Queue[K]) fail(ctx context.Context, it Item[K], token uuid.UUID, procErr error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)
+	defer cancel()
+	now := q.d.Now()
+	var failedAt *time.Time
+	if it.Attempts+1 >= q.cfg.MaxAttempts {
+		failedAt = &now
+	}
+	n, err := q.d.Store.Fail(ctx, it, Failure{Token: token, DueAt: now.Add(q.cfg.Backoff(it.Attempts + 1)), Message: procErr.Error(), FailedAt: failedAt})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return q.rearm(ctx, it, token, now.Add(q.cfg.RerunDelay))
+	}
+	q.d.Logger.WarnContext(ctx, q.cfg.Name+"：處理失敗", "key", it.Key, "attempts", it.Attempts+1, "error", procErr)
+	return nil
+}

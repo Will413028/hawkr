@@ -201,7 +201,7 @@ func setup(t *testing.T) *fixture {
 	if _, err := d.Pool().Exec(ctx, `ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`); err != nil {
 		t.Fatal(err)
 	}
-	m := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	m := buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
 	events.Subscribe(bus, m.OnAccountCreated)
 	_, buyerToken, err := id.DevNewSession(ctx)
 	if err != nil {
@@ -812,4 +812,10 @@ func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	if err != nil || len(follows.Msg.GetFollows()) != 0 {
 		t.Fatalf("follows=%v err=%v", follows, err)
 	}
+}
+
+type foundSKUs struct{}
+
+func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
 }

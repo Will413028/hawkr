@@ -42,6 +42,7 @@ type Deps struct {
 	Events *events.Bus
 
 	Media          model.Media
+	SKUs           model.SKUs
 	Now            func() time.Time
 	NicknameNumber func() int
 	Logger         *slog.Logger
@@ -90,11 +91,13 @@ func New(deps Deps) *Module {
 		follow:   follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		block:    block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
 		visit:    visit.New(visit.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
-		restock:  restock.New(restock.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
+		restock:  restock.New(restock.Deps{DB: deps.DB, Events: deps.Events, SKUs: deps.SKUs, Now: deps.Now}),
 	}
 }
 
 type Status = model.Status
+
+type SKUs = model.SKUs
 
 type AccountRef = model.AccountRef
 

@@ -1,0 +1,148 @@
+{
+ "mutants": [
+  {
+   "id": "restock-finish-ignores-seq",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
+   "old": "WHERE sku_id = $1 AND seq = $2 AND claim_token = $3::uuid\n",
+   "new": "WHERE sku_id = $1 AND seq >= 0 AND $2::bigint >= 0 AND claim_token = $3::uuid\n",
+   "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
+   "why": "補貨佇列的完成不比對 seq，處理中到的新請求被一併刪掉"
+  },
+  {
+   "id": "review-finish-ignores-seq",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "WHERE product_id = $1 AND seq = $2 AND claim_token = $3::uuid\n",
+   "new": "WHERE product_id = $1 AND seq >= 0 AND $2::bigint >= 0 AND claim_token = $3::uuid\n",
+   "test": "internal/modules/review ^TestRequestArrivingWhileProcessingIsNotLost$",
+   "why": "評分佇列的完成不比對 seq"
+  },
+  {
+   "id": "workqueue-backoff-not-applied",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "DueAt: now.Add(q.cfg.Backoff(it.Attempts + 1))",
+   "new": "DueAt: now",
+   "test": "internal/platform/workqueue ^TestFailureBacksOffAndStopsOnlyAtMaxAttempts$",
+   "why": "失敗後不退避，列立刻又到期"
+  },
+  {
+   "id": "restock-fail-attempts-not-incremented",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
+   "old": "SET attempts = attempts + 1, due_at = $1, claimed_until = NULL, claim_token = NULL",
+   "new": "SET attempts = attempts, due_at = $1, claimed_until = NULL, claim_token = NULL",
+   "test": "internal/modules/catalog ^TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts$",
+   "why": "失敗不累計 attempts，永遠不會停手"
+  },
+  {
+   "id": "workqueue-failed-at-not-set-at-max",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "if it.Attempts+1 >= q.cfg.MaxAttempts {",
+   "new": "if it.Attempts+1 > q.cfg.MaxAttempts {",
+   "test": "internal/platform/workqueue ^TestFailureBacksOffAndStopsOnlyAtMaxAttempts$",
+   "why": "到達最多次數時沒有設 failed_at"
+  },
+  {
+   "id": "purge-job-enqueued-outside-the-delete-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
+   "old": "s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: id}, &opts)",
+   "new": "s.d.Jobs.Enqueue(context.Background(), PurgeSKUArgs{SkuID: id}, &opts)",
+   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction$",
+   "why": "清訂閱 job 在刪除的 transaction 之外插入，回滾後仍留下 job"
+  },
+  {
+   "id": "purge-job-not-enqueued",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
+   "old": "s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: id}, &opts)",
+   "new": "func() error { _, _ = id, opts; return nil }()",
+   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction$",
+   "why": "刪除商品或 SKU 時沒有排清訂閱 job"
+  },
+  {
+   "id": "restock-claim-ignores-live-lease",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
+   "old": "AND (claimed_until IS NULL OR claimed_until < $3::timestamptz)\n",
+   "new": "\n",
+   "test": "internal/modules/catalog ^TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires$",
+   "why": "認領不檢查租約，別人處理中的列被再次認領"
+  },
+  {
+   "id": "review-claim-ignores-live-lease",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "AND (claimed_until IS NULL OR claimed_until < $3::timestamptz)\n",
+   "new": "\n",
+   "test": "internal/modules/review ^TestStaleLeaseOwnerCannotFinishOrFailTheRow$",
+   "why": "評分佇列認領不檢查租約"
+  },
+  {
+   "id": "sku-guard-does-not-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
+   "old": "AND s.deleted_at IS NULL\nFOR SHARE",
+   "new": "AND s.deleted_at IS NULL\n",
+   "test": "internal/app ^(TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubscription|TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription)$",
+   "why": "SKU 守衛只是普通 SELECT，不鎖列，與刪除不互斥"
+  },
+  {
+   "id": "sku-guard-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/restock/restock.go",
+   "old": "found, err := service.deps.SKUs.LockForSubscription(ctx, productID, skuID)",
+   "new": "found, err := true, error(nil)",
+   "test": "internal/app ^TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription$",
+   "why": "買家訂閱略過 SKU 守衛，已刪的 SKU 仍可訂閱"
+  },
+  {
+   "id": "restock-rearm-resets-attempts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
+   "old": "SET claimed_until = NULL, claim_token = NULL, due_at = $1\n",
+   "new": "SET claimed_until = NULL, claim_token = NULL, due_at = $1, attempts = 0\n",
+   "test": "internal/modules/catalog ^TestRestockRearmKeepsTheAttemptsOfTheRow$",
+   "why": "租約被接手後的重排把 attempts 歸零，失敗次數永遠累計不到上限"
+  },
+  {
+   "id": "workqueue-finish-outside-handler-tx",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "err = q.d.Tx.InTx(ctx, run)",
+   "new": "err = run(ctx)",
+   "test": "internal/platform/workqueue ^TestHandlerAndFinishShareTheTransactionAndFailureIsRecordedOutsideIt$",
+   "why": "處理與完成不在同一個 transaction"
+  },
+  {
+   "id": "workqueue-fail-uses-cancelled-context",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)",
+   "new": "ctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)",
+   "test": "internal/platform/workqueue ^TestFailureIsRecordedEvenWhenTheContextIsCancelled$",
+   "why": "失敗寫入沿用已取消的 context，關機時的失敗記不下來"
+  },
+  {
+   "id": "workqueue-rearm-ignores-rerun-delay",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "return q.rearm(ctx, it, token, q.d.Now().Add(q.cfg.RerunDelay))",
+   "new": "return q.rearm(ctx, it, token, q.d.Now())",
+   "test": "internal/platform/workqueue ^TestFinishThatTouchesNoRowRearmsAfterTheRerunDelayKeepingAttempts$",
+   "why": "處理中到的新請求後的重排不等 RerunDelay"
+  },
+  {
+   "id": "restock-seq-changed-rerun-due-now",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
+   "old": "FailTimeout: failTimeout, RerunDelay: Delay,",
+   "new": "FailTimeout: failTimeout, RerunDelay: 0,",
+   "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
+   "why": "處理中到的轉換後立刻重跑而不是等 5 分鐘：同窗內的轉換不再合併成一次通知（D26）"
+  }
+ ]
+}

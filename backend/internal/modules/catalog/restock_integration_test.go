@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -34,7 +35,6 @@ func (f *productFixture) stocked(storeID, acct int64, title string, stock int32,
 func (f *productFixture) clearQueues() {
 	f.t.Helper()
 	f.exec(`DELETE FROM catalog.restock_queue`)
-	f.exec(`DELETE FROM catalog.restock_purge_queue`)
 }
 
 func (f *productFixture) queued(sku uuid.UUID) int {
@@ -43,18 +43,20 @@ func (f *productFixture) queued(sku uuid.UUID) int {
 }
 
 type queueRow struct {
-	DueAt, RequestedAt time.Time
-	ClaimedUntil       *time.Time
-	Attempts           int32
-	LastError          *string
-	FailedAt           *time.Time
+	DueAt        time.Time
+	Seq          int64
+	ClaimedUntil *time.Time
+	ClaimToken   *uuid.UUID
+	Attempts     int32
+	LastError    *string
+	FailedAt     *time.Time
 }
 
 func (f *productFixture) row(table string, sku uuid.UUID) queueRow {
 	f.t.Helper()
 	var r queueRow
-	err := f.d.Pool().QueryRow(f.ct, `SELECT due_at, requested_at, claimed_until, attempts, last_error, failed_at FROM catalog.`+table+` WHERE sku_id = $1`, sku).
-		Scan(&r.DueAt, &r.RequestedAt, &r.ClaimedUntil, &r.Attempts, &r.LastError, &r.FailedAt)
+	err := f.d.Pool().QueryRow(f.ct, `SELECT due_at, seq, claimed_until, claim_token, attempts, last_error, failed_at FROM catalog.`+table+` WHERE sku_id = $1`, sku).
+		Scan(&r.DueAt, &r.Seq, &r.ClaimedUntil, &r.ClaimToken, &r.Attempts, &r.LastError, &r.FailedAt)
 	if err != nil {
 		f.t.Fatalf("%s row of %v: %v", table, sku, err)
 	}
@@ -63,8 +65,8 @@ func (f *productFixture) row(table string, sku uuid.UUID) queueRow {
 
 func (f *productFixture) arm(sku uuid.UUID) {
 	f.t.Helper()
-	f.exec(`INSERT INTO catalog.restock_queue (sku_id, due_at, requested_at) VALUES ($1, $2, $2)
-		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, requested_at = $2, claimed_until = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
+	f.exec(`INSERT INTO catalog.restock_queue (sku_id, due_at) VALUES ($1, $2)
+		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, seq = catalog.restock_queue.seq + 1, claimed_until = NULL, claim_token = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
 }
 
 func (f *productFixture) run() {
@@ -296,8 +298,8 @@ func TestRestockTransitionsWithinTheWindowCoalesceIntoOneNotification(t *testing
 	if got := f.count(`SELECT count(*) FROM catalog.restock_queue`); got != 1 {
 		t.Fatalf("transitions of the same SKU share one row, got %d", got)
 	}
-	if r := f.row("restock_queue", sku); !r.DueAt.Equal(first.DueAt) || !r.RequestedAt.Equal(first.RequestedAt) {
-		t.Fatalf("an unclaimed row is left as it is (earliest due, original request): %+v, first %+v", r, first)
+	if r := f.row("restock_queue", sku); !r.DueAt.Equal(first.DueAt) || r.Seq != first.Seq {
+		t.Fatalf("an unclaimed row is left as it is (earliest due, original seq): %+v, first %+v", r, first)
 	}
 
 	f.run()
@@ -321,10 +323,14 @@ func TestRestockTransitionWhileTheRowIsClaimedIsNotLost(t *testing.T) {
 	storeID, acct := f.store()
 	_, sku := f.stocked(storeID, acct, "處理中", 0, true)
 	f.setStock(storeID, sku, 5, 0)
+	before := f.row("restock_queue", sku)
 	f.advance(restock.Delay)
 	f.rn.onNotify = func() {
 		f.setStock(storeID, sku, 0, 5)
 		f.setStock(storeID, sku, 3, 0)
+		if r := f.row("restock_queue", sku); r.Seq != before.Seq+1 || r.ClaimedUntil == nil || r.ClaimToken == nil {
+			t.Errorf("a request while the row is claimed bumps seq and keeps the claim: %+v, seq before %d", r, before.Seq)
+		}
 	}
 	f.run()
 	f.rn.onNotify = nil
@@ -335,8 +341,8 @@ func TestRestockTransitionWhileTheRowIsClaimedIsNotLost(t *testing.T) {
 		t.Fatalf("the transition during processing keeps the row, got %d rows", got)
 	}
 	r := f.row("restock_queue", sku)
-	if want := f.clock().Add(restock.Delay); r.ClaimedUntil != nil || !r.DueAt.Equal(want) || r.Attempts != 0 {
-		t.Fatalf("the row is re-armed (unclaimed, due %v): %+v", want, r)
+	if want := f.clock().Add(restock.Delay); r.ClaimedUntil != nil || r.ClaimToken != nil || !r.DueAt.Equal(want) || r.Attempts != 0 {
+		t.Fatalf("the row is re-armed (unclaimed, due now + %v = %v): %+v", restock.Delay, want, r)
 	}
 	f.run()
 	if got := len(f.rn.skus()); got != 1 {
@@ -349,6 +355,36 @@ func TestRestockTransitionWhileTheRowIsClaimedIsNotLost(t *testing.T) {
 	}
 	if got := f.queued(sku); got != 0 {
 		t.Fatalf("done, got %d rows", got)
+	}
+}
+
+func TestRestockRearmKeepsTheAttemptsOfTheRow(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	_, sku := f.stocked(storeID, acct, "重排", 0, true)
+	f.setStock(storeID, sku, 5, 0)
+	f.advance(restock.Delay)
+	f.rn.failNotify = errors.New("fanout down")
+	f.run()
+	if r := f.row("restock_queue", sku); r.Attempts != 1 {
+		t.Fatalf("one failure recorded: %+v", r)
+	}
+	f.rn.failNotify = nil
+	f.advance(restock.Backoff(1))
+	once := true
+	f.rn.onNotify = func() {
+		if once {
+			once = false
+			f.setStock(storeID, sku, 0, 5)
+			f.setStock(storeID, sku, 3, 0)
+		}
+	}
+	f.run()
+	f.rn.onNotify = nil
+	r := f.row("restock_queue", sku)
+	if r.Attempts != 1 || r.ClaimedUntil != nil || !r.DueAt.Equal(f.clock().Add(restock.Delay)) {
+		t.Fatalf("the re-armed row keeps its attempts and waits the delay: %+v", r)
 	}
 }
 
@@ -551,7 +587,12 @@ func TestRestockNotifiesWithTheLatestSnapshotOfTheSkuThatChanged(t *testing.T) {
 	}
 }
 
-func TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions(t *testing.T) {
+func (f *productFixture) purgeJobs(sku uuid.UUID) int {
+	f.t.Helper()
+	return f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_purge_sku' AND args->>'sku_id' = $1`, sku.String())
+}
+
+func TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
@@ -559,26 +600,17 @@ func TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions(t *testing.T) {
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
 	in.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 100}}
 	p := f.create(storeID, acct, in)
-	f.clearQueues()
-
-	purged := func() []uuid.UUID {
-		f.t.Helper()
-		f.rn.purged = nil
-		f.run()
-		var out []uuid.UUID
-		for _, ids := range f.rn.purged {
-			out = append(out, ids...)
-		}
-		return out
+	jc, err := jobs.NewInsertOnly(f.d)
+	if err != nil {
+		t.Fatal(err)
 	}
-	queuedPurges := func() int { return f.count(`SELECT count(*) FROM catalog.restock_purge_queue`) }
+	deps := f.deps(f.d, f.media)
+	deps.Jobs = jc
+	m := New(deps)
 
 	keep := in
 	keep.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
 	keep.Skus = []SkuInput{{Option1: "S", Price: 100}}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
-		t.Fatal(err)
-	}
 	var removed, kept uuid.UUID
 	for _, sk := range p.Skus {
 		if sk.Option1 == "M" {
@@ -587,37 +619,72 @@ func TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions(t *testing.T) {
 			kept = sk.ID
 		}
 	}
-	if got := f.count(`SELECT count(*) FROM catalog.restock_purge_queue WHERE sku_id = $1`, removed); got != 1 || queuedPurges() != 1 {
-		t.Fatalf("removing a SKU enqueues exactly that SKU's purge, got %d (total %d)", got, queuedPurges())
-	}
-	if got := purged(); !slices.Equal(got, []uuid.UUID{removed}) {
-		t.Fatalf("the worker purges exactly the removed SKU, got %v", got)
-	}
-	if got := queuedPurges(); got != 0 {
-		t.Fatalf("a purged row is deleted, got %d", got)
-	}
-
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
 		t.Fatal(err)
 	}
-	if got := queuedPurges(); got != 0 {
-		t.Fatalf("an update that keeps every SKU purges nothing, got %d", got)
+	if f.purgeJobs(removed) != 1 || f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`) != 1 {
+		t.Fatalf("removing a SKU enqueues exactly that SKU's purge job, got %d", f.purgeJobs(removed))
 	}
-
-	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
+	var attempts int
+	var unique bool
+	var state string
+	if err := f.d.Pool().QueryRow(f.ct, `SELECT max_attempts, unique_key IS NOT NULL, state::text FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`).Scan(&attempts, &unique, &state); err != nil {
 		t.Fatal(err)
 	}
+	if attempts != 10 || !unique || state != "available" {
+		t.Fatalf("the purge job is unique by args with 10 attempts, runnable at once: attempts %d unique %v state %s", attempts, unique, state)
+	}
+	if err := m.restock.SkusDeleted(f.ct, []uuid.UUID{removed}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.purgeJobs(removed); got != 1 {
+		t.Fatalf("a second request for the same SKU is deduplicated, got %d jobs", got)
+	}
+
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`); got != 1 {
+		t.Fatalf("an update that keeps every SKU enqueues nothing, got %d", got)
+	}
+
+	errRollback := errors.New("rollback on purpose")
+	err = f.d.InTx(f.ct, func(ctx context.Context) error {
+		if err := m.DeleteProduct(ctx, storeID, p.ID, 0, nil); err != nil {
+			return err
+		}
+		if f.purgeJobs(kept) != 0 {
+			t.Error("the job must not be visible outside the delete transaction before it commits")
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatalf("transaction error = %v", err)
+	}
+	if got := f.purgeJobs(kept); got != 0 {
+		t.Fatalf("a rolled-back delete leaves no purge job, got %d", got)
+	}
+	if err := m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.purgeJobs(kept); got != 1 {
+		t.Fatalf("a committed delete leaves one purge job per remaining SKU, got %d", got)
+	}
+}
+
+func TestRestockPurgeSKUCallsTheNotifierWithThatSKUAndReturnsItsError(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	sku := uuid.NewV7()
 	f.rn.failPurge = errors.New("purge down")
-	if got := purged(); !slices.Equal(got, []uuid.UUID{kept}) {
-		t.Fatalf("deleting the product purges its remaining SKU, got %v", got)
-	}
-	r := f.row("restock_purge_queue", kept)
-	if r.Attempts != 1 || r.ClaimedUntil != nil || r.LastError == nil || !r.DueAt.Equal(f.clock().Add(restock.Backoff(1))) {
-		t.Fatalf("a failed purge stays on its row with a backoff: %+v", r)
+	if err := f.m.restock.PurgeSKU(f.ct, sku); err == nil || !strings.Contains(err.Error(), "purge down") {
+		t.Fatalf("a failing purge returns its error so River retries: %v", err)
 	}
 	f.rn.failPurge = nil
-	f.advance(restock.Backoff(1))
-	if got := purged(); !slices.Equal(got, []uuid.UUID{kept}) || queuedPurges() != 0 {
-		t.Fatalf("the retry purges and deletes the row, got %v (%d rows left)", got, queuedPurges())
+	if err := f.m.restock.PurgeSKU(f.ct, sku); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.rn.purged) != 2 || !slices.Equal(f.rn.purged[1], []uuid.UUID{sku}) {
+		t.Fatalf("purged = %v, want the one SKU each time", f.rn.purged)
 	}
 }

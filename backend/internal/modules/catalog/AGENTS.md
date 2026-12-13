@@ -17,7 +17,7 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 ## 模組內部結構
 
 - 根套件只有 `Module`、`New`、轉呼叫方法、型別別名與錯誤。
-- 子領域分工見 `backend/docs/modules/catalog.md` 第 11 節；`restock` worker 不經 `platform/jobs`。
+- 子領域分工見 `backend/docs/modules/catalog.md` 第 11 節；`restock` 佇列用 `platform/workqueue`。
 - media 提供資產操作；seller 提供措施事件與 `pub_*`；snapshot holder 由 `internal/platform/preservation` 管理。hashtag 正規化共用 `platform/hashtag`。
 - 依賴圖唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；各子領域宣告最小的 `Deps`，由根套件逐欄組裝。
 

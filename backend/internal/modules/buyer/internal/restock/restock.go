@@ -2,6 +2,7 @@ package restock
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -17,6 +18,7 @@ import (
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
+	SKUs   model.SKUs
 	Now    func() time.Time
 }
 
@@ -37,6 +39,16 @@ func (service *Service) Subscribe(ctx context.Context, buyerID int64, productID,
 		queries := store.New(service.deps.DB.Conn(ctx))
 		if _, err := stint.Require(ctx, queries, buyerID, false); err != nil {
 			return err
+		}
+		if service.deps.SKUs == nil {
+			return errors.New("buyer：補貨訂閱需要 SKUs 守衛")
+		}
+		found, err := service.deps.SKUs.LockForSubscription(ctx, productID, skuID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return apperr.NotFound("找不到商品規格")
 		}
 		return queries.SubscribeRestock(ctx, store.SubscribeRestockParams{
 			BuyerID:   buyerID,
