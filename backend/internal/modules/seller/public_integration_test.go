@@ -611,22 +611,75 @@ func TestListPublicStoresValidatesPaging(t *testing.T) {
 	}
 }
 
-func TestPublicStoreCarriesTheLatestUpdateTime(t *testing.T) {
+func TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	accountID, a := f.exposable(t)
+	updateTime := func() time.Time {
+		t.Helper()
+		s, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
+		must(t, err)
+		return s.UpdateTime
+	}
+	save := func(in UpdateProfileInput) {
+		t.Helper()
+		cur, err := f.module.Store(ctx, a.StoreID)
+		must(t, err)
+		in.StoreID, in.ExpectedVersion, in.UploaderID = a.StoreID, cur.Version, accountID
+		_, err = f.module.UpdateProfile(ctx, in)
+		must(t, err)
+	}
+	str := func(v string) *string { return &v }
+	start := updateTime()
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{ContactName: str("李大華"), ContactMobile: str("0987654321"), SupportEmail: str("other@example.com")})
+	if row := f.storeRow(t, a.StoreID); !row.UpdatedAt.Equal(f.now) {
+		t.Fatalf("測試前提：聯絡資料要真的寫入，updated_at=%v want %v", row.UpdatedAt, f.now)
+	}
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("非公開欄位改變不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{})
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("內容沒變的儲存不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	m := f.suspend(t, a.StoreID)
+	f.now = f.now.Add(time.Hour)
+	_, err := f.lift(ctx, m)
+	must(t, err)
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("停權與恢復不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{Description: str("新的介紹")})
+	if got := updateTime(); !got.Equal(f.now) {
+		t.Fatalf("公開欄位改變要把 update_time 前進到 %v，got %v", f.now, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{CoverToken: f.logoToken(t, accountID)})
+	if got := updateTime(); !got.Equal(f.now) {
+		t.Fatalf("換封面要把 update_time 前進到 %v，got %v", f.now, got)
+	}
+}
+
+func TestPublicStoreUpdateTimeIsTheLastPublicEditOrTheCreation(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, plain := f.exposable(t)
-	var updatedAt time.Time
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT updated_at FROM seller.stores WHERE store_id=$1", plain.StoreID).Scan(&updatedAt))
+	var createdAt time.Time
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT created_at FROM seller.stores WHERE store_id=$1", plain.StoreID).Scan(&createdAt))
 	for name, c := range map[string]struct {
-		firstExposedAt *time.Time
-		want           time.Time
+		publicUpdatedAt *time.Time
+		want            time.Time
 	}{
-		"first exposure later than the last edit": {ptr(updatedAt.Add(time.Hour)), updatedAt.Add(time.Hour)},
-		"first exposure earlier":                  {ptr(updatedAt.Add(-time.Hour)), updatedAt},
-		"not recorded yet":                        {nil, updatedAt},
+		"edited after creation": {ptr(createdAt.Add(time.Hour)), createdAt.Add(time.Hour)},
+		"never edited":          {nil, createdAt},
 	} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at=$2 WHERE store_id=$1", plain.StoreID, c.firstExposedAt)
+		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET public_updated_at=$2 WHERE store_id=$1", plain.StoreID, c.publicUpdatedAt)
 		must(t, err)
 		byCode, err := f.module.PublicStoreByCode(ctx, plain.StoreCode)
 		must(t, err)

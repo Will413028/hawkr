@@ -70,6 +70,10 @@ SET store_name = sqlc.arg(store_name)::text,
     website_url = sqlc.narg(website_url),
     onboarding_completed = sqlc.arg(onboarding_completed),
     updated_at = sqlc.arg(now),
+    public_updated_at = CASE
+        WHEN (store_name, description, town_code, prize, website_url)
+            IS DISTINCT FROM (sqlc.arg(store_name)::text, sqlc.narg(description), sqlc.narg(town_code), sqlc.narg(prize), sqlc.narg(website_url))
+        THEN sqlc.arg(now) ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = sqlc.arg(store_id) AND version = sqlc.arg(expected_version) AND status <> 'CLOSED'
 RETURNING *;
@@ -79,6 +83,7 @@ UPDATE seller.stores
 SET logo_key = sqlc.arg(logo_key),
     logo_asset_id = sqlc.arg(logo_asset_id),
     updated_at = sqlc.arg(now),
+    public_updated_at = CASE WHEN logo_key IS DISTINCT FROM sqlc.arg(logo_key) THEN sqlc.arg(now) ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = sqlc.arg(store_id) AND version = sqlc.arg(expected_version) AND status <> 'CLOSED'
 RETURNING *;
@@ -88,6 +93,7 @@ UPDATE seller.stores
 SET cover_key = sqlc.arg(cover_key),
     cover_asset_id = sqlc.arg(cover_asset_id),
     updated_at = sqlc.arg(now),
+    public_updated_at = CASE WHEN cover_key IS DISTINCT FROM sqlc.arg(cover_key) THEN sqlc.arg(now) ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = sqlc.arg(store_id) AND version = sqlc.arg(expected_version) AND status <> 'CLOSED'
 RETURNING *;

@@ -132,7 +132,7 @@ func (s *Service) PublicStoreByCode(ctx context.Context, storeCode int64) (model
 	if len(exposed) == 0 {
 		return model.PublicStore{}, apperr.NotFound("找不到店家")
 	}
-	return publicStore(exposed[0], row.UpdatedAt, row.FirstExposedAt), nil
+	return publicStore(exposed[0], row.CreatedAt, row.PublicUpdatedAt), nil
 }
 
 func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error) {
@@ -165,14 +165,14 @@ func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStore
 	for i, v := range verdicts {
 		if v.exposable {
 			c := candidates[i]
-			page.Items = append(page.Items, publicStore(v.exposedStore, c.UpdatedAt, c.FirstExposedAt))
+			page.Items = append(page.Items, publicStore(v.exposedStore, c.CreatedAt, c.PublicUpdatedAt))
 		}
 	}
 	return page, nil
 }
 
-func publicStore(e exposedStore, updatedAt time.Time, firstExposedAt *time.Time) model.PublicStore {
-	return model.PublicStore{Store: e.store, UpdateTime: model.PublicStoreUpdateTime(updatedAt, firstExposedAt)}
+func publicStore(e exposedStore, createdAt time.Time, publicUpdatedAt *time.Time) model.PublicStore {
+	return model.PublicStore{Store: e.store, UpdateTime: model.PublicStoreUpdateTime(createdAt, publicUpdatedAt)}
 }
 
 type exposedStore struct {

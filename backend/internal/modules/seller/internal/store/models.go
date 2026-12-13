@@ -546,6 +546,7 @@ type SellerStore struct {
 	OnboardingCompleted bool
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	PublicUpdatedAt     *time.Time
 	PiiPurgedAt         *time.Time
 	FirstExposedAt      *time.Time
 	CurrentClosedAt     *time.Time

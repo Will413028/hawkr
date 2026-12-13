@@ -122,11 +122,11 @@ type PublicStore struct {
 	UpdateTime time.Time
 }
 
-func PublicStoreUpdateTime(updatedAt time.Time, firstExposedAt *time.Time) time.Time {
-	if firstExposedAt != nil && firstExposedAt.After(updatedAt) {
-		return *firstExposedAt
+func PublicStoreUpdateTime(createdAt time.Time, publicUpdatedAt *time.Time) time.Time {
+	if publicUpdatedAt != nil {
+		return *publicUpdatedAt
 	}
-	return updatedAt
+	return createdAt
 }
 
 type PublicStoreCursor struct {

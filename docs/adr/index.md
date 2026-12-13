@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 153 份 ADR：現行有效 118 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 156 份 ADR：現行有效 121 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -76,6 +76,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-09 | [店家公開資料的更新時間只隨公開內容改變](2026-12-09-public-store-update-time.md) |  |
 | 2026-12-08 | [賣家能力權限層：粗粒度能力、前置條件與伺服器回報（整合版）](2026-12-08-seller-capability-authorization-consolidated.md) | accepted（整合並取代 `2026-09-18-seller-capability-authorization.md` 的原決策與 4 則修訂；原檔保留歷… |
 | 2026-12-06 | [單體裡的賣家停權檢查、能力授權與業務身分傳遞（整合版）](2026-12-06-seller-suspension-and-business-identity-consolidated.md) | accepted（整合並取代… |
 | 2026-12-06 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-12-06-seller-governance-consolidated.md) | accepted（整合並取代 `2026-10-18-seller-governance-consolidated.md` 的原決策與 9 則修訂；原檔保留歷史… |
@@ -93,8 +94,6 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-13 | [賣家庫存頁只做查看與調整，庫存比對失敗回 VERSION_CONFLICT 並附目前數量](2026-12-13-inventory-page-operational-stock-conflict-reason.md) |  |
-| 2026-12-13 | [賣家商品列表：完整編輯只有一個編輯頁，列上的快速動作各走單一欄位的 API，列表不顯示 hashtag](2026-12-13-seller-product-list-field-scoped-quick-actions.md) |  |
 | 2026-12-13 | [admin 商品頁改用 CatalogAdminService：只顯示識別、擁有者與狀態，別的領域資料以引用取得](2026-12-13-admin-product-pages-catalog-admin.md) |  |
 | 2026-12-09 | [公開商品的供貨狀態：有貨、暫時缺貨、已停售三值，由伺服器決定](2026-12-09-public-product-availability-states.md) |  |
 | 2026-11-24 | [catalog 模組從零設計：庫存、商品模型、分類與邊界](2026-11-24-catalog-from-scratch-design.md) |  |
@@ -177,6 +176,8 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-13 | [賣家商品列表：完整編輯只有一個編輯頁，列上的快速動作各走單一欄位的 API，列表不顯示 hashtag](2026-12-13-seller-product-list-field-scoped-quick-actions.md) |  |
+| 2026-12-13 | [賣家庫存頁只做查看與調整，庫存比對失敗回 VERSION_CONFLICT 並附目前數量](2026-12-13-inventory-page-operational-stock-conflict-reason.md) |  |
 | 2026-12-11 | [代行工作區：與店主同一套頁面，不逐筆確認，差異只用權限表達](2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md) |  |
 | 2026-12-06 | [行動端：只做 iOS、以 Swift 重寫成一支買賣合一的 App，Flutter App 立即凍結](2026-12-06-ios-only-swift-single-app.md) |  |
 | 2026-11-01 | [website 部署在 Vercel（function 區域 hnd1），單體部署在 OCI 東京 `oci-a1`；開 Cache Components／PPR](2026-11-01-website-hosting-vercel.md) |  |

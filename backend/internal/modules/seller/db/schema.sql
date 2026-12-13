@@ -26,6 +26,7 @@ CREATE TABLE seller.stores (
     onboarding_completed BOOLEAN NOT NULL DEFAULT false,
     created_at           TIMESTAMPTZ NOT NULL,
     updated_at           TIMESTAMPTZ NOT NULL,
+    public_updated_at    TIMESTAMPTZ,
     pii_purged_at        TIMESTAMPTZ,
     first_exposed_at     TIMESTAMPTZ,
     current_closed_at    TIMESTAMPTZ,

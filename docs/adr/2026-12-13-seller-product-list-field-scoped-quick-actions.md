@@ -3,7 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-12-13） |
-| 領域 | catalog、website |
+| 領域 | frontend |
 | 日期 | 2026-12-13 |
 | 影響範圍 | `website/features/seller-center/products/`、`website/features/seller-center/inventory/InventoryPage.tsx`、`website/features/product-editor/` |
 | 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D95、B4-6b2d、B4-6b3；ADR `2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md` |
