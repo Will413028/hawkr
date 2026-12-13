@@ -92,6 +92,7 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnPayoutAccountChanged, "payout_account_activated"),
 		notify(in.OnPayoutDeadlineApproaching, "payout_account_deadline"),
 		notify(in.OnRfqPublished, "rfq_invited"),
+		notify(in.OnDelegationSessionEnded, "delegation_session_ended"),
 	}
 }
 

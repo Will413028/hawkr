@@ -4,11 +4,12 @@ import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1
 import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import type { HashtagMatch, ProductAvailability, ProductSort } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { HashtagMatch, ProductAvailability, ProductSort, ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
 import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason, DelegationStatus, RiskLevel } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
@@ -74,6 +75,9 @@ export type UiTextKey =
 	| "catalog.ProductSort.PRODUCT_SORT_RATING"
 	| "catalog.ProductSort.PRODUCT_SORT_RELEVANCE"
 	| "catalog.ProductSort.PRODUCT_SORT_SALES"
+	| "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE"
+	| "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED"
+	| "catalog.ProductStatus.PRODUCT_STATUS_DRAFT"
 	| "chat.Message.unsupported_kind"
 	| "chat.Preview.erased"
 	| "chat.Preview.hidden"
@@ -201,6 +205,10 @@ export type UiTextKey =
 	| "delegation.RiskLevel.RISK_LEVEL_LOW"
 	| "delegation.RiskLevel.RISK_LEVEL_MEDIUM"
 	| "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS"
@@ -663,6 +671,18 @@ export function catalogProductSort(v: ProductSort): UiMessage | undefined {
 	return { key };
 }
 
+const CATALOG_PRODUCT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductStatus.PRODUCT_STATUS_DRAFT",
+	2: "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE",
+	3: "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED",
+};
+
+export function catalogProductStatus(v: ProductStatus): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 export function chatMessageUnsupportedKind(): UiMessage {
 	return { key: "chat.Message.unsupported_kind" };
 }
@@ -1010,6 +1030,19 @@ const DELEGATION_RISK_LEVEL_OPERATION_BADGE: Readonly<Partial<Record<number, UiT
 
 export function delegationRiskLevelOperationBadge(v: RiskLevel): UiMessage | undefined {
 	const key = DELEGATION_RISK_LEVEL_OPERATION_BADGE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_SELLER_DELEGATION_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE",
+	2: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED",
+	3: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED",
+	4: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED",
+};
+
+export function delegationSellerDelegationState(v: SellerDelegationState): UiMessage | undefined {
+	const key = DELEGATION_SELLER_DELEGATION_STATE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

@@ -242,6 +242,28 @@ func (t Text) CatalogProductSort(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) CatalogProductStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DRAFT":
+			return "Draft", true
+		case "ACTIVE":
+			return "Active", true
+		case "ARCHIVED":
+			return "Archived", true
+		}
+	}
+	switch v {
+	case "DRAFT":
+		return "草稿", true
+	case "ACTIVE":
+		return "上架中", true
+	case "ARCHIVED":
+		return "已下架", true
+	}
+	return "", false
+}
+
 func (t Text) ChatMessageUnsupportedKind() string {
 	if t.Locale() == EN {
 		return "Unsupported message"
@@ -775,6 +797,32 @@ func (t Text) DelegationRiskLevelOperationBadge(v string) (string, bool) {
 	switch v {
 	case "HIGH":
 		return "風險操作", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationSellerDelegationState(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ACTIVE":
+			return "In progress", true
+		case "ENDED":
+			return "Ended", true
+		case "EXPIRED":
+			return "Expired", true
+		case "REVOKED":
+			return "Revoked by the platform", true
+		}
+	}
+	switch v {
+	case "ACTIVE":
+		return "進行中", true
+	case "ENDED":
+		return "已結束", true
+	case "EXPIRED":
+		return "已到期", true
+	case "REVOKED":
+		return "已由平台撤銷", true
 	}
 	return "", false
 }

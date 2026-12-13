@@ -142,8 +142,8 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 44 {
-		t.Fatalf("worker app periodic jobs = %d, want 44", got)
+	if got := len(app.graph.periodic); got != 45 {
+		t.Fatalf("worker app periodic jobs = %d, want 45", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.order_provisioning", "crm.erase_party", "crm.erase_sweep",

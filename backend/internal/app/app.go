@@ -77,7 +77,7 @@ import (
 
 const shutdownTimeout = 30 * time.Second
 
-const usage = "可用的子命令：serve、worker、migrate、dev-token、dev-seed、reannounce-exposures、delegation-eligibility、admin-role、admin-audit、social-recount"
+const usage = "可用的子命令：serve、worker、migrate、dev-token、dev-seed、delegation-eligibility、admin-role、admin-audit、social-recount"
 
 type ServeApp struct {
 	run      func(context.Context) error
@@ -251,8 +251,6 @@ func run(ctx context.Context, args []string) error {
 		return runDevToken(ctx, args[1:], os.Stdout, os.Stderr)
 	case "dev-seed":
 		return runDevSeed(ctx, args[1:], os.Stdout)
-	case "reannounce-exposures":
-		return runReannounceExposures(ctx, args[1:], os.Stdout)
 	case "delegation-eligibility":
 		return runDelegationEligibility(ctx, args[1:])
 	case "admin-role":
@@ -632,6 +630,7 @@ type workerAssemblyDeps struct {
 	Publisher         *rabbitmq.Worker
 	Identity          *identity.Module
 	ContentMatch      *contentmatch.Module
+	Delegation        *delegation.Module
 }
 
 func (deps workerAssemblyDeps) validate() error {
@@ -649,6 +648,9 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.ContentMatch == nil {
 		return errors.New("app: missing required worker dependency ContentMatch")
+	}
+	if deps.Delegation == nil {
+		return errors.New("app: missing required worker dependency Delegation")
 	}
 	if deps.Sellers == nil {
 		return errors.New("app: missing required worker dependency Sellers")
@@ -793,6 +795,8 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.IM.AddWorkers)
 	registry.addWorkers(deps.Moderation.AddWorkers)
 	registry.addWorkers(deps.Notification.AddWorkers)
+	registry.addWorkers(deps.Delegation.AddWorkers)
+	registry.addPeriodic(deps.Delegation.PeriodicJobs())
 	registry.addWorkers(deps.Discovery.AddWorkers)
 	registry.addWorkers(deps.Deletion.AddWorkers)
 	river.AddWorker(registry.workers, deps.Publisher)
@@ -1039,7 +1043,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
-		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch,
+		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch, Delegation: del,
 	})
 	if err != nil {
 		return nil, err

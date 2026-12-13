@@ -1,0 +1,4 @@
+ALTER TABLE "delegation"."delegated_operation_sessions" ADD COLUMN "end_reason" text NULL;
+UPDATE "delegation"."delegated_operation_sessions" SET "end_reason" = CASE WHEN "status" = 'REVOKED' THEN 'REVOKED' ELSE 'ENDED_BY_OPERATOR' END WHERE "ended_at" IS NOT NULL;
+ALTER TABLE "delegation"."delegated_operation_sessions" ADD CONSTRAINT "delegated_operation_sessions_end_reason_check" CHECK ((end_reason IS NULL) OR (end_reason = ANY (ARRAY['ENDED_BY_OPERATOR'::text, 'OPERATOR_SIGNED_OUT'::text, 'STORE_UNAVAILABLE'::text, 'REVOKED'::text, 'OPERATOR_DEAUTHORIZED'::text, 'STORE_AUTHORIZATION_REVOKED'::text, 'EXPIRED'::text, 'IDLE_EXPIRED'::text]))), ADD CONSTRAINT "delegated_operation_sessions_ended_check" CHECK ((ended_at IS NULL) = (end_reason IS NULL));
+CREATE INDEX "idx_delegated_operation_sessions_unfinished" ON "delegation"."delegated_operation_sessions" ("expires_at") WHERE ((ended_at IS NULL) AND (status = 'ACTIVE'::text));

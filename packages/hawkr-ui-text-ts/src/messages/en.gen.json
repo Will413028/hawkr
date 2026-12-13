@@ -95,6 +95,11 @@
       "PRODUCT_SORT_RATING": "評分最高",
       "PRODUCT_SORT_RELEVANCE": "推薦",
       "PRODUCT_SORT_SALES": "銷量最高"
+    },
+    "ProductStatus": {
+      "PRODUCT_STATUS_ACTIVE": "Active",
+      "PRODUCT_STATUS_ARCHIVED": "Archived",
+      "PRODUCT_STATUS_DRAFT": "Draft"
     }
   },
   "chat": {
@@ -284,6 +289,12 @@
       "operation_badge": {
         "RISK_LEVEL_HIGH": "風險操作"
       }
+    },
+    "SellerDelegationState": {
+      "SELLER_DELEGATION_STATE_ACTIVE": "In progress",
+      "SELLER_DELEGATION_STATE_ENDED": "Ended",
+      "SELLER_DELEGATION_STATE_EXPIRED": "Expired",
+      "SELLER_DELEGATION_STATE_REVOKED": "Revoked by the platform"
     }
   },
   "discovery": {

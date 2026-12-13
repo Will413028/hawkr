@@ -27,6 +27,7 @@ CREATE TABLE delegation.delegated_operation_sessions (
     expires_at               TIMESTAMPTZ  NOT NULL,
     last_active_at           TIMESTAMPTZ  NOT NULL,
     ended_at                 TIMESTAMPTZ,
+    end_reason               TEXT,
     revoked_at               TIMESTAMPTZ,
     revoked_by_admin_id      BIGINT,
     revoke_reason            TEXT,
@@ -53,6 +54,13 @@ CREATE TABLE delegation.delegated_operation_sessions (
         last_active_at >= issued_at AND last_active_at <= expires_at
     ),
     CONSTRAINT delegated_operation_sessions_revision_check CHECK (revision >= 0),
+    CONSTRAINT delegated_operation_sessions_end_reason_check CHECK (
+        end_reason IS NULL OR end_reason::text IN (
+            'ENDED_BY_OPERATOR', 'OPERATOR_SIGNED_OUT', 'STORE_UNAVAILABLE', 'REVOKED',
+            'OPERATOR_DEAUTHORIZED', 'STORE_AUTHORIZATION_REVOKED', 'EXPIRED', 'IDLE_EXPIRED'
+        )
+    ),
+    CONSTRAINT delegated_operation_sessions_ended_check CHECK ((ended_at IS NULL) = (end_reason IS NULL)),
     CONSTRAINT delegated_operation_sessions_revoked_check CHECK ((status = 'REVOKED') = (revoked_at IS NOT NULL)),
     CONSTRAINT delegated_operation_sessions_revoke_reason_check CHECK (
         revoke_reason IS NULL OR char_length(revoke_reason) BETWEEN 1 AND 200
@@ -101,6 +109,8 @@ CREATE INDEX idx_delegated_operation_sessions_actor_created_at
     ON delegation.delegated_operation_sessions (actor_admin_id, created_at DESC);
 CREATE INDEX idx_delegated_operation_sessions_store_created_at
     ON delegation.delegated_operation_sessions (target_store_id, created_at DESC);
+CREATE INDEX idx_delegated_operation_sessions_unfinished
+    ON delegation.delegated_operation_sessions (expires_at) WHERE ended_at IS NULL AND status = 'ACTIVE';
 
 CREATE TABLE delegation.seller_delegation_authorizations (
     id                   UUID         PRIMARY KEY,

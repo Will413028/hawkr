@@ -278,6 +278,54 @@ func ContentSourceSocial(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言", Locale: uitext.ZhTW}
 }
 
+type DelegationSessionEndedBodyArgs struct {
+	Changes int
+	Reads   int
+	Reason  string
+	Reveals int
+	Time    string
+}
+
+func DelegationSessionEndedBody(l uitext.Locale, a DelegationSessionEndedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff finished operating your store on " + a.Time + ". Reason: " + a.Reason + ". During the session they read " + strconv.Itoa(a.Reads) + " times, changed " + strconv.Itoa(a.Changes) + " times and viewed full personal details " + strconv.Itoa(a.Reveals) + " times. See the activity log in the seller center.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員於 " + a.Time + " 結束了對你店家的代行，理由：" + a.Reason + "。期間讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。詳情請到賣家中心的代行紀錄。", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedReasonContentGovernance(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "content governance", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "內容治理", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedReasonPlatformMaintenance(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "platform maintenance", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台維運", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedReasonSellerRequest(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "at the seller's request", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "應賣家要求", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff finished operating your store", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員的代行已結束", Locale: uitext.ZhTW}
+}
+
 func DeviceAppInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

@@ -47,12 +47,12 @@ var adjudicatedEvents = map[string][]string{
 	"payment.PayoutAccountChanged":      {"payout_account_activated"},
 	"payment.PayoutDeadlineApproaching": {"payout_account_deadline"},
 	"procurement.RfqPublished":          {"rfq_invited"},
+	"delegation.SessionEnded":           {"delegation_session_ended"},
 }
 
 var notNotifiedEvents = []string{
 	"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired",
 	"buyer.FavoriteAdded", "buyer.FavoriteRemoved", "buyer.ProductViewed",
-	"seller.StoreExposureChanged",
 	"seller.MeasureRequestSubmitted", "seller.MeasureRequestClosed", "seller.KYCSubmitted", "seller.KYCCancelled",
 }
 

@@ -66,6 +66,7 @@ type auditor interface {
 	ConfirmDelegationAudit(ctx context.Context, in model.AuditConfirmInput) (model.AuditLog, error)
 	ConfirmDelegationAudits(ctx context.Context, items []model.AuditConfirmInput) ([]model.AuditLog, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
+	StoreSessionActions(ctx context.Context, storeID, sessionID int64, p model.DelegationPaging) (model.SellerActionPage, error)
 }
 
 type Module struct {
@@ -115,7 +116,7 @@ func New(d Deps) *Module {
 	}
 	storeState := storeStateOf(d.Seller)
 	s := session.New(session.Deps{
-		DB: d.DB, Identity: d.Identity, StoreState: storeState,
+		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, StoreState: storeState,
 		CancelSchedules: func(ctx context.Context, sessionIDs []int64) error {
 			refs := make([]string, len(sessionIDs))
 			for i, id := range sessionIDs {

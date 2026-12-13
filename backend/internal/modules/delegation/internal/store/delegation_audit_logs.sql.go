@@ -862,6 +862,144 @@ func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegatio
 	return items, nil
 }
 
+const listStoreSessionActions = `-- name: ListStoreSessionActions :many
+SELECT id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at FROM delegation.admin_operation_audit_logs
+WHERE session_id = $1 AND target_store_id = $2
+  AND result IN ('SUCCEEDED', 'FAILED')
+  AND ($3::timestamptz IS NULL
+       OR (created_at, id) < ($3::timestamptz, $4::uuid))
+ORDER BY created_at DESC, id DESC
+LIMIT $5
+`
+
+type ListStoreSessionActionsParams struct {
+	SessionID      int64
+	TargetStoreID  int64
+	AfterCreatedAt *time.Time
+	AfterID        pgtype.UUID
+	RowLimit       int32
+}
+
+func (q *Queries) ListStoreSessionActions(ctx context.Context, arg ListStoreSessionActionsParams) ([]DelegationAdminOperationAuditLog, error) {
+	rows, err := q.db.Query(ctx, listStoreSessionActions,
+		arg.SessionID,
+		arg.TargetStoreID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DelegationAdminOperationAuditLog{}
+	for rows.Next() {
+		var i DelegationAdminOperationAuditLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.ActorAdminID,
+			&i.ActorDisplayName,
+			&i.TargetStoreID,
+			&i.TargetSellerAccountID,
+			&i.TargetStoreName,
+			&i.Origin,
+			&i.Capability,
+			&i.Action,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.ResourceName,
+			&i.Result,
+			&i.BizCode,
+			&i.FailureReason,
+			&i.RequestID,
+			&i.CorrelationID,
+			&i.IdempotencyKey,
+			&i.PayloadHash,
+			&i.BeforeSnapshot,
+			&i.AfterSnapshot,
+			&i.ChangedFields,
+			&i.ResourceVersionBefore,
+			&i.ResourceVersionAfter,
+			&i.UserAgent,
+			&i.RiskLevel,
+			&i.CreatedAt,
+			&i.ConfirmedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sessionActionCounts = `-- name: SessionActionCounts :one
+SELECT
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ'))::bigint AS read_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
+FROM delegation.admin_operation_audit_logs
+WHERE session_id = $1
+`
+
+type SessionActionCountsRow struct {
+	ReadCount   int64
+	RevealCount int64
+	ChangeCount int64
+}
+
+func (q *Queries) SessionActionCounts(ctx context.Context, sessionID int64) (SessionActionCountsRow, error) {
+	row := q.db.QueryRow(ctx, sessionActionCounts, sessionID)
+	var i SessionActionCountsRow
+	err := row.Scan(&i.ReadCount, &i.RevealCount, &i.ChangeCount)
+	return i, err
+}
+
+const sessionActionCountsOf = `-- name: SessionActionCountsOf :many
+SELECT session_id,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ'))::bigint AS read_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
+FROM delegation.admin_operation_audit_logs
+WHERE session_id = ANY($1::bigint[])
+GROUP BY session_id
+`
+
+type SessionActionCountsOfRow struct {
+	SessionID   int64
+	ReadCount   int64
+	RevealCount int64
+	ChangeCount int64
+}
+
+func (q *Queries) SessionActionCountsOf(ctx context.Context, sessionIds []int64) ([]SessionActionCountsOfRow, error) {
+	rows, err := q.db.Query(ctx, sessionActionCountsOf, sessionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SessionActionCountsOfRow{}
+	for rows.Next() {
+		var i SessionActionCountsOfRow
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.ReadCount,
+			&i.RevealCount,
+			&i.ChangeCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setAuditLogOutcome = `-- name: SetAuditLogOutcome :one
 UPDATE delegation.admin_operation_audit_logs
 SET resource_id = COALESCE(resource_id, $1::text),

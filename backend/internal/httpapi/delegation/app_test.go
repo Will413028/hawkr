@@ -1,0 +1,134 @@
+package delegation
+
+import (
+	"context"
+	"testing"
+	"time"
+	"uuid"
+
+	"connectrpc.com/connect"
+
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+)
+
+type fakeActivity struct {
+	sessionStores []int64
+	actionStores  []int64
+	sessions      moddelegation.SellerSessionPage
+	actions       moddelegation.SellerActionPage
+}
+
+func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID int64, _ moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error) {
+	f.sessionStores = append(f.sessionStores, storeID)
+	return f.sessions, nil
+}
+
+func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID, _ int64, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
+	f.actionStores = append(f.actionStores, storeID)
+	return f.actions, nil
+}
+
+type fakeStores map[int64]int64
+
+func (s fakeStores) ActingStore(_ context.Context, accountID int64, _ seller.Capability) (seller.Store, error) {
+	return seller.Store{StoreID: s[accountID]}, nil
+}
+
+func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
+	m := &fakeActivity{}
+	h := NewApp(m, fakeStores{5: 77, 6: 88})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	if _, err := h.ListMyDelegationSessions(ctx, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ListMyDelegationActions(ctx, connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "9"})); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.sessionStores) != 1 || m.sessionStores[0] != 77 || len(m.actionStores) != 1 || m.actionStores[0] != 77 {
+		t.Fatalf("模組只收到呼叫者的店家：%v %v", m.sessionStores, m.actionStores)
+	}
+}
+
+func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
+	m := &fakeActivity{sessions: moddelegation.SellerSessionPage{
+		Sessions: []moddelegation.SellerSession{{ID: 1}},
+		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "1"},
+	}}
+	h := NewApp(m, fakeStores{5: 77, 6: 88})
+	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	theirs := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 6})
+	first, err := h.ListMyDelegationSessions(mine, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
+	if err != nil || first.Msg.GetNextPageToken() == "" {
+		t.Fatalf("= %+v, %v", first, err)
+	}
+	if _, err := h.ListMyDelegationSessions(theirs, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{PageToken: first.Msg.GetNextPageToken()})); err == nil {
+		t.Fatal("別家店的 page token 要被拒絕")
+	}
+}
+
+func TestActivityRefusesAdminsAndAnonymousCallers(t *testing.T) {
+	m := &fakeActivity{}
+	h := NewApp(m, fakeStores{5: 77})
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 5})
+	if _, err := h.ListMyDelegationSessions(admin, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
+		t.Fatalf("管理員（含代行的操作者）不能讀：%v", err)
+	}
+	if _, err := h.ListMyDelegationActions(admin, connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "1"})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
+		t.Fatalf("管理員不能讀動作：%v", err)
+	}
+	if _, err := h.ListMyDelegationSessions(context.Background(), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err == nil {
+		t.Fatal("沒有呼叫者要被拒絕")
+	}
+	if len(m.sessionStores)+len(m.actionStores) != 0 {
+		t.Fatal("被拒絕時不碰模組")
+	}
+}
+
+func TestSellerStateIsTheCoarseEndCategory(t *testing.T) {
+	cases := []struct {
+		s    moddelegation.SellerSession
+		want dpb.SellerDelegationState
+	}{
+		{moddelegation.SellerSession{Active: true}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ACTIVE},
+		{moddelegation.SellerSession{EndReason: moddelegation.EndedByOperator}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED},
+		{moddelegation.SellerSession{EndReason: moddelegation.OperatorSignedOut}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED},
+		{moddelegation.SellerSession{EndReason: moddelegation.StoreUnavailable}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED},
+		{moddelegation.SellerSession{EndReason: moddelegation.EndExpired}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_EXPIRED},
+		{moddelegation.SellerSession{EndReason: moddelegation.EndIdleExpired}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_EXPIRED},
+		{moddelegation.SellerSession{}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_EXPIRED},
+		{moddelegation.SellerSession{EndReason: moddelegation.EndRevoked, Revoked: true}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_REVOKED},
+		{moddelegation.SellerSession{EndReason: moddelegation.EndedByOperator, Revoked: true}, dpb.SellerDelegationState_SELLER_DELEGATION_STATE_REVOKED},
+	}
+	for _, c := range cases {
+		if got := sellerStateToProto(c.s); got != c.want {
+			t.Errorf("%+v = %v，要 %v", c.s, got, c.want)
+		}
+	}
+}
+
+func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
+	end := time.Unix(1_800_000_600, 0).UTC()
+	s := sellerSessionPB(moddelegation.SellerSession{
+		ID: 9, DisplayCode: "OPS-0123456789ABC", AdminName: "王小明", Reason: moddelegation.ReasonContentGovernance, CaseReference: "HK-2026-0001",
+		Capabilities: []moddelegation.Capability{moddelegation.CapabilityProductsRead}, IssuedAt: time.Unix(1_800_000_000, 0).UTC(), EndedAt: &end,
+		EndReason: moddelegation.EndedByOperator, ReadCount: 1, ChangeCount: 2, RevealCount: 3,
+	})
+	if s.GetId() != "9" || s.GetAdminDisplayName() != "王小明" || s.GetReason() != dpb.DelegationReason_DELEGATION_REASON_CONTENT_GOVERNANCE ||
+		s.GetCaseReference() != "HK-2026-0001" || len(s.GetCapabilities()) != 1 || !s.GetEndTime().AsTime().Equal(end) ||
+		s.GetReadCount() != 1 || s.GetChangeCount() != 2 || s.GetRevealCount() != 3 || s.GetState() != dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED {
+		t.Fatalf("session = %+v", s)
+	}
+	id := uuid.NewV7()
+	a := sellerActionPB(moddelegation.SellerAction{
+		ID: id, Action: moddelegation.AuditOrderPIIReveal, Capability: moddelegation.CapabilityOrdersRead, ResourceType: moddelegation.ResourceOrder,
+		ResourceID: "O1", ResourceName: "", Result: moddelegation.AuditSucceeded, OccurredAt: end,
+	})
+	if a.GetId() != id.String() || a.GetAction() != dpb.AuditAction_AUDIT_ACTION_ORDER_PII_REVEAL || a.GetResourceType() != dpb.AuditResourceType_AUDIT_RESOURCE_TYPE_ORDER ||
+		a.GetResult() != dpb.AuditResult_AUDIT_RESULT_SUCCEEDED || a.GetCapability() != dpb.Capability_CAPABILITY_ORDERS_READ {
+		t.Fatalf("action = %+v", a)
+	}
+}

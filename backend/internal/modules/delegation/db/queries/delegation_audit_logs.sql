@@ -163,3 +163,29 @@ WHERE l.target_store_id = (SELECT s.target_store_id FROM delegation.delegated_op
   AND l.origin = 'INTERACTIVE' AND l.result = 'SUCCEEDED'
 ORDER BY l.created_at, l.id
 LIMIT 1;
+
+-- name: ListStoreSessionActions :many
+SELECT * FROM delegation.admin_operation_audit_logs
+WHERE session_id = sqlc.arg(session_id) AND target_store_id = sqlc.arg(target_store_id)
+  AND result IN ('SUCCEEDED', 'FAILED')
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: SessionActionCounts :one
+SELECT
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ'))::bigint AS read_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
+FROM delegation.admin_operation_audit_logs
+WHERE session_id = sqlc.arg(session_id);
+
+-- name: SessionActionCountsOf :many
+SELECT session_id,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ'))::bigint AS read_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
+FROM delegation.admin_operation_audit_logs
+WHERE session_id = ANY(sqlc.arg(session_ids)::bigint[])
+GROUP BY session_id;

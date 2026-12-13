@@ -17,7 +17,7 @@ var governanceTypes = []Entry{
 	storeSuspended, storeUnsuspended, storeContentTakenDown,
 	storeMeasureIssued, storeMeasureRevised, storeMeasureEnded, storeMeasureRevoked, storeMeasureRequestDecided,
 	kycApproved, kycRejected, storeCaseInquiry,
-	storePendingDeletion, buyerDeletionRequested,
+	storePendingDeletion, buyerDeletionRequested, delegationSessionEnded,
 	payoutAccountActivated, payoutAccountDeadline, rfqInvited,
 	contentHidden, contentRestored, authorWarned,
 	reportReceived, storeReportReceived, reportResolved, storeReportResolved,
@@ -97,6 +97,7 @@ func measurePath(id uuid.UUID) string { return "/seller/measures/" + id.String()
 
 const (
 	sellerSuspendedPath  = "/seller-center/suspended"
+	sellerDelegationPath = "/seller-center/delegation-activity"
 	sellerOnboardingPath = "/seller/onboarding"
 	sellerWalletPath     = "/seller-center/wallet"
 )
@@ -913,3 +914,55 @@ var (
 	moderationCaseClosedBuyers = caseClosedParent(ModerationCaseClosedParents[0], "report_resolved", model.AudienceBuyer)
 	moderationCaseClosedStores = caseClosedParent(ModerationCaseClosedParents[1], "store_report_resolved", model.AudienceStore)
 )
+
+const (
+	DelegationReasonSellerRequest       = "SELLER_REQUEST"
+	DelegationReasonPlatformMaintenance = "PLATFORM_MAINTENANCE"
+	DelegationReasonContentGovernance   = "CONTENT_GOVERNANCE"
+)
+
+type DelegationSessionEndedParams struct {
+	StoreID     int64     `json:"store_id"`
+	SessionID   int64     `json:"session_id"`
+	Reason      string    `json:"reason"`
+	ReadCount   int64     `json:"read_count"`
+	ChangeCount int64     `json:"change_count"`
+	RevealCount int64     `json:"reveal_count"`
+	OccurredAt  time.Time `json:"occurred_at"`
+}
+
+func delegationReasonText(l uitext.Locale, reason string) (string, error) {
+	switch reason {
+	case DelegationReasonSellerRequest:
+		return text.DelegationSessionEndedReasonSellerRequest(l).Text, nil
+	case DelegationReasonPlatformMaintenance:
+		return text.DelegationSessionEndedReasonPlatformMaintenance(l).Text, nil
+	case DelegationReasonContentGovernance:
+		return text.DelegationSessionEndedReasonContentGovernance(l).Text, nil
+	}
+	return "", fmt.Errorf("代行理由 %q 沒有文案", reason)
+}
+
+var delegationSessionEnded = Define(withStore(Definition[DelegationSessionEndedParams]{
+	Name:              "delegation_session_ended",
+	IdempotencySource: "delegation.SessionEnded.SessionID",
+	IdempotencyKey:    func(p DelegationSessionEndedParams) string { return strconv.FormatInt(p.SessionID, 10) },
+	OccurredAt:        func(p DelegationSessionEndedParams) time.Time { return p.OccurredAt },
+	Expand:            storeExpand(func(p DelegationSessionEndedParams) int64 { return p.StoreID }),
+	Text: func(l uitext.Locale, p DelegationSessionEndedParams) (Content, error) {
+		reason, err := delegationReasonText(l, p.Reason)
+		if err != nil {
+			return Content{}, err
+		}
+		return Content{
+			Title: text.DelegationSessionEndedTitle(l),
+			Body: text.DelegationSessionEndedBody(l, text.DelegationSessionEndedBodyArgs{
+				Time: messageTime(l, p.OccurredAt), Reason: reason, Reads: int(p.ReadCount), Changes: int(p.ChangeCount), Reveals: int(p.RevealCount),
+			}),
+		}, nil
+	},
+	DeepLink: func(DelegationSessionEndedParams) string { return sellerDelegationPath },
+	Example: DelegationSessionEndedParams{
+		StoreID: 11, SessionID: 5, Reason: DelegationReasonSellerRequest, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
+	},
+}, inboxPushEmail))

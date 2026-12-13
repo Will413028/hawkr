@@ -1,0 +1,67 @@
+{
+ "mutants": [
+  {
+   "id": "sessions-list-ignores-the-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "WHERE target_store_id = $1\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::bigint))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
+   "new": "WHERE $1::bigint > 0\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::bigint))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
+   "test": "internal/modules/delegation ^TestStoreActivityShowsOnlyThatStoresSessionsAndActions$",
+   "why": "the seller session list stops filtering by the caller's store"
+  },
+  {
+   "id": "session-lookup-ignores-the-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "WHERE id = $1 AND target_store_id = $2\n`",
+   "new": "WHERE id = $1 AND $2::bigint > 0\n`",
+   "test": "internal/modules/delegation ^TestStoreActivityShowsOnlyThatStoresSessionsAndActions$",
+   "why": "another store's session id opens its action list"
+  },
+  {
+   "id": "finish-sends-no-summary",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/session/finish.go",
+   "old": "\t\tfor _, r := range rows {",
+   "new": "\t\tfor _, r := range rows[:0] {",
+   "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
+   "why": "finishing a session no longer publishes the summary event"
+  },
+  {
+   "id": "finish-drops-the-ended-at-guard",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "WHERE status = 'ACTIVE' AND ended_at IS NULL\n  AND ($9::bigint IS NULL OR id = $9::bigint)",
+   "new": "WHERE status = 'ACTIVE'\n  AND ($9::bigint IS NULL OR id = $9::bigint)",
+   "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
+   "why": "finishing an already ended session transitions it again, so the summary is sent twice"
+  },
+  {
+   "id": "sweep-does-not-end-expired-sessions",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/session/finish.go",
+   "old": "m.finish(ctx, finishInput{Scope: scopeStale})",
+   "new": "m.finish(ctx, finishInput{Scope: scopeLive})",
+   "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
+   "why": "the expiry sweep stops ending expired sessions"
+  },
+  {
+   "id": "summary-key-is-not-the-session",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return strconv.FormatInt(p.SessionID, 10) },",
+   "new": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return uuid.NewV7().String() },",
+   "test": "internal/modules/notification ^TestDelegationSessionEndedSendsOneSummaryPerSession$",
+   "why": "a replayed session end creates a second summary notification"
+  },
+  {
+   "id": "website-next-page-drops-the-token",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/repo.ts",
+   "old": "pageSize: params.pageSize ?? DELEGATION_SESSIONS_PAGE_SIZE,\n\t\tpageToken: params.pageToken ?? \"\",",
+   "new": "pageSize: params.pageSize ?? DELEGATION_SESSIONS_PAGE_SIZE,\n\t\tpageToken: \"\",",
+   "test": "features/seller-delegation-activity/repo.unit.test.ts sends the previous page token to get the next page",
+   "why": "the next page request stops carrying the previous page token"
+  }
+ ]
+}

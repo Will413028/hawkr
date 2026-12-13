@@ -73,6 +73,7 @@ type DelegationDelegatedOperationSession struct {
 	ExpiresAt             time.Time
 	LastActiveAt          time.Time
 	EndedAt               *time.Time
+	EndReason             *string
 	RevokedAt             *time.Time
 	RevokedByAdminID      *int64
 	RevokeReason          *string

@@ -28,8 +28,11 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 ## 3. 工作階段
 
-- 狀態只儲存 `ACTIVE`、`REVOKED`（儲存的代碼一律 UPPER_SNAKE；舊 gRPC 與事件對外仍是小寫，由 legacy delegationservice 轉換）。hard 到期（1800 秒）與閒置到期（900 秒）在讀取時推導，所有「進行中」查詢都含兩個到期述詞。
+- 狀態只儲存 `ACTIVE`、`REVOKED`（儲存的代碼一律 UPPER_SNAKE；舊 gRPC 與事件對外仍是小寫，由 legacy delegationservice 轉換）。hard 到期（1800 秒）與閒置到期（900 秒）在讀取時推導（掃描寫入 `ended_at` 之前也是），所有「進行中」查詢都含兩個到期述詞。
 - 結束代行把 `ended_at` 設為現在、`expires_at` 取 `LEAST(expires_at, 現在)`（不早於 `issued_at` 加一秒），`revision` 加一；對已終止的 session 重放是冪等。
+- 結束只有一個轉移點（B4-6b2f，D94）：`FinishDelegationSessions` 以 `WHERE status = 'ACTIVE' AND ended_at IS NULL` 一次性轉移，同 transaction 寫 `end_reason` 並發 `delegation.SessionEnded`；對已結束的 session 再結束回 0 列、不再發事件。主動結束、登出、店家不可代行、撤銷、撤回角色或資格、撤回店家授權、到期七條路徑都經它，`TestOnlyFinishWritesEndedAt` 守住查詢檔只有它寫 `ended_at`。事後撤銷已結束的 session 只把狀態改 `REVOKED`（`MarkEndedDelegationRevoked`），不改 `end_reason`、不再發事件。
+- `end_reason` 儲存細：`ENDED_BY_OPERATOR`、`OPERATOR_SIGNED_OUT`、`STORE_UNAVAILABLE`、`REVOKED`、`OPERATOR_DEAUTHORIZED`、`STORE_AUTHORIZATION_REVOKED`、`EXPIRED`、`IDLE_EXPIRED`（DB CHECK 與 `ended_at` 同有同無）；到期以掃描寫入，`ended_at` 是 `LEAST(expires_at, last_active_at + 900 秒)`。
+- 到期掃描：river periodic job `delegation.expire_sessions` 每 1 分鐘（`RunOnStart`）呼叫 `SweepExpiredDelegations`，把已到期（hard 或閒置）且 `ended_at` 為空的 session 走同一個 finish。掃描停擺只延遲摘要，請求仍由讀取時推導的到期擋住。
 - `revision` 只在結束與撤銷時增加；輪詢、活動延長與代行讀寫不改它。session 列永不硬刪，只有 `admin_eligibilities` 會 `DELETE`。
 - 輪詢（`ResolveDelegation` 的 activity 為假）不延長閒置期限；代行資源的反查（activity 為真）才會延長。
 - 管理員同時只代行一家、店家同時只被一位管理員代行，由 partial unique index 與寫入檢查守住。
@@ -114,3 +117,12 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 能力目錄的風險與相依由模組的 `Capability.RiskLevel()` 與 `DependsOn()` 提供（原本只在舊 gateway）：`storefront.write` 依 `storefront.read`；`products.write` 依 `products.read`；`products.publish` 依 `products.read`、`products.write`；`posts.write` 依 `posts.read`；`posts.publish` 依 `posts.read`、`posts.write`；`products.delete` 不依賴其他能力。模組的 `ValidateCapabilities` 在開始、開通與調整三個入口強制，缺相依回 `INVALID_ARGUMENT`，handler 不重複檢查。調整授權不改工作階段儲存的能力，但進行中的請求以開始時的能力與當下授權的交集判斷（D92，見 §3）：調降立即生效，撤回授權仍會撤銷工作階段。
 - 稽核回應不含 `idempotency_key`、`resource_image_key`、`biz_code`、`biz_code_label`、`action_label`；動作文字由 uitext 目錄（`AuditAction`）提供，失敗文字是開放字串 `failure_reason`；`changed_fields[].label` 是儲存的資料。
 - 預檢不允許時以 `PreflightDenial` enum 回原因（不再回 `denied_label` 文字），文字在 uitext 目錄；其餘拒絕沿用模組的錯誤文字。
+
+## 11. 賣家代行活動頁與結束摘要（B4-6b2f，D76、D94）
+
+- 賣家讀自己店家的代行紀錄走 `hawkr.delegation.v1alpha1.DelegationAppService`，兩個唯讀方法，沒有任何寫入方法：操作者與管理員不能關閉、刪除或修改這份紀錄。呼叫者必須是帳號（`PrincipalAccount`），管理員或代行的 credential 回 `PERMISSION_DENIED`；店家由呼叫者帳號的現任店家決定（`ActingStore`，能力 `CapAccountSelfRead`），請求沒有店家 ID 欄位，所以讀不到別家店。
+- `ListMyDelegationSessions`：本店所有代行 session，新到舊（`created_at`、`id` 倒序），含進行中與已結束，不隱藏任何一筆。每筆帶管理員顯示名（`actor_display_name`，建立 session 時的快照，D76 顯示真名）、`reason`、`case_reference`、能力、`start_time`、`end_time`（進行中為空）、`state`、讀取、修改、揭露個資三個動作數。`state` 是粗分類：`ACTIVE`（進行中且未到期）、`ENDED`（`ENDED_BY_OPERATOR`、`OPERATOR_SIGNED_OUT`、`STORE_UNAVAILABLE`）、`EXPIRED`（`EXPIRED`、`IDLE_EXPIRED`，或已過期但掃描還沒寫入）、`REVOKED`（session 狀態為 `REVOKED`，含事後撤銷）。細的 `end_reason` 與 `revoke_reason` 不給賣家（`revoke_reason` 是管理員的自由文字，D94 B5）。
+- `ListMyDelegationActions(session_id)`：該 session 內的動作，新到舊，含讀取與揭露（`ORDER_PII_REVEAL`），列出稽核結果為 `SUCCEEDED` 與 `FAILED` 的列（`PENDING`、`REPLAYED` 不列）。每筆帶動作、能力、資源種類、資源 ID 與名稱、結果、時間；不帶變更前後內容、request_id、user agent。`session_id` 不屬於呼叫者的店家與不存在一樣回 `NOT_FOUND`。
+- 分頁：兩個方法都是 token 分頁（`page_size` 預設 20、上限 50；`page_token` 不透明並綁定呼叫者的店家與 session，換店家或換 session 重用回 `INVALID_ARGUMENT`）；沒有總數。
+- 動作數只算 `SUCCEEDED` 的稽核列：讀取（`*_READ`）、揭露（`ORDER_PII_REVEAL`）、修改（其餘，不含 `AUDIT_CORRECTION`）。目前成功的讀取沒有寫稽核列（只有被拒絕的讀取寫 `FAILED`，見 §9），所以讀取數是 0，直到成功的讀取也進稽核表。
+- 結束摘要：`delegation.SessionEnded{EventID, OccurredAt, SessionID, StoreID, SellerAccountID, Reason, EndReason, ReadCount, ChangeCount, RevealCount}` 在 finish 的 transaction 內發布，notification 訂閱後建立型別 `delegation_session_ended` 的通知給該店（分類 `CategoryAccount`：站內與 email 不可關，推播可關；渠道站內、推播、email）。冪等鍵是 session ID，所以事件重送也只有一則。通知文字只寫「平台人員」、理由類別與三個動作數，不放姓名（參數快照不存第三方名稱）；讀取與揭露不另發通知。目前的 zh-TW 與 en 文字是暫時的開發者字串，深連結 `/seller-center/delegation-activity` 的頁面還沒建。

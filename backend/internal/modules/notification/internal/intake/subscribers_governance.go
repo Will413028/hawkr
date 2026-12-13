@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -181,4 +182,11 @@ func (s *Service) OnRfqPublished(ctx context.Context, e procurement.RfqPublished
 		}
 	}
 	return nil
+}
+
+func (s *Service) OnDelegationSessionEnded(ctx context.Context, e delegation.SessionEnded) error {
+	return s.Accept(ctx, "delegation_session_ended", registry.DelegationSessionEndedParams{
+		StoreID: e.StoreID, SessionID: e.SessionID, Reason: string(e.Reason),
+		ReadCount: e.ReadCount, ChangeCount: e.ChangeCount, RevealCount: e.RevealCount, OccurredAt: e.OccurredAt,
+	})
 }

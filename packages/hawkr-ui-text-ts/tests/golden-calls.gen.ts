@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminCatalogCollectionKind, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationAuditResultPendingNotice, delegationCapability, delegationDelegationReason, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { adminCatalogCollectionKind, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationAuditResultPendingNotice, delegationCapability, delegationDelegationReason, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
 import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
@@ -68,6 +68,10 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.catalog.v1alpha1.ProductSort.PRODUCT_SORT_RELEVANCE": 6,
 	"hawkr.catalog.v1alpha1.ProductSort.PRODUCT_SORT_SALES": 4,
 	"hawkr.catalog.v1alpha1.ProductSort.PRODUCT_SORT_UNSPECIFIED": 0,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_ACTIVE": 2,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_ARCHIVED": 3,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_DRAFT": 1,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_UNSPECIFIED": 0,
 	"hawkr.common.v1alpha1.PolicyCategory.POLICY_CATEGORY_COUNTERFEIT": 6,
 	"hawkr.common.v1alpha1.PolicyCategory.POLICY_CATEGORY_FAKE_CERTIFICATION": 5,
 	"hawkr.common.v1alpha1.PolicyCategory.POLICY_CATEGORY_FOOD_SAFETY": 1,
@@ -178,6 +182,11 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_LOW": 1,
 	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_MEDIUM": 2,
 	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE": 1,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED": 2,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED": 3,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED": 4,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_UNSPECIFIED": 0,
 	"hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION": 1,
 	"hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_POSTS": 3,
 	"hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS": 2,
@@ -524,6 +533,9 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "catalog.ProductSort": {
 		return catalogProductSort(num("hawkr.catalog.v1alpha1.ProductSort", c.value));
 	}
+	case "catalog.ProductStatus": {
+		return catalogProductStatus(num("hawkr.catalog.v1alpha1.ProductStatus", c.value));
+	}
 	case "chat.Message.unsupported_kind": {
 		return chatMessageUnsupportedKind();
 	}
@@ -610,6 +622,9 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "delegation.RiskLevel.operation_badge": {
 		return delegationRiskLevelOperationBadge(num("hawkr.delegation.v1alpha1.RiskLevel", c.value));
+	}
+	case "delegation.SellerDelegationState": {
+		return delegationSellerDelegationState(num("hawkr.delegation.v1alpha1.SellerDelegationState", c.value));
 	}
 	case "discovery.HomeBlockKind": {
 		return discoveryHomeBlockKind(num("hawkr.discovery.v1alpha1.HomeBlockKind", c.value));

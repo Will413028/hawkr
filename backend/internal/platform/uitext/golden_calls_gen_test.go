@@ -70,6 +70,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.CatalogProductAvailability(goldenEnum(c.Value, "PRODUCT_AVAILABILITY_"))
 	case "catalog.ProductSort":
 		return t.CatalogProductSort(goldenEnum(c.Value, "PRODUCT_SORT_"))
+	case "catalog.ProductStatus":
+		return t.CatalogProductStatus(goldenEnum(c.Value, "PRODUCT_STATUS_"))
 	case "chat.Message.unsupported_kind":
 		return t.ChatMessageUnsupportedKind(), true
 	case "chat.Preview.erased":
@@ -129,6 +131,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.DelegationRiskLevel(goldenEnum(c.Value, "RISK_LEVEL_"))
 	case "delegation.RiskLevel.operation_badge":
 		return t.DelegationRiskLevelOperationBadge(goldenEnum(c.Value, "RISK_LEVEL_"))
+	case "delegation.SellerDelegationState":
+		return t.DelegationSellerDelegationState(goldenEnum(c.Value, "SELLER_DELEGATION_STATE_"))
 	case "discovery.HomeBlockKind":
 		return t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
 	case "media.RejectReason":

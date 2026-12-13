@@ -382,7 +382,7 @@
       "name": "hawkr.catalog.v1alpha1.ProductStatus",
       "tsName": "ProductStatus",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
@@ -529,6 +529,13 @@
       "name": "hawkr.delegation.v1alpha1.RiskLevel",
       "tsName": "RiskLevel",
       "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.SellerDelegationState",
+      "tsName": "SellerDelegationState",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb",
       "inCatalog": true,
       "serverOwned": false
     },

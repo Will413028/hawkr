@@ -90,6 +90,21 @@
     "content_source.social": {
       "message": "comment"
     },
+    "delegation_session_ended.body": {
+      "message": "Platform staff finished operating your store on {time}. Reason: {reason}. During the session they read {reads} times, changed {changes} times and viewed full personal details {reveals} times. See the activity log in the seller center."
+    },
+    "delegation_session_ended.reason_content_governance": {
+      "message": "content governance"
+    },
+    "delegation_session_ended.reason_platform_maintenance": {
+      "message": "platform maintenance"
+    },
+    "delegation_session_ended.reason_seller_request": {
+      "message": "at the seller's request"
+    },
+    "delegation_session_ended.title": {
+      "message": "Platform staff finished operating your store"
+    },
     "device_app.invalid": {
       "message": "The app for the push token must be the buyer app or the seller app."
     },

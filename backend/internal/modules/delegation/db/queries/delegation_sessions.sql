@@ -79,22 +79,6 @@ WHERE target_store_id = sqlc.arg(target_store_id)
   AND sqlc.arg(now)::timestamptz < expires_at
   AND last_active_at > sqlc.arg(idle_since)::timestamptz;
 
--- name: EndStaleDelegationSessions :execrows
-UPDATE delegation.delegated_operation_sessions
-SET ended_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz
-WHERE status = 'ACTIVE' AND ended_at IS NULL
-  AND (expires_at <= sqlc.arg(now)::timestamptz OR last_active_at <= sqlc.arg(idle_since)::timestamptz)
-  AND (actor_admin_id = sqlc.arg(actor_admin_id) OR target_store_id = sqlc.arg(target_store_id));
-
--- name: EndDelegationSession :execrows
-UPDATE delegation.delegated_operation_sessions
-SET ended_at = sqlc.arg(now)::timestamptz,
-    expires_at = GREATEST(issued_at + INTERVAL '1 second',
-                          LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz))),
-    revision = revision + 1,
-    updated_at = sqlc.arg(now)::timestamptz
-WHERE id = sqlc.arg(id) AND status = 'ACTIVE' AND ended_at IS NULL;
-
 -- name: RedeemDelegationHandoff :one
 UPDATE delegation.delegated_operation_sessions
 SET handoff_code_hash = NULL, credential_hash = sqlc.arg(credential_hash)
@@ -116,83 +100,10 @@ WHERE id = sqlc.arg(id) AND actor_admin_id = sqlc.arg(actor_admin_id)
   AND last_active_at > sqlc.arg(idle_since)::timestamptz
 RETURNING *;
 
--- name: EndActiveDelegationsOfActor :many
-UPDATE delegation.delegated_operation_sessions
-SET ended_at = sqlc.arg(now)::timestamptz,
-    expires_at = GREATEST(issued_at + INTERVAL '1 second',
-                          LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz))),
-    revision = revision + 1,
-    updated_at = sqlc.arg(now)::timestamptz
-WHERE actor_admin_id = sqlc.arg(actor_admin_id)
-  AND status = 'ACTIVE' AND ended_at IS NULL
-  AND sqlc.arg(now)::timestamptz < expires_at
-  AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING id;
-
--- name: EndActiveDelegationsOfStore :many
-UPDATE delegation.delegated_operation_sessions
-SET ended_at = sqlc.arg(now)::timestamptz,
-    expires_at = GREATEST(issued_at + INTERVAL '1 second',
-                          LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz))),
-    revision = revision + 1,
-    updated_at = sqlc.arg(now)::timestamptz
-WHERE target_store_id = sqlc.arg(target_store_id)
-  AND status = 'ACTIVE' AND ended_at IS NULL
-  AND sqlc.arg(now)::timestamptz < expires_at
-  AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING id;
-
 -- name: ListUnrevokedDelegationSessionIDsOfActor :many
 SELECT id FROM delegation.delegated_operation_sessions
 WHERE actor_admin_id = sqlc.arg(actor_admin_id) AND status <> 'REVOKED' AND id = ANY(sqlc.arg(ids)::bigint[])
 ORDER BY id;
-
--- name: RevokeDelegationSession :one
-UPDATE delegation.delegated_operation_sessions
-SET status = 'REVOKED',
-    revoked_at = date_trunc('second', sqlc.arg(now)::timestamptz),
-    ended_at = COALESCE(ended_at, LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz))),
-    revoke_reason = sqlc.arg(revoke_reason)::text,
-    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::bigint,
-    revision = revision + 1,
-    updated_at = sqlc.arg(now)::timestamptz
-WHERE id = sqlc.arg(id) AND revoked_at IS NULL
-  AND (NOT sqlc.arg(only_active)::boolean OR (
-    status = 'ACTIVE' AND ended_at IS NULL
-    AND sqlc.arg(now)::timestamptz < expires_at
-    AND last_active_at > sqlc.arg(idle_since)::timestamptz
-  ))
-RETURNING *;
-
--- name: RevokeActiveDelegationsOfActor :many
-UPDATE delegation.delegated_operation_sessions
-SET status = 'REVOKED',
-    revoked_at = date_trunc('second', sqlc.arg(now)::timestamptz),
-    ended_at = LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz)),
-    revoke_reason = sqlc.arg(revoke_reason)::text,
-    revoked_by_admin_id = sqlc.narg(revoked_by_admin_id)::bigint,
-    revision = revision + 1,
-    updated_at = sqlc.arg(now)::timestamptz
-WHERE actor_admin_id = sqlc.arg(actor_admin_id)
-  AND status = 'ACTIVE' AND ended_at IS NULL
-  AND sqlc.arg(now)::timestamptz < expires_at
-  AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING id;
-
--- name: RevokeActiveDelegationsOfStore :many
-UPDATE delegation.delegated_operation_sessions
-SET status = 'REVOKED',
-    revoked_at = date_trunc('second', sqlc.arg(now)::timestamptz),
-    ended_at = LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz)),
-    revoke_reason = sqlc.arg(revoke_reason)::text,
-    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::bigint,
-    revision = revision + 1,
-    updated_at = sqlc.arg(now)::timestamptz
-WHERE target_store_id = sqlc.arg(target_store_id)
-  AND status = 'ACTIVE' AND ended_at IS NULL
-  AND sqlc.arg(now)::timestamptz < expires_at
-  AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING id;
 
 -- name: ListDelegationSessions :many
 SELECT s.*
@@ -214,3 +125,62 @@ WHERE (sqlc.narg(actor_admin_id)::bigint IS NULL OR s.actor_admin_id = sqlc.narg
   AND (sqlc.arg(display_code)::text = '' OR s.display_code = sqlc.arg(display_code)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR s.issued_at <= sqlc.narg(date_to)::timestamptz);
+
+-- name: FinishDelegationSessions :many
+UPDATE delegation.delegated_operation_sessions
+SET ended_at = CASE
+        WHEN sqlc.arg(scope)::text = 'STALE'
+            THEN LEAST(expires_at, last_active_at + make_interval(secs => sqlc.arg(idle_seconds)::int))
+        WHEN sqlc.arg(revoke)::boolean
+            THEN LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz))
+        ELSE sqlc.arg(now)::timestamptz
+    END,
+    end_reason = CASE
+        WHEN sqlc.arg(scope)::text = 'STALE'
+            THEN CASE WHEN expires_at <= sqlc.arg(now)::timestamptz THEN 'EXPIRED' ELSE 'IDLE_EXPIRED' END
+        ELSE sqlc.arg(end_reason)::text
+    END,
+    expires_at = CASE
+        WHEN sqlc.arg(clamp)::boolean
+            THEN GREATEST(issued_at + INTERVAL '1 second', LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz)))
+        ELSE expires_at
+    END,
+    status = CASE WHEN sqlc.arg(revoke)::boolean THEN 'REVOKED' ELSE status END,
+    revoked_at = CASE WHEN sqlc.arg(revoke)::boolean THEN date_trunc('second', sqlc.arg(now)::timestamptz) ELSE revoked_at END,
+    revoked_by_admin_id = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoked_by_admin_id)::bigint ELSE revoked_by_admin_id END,
+    revoke_reason = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoke_reason)::text ELSE revoke_reason END,
+    revision = revision + 1,
+    updated_at = sqlc.arg(now)::timestamptz
+WHERE status = 'ACTIVE' AND ended_at IS NULL
+  AND (sqlc.narg(id)::bigint IS NULL OR id = sqlc.narg(id)::bigint)
+  AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
+  AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
+  AND CASE sqlc.arg(scope)::text
+        WHEN 'LIVE' THEN sqlc.arg(now)::timestamptz < expires_at AND last_active_at > sqlc.arg(idle_since)::timestamptz
+        WHEN 'STALE' THEN expires_at <= sqlc.arg(now)::timestamptz OR last_active_at <= sqlc.arg(idle_since)::timestamptz
+        ELSE TRUE
+      END
+RETURNING *;
+
+-- name: MarkEndedDelegationRevoked :one
+UPDATE delegation.delegated_operation_sessions
+SET status = 'REVOKED',
+    revoked_at = date_trunc('second', sqlc.arg(now)::timestamptz),
+    revoke_reason = sqlc.arg(revoke_reason)::text,
+    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::bigint,
+    revision = revision + 1,
+    updated_at = sqlc.arg(now)::timestamptz
+WHERE id = sqlc.arg(id) AND revoked_at IS NULL AND ended_at IS NOT NULL
+RETURNING *;
+
+-- name: ListStoreDelegationSessions :many
+SELECT * FROM delegation.delegated_operation_sessions
+WHERE target_store_id = sqlc.arg(target_store_id)
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::bigint))
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: GetStoreDelegationSession :one
+SELECT * FROM delegation.delegated_operation_sessions
+WHERE id = sqlc.arg(id) AND target_store_id = sqlc.arg(target_store_id);

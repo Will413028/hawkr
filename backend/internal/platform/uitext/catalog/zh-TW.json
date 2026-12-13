@@ -227,6 +227,21 @@
       "message": "銷量最高",
       "description": "銷量多到少。"
     },
+    "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE": {
+      "message": "上架中",
+      "description": "商品上架中，店家可曝光時公開可見。",
+      "descriptionOverride": "商品上架中，店家可曝光時公開可見。"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED": {
+      "message": "已下架",
+      "description": "商品由賣家自己下架，商品頁保留但不可購買。",
+      "descriptionOverride": "商品由賣家自己下架，商品頁保留但不可購買。"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_DRAFT": {
+      "message": "草稿",
+      "description": "商品還是草稿，只有賣家看得到。",
+      "descriptionOverride": "商品還是草稿，只有賣家看得到。"
+    },
     "chat.Message.unsupported_kind": {
       "message": "不支援的訊息",
       "description": "訊息的 kind 是 UNSPECIFIED 或 client 不認得的值時，取代內容顯示的文字（MessageKind 的約定：顯示成「不支援的訊息」，不當成錯誤）。"
@@ -787,6 +802,26 @@
     "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH": {
       "message": "風險操作",
       "description": "代行稽核紀錄上的風險標記；只有高風險有標記。（值 RISK_LEVEL_HIGH）"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE": {
+      "message": "進行中",
+      "description": "賣家代行紀錄的狀態：進行中",
+      "descriptionOverride": "賣家代行紀錄的狀態：進行中"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED": {
+      "message": "已結束",
+      "description": "賣家代行紀錄的狀態：已結束",
+      "descriptionOverride": "賣家代行紀錄的狀態：已結束"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED": {
+      "message": "已到期",
+      "description": "賣家代行紀錄的狀態：已到期",
+      "descriptionOverride": "賣家代行紀錄的狀態：已到期"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED": {
+      "message": "已由平台撤銷",
+      "description": "賣家代行紀錄的狀態：已由平台撤銷",
+      "descriptionOverride": "賣家代行紀錄的狀態：已由平台撤銷"
     },
     "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION": {
       "message": "商品集合",

@@ -39,6 +39,15 @@
     "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK": {
       "message": "Sold out"
     },
+    "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE": {
+      "message": "Active"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED": {
+      "message": "Archived"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_DRAFT": {
+      "message": "Draft"
+    },
     "chat.Message.unsupported_kind": {
       "message": "Unsupported message"
     },
@@ -176,6 +185,18 @@
     },
     "crm.CustomerType.CUSTOMER_TYPE_VIP": {
       "message": "VIP"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE": {
+      "message": "In progress"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED": {
+      "message": "Ended"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED": {
+      "message": "Expired"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED": {
+      "message": "Revoked by the platform"
     },
     "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH": {
       "message": "The file was corrupted during upload. Please upload it again."
