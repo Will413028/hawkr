@@ -93,6 +93,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-13 | [賣家商品列表：完整編輯只有一個編輯頁，列上的快速動作各走單一欄位的 API，列表不顯示 hashtag](2026-12-13-seller-product-list-field-scoped-quick-actions.md) |  |
 | 2026-12-13 | [admin 商品頁改用 CatalogAdminService：只顯示識別、擁有者與狀態，別的領域資料以引用取得](2026-12-13-admin-product-pages-catalog-admin.md) |  |
 | 2026-12-09 | [公開商品的供貨狀態：有貨、暫時缺貨、已停售三值，由伺服器決定](2026-12-09-public-product-availability-states.md) |  |
 | 2026-11-24 | [catalog 模組從零設計：庫存、商品模型、分類與邊界](2026-11-24-catalog-from-scratch-design.md) |  |
