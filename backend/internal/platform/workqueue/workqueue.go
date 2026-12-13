@@ -116,8 +116,9 @@ func (q *Queue[K]) Drain(ctx context.Context, handle func(ctx context.Context, i
 		if len(items) == 0 {
 			break
 		}
-		for _, it := range items {
-			if ctx.Err() != nil {
+		for i, it := range items {
+			if q.stopping(ctx) {
+				errs = append(errs, q.release(ctx, items[i:], token)...)
 				break
 			}
 			if err := q.process(ctx, it, token, handle); err != nil {
@@ -137,11 +138,16 @@ func (q *Queue[K]) stopping(ctx context.Context) bool {
 }
 
 func (q *Queue[K]) process(ctx context.Context, it Item[K], token uuid.UUID, handle func(ctx context.Context, it Item[K]) error) error {
+	interrupted := false
 	run := func(ctx context.Context) error {
-		if err := handle(ctx, it); err != nil {
-			return err
+		err := handle(ctx, it)
+		if err == nil {
+			err = q.settle(ctx, it, token)
 		}
-		return q.settle(ctx, it, token)
+		if err != nil {
+			interrupted = ctx.Err() != nil
+		}
+		return err
 	}
 	var err error
 	if q.d.Tx != nil {
@@ -152,7 +158,22 @@ func (q *Queue[K]) process(ctx context.Context, it Item[K], token uuid.UUID, han
 	if err == nil {
 		return nil
 	}
+	if interrupted {
+		return errors.Join(q.release(ctx, []Item[K]{it}, token)...)
+	}
 	return q.fail(ctx, it, token, err)
+}
+
+func (q *Queue[K]) release(ctx context.Context, items []Item[K], token uuid.UUID) []error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)
+	defer cancel()
+	var errs []error
+	for _, it := range items {
+		if err := q.rearm(ctx, it, token, q.d.Now()); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }
 
 func (q *Queue[K]) settle(ctx context.Context, it Item[K], token uuid.UUID) error {

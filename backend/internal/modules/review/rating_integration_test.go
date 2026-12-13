@@ -13,8 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rating"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func (f *fixture) runRatings(t *testing.T) {
@@ -253,7 +256,7 @@ func TestReconcileDoesNotResetStoppedRowButLiveRequestDoes(t *testing.T) {
 	}
 }
 
-func TestFailureIsRecordedEvenWhenContextIsCanceled(t *testing.T) {
+func TestInterruptedProjectionIsReleasedWithoutCountingAnAttempt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.submit(t, f.newBuyer(t), f.exposableStore(t), 700, 4, "好")
@@ -265,8 +268,8 @@ func TestFailureIsRecordedEvenWhenContextIsCanceled(t *testing.T) {
 	if err := f.module.RunRatingProjection(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if row, ok := f.queueRow(t, pid(700)); !ok || row.attempts != 1 || row.claimed || row.failed {
-		t.Fatalf("取消後的失敗要記下並放掉租約：%+v ok=%v", row, ok)
+	if row, ok := f.queueRow(t, pid(700)); !ok || row.attempts != 0 || row.claimed || row.failed {
+		t.Fatalf("取消的處理不算一次嘗試，要放掉租約：%+v ok=%v", row, ok)
 	}
 }
 
@@ -300,4 +303,42 @@ func TestStaleLeaseOwnerCannotFinishOrFailTheRow(t *testing.T) {
 			t.Fatalf("接手後舊 worker 不能記失敗：%+v ok=%v", row, ok)
 		}
 	})
+}
+
+func TestRatingRunJobIsUniqueWhileUnfinished(t *testing.T) {
+	t.Parallel()
+	d := pg.NewDB(t, testdb.Jobs())
+	jc, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	insert := func() bool {
+		t.Helper()
+		inserted, err := jc.EnqueueReport(ctx, rating.RunArgs{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inserted
+	}
+	setState := func(to, from string) {
+		t.Helper()
+		if _, err := d.Pool().Exec(ctx, `UPDATE river.river_job SET state = $1::river.river_job_state, attempted_at = now(), attempt = 1, attempted_by = ARRAY['test'], finalized_at = CASE WHEN $1 = 'completed' THEN now() END WHERE state = $2::river.river_job_state`, to, from); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !insert() {
+		t.Fatal("the first run job must be inserted")
+	}
+	if insert() {
+		t.Fatal("a run job is skipped while one is available")
+	}
+	setState("running", "available")
+	if insert() {
+		t.Fatal("a run job is skipped while one is running")
+	}
+	setState("completed", "running")
+	if !insert() {
+		t.Fatal("a run job is inserted again once the previous one completed")
+	}
 }

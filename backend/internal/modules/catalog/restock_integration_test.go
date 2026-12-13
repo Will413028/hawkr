@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -686,5 +687,43 @@ func TestRestockPurgeSKUCallsTheNotifierWithThatSKUAndReturnsItsError(t *testing
 	}
 	if len(f.rn.purged) != 2 || !slices.Equal(f.rn.purged[1], []uuid.UUID{sku}) {
 		t.Fatalf("purged = %v, want the one SKU each time", f.rn.purged)
+	}
+}
+
+func TestRestockRunJobIsUniqueWhileUnfinished(t *testing.T) {
+	t.Parallel()
+	d := pg.NewDB(t, testdb.Jobs())
+	jc, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	insert := func() bool {
+		t.Helper()
+		inserted, err := jc.EnqueueReport(ctx, restock.RunArgs{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inserted
+	}
+	setState := func(to, from string) {
+		t.Helper()
+		if _, err := d.Pool().Exec(ctx, `UPDATE river.river_job SET state = $1::river.river_job_state, attempted_at = now(), attempt = 1, attempted_by = ARRAY['test'], finalized_at = CASE WHEN $1 = 'completed' THEN now() END WHERE state = $2::river.river_job_state`, to, from); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !insert() {
+		t.Fatal("the first run job must be inserted")
+	}
+	if insert() {
+		t.Fatal("a run job is skipped while one is available")
+	}
+	setState("running", "available")
+	if insert() {
+		t.Fatal("a run job is skipped while one is running")
+	}
+	setState("completed", "running")
+	if !insert() {
+		t.Fatal("a run job is inserted again once the previous one completed")
 	}
 }

@@ -121,9 +121,9 @@
    "id": "workqueue-fail-uses-cancelled-context",
    "stack": "go",
    "file": "backend/internal/platform/workqueue/workqueue.go",
-   "old": "ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)",
-   "new": "ctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)",
-   "test": "internal/platform/workqueue ^TestFailureIsRecordedEvenWhenTheContextIsCancelled$",
+   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n\tdefer cancel()\n\tnow := q.d.Now()\n\tvar failedAt",
+   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n\tdefer cancel()\n\tnow := q.d.Now()\n\tvar failedAt",
+   "test": "internal/platform/workqueue ^TestFailureIsRecordedEvenWhenTheContextIsCancelledDuringTheRollback$",
    "why": "失敗寫入沿用已取消的 context，關機時的失敗記不下來"
   },
   {
@@ -143,6 +143,42 @@
    "new": "FailTimeout: failTimeout, RerunDelay: 0,",
    "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
    "why": "處理中到的轉換後立刻重跑而不是等 5 分鐘：同窗內的轉換不再合併成一次通知（D26）"
+  },
+  {
+   "id": "workqueue-no-per-item-stop-check",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\t\t\tif q.stopping(ctx) {\n\t\t\t\terrs = append(errs, q.release(",
+   "new": "\t\t\tif false {\n\t\t\t\terrs = append(errs, q.release(",
+   "test": "internal/platform/workqueue ^TestInterruptedItemIsReleasedNotFailedAndTheRestOfTheBatchIsReleased$",
+   "why": "批次中途不再逐項檢查是否該停手：期限到了還繼續開始處理下一項，未處理的項目也不放掉租約"
+  },
+  {
+   "id": "workqueue-cancellation-counted-as-attempt",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\tif interrupted {\n\t\treturn errors.Join(",
+   "new": "\tif false && interrupted {\n\t\treturn errors.Join(",
+   "test": "internal/platform/workqueue ^TestInterruptedItemIsReleasedNotFailedAndTheRestOfTheBatchIsReleased$",
+   "why": "job 期限或取消造成的中斷被當成一次失敗嘗試：attempts 加一，最後被 failed_at 停手而買家永遠收不到通知"
+  },
+  {
+   "id": "restock-run-job-not-unique",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
+   "old": "func (RunArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(1) }",
+   "new": "func (RunArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }",
+   "test": "internal/modules/catalog ^TestRestockRunJobIsUniqueWhileUnfinished$",
+   "why": "補貨的週期 run job 沒有未完成唯一性：每 30 秒各排一個，多個 drain 同時佔滿 worker"
+  },
+  {
+   "id": "rating-run-job-not-unique",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/rating/rating.go",
+   "old": "func (RunArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(1) }",
+   "new": "func (RunArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }",
+   "test": "internal/modules/review ^TestRatingRunJobIsUniqueWhileUnfinished$",
+   "why": "評分的週期 run job 沒有未完成唯一性"
   }
  ]
 }

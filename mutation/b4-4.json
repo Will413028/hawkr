@@ -317,11 +317,11 @@
   },
   {
    "id": "rating-fail-uses-canceled-context",
-   "stack": "go-integration",
+   "stack": "go",
    "file": "backend/internal/platform/workqueue/workqueue.go",
-   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n",
-   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n",
-   "test": "internal/modules/review ^TestFailureIsRecordedEvenWhenContextIsCanceled$",
+   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n\tdefer cancel()\n\tnow := q.d.Now()\n\tvar failedAt",
+   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n\tdefer cancel()\n\tnow := q.d.Now()\n\tvar failedAt",
+   "test": "internal/platform/workqueue ^TestFailureIsRecordedEvenWhenTheContextIsCancelledDuringTheRollback$",
    "why": "記失敗沿用已取消的 ctx：job 逾時時失敗沒有寫進列、租約也沒放掉，測試要紅。"
   },
   {

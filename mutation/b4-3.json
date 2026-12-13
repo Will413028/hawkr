@@ -355,8 +355,8 @@
    "id": "restock-failure-deletes-row",
    "stack": "go-integration",
    "file": "backend/internal/platform/workqueue/workqueue.go",
-   "old": "\t\tif err := handle(ctx, it); err != nil {\n\t\t\treturn err\n\t\t}\n",
-   "new": "\t\tif err := handle(ctx, it); err != nil && false {\n\t\t\treturn err\n\t\t}\n",
+   "old": "\t\tif err == nil {\n\t\t\terr = q.settle(ctx, it, token)\n\t\t}\n",
+   "new": "\t\tif err == nil || true {\n\t\t\terr = q.settle(ctx, it, token)\n\t\t}\n",
    "test": "internal/modules/catalog ^TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts$",
    "why": "處理失敗也當成完成而刪列：不累計次數、不退避、不重試，失敗測試讀不到那一列而紅。"
   },

@@ -183,6 +183,8 @@ type RunArgs struct{}
 
 func (RunArgs) Kind() string { return "catalog.restock_run" }
 
+func (RunArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(1) }
+
 type runWorker struct {
 	river.WorkerDefaults[RunArgs]
 	svc *Service
@@ -218,7 +220,7 @@ func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(
 			river.PeriodicInterval(Interval),
-			func() (river.JobArgs, *river.InsertOpts) { return RunArgs{}, &river.InsertOpts{MaxAttempts: 1} },
+			func() (river.JobArgs, *river.InsertOpts) { return RunArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "catalog.restock_run", RunOnStart: true},
 		),
 	}

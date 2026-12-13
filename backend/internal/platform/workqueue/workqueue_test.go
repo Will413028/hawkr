@@ -24,21 +24,22 @@ func cfg() workqueue.Config {
 }
 
 type fakeStore struct {
-	batches    [][]workqueue.Item[string]
-	claims     []workqueue.Claim
-	claimErr   error
-	finishRows int64
-	finishErr  error
-	failRows   int64
-	finishes   []string
-	rearms     []time.Time
-	rearmed    []workqueue.Item[string]
-	fails      []workqueue.Failure
-	failed     []workqueue.Item[string]
-	failCtxErr []error
-	inTx       *bool
-	finishInTx []bool
-	failInTx   []bool
+	batches     [][]workqueue.Item[string]
+	claims      []workqueue.Claim
+	claimErr    error
+	finishRows  int64
+	finishErr   error
+	failRows    int64
+	finishes    []string
+	rearms      []time.Time
+	rearmed     []workqueue.Item[string]
+	fails       []workqueue.Failure
+	failed      []workqueue.Item[string]
+	failCtxErr  []error
+	rearmCtxErr []error
+	inTx        *bool
+	finishInTx  []bool
+	failInTx    []bool
 }
 
 func (s *fakeStore) Claim(_ context.Context, c workqueue.Claim) ([]workqueue.Item[string], error) {
@@ -62,7 +63,8 @@ func (s *fakeStore) Finish(_ context.Context, it workqueue.Item[string], _ uuid.
 	return s.finishRows, s.finishErr
 }
 
-func (s *fakeStore) Rearm(_ context.Context, it workqueue.Item[string], _ uuid.UUID, due time.Time) (int64, error) {
+func (s *fakeStore) Rearm(ctx context.Context, it workqueue.Item[string], _ uuid.UUID, due time.Time) (int64, error) {
+	s.rearmCtxErr = append(s.rearmCtxErr, ctx.Err())
 	s.rearms = append(s.rearms, due)
 	s.rearmed = append(s.rearmed, it)
 	return 1, nil
@@ -208,19 +210,60 @@ func TestHandlerAndFinishShareTheTransactionAndFailureIsRecordedOutsideIt(t *tes
 	}
 }
 
-func TestFailureIsRecordedEvenWhenTheContextIsCancelled(t *testing.T) {
+type cancelAfterFailureTx struct{ cancel func() }
+
+func (t cancelAfterFailureTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	err := fn(ctx)
+	if err != nil {
+		t.cancel()
+	}
+	return err
+}
+
+func TestFailureIsRecordedEvenWhenTheContextIsCancelledDuringTheRollback(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	s := &fakeStore{batches: [][]workqueue.Item[string]{items(0, "a")}, failRows: 1}
-	err := newQueue(s, nil).Drain(ctx, func(context.Context, workqueue.Item[string]) error {
-		cancel()
-		return context.Canceled
+	err := newQueue(s, cancelAfterFailureTx{cancel: cancel}).Drain(ctx, func(context.Context, workqueue.Item[string]) error {
+		return errors.New("bad")
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(s.fails) != 1 || s.failCtxErr[0] != nil {
 		t.Fatalf("fails %d ctx err %v: the failure write must not use the cancelled context", len(s.fails), s.failCtxErr)
+	}
+}
+
+func TestInterruptedItemIsReleasedNotFailedAndTheRestOfTheBatchIsReleased(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	s := &fakeStore{batches: [][]workqueue.Item[string]{items(1, "a", "b", "c")}, finishRows: 1, failRows: 1}
+	var handled []string
+	err := newQueue(s, nil).Drain(ctx, func(ctx context.Context, it workqueue.Item[string]) error {
+		handled = append(handled, it.Key)
+		cancel()
+		return ctx.Err()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(handled) != 1 {
+		t.Fatalf("handled %v: after the context ends no further item may start", handled)
+	}
+	if len(s.fails) != 0 {
+		t.Fatalf("an interrupted item is not an attempt, got %d failures", len(s.fails))
+	}
+	if len(s.rearmed) != 3 {
+		t.Fatalf("the interrupted item and the unprocessed ones are released, got %d", len(s.rearmed))
+	}
+	for i, it := range s.rearmed {
+		if it.Attempts != 1 || !s.rearms[i].Equal(epoch) || s.rearmCtxErr[i] != nil {
+			t.Fatalf("release %d: attempts %d due %v ctx err %v, want attempts kept, due now, a live context", i, it.Attempts, s.rearms[i], s.rearmCtxErr[i])
+		}
+	}
+	if len(s.claims) != 1 {
+		t.Fatalf("claims = %d, want 1: a stopping queue claims no more", len(s.claims))
 	}
 }
 
