@@ -17,21 +17,7 @@ type routeCap struct {
 }
 
 var expectedSellerRoutes = []routeCap{
-	{"POST", "/api/v1/app/categories", authz.CapProductManage},
-	{"GET", "/api/v1/app/categories/tree", authz.CapProductManage},
-	{"GET", "/api/v1/app/hashtags", authz.CapProductManage},
 	{"POST", "/api/v1/app/orders/:order_no/seller_cancellations", authz.CapOrderContract},
-	{"GET", "/api/v1/app/products", authz.CapProductManage},
-	{"POST", "/api/v1/app/products", authz.CapProductManage},
-	{"DELETE", "/api/v1/app/products/:id", authz.CapProductManage},
-	{"GET", "/api/v1/app/products/:id", authz.CapProductManage},
-	{"PUT", "/api/v1/app/products/:id", authz.CapProductManage},
-	{"GET", "/api/v1/app/products/:id/certification_applications", authz.CapProductManage},
-	{"POST", "/api/v1/app/products/:id/certification_applications", authz.CapProductManage},
-	{"POST", "/api/v1/app/products/:id/certification_applications/:application_id/withdraw", authz.CapProductManage},
-	{"GET", "/api/v1/app/products/:id/skus", authz.CapProductManage},
-	{"PUT", "/api/v1/app/products/:id/status", authz.CapProductManage},
-	{"GET", "/api/v1/app/products/certifications/verify", authz.CapProductManage},
 	{"GET", "/api/v1/app/seller/after_sales", authz.CapOrderFulfill},
 	{"GET", "/api/v1/app/seller/after_sales/:case_no", authz.CapOrderFulfill},
 	{"GET", "/api/v1/app/seller/after_sales/:case_no/arbitration", authz.CapOrderFulfill},

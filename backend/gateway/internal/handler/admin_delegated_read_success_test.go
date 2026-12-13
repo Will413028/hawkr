@@ -11,22 +11,9 @@ import (
 	"github.com/Will413028/hawkr/gateway/internal/middleware"
 	accountpb "github.com/Will413028/hawkr/go-pkg/proto/account"
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
-	productpb "github.com/Will413028/hawkr/go-pkg/proto/product"
 	"github.com/gin-gonic/gin"
 	"google.golang.org/grpc"
 )
-
-type readSuccessProductStub struct {
-	productpb.ProductServiceClient
-}
-
-func (readSuccessProductStub) GetProduct(context.Context, *productpb.GetProductRequest, ...grpc.CallOption) (*productpb.GetProductResponse, error) {
-	return &productpb.GetProductResponse{Data: &productpb.ProductDetail{}}, nil
-}
-
-func (readSuccessProductStub) GetProductList(context.Context, *productpb.GetProductListRequest, ...grpc.CallOption) (*productpb.GetProductListResponse, error) {
-	return &productpb.GetProductListResponse{}, nil
-}
 
 type readSuccessOrderStub struct {
 	orderpb.OrderServiceClient
@@ -48,10 +35,11 @@ func (s *failingIntentStub) RecordAuditIntent(context.Context, *accountpb.Record
 	return nil, context.DeadlineExceeded
 }
 
+const scopeTestStoreID = "2685914682"
+
 func readSuccessRouter(audit accountpb.DelegationServiceClient) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	h := &Holder{
-		Product: grpcclient.NewProductClientForTest(readSuccessProductStub{}),
 		Order:   grpcclient.NewOrderClientForTest(readSuccessOrderStub{}),
 		Account: grpcclient.NewAccountDelegationClientForTest(audit),
 	}
@@ -66,8 +54,6 @@ func readSuccessRouter(audit accountpb.DelegationServiceClient) *gin.Engine {
 		})
 		c.Next()
 	})
-	g.GET("/sellers/:store_id/products", h.ListDelegatedProducts)
-	g.GET("/sellers/:store_id/products/:product_id", h.GetDelegatedProduct)
 	g.GET("/sellers/:store_id/orders", h.ListDelegatedOrders)
 	g.GET("/sellers/:store_id/orders/:order_no", h.GetDelegatedOrder)
 	return r
@@ -78,8 +64,6 @@ func TestDelegatedReadsRecordOneSucceededAuditRowPerRequest(t *testing.T) {
 	cases := []struct {
 		name, path, action, resourceType, capability, resourceID string
 	}{
-		{"商品列表", base + "/products", "PRODUCT_READ", "product", "products.read", ""},
-		{"商品詳情", base + "/products/" + scopeTestProductID, "PRODUCT_READ", "product", "products.read", scopeTestProductID},
 		{"訂單列表", base + "/orders", "ORDER_READ", "order", "orders.read", ""},
 		{"訂單詳情", base + "/orders/O005001417", "ORDER_READ", "order", "orders.read", "O005001417"},
 	}
@@ -115,7 +99,6 @@ func TestDelegatedOrderDetailFailsClosedWhenTheAuditRowCannotBeWritten(t *testin
 
 func TestDelegatedReadFailsClosedWhenTheAuditRowCannotBeWritten(t *testing.T) {
 	for _, path := range []string{
-		"/api/v1/admin/sellers/" + scopeTestStoreID + "/products",
 		"/api/v1/admin/sellers/" + scopeTestStoreID + "/orders",
 	} {
 		w := httptest.NewRecorder()

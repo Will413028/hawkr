@@ -25,14 +25,6 @@ func registerDelegatedOperationRoutes(adminNoAuth *gin.RouterGroup, h *handler.H
 	delegatedHandle(adminNoAuth, http.MethodPost, sellers+"/storefront/logo", authz.AdminCapStorefrontWrite, deps, h.DelegatedStorefrontUnavailable)
 	delegatedHandle(adminNoAuth, http.MethodPost, sellers+"/storefront/cover", authz.AdminCapStorefrontWrite, deps, h.DelegatedStorefrontUnavailable)
 
-	delegatedHandle(adminNoAuth, http.MethodGet, sellers+"/products", authz.AdminCapProductsRead, deps, h.ListDelegatedProducts)
-	delegatedHandle(adminNoAuth, http.MethodPost, sellers+"/products", authz.AdminCapProductsWrite, deps, h.CreateDelegatedProduct)
-	delegatedHandle(adminNoAuth, http.MethodPost, sellers+"/products/batch-unpublish", authz.AdminCapProductsPublish, deps, h.BatchUnpublishDelegatedProducts)
-	delegatedHandle(adminNoAuth, http.MethodGet, sellers+"/products/:product_id", authz.AdminCapProductsRead, deps, h.GetDelegatedProduct)
-	delegatedHandle(adminNoAuth, http.MethodPatch, sellers+"/products/:product_id", authz.AdminCapProductsWrite, deps, h.UpdateDelegatedProduct)
-	delegatedHandle(adminNoAuth, http.MethodPost, sellers+"/products/:product_id/publish", authz.AdminCapProductsPublish, deps, h.PublishDelegatedProduct)
-	delegatedHandle(adminNoAuth, http.MethodPost, sellers+"/products/:product_id/unpublish", authz.AdminCapProductsPublish, deps, h.UnpublishDelegatedProduct)
-
 	delegatedHandle(adminNoAuth, http.MethodGet, sellers+"/orders", authz.AdminCapOrdersRead, deps, h.ListDelegatedOrders)
 	delegatedHandle(adminNoAuth, http.MethodGet, sellers+"/orders/:order_no", authz.AdminCapOrdersRead, deps, h.GetDelegatedOrder)
 	delegatedHandle(adminNoAuth, http.MethodGet, sellers+"/orders/:order_no/recipient-contact", authz.AdminCapOrdersRead, deps, h.RevealDelegatedRecipientContact)

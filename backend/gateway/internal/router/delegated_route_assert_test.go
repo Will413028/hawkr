@@ -20,16 +20,16 @@ func TestDelegatedRouteInventory(t *testing.T) {
 		mounted[ri.Method+" "+ri.Path] = struct{}{}
 	}
 
-	if got := len(authz.RegisteredAdmin()); got != 14 {
-		t.Errorf("delegatedHandle registry = %d 支，應為 14", got)
+	if got := len(authz.RegisteredAdmin()); got != 7 {
+		t.Errorf("delegatedHandle registry = %d 支，應為 7", got)
 	}
 
 	noAuth := registeredAdminNoAuth()
-	if len(noAuth) != 18 {
-		t.Errorf("credential-only 路由 = %d 支，A31 白名單恰為 18", len(noAuth))
+	if len(noAuth) != 11 {
+		t.Errorf("credential-only 路由 = %d 支，A31 白名單11", len(noAuth))
 	}
-	if len(adminNoAuthWhitelist) != 18 {
-		t.Errorf("adminNoAuthWhitelist = %d 條，恰為 18", len(adminNoAuthWhitelist))
+	if len(adminNoAuthWhitelist) != 11 {
+		t.Errorf("adminNoAuthWhitelist = %d 條，11", len(adminNoAuthWhitelist))
 	}
 	if p := checkAdminNoAuthWhitelist(mounted, noAuth, adminNoAuthWhitelist); len(p) != 0 {
 		t.Errorf("白名單雙向比對不通過：%v", p)
@@ -51,8 +51,8 @@ func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
 	for _, k := range registeredAdminNoAuth() {
 		want[k] = struct{}{}
 	}
-	if len(want) != 18 {
-		t.Fatalf("代行端點合計 %d 支，總表為 18 —— 先修 TestDelegatedRouteInventory", len(want))
+	if len(want) != 11 {
+		t.Fatalf("代行端點合計 %d 支，總表為 11 —— 先修 TestDelegatedRouteInventory", len(want))
 	}
 
 	got := map[string]struct{}{}

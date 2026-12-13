@@ -136,15 +136,6 @@
    "why": "the offline CLI revokes a session but nobody subscribes to SessionEnded, so the seller never gets the summary"
   },
   {
-   "id": "gateway-successful-product-read-records-nothing",
-   "stack": "go:backend/gateway",
-   "file": "backend/gateway/internal/handler/admin_delegated_product.go",
-   "old": "if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess(\"product\", \"\")); denial != nil {",
-   "new": "if denial := (*delegation.Denial)(nil); denial != nil {",
-   "test": "internal/handler ^TestDelegatedReadsRecordOneSucceededAuditRowPerRequest$",
-   "why": "a successful delegated product list through the legacy gateway leaves no audit row"
-  },
-  {
    "id": "admin-operation-count-includes-reads",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",

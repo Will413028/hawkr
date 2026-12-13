@@ -80,8 +80,6 @@ func Project(resourceType string, resource map[string]any) map[string]any {
 	return out
 }
 
-func ScopeProductStatus() []string { return []string{"status"} }
-
 func Diff(resourceType string, before, after map[string]any, scope []string) []*accountpb.ChangedField {
 	rules, ok := DelegationDiffRules[resourceType]
 	if !ok {

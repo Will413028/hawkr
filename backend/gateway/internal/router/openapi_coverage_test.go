@@ -13,7 +13,7 @@ import (
 
 const specPath = "../../../api/openapi/openapi.yaml"
 
-const maxRESTOperations = 161
+const maxRESTOperations = 111
 
 const (
 	notAnnotatedDelegated = "代行營運（delegatedHandle 註冊）的 handler 沒有 swag 註解"
@@ -27,15 +27,8 @@ var routesNotInSpec = map[string]string{
 	"GET /api/v1/admin/delegated-operations/current/summary":                notAnnotatedDelegated,
 	"GET /api/v1/admin/sellers/{}/orders/{}":                                notAnnotatedDelegated,
 	"GET /api/v1/admin/sellers/{}/orders/{}/recipient-contact":              notAnnotatedDelegated,
-	"GET /api/v1/admin/sellers/{}/products":                                 notAnnotatedDelegated,
-	"GET /api/v1/admin/sellers/{}/products/{}":                              notAnnotatedDelegated,
 	"GET /api/v1/admin/sellers/{}/storefront":                               notAnnotatedDelegated,
-	"PATCH /api/v1/admin/sellers/{}/products/{}":                            notAnnotatedDelegated,
 	"PATCH /api/v1/admin/sellers/{}/storefront":                             notAnnotatedDelegated,
-	"POST /api/v1/admin/sellers/{}/products":                                notAnnotatedDelegated,
-	"POST /api/v1/admin/sellers/{}/products/{}/publish":                     notAnnotatedDelegated,
-	"POST /api/v1/admin/sellers/{}/products/{}/unpublish":                   notAnnotatedDelegated,
-	"POST /api/v1/admin/sellers/{}/products/batch-unpublish":                notAnnotatedDelegated,
 	"POST /api/v1/admin/sellers/{}/storefront/cover":                        notAnnotatedDelegated,
 	"POST /api/v1/admin/sellers/{}/storefront/logo":                         notAnnotatedDelegated,
 	"GET /api/v1/admin/invoices/documents/{}/file/content":                  binaryProxy,
@@ -43,9 +36,8 @@ var routesNotInSpec = map[string]string{
 	"GET /api/v1/admin/invoices/tax_reviews/{}/documents/{}/content":        binaryProxy,
 	"GET /api/v1/app/orders/{}/invoice_documents/{}/file/content":           binaryProxy,
 	"GET /api/v1/app/seller/invoices/documents/{}/file/content":             binaryProxy,
-	"GET /api/v1/app/hashtags":                                              notAnnotated,
-	"GET /docs/{}":                                                          localDevTool,
-	"POST /docs/login":                                                      localDevTool,
+	"GET /docs/{}":     localDevTool,
+	"POST /docs/login": localDevTool,
 }
 
 var pathParam = regexp.MustCompile(`/(?:[:*][^/]+|\{[^}]+\})`)

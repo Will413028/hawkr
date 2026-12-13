@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	buyerpb "github.com/Will413028/hawkr/go-pkg/proto/buyer"
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
 	sellerpb "github.com/Will413028/hawkr/go-pkg/proto/seller"
 	"github.com/gin-gonic/gin"
@@ -94,35 +93,6 @@ func assertHTTPStatus(t *testing.T, w *httptest.ResponseRecorder, expected int) 
 	}
 }
 
-func pageData(t *testing.T, body map[string]interface{}) map[string]interface{} {
-	t.Helper()
-	for _, k := range []string{"records", "total", "page", "pageSize", "pageSize"} {
-		if _, leaked := body[k]; leaked {
-			t.Fatalf("envelope 頂層不得出現分頁欄位 %q（Page-trap 回歸）；body = %v", k, body)
-		}
-	}
-	data, ok := body["data"].(map[string]interface{})
-	if !ok {
-		t.Fatalf("data is not an object; body = %v", body)
-	}
-	for _, k := range []string{"total", "page", "pageSize"} {
-		if _, ok := data[k].(string); !ok {
-			t.Fatalf("data.%s 必須是字串（§4）；got %T = %v", k, data[k], data[k])
-		}
-	}
-	return data
-}
-
-func pageRecords(t *testing.T, body map[string]interface{}) []interface{} {
-	t.Helper()
-	data := pageData(t, body)
-	rows, ok := data["records"].([]interface{})
-	if !ok {
-		t.Fatalf("data.records is not an array; data = %v", data)
-	}
-	return rows
-}
-
 type mockSellerServiceClient struct {
 	MatchCertificateHolderFn   func(context.Context, *sellerpb.MatchCertificateHolderRequest, ...grpc.CallOption) (*sellerpb.MatchCertificateHolderResponse, error)
 	SearchSellerProspectsFn    func(context.Context, *sellerpb.SearchSellerProspectsRequest, ...grpc.CallOption) (*sellerpb.SearchSellerProspectsResponse, error)
@@ -206,84 +176,6 @@ func (m *mockSellerServiceClient) SearchSellerProspects(ctx context.Context, in 
 		return m.SearchSellerProspectsFn(ctx, in, opts...)
 	}
 	return nil, grpcstatus.Error(grpccodes.Unimplemented, "SearchSellerProspectsFn not wired in test")
-}
-
-type mockBuyerServiceClient struct {
-	GetBuyerProfileFn                func(ctx context.Context, in *buyerpb.GetBuyerProfileRequest, opts ...grpc.CallOption) (*buyerpb.BuyerProfileResponse, error)
-	BatchGetBuyerDisplayByBuyerIDsFn func(context.Context, *buyerpb.BatchGetBuyerDisplayByBuyerIDsRequest, ...grpc.CallOption) (*buyerpb.BatchGetBuyerDisplayByBuyerIDsResponse, error)
-	GetAddressFn                     func(ctx context.Context, in *buyerpb.GetAddressRequest, opts ...grpc.CallOption) (*buyerpb.GetAddressResponse, error)
-	CheckFavoriteFn                  func(ctx context.Context, in *buyerpb.CheckFavoriteRequest, opts ...grpc.CallOption) (*buyerpb.CheckFavoriteResponse, error)
-	BatchCheckFavoritesFn            func(ctx context.Context, in *buyerpb.BatchCheckFavoritesRequest, opts ...grpc.CallOption) (*buyerpb.BatchCheckFavoritesResponse, error)
-	BatchCheckRestockSubscriptionsFn func(ctx context.Context, in *buyerpb.BatchCheckRestockSubscriptionsRequest, opts ...grpc.CallOption) (*buyerpb.BatchCheckRestockSubscriptionsResponse, error)
-	ValidateAddressFn                func(ctx context.Context, in *buyerpb.ValidateAddressRequest, opts ...grpc.CallOption) (*buyerpb.ValidateAddressResponse, error)
-	GetBuyerEntitlementFn            func(ctx context.Context, in *buyerpb.GetBuyerEntitlementRequest, opts ...grpc.CallOption) (*buyerpb.BuyerEntitlement, error)
-}
-
-func (m *mockBuyerServiceClient) GetBuyerProfile(ctx context.Context, in *buyerpb.GetBuyerProfileRequest, opts ...grpc.CallOption) (*buyerpb.BuyerProfileResponse, error) {
-	if m.GetBuyerProfileFn != nil {
-		return m.GetBuyerProfileFn(ctx, in, opts...)
-	}
-	return &buyerpb.BuyerProfileResponse{Code: 0, Data: &buyerpb.BuyerInfo{Id: "1"}}, nil
-}
-func (m *mockBuyerServiceClient) GetAddress(ctx context.Context, in *buyerpb.GetAddressRequest, opts ...grpc.CallOption) (*buyerpb.GetAddressResponse, error) {
-	if m.GetAddressFn != nil {
-		return m.GetAddressFn(ctx, in, opts...)
-	}
-	return nil, nil
-}
-func (m *mockBuyerServiceClient) CheckFavorite(ctx context.Context, in *buyerpb.CheckFavoriteRequest, opts ...grpc.CallOption) (*buyerpb.CheckFavoriteResponse, error) {
-	if m.CheckFavoriteFn != nil {
-		return m.CheckFavoriteFn(ctx, in, opts...)
-	}
-	return nil, nil
-}
-func (m *mockBuyerServiceClient) ListFavoritedProductIds(ctx context.Context, in *buyerpb.ListFavoritedProductIdsRequest, opts ...grpc.CallOption) (*buyerpb.ListFavoritedProductIdsResponse, error) {
-	return nil, nil
-}
-func (m *mockBuyerServiceClient) ListSubscribedSellerIds(ctx context.Context, in *buyerpb.ListSubscribedSellerIdsRequest, opts ...grpc.CallOption) (*buyerpb.ListSubscribedSellerIdsResponse, error) {
-	return nil, nil
-}
-func (m *mockBuyerServiceClient) ValidateAddress(ctx context.Context, in *buyerpb.ValidateAddressRequest, opts ...grpc.CallOption) (*buyerpb.ValidateAddressResponse, error) {
-	if m.ValidateAddressFn != nil {
-		return m.ValidateAddressFn(ctx, in, opts...)
-	}
-	return &buyerpb.ValidateAddressResponse{Code: 0, Data: &buyerpb.AddressValidationData{}}, nil
-}
-
-func (m *mockBuyerServiceClient) BatchGetBuyerDisplayByBuyerIDs(ctx context.Context, in *buyerpb.BatchGetBuyerDisplayByBuyerIDsRequest, opts ...grpc.CallOption) (*buyerpb.BatchGetBuyerDisplayByBuyerIDsResponse, error) {
-	if m.BatchGetBuyerDisplayByBuyerIDsFn != nil {
-		return m.BatchGetBuyerDisplayByBuyerIDsFn(ctx, in, opts...)
-	}
-	return nil, nil
-}
-
-func (m *mockBuyerServiceClient) BatchCheckFavorites(ctx context.Context, in *buyerpb.BatchCheckFavoritesRequest, opts ...grpc.CallOption) (*buyerpb.BatchCheckFavoritesResponse, error) {
-	if m.BatchCheckFavoritesFn != nil {
-		return m.BatchCheckFavoritesFn(ctx, in, opts...)
-	}
-	return nil, nil
-}
-
-func (m *mockBuyerServiceClient) BatchCheckRestockSubscriptions(ctx context.Context, in *buyerpb.BatchCheckRestockSubscriptionsRequest, opts ...grpc.CallOption) (*buyerpb.BatchCheckRestockSubscriptionsResponse, error) {
-	if m.BatchCheckRestockSubscriptionsFn != nil {
-		return m.BatchCheckRestockSubscriptionsFn(ctx, in, opts...)
-	}
-	return &buyerpb.BatchCheckRestockSubscriptionsResponse{Code: 0, Subscribed: map[string]bool{}}, nil
-}
-
-func (m *mockBuyerServiceClient) ListBuyerIDsByAccount(_ context.Context, _ *buyerpb.ListBuyerIDsByAccountRequest, _ ...grpc.CallOption) (*buyerpb.ListBuyerIDsByAccountResponse, error) {
-	return &buyerpb.ListBuyerIDsByAccountResponse{Code: 0}, nil
-}
-
-func (m *mockBuyerServiceClient) ResolvePrincipals(_ context.Context, _ *buyerpb.ResolvePrincipalsRequest, _ ...grpc.CallOption) (*buyerpb.ResolvePrincipalsResponse, error) {
-	return &buyerpb.ResolvePrincipalsResponse{Code: 0}, nil
-}
-
-func (m *mockBuyerServiceClient) GetBuyerEntitlement(ctx context.Context, in *buyerpb.GetBuyerEntitlementRequest, opts ...grpc.CallOption) (*buyerpb.BuyerEntitlement, error) {
-	if m.GetBuyerEntitlementFn != nil {
-		return m.GetBuyerEntitlementFn(ctx, in, opts...)
-	}
-	return nil, nil
 }
 
 type mockOrderServiceClient struct {

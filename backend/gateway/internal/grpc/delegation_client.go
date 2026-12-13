@@ -10,7 +10,6 @@ import (
 	accountpb "github.com/Will413028/hawkr/go-pkg/proto/account"
 	commonpb "github.com/Will413028/hawkr/go-pkg/proto/common"
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
-	productpb "github.com/Will413028/hawkr/go-pkg/proto/product"
 	sellerpb "github.com/Will413028/hawkr/go-pkg/proto/seller"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
@@ -47,18 +46,6 @@ func (c *AccountClient) ConfirmAuditResult(ctx context.Context, req *accountpb.C
 	return c.delegation.ConfirmAuditResult(ctx, req)
 }
 
-func (c *AccountClient) RecordAuditIntentBatch(ctx context.Context, req *accountpb.RecordAuditIntentBatchRequest, deadlineMs int) (*accountpb.RecordAuditIntentBatchResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.RecordAuditIntentBatch(ctx, req)
-}
-
-func (c *AccountClient) ConfirmAuditResultBatch(ctx context.Context, req *accountpb.ConfirmAuditResultBatchRequest, deadlineMs int) (*accountpb.ConfirmAuditResultBatchResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.ConfirmAuditResultBatch(ctx, req)
-}
-
 func (c *AccountClient) GetDelegationSessionSummary(ctx context.Context, sessionID string, deadlineMs int) (*accountpb.GetSessionSummaryResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
@@ -69,69 +56,6 @@ func (c *SellerClient) GetStoreStateForGuard(ctx context.Context, storeID int64,
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.client.GetSeller(ctx, &sellerpb.GetSellerRequest{StoreId: storeID})
-}
-
-func (c *ProductClient) GetProductListForDelegation(ctx context.Context, req *productpb.GetProductListRequest, deadlineMs int) (*productpb.GetProductListResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.GetProductList", pkgdelegation.CapProductsRead); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.GetProductList(ctx, req)
-}
-
-func (c *ProductClient) GetProductForDelegation(ctx context.Context, req *productpb.GetProductRequest, deadlineMs int) (*productpb.GetProductResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.GetProduct", pkgdelegation.CapProductsRead); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.GetProduct(ctx, req)
-}
-
-func (c *ProductClient) CreateProductForDelegation(ctx context.Context, req *productpb.CreateProductRequest, deadlineMs int) (*productpb.CreateProductResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.CreateProduct", pkgdelegation.CapProductsWrite); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.CreateProduct(ctx, req)
-}
-
-func (c *ProductClient) UpdateProductForDelegation(ctx context.Context, req *productpb.UpdateProductRequest, deadlineMs int) (*productpb.UpdateProductResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.UpdateProduct", pkgdelegation.CapProductsWrite); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.UpdateProduct(ctx, req)
-}
-
-func (c *ProductClient) UpdateSellerProductStatusForDelegation(ctx context.Context, req *productpb.UpdateSellerProductStatusRequest, deadlineMs int) (*productpb.UpdateProductResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.UpdateSellerProductStatus", pkgdelegation.CapProductsPublish); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.UpdateSellerProductStatus(ctx, req)
-}
-
-func (c *ProductClient) BatchGetSellerProductsForDelegation(ctx context.Context, req *productpb.BatchGetSellerProductsForDelegationRequest, deadlineMs int) (*productpb.BatchGetSellerProductsForDelegationResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.BatchGetSellerProductsForDelegation", pkgdelegation.CapProductsRead); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.BatchGetSellerProductsForDelegation(ctx, req)
-}
-
-func (c *ProductClient) BatchUpdateSellerProductStatusForDelegation(ctx context.Context, req *productpb.BatchUpdateSellerProductStatusRequest, deadlineMs int) (*productpb.BatchUpdateSellerProductStatusResponse, error) {
-	if err := requireCapability(req.GetDelegation(), "ProductService.BatchUpdateSellerProductStatus", pkgdelegation.CapProductsPublish); err != nil {
-		return nil, err
-	}
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.client.BatchUpdateSellerProductStatus(ctx, req)
 }
 
 func (c *OrderClient) GetSellerOrdersForDelegation(ctx context.Context, req *orderpb.GetSellerOrdersRequest, deadlineMs int) (*orderpb.GetSellerOrdersResponse, error) {

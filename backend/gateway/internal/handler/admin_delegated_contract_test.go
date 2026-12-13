@@ -31,17 +31,12 @@ var delegatedForbiddenFieldExceptions = map[string]struct{}{}
 
 func delegatedResponseDTOs() map[string]any {
 	return map[string]any{
-		"DelegatedProductListItem":        DelegatedProductListItem{},
-		"DelegatedProductDetail":          DelegatedProductDetail{},
 		"DelegatedOrderListItem":          DelegatedOrderListItem{},
 		"DelegatedOrderDetail":            DelegatedOrderDetail{},
 		"DelegatedAuditLogEntry":          DelegatedAuditLogEntry{},
 		"DelegatedSessionSummary":         DelegatedSessionSummary{},
 		"DelegatedOperationSessionRecord": DelegatedOperationSessionRecord{},
-		"DelegatedBatchUnpublishData":     DelegatedBatchUnpublishData{},
 		"DelegatedRecipientContactData":   DelegatedRecipientContactData{},
-		"delegatedMutationData":           delegatedMutationData{},
-		"delegatedProductMutationData":    delegatedProductMutationData{},
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/Will413028/hawkr/gateway/internal/middleware"
 	"github.com/Will413028/hawkr/gateway/internal/response"
 	"github.com/Will413028/hawkr/gateway/internal/storeid"
 	"github.com/Will413028/hawkr/go-pkg/identity"
@@ -53,10 +52,4 @@ func (h *Holder) resolveOptionalSellerFilterQuery(c *gin.Context, rawIDStr strin
 		return "", false
 	}
 	return strconv.FormatInt(int64(storeID), 10), true
-}
-
-func isSellerRole(c *gin.Context) bool {
-	accountType, _ := c.Get("accountType")
-	code, _ := accountType.(int)
-	return middleware.IsSeller(code)
 }

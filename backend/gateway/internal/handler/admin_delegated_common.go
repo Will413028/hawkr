@@ -1,10 +1,6 @@
 package handler
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"io"
 	"regexp"
 	"strconv"
 	"strings"
@@ -23,14 +19,6 @@ import (
 )
 
 var delegatedIdempotencyKeyRE = middleware.IdempotencyKeyPattern
-
-var delegatedVersionRE = regexp.MustCompile(`^\d{1,19}$`)
-
-type delegatedMutationData struct {
-	AuditLogID string `json:"auditLogId"`
-	Version    string `json:"version"`
-	Resource   any    `json:"resource"`
-}
 
 type delegatedRequest struct {
 	Session        *accountpb.OperationSessionSummary
@@ -110,30 +98,6 @@ func (r *delegatedRequest) readSuccess(resourceType, resourceID string) delegati
 	}
 }
 
-func bindDelegatedBody(c *gin.Context, dst any) (payloadHash string, ok bool) {
-	raw, err := io.ReadAll(c.Request.Body)
-	if err != nil {
-		response.BizStatus(c, bizcode.DelegationInvalidCommand, "請求內容無法讀取")
-		return "", false
-	}
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		response.BizStatus(c, bizcode.DelegationInvalidCommand, "請求內容格式不正確")
-		return "", false
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), true
-}
-
-func validateExpectedVersion(c *gin.Context, version string) bool {
-	if !delegatedVersionRE.MatchString(version) {
-		response.BizStatus(c, bizcode.DelegationInvalidCommand, "expectedVersion 格式不正確")
-		return false
-	}
-	return true
-}
-
 func delegatedPaging(c *gin.Context) (page, pageSize int32, ok bool) {
 	page, pageSize = 1, delegatedDefaultPageSize
 
@@ -208,33 +172,6 @@ func denyDelegated(c *gin.Context, d *delegation.Denial) {
 	response.BizStatus(c, d.Code, d.Message)
 }
 
-func respondDelegatedMutation(c *gin.Context, result *delegation.Result) {
-	response.OK(c, delegatedMutationData{
-		AuditLogID: result.AuditLogID,
-		Version:    result.Version,
-		Resource:   result.Resource,
-	})
-}
-
-type delegatedProductMutationData struct {
-	AuditLogID            string                       `json:"auditLogId"`
-	Version               string                       `json:"version"`
-	Resource              any                          `json:"resource"`
-	CertificationWarnings []CertificationWarningOutput `json:"certificationWarnings"`
-}
-
-func respondDelegatedProductMutation(c *gin.Context, result *delegation.Result, warnings []CertificationWarningOutput) {
-	if warnings == nil {
-		warnings = []CertificationWarningOutput{}
-	}
-	response.OK(c, delegatedProductMutationData{
-		AuditLogID:            result.AuditLogID,
-		Version:               result.Version,
-		Resource:              result.Resource,
-		CertificationWarnings: warnings,
-	})
-}
-
 func delegationDenialFromCode(code int32, message string) *delegation.Denial {
 	if code == 0 {
 		return nil
@@ -271,21 +208,4 @@ func denialFromGrpcErr(err error) *delegation.Denial {
 	zap.L().Warn("Delegation.upstream.unmapped",
 		zap.String("grpcCode", st.Code().String()), zap.String("grpcMessage", st.Message()))
 	return upstreamDenial()
-}
-
-func mapDomainItemCode(code int32) int32 {
-	switch code {
-	case 0:
-		return 0
-	case 400:
-		return bizcode.DelegationInvalidCommand
-	case 403, 404:
-		return bizcode.DelegationResourceNotOwned
-	default:
-		return code
-	}
-}
-
-func joinForDisplay(values []string) string {
-	return strings.Join(values, "、")
 }
