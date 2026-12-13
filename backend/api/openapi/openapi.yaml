@@ -8054,8 +8054,6 @@ paths:
                         type: integer
                       favorite:
                         type: integer
-                      product:
-                        type: integer
                       seller:
                         type: integer
                       total:
@@ -8072,13 +8070,13 @@ paths:
     post:
       operationId: flushServiceCache
       summary: 清除指定服務快取
-      description: 依服務名稱清除對應 Redis 快取（可用值：product, address, seller, favorite）
+      description: 依服務名稱清除對應 Redis 快取（可用值：address, seller, favorite）
       tags:
       - Dev
       parameters:
       - name: service
         in: path
-        description: 服務名稱（product/address/seller/favorite）
+        description: 服務名稱（address/seller/favorite）
         required: true
         schema:
           type: string
