@@ -55,6 +55,11 @@ func (s *Service) Apply(ctx context.Context, c Change) error {
 	if err := s.d.Identities.RecordBankFingerprints(ctx, q, c.StoreID, c.Provider, c.Fingerprints, c.At); err != nil {
 		return err
 	}
+	if c.TransfersActive {
+		if err := stint.StampFirstExposed(ctx, q, c.StoreID, c.At); err != nil {
+			return err
+		}
+	}
 	if before == c.TransfersActive {
 		return nil
 	}

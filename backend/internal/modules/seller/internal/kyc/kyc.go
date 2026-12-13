@@ -469,6 +469,11 @@ func (s *Service) transition(ctx context.Context, q *store.Queries, row store.Se
 	if err != nil {
 		return updated, err
 	}
+	if to == model.KYCStatusApproved {
+		if err := stint.StampFirstExposed(ctx, q, row.StoreID, now); err != nil {
+			return updated, err
+		}
+	}
 	return updated, stint.InvalidateByID(ctx, q, s.d.Jobs, row.StoreID)
 }
 

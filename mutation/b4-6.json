@@ -654,8 +654,8 @@
       "file": "backend/internal/modules/seller/internal/profile/first_exposed.go",
       "old": "StampFirstExposedParams{Now: &now, StoreIds: ids}",
       "new": "StampFirstExposedParams{Now: &now, StoreIds: nil}",
-      "test": "internal/modules/seller ^(TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten|TestPublishedAtStartsWhenTheStoreFirstBecomesExposable)$",
-      "why": "週期 job 不寫 first_exposed_at，店家第一次可曝光的時間永遠不會被記下。"
+      "test": "internal/modules/seller ^TestFirstExposedAtSweepStampsAStoreWhoseSuspensionExpiredWithoutAnyWrite$",
+      "why": "週期 job 不寫 first_exposed_at，到期而沒有任何寫入的停權店永遠不會被記下第一次可曝光的時間。"
     },
     {
       "id": "b4-6d-first-exposed-candidates-ignore-the-rule",
@@ -674,6 +674,60 @@
       "new": "firstExposedInterval = 16 * time.Minute",
       "test": "internal/modules/seller/internal/profile ^TestFirstExposedPeriodicConfiguration$",
       "why": "週期 job 的排程間隔改動，設定測試要擋下。"
+    },
+    {
+      "id": "b4-6d-first-exposed-kyc-approval-not-stamped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/kyc/kyc.go",
+      "old": "\tif to == model.KYCStatusApproved {\n\t\tif err := stint.StampFirstExposed",
+      "new": "\tif false && to == model.KYCStatusApproved {\n\t\tif err := stint.StampFirstExposed",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable$/^kyc_approval_is_the_last_write$",
+      "why": "KYC 核准的交易不寫 first_exposed_at，核准後立即停權的店要等到 15 分鐘掃描時才記下，空窗內 publishedAt 一直是讀取時間。"
+    },
+    {
+      "id": "b4-6d-first-exposed-payout-not-stamped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/payout/payout.go",
+      "old": "\tif c.TransfersActive {\n\t\tif err := stint.StampFirstExposed",
+      "new": "\tif false && c.TransfersActive {\n\t\tif err := stint.StampFirstExposed",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable$/^payment_account_is_the_last_write$",
+      "why": "收款設定啟用的交易不寫 first_exposed_at。"
+    },
+    {
+      "id": "b4-6d-first-exposed-profile-write-not-stamped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "if err := stint.StampFirstExposed(ctx, store.New(s.d.DB.Conn(ctx)), row.StoreID, s.d.Now().UTC()); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable$/^logo_is_the_last_write$",
+      "why": "補上 logo 或完成資料的交易不寫 first_exposed_at。"
+    },
+    {
+      "id": "b4-6d-first-exposed-suspension-recompute-not-stamped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/suspension/suspension.go",
+      "old": "\treturn stint.StampFirstExposedByAccount(ctx, q, accountID, now)\n",
+      "new": "\treturn nil\n",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable$/^admin_suspension_lifted_is_the_last_write$",
+      "why": "解除停權的交易不寫 first_exposed_at。"
+    },
+    {
+      "id": "b4-6d-first-exposed-reopen-not-stamped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/suspension/suspension.go",
+      "old": "\treturn stint.StampFirstExposedByAccount(ctx, q, accountID, now)\n",
+      "new": "\treturn nil\n",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsWrittenWhenRevokingATerminationReopensTheStore$",
+      "why": "撤銷終止而恢復店家的交易不寫 first_exposed_at。"
+    },
+    {
+      "id": "b4-6d-first-exposed-by-store-ignores-the-rule",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/exposure.sql.go",
+      "old": "WHERE s.store_id = $2::bigint AND s.first_exposed_at IS NULL\n  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)",
+      "new": "WHERE s.store_id = $2::bigint AND s.first_exposed_at IS NULL\n  AND $1::timestamptz IS NOT NULL",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten$",
+      "why": "寫入路徑的 stamp 不看可曝光規則，還沒完成開店條件的店被記下第一次曝光時間。"
     }
   ]
 }

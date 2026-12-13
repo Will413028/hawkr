@@ -495,6 +495,9 @@ var (
 )
 
 func (s *Service) changed(ctx context.Context, row store.SellerStore) error {
+	if err := stint.StampFirstExposed(ctx, store.New(s.d.DB.Conn(ctx)), row.StoreID, s.d.Now().UTC()); err != nil {
+		return err
+	}
 	return stint.Invalidate(ctx, s.d.Jobs, row)
 }
 

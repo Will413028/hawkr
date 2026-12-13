@@ -56,7 +56,10 @@ func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer 
 	if len(stores) == 0 {
 		return nil
 	}
-	return recomputePeriods(ctx, q, bus, enqueuer, stores, accountID, now)
+	if err := recomputePeriods(ctx, q, bus, enqueuer, stores, accountID, now); err != nil {
+		return err
+	}
+	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
 func recomputePeriods(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID int64, now time.Time) error {

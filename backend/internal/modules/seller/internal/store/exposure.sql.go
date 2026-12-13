@@ -136,6 +136,46 @@ func (q *Queries) StampFirstExposed(ctx context.Context, arg StampFirstExposedPa
 	return result.RowsAffected(), nil
 }
 
+const stampFirstExposedIfExposableByAccount = `-- name: StampFirstExposedIfExposableByAccount :execrows
+UPDATE seller.stores s
+SET first_exposed_at = $1::timestamptz
+WHERE s.account_id = $2::bigint AND s.first_exposed_at IS NULL
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)
+`
+
+type StampFirstExposedIfExposableByAccountParams struct {
+	Now       time.Time
+	AccountID int64
+}
+
+func (q *Queries) StampFirstExposedIfExposableByAccount(ctx context.Context, arg StampFirstExposedIfExposableByAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, stampFirstExposedIfExposableByAccount, arg.Now, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const stampFirstExposedIfExposableByStore = `-- name: StampFirstExposedIfExposableByStore :execrows
+UPDATE seller.stores s
+SET first_exposed_at = $1::timestamptz
+WHERE s.store_id = $2::bigint AND s.first_exposed_at IS NULL
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)
+`
+
+type StampFirstExposedIfExposableByStoreParams struct {
+	Now     time.Time
+	StoreID int64
+}
+
+func (q *Queries) StampFirstExposedIfExposableByStore(ctx context.Context, arg StampFirstExposedIfExposableByStoreParams) (int64, error) {
+	result, err := q.db.Exec(ctx, stampFirstExposedIfExposableByStore, arg.Now, arg.StoreID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const storeRequirementFlags = `-- name: StoreRequirementFlags :many
 SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_town_code
 FROM seller.store_requirement_flags f

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -33,7 +34,7 @@ func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) 
 				t.Fatalf("%s：UPDATE 不在任何 query 裡", f)
 			}
 			query := names[len(names)-1][1]
-			if query == "StampFirstExposed" {
+			if strings.HasPrefix(query, "StampFirstExposed") {
 				continue
 			}
 			if !setsUpdatedAt(body[loc[0]:loc[1]]) {

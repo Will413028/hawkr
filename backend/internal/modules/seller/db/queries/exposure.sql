@@ -3,6 +3,18 @@ UPDATE seller.stores
 SET first_exposed_at = sqlc.arg(now)
 WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND first_exposed_at IS NULL;
 
+-- name: StampFirstExposedIfExposableByStore :execrows
+UPDATE seller.stores s
+SET first_exposed_at = sqlc.arg(now)::timestamptz
+WHERE s.store_id = sqlc.arg(store_id)::bigint AND s.first_exposed_at IS NULL
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e);
+
+-- name: StampFirstExposedIfExposableByAccount :execrows
+UPDATE seller.stores s
+SET first_exposed_at = sqlc.arg(now)::timestamptz
+WHERE s.account_id = sqlc.arg(account_id)::bigint AND s.first_exposed_at IS NULL
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e);
+
 -- name: FirstExposedCandidates :many
 SELECT s.store_id
 FROM seller.stores s
