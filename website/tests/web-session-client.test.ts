@@ -59,9 +59,9 @@ afterEach(() => {
 
 test("public GET goes direct to gateway WITHOUT credentials", async () => {
 	const { apiClient } = await import("../lib/api/client");
-	await apiClient.public.get("/products");
+	await apiClient.public.get("/caches/flush");
 	const c = calls[0];
-	assert.equal(c.url, `${getEnv().gatewayHost}/api/v1/public/products`);
+	assert.equal(c.url, `${getEnv().gatewayHost}/api/v1/public/caches/flush`);
 	assert.equal(
 		(c.init as RequestInit & { credentials: string }).credentials,
 		"omit",
@@ -263,7 +263,7 @@ test("public 401 throws but does NOT emit", async () => {
 	};
 	const { apiClient, UnauthorizedError } = await import("../lib/api/client");
 	await assert.rejects(
-		() => apiClient.public.get("/products"),
+		() => apiClient.public.get("/caches/flush"),
 		(err: unknown) => {
 			assert.ok(
 				err instanceof UnauthorizedError,

@@ -127,7 +127,7 @@ test("middleware covers every page route, including the ones it never saw before
 test("middleware stays off the asset layer and the API proxy", () => {
 	const regex = matcherRegex();
 	for (const pathname of [
-		"/api/v1/public/products",
+		"/api/v1/public/caches/flush",
 		"/api/csp-report",
 		"/adm/api/orders/1",
 		"/_next/static/chunks/main.js",

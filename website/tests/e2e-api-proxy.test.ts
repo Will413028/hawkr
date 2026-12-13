@@ -71,10 +71,10 @@ test("same-origin API proxy is limited to development and explicit Playwright bu
 test("API proxy preserves the configured gateway base, path, and query", () => {
 	assert.equal(
 		apiProxyTarget(
-			"http://localhost:3213/api/v1/public/products?page=2&page_size=12",
+			"http://localhost:3213/api/v1/public/caches/flush?page=2&page_size=12",
 			"https://test-api.example.com/api/v1",
 		),
-		"https://test-api.example.com/api/v1/public/products?page=2&page_size=12",
+		"https://test-api.example.com/api/v1/public/caches/flush?page=2&page_size=12",
 	);
 	assert.equal(
 		apiProxyTarget(
@@ -124,7 +124,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 				}) as typeof fetch;
 
 				const response = await GET(
-					new NextRequest("http://localhost:3213/api/v1/public/products"),
+					new NextRequest("http://localhost:3213/api/v1/public/caches/flush"),
 				);
 
 				assert.equal(response.status, 404);
@@ -143,7 +143,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 				}) as typeof fetch;
 
 				const response = await GET(
-					new NextRequest("https://example.com/api/v1/public/products"),
+					new NextRequest("https://example.com/api/v1/public/caches/flush"),
 				);
 
 				assert.equal(response.status, 404);
@@ -206,7 +206,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 
 				const request = () =>
 					new NextRequest(
-						"http://localhost:3213/api/v1/public/categories/tree?cache-test=1",
+						"http://localhost:3213/api/v1/public/caches/flush?cache-test=1",
 						{
 							headers: {
 								accept: "*/*",
@@ -257,7 +257,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 
 				const credentialedRequest = () =>
 					new NextRequest(
-						"http://localhost:3213/api/v1/public/products?cache-test=2",
+						"http://localhost:3213/api/v1/public/caches/flush?cache-test=2",
 						{
 							headers: {
 								accept: "application/json",

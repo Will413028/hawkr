@@ -2217,49 +2217,6 @@ func FinancialLogTypeFromValue(value string) (FinancialLogType, bool) {
 	return FinancialLogType{}, false
 }
 
-type CertificationType struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	CertificationTypeOrganic = CertificationType{Code: "ORGANIC", Value: "3701", Label: "有機農產品", Description: "有機農業認證"}
-	CertificationTypeTap     = CertificationType{Code: "TAP", Value: "3702", Label: "產銷履歷", Description: "產銷履歷追溯"}
-	CertificationTypeCas     = CertificationType{Code: "CAS", Value: "3703", Label: "CAS 優良農產品", Description: "CAS 認證"}
-	CertificationTypeHaccp   = CertificationType{Code: "HACCP", Value: "3704", Label: "HACCP 認證", Description: "HACCP 食品安全認證"}
-	CertificationTypeIso     = CertificationType{Code: "ISO", Value: "3705", Label: "ISO 認證", Description: "ISO 國際認證"}
-	CertificationTypeGmp     = CertificationType{Code: "GMP", Value: "3706", Label: "GMP 認證", Description: "GMP 良好製造規範"}
-)
-
-var AllCertificationTypes = []CertificationType{
-	CertificationTypeOrganic,
-	CertificationTypeTap,
-	CertificationTypeCas,
-	CertificationTypeHaccp,
-	CertificationTypeIso,
-	CertificationTypeGmp,
-}
-
-func CertificationTypeFromCode(code string) (CertificationType, bool) {
-	for _, v := range AllCertificationTypes {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return CertificationType{}, false
-}
-
-func CertificationTypeFromValue(value string) (CertificationType, bool) {
-	for _, v := range AllCertificationTypes {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return CertificationType{}, false
-}
-
 type StagedTokenScope struct {
 	Code        string
 	Value       string

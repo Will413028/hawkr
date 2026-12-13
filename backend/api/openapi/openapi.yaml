@@ -6,73 +6,32 @@ info:
 servers:
 - url: /
 tags:
-- name: Address
-  description: 地址：收貨地址管理
 - name: Admin
   description: 管理員：管理員操作
 - name: AdminAbnormal
   description: Admin 異常訂單
 - name: AdminAfterSales
   description: Admin 售後
-- name: AdminNotificationTemplate
-  description: 通知模板 Admin
 - name: AfterSales
   description: 售後
 - name: AfterSalesAdmin
   description: 售後-Admin
 - name: AfterSalesSeller
   description: 售後-賣家
-- name: BusinessRegistration
-  description: 商家認證
-- name: Buyer
-  description: 買家：買家資料
-- name: Category
-  description: 分類：商品分類
-- name: Certification
-  description: 商家認證：商家認證申請流程相關 API
-- name: Chat
-  description: 聊天：即時聊天功能
 - name: Checkout
   description: 結帳：結帳流程
 - name: DelegatedOperations
   description: 代行營運
 - name: Dev
   description: 開發工具：開發環境工具
-- name: Favorite
-  description: 收藏：商品收藏
-- name: Hashtag
 - name: Health
   description: 健康檢查：系統健康檢查端點
-- name: History
-  description: 瀏覽記錄：瀏覽歷史
 - name: Infra
   description: 基礎設施
 - name: Invoice
   description: 電子發票
-- name: Notification
-  description: 通知：通知管理
-- name: NotificationRealtime
-  description: 通知 - Realtime
 - name: Order
   description: 訂單：訂單建立、查詢、支付等
-- name: Product
-  description: 商品：商品瀏覽、搜尋、評價等
-- name: RestockSubscription
-  description: 補貨通知
-- name: Search
-  description: 搜尋：商品搜尋與建議
-- name: Seller
-  description: 商家：商家相關 API，包含商家資訊、商品、訂單管理等
-- name: SellerProduct
-  description: 商家商品：商家商品管理
-- name: Share
-  description: 分享
-- name: Shipping
-  description: 物流：物流出貨、標籤列印、物流建店、運費試算
-- name: StoreMap
-  description: 超商門市地圖
-- name: Subscription
-  description: 訂閱：訂閱商家
 paths:
   /.well-known/apple-developer-merchantid-domain-association.txt:
     get:

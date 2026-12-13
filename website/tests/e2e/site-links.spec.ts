@@ -12,6 +12,11 @@ import {
 } from "./helpers/app-route-inventory";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
 import {
+	catalogProducts,
+	LIST_PRODUCTS_PATH,
+	postListProducts,
+} from "./helpers/catalog-fixtures";
+import {
 	DYNAMIC_ROUTE_CATALOG,
 	type DynamicRouteCatalogEntry,
 	materializeDynamicRoute,
@@ -107,27 +112,14 @@ interface DocumentResponse {
 	body: string;
 }
 
-function asFixtureId(value: unknown): string {
-	if (
-		(typeof value === "string" || typeof value === "number") &&
-		/^\d+$/.test(String(value))
-	) {
-		return String(value);
-	}
-	return "";
-}
-
-async function getJsonWithRetry(
+async function listProductsWithRetry(
 	request: APIRequestContext,
-	url: string,
 ): Promise<JsonResponse> {
+	const url = LIST_PRODUCTS_PATH;
 	let lastFailure = "request was not attempted";
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const response = await request.get(url, {
-				failOnStatusCode: false,
-				timeout: 15_000,
-			});
+			const response = await postListProducts(request, 1);
 			const status = response.status();
 			if (status >= 400 && status < 500) {
 				throw new Error(`${status} ${url}`);
@@ -156,42 +148,18 @@ async function getJsonWithRetry(
 async function discoverPublicDynamicFixtures(
 	request: APIRequestContext,
 ): Promise<PublicDynamicFixtureIds | null> {
-	const { body } = await getJsonWithRetry(
-		request,
-		"/api/v1/public/products?keyword=&page=1&page_size=1",
-	);
-	const data = body as {
-		data?: {
-			records?: Array<{
-				id?: unknown;
-				storeId?: unknown;
-				account_id?: unknown;
-				seller?: {
-					id?: unknown;
-					storeId?: unknown;
-					store_id?: unknown;
-				};
-			}>;
-		};
-	};
-	const record = data.data?.records?.[0];
+	const { body } = await listProductsWithRetry(request);
+	const [record] = catalogProducts(body);
 	if (!record) return null;
-	const productId = asFixtureId(record.id);
-	const storeId = asFixtureId(
-		record.storeId ??
-			record.account_id ??
-			record.seller?.storeId ??
-			record.seller?.store_id ??
-			record.seller?.id,
-	);
+	const { productId, storeId } = record;
 
 	expect(
 		productId,
-		"gateway must expose a numeric id on its first product fixture",
+		"catalog must expose a UUID id on its first product fixture",
 	).not.toBe("");
 	expect(
 		storeId,
-		"the first product fixture must expose its numeric seller account id",
+		"the first product fixture must expose its numeric store id",
 	).not.toBe("");
 
 	const sellerId = (await canonicalSellerSegment(request, storeId)) ?? storeId;

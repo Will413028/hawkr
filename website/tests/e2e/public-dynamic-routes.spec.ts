@@ -5,6 +5,7 @@ import {
 	test,
 } from "@playwright/test";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
+import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
 import {
 	DYNAMIC_ROUTE_CATALOG,
 	materializeDynamicRoute,
@@ -44,58 +45,24 @@ interface RuntimeIssue {
 	detail: string;
 }
 
-function asNumericId(value: unknown): string {
-	if (
-		(typeof value === "string" || typeof value === "number") &&
-		/^\d+$/.test(String(value))
-	) {
-		return String(value);
-	}
-	return "";
-}
-
 async function discoverFixtureIds(
 	request: APIRequestContext,
 ): Promise<PublicDynamicFixtureIds | null> {
 	let lastFailure = "not attempted";
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const response = await request.get(
-				"/api/v1/public/products?keyword=&page=1&page_size=1",
-				{ failOnStatusCode: false, timeout: 15_000 },
-			);
+			const response = await postListProducts(request, 1);
 			if (response.status() >= 500) {
 				lastFailure = `${response.status()} product fixture`;
 				continue;
 			}
 			expect(response.status(), "product fixture response").toBe(200);
-			const envelope = (await response.json()) as {
-				data?: {
-					records?: Array<{
-						id?: unknown;
-						storeId?: unknown;
-						account_id?: unknown;
-						seller?: {
-							id?: unknown;
-							storeId?: unknown;
-							store_id?: unknown;
-						};
-					}>;
-				};
-			};
-			const record = envelope.data?.records?.[0];
+			const [record] = catalogProducts(await response.json());
 			if (!record) return null;
-			const productId = asNumericId(record.id);
-			const storeId = asNumericId(
-				record.storeId ??
-					record.account_id ??
-					record.seller?.storeId ??
-					record.seller?.store_id ??
-					record.seller?.id,
-			);
+			const { productId, storeId } = record;
 			if (!productId || !storeId) {
 				lastFailure =
-					"product fixture record present but omitted numeric product/seller ids";
+					"product fixture record present but omitted its UUID product id or numeric store id";
 				continue;
 			}
 			const sellerId =

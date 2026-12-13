@@ -78,28 +78,3 @@ func OrderStatusLabel(value string) string {
 	}
 	return value
 }
-
-const (
-	CertificationTypeOrganic = 3701
-	CertificationTypeTap     = 3702
-	CertificationTypeCas     = 3703
-	CertificationTypeHaccp   = 3704
-	CertificationTypeIso     = 3705
-	CertificationTypeGmp     = 3706
-)
-
-var certificationTypeLabels = map[string]string{
-	"3701": "有機農產品",
-	"3702": "產銷履歷",
-	"3703": "CAS 優良農產品",
-	"3704": "HACCP 認證",
-	"3705": "ISO 認證",
-	"3706": "GMP 認證",
-}
-
-func CertificationTypeLabel(value string) string {
-	if l, ok := certificationTypeLabels[value]; ok {
-		return l
-	}
-	return value
-}

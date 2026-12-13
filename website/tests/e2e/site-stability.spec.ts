@@ -7,6 +7,7 @@ import {
 	test,
 } from "@playwright/test";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
+import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { fulfillConnectError, GET_SESSION_URL } from "./helpers/mock-gateway";
 import {
@@ -413,44 +414,14 @@ async function collectionCount(
 async function discoverPageFixtures(
 	request: APIRequestContext,
 ): Promise<PageFixtures> {
-	const response = await request.get(
-		"/api/v1/public/products?keyword=&page=1&page_size=50",
-		{ failOnStatusCode: false, timeout: 15_000 },
-	);
+	const response = await postListProducts(request, 50);
 	expect(response.status(), "seller fixture response").toBe(200);
-	const envelope = (await response.json()) as {
-		data?: {
-			records?: Array<{
-				id?: unknown;
-				storeId?: unknown;
-				account_id?: unknown;
-				seller?: {
-					id?: unknown;
-					storeId?: unknown;
-					store_id?: unknown;
-				};
-			}>;
-		};
-	};
-	const records = envelope.data?.records ?? [];
+	const records = catalogProducts(await response.json());
 	const productId = records
-		.map((record) => String(record.id ?? ""))
-		.find((id) => /^\d+$/.test(id));
+		.map((record) => record.productId)
+		.find((id) => id !== "");
 	const storeIds = Array.from(
-		new Set(
-			records
-				.map((record) =>
-					String(
-						record.storeId ??
-							record.account_id ??
-							record.seller?.storeId ??
-							record.seller?.store_id ??
-							record.seller?.id ??
-							"",
-					),
-				)
-				.filter((id) => /^\d+$/.test(id)),
-		),
+		new Set(records.map((record) => record.storeId).filter((id) => id !== "")),
 	);
 	const sellerIds = Array.from(
 		new Set(

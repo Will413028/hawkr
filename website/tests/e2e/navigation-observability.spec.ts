@@ -1,19 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
+import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
 async function publicCatalogHasProducts(
 	request: import("@playwright/test").APIRequestContext,
 ): Promise<boolean> {
-	const response = await request.get(
-		"/api/v1/public/products?page=1&pageSize=1",
-		{ failOnStatusCode: false },
-	);
+	const response = await postListProducts(request, 1);
 	expect(response.status()).toBeLessThan(500);
 	if (!response.ok()) return false;
-	const body = await response.json();
-	const records = body?.data?.records ?? body?.data?.list;
-	return Array.isArray(records) && records.length > 0;
+	return catalogProducts(await response.json()).length > 0;
 }
 
 test("guest login leaves the document without a route or splash transition", {
