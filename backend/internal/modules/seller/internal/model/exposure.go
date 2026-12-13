@@ -122,14 +122,11 @@ type PublicStore struct {
 	UpdateTime time.Time
 }
 
-func PublicStoreUpdateTime(updatedAt time.Time, firstExposedAt, announcedAt *time.Time) time.Time {
-	latest := updatedAt
-	for _, t := range []*time.Time{firstExposedAt, announcedAt} {
-		if t != nil && t.After(latest) {
-			latest = *t
-		}
+func PublicStoreUpdateTime(updatedAt time.Time, firstExposedAt *time.Time) time.Time {
+	if firstExposedAt != nil && firstExposedAt.After(updatedAt) {
+		return *firstExposedAt
 	}
-	return latest
+	return updatedAt
 }
 
 type PublicStoreCursor struct {

@@ -567,13 +567,6 @@ type SellerStoreClosure struct {
 	OpenClosedAt      *time.Time
 }
 
-type SellerStoreExposure struct {
-	StoreID            int64
-	Exposable          bool
-	Version            int64
-	ExposableChangedAt *time.Time
-}
-
 type SellerStoreRequirementFlag struct {
 	StoreID            int64
 	AccountID          int64

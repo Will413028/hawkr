@@ -25,7 +25,7 @@
 
 - 停權期間（`suspension_periods`）與 `StoreSuspended`／`StoreUnsuspended` 只由 `suspension.Recompute` 寫入：帳號從未停權變成停權時在**帳號目前的 stint** 上開始一段期間並發 `StoreSuspended`，恢復時結束它、發帶同一個 `PeriodID` 的 `StoreUnsuspended`；持續停權中新增、結束或撤銷其中一個措施（只要還有一個生效中）是同一段、不發事件，所以事件不帶停權的種類。沒有目前的 stint（所有 stint 都關閉）時沿用已經進行中的那一段，沒有進行中的就不開始。`TestRiskAndViolationMeasuresShareThePeriod`、`TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod`、`TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint`。
 
-- **Recompute 先鎖再讀**：先鎖住帳號全部的 stint（依 `store_id` 的順序；寫措施的流程一律先經 `stint.LockAccountOf` 以同一個順序鎖，不會互鎖），鎖住之後才讀措施；先讀再鎖會讓兩個同時進行的重算各拿對方還沒 commit 之前的措施，把生效中的停權結束掉。`TestRecomputeReadsMeasuresAfterLockingTheStores`。 措施結束但期間還沒被 job 結束時帳號開了新的 stint：其他 stint 上進行中的期間在下一次 `Recompute` 以 `StoreUnsuspended` 結束，新 stint 開始自己的一段；`Recompute` 同時刪除已撤銷或已結束措施的身分快照，並在最後重新公告可曝光。
+- **Recompute 先鎖再讀**：先鎖住帳號全部的 stint（依 `store_id` 的順序；寫措施的流程一律先經 `stint.LockAccountOf` 以同一個順序鎖，不會互鎖），鎖住之後才讀措施；先讀再鎖會讓兩個同時進行的重算各拿對方還沒 commit 之前的措施，把生效中的停權結束掉。`TestRecomputeReadsMeasuresAfterLockingTheStores`。 措施結束但期間還沒被 job 結束時帳號開了新的 stint：其他 stint 上進行中的期間在下一次 `Recompute` 以 `StoreUnsuspended` 結束，新 stint 開始自己的一段；`Recompute` 同時刪除已撤銷或已結束措施的身分快照。
 
 - 措施到期：建立或改結束時間時在同一個 transaction 排入排在 `ends_at` 的 `seller.measure_expiry`（以措施與到期時間為唯一鍵），它只負責期間與事件，權限不靠它。執行時以 `max(排入時的 ends_at, 現在)` 判斷：`TestExpiryJobWithASlowWorkerClockStillEnds`；措施後來延後時，判斷時間仍是排入時的 ends_at，新的結束時間更晚，措施繼續生效（`TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective`）。`seller.reconcile_suspensions` 每小時修補期間與措施不一致的帳號（有進行中期間的帳號 `AccountsWithOpenPeriod`，加此刻有生效中停權措施的帳號 `stint.SuspendedAccounts`，不讀歷史）：`TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension`。
 

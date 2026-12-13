@@ -21,7 +21,7 @@ if ! docker inspect hawkr-postgres &>/dev/null; then
   exit 1
 fi
 
-if [ "$(docker exec hawkr-postgres psql -U dbadmin -d hawkr -tAc "SELECT to_regclass('identity.accounts') IS NOT NULL AND to_regclass('buyer.buyers') IS NOT NULL AND to_regclass('seller.stores') IS NOT NULL AND to_regclass('seller.store_exposures') IS NOT NULL" 2>/dev/null)" != "t" ]; then
+if [ "$(docker exec hawkr-postgres psql -U dbadmin -d hawkr -tAc "SELECT to_regclass('identity.accounts') IS NOT NULL AND to_regclass('buyer.buyers') IS NOT NULL AND to_regclass('seller.stores') IS NOT NULL" 2>/dev/null)" != "t" ]; then
   echo -e "${RED}錯誤: 單體的 identity、buyer 或 seller schema 不存在${NC}"
   echo "請先在 backend 跑 make migrate"
   exit 1
@@ -31,7 +31,6 @@ declare -a SEEDS=(
   "01-account.sql:hawkr:帳號與買家"
   "@dev-seed-stores:hawkr:賣家（seller 模組）"
   "04-product.sql:hawkr_product:商品"
-  "@reannounce-exposures:hawkr:全量重新公告可曝光"
 )
 
 declare -a MAKE_ARGS=()

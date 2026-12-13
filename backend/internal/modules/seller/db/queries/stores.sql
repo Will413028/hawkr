@@ -25,17 +25,12 @@ FROM seller.stores
 WHERE store_code = $1;
 
 -- name: ExposedStoresAfter :many
-SELECT sqlc.embed(s), e.exposable_changed_at AS exposure_changed_at
-FROM seller.store_exposures e
-JOIN seller.stores s ON s.store_id = e.store_id
-WHERE e.exposable AND e.store_id > sqlc.arg(after_store_id)::bigint
-ORDER BY e.store_id
+SELECT *
+FROM seller.stores s
+WHERE s.store_id > sqlc.arg(after_store_id)::bigint
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)
+ORDER BY s.store_id
 LIMIT sqlc.arg(batch_size)::int;
-
--- name: StoreExposureChangedAt :many
-SELECT store_id, exposable_changed_at
-FROM seller.store_exposures
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]);
 
 -- name: LockStore :one
 SELECT *

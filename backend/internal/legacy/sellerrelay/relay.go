@@ -38,16 +38,8 @@ type StoreSuspendedArgs struct {
 	PeriodID int64 `json:"period_id"`
 }
 
-type StoreExposureChangedArgs struct {
-	eventFields
-	StoreID   int64 `json:"store_id"`
-	Exposable bool  `json:"exposable"`
-	Version   int64 `json:"version"`
-}
-
-func (StoreRetiredArgs) Kind() string         { return "legacy.seller_store_retired" }
-func (StoreSuspendedArgs) Kind() string       { return "legacy.seller_store_suspended" }
-func (StoreExposureChangedArgs) Kind() string { return "legacy.seller_store_exposure_changed" }
+func (StoreRetiredArgs) Kind() string   { return "legacy.seller_store_retired" }
+func (StoreSuspendedArgs) Kind() string { return "legacy.seller_store_suspended" }
 
 func fields(id fmt.Stringer, at time.Time) eventFields {
 	return eventFields{EventID: id.String(), Occurred: at}
@@ -66,12 +58,6 @@ func OnStoreRetired(q jobs.Enqueuer) func(context.Context, seller.StoreRetired) 
 func OnStoreSuspended(q jobs.Enqueuer) func(context.Context, seller.StoreSuspended) error {
 	return func(ctx context.Context, e seller.StoreSuspended) error {
 		return q.Enqueue(ctx, StoreSuspendedArgs{store(fields(e.EventID, e.OccurredAt), e.StoreID, e.AccountID), e.PeriodID}, nil)
-	}
-}
-
-func OnStoreExposureChanged(q jobs.Enqueuer) func(context.Context, seller.StoreExposureChanged) error {
-	return func(ctx context.Context, e seller.StoreExposureChanged) error {
-		return q.Enqueue(ctx, StoreExposureChangedArgs{fields(e.EventID, e.OccurredAt), e.StoreID, e.Exposable, e.Version}, nil)
 	}
 }
 
@@ -103,7 +89,6 @@ func (w *typedWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 func (w *Worker) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &typedWorker[StoreRetiredArgs]{work: w.storeRetired})
 	river.AddWorker(workers, &typedWorker[StoreSuspendedArgs]{work: w.storeSuspended})
-	river.AddWorker(workers, &typedWorker[StoreExposureChangedArgs]{work: w.storeExposureChanged})
 }
 
 type baseEvent struct {
@@ -133,13 +118,6 @@ type sellerSuspended struct {
 	StoreID      int64  `json:"store_id,string"`
 }
 
-type sellerExposureChanged struct {
-	baseEvent
-	StoreID         int64 `json:"store_id"`
-	Exposable       bool  `json:"exposable"`
-	ExposureVersion int64 `json:"exposure_version"`
-}
-
 func (w *Worker) enqueuePublish(ctx context.Context, eventID, exchange, key string, payload any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -166,11 +144,5 @@ func (w *Worker) storeSuspended(ctx context.Context, a StoreSuspendedArgs) error
 	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.suspended", sellerSuspended{
 		baseEvent: base(a.eventFields, "SELLER_SUSPENDED"), SuspensionID: a.PeriodID, AccountID: a.AccountID,
 		ReasonCode: code, ReasonLabel: label, StoreID: a.StoreID,
-	})
-}
-
-func (w *Worker) storeExposureChanged(ctx context.Context, a StoreExposureChangedArgs) error {
-	return w.enqueuePublish(ctx, a.EventID, exchangeSeller, "seller.exposure.changed", sellerExposureChanged{
-		baseEvent: base(a.eventFields, "SELLER_EXPOSURE_CHANGED"), StoreID: a.StoreID, Exposable: a.Exposable, ExposureVersion: a.Version,
 	})
 }

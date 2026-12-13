@@ -13,7 +13,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/agreement"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -35,8 +34,6 @@ type Deps struct {
 	Events *events.Bus
 	Jobs   jobs.ReportingEnqueuer
 	Media  model.Media
-
-	Exposure *exposure.Service
 
 	Payment  Payment
 	Identity Identity
@@ -176,9 +173,6 @@ func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.
 			return err
 		}
 		if current != nil && current.Status != row.Status {
-			if err := s.d.Exposure.Announce(ctx, q, now, locked.StoreID); err != nil {
-				return err
-			}
 			if err := stint.Invalidate(ctx, s.d.Jobs, locked); err != nil {
 				return err
 			}
@@ -382,9 +376,6 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
-			return err
-		}
 		out, err = s.sellerView(ctx, q, updated, locked.AccountID)
 		return err
 	})
@@ -433,9 +424,6 @@ func (s *Service) Cancel(ctx context.Context, in model.CancelKYCInput) (model.KY
 			EventID: review.ReviewID, OccurredAt: now, ApplicationID: row.ApplicationID, StoreID: row.StoreID, AccountID: locked.AccountID,
 		})
 		if err != nil {
-			return err
-		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		out, err = s.sellerView(ctx, q, updated, locked.AccountID)

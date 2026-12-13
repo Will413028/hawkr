@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -51,7 +50,6 @@ type Deps struct {
 	Identity     Identity
 	Linked       LinkedIdentities
 	Closing      *closing.Service
-	Exposure     *exposure.Service
 	Now          func() time.Time
 	Calendar     Calendar
 	ContentMatch ContentMatch

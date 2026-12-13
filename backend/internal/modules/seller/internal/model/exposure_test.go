@@ -6,24 +6,23 @@ import (
 	"time"
 )
 
-func TestPublicStoreUpdateTimeIsTheLatestOfEverySource(t *testing.T) {
+func TestPublicStoreUpdateTimeIsTheLaterOfUpdatedAndFirstExposure(t *testing.T) {
 	at := func(h int) *time.Time {
 		v := time.Date(2026, 10, 1, h, 0, 0, 0, time.UTC)
 		return &v
 	}
 	cases := []struct {
-		name             string
-		updated          time.Time
-		first, announced *time.Time
-		want             time.Time
+		name    string
+		updated time.Time
+		first   *time.Time
+		want    time.Time
 	}{
-		{"only updated_at", *at(1), nil, nil, *at(1)},
-		{"first exposure later", *at(1), at(2), nil, *at(2)},
-		{"announcement latest", *at(1), at(2), at(5), *at(5)},
-		{"older sources are ignored", *at(6), at(2), at(3), *at(6)},
+		{"only updated_at", *at(1), nil, *at(1)},
+		{"first exposure later", *at(1), at(2), *at(2)},
+		{"older first exposure is ignored", *at(6), at(2), *at(6)},
 	}
 	for _, c := range cases {
-		if got := PublicStoreUpdateTime(c.updated, c.first, c.announced); !got.Equal(c.want) {
+		if got := PublicStoreUpdateTime(c.updated, c.first); !got.Equal(c.want) {
 			t.Errorf("%s：%v，want %v", c.name, got, c.want)
 		}
 	}

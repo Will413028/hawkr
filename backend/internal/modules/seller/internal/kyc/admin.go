@@ -334,9 +334,6 @@ func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.
 		if err := s.d.Payment.RequestAccount(ctx, row.StoreID, now); err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
-			return err
-		}
 		err = events.Publish(ctx, s.d.Events, model.KYCApproved{
 			EventID: review.ReviewID, OccurredAt: now, ApplicationID: row.ApplicationID, StoreID: row.StoreID, AccountID: locked.AccountID,
 		})
@@ -396,9 +393,6 @@ func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KY
 			AccountID: locked.AccountID, Reason: reason,
 		})
 		if err != nil {
-			return err
-		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
 			return err
 		}
 		out, err = s.adminViewWith(ctx, q, updated, shown)

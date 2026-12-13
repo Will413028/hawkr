@@ -13,7 +13,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -58,12 +57,9 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 		VALUES (2600000001, $1, '小店', 'logo', $2, 'cover', $3, now(), now()) RETURNING store_id`, accountID, logoAsset, coverAsset).Scan(&storeID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Conn(ctx).Exec(ctx, "INSERT INTO seller.store_exposures (store_id) VALUES ($1)", storeID); err != nil {
-		t.Fatal(err)
-	}
 	jobs := &queue{}
 	bus := events.NewBus()
-	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Orders: noOrders{}, Exposure: exposure.New(exposure.Deps{Events: bus}), Now: time.Now})
+	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Orders: noOrders{}, Now: time.Now})
 	closed, err := s.CloseCurrent(ctx, accountID)
 	if err != nil {
 		t.Fatal(err)

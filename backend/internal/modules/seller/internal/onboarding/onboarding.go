@@ -161,7 +161,7 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64,
 		if err != nil {
 			return row, err
 		}
-		return row, q.InsertStoreExposure(ctx, row.StoreID)
+		return row, nil
 	}
 	return store.SellerStore{}, fmt.Errorf("seller：store_code 連續 %d 次撞號", maxStoreCodeAttempts)
 }

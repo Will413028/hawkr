@@ -70,12 +70,13 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 	f.setPayment(t, s.StoreID, enabledSnapshot)
 	approved := f.now
 	f.now = approved.Add(60 * 24 * time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, s.StoreID); at != nil {
 		t.Fatalf("還沒有 logo 不該被記下：%v", at)
 	}
 	f.logoed(t, accountID, s)
 	logoAt := f.now
+	f.stampFirstExposed(t)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(logoAt) || !got.After(approved) {
 		t.Fatalf("PublishedAt=%v, want the logo time %v (approved %v)", got, logoAt, approved)
 	}
@@ -83,7 +84,7 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 		t.Fatalf("first_exposed_at=%v, want the write that made the store exposable (%v)", at, logoAt)
 	}
 	f.now = f.now.Add(time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(10 * 24 * time.Hour)
 	f.setPayment(t, s.StoreID, rejectedSnapshot)
 	f.now = f.now.Add(24 * time.Hour)
@@ -105,7 +106,7 @@ func TestPublishedAtIsTheReadTimeUntilStampedThenTheStamp(t *testing.T) {
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(f.now) {
 		t.Fatalf("unstamped PublishedAt=%v, want the read time %v", got, f.now)
 	}
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	stamped := f.now
 	f.now = f.now.Add(24 * time.Hour)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(stamped) {

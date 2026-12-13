@@ -2349,7 +2349,7 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- f.db.InTx(ctx, func(ctx context.Context) error {
-			return suspension.Recompute(ctx, store.New(f.db.Conn(ctx)), f.bus, f.jobs, f.exposures(), accountID, f.now)
+			return suspension.Recompute(ctx, store.New(f.db.Conn(ctx)), f.bus, f.jobs, accountID, f.now)
 		})
 	}()
 	f.waitForLockWaiters(t, 1)

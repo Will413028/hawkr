@@ -341,61 +341,56 @@ func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams
 }
 
 const exposedStoresAfter = `-- name: ExposedStoresAfter :many
-SELECT s.store_id, s.store_code, s.account_id, s.status, s.version, s.store_name, s.description, s.logo_key, s.logo_asset_id, s.cover_key, s.cover_asset_id, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.prize, s.website_url, s.onboarding_completed, s.created_at, s.updated_at, s.pii_purged_at, s.first_exposed_at, s.current_closed_at, s.retired_at, e.exposable_changed_at AS exposure_changed_at
-FROM seller.store_exposures e
-JOIN seller.stores s ON s.store_id = e.store_id
-WHERE e.exposable AND e.store_id > $1::bigint
-ORDER BY e.store_id
-LIMIT $2::int
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+FROM seller.stores s
+WHERE s.store_id > $1::bigint
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)
+ORDER BY s.store_id
+LIMIT $3::int
 `
 
 type ExposedStoresAfterParams struct {
 	AfterStoreID int64
+	At           time.Time
 	BatchSize    int32
 }
 
-type ExposedStoresAfterRow struct {
-	SellerStore       SellerStore
-	ExposureChangedAt *time.Time
-}
-
-func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]ExposedStoresAfterRow, error) {
-	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.AfterStoreID, arg.BatchSize)
+func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]SellerStore, error) {
+	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.AfterStoreID, arg.At, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ExposedStoresAfterRow{}
+	items := []SellerStore{}
 	for rows.Next() {
-		var i ExposedStoresAfterRow
+		var i SellerStore
 		if err := rows.Scan(
-			&i.SellerStore.StoreID,
-			&i.SellerStore.StoreCode,
-			&i.SellerStore.AccountID,
-			&i.SellerStore.Status,
-			&i.SellerStore.Version,
-			&i.SellerStore.StoreName,
-			&i.SellerStore.Description,
-			&i.SellerStore.LogoKey,
-			&i.SellerStore.LogoAssetID,
-			&i.SellerStore.CoverKey,
-			&i.SellerStore.CoverAssetID,
-			&i.SellerStore.ContactPhone,
-			&i.SellerStore.ContactName,
-			&i.SellerStore.ContactMobile,
-			&i.SellerStore.SupportEmail,
-			&i.SellerStore.TownCode,
-			&i.SellerStore.AddressDetail,
-			&i.SellerStore.Prize,
-			&i.SellerStore.WebsiteUrl,
-			&i.SellerStore.OnboardingCompleted,
-			&i.SellerStore.CreatedAt,
-			&i.SellerStore.UpdatedAt,
-			&i.SellerStore.PiiPurgedAt,
-			&i.SellerStore.FirstExposedAt,
-			&i.SellerStore.CurrentClosedAt,
-			&i.SellerStore.RetiredAt,
-			&i.ExposureChangedAt,
+			&i.StoreID,
+			&i.StoreCode,
+			&i.AccountID,
+			&i.Status,
+			&i.Version,
+			&i.StoreName,
+			&i.Description,
+			&i.LogoKey,
+			&i.LogoAssetID,
+			&i.CoverKey,
+			&i.CoverAssetID,
+			&i.ContactPhone,
+			&i.ContactName,
+			&i.ContactMobile,
+			&i.SupportEmail,
+			&i.TownCode,
+			&i.AddressDetail,
+			&i.Prize,
+			&i.WebsiteUrl,
+			&i.OnboardingCompleted,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PiiPurgedAt,
+			&i.FirstExposedAt,
+			&i.CurrentClosedAt,
+			&i.RetiredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -816,37 +811,6 @@ func (q *Queries) StoreClosures(ctx context.Context, storeID int64) ([]SellerSto
 			&i.ReopenedAt,
 			&i.OpenClosedAt,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const storeExposureChangedAt = `-- name: StoreExposureChangedAt :many
-SELECT store_id, exposable_changed_at
-FROM seller.store_exposures
-WHERE store_id = ANY($1::bigint[])
-`
-
-type StoreExposureChangedAtRow struct {
-	StoreID            int64
-	ExposableChangedAt *time.Time
-}
-
-func (q *Queries) StoreExposureChangedAt(ctx context.Context, storeIds []int64) ([]StoreExposureChangedAtRow, error) {
-	rows, err := q.db.Query(ctx, storeExposureChangedAt, storeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []StoreExposureChangedAtRow{}
-	for rows.Next() {
-		var i StoreExposureChangedAtRow
-		if err := rows.Scan(&i.StoreID, &i.ExposableChangedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -629,6 +629,51 @@
       "new": "\t\t\treturn fmt.Errorf(\"delegation：重送的請求 %s 找不到第一次的稽核列\", in.RequestID)\n",
       "test": "internal/modules/delegation ^TestDelegatedReplayOfAnOwnersFirstRequestStillLeavesOneAuditRowWithTheResource$",
       "why": "店主先送、代行重送同一個 request_id 時找不到第一次的代行稽核列就報錯，代行者的這次呼叫沒有稽核列。"
+    },
+    {
+      "id": "b4-6d-list-public-stores-not-filtered-by-rule",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "WHERE s.store_id > $1::bigint\n  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)\nORDER BY s.store_id\nLIMIT $3::int",
+      "new": "WHERE s.store_id > $1::bigint\n  AND $2::timestamptz IS NOT NULL\nORDER BY s.store_id\nLIMIT $3::int",
+      "test": "internal/modules/seller ^(TestListPublicStoresPagesOverOnlyExposableStores|TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL)$",
+      "why": "ListPublicStores 的候選不再由 seller.pub_exposable_stores(at) 判定（原本讀 store_exposures 的公告值），不可曝光的店佔掉頁面。"
+    },
+    {
+      "id": "b4-6d-list-public-stores-no-cursor-condition",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "WHERE s.store_id > $1::bigint\n  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)\nORDER BY s.store_id\nLIMIT $3::int",
+      "new": "WHERE $1::bigint >= 0\n  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)\nORDER BY s.store_id\nLIMIT $3::int",
+      "test": "internal/modules/seller ^(TestListPublicStoresPagesOverOnlyExposableStores|TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL)$",
+      "why": "keyset 下一頁不帶游標條件，每一頁都從頭開始，分頁重複同一家店。"
+    },
+    {
+      "id": "b4-6d-first-exposed-job-stamps-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/first_exposed.go",
+      "old": "StampFirstExposedParams{Now: &now, StoreIds: ids}",
+      "new": "StampFirstExposedParams{Now: &now, StoreIds: nil}",
+      "test": "internal/modules/seller ^(TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten|TestPublishedAtStartsWhenTheStoreFirstBecomesExposable)$",
+      "why": "週期 job 不寫 first_exposed_at，店家第一次可曝光的時間永遠不會被記下。"
+    },
+    {
+      "id": "b4-6d-first-exposed-candidates-ignore-the-rule",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/exposure.sql.go",
+      "old": "  AND s.store_id > $1::bigint\n  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)\nORDER BY s.store_id\nLIMIT $3::int",
+      "new": "  AND s.store_id > $1::bigint\n  AND $2::timestamptz IS NOT NULL\nORDER BY s.store_id\nLIMIT $3::int",
+      "test": "internal/modules/seller ^TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten$",
+      "why": "週期 job 的候選不看可曝光規則，還沒完成開店條件的店也被記下第一次曝光時間。"
+    },
+    {
+      "id": "b4-6d-first-exposed-interval-changed",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/profile/first_exposed.go",
+      "old": "firstExposedInterval = 15 * time.Minute",
+      "new": "firstExposedInterval = 16 * time.Minute",
+      "test": "internal/modules/seller/internal/profile ^TestFirstExposedPeriodicConfiguration$",
+      "why": "週期 job 的排程間隔改動，設定測試要擋下。"
     }
   ]
 }
