@@ -1,0 +1,166 @@
+{
+ "mutants": [
+  {
+   "id": "editor-drops-sku-combinations",
+   "stack": "website",
+   "file": "website/features/product-editor/model.ts",
+   "old": "\t\tskus,\n\t\t...(draft.lowStockThreshold.trim()",
+   "new": "\t\tskus: [],\n\t\t...(draft.lowStockThreshold.trim()",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts create sends the option axes",
+   "why": "編輯器送出不帶 SKU 組合"
+  },
+  {
+   "id": "editor-drops-axes",
+   "stack": "website",
+   "file": "website/features/product-editor/model.ts",
+   "old": "\t\t\tname: a.name.trim(),",
+   "new": "\t\t\tname: \"\",",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts create sends the option axes",
+   "why": "送出的選項軸名稱被清掉"
+  },
+  {
+   "id": "editor-drops-description-blocks",
+   "stack": "website",
+   "file": "website/features/product-editor/model.ts",
+   "old": "description: draft.description.map(toBlockInput),",
+   "new": "description: [],",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts create sends the option axes",
+   "why": "送出不帶描述區塊"
+  },
+  {
+   "id": "update-omits-etag",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "\t\t\t\tproduct.id,\n\t\t\t\tproduct.etag,\n\t\t\t\tinput,",
+   "new": "\t\t\t\tproduct.id,\n\t\t\t\t\"\",\n\t\t\t\tinput,",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts update sends the etag",
+   "why": "更新不帶讀取時的 etag"
+  },
+  {
+   "id": "create-without-request-id",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "repo.create(input, idFor(sig))",
+   "new": "repo.create(input, \"\")",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts create sends the option axes",
+   "why": "建立不帶 request_id"
+  },
+  {
+   "id": "publish-uses-stale-etag",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "saved = await changeStatus(created, ProductStatus.ACTIVE);",
+   "new": "saved = await changeStatus(product ?? created, ProductStatus.ACTIVE);",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts publishing saves first",
+   "why": "上架用儲存前的 etag"
+  },
+  {
+   "id": "unpublish-targets-wrong-status",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "await changeStatus(target, ProductStatus.ARCHIVED);",
+   "new": "await changeStatus(target, ProductStatus.DRAFT);",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts shows unpublish for an active product",
+   "why": "下架改成切回草稿"
+  },
+  {
+   "id": "publish-action-not-hidden",
+   "stack": "website",
+   "file": "website/features/product-editor/ProductEditorPage.tsx",
+   "old": "{!readOnly && editor.canPublish && (",
+   "new": "{!readOnly && (",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts hides publish and unpublish without the publish capability",
+   "why": "沒有上架能力仍顯示上架／下架"
+  },
+  {
+   "id": "write-capability-ignored",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "const canWrite = scope.hasCapability(\"products.write\");",
+   "new": "const canWrite = true;",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts hides every write action",
+   "why": "沒有編輯能力仍可寫"
+  },
+  {
+   "id": "existing-stock-overwritten",
+   "stack": "website",
+   "file": "website/features/product-editor/model.ts",
+   "old": "\t\t\tinitialStock: locked\n\t\t\t\t? (sku.existing?.stockQty ?? 0)\n\t\t\t\t: ",
+   "new": "\t\t\tinitialStock: ",
+   "test": "features/product-editor/model.unit.test.ts ignores a typed stock for an existing combination",
+   "why": "既有規格的庫存被輸入框覆寫"
+  },
+  {
+   "id": "ai-enhance-shown-without-capability",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "const canEnhanceImages = scope.hasCapability(\"imageai.enhance\");",
+   "new": "const canEnhanceImages = true;",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts is hidden in the delegated scope",
+   "why": "代行 scope 沒有能力仍顯示 AI 美化後上傳"
+  },
+  {
+   "id": "delegated-scope-includes-owner-only",
+   "stack": "website",
+   "file": "website/features/delegated-operations/state/delegated-scope.ts",
+   "old": "!isOwnerOnlyCapability(capability) && capabilities.includes(capability)",
+   "new": "capabilities.includes(capability)",
+   "test": "features/delegated-operations/state/delegated-scope.unit.test.ts never grants the owner-only capability",
+   "why": "代行 scope 把只有店主才有的能力當成可授予"
+  },
+  {
+   "id": "owner-gets-preview-link",
+   "stack": "website",
+   "file": "website/features/seller-center/products/productRoutes.ts",
+   "old": "ownerStoreId === null\n\t\t\t\t? null\n\t\t\t\t: (productId)",
+   "new": "false\n\t\t\t\t? null\n\t\t\t\t: (productId)",
+   "test": "features/seller-center/products/productRoutes.unit.test.ts links the owner",
+   "why": "店主列表出現不存在的逐商品預覽連結"
+  },
+  {
+   "id": "editor-reseeds-draft-on-refetch",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "if (seededFor.current === loaded.id && !reseedRequested.current) return;",
+   "new": "if (false) return;",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts keeps the user's draft",
+   "why": "背景重抓覆蓋使用者尚未儲存的編輯"
+  },
+  {
+   "id": "unpublish-skips-saving-edits",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "\t\t\t\tif (dirty) {\n\t\t\t\t\ttarget = await persist",
+   "new": "\t\t\t\tif (false) {\n\t\t\t\t\ttarget = await persist",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts saves unsaved edits before archiving",
+   "why": "下架時丟掉未儲存的編輯"
+  },
+  {
+   "id": "submit-enabled-during-upload",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "const uploading = uploads.size > 0;",
+   "new": "const uploading = false;",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts blocks save and publish while an image upload",
+   "why": "圖片上傳中仍可儲存，上傳結果被丟掉"
+  },
+  {
+   "id": "create-publish-failure-stays-on-create-page",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "router.replace(",
+   "new": "router.push(",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts moves the create page to the edit route",
+   "why": "建立後上架失敗仍留在以空 id 為鍵的新增頁"
+  },
+  {
+   "id": "block-alt-overwritten-by-upload",
+   "stack": "website",
+   "file": "website/features/product-editor/DescriptionBlocksEditor.tsx",
+   "old": "({ ...picked, alt: prev.alt })",
+   "new": "({ ...picked, alt: \"\" })",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts keeps an alt text typed",
+   "why": "上傳期間輸入的圖片說明被舊值蓋掉"
+  }
+ ]
+}
