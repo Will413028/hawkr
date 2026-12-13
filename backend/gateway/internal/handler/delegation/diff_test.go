@@ -220,41 +220,10 @@ func TestDiff_NilScopeStillComparesTheWholeRuleTable(t *testing.T) {
 	}
 }
 
-func TestDiff_CertificationCodesResolveToLabels(t *testing.T) {
-	fields := Diff("product",
-		map[string]any{"certifications": "3701"},
-		map[string]any{"certifications": "3701、3702"}, nil)
-	if len(fields) != 1 {
-		t.Fatalf("changed_fields 長度 = %d, want 1", len(fields))
-	}
-	if fields[0].GetBefore() != "有機農產品" {
-		t.Errorf("before = %q, want 有機農產品（不是碼值）", fields[0].GetBefore())
-	}
-	if fields[0].GetAfter() != "有機農產品、產銷履歷" {
-		t.Errorf("after = %q, want 有機農產品、產銷履歷 —— 多值要逐段解析", fields[0].GetAfter())
-	}
-	if fields[0].GetLabel() != "產品驗證" {
-		t.Errorf("label = %q, want 產品驗證", fields[0].GetLabel())
-	}
-}
-
-func TestDiff_UnknownCertificationSegmentSurvivesAlongsideKnownOnes(t *testing.T) {
-	fields := Diff("product",
-		map[string]any{"certifications": "3701"},
-		map[string]any{"certifications": "3701、9999"}, nil)
-	if len(fields) != 1 {
-		t.Fatalf("changed_fields 長度 = %d, want 1", len(fields))
-	}
-	if fields[0].GetAfter() != "有機農產品、9999" {
-		t.Errorf("after = %q, want 有機農產品、9999", fields[0].GetAfter())
-	}
-}
-
 func TestDiff_EveryRegisteredEnumNameResolves(t *testing.T) {
 	probes := map[string]string{
-		"ProductStatus":     "4004",
-		"OrderStatus":       "10",
-		"CertificationType": "3701",
+		"ProductStatus": "4004",
+		"OrderStatus":   "10",
 	}
 
 	seen := map[string]bool{}
@@ -280,7 +249,7 @@ func TestDiff_EveryRegisteredEnumNameResolves(t *testing.T) {
 	if len(seen) == 0 {
 		t.Fatal("規則表裡一個 FormatterEnum 都沒掃到 —— 斷言空過")
 	}
-	if !seen["CertificationType"] {
-		t.Error("CertificationType 未出現在規則表的任何 enum 欄位")
+	if !seen["ProductStatus"] {
+		t.Error("ProductStatus 未出現在規則表的任何 enum 欄位")
 	}
 }

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { isGetSessionUrl } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
@@ -596,20 +597,15 @@ async function firstProductId(
 	let lastFailure = "request was not attempted";
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const res = await request.get(
-				`${LOCAL_ORIGIN}/api/v1/public/products?page=1&pageSize=1`,
-				{ failOnStatusCode: false, timeout: 15_000 },
-			);
+			const res = await postListProducts(request, 1, LOCAL_ORIGIN);
 			if (res.status() >= 500) {
 				lastFailure = `${res.status()} products fixture`;
 				continue;
 			}
 			if (!res.ok()) throw new Error(`${res.status()} products fixture`);
-			const body = await res.json();
-			const records = body?.data?.records ?? body?.data?.list;
-			if (Array.isArray(records) && records.length === 0) return null;
-			const rec = records?.[0];
-			if (rec?.id) return String(rec.id);
+			const records = catalogProducts(await res.json());
+			if (records.length === 0) return null;
+			if (records[0].productId) return records[0].productId;
 			lastFailure = "products fixture record present but returned no id";
 		} catch (error) {
 			lastFailure = error instanceof Error ? error.message : String(error);

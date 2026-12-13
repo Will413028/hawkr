@@ -1088,26 +1088,6 @@ export const FINANCIAL_LOG_TYPE_LABEL: Record<string, string> = {
 	"3": "退款（優惠券）",
 };
 
-export const CertificationType = {
-	ORGANIC: "3701",
-	TAP: "3702",
-	CAS: "3703",
-	HACCP: "3704",
-	ISO: "3705",
-	GMP: "3706",
-} as const;
-export type CertificationTypeCode = keyof typeof CertificationType;
-export type CertificationTypeValue = (typeof CertificationType)[CertificationTypeCode];
-
-export const CERTIFICATION_TYPE_LABEL: Record<string, string> = {
-	"3701": "有機農產品",
-	"3702": "產銷履歷",
-	"3703": "CAS 優良農產品",
-	"3704": "HACCP 認證",
-	"3705": "ISO 認證",
-	"3706": "GMP 認證",
-};
-
 export const StagedTokenScope = {
 	MEDIA_UPLOAD_SESSION: "7201",
 	MEDIA_SECURE_UPLOAD: "7202",

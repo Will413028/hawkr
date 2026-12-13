@@ -85,9 +85,6 @@ function startApiStub(sellerId: string): Server {
 			case `${sellerRoot}/forum`:
 				data = { records: [], total: 0, page: 1, pageSize: 20 };
 				break;
-			case "/api/v1/public/categories/tree":
-				data = [];
-				break;
 			default:
 				data = { records: [], total: 0, totalPages: 0 };
 		}

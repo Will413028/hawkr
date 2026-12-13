@@ -312,7 +312,7 @@ const AUDIT_ENTRY = create(AuditLogSchema, {
 	resourceVersionBefore: BigInt(18),
 	resourceVersionAfter: BigInt(19),
 	changedFields: [
-		{ field: "certifications", label: "認證標章", before: "", after: "3701" },
+		{ field: "origin", label: "產地", before: "", after: "屏東" },
 	],
 	correlationId: "corr-abc",
 	requestId: "req-abc",
@@ -368,7 +368,7 @@ test("「變更內容（系統紀錄）」是稽核內容的第一個區塊", ()
 		changedAt < firstRowAt,
 		`「變更內容」出現在第一個定義列之後（${changedAt} > ${firstRowAt}）—— 它被推回欄位堆裡了`,
 	);
-	assert.match(markup, /認證標章/u, "三欄變更表沒有渲染出後端下發的 label");
+	assert.match(markup, /產地/u, "三欄變更表沒有渲染出後端下發的 label");
 });
 
 test("失敗列印出後端下發的失敗原因，沒有就不編一句", () => {

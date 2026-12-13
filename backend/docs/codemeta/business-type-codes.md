@@ -274,31 +274,6 @@
 
 ---
 
-## CertificationType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: product, gateway
-- **DB 儲存欄位**: `product_certification_application.certification_type`（INTEGER，存 Value；值域由 `ck_pca_cert_type` 約束為 `BETWEEN 3701 AND 3706`）；`product_certification_review_event.certification_type`（INTEGER，存 Value 快照）。⚠️ 2026-08 之前本欄為「無」——當時本值域只出現在查驗端點的請求參數與 `product.certifications` JSONB 的 `name` 欄，#2755 起才落成獨立欄位
-- **說明**: 農產品認證類型
-- **🔴 值域改動的連帶義務**: `ck_pca_cert_type` 是本值域**刻意的第二份拷貝**（範圍式 CHECK），而 `generate.sh` **不會碰 SQL**、也沒有任何 gate 守著它。新增認證類型時**必須在同一個 PR 內補一支 `V{N+1}__*.sql` 放寬該 CHECK 的上界**，否則新代碼寫入時 DB 直接以 `23514` 拒絕，而錯誤訊息不會告訴你是 CodeMeta 漂移。
-- **相關設計書**: [19 農業認證申請與審核](../detailed-design/19-certification-verification-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| ORGANIC | ORGANIC | 3701 | 有機農產品 | 有機農業認證 |
-| TAP | TAP | 3702 | 產銷履歷 | 產銷履歷追溯 |
-| CAS | CAS | 3703 | CAS 優良農產品 | CAS 認證 |
-| HACCP | HACCP | 3704 | HACCP 認證 | HACCP 食品安全認證 |
-| ISO | ISO | 3705 | ISO 認證 | ISO 國際認證 |
-| GMP | GMP | 3706 | GMP 認證 | GMP 良好製造規範 |
-
-> Product Service 的 `VerifyCertificationRequest.type` 對外契約只允許傳 `Value`，例如 `3701`、`3702`、`3703`。`Code` 僅供 enum 常數命名與文件閱讀。
-> 目前只有 `ORGANIC`、`TAP`、`CAS` 支援線上驗證；`HACCP`、`ISO`、`GMP` 會回傳「此認證類型暫不支援線上驗證」。
-
----
-
 ## StagedTokenScope
 
 - **類別**: 業務類型碼

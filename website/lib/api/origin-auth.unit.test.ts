@@ -44,7 +44,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 		process.env.ORIGIN_AUTH_SECRET = SECRET;
 		const header = await signOriginAuth({
 			method: "get",
-			url: "https://test-api.example.com/api/v1/public/products?page=1",
+			url: "https://test-api.example.com/api/v1/public/caches/flush?page=1",
 		});
 		expect(header).not.toBeNull();
 		const { macMatches, payload, body, mac } = decode(header as string);
@@ -54,7 +54,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 			v: 1,
 			p: "ssr",
 			m: "GET",
-			u: "/api/v1/public/products",
+			u: "/api/v1/public/caches/flush",
 		});
 		expect(payload.ip).toBeUndefined();
 		expect(Math.abs(payload.ts - Math.floor(Date.now() / 1000))).toBeLessThan(
@@ -82,7 +82,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 		process.env.ORIGIN_AUTH_SECRET = "the-wrong-key";
 		const header = await signOriginAuth({
 			method: "GET",
-			url: "https://test-api.example.com/api/v1/public/products",
+			url: "https://test-api.example.com/api/v1/public/caches/flush",
 			visitorIp: "203.0.113.7",
 		});
 		const { macMatches, payload } = decode(header as string);
