@@ -79,57 +79,15 @@ test("賣家自助路徑：請求形狀與回傳語意都不因為新簽章而�
 	assert.equal(written.version, undefined);
 });
 
-function patchStatusLocalCode(source: string): string {
-	const start = source.indexOf("const patchStatusLocal = React.useCallback(");
-	assert.notEqual(
-		start,
-		-1,
-		"找不到 patchStatusLocal —— 它被改寫或移走了，本檔的述詞要跟著更新",
-	);
-	const end = source.indexOf("\t);", start);
-	assert.notEqual(end, -1, "patchStatusLocal 的結尾變了，述詞要跟著更新");
-	return source
-		.slice(start, end)
-		.replace(/\/\*[\s\S]*?\*\//g, "")
-		.replace(/\/\/.*$/gm, "");
-}
-
-test("商品列表：patchStatusLocal 必須連 version 一起 patch", () => {
-	const code = patchStatusLocalCode(read(PRODUCTS_PAGE));
-
-	assert.match(code, /setItems\(/);
-	assert.match(code, /setSummaryItems\(/);
-
-	assert.match(
-		code,
-		/version\?: string/,
-		"patchStatusLocal 不收 version ⇒ 清單留著寫入前的舊版本，第二次上下架必 9266",
-	);
-	assert.match(
-		code,
-		/\.\.\.\(version \? \{ version \} : \{\}\)/,
-		"version 沒有被寫進清單項目 ⇒ 同上；且賣家路徑（undefined）必須維持不加這一欄",
-	);
-});
-
-test("商品列表：版本取自本次寫入的回應，不是背景 refetch", () => {
+test("商品列表：上下架用清單列的 etag，不訂閱舊的 seller-products query", () => {
 	const source = read(PRODUCTS_PAGE);
 
 	assert.match(
 		source,
-		/const written = await productRepo\.updateProductStatus\(/,
-		"updateProductStatus 的回傳值被丟掉 ⇒ 第二次上下架必 9266",
+		/setShelfStatus\(repo, product, shelfTarget\(target\)\)/,
 	);
-	assert.match(source, /patchStatusLocal\(id, target, written\.version\)/);
-
-	const versioned =
-		source.match(/patchStatusLocal\([^)]*,[^)]*,[^)]*\)/g) ?? [];
-	assert.deepEqual(versioned, [
-		"patchStatusLocal(id, target, written.version)",
-	]);
-
 	assert.ok(
 		!/\buseSellerProducts\s*\(/.test(source),
-		"訂閱 seller-products query ⇒ 背景 refetch 會把賣家這段期間的修改靜默納為己方版本，樂觀鎖從此不會擋",
+		"訂閱舊的 seller-products query ⇒ 清單與版本來源又分成兩套",
 	);
 });

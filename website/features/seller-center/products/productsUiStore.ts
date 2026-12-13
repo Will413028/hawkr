@@ -2,23 +2,30 @@
 
 import { createLocalPrivateStore } from "@/lib/state/createLocalPrivateStore";
 
-export type ProductStatusFilter = "4001" | "4003" | "4004";
-export type ProductFilter = ProductStatusFilter | "low_stock" | undefined;
+export type ProductStatusView =
+	| "draft"
+	| "active"
+	| "archived"
+	| "low_stock"
+	| undefined;
 
 type SellerProductsPersistedState = {
 	search: string;
-	statusFilter: ProductFilter;
+	statusFilter: ProductStatusView;
 };
 
 type SellerProductsUiState = SellerProductsPersistedState & {
 	setSearch: (search: string) => void;
-	setStatusFilter: (filter: ProductFilter) => void;
+	setStatusFilter: (filter: ProductStatusView) => void;
 };
 
-function migrateProductFilter(value: unknown): ProductFilter {
-	if (value === 1 || value === "1" || value === "4004") return "4004";
-	if (value === 0 || value === "0" || value === "4001") return "4001";
-	if (value === 2 || value === "2" || value === "4003") return "4003";
+function migrateProductFilter(value: unknown): ProductStatusView {
+	if (value === 1 || value === "1" || value === "4004" || value === "active")
+		return "active";
+	if (value === 0 || value === "0" || value === "4001" || value === "draft")
+		return "draft";
+	if (value === 2 || value === "2" || value === "4003" || value === "archived")
+		return "archived";
 	if (value === "low_stock") return "low_stock";
 	return undefined;
 }
@@ -47,7 +54,7 @@ export const useSellerProductsUiStore = createLocalPrivateStore<
 			statusFilter: state.statusFilter,
 		}),
 		persistOptions: {
-			version: 1,
+			version: 2,
 			migrate: (persisted): SellerProductsPersistedState => {
 				const state =
 					persisted && typeof persisted === "object"

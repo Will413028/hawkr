@@ -27,7 +27,7 @@ test("商品與庫存保留桌面表格，手機改用單一展開 disclosure �
 test("商品摘要只放正式圖片、名稱、價格與唯讀狀態，操作留在展開區", () => {
 	assert.match(
 		products,
-		/function productDisclosureSummary[\s\S]*leading:[\s\S]*ossImageUrl\([\s\S]*title: name,[\s\S]*meta: priceSummaryText\(product\),[\s\S]*status:[\s\S]*<ShelfStatusControl/s,
+		/function productDisclosureSummary[\s\S]*leading:[\s\S]*imageUri\([\s\S]*title: name,[\s\S]*meta: priceSummaryText\(product\),[\s\S]*status:[\s\S]*<ShelfStatusControl/s,
 	);
 	assert.match(products, /className="seller-mobile-disclosure__actions"/);
 	assert.match(products, /className="seller-mobile-disclosure__detail-row"/);
@@ -35,13 +35,13 @@ test("商品摘要只放正式圖片、名稱、價格與唯讀狀態，操作�
 	const detailsStart = products.indexOf("const renderMobileProductDetails");
 	const detailsEnd = products.indexOf("\n\treturn (", detailsStart);
 	const details = products.slice(detailsStart, detailsEnd);
-	assert.match(details, /delegated && canPublish/);
+	assert.match(details, /\{canPublish && \(/);
 	assert.match(details, /aria-label=\{`選取 \$\{productName\}`\}/);
-	assert.match(details, /checked=\{selectedIds\.includes\(id\)\}/);
+	assert.match(details, /checked=\{selectedIds\.includes\(p\.id\)\}/);
 	assert.doesNotMatch(
 		products.slice(
 			products.indexOf("function productDisclosureSummary"),
-			products.indexOf("function ProductNameCell"),
+			products.indexOf("function RatingCell"),
 		),
 		/type="checkbox"/,
 		"批次勾選不可嵌入整列 summary button",

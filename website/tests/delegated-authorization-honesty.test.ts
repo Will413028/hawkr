@@ -57,15 +57,18 @@ test("三面具名路由都在渲染賣家中心元件之前過 capability 閘�
 	}
 });
 
-test("訂單頁與上架新商品頁沿用共用的授權空狀態", () => {
+test("訂單頁沿用共用的授權空狀態，上架新商品頁由路由閘門接到同一個空狀態", () => {
 	for (const file of [
 		"features/delegated-operations/orders/DelegatedOrdersPage.tsx",
 		"features/delegated-operations/orders/DelegatedOrderDetailRoute.tsx",
-		"features/delegated-operations/products/DelegatedProductCreatePage.tsx",
 		"app/(delegated)/adm/[storeId]/[...area]/page.tsx",
 	]) {
 		assert.match(source(file), /<DelegatedAreaUnauthorized\b/u, file);
 	}
+	assert.match(
+		source("app/(delegated)/adm/[storeId]/products/new/page.tsx"),
+		/<DelegatedCapabilityGate\b[^>]*capability="products\.write"/u,
+	);
 });
 
 test("閘門 deny 時不渲染 children，grant 時不渲染空狀態", () => {

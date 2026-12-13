@@ -1,7 +1,11 @@
 import { delegatedTransport } from "@/lib/connect/transport";
 import { queryKeys } from "@/lib/query/keys";
 import type { DelegatedRepoBundle } from "@/lib/seller-data/delegated-repos";
-import type { SellerDataArea, SellerDataScope } from "@/lib/seller-data/scope";
+import {
+	isOwnerOnlyCapability,
+	type SellerDataArea,
+	type SellerDataScope,
+} from "@/lib/seller-data/scope";
 import type { DelegatedIdentity, DelegatedSessionSummary } from "./session";
 
 const AREA_READ_CAPABILITY: Record<SellerDataArea, string> = {
@@ -37,10 +41,9 @@ export function createDelegatedScope(args: {
 			Boolean(summary) && capabilities.includes(AREA_READ_CAPABILITY[area]),
 		ownerStoreId: storeId,
 		ownerStoreName: summary?.target.storeName ?? null,
-		hasCapability: (capability) => capabilities.includes(capability),
+		hasCapability: (capability) =>
+			!isOwnerOnlyCapability(capability) && capabilities.includes(capability),
 		delegatedCommands: {
-			batchUnpublishProducts: (items, meta) =>
-				bundle.products.batchUnpublish(items, meta),
 			publishPost: (postId, meta, schedule) =>
 				bundle.posts.publish(postId, meta, schedule),
 		},

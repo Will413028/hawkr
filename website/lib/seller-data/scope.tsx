@@ -23,25 +23,39 @@ import {
 export type SellerDataArea = "storefront" | "products" | "posts" | "orders";
 
 export interface SellerDelegatedCommands {
-	batchUnpublishProducts(
-		items: readonly { productId: string; expectedVersion: string }[],
-		meta: DelegatedMutationMeta,
-	): Promise<{
-		requested: number;
-		succeeded: number;
-		failed: number;
-		results: readonly {
-			productId: string;
-			ok: boolean;
-			code: number;
-			auditLogId: string;
-		}[];
-	}>;
 	publishPost(
 		postId: string | number,
 		meta: DelegatedMutationMeta,
 		schedule?: { publishMode: string; scheduledPublishAt?: string },
 	): Promise<void>;
+}
+
+export type DelegationCapability =
+	| "storefront.read"
+	| "storefront.write"
+	| "products.read"
+	| "products.write"
+	| "products.publish"
+	| "products.delete"
+	| "posts.read"
+	| "posts.write"
+	| "posts.publish"
+	| "orders.read"
+	| "media.upload";
+
+export const OWNER_ONLY_CAPABILITIES = [
+	"imageai.enhance",
+	"reviews.read",
+] as const;
+
+export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];
+
+export type ScopeCapability = DelegationCapability | OwnerOnlyCapability;
+
+export function isOwnerOnlyCapability(
+	capability: string,
+): capability is OwnerOnlyCapability {
+	return (OWNER_ONLY_CAPABILITIES as readonly string[]).includes(capability);
 }
 
 export interface SellerDataRepos {
@@ -81,7 +95,7 @@ export interface SellerDataScope {
 
 	delegatedCommands: SellerDelegatedCommands | null;
 
-	hasCapability(capability: string): boolean;
+	hasCapability(capability: ScopeCapability): boolean;
 }
 
 export const sellerDataRepos: SellerDataRepos = {

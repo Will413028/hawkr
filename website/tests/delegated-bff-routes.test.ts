@@ -87,14 +87,6 @@ const ROUTES: RouteCase[] = [
 		gateway: "/admin/sellers/4/products",
 	},
 	{
-		module: "products/[storeId]/batch-unpublish",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4" },
-		bff: "/adm/api/products/4/batch-unpublish",
-		gateway: "/admin/sellers/4/products/batch-unpublish",
-	},
-	{
 		module: "products/[storeId]/[productId]",
 		method: "GET",
 		handler: "GET",
@@ -277,7 +269,7 @@ test("沒有 credential cookie：401 且一次都不打 gateway", async () => {
 
 test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打 gateway", async () => {
 	const mutations = ROUTES.filter((route) => route.method !== "GET");
-	assert.ok(mutations.length >= 8, "mutation 路由數不對，這張表可能被改壞了");
+	assert.ok(mutations.length >= 7, "mutation 路由數不對，這張表可能被改壞了");
 	for (const route of mutations) {
 		const handler = await loadHandler(route);
 		for (const overrides of [

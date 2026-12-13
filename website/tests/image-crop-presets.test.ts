@@ -122,9 +122,7 @@ test("product editor maps full-image zoom to 100% and only crops after interacti
 });
 
 test("AI-enhanced product images enter the same full-image-first editor", () => {
-	const uploader = source(
-		"../features/seller/components/ProductImageUploader.tsx",
-	);
+	const uploader = source("../features/product-editor/ProductGallery.tsx");
 	const handlerStart = uploader.indexOf("const handleAiApply");
 	const handlerEnd = uploader.indexOf("\n\treturn (", handlerStart);
 	const handler = uploader.slice(handlerStart, handlerEnd);
@@ -132,10 +130,10 @@ test("AI-enhanced product images enter the same full-image-first editor", () => 
 	assert.notEqual(handlerStart, -1);
 	assert.notEqual(handlerEnd, -1);
 	assert.match(handler, /setAiCropQueue\(\[file\]\)/);
-	assert.doesNotMatch(handler, /startUploads\(\[file\]\)/);
+	assert.doesNotMatch(handler, /startUpload\(file\)/);
 	assert.match(
 		uploader,
-		/<ImageCropDialog[\s\S]*?files=\{aiCropQueue\}[\s\S]*?crop="product"[\s\S]*?onCropped=\{\(file\) => startUploads\(\[file\]\)\}/,
+		/<ImageCropDialog[\s\S]*?files=\{aiCropQueue\}[\s\S]*?crop="product"[\s\S]*?onCropped=\{\(file\) => startUpload\(file\)\}/,
 	);
 });
 

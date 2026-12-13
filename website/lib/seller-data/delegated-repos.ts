@@ -158,35 +158,6 @@ function toDelegatedSkuInput(sku: SkuWriteInput): Record<string, unknown> {
 	};
 }
 
-export interface DelegatedBatchResultItem {
-	productId: string;
-	ok: boolean;
-	code: number;
-	version: string;
-	auditLogId: string;
-}
-
-export interface DelegatedBatchResult {
-	requested: number;
-	succeeded: number;
-	failed: number;
-	results: DelegatedBatchResultItem[];
-}
-
-export interface DelegatedBatchUnpublishItem {
-	productId: string;
-	expectedVersion: string;
-}
-
-export const DELEGATED_BATCH_UNPUBLISH_MAX = 50;
-
-export interface DelegatedProductCommands {
-	batchUnpublish(
-		items: readonly DelegatedBatchUnpublishItem[],
-		meta: DelegatedMutationMeta,
-	): Promise<DelegatedBatchResult>;
-}
-
 export interface DelegatedPostCommands {
 	publish(
 		postId: string | number,
@@ -202,7 +173,7 @@ export interface DelegatedPostCommands {
 export function createDelegatedProductRepo(
 	fetcher: RepoFetcher,
 	storeId: string,
-): SellerProductRepo & DelegatedProductCommands {
+): SellerProductRepo {
 	const root = `${PRODUCTS_ROOT}/${encodeURIComponent(storeId)}`;
 	const at = (id: number | string) =>
 		`${root}/${encodeURIComponent(String(id))}`;
@@ -285,39 +256,6 @@ export function createDelegatedProductRepo(
 
 		deleteProduct() {
 			return Promise.reject(new DelegatedEndpointMissingError("刪除商品"));
-		},
-
-		async batchUnpublish(items, meta): Promise<DelegatedBatchResult> {
-			const checked = meta ?? {};
-			if (items.length === 0 || items.length > DELEGATED_BATCH_UNPUBLISH_MAX) {
-				throw new Error(
-					`批次下架一次只能處理 1–${DELEGATED_BATCH_UNPUBLISH_MAX} 筆商品。`,
-				);
-			}
-			const env = await fetcher<unknown>(`${root}/batch-unpublish`, {
-				method: "POST",
-				json: mutationBody(checked, {
-					items: items.map((item) => ({ ...item })),
-				}),
-				idempotencyKey: newIdempotencyKey(),
-			});
-			const data = asRecord(env.data);
-			const results = Array.isArray(data.results) ? data.results : [];
-			return {
-				requested: Number(data.requested ?? items.length),
-				succeeded: Number(data.succeeded ?? 0),
-				failed: Number(data.failed ?? 0),
-				results: results.map((entry) => {
-					const item = asRecord(entry);
-					return {
-						productId: String(item.productId ?? ""),
-						ok: item.ok === true,
-						code: Number(item.code ?? 0),
-						version: String(item.version ?? ""),
-						auditLogId: String(item.auditLogId ?? ""),
-					};
-				}),
-			};
 		},
 	};
 }
@@ -506,7 +444,6 @@ export function createDelegatedPostRepo(
 
 export interface DelegatedRepoBundle {
 	repos: SellerDataRepos;
-	products: DelegatedProductCommands;
 	posts: DelegatedPostCommands;
 }
 
@@ -526,7 +463,6 @@ export function createDelegatedRepos(
 			}),
 			media: createMediaUploadRepo(fetcher, { root: MEDIA_ROOT }),
 		},
-		products,
 		posts,
 	};
 }

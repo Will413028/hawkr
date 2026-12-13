@@ -1,0 +1,36 @@
+import {
+	ProductStatus,
+	StockStatus,
+} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { describe, expect, it } from "vitest";
+import { buildMyProductFilter } from "./productFilter";
+import { productRoutes } from "./productRoutes";
+
+describe("product list filter", () => {
+	it("maps each view to the contract filter", () => {
+		expect(buildMyProductFilter(undefined, "")).toEqual({
+			status: ProductStatus.UNSPECIFIED,
+			stockStatus: StockStatus.UNSPECIFIED,
+			query: "",
+		});
+		expect(buildMyProductFilter("draft", "").status).toBe(ProductStatus.DRAFT);
+		expect(buildMyProductFilter("active", "").status).toBe(
+			ProductStatus.ACTIVE,
+		);
+		expect(buildMyProductFilter("archived", "").status).toBe(
+			ProductStatus.ARCHIVED,
+		);
+		expect(buildMyProductFilter("low_stock", " tee ")).toMatchObject({
+			stockStatus: StockStatus.LOW,
+			query: "tee",
+		});
+	});
+
+	it("links to the owner or delegated editor routes by the scope's store", () => {
+		expect(productRoutes(null).editHref("p1")).toBe(
+			"/seller-center/products/p1/edit",
+		);
+		expect(productRoutes("42").newHref).toBe("/adm/42/products/new");
+		expect(productRoutes("42").editHref("p1")).toBe("/adm/42/products/p1/edit");
+	});
+});

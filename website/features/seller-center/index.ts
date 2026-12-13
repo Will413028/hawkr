@@ -36,4 +36,4 @@ export {
 	SellerTaxStatusPage,
 } from "./invoices";
 export { SellerOrdersPage } from "./orders";
-export { ProductFormPage, ProductsPage } from "./products";
+export { ProductsPage } from "./products";

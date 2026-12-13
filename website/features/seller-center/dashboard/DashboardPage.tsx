@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
@@ -13,7 +14,6 @@ import { formatDeadline } from "@/features/seller-center/orders/orderDisplay";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import {
 	OrderStatus,
-	ProductStatus,
 	SHIPPING_METHOD_LABEL,
 	type ShippingMethodValue,
 } from "@/lib/codemeta/enums";
@@ -21,7 +21,7 @@ import { taipeiParts } from "@/lib/date/taipei";
 import { useOrderList } from "@/lib/hooks/useOrders";
 import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
-import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
+import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { useMyOnboarding, useSellerSelf } from "@/lib/hooks/useSellerSelf";
 import { useUiText } from "@/lib/i18n/ui-text";
 import type { Order } from "@/lib/orders/types";
@@ -71,12 +71,10 @@ export default function DashboardPage() {
 	const todosPhase = todosPhaseOf(dash, dashLoadFailed);
 	const dashLoading = todosPhase === "loading";
 	const todosUnknown = todosPhase === "unknown";
-	const { data: productsList } = useSellerProducts({
-		page: 1,
-		pageSize: 1,
+	const { data: activeCount } = useMyProductCount({
 		status: ProductStatus.ACTIVE,
 	});
-	const productCount = productsList?.total ?? null;
+	const productCount = activeCount?.count ?? null;
 
 	const greeting = self?.store?.storeName || identity.nickname || "賣家";
 	const todayLabel = formatToday();

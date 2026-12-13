@@ -15,12 +15,10 @@ const DELEGATED_MODE_READ = /\.mode\s*[!=]==\s*["']delegated["']/;
 const DELEGATED_COMMANDS = /\bdelegatedCommands\b/;
 
 const KNOWN_IMPORTERS: Readonly<Record<string, string>> = {
-	"features/seller-center/products/ProductsPage.tsx": "B4-6b2d",
 	"features/seller-center/posts/PostComposeClient.tsx": "B4-6b2f",
 };
 
 const KNOWN_MODE_READERS: Readonly<Record<string, string>> = {
-	"features/seller-center/products/ProductsPage.tsx": "B4-6b2d",
 	"features/seller-center/posts/PostComposeClient.tsx": "B4-6b2f",
 	"features/seller-center/posts/SellerPostsClient.tsx": "B4-6b2f",
 	"features/seller-center/profile/SellerProfileClient.tsx": "later",

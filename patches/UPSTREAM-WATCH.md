@@ -96,31 +96,6 @@ manually. Re-check the relevant entry whenever a patched dependency is bumped
 
 ---
 
-## `@editorjs__editorjs.patch` — caret position when the selection lands on an element
-
-- **Files patched**: `dist/editorjs.mjs`、`dist/editorjs.umd.js`（兩者是同一個函式的不同打包；
-  umd 的 hunk 是同一個修正）。
-- **What it does**（由 patch 內容推得）: 取目前選取的 focus 節點與 offset 的函式，原本只往下走一層
-  子節點；若 `childNodes[offset]` 不存在，取最後一個子節點並把 offset 當成它的文字長度，
-  但那個子節點是 element 時 `textContent.length` 不是子節點數。patch 改成逐層往下走，
-  遇到 element 就用 `childNodes.length` 當 offset 繼續。
-- **Upstream**: 未確認。patch 沒附 issue；缺的是 codex-team/editor.js 對這個函式的 issue／PR
-  與對應版本。
-- **Installed version**: `@editorjs/editorjs 2.31.6`（website）。
-- **Redemption condition**: 目標版本的同一個函式（`rg -n 'focusNode' node_modules/@editorjs/editorjs/dist/editorjs.mjs`
-  找 `getSelection()` 附近，回傳 `[node, offset]` 的那個）逐層下探 element 子節點。
-- **How to check**: 讀上述函式；`pnpm --filter website test`（vitest）與
-  `pnpm --filter website test:unit` 的 `description-editorjs-*` 測試只涵蓋編輯器的資料與樣式，
-  不涵蓋游標，所以行為面：未確認，缺的是一個重現游標落在 element 末端
-  （例如行內元素之後）的 E2E；退場前先補，或在 `pnpm --filter website dev` 的賣家商品描述編輯器
-  手動重現。
-- **Redemption action**: `pnpm up @editorjs/editorjs@<version>` → 拿掉 patch 與
-  `patchedDependencies` 項 → 共用步驟 → 上面的檢查。
-
----
-
----
-
 ## `next.patch` — CacheSignal cross-request timer cleanup on workerd
 
 - **Files patched**: `dist(+esm)/server/app-render/cache-signal.js` and

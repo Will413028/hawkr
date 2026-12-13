@@ -7,7 +7,6 @@ import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { downloadCsv } from "@/lib/csv/export";
-import { useInvalidateSellerProducts } from "@/lib/hooks/useSellerProducts";
 import { ossImageUrl } from "@/lib/media/cdn";
 import { fetchOrders } from "@/lib/orders/repo";
 import {
@@ -23,10 +22,7 @@ import {
 } from "../components/SellerMobileDisclosureList";
 import { SellerInventorySkeletonRows } from "../components/SellerPageSkeletons";
 import { SummaryStatCard } from "../components/SummaryStatCard";
-import ProductEditDrawer, {
-	openDrawerOnPlainClick,
-} from "../products/ProductEditDrawer";
-import { useProductEditDrawer } from "../products/useProductEditDrawer";
+import { productRoutes } from "../products/productRoutes";
 import {
 	type InventoryFilter,
 	useSellerInventoryUiStore,
@@ -172,13 +168,6 @@ export default function InventoryPage() {
 	const setFilter = useSellerInventoryUiStore((state) => state.setFilter);
 	const search = useSellerInventoryUiStore((state) => state.search);
 	const setSearch = useSellerInventoryUiStore((state) => state.setSearch);
-	const {
-		editProductId,
-		expanded: editExpanded,
-		openEdit,
-		closeEdit,
-		toggleExpanded: toggleEditExpanded,
-	} = useProductEditDrawer();
 
 	const refresh = React.useCallback(async () => {
 		setLoading(true);
@@ -232,12 +221,6 @@ export default function InventoryPage() {
 			setLoading(false);
 		}
 	}, []);
-
-	const invalidateSellerProducts = useInvalidateSellerProducts();
-	const handleMutated = React.useCallback(async () => {
-		await refresh();
-		void invalidateSellerProducts();
-	}, [refresh, invalidateSellerProducts]);
 
 	React.useEffect(() => {
 		void refresh();
@@ -333,21 +316,16 @@ export default function InventoryPage() {
 				</div>
 				<div className="seller-mobile-disclosure__actions">
 					<Link
-						href={`/seller-center/products/${item.product.id}/edit`}
+						href={productRoutes(null).editHref(String(item.product.id))}
 						data-hkui-button=""
 						className="seller-orders__action"
-						onClick={(event) =>
-							openDrawerOnPlainClick(event, () =>
-								openEdit(String(item.product.id)),
-							)
-						}
 					>
 						調整庫存
 					</Link>
 				</div>
 			</>
 		),
-		[openEdit],
+		[],
 	);
 
 	const exportCsv = () => {
@@ -608,11 +586,6 @@ export default function InventoryPage() {
 														href={`/seller-center/products/${p.id}/edit`}
 														data-hkui-button=""
 														className="seller-orders__action"
-														onClick={(e) =>
-															openDrawerOnPlainClick(e, () =>
-																openEdit(String(p.id)),
-															)
-														}
 													>
 														調整
 													</Link>
@@ -653,15 +626,6 @@ export default function InventoryPage() {
 					/>
 				)}
 			</section>
-
-			<ProductEditDrawer
-				key={editProductId ?? "closed"}
-				productId={editProductId}
-				expanded={editExpanded}
-				onClose={closeEdit}
-				onToggleExpanded={toggleEditExpanded}
-				onMutated={handleMutated}
-			/>
 		</SellerPageShell>
 	);
 }

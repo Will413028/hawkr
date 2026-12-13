@@ -1,0 +1,67 @@
+{
+ "mutants": [
+  {
+   "id": "next-page-omits-previous-token",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerProducts.ts",
+   "old": "repo.list({ filter, pageSize, pageToken: pageParam, signal })",
+   "new": "repo.list({ filter, pageSize, pageToken: \"\", signal })",
+   "test": "lib/hooks/myProducts.unit.test.ts sends the previous page's token",
+   "why": "下一頁不帶上一頁的 token"
+  },
+  {
+   "id": "batch-unpublish-omits-etag",
+   "stack": "website",
+   "file": "website/features/seller-center/products/productActions.ts",
+   "old": "products.map((p) => ({ productId: p.id, etag: p.etag })),",
+   "new": "products.map((p) => ({ productId: p.id, etag: \"\" })),",
+   "test": "features/seller-center/products/productActions.unit.test.ts batch unpublish sends every selected product with its own etag",
+   "why": "批次下架不帶 etag"
+  },
+  {
+   "id": "status-toggle-omits-etag",
+   "stack": "website",
+   "file": "website/features/seller-center/products/productActions.ts",
+   "old": "return repo.setStatus(product.id, target, product.etag);",
+   "new": "return repo.setStatus(product.id, target, \"\");",
+   "test": "features/seller-center/products/productActions.unit.test.ts status toggle carries the list row's etag",
+   "why": "單列上下架不帶 etag"
+  },
+  {
+   "id": "price-panel-sends-no-etag",
+   "stack": "website",
+   "file": "website/features/seller-center/products/productActions.ts",
+   "old": "\t\tfetched.etag,\n",
+   "new": "\t\t\"\",\n",
+   "test": "features/seller-center/products/productActions.unit.test.ts price save replaces the whole product with the fetched etag",
+   "why": "價格面板送出不帶讀取時的 etag"
+  },
+  {
+   "id": "price-panel-sends-list-etag",
+   "stack": "website",
+   "file": "website/features/seller-center/products/productActions.ts",
+   "old": "\t\tfetched.etag,\n",
+   "new": "\t\t\"stale-list-etag\",\n",
+   "test": "features/seller-center/products/productActions.unit.test.ts price save replaces the whole product with the fetched etag",
+   "why": "價格面板改用清單列的舊 etag 送出"
+  },
+  {
+   "id": "kpi-archived-counts-active",
+   "stack": "website",
+   "file": "website/lib/products/kpi.ts",
+   "old": "repo.count({ status: ProductStatus.ARCHIVED }, { signal }),",
+   "new": "repo.count({ status: ProductStatus.ACTIVE }, { signal }),",
+   "test": "lib/products/kpi.unit.test.ts counts total, DRAFT, ACTIVE, ARCHIVED",
+   "why": "下架數去數了上架"
+  },
+  {
+   "id": "price-save-drops-sku-compare-at",
+   "stack": "website",
+   "file": "website/features/seller-center/products/skuPrice.ts",
+   "old": "\t\t\tcompareAt: edit.compareAt.trim(),",
+   "new": "\t\t\tcompareAt: \"\",",
+   "test": "features/seller-center/products/productActions.unit.test.ts price save replaces the whole product with the fetched etag",
+   "why": "價格面板丟掉劃線價"
+  }
+ ]
+}

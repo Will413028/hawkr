@@ -13,9 +13,7 @@ function source(relativePath: string): string {
 const css = source("styles/features/seller-center.css");
 const orders = source("features/seller-center/orders/SellerOrdersPage.tsx");
 const afterSales = source("features/seller-center/orders/AfterSalePanel.tsx");
-const productForm = source(
-	"features/seller-center/products/ProductFormPage.tsx",
-);
+const productEditor = source("features/product-editor/ProductEditorPage.tsx");
 const products = source("features/seller-center/products/ProductsPage.tsx");
 const imageUploader = source("components/ui/ImageUploader.tsx");
 
@@ -126,44 +124,16 @@ test("shared phone controls stay single-line and meet the touch target", () => {
 });
 
 test("product and profile fixed actions stay usable at 320px", () => {
-	assert.match(
-		productForm,
-		/const mobileProminentAction = secondary \?\? primary/,
-	);
-	assert.match(
-		productForm,
-		/const mobileAlternateAction = secondary \? primary : null/,
-	);
-	assert.match(productForm, /className="product-form__mobile-toolbar/);
-	assert.match(productForm, /className="product-form__mobile-more"/);
-	assert.match(
-		productForm,
-		/submitFromButton\(mobileProminentAction\.action\)/,
-	);
-	assert.match(
-		productForm,
-		/submitFromButton\(mobileAlternateAction\.action\)/,
-	);
+	assert.match(productEditor, /role="toolbar"/);
+	assert.match(productEditor, /max-\[640px\]:hidden/);
+	assert.match(productEditor, /max-\[640px\]:w-full/);
+	assert.match(productEditor, /max-\[640px\]:\[&>\*\]:flex-1/);
 
-	const productStart = css.indexOf(".product-form__title-row,");
-	const productEnd = css.indexOf(
-		"@media (max-width: 960px) {\n\t.seller-shell {\n\t\t--seller-page-header-cta-width",
-		productStart,
-	);
-	assert.ok(productStart >= 0 && productEnd > productStart);
-	const productPhoneStyles = css.slice(productStart, productEnd);
-	assert.match(productPhoneStyles, /@media \(max-width: 960px\)/);
+	const productStart = css.indexOf(".product-form-page {");
+	assert.ok(productStart >= 0);
 	assert.match(
-		productPhoneStyles,
-		/\.product-form__title-row\s*\{[^}]*flex-wrap:\s*nowrap/s,
-	);
-	assert.match(
-		productPhoneStyles,
-		/\.product-form__mobile-toolbar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*safe-area-inset-bottom/s,
-	);
-	assert.match(
-		productPhoneStyles,
-		/\.product-form__mobile-more > summary\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/s,
+		css.slice(productStart, productStart + 200),
+		/safe-area-inset-bottom/,
 	);
 
 	const profileStart = css.indexOf(

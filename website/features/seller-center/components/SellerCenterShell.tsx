@@ -1,5 +1,6 @@
 "use client";
 
+import { StockStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -19,7 +20,7 @@ import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
 import { usePendingInquiryCount } from "@/lib/hooks/useSellerInquiries";
 import { useSellerInvoiceOverview } from "@/lib/hooks/useSellerInvoices";
 import { useSellerPosts } from "@/lib/hooks/useSellerPosts";
-import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
+import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { useInvalidateSellerSelf } from "@/lib/hooks/useSellerSelf";
 import {
 	SellerWorkspaceRealtimeStatusContext,
@@ -100,17 +101,11 @@ export default function SellerCenterShell({
 	const { data: dashboard } = useSellerDashboard({
 		enabled: canUse(SellerCapability.MARKETING),
 	});
-	const { data: products } = useSellerProducts(
-		{ page: 1, pageSize: 100 },
+	const { data: lowStock } = useMyProductCount(
+		{ stockStatus: StockStatus.LOW },
 		{ enabled: canUse(SellerCapability.PRODUCT_MANAGE) },
 	);
-	const lowStockCount = React.useMemo(
-		() =>
-			(products?.records ?? []).filter(
-				(product) => Number(product.stock ?? 0) <= 5,
-			).length,
-		[products],
-	);
+	const lowStockCount = lowStock?.count ?? 0;
 	const { count: postsCount } = useSellerPosts({
 		enabled: canUse(SellerCapability.MARKETING),
 	});

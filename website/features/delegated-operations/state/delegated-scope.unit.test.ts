@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductRepo } from "@/lib/products/repo";
 import type { DelegatedRepoBundle } from "@/lib/seller-data/delegated-repos";
+import { OWNER_ONLY_CAPABILITIES } from "@/lib/seller-data/scope";
 import { createDelegatedScope } from "./delegated-scope";
 
 afterEach(() => {
@@ -50,5 +51,26 @@ describe("delegated scope transport", () => {
 		const s = scope();
 		expect(s.hasCapability("products.read")).toBe(true);
 		expect(s.hasCapability("products.delete")).toBe(false);
+	});
+
+	it.each(OWNER_ONLY_CAPABILITIES)(
+		"never grants the owner-only capability %s, even if the session lists it",
+		(capability) => {
+			const s = createDelegatedScope({
+				storeId: "4",
+				bundle: {} as DelegatedRepoBundle,
+				identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+				summary: null,
+				capabilities: ["products.read", capability],
+			});
+			expect(s.hasCapability(capability)).toBe(false);
+			expect(s.hasCapability("products.read")).toBe(true);
+		},
+	);
+
+	it("rejects capability strings outside the typed set", () => {
+		const s = scope();
+		// @ts-expect-error unknown capability must not type-check
+		expect(s.hasCapability("not.a.capability")).toBe(false);
 	});
 });

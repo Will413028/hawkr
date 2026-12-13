@@ -1,4 +1,3 @@
-import { fetchProducts } from "../api";
 import { ApiClientError, apiClient, authedFetch } from "../api/client";
 import type { DelegatedMutationMeta, RepoFetcher } from "../api/delegated";
 
@@ -320,27 +319,6 @@ export const fetchSellerProducts: SellerProductRepo["fetchSellerProducts"] = (
 	params,
 ) => sellerProductRepo.fetchSellerProducts(params);
 
-export async function fetchSellerSalesCounts(
-	sellerStoreId: string | number,
-	pageSize = 100,
-): Promise<Map<string, number>> {
-	const map = new Map<string, number>();
-	if (sellerStoreId == null || sellerStoreId === "") return map;
-	try {
-		const env = await fetchProducts("", 1, pageSize, undefined, undefined, {
-			sellerStoreIds: [sellerStoreId],
-		});
-		const records = ((env as { data?: { records?: unknown[] } })?.data
-			?.records ?? []) as Array<Record<string, unknown>>;
-		for (const r of records) {
-			const id = r.id != null ? String(r.id) : "";
-			const sales = num(r.salesCount) ?? num(r.sales_count);
-			if (id && sales != null) map.set(id, sales);
-		}
-	} catch {}
-	return map;
-}
-
 export const fetchSellerProductEdit: SellerProductRepo["fetchSellerProductEdit"] =
 	(id) => sellerProductRepo.fetchSellerProductEdit(id);
 
@@ -554,28 +532,6 @@ export async function fetchPublicCategoryTree(): Promise<CategoryNode[]> {
 	const { data } =
 		await apiClient.public.get<CategoryNode[]>("/categories/tree");
 	return Array.isArray(data) ? data : [];
-}
-
-export interface CreateCategoryInput {
-	parentId: string | number;
-	name: string;
-}
-
-export async function createCategory(
-	input: CreateCategoryInput,
-): Promise<CategoryNode> {
-	const env = await authedFetch<CategoryNode>("/app/categories", {
-		method: "POST",
-		json: {
-			parentId: String(input.parentId),
-			name: input.name.trim(),
-		},
-	});
-	const category = env.data;
-	if (!category || category.id == null || !category.name) {
-		throw new Error("分類服務回傳資料不完整");
-	}
-	return category;
 }
 
 export function categoryDropdownItems(

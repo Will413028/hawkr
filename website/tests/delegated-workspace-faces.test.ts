@@ -255,47 +255,6 @@ test("商品列表：DTO 的字串數字換算成列表元件吃的形狀，vers
 	assert.equal(result.records[0].main_image, "product/a.jpg");
 });
 
-test("商品批次下架：整批一個旗標、逐項 expectedVersion、上限 50", async () => {
-	const { sent, fetcher } = recorder({
-		requested: "2",
-		succeeded: "1",
-		failed: "1",
-		results: [
-			{ productId: "1", ok: true, code: 0, version: "13", auditLogId: "a1" },
-			{ productId: "2", ok: false, code: 9266, version: "", auditLogId: "" },
-		],
-	});
-	const repo = createDelegatedProductRepo(fetcher, STORE_ID);
-
-	const result = await repo.batchUnpublish(
-		[
-			{ productId: "1", expectedVersion: "12" },
-			{ productId: "2", expectedVersion: "7" },
-		],
-		META,
-	);
-
-	assert.equal(sent[0].path, `/products/${STORE_ID}/batch-unpublish`);
-	assert.deepEqual(sent[0].json, {
-		items: [
-			{ productId: "1", expectedVersion: "12" },
-			{ productId: "2", expectedVersion: "7" },
-		],
-	});
-	assert.equal(result.failed, 1);
-	assert.equal(result.results[1].code, 9266);
-
-	await assert.rejects(() =>
-		repo.batchUnpublish(
-			Array.from({ length: 51 }, (_, i) => ({
-				productId: String(i),
-				expectedVersion: "1",
-			})),
-			META,
-		),
-	);
-});
-
 test("貼文：建立一律是未發布，發布是第二支端點", async () => {
 	const { sent, fetcher } = recorder({
 		auditLogId: "8001",
@@ -419,9 +378,9 @@ test("建立商品：兩個入口、具名路由、資料層，四者對得起�
 	assert.match(topNav, /products\/new/u);
 	assert.match(topNav, /hasCapability\("products\.write"\)/u);
 
-	assert.match(list, /＋ 上架新商品/u);
+	assert.match(list, /routes\.newHref/u);
 	assert.match(list, /hasCapability\("products\.write"\)/u);
-	assert.match(list, /delegated && canWrite/u);
+	assert.match(list, /canWrite && \(/u);
 
 	assert.ok(
 		existsSync("app/(delegated)/adm/[storeId]/products/new/page.tsx"),
@@ -436,26 +395,26 @@ test("建立商品：兩個入口、具名路由、資料層，四者對得起�
 	);
 });
 
-test("版本衝突 9266：編輯頁與單筆上下架都提供兩個出口", () => {
-	const edit = readFileSync(
-		"features/delegated-operations/products/DelegatedProductEditPage.tsx",
+test("版本衝突：共用編輯器與單筆上下架都提供兩個出口", () => {
+	const editor = readFileSync(
+		"features/product-editor/ProductEditorPage.tsx",
 		"utf8",
 	);
+	const messages = JSON.parse(readFileSync("messages/zh-TW.json", "utf8"));
 	const list = readFileSync(
 		"features/seller-center/products/ProductsPage.tsx",
 		"utf8",
 	);
 
-	for (const [name, source] of [
-		["編輯頁", edit],
-		["商品列表", list],
-	] as const) {
-		assert.match(source, /重新載入最新版本/u, name);
-		assert.match(source, /複製我的內容/u, name);
-	}
+	assert.match(editor, /editor\.reload\(\)/u);
+	assert.match(editor, /editor\.keepMine\(\)/u);
+	assert.match(messages.productEditor.conflict.reload, /重新載入最新版本/u);
+	assert.match(messages.productEditor.conflict.keepMine, /保留我的內容/u);
 
-	assert.match(list, /e\.code === 9266/u);
-	assert.match(list, /setStatusConflict/u);
+	assert.match(list, /t\("actionConflict"\)/u);
+	assert.match(list, /t\("batchConflict"\)/u);
+	assert.equal(typeof messages.sellerCenter.products.actionConflict, "string");
+	assert.equal(typeof messages.sellerCenter.products.batchConflict, "string");
 });
 
 test("/adm/{storeId} 的導向在 next.config，不在 server component", () => {

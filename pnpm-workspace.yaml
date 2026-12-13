@@ -94,6 +94,5 @@ allowBuilds:
   workerd: true
 
 patchedDependencies:
-  '@editorjs/editorjs': patches/@editorjs__editorjs.patch
   '@opennextjs/cloudflare': patches/@opennextjs__cloudflare.patch
   next: patches/next.patch

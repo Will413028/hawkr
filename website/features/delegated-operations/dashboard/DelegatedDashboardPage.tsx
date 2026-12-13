@@ -1,5 +1,7 @@
 "use client";
 
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
@@ -7,8 +9,8 @@ import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { SummaryStatCard } from "@/features/seller-center/components/SummaryStatCard";
 import { delegatedFetch } from "@/lib/api/delegated";
-import { PRODUCT_STATUS_LABEL, ProductStatus } from "@/lib/codemeta/enums";
-import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
+import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
+import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { createDelegatedPostRepo } from "@/lib/seller-data/delegated-repos";
 import { DELEGATED_ORDER_STAT_CARDS, orderStatusText } from "../orders/display";
@@ -20,8 +22,6 @@ import {
 	DELEGATED_PENDING_IDENTITY,
 	delegatedIdentityOf,
 } from "../state/session";
-
-const TOTAL_PROBE = { page: 1, pageSize: 1 } as const;
 
 const ORDER_STAT_STATUSES = DELEGATED_ORDER_STAT_CARDS.map(
 	(card) => card.status,
@@ -41,6 +41,9 @@ export function sectionsSentence(sections: ReadonlyArray<string>): string {
 
 export default function DelegatedDashboardPage() {
 	const { summary, state, hasCapability } = useDelegatedSession();
+	const ut = useUiText();
+	const statusLabel = (status: ProductStatus) =>
+		optionalText(ut, catalogProductStatus(status)) ?? "";
 	const storeId = summary?.target.storeId ?? "";
 	const ready = canRenderDelegatedWorkspace(state) && Boolean(summary);
 	const canReadOrders = ready && hasCapability("orders.read");
@@ -52,19 +55,19 @@ export default function DelegatedDashboardPage() {
 		ORDER_STAT_STATUSES,
 		EMPTY_DELEGATED_ORDER_FILTERS,
 	);
-	const productsAll = useSellerProducts(TOTAL_PROBE, {
+	const productsAll = useMyProductCount(undefined, {
 		enabled: canReadProducts,
 	});
-	const productsActive = useSellerProducts(
-		{ ...TOTAL_PROBE, status: ProductStatus.ACTIVE },
+	const productsActive = useMyProductCount(
+		{ status: ProductStatus.ACTIVE },
 		{ enabled: canReadProducts },
 	);
-	const productsInactive = useSellerProducts(
-		{ ...TOTAL_PROBE, status: ProductStatus.INACTIVE },
+	const productsInactive = useMyProductCount(
+		{ status: ProductStatus.ARCHIVED },
 		{ enabled: canReadProducts },
 	);
-	const productsDraft = useSellerProducts(
-		{ ...TOTAL_PROBE, status: ProductStatus.DRAFT },
+	const productsDraft = useMyProductCount(
+		{ status: ProductStatus.DRAFT },
 		{ enabled: canReadProducts },
 	);
 	const postTotal = useDelegatedPostTotal(canReadPosts);
@@ -140,26 +143,26 @@ export default function DelegatedDashboardPage() {
 					<div className="adm-dashboard__stats">
 						<SummaryStatCard
 							label="總商品數"
-							value={statValue(productsAll.data?.total)}
+							value={statValue(productsAll.data?.count)}
 							tint="primary"
 							icon={<AppIcon name="category" size={20} />}
 						/>
 
 						<SummaryStatCard
-							label={PRODUCT_STATUS_LABEL[ProductStatus.ACTIVE]}
-							value={statValue(productsActive.data?.total)}
+							label={statusLabel(ProductStatus.ACTIVE)}
+							value={statValue(productsActive.data?.count)}
 							tint="info"
 							icon={<AppIcon name="check" size={20} />}
 						/>
 						<SummaryStatCard
-							label={PRODUCT_STATUS_LABEL[ProductStatus.INACTIVE]}
-							value={statValue(productsInactive.data?.total)}
+							label={statusLabel(ProductStatus.ARCHIVED)}
+							value={statValue(productsInactive.data?.count)}
 							tint="accent"
 							icon={<AppIcon name="danger" size={20} />}
 						/>
 						<SummaryStatCard
-							label={PRODUCT_STATUS_LABEL[ProductStatus.DRAFT]}
-							value={statValue(productsDraft.data?.total)}
+							label={statusLabel(ProductStatus.DRAFT)}
+							value={statValue(productsDraft.data?.count)}
 							tint="secondary"
 							icon={<AppIcon name="document" size={20} />}
 						/>

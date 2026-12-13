@@ -70,6 +70,12 @@ export function catalogPublicMethod(method: string): RegExp {
 	);
 }
 
+export function sellerCatalogMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.SellerCatalogAppService/${method}(?:\\?|$)`,
+	);
+}
+
 export function socialMethod(
 	service: "SocialPublicService" | "SocialAppService",
 	method: string,

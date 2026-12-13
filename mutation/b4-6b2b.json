@@ -12,7 +12,7 @@
   {
    "id": "shared-page-imports-delegated-code",
    "stack": "website",
-   "file": "website/features/seller-center/products/ProductEditDrawer.tsx",
+   "file": "website/features/seller-center/products/ProductsPage.tsx",
    "old": "\"use client\";\n",
    "new": "\"use client\";\nimport \"@/features/delegated-operations/labels\";\n",
    "test": "features/delegated-operations/shared-pages-boundary.unit.test.ts 共用賣家頁不 import 代行專用程式",

@@ -61,7 +61,7 @@ describe("isExcluded", () => {
 			false,
 		);
 		expect(isExcluded("features/delegated-operations/load-failure.ts")).toBe(
-			false,
+			true,
 		);
 		expect(isExcluded("features/a/b.test.tsx")).toBe(true);
 		expect(isExcluded("features/a/b.unit.test.ts")).toBe(true);

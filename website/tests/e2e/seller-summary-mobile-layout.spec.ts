@@ -6,6 +6,7 @@ import {
 	mockMyKyc,
 	mockMyStore,
 	seedStoredActiveRole,
+	sellerCatalogMethod,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 
@@ -95,22 +96,12 @@ async function prepareSellerFixtures(
 			aftersalesCount: 0,
 		},
 	});
-	await page.route("**/api/v1/app/products?**", (route) => {
-		const url = new URL(route.request().url());
-		return route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				code: 0,
-				data: {
-					records: [],
-					total: 0,
-					page: Number(url.searchParams.get("page") ?? 1),
-					pageSize: Number(url.searchParams.get("page_size") ?? 20),
-				},
-			}),
-		});
-	});
+	await page.route(sellerCatalogMethod("CountMyProducts"), (route) =>
+		fulfillConnect(route, { count: "0", defaultLowStockThreshold: 5 }),
+	);
+	await page.route(sellerCatalogMethod("ListMyProducts"), (route) =>
+		fulfillConnect(route, { products: [], nextPageToken: "" }),
+	);
 	await page.route(crmMethod("ListCustomers"), (route) =>
 		fulfillConnect(route, { customers: [CUSTOMER], nextPageToken: "" }),
 	);

@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	delegatedProductsSubtitle,
 	productRowActionHint,
 	productRowActionLabel,
 } from "../features/seller-center/products/productsCapabilityCopy";
@@ -253,65 +252,23 @@ test("商店設定：唯讀時不渲染儲存鍵，提示也不再承諾寫入",
 	);
 });
 
-test("商品頁副標：四種 capability 組合各說各的實話", () => {
+test("商品列的動作字：由 products.write 決定", () => {
+	assert.equal(productRowActionLabel(true), "編輯");
 	assert.equal(
-		delegatedProductsSubtitle(true, true),
-		"本工作階段可編輯與發布商品",
-	);
-	assert.equal(
-		delegatedProductsSubtitle(false, false),
-		"本工作階段僅可檢視商品",
-		"唯讀工作階段仍宣稱可編輯與發布 ⇒ 截圖 C-readonly-W3-products.png 的那一句",
-	);
-	assert.equal(
-		delegatedProductsSubtitle(true, false),
-		"本工作階段可編輯商品，不可上架或下架",
-	);
-	assert.equal(
-		delegatedProductsSubtitle(false, true),
-		"本工作階段可上架或下架商品，不可編輯內容",
-	);
-	assert.equal(
-		new Set(
-			[
-				[true, true],
-				[true, false],
-				[false, true],
-				[false, false],
-			].map(([w, p]) => delegatedProductsSubtitle(w, p)),
-		).size,
-		4,
-	);
-});
-
-test("商品列的動作字：權限與商品狀態是兩把獨立的鎖", () => {
-	assert.equal(productRowActionLabel(true, false), "編輯");
-	assert.equal(productRowActionLabel(true, true), "檢視");
-	assert.equal(
-		productRowActionLabel(false, false),
+		productRowActionLabel(false),
 		"檢視",
-		"唯讀工作階段的草稿列仍寫「編輯」⇒ 點進去是一份全部鎖住的表單",
+		"唯讀工作階段的列仍寫「編輯」⇒ 點進去是一份全部鎖住的表單",
 	);
-	assert.equal(productRowActionLabel(false, true), "檢視");
-
-	assert.equal(productRowActionHint(true, false), undefined);
-	assert.equal(
-		productRowActionHint(true, true),
-		"上架中無法編輯內容，請先下架",
-	);
-	assert.match(productRowActionHint(false, true) ?? "", /沒有核發商品編輯權限/);
-	assert.match(
-		productRowActionHint(false, false) ?? "",
-		/沒有核發商品編輯權限/,
-	);
+	assert.equal(productRowActionHint(true), undefined);
+	assert.match(productRowActionHint(false) ?? "", /沒有核發商品編輯權限/);
 });
 
 test("商品頁：勾選欄只在具備 products.publish 時渲染", () => {
 	const text = source(PRODUCTS);
 	assert.match(
 		text,
-		/const canPublish =\s*!delegated \|\| scope\.hasCapability\("products\.publish"\)/,
-		"canPublish 必須以 !delegated 短路，賣家路徑才會逐位元不變",
+		/const canPublish = scope\.hasCapability\("products\.publish"\)/,
+		"canPublish 必須直接問 scope 的能力，共用頁不讀代行模式",
 	);
 
 	const cells = [
@@ -332,7 +289,7 @@ test("商品頁：勾選欄只在具備 products.publish 時渲染", () => {
 	);
 	assert.match(
 		text,
-		/colSpan=\{\(delegated \? 8 : 10\) \+ \(canPublish \? 1 : 0\)\}/,
+		/colSpan=\{10 \+ \(canPublish \? 1 : 0\)\}/,
 		"空狀態的 colSpan 沒有跟著勾選欄走",
 	);
 	assert.ok(
@@ -349,7 +306,7 @@ test("賣家路徑：預覽與商品頁短路成現況，商店設定看 GetMySt
 	);
 	for (const [file, expected] of [
 		[PROFILE, 0],
-		[PRODUCTS, 2],
+		[PRODUCTS, 0],
 	] as const) {
 		const guards = [
 			...source(file).matchAll(/!delegated \|\| scope\.hasCapability\(/g),
@@ -360,10 +317,6 @@ test("賣家路徑：預覽與商品頁短路成現況，商店設定看 GetMySt
 			`${file}：以 !delegated 短路的 capability 判斷數量變了`,
 		);
 	}
-	assert.equal(
-		delegatedProductsSubtitle(true, true),
-		"本工作階段可編輯與發布商品",
-	);
-	assert.equal(productRowActionLabel(true, false), "編輯");
-	assert.equal(productRowActionHint(true, false), undefined);
+	assert.equal(productRowActionLabel(true), "編輯");
+	assert.equal(productRowActionHint(true), undefined);
 });
