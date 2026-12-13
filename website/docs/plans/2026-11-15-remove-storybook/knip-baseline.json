@@ -1120,7 +1120,6 @@
 	["exports", "lib/theme/text-scale.ts", "getTextScale"],
 	["exports", "lib/theme/text-scale.ts", "nextTextScale"],
 	["exports", "lib/theme/text-scale.ts", "setTextScale"],
-	["exports", "lib/validation/display-length.ts", "displayLength"],
 	[
 		"files",
 		".storybook/public/mockServiceWorker.js",

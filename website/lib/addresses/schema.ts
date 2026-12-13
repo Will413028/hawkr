@@ -1,6 +1,5 @@
 import { countyByCode, townByCode } from "@hawkr/twaddr/lookup";
 import { z } from "zod";
-import { checkDisplayLength } from "@/lib/validation/display-length";
 
 export const addressFormSchema = z
 	.object({
@@ -20,19 +19,6 @@ export const addressFormSchema = z
 		isDefault: z.boolean(),
 	})
 	.superRefine((values, ctx) => {
-		const nameError = checkDisplayLength(values.receiverName, {
-			label: "收件人姓名",
-			min: 4,
-			max: 30,
-		});
-		if (nameError) {
-			ctx.addIssue({
-				code: "custom",
-				path: ["receiverName"],
-				message: nameError,
-			});
-		}
-
 		if (values.countyCode && !countyByCode(values.countyCode)) {
 			ctx.addIssue({
 				code: "custom",
