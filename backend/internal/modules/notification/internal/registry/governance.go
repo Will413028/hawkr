@@ -921,10 +921,17 @@ const (
 	DelegationReasonContentGovernance   = "CONTENT_GOVERNANCE"
 )
 
+const (
+	DelegationEndKindEnded   = "ENDED"
+	DelegationEndKindExpired = "EXPIRED"
+	DelegationEndKindRevoked = "REVOKED"
+)
+
 type DelegationSessionEndedParams struct {
 	StoreID     int64     `json:"store_id"`
 	SessionID   int64     `json:"session_id"`
 	Reason      string    `json:"reason"`
+	EndKind     string    `json:"end_kind"`
 	ReadCount   int64     `json:"read_count"`
 	ChangeCount int64     `json:"change_count"`
 	RevealCount int64     `json:"reveal_count"`
@@ -954,15 +961,33 @@ var delegationSessionEnded = Define(withStore(Definition[DelegationSessionEndedP
 		if err != nil {
 			return Content{}, err
 		}
-		return Content{
-			Title: text.DelegationSessionEndedTitle(l),
-			Body: text.DelegationSessionEndedBody(l, text.DelegationSessionEndedBodyArgs{
-				Time: messageTime(l, p.OccurredAt), Reason: reason, Reads: int(p.ReadCount), Changes: int(p.ChangeCount), Reveals: int(p.RevealCount),
-			}),
-		}, nil
+		switch p.EndKind {
+		case DelegationEndKindEnded:
+			return Content{
+				Title: text.DelegationSessionEndedEndedTitle(l),
+				Body: text.DelegationSessionEndedEndedBody(l, text.DelegationSessionEndedEndedBodyArgs{
+					Time: messageTime(l, p.OccurredAt), Reason: reason, Reads: int(p.ReadCount), Changes: int(p.ChangeCount), Reveals: int(p.RevealCount),
+				}),
+			}, nil
+		case DelegationEndKindExpired:
+			return Content{
+				Title: text.DelegationSessionEndedExpiredTitle(l),
+				Body: text.DelegationSessionEndedExpiredBody(l, text.DelegationSessionEndedExpiredBodyArgs{
+					Time: messageTime(l, p.OccurredAt), Reason: reason, Reads: int(p.ReadCount), Changes: int(p.ChangeCount), Reveals: int(p.RevealCount),
+				}),
+			}, nil
+		case DelegationEndKindRevoked:
+			return Content{
+				Title: text.DelegationSessionEndedRevokedTitle(l),
+				Body: text.DelegationSessionEndedRevokedBody(l, text.DelegationSessionEndedRevokedBodyArgs{
+					Time: messageTime(l, p.OccurredAt), Reason: reason, Reads: int(p.ReadCount), Changes: int(p.ChangeCount), Reveals: int(p.RevealCount),
+				}),
+			}, nil
+		}
+		return Content{}, fmt.Errorf("代行結束類別 %q 沒有文案", p.EndKind)
 	},
 	DeepLink: func(DelegationSessionEndedParams) string { return sellerDelegationPath },
 	Example: DelegationSessionEndedParams{
-		StoreID: 11, SessionID: 5, Reason: DelegationReasonSellerRequest, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
+		StoreID: 11, SessionID: 5, Reason: DelegationReasonSellerRequest, EndKind: DelegationEndKindEnded, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
 	},
 }, inboxPushEmail))

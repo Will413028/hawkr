@@ -269,7 +269,12 @@
     "DelegationReason": {
       "DELEGATION_REASON_CONTENT_GOVERNANCE": "內容治理",
       "DELEGATION_REASON_PLATFORM_MAINTENANCE": "平台維護",
-      "DELEGATION_REASON_SELLER_REQUEST": "賣家請求（管理員記錄）"
+      "DELEGATION_REASON_SELLER_REQUEST": "賣家請求（管理員記錄）",
+      "seller_view": {
+        "DELEGATION_REASON_CONTENT_GOVERNANCE": "內容治理",
+        "DELEGATION_REASON_PLATFORM_MAINTENANCE": "平台維護",
+        "DELEGATION_REASON_SELLER_REQUEST": "賣家要求"
+      }
     },
     "DelegationStatus": {
       "DELEGATION_STATUS_ACTIVE": "進行中",

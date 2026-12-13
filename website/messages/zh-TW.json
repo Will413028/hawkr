@@ -137,6 +137,26 @@
 			"loadingMore": "載入更多商品中…",
 			"unavailable": "商品暫時載入不到，請稍後再試。",
 			"fromStart": "從第一件商品看起"
+		},
+		"delegationActivity": {
+			"title": "代行紀錄",
+			"navLabel": "代行紀錄",
+			"subtitle": "平台人員為處理你的店家事務，曾進入你的店家。每次都留有紀錄。",
+			"emptyTitle": "目前沒有任何平台人員代行過你的店家",
+			"emptyDescription": "之後若有，會在這裡逐筆列出",
+			"retry": "重試",
+			"expand": "查看動作",
+			"collapse": "收合動作",
+			"actionsLabel": "動作（新到舊）",
+			"noActions": "這次代行沒有留下動作",
+			"loadMoreSessions": "載入更多代行紀錄",
+			"loadMoreActions": "載入更多動作",
+			"staffName": "{name}（平台人員）",
+			"reason": "理由：{reason}",
+			"caseReference": "案件：{code}",
+			"periodActive": "{start} 開始",
+			"periodRange": "{start} 至 {end}",
+			"counts": "讀 {reads} / 改 {changes} / 看完整個資 {reveals}"
 		}
 	},
 	"order": {

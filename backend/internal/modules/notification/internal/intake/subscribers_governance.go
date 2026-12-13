@@ -186,7 +186,7 @@ func (s *Service) OnRfqPublished(ctx context.Context, e procurement.RfqPublished
 
 func (s *Service) OnDelegationSessionEnded(ctx context.Context, e delegation.SessionEnded) error {
 	return s.Accept(ctx, "delegation_session_ended", registry.DelegationSessionEndedParams{
-		StoreID: e.StoreID, SessionID: e.SessionID, Reason: string(e.Reason),
+		StoreID: e.StoreID, SessionID: e.SessionID, Reason: string(e.Reason), EndKind: delegationEndKind(e.EndReason),
 		ReadCount: e.ReadCount, ChangeCount: e.ChangeCount, RevealCount: e.RevealCount, OccurredAt: e.OccurredAt,
 	})
 }

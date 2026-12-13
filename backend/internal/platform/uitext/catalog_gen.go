@@ -753,6 +753,28 @@ func (t Text) DelegationDelegationReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) DelegationDelegationReasonSellerView(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "SELLER_REQUEST":
+			return "seller request", true
+		case "PLATFORM_MAINTENANCE":
+			return "platform maintenance", true
+		case "CONTENT_GOVERNANCE":
+			return "content governance", true
+		}
+	}
+	switch v {
+	case "SELLER_REQUEST":
+		return "賣家要求", true
+	case "PLATFORM_MAINTENANCE":
+		return "平台維護", true
+	case "CONTENT_GOVERNANCE":
+		return "內容治理", true
+	}
+	return "", false
+}
+
 func (t Text) DelegationDelegationStatus(v string) (string, bool) {
 	switch v {
 	case "ACTIVE":

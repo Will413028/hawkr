@@ -137,6 +137,26 @@
 			"loadingMore": "Loading more products…",
 			"unavailable": "Products are unavailable right now. Please try again later.",
 			"fromStart": "Back to the first products"
+		},
+		"delegationActivity": {
+			"title": "Delegation activity",
+			"navLabel": "Delegation activity",
+			"subtitle": "Platform staff entered your store to handle store matters. Every visit is recorded.",
+			"emptyTitle": "No platform staff have operated your store",
+			"emptyDescription": "If they ever do, each session will be listed here",
+			"retry": "Retry",
+			"expand": "View actions",
+			"collapse": "Hide actions",
+			"actionsLabel": "Actions (newest first)",
+			"noActions": "No actions were recorded in this session",
+			"loadMoreSessions": "Load more sessions",
+			"loadMoreActions": "Load more actions",
+			"staffName": "{name} (platform staff)",
+			"reason": "Reason: {reason}",
+			"caseReference": "Case: {code}",
+			"periodActive": "Started {start}",
+			"periodRange": "{start} to {end}",
+			"counts": "Read {reads} / Changed {changes} / Viewed full personal details {reveals}"
 		}
 	},
 	"order": {

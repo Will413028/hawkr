@@ -186,6 +186,15 @@
     "crm.CustomerType.CUSTOMER_TYPE_VIP": {
       "message": "VIP"
     },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE": {
+      "message": "content governance"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE": {
+      "message": "platform maintenance"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST": {
+      "message": "seller request"
+    },
     "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE": {
       "message": "In progress"
     },

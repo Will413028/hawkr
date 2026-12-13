@@ -196,6 +196,9 @@ export type UiTextKey =
 	| "delegation.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE"
 	| "delegation.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE"
 	| "delegation.DelegationReason.DELEGATION_REASON_SELLER_REQUEST"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST"
 	| "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE"
 	| "delegation.DelegationStatus.DELEGATION_STATUS_EXPIRED"
 	| "delegation.DelegationStatus.DELEGATION_STATUS_REVOKED"
@@ -976,6 +979,18 @@ const DELEGATION_DELEGATION_REASON: Readonly<Partial<Record<number, UiTextKey>>>
 
 export function delegationDelegationReason(v: DelegationReason): UiMessage | undefined {
 	const key = DELEGATION_DELEGATION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_REASON_SELLER_VIEW: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST",
+	2: "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE",
+	3: "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE",
+};
+
+export function delegationDelegationReasonSellerView(v: DelegationReason): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_REASON_SELLER_VIEW[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

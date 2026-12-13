@@ -761,6 +761,18 @@
       "description": "開始代行的理由：賣家請求（管理員記錄）",
       "descriptionOverride": "開始代行的理由：賣家請求（管理員記錄）"
     },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE": {
+      "message": "內容治理",
+      "description": "賣家代行紀錄頁與通知顯示的代行理由，只由理由（DelegationReason）決定；與管理端的用語不同（例如「賣家要求」對管理端是「賣家請求（管理員記錄）」）。（值 DELEGATION_REASON_CONTENT_GOVERNANCE）"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE": {
+      "message": "平台維護",
+      "description": "賣家代行紀錄頁與通知顯示的代行理由，只由理由（DelegationReason）決定；與管理端的用語不同（例如「賣家要求」對管理端是「賣家請求（管理員記錄）」）。（值 DELEGATION_REASON_PLATFORM_MAINTENANCE）"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST": {
+      "message": "賣家要求",
+      "description": "賣家代行紀錄頁與通知顯示的代行理由，只由理由（DelegationReason）決定；與管理端的用語不同（例如「賣家要求」對管理端是「賣家請求（管理員記錄）」）。（值 DELEGATION_REASON_SELLER_REQUEST）"
+    },
     "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE": {
       "message": "進行中",
       "description": "代行工作階段的狀態：進行中",
@@ -2100,6 +2112,9 @@
         ]
       },
       "description": "代行稽核紀錄結果尚未確認時的補充說明；其他結果沒有這句。"
+    },
+    "delegation.DelegationReason.seller_view": {
+      "description": "賣家代行紀錄頁與通知顯示的代行理由，只由理由（DelegationReason）決定；與管理端的用語不同（例如「賣家要求」對管理端是「賣家請求（管理員記錄）」）。"
     },
     "delegation.DelegationStatus.duration_unknown": {
       "omit": {

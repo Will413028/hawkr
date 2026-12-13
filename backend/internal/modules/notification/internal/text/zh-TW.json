@@ -165,8 +165,8 @@
       "message": "留言",
       "description": "被隱藏內容的來源：社群留言（討論區留言同）。"
     },
-    "delegation_session_ended.body": {
-      "message": "平台人員於 {time} 結束了對你店家的代行，理由：{reason}。期間讀取 {reads} 次、修改 {changes} 次、查看完整個資 {reveals} 次。詳情請到賣家中心的代行紀錄。",
+    "delegation_session_ended.ended_body": {
+      "message": "平台人員於 {time} 結束了對你店家的代行（理由：{reason}）。期間讀取 {reads} 次、修改 {changes} 次、查看完整個資 {reveals} 次。你可以在「代行紀錄」看到每一筆動作。",
       "params": {
         "changes": {
           "type": "integer"
@@ -184,23 +184,73 @@
           "type": "string"
         }
       },
-      "description": "內文（暫時的開發者字串，文案待 Will 定稿）：結束摘要。不放平台人員姓名；reason 是理由類別的顯示文字，三個計數是 session 內的動作數。"
+      "description": "內文：結束摘要（主動結束）。不放平台人員姓名；reason 是理由類別的顯示文字，三個計數是 session 內的動作數。"
+    },
+    "delegation_session_ended.ended_title": {
+      "message": "平台人員的代行已結束",
+      "description": "標題：代行 session 結束摘要（主動結束）。"
+    },
+    "delegation_session_ended.expired_body": {
+      "message": "平台人員對你店家的代行已於 {time} 到期結束（理由：{reason}）。期間讀取 {reads} 次、修改 {changes} 次、查看完整個資 {reveals} 次。你可以在「代行紀錄」看到每一筆動作。",
+      "params": {
+        "changes": {
+          "type": "integer"
+        },
+        "reads": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reveals": {
+          "type": "integer"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：結束摘要（到期）。不放平台人員姓名；reason 是理由類別的顯示文字，三個計數是 session 內的動作數。"
+    },
+    "delegation_session_ended.expired_title": {
+      "message": "平台人員的代行已結束",
+      "description": "標題：代行 session 結束摘要（到期）。"
     },
     "delegation_session_ended.reason_content_governance": {
       "message": "內容治理",
-      "description": "理由類別顯示文字（暫時的開發者字串）：CONTENT_GOVERNANCE。"
+      "description": "理由類別顯示文字：CONTENT_GOVERNANCE。"
     },
     "delegation_session_ended.reason_platform_maintenance": {
-      "message": "平台維運",
-      "description": "理由類別顯示文字（暫時的開發者字串）：PLATFORM_MAINTENANCE。"
+      "message": "平台維護",
+      "description": "理由類別顯示文字：PLATFORM_MAINTENANCE。"
     },
     "delegation_session_ended.reason_seller_request": {
-      "message": "應賣家要求",
-      "description": "理由類別顯示文字（暫時的開發者字串）：SELLER_REQUEST。"
+      "message": "賣家要求",
+      "description": "理由類別顯示文字：SELLER_REQUEST。"
     },
-    "delegation_session_ended.title": {
-      "message": "平台人員的代行已結束",
-      "description": "標題（暫時的開發者字串，文案待 Will 定稿）：代行 session 結束摘要（delegation_session_ended 型別）。"
+    "delegation_session_ended.revoked_body": {
+      "message": "平台已於 {time} 撤銷對你店家的代行（理由：{reason}）。撤銷前讀取 {reads} 次、修改 {changes} 次、查看完整個資 {reveals} 次。你可以在「代行紀錄」看到每一筆動作。",
+      "params": {
+        "changes": {
+          "type": "integer"
+        },
+        "reads": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reveals": {
+          "type": "integer"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：結束摘要（撤銷）。不放平台人員姓名；reason 是理由類別的顯示文字，三個計數是 session 內的動作數。"
+    },
+    "delegation_session_ended.revoked_title": {
+      "message": "平台已撤銷一次代行",
+      "description": "標題：代行 session 結束摘要（撤銷）。"
     },
     "device_app.invalid": {
       "message": "推播 token 所屬的 App 必須是買家 App 或賣家 App。",

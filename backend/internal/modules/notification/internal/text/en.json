@@ -90,8 +90,17 @@
     "content_source.social": {
       "message": "comment"
     },
-    "delegation_session_ended.body": {
-      "message": "Platform staff finished operating your store on {time}. Reason: {reason}. During the session they read {reads} times, changed {changes} times and viewed full personal details {reveals} times. See the activity log in the seller center."
+    "delegation_session_ended.ended_body": {
+      "message": "Platform staff finished operating your store at {time} (reason: {reason}). During the session they read {reads} item(s), changed {changes}, and viewed full personal details {reveals} time(s). See every action in Delegation activity."
+    },
+    "delegation_session_ended.ended_title": {
+      "message": "Platform staff finished operating your store"
+    },
+    "delegation_session_ended.expired_body": {
+      "message": "Platform staff access to your store expired at {time} (reason: {reason}). During the session they read {reads} item(s), changed {changes}, and viewed full personal details {reveals} time(s). See every action in Delegation activity."
+    },
+    "delegation_session_ended.expired_title": {
+      "message": "Platform staff finished operating your store"
     },
     "delegation_session_ended.reason_content_governance": {
       "message": "content governance"
@@ -100,10 +109,13 @@
       "message": "platform maintenance"
     },
     "delegation_session_ended.reason_seller_request": {
-      "message": "at the seller's request"
+      "message": "seller request"
     },
-    "delegation_session_ended.title": {
-      "message": "Platform staff finished operating your store"
+    "delegation_session_ended.revoked_body": {
+      "message": "The platform revoked staff access to your store at {time} (reason: {reason}). Before that they read {reads} item(s), changed {changes}, and viewed full personal details {reveals} time(s). See every action in Delegation activity."
+    },
+    "delegation_session_ended.revoked_title": {
+      "message": "The platform revoked a staff session on your store"
     },
     "device_app.invalid": {
       "message": "The app for the push token must be the buyer app or the seller app."

@@ -121,6 +121,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.DelegationCapability(goldenEnum(c.Value, "CAPABILITY_"))
 	case "delegation.DelegationReason":
 		return t.DelegationDelegationReason(goldenEnum(c.Value, "DELEGATION_REASON_"))
+	case "delegation.DelegationReason.seller_view":
+		return t.DelegationDelegationReasonSellerView(goldenEnum(c.Value, "DELEGATION_REASON_"))
 	case "delegation.DelegationStatus":
 		return t.DelegationDelegationStatus(goldenEnum(c.Value, "DELEGATION_STATUS_"))
 	case "delegation.DelegationStatus.duration_unknown":

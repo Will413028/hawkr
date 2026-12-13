@@ -1,6 +1,7 @@
 "use client";
 
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
@@ -377,6 +378,7 @@ function NavLink({
 	pathname: string;
 	badges: NavBadgeMap;
 }) {
+	const t = useTranslations("seller");
 	const isActive = isNavItemActive(item, pathname);
 	const badge = resolveBadge(item, badges);
 
@@ -393,7 +395,9 @@ function NavLink({
 			<span className="seller-sidebar__icon" aria-hidden="true">
 				{item.icon}
 			</span>
-			<span className="seller-sidebar__label">{item.label}</span>
+			<span className="seller-sidebar__label">
+				{item.labelKey ? t(item.labelKey) : item.label}
+			</span>
 			{badge !== undefined && (
 				<span className="seller-sidebar__badge">{badge}</span>
 			)}

@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -17,7 +18,7 @@ import (
 )
 
 var pureHelpers = []string{
-	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "moderationReportReceivedIntent", "socialAuthorBuyer", "messageAuthorBuyer", "string",
+	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "moderationReportReceivedIntent", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
 }
 
 func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
@@ -211,5 +212,23 @@ func TestAuthorNoticesAreOnlyForBuyerAuthors(t *testing.T) {
 	}
 	if _, ok := messageAuthorBuyer(im.PartyStore, 7); ok {
 		t.Error("店家寄的訊息不通知店家作者")
+	}
+}
+
+func TestDelegationEndKindSplitsExpiredAndRevoked(t *testing.T) {
+	for _, c := range []struct {
+		reason delegation.EndReason
+		want   string
+	}{
+		{delegation.EndedByOperator, registry.DelegationEndKindEnded},
+		{delegation.OperatorSignedOut, registry.DelegationEndKindEnded},
+		{delegation.StoreUnavailable, registry.DelegationEndKindEnded},
+		{delegation.EndExpired, registry.DelegationEndKindExpired},
+		{delegation.EndIdleExpired, registry.DelegationEndKindExpired},
+		{delegation.EndRevoked, registry.DelegationEndKindRevoked},
+	} {
+		if got := delegationEndKind(c.reason); got != c.want {
+			t.Errorf("%s 應為 %s，得到 %s", c.reason, c.want, got)
+		}
 	}
 }
