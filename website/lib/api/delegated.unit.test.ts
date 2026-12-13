@@ -32,12 +32,12 @@ describe("delegatedFetch", () => {
 		const fetchSpy = stubBrowser(
 			jsonResponse({ code: 0, data: { total: "3" } }),
 		);
-		const env = await delegatedFetch<{ total: string }>("/products", {
+		const env = await delegatedFetch<{ total: string }>("/posts", {
 			query: { page: 1, page_size: 20, keyword: undefined },
 		});
 
 		const { url, init } = lastCall(fetchSpy);
-		expect(url).toBe("/adm/api/products?page=1&page_size=20");
+		expect(url).toBe("/adm/api/posts?page=1&page_size=20");
 		expect(url).not.toContain("/app/");
 		expect(init.credentials).toBe("same-origin");
 		expect(init.cache).toBe("no-store");
@@ -47,14 +47,14 @@ describe("delegatedFetch", () => {
 
 	it("非 GET 帶 BFF 的 CSRF header 與 Idempotency-Key", async () => {
 		const fetchSpy = stubBrowser(jsonResponse({ code: 0, data: {} }));
-		await delegatedFetch("/products/9/publish", {
+		await delegatedFetch("/posts/9/publish", {
 			method: "POST",
 			json: { expectedVersion: "12" },
 			idempotencyKey: "adm-9-publish-1",
 		});
 
 		const { url, init, headers } = lastCall(fetchSpy);
-		expect(url).toBe("/adm/api/products/9/publish");
+		expect(url).toBe("/adm/api/posts/9/publish");
 		expect(headers.get("X-Requested-With")).toBe("XMLHttpRequest");
 		expect(headers.get("Idempotency-Key")).toBe("adm-9-publish-1");
 		expect(headers.get("Content-Type")).toBe("application/json");

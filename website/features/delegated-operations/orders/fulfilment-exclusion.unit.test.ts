@@ -100,9 +100,9 @@ describe("代行訂單面：履約禁區", () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it("鑑別力：同一個判定式在商品的 publish route 上會命中", () => {
+	it("鑑別力：同一個判定式在貼文的 publish route 上會命中", () => {
 		const publishRoute =
-			"app/(delegated)/adm/api/products/[storeId]/[productId]/publish/route.ts";
+			"app/(delegated)/adm/api/posts/[storeId]/[postId]/publish/route.ts";
 		expect(/method:\s*"(POST|PUT|PATCH|DELETE)"/.test(read(publishRoute))).toBe(
 			true,
 		);

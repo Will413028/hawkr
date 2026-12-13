@@ -136,7 +136,9 @@
 			"loadMore": "載入更多",
 			"loadingMore": "載入更多商品中…",
 			"unavailable": "商品暫時載入不到，請稍後再試。",
-			"fromStart": "從第一件商品看起"
+			"fromStart": "從第一件商品看起",
+			"previewUnavailableTitle": "目前無法預覽這項商品",
+			"previewUnavailableBody": "請稍後再試。"
 		},
 		"delegationActivity": {
 			"title": "代行紀錄",
@@ -333,6 +335,54 @@
 		},
 		"afterSales": {
 			"refundingLead": "退款已送出，等待金流完成。"
+		},
+		"inventory": {
+			"title": "庫存管理",
+			"subtitle": "監控商品庫存，逐規格就地調整",
+			"searchPlaceholder": "搜尋商品名稱…",
+			"searchLabel": "搜尋庫存",
+			"refresh": "重新整理",
+			"refreshing": "重新整理中…",
+			"export": "匯出",
+			"summaryLabel": "庫存摘要",
+			"statTotal": "總商品數",
+			"statLow": "庫存偏低",
+			"statOut": "有規格售完",
+			"shown": "顯示 {count} 件",
+			"filterLabel": "篩選庫存狀態",
+			"filterAll": "全部",
+			"filterLow": "僅庫存偏低",
+			"filterOut": "僅有規格售完",
+			"tableTitle": "商品庫存",
+			"tableLabel": "庫存表格",
+			"colName": "商品名稱",
+			"colTotalStock": "總庫存",
+			"colThreshold": "低庫存門檻",
+			"colStatus": "狀態",
+			"colActions": "操作",
+			"untitled": "未命名商品",
+			"adjust": "調整庫存",
+			"collapse": "收合",
+			"loading": "載入庫存中…",
+			"loadMore": "載入更多",
+			"loadingMore": "載入更多商品中…",
+			"listLabel": "商品庫存清單",
+			"mobileItemLabel": "庫存商品「{name}」",
+			"stockUnits": "{count} 件",
+			"defaultSku": "預設規格",
+			"level": {
+				"out": "售完",
+				"low": "偏低",
+				"ok": "正常"
+			},
+			"decrease": "{name} 庫存減 1",
+			"increase": "{name} 庫存加 1",
+			"quantityOf": "{name} 的庫存數量",
+			"set": "設定",
+			"saving": "儲存中…",
+			"mismatch": "這個規格的庫存剛被更新，現在是 {current} 件，沒有套用你的變更，請確認後再調整。",
+			"loadFailed": "規格載入失敗，請稍後再試。",
+			"loadingSkus": "載入規格中…"
 		}
 	},
 	"content": {

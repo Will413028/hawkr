@@ -764,13 +764,12 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/posts/${POST_ID}/edit`,
 		pathname: `/seller-center/posts/${POST_ID}/edit`,
-		mocks: [
-			{
-				path: `/public/sellers/${SELLER_ID}/products`,
-				data: { records: [], total: 0, totalPages: 0 },
-			},
-		],
+		mocks: [],
 		async setup(page) {
+			await page.route(
+				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
+				(route) => fulfillConnect(route, { products: [], nextPageToken: "" }),
+			);
 			await page.route(socialMethod("SocialAppService", "GetMyPost"), (route) =>
 				fulfillConnect(route, {
 					post: {
@@ -782,12 +781,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				}),
 			);
 		},
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/public/sellers/${SELLER_ID}/products`,
-			},
-		],
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "編輯貼文");
 			await expect(page.getByLabel("貼文內容")).toHaveValue("路由測試貼文內容");

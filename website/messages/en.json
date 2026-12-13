@@ -136,7 +136,9 @@
 			"loadMore": "Load more",
 			"loadingMore": "Loading more products…",
 			"unavailable": "Products are unavailable right now. Please try again later.",
-			"fromStart": "Back to the first products"
+			"fromStart": "Back to the first products",
+			"previewUnavailableTitle": "This product can't be previewed right now",
+			"previewUnavailableBody": "Please try again later."
 		},
 		"delegationActivity": {
 			"title": "Delegation activity",
@@ -333,6 +335,54 @@
 		},
 		"afterSales": {
 			"refundingLead": "The refund has been submitted and is waiting for the payment provider."
+		},
+		"inventory": {
+			"title": "Inventory",
+			"subtitle": "Watch stock and adjust it per option in place",
+			"searchPlaceholder": "Search product names…",
+			"searchLabel": "Search inventory",
+			"refresh": "Refresh",
+			"refreshing": "Refreshing…",
+			"export": "Export",
+			"summaryLabel": "Inventory summary",
+			"statTotal": "Products",
+			"statLow": "Low stock",
+			"statOut": "Has sold-out option",
+			"shown": "Showing {count}",
+			"filterLabel": "Filter by stock status",
+			"filterAll": "All",
+			"filterLow": "Low stock only",
+			"filterOut": "Sold-out option only",
+			"tableTitle": "Product stock",
+			"tableLabel": "Inventory table",
+			"colName": "Product",
+			"colTotalStock": "Total stock",
+			"colThreshold": "Low-stock threshold",
+			"colStatus": "Status",
+			"colActions": "Actions",
+			"untitled": "Untitled product",
+			"adjust": "Adjust stock",
+			"collapse": "Collapse",
+			"loading": "Loading inventory…",
+			"loadMore": "Load more",
+			"loadingMore": "Loading more products…",
+			"listLabel": "Product inventory list",
+			"mobileItemLabel": "Inventory product \"{name}\"",
+			"stockUnits": "{count} in stock",
+			"defaultSku": "Default option",
+			"level": {
+				"out": "Sold out",
+				"low": "Low",
+				"ok": "OK"
+			},
+			"decrease": "Decrease stock of {name} by 1",
+			"increase": "Increase stock of {name} by 1",
+			"quantityOf": "Stock quantity of {name}",
+			"set": "Set",
+			"saving": "Saving…",
+			"mismatch": "The stock of this option was just updated and is now {current}. Your change was not applied; check it and adjust again.",
+			"loadFailed": "Could not load the options. Try again later.",
+			"loadingSkus": "Loading options…"
 		}
 	},
 	"content": {

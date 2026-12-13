@@ -8,10 +8,6 @@ import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { type MediaUploadRepo, mediaUploadRepo } from "@/lib/media/upload";
 import { type OrderRepo, orderRepo } from "@/lib/orders/repo";
 import { createProductRepo, type ProductRepo } from "@/lib/products/repo";
-import {
-	type SellerProductRepo,
-	sellerProductRepo,
-} from "@/lib/products/seller-repo";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	type SellerPostRepo,
@@ -60,7 +56,6 @@ export function isOwnerOnlyCapability(
 
 export interface SellerDataRepos {
 	storefront: SellerStorefrontRepo;
-	products: SellerProductRepo;
 	posts: SellerPostRepo;
 	orders: OrderRepo;
 	media: MediaUploadRepo;
@@ -100,7 +95,6 @@ export interface SellerDataScope {
 
 export const sellerDataRepos: SellerDataRepos = {
 	storefront: sellerStorefrontRepo,
-	products: sellerProductRepo,
 	posts: sellerPostRepo,
 	orders: orderRepo,
 	media: mediaUploadRepo,

@@ -9,10 +9,8 @@ import type { ApiEnvelope } from "../lib/api/client";
 import type { RepoFetcher } from "../lib/api/delegated";
 import {
 	createDelegatedPostRepo,
-	createDelegatedProductRepo,
 	createDelegatedStorefrontRepo,
 	DelegatedRepoNotWiredError,
-	mapDelegatedProductItem,
 } from "../lib/seller-data/delegated-repos";
 
 const STORE_ID = "2685914682";
@@ -99,160 +97,6 @@ test("店面：萬一回應成功也不讀它（還沒有契約的形狀不猜�
 		() => repo.updateMyStore({ etag: "1", prize: "x" }, META),
 		DelegatedRepoNotWiredError,
 	);
-});
-
-test("商品：上下架打的是兩支命令端點，body 只有共通三欄", async () => {
-	const { sent, fetcher } = recorder();
-	const repo = createDelegatedProductRepo(fetcher, STORE_ID);
-
-	await repo.updateProductStatus("905", "4004", {
-		...META,
-		expectedVersion: "12",
-	});
-	await repo.updateProductStatus("905", "4003", {
-		...META,
-		expectedVersion: "13",
-	});
-
-	assert.deepEqual(
-		sent.map((call) => `${call.method} ${call.path}`),
-		[
-			`POST /products/${STORE_ID}/905/publish`,
-			`POST /products/${STORE_ID}/905/unpublish`,
-		],
-	);
-	assert.deepEqual(sent[0].json, {
-		expectedVersion: "12",
-	});
-});
-
-test("商品：刪除與編輯在代行沒有出口，會 reject 而不是靜默打賣家端點", async () => {
-	const { sent, fetcher } = recorder();
-	const repo = createDelegatedProductRepo(fetcher, STORE_ID);
-
-	await assert.rejects(() => repo.deleteProduct("905"));
-	await assert.rejects(() => repo.fetchSellerProductEdit("905"));
-	await assert.rejects(() => repo.updateProduct("905", {}));
-	assert.equal(sent.length, 0);
-});
-
-test("商品：建立打 POST .../products，body 是代行契約的形狀", async () => {
-	const { sent, fetcher } = recorder({
-		auditLogId: "8100",
-		version: "0",
-		resource: { productId: "9100", version: "0" },
-	});
-	const repo = createDelegatedProductRepo(fetcher, STORE_ID);
-
-	const created = await repo.createProduct(
-		{
-			name: "梨山高山高麗菜",
-			categoryId: "527",
-			origin: "台灣 梨山",
-			description: {
-				version: "1.0",
-				blocks: [
-					{
-						type: "image",
-						imageKey: "product/a.jpg",
-						imageUrl: "https://cdn.example/i/original/product/a.jpg",
-					},
-				],
-			},
-			images: [{ stagedToken: "stg_1" }],
-			skus: [
-				{
-					skuName: "3 台斤裝",
-					price: "300",
-					stockQty: "8",
-					unit: "3302",
-					weight: "1.8",
-					lengthCm: "30",
-					widthCm: "20",
-					heightCm: "15",
-				},
-			],
-		},
-		META,
-	);
-
-	assert.equal(sent[0].method, "POST");
-	assert.equal(sent[0].path, `/products/${STORE_ID}`);
-	assert.ok(sent[0].idempotencyKey);
-	assert.deepEqual(sent[0].json, {
-		name: "梨山高山高麗菜",
-		categoryId: "527",
-		description: {
-			version: "1.0",
-			blocks: [{ type: "image", imageKey: "product/a.jpg" }],
-		},
-		images: [{ stagedToken: "stg_1" }],
-		skus: [
-			{
-				spec: "3 台斤裝",
-				price: "300",
-				salePrice: "",
-				stockQty: "8",
-				unit: "3302",
-				weight: "1.8",
-				lengthCm: "30",
-				widthCm: "20",
-				heightCm: "15",
-			},
-		],
-		origin: "台灣 梨山",
-	});
-	assert.ok(!("expectedVersion" in (sent[0].json ?? {})));
-	for (const forbidden of ["status", "updateHashtags", "idempotencyKey"]) {
-		assert.ok(!(forbidden in (sent[0].json ?? {})), forbidden);
-	}
-	assert.equal(created.id, "9100");
-	assert.equal(created.version, "0");
-});
-
-test("商品：建立時帶了 expectedVersion 也不會漏進 body", async () => {
-	const { sent, fetcher } = recorder({ resource: { productId: "1" } });
-	const repo = createDelegatedProductRepo(fetcher, STORE_ID);
-
-	await repo.createProduct(
-		{ name: "x", categoryId: "527", skus: [] },
-		{ ...META, expectedVersion: "12" },
-	);
-
-	assert.ok(!("expectedVersion" in (sent[0].json ?? {})));
-});
-
-test("商品列表：DTO 的字串數字換算成列表元件吃的形狀，version 一起帶出來", async () => {
-	const { sent, fetcher } = recorder({
-		records: [
-			{
-				productId: "9001",
-				version: "12",
-				name: "梨山高山高麗菜",
-				status: "4004",
-				priceMin: "120",
-				priceMax: "120",
-				stockQty: "18",
-				salesCount: "42",
-				imageKey: "product/a.jpg",
-				categoryName: "蔬菜",
-			},
-		],
-		total: "12",
-		page: "1",
-		pageSize: "20",
-	});
-	const repo = createDelegatedProductRepo(fetcher, STORE_ID);
-
-	const result = await repo.fetchSellerProducts({ page: 2, pageSize: 10 });
-
-	assert.equal(sent[0].path, `/products/${STORE_ID}?page=2&page_size=10`);
-	assert.equal(result.total, 12);
-	assert.deepEqual(mapDelegatedProductItem({ productId: "1" }).id, "1");
-	assert.equal(result.records[0].id, "9001");
-	assert.equal(result.records[0].version, "12");
-	assert.equal(result.records[0].stock, 18);
-	assert.equal(result.records[0].main_image, "product/a.jpg");
 });
 
 test("貼文：建立一律是未發布，發布是第二支端點", async () => {
@@ -364,7 +208,7 @@ test("nav-policy 的可操作段 ↔ 工作區的具名路由目錄，雙向對�
 	}
 });
 
-test("建立商品：兩個入口、具名路由、資料層，四者對得起來", () => {
+test("建立商品：兩個入口與具名路由對得起來", () => {
 	const topNav = readFileSync(
 		"features/delegated-operations/components/AdmTopNav.tsx",
 		"utf8",
@@ -385,13 +229,6 @@ test("建立商品：兩個入口、具名路由、資料層，四者對得起�
 	assert.ok(
 		existsSync("app/(delegated)/adm/[storeId]/products/new/page.tsx"),
 		"缺具名路由 ⇒ CTA 會落到空狀態頁",
-	);
-
-	const repos = readFileSync("lib/seller-data/delegated-repos.ts", "utf8");
-	assert.doesNotMatch(
-		repos,
-		/createProduct\(\)\s*\{\s*return Promise\.reject/u,
-		"createProduct 又變回 throw ⇒ 入口會變成死按鈕",
 	);
 });
 

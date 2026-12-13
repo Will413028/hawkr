@@ -182,7 +182,7 @@ test("product and post cards open readonly previews while write actions stay blo
 	assert.match(boundary, /productIdFromStorefrontPreviewHref/);
 	assert.match(boundary, /aria-expanded", "true"/);
 	assert.match(boundary, /<StorefrontProductPreviewDrawer/);
-	assert.match(drawer, /fetchSellerProductEdit\(productId\)/);
+	assert.match(drawer, /repo\.get\(productId\)/);
 	assert.doesNotMatch(
 		drawer,
 		/fetchPublicProduct|fetchSeller\b|fetchSellerStats/,

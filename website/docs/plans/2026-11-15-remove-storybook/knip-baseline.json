@@ -327,11 +327,6 @@
 	],
 	[
 		"exports",
-		"features/delegated-operations/products/repo.ts",
-		"readDelegatedProductDetail"
-	],
-	[
-		"exports",
 		"features/delegated-operations/server/session.ts",
 		"DELEGATED_COOKIE_PATH"
 	],
@@ -509,15 +504,6 @@
 		"features/product/components/useGalleryImagePreset.ts",
 		"galleryImagePreset"
 	],
-	["exports", "features/product/deriveDetailLayoutProps.ts", "CARRIER_META"],
-	["exports", "features/product/deriveDetailLayoutProps.ts", "asRecord"],
-	[
-		"exports",
-		"features/product/deriveDetailLayoutProps.ts",
-		"descriptionImageRaw"
-	],
-	["exports", "features/product/deriveDetailLayoutProps.ts", "textOrEmpty"],
-	["exports", "features/product/deriveDetailLayoutProps.ts", "textOrNumber"],
 	["exports", "features/product/index.ts", "ProductViewTracker"],
 	[
 		"exports",
@@ -747,7 +733,6 @@
 	["exports", "lib/animation/page-turn-gesture.ts", "PAGE_TURN_PROJECTION_MS"],
 	["exports", "lib/api/client.ts", "__resetApiFailureDedupForTest"],
 	["exports", "lib/api/delegated.ts", "DELEGATED_BFF_PREFIX"],
-	["exports", "lib/api/index.ts", "fetchProduct"],
 	["exports", "lib/api/json.ts", "preserveBigInts"],
 	["exports", "lib/api/json.ts", "readJsonSafe"],
 	["exports", "lib/api/openapi-types.ts", "ACCOUNT_TYPE"],
@@ -1099,10 +1084,6 @@
 	["exports", "lib/products/publication.ts", "PUBLICATION_STATE"],
 	["exports", "lib/products/rating.ts", "formatRating"],
 	["exports", "lib/products/rating.ts", "hasRating"],
-	["exports", "lib/products/seller-repo.ts", "BLOCK_COLOR_PRESETS"],
-	["exports", "lib/products/seller-repo.ts", "BLOCK_FONT_SIZES"],
-	["exports", "lib/products/seller-repo.ts", "PRODUCT_STATUS"],
-	["exports", "lib/products/seller-repo.ts", "deleteProduct"],
 	[
 		"exports",
 		"lib/seller-data/delegated-repos.ts",
@@ -1274,16 +1255,6 @@
 		"types",
 		"features/delegated-operations/orders/repo.ts",
 		"DelegatedRecipientContact"
-	],
-	[
-		"types",
-		"features/delegated-operations/products/repo.ts",
-		"DelegatedProductImage"
-	],
-	[
-		"types",
-		"features/delegated-operations/products/repo.ts",
-		"DelegatedProductSku"
 	],
 	[
 		"types",
@@ -1883,8 +1854,6 @@
 		"lib/products/descriptionEditorActions.ts",
 		"DescriptionHistoryInputKind"
 	],
-	["types", "lib/products/seller-repo.ts", "ProductCreateResult"],
-	["types", "lib/products/seller-repo.ts", "SellerProductListParams"],
 	["types", "lib/reviews/repo.ts", "ReviewReply"],
 	["types", "lib/reviews/repo.ts", "ReviewStats"],
 	["types", "lib/search/repo.ts", "SearchSellerInfo"],

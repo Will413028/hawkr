@@ -1,88 +1,73 @@
+import { create } from "@bufbuild/protobuf";
+import { SellerProductSummarySchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { describe, expect, it } from "vitest";
-import { mapProductRecord, mapProductRecords } from "../productPickerAdapter";
-import onSaleFixture from "./fixtures/public-products-on-sale.json";
-import wireFixture from "./fixtures/public-seller-products.json";
+import {
+	mapProductSummaries,
+	mapProductSummary,
+} from "../productPickerAdapter";
 
-const records = wireFixture as Array<Record<string, unknown>>;
-const onSale = onSaleFixture as Array<Record<string, unknown>>;
+function summary(
+	init: Parameters<typeof create<typeof SellerProductSummarySchema>>[1],
+) {
+	return create(SellerProductSummarySchema, init);
+}
 
-describe("mapProductRecord — 實錄 wire", () => {
-	it("fixture 本身就是真的 wire（有 id/name/imageUrl/priceMin，沒有那九個舊 key）", () => {
-		expect(records.length).toBeGreaterThan(0);
-		for (const r of records) {
-			expect(typeof r.id).toBe("string");
-			expect(typeof r.name).toBe("string");
-			expect(r.priceMin).toBeDefined();
-			for (const legacy of [
-				"skuId",
-				"skuName",
-				"productName",
-				"image",
-				"pic",
-				"images",
-				"unit",
-				"price",
-				"salePrice",
-			]) {
-				expect(Object.hasOwn(r, legacy)).toBe(false);
-			}
-		}
-	});
-
-	it("每一筆都映射得出 id / 名稱 / 圖 / 售價文字", () => {
-		const rows = mapProductRecords(records);
-		expect(rows).toHaveLength(records.length);
-		for (const row of rows) {
-			expect(row.id).toMatch(/^\d+$/);
-			expect(row.name).not.toBe("未命名商品");
-			expect(row.imageUrl).toMatch(/^https?:\/\//);
-			expect(row.price.effectiveText).toMatch(/^NT\$ \d/);
-		}
-	});
-
-	it("有特價的商品會顯示刪除線原價（舊 code 讀 salePrice，永遠顯示不出來）", () => {
-		const rows = mapProductRecords(onSale);
-		const discounted = rows.filter((r) => r.price.isOnSale);
-		expect(discounted.length).toBeGreaterThan(0);
-		for (const row of discounted) {
-			expect(row.price.originalText).toMatch(/^NT\$ \d/);
-			expect(row.price.originalText).not.toBe(row.price.effectiveText);
-		}
-	});
-});
-
-describe("mapProductRecord — 舊 key 一律讀不到（禁止 ?? 猜欄位鏈）", () => {
-	it("只給 skuId 沒有 id → 整筆被丟棄", () => {
-		expect(mapProductRecord({ skuId: "123", skuName: "舊形狀" })).toBeNull();
-	});
-
-	it("只給 skuName / productName → 名稱落到未命名，不是讀到舊值", () => {
-		const row = mapProductRecord({
-			id: "1",
-			skuName: "舊名 A",
-			productName: "舊名 B",
+describe("mapProductSummary", () => {
+	it("maps id, title, cover thumbnail and a single price", () => {
+		const row = mapProductSummary(
+			summary({
+				id: "c0a8",
+				title: "青菜",
+				minPrice: BigInt(80),
+				maxPrice: BigInt(80),
+				coverImage: create(ImageSchema, {
+					uriTemplate: "https://m.example.com/i/{preset}/a.jpg",
+				}),
+			}),
+		);
+		expect(row).toEqual({
+			id: "c0a8",
+			name: "青菜",
+			imageUrl: "https://m.example.com/i/thumb/a.jpg",
+			price: { effectiveText: "NT$ 80", isOnSale: false },
 		});
-		expect(row?.name).toBe("未命名商品");
 	});
 
-	it("只給 image / pic / images → 沒有圖，不是讀到舊值", () => {
-		const row = mapProductRecord({
-			id: "1",
-			image: "https://old/a.png",
-			pic: "https://old/b.png",
-			images: ["https://old/c.png"],
+	it("shows a price range and the compare-at range when on sale", () => {
+		const row = mapProductSummary(
+			summary({
+				id: "p",
+				title: "茶",
+				minPrice: BigInt(80),
+				maxPrice: BigInt(120),
+				compareAtMinPrice: BigInt(100),
+				compareAtMaxPrice: BigInt(150),
+			}),
+		);
+		expect(row.price).toEqual({
+			effectiveText: "NT$ 80 – 120",
+			originalText: "NT$ 100 – 150",
+			isOnSale: true,
 		});
-		expect(row?.imageUrl).toBeUndefined();
+		expect(row.imageUrl).toBeUndefined();
 	});
 
-	it("只給 price / salePrice → 價格是空的，不是讀到舊值", () => {
-		const row = mapProductRecord({ id: "1", price: 320, salePrice: 280 });
-		expect(row?.price.effectiveText).toBe("");
-		expect(row?.price.isOnSale).toBe(false);
-	});
-
-	it("unit 已不在 view model 上（那個「（組）」是憑空捏的）", () => {
-		const row = mapProductRecord({ id: "1", name: "A", unit: "斤" });
-		expect(Object.hasOwn(row as object, "unit")).toBe(false);
+	it("keeps list order", () => {
+		const rows = mapProductSummaries([
+			summary({
+				id: "a",
+				title: "A",
+				minPrice: BigInt(1),
+				maxPrice: BigInt(1),
+			}),
+			summary({
+				id: "b",
+				title: "B",
+				minPrice: BigInt(2),
+				maxPrice: BigInt(2),
+			}),
+		]);
+		expect(rows.map((r) => r.id)).toEqual(["a", "b"]);
 	});
 });
