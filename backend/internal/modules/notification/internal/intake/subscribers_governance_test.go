@@ -43,7 +43,7 @@ func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
 }
 
 func TestGovernanceIntentHelpersArePure(t *testing.T) {
-	allowed := []string{"len", "string", "fmt.Errorf"}
+	allowed := []string{"len", "string", "fmt.Errorf", ".Revokes"}
 	fns, imports := funcs(t, "governance_intents.go")
 	for _, fn := range fns {
 		for _, c := range calls(fn, imports) {
@@ -226,6 +226,8 @@ func TestDelegationEndKindSplitsExpiredAndRevoked(t *testing.T) {
 		{delegation.EndExpired, registry.DelegationEndKindExpired},
 		{delegation.EndIdleExpired, registry.DelegationEndKindExpired},
 		{delegation.EndRevoked, registry.DelegationEndKindRevoked},
+		{delegation.OperatorDeauthorized, registry.DelegationEndKindRevoked},
+		{delegation.StoreAuthorizationRevoke, registry.DelegationEndKindRevoked},
 	} {
 		if got := delegationEndKind(c.reason); got != c.want {
 			t.Errorf("%s 應為 %s，得到 %s", c.reason, c.want, got)

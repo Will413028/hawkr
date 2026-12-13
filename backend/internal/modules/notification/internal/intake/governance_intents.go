@@ -67,14 +67,11 @@ func messageAuthorBuyer(kind im.PartyKind, id int64) (int64, bool) {
 }
 
 func delegationEndKind(r delegation.EndReason) string {
-	switch r {
-	case delegation.EndExpired, delegation.EndIdleExpired:
-		return registry.DelegationEndKindExpired
-	case delegation.EndRevoked:
+	switch {
+	case r.Revokes():
 		return registry.DelegationEndKindRevoked
-	case delegation.EndedByOperator, delegation.OperatorSignedOut, delegation.StoreUnavailable,
-		delegation.OperatorDeauthorized, delegation.StoreAuthorizationRevoke:
-		return registry.DelegationEndKindEnded
+	case r == delegation.EndExpired || r == delegation.EndIdleExpired:
+		return registry.DelegationEndKindExpired
 	}
 	return registry.DelegationEndKindEnded
 }

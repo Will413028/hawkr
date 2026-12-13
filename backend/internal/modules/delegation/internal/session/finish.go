@@ -52,6 +52,9 @@ func (m *Module) finish(ctx context.Context, in finishInput) ([]store.Delegation
 	if in.Scope != scopeStale && !in.Reason.Valid() {
 		return nil, fmt.Errorf("delegation：結束代行缺少合法的結束原因 %q", in.Reason)
 	}
+	if (in.Revoke != nil) != in.Reason.Revokes() {
+		return nil, fmt.Errorf("delegation：結束原因 %q 與是否撤銷不一致", in.Reason)
+	}
 	var out []store.DelegationDelegatedOperationSession
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		now := m.d.Now()

@@ -174,6 +174,29 @@ describe("DelegationActivityPage", () => {
 		expect(screen.queryByRole("button", { name: /刪除|關閉/ })).toBeNull();
 	});
 
+	it("shows the date on actions written on a later day than the session start", async () => {
+		rpc.sessions.mockReturnValue(
+			create(ListMyDelegationSessionsResponseSchema, {
+				sessions: [session("A")],
+			}),
+		);
+		rpc.actions.mockReturnValue(
+			create(ListMyDelegationActionsResponseSchema, {
+				actions: [
+					action("1"),
+					action("2", {
+						createTime: timestampFromMs(START + 3 * 24 * 60 * 60_000 + 60_000),
+					}),
+				],
+			}),
+		);
+		render();
+		await screen.findByText("OPS-A");
+		fireEvent.click(screen.getByRole("button", { name: "查看動作" }));
+		expect(await screen.findByText("10:03")).toBeTruthy();
+		expect(screen.getByText("12/15 10:03")).toBeTruthy();
+	});
+
 	it("offers more sessions only while a next page token exists", async () => {
 		rpc.sessions.mockReturnValueOnce(
 			create(ListMyDelegationSessionsResponseSchema, {

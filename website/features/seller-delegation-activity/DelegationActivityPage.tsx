@@ -38,7 +38,13 @@ import {
 
 const ERROR_CLASS = "m-0 text-sm text-[var(--hkui-danger,#d4380d)]";
 
-function SessionActions({ sessionId }: { sessionId: string }) {
+function SessionActions({
+	sessionId,
+	startedAt,
+}: {
+	sessionId: string;
+	startedAt: number;
+}) {
 	const t = useTranslations("seller.delegationActivity");
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();
@@ -94,7 +100,7 @@ function SessionActions({ sessionId }: { sessionId: string }) {
 						className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-[var(--hkui-foreground)]"
 					>
 						<span className="text-xs text-[var(--hkui-foreground-muted)]">
-							{actionTimeText(action)}
+							{actionTimeText(action, startedAt)}
 						</span>
 						<span>{actionLabel(ut, action)}</span>
 						<span className="min-w-0 flex-1 truncate text-[var(--hkui-foreground-soft)]">
@@ -195,7 +201,10 @@ function SessionRow({ session }: { session: DelegationSessionView }) {
 			</div>
 			{open ? (
 				<div id={panelId}>
-					<SessionActions sessionId={session.id} />
+					<SessionActions
+						sessionId={session.id}
+						startedAt={session.startedAt}
+					/>
 				</div>
 			) : null}
 		</li>

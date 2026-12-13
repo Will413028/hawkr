@@ -6,7 +6,11 @@ import {
 	delegationDelegationReasonSellerView,
 	delegationSellerDelegationState,
 } from "@hawkr/ui-text/keys";
-import { formatTaipeiMonthDayTime, formatTaipeiTime } from "@/lib/date/taipei";
+import {
+	formatTaipeiIsoDate,
+	formatTaipeiMonthDayTime,
+	formatTaipeiTime,
+} from "@/lib/date/taipei";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 
 export type ActivityT = (
@@ -93,6 +97,12 @@ export function actionResourceText(
 		.join(" ");
 }
 
-export function actionTimeText(action: DelegationActionView): string {
-	return formatTaipeiTime(action.at);
+export function actionTimeText(
+	action: DelegationActionView,
+	sessionStartedAt: number,
+): string {
+	return formatTaipeiIsoDate(action.at) ===
+		formatTaipeiIsoDate(sessionStartedAt)
+		? formatTaipeiTime(action.at)
+		: formatTaipeiMonthDayTime(action.at);
 }

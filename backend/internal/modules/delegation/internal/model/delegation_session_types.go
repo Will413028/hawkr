@@ -145,6 +145,10 @@ func (r EndReason) Valid() bool {
 	return false
 }
 
+func (r EndReason) Revokes() bool {
+	return r == EndRevoked || r == OperatorDeauthorized || r == StoreAuthorizationRevoke
+}
+
 type SessionEnded struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
