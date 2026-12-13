@@ -35,7 +35,7 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 }
 
 type DelegationReader interface {
-	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(ctx context.Context, st seller.Store) error) error
+	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error
 }
 
 type DelegatedUploads interface {
@@ -66,7 +66,7 @@ func (h *Delegated) BeginSecureUpload(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	var res media.SecureBeginResult
-	err = h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
+	err = h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
 		if h.uploads == nil {
 			return rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
 		}
@@ -94,7 +94,7 @@ func (h *Delegated) withUploader(ctx context.Context, fn func(ctx context.Contex
 	if err != nil {
 		return err
 	}
-	return h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
+	return h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
 		if h.uploads == nil {
 			return rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
 		}

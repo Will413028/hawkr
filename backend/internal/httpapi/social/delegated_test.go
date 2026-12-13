@@ -85,6 +85,7 @@ func delegatedSession(status moddelegation.DelegationStatus, caps ...moddelegati
 var allDelegatedCaps = []moddelegation.Capability{moddelegation.CapabilityPostsRead, moddelegation.CapabilityPostsWrite, moddelegation.CapabilityPostsPublish}
 
 type fakeRunner struct {
+	readID   string
 	calls    []string
 	caller   moddelegation.DelegatedCaller
 	write    moddelegation.DelegatedWrite
@@ -118,9 +119,10 @@ func (f *fakeIdem) Run(ctx context.Context, _ idempotency.Key, _ []byte, _ idemp
 	return idempotency.Result{Response: out}, nil
 }
 
-func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(context.Context, seller.Store) error) error {
+func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, seller.Store) error) error {
 	f.calls = append(f.calls, "read:"+string(c.Method.Action))
 	f.caller = c
+	f.readID = resourceID
 	if f.err != nil {
 		return f.err
 	}
@@ -770,5 +772,22 @@ func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T)
 	_, err = noRead.client.GetStoreSocialSummary(t.Context(), withCredential(&pb.SocialDelegatedServiceGetStoreSocialSummaryRequest{}, goodSession))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(noRead.runner.calls) != 0 {
 		t.Fatalf("缺 posts.read：%v calls=%v，預期 permission_denied 且不到元件", err, noRead.runner.calls)
+	}
+}
+
+func TestSingleReadPassesThePostIDAndListsPassNone(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	id := uuid.New().String()
+	if _, err := e.client.GetStorePost(t.Context(), withCredential(&pb.GetStorePostRequest{PostId: id}, goodSession)); err != nil {
+		t.Fatal(err)
+	}
+	if e.runner.readID != id {
+		t.Fatalf("單筆讀取的資源 ID = %q，預期 %q", e.runner.readID, id)
+	}
+	if _, err := e.client.ListStorePosts(t.Context(), withCredential(&pb.ListStorePostsRequest{}, goodSession)); err != nil {
+		t.Fatal(err)
+	}
+	if e.runner.readID != "" {
+		t.Fatalf("列表讀取的資源 ID = %q，預期空", e.runner.readID)
 	}
 }

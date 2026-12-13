@@ -92,9 +92,9 @@ func delegatedScope(c moddelegation.DelegatedCaller, st seller.Store, actor *del
 	return scope{storeID: st.StoreID, uploader: media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, actor: actor}
 }
 
-func (h *App) read(ctx context.Context, procedure string, fn func(ctx context.Context, s scope) error) error {
+func (h *App) read(ctx context.Context, procedure, resourceID string, fn func(ctx context.Context, s scope) error) error {
 	if c, ok := delegatedCaller(ctx); ok {
-		return h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
+		return h.runner.DelegatedRead(ctx, c, resourceID, func(ctx context.Context, st seller.Store) error {
 			return fn(ctx, delegatedScope(c, st, nil))
 		})
 	}
@@ -164,7 +164,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 		size = maxDelegatedPageSize
 	}
 	out := &pb.ListMyProductsResponse{}
-	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, func(ctx context.Context, s scope) error {
+	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, "", func(ctx context.Context, s scope) error {
 		sc := rpc.FilterScope(catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, rpc.FormatID(s.storeID), string(f.Status), string(f.StockStatus), f.Query)
 		after, err := decodeCursor(sc, msg.GetPageToken())
 		if err != nil {
@@ -192,7 +192,7 @@ func (h *App) GetMyProduct(ctx context.Context, req *connect.Request[pb.GetMyPro
 		return nil, err
 	}
 	out := &pb.GetMyProductResponse{}
-	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure, func(ctx context.Context, s scope) error {
+	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure, id.String(), func(ctx context.Context, s scope) error {
 		p, err := h.m.Product(ctx, s.storeID, id)
 		if err != nil {
 			return failure(ctx, err, noPaths)
@@ -212,7 +212,7 @@ func (h *App) CountMyProducts(ctx context.Context, req *connect.Request[pb.Count
 		return nil, err
 	}
 	out := &pb.CountMyProductsResponse{DefaultLowStockThreshold: catalog.DefaultLowStockThreshold}
-	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure, func(ctx context.Context, s scope) error {
+	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure, "", func(ctx context.Context, s scope) error {
 		n, err := h.m.CountSellerProducts(ctx, s.storeID, f)
 		if err != nil {
 			return failure(ctx, err, sellerListPaths)

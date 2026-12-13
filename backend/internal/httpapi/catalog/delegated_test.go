@@ -71,6 +71,7 @@ func sessionWith(caps ...moddelegation.Capability) moddelegation.DelegationSessi
 }
 
 type fakeRunner struct {
+	readID   string
 	write    moddelegation.DelegatedWrite
 	audit    uuid.UUID
 	failures []error
@@ -81,7 +82,8 @@ type fakeRunner struct {
 	capability moddelegation.Capability
 }
 
-func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(context.Context, seller.Store) error) error {
+func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, seller.Store) error) error {
+	f.readID = resourceID
 	return read(ctx, seller.Store{StoreID: c.Session.Target.StoreID})
 }
 
@@ -902,4 +904,22 @@ func errorInfoOf(t *testing.T, err error) *errdetails.ErrorInfo {
 		}
 	}
 	return nil
+}
+
+func TestSingleReadPassesTheProductIDAndListsPassNone(t *testing.T) {
+	t.Parallel()
+	r := newDelegatedRig(t, allProductCaps...)
+	id := uuid.UUID{1}.String()
+	if _, err := r.client.GetMyProduct(t.Context(), asSession(&pb.GetMyProductRequest{ProductId: id})); err != nil {
+		t.Fatal(err)
+	}
+	if r.runner.readID != id {
+		t.Fatalf("單筆讀取的資源 ID = %q，預期 %q", r.runner.readID, id)
+	}
+	if _, err := r.client.ListMyProducts(t.Context(), asSession(&pb.ListMyProductsRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if r.runner.readID != "" {
+		t.Fatalf("列表讀取的資源 ID = %q，預期空", r.runner.readID)
+	}
 }

@@ -112,7 +112,7 @@ func (h *SecureUploads) delegatedUploader(w http.ResponseWriter, r *http.Request
 	c, err := httpdelegation.Authorize(r.Context(), h.sessions, h.log, r.Pattern, delegatedUploadMethod, r.Header)
 	var u media.Uploader
 	if err == nil {
-		err = h.sessions.DelegatedRead(r.Context(), c, func(_ context.Context, st seller.Store) error {
+		err = h.sessions.DelegatedRead(r.Context(), c, "", func(_ context.Context, st seller.Store) error {
 			u = media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}
 			return nil
 		})

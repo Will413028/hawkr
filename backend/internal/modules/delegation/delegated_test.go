@@ -134,7 +134,7 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	} {
 		rec := &recorder{}
 		read := false
-		err := newTestModule(rec, tc.seller).DelegatedRead(t.Context(), tc.c, func(context.Context, seller.Store) error { read = true; return nil })
+		err := newTestModule(rec, tc.seller).DelegatedRead(t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
 		if denialOf(t, err) != tc.denial || read {
 			t.Errorf("%s：%v（讀取執行 %v），預期 %v 且不執行", name, err, read, tc.denial)
 		}
@@ -144,16 +144,16 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	}
 	rec := &recorder{}
 	read := false
-	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead),
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead), "post-9",
 		func(_ context.Context, st seller.Store) error { read = st.StoreID == 5; return nil }); err != nil || !read || len(rec.got) != 0 {
 		t.Fatalf("成功的讀取：err=%v 讀到店家=%v FAILED 紀錄=%d，預期成功、拿到 session 的店家、沒有失敗紀錄", err, read, len(rec.got))
 	}
-	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditPostRead || rec.recorded[0].PayloadHash != "" || rec.recorded[0].RequestID != "trace-1" {
+	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditPostRead || rec.recorded[0].PayloadHash != "" || rec.recorded[0].RequestID != "trace-1" || rec.recorded[0].ResourceID != "post-9" {
 		t.Fatalf("成功的讀取要寫一列稽核（動作 POST_READ、無內容雜湊、請求代碼取自 correlation）：%+v", rec.recorded)
 	}
 	rec = &recorder{}
 	boom := errors.New("not found")
-	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead),
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead), "",
 		func(context.Context, seller.Store) error { return boom }); !errors.Is(err, boom) || len(rec.got) != 0 || len(rec.recorded) != 0 {
 		t.Fatalf("讀取的業務失敗：err=%v FAILED 紀錄=%d 成功稽核=%d，預期都沒有", err, len(rec.got), len(rec.recorded))
 	}
@@ -289,7 +289,7 @@ func TestDelegatedReadChecksTheSessionAndCapabilityItself(t *testing.T) {
 	} {
 		rec := &recorder{}
 		read := false
-		err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedRead(t.Context(), tc.c, func(context.Context, seller.Store) error { read = true; return nil })
+		err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedRead(t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
 		if denialOf(t, err) != tc.denial || read || len(rec.got) != 1 {
 			t.Errorf("%s：err=%v 讀取=%v FAILED=%d", name, err, read, len(rec.got))
 		}
@@ -487,7 +487,7 @@ func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 		}
 		rec = &recorder{}
 		ran := false
-		err = newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, mediaUploadMethod, caps...),
+		err = newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, mediaUploadMethod, caps...), "",
 			func(context.Context, seller.Store) error { ran = true; return nil })
 		if denialOf(t, err) != DenialCapabilityDenied || ran || len(rec.got) != 1 {
 			t.Errorf("%s：DelegatedRead err=%v 執行=%v FAILED=%d，預期被拒、不執行、1 列 FAILED", name, err, ran, len(rec.got))
@@ -500,7 +500,7 @@ func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 	if err := m.AuthorizeDelegated(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.DelegatedRead(t.Context(), c, func(_ context.Context, st seller.Store) error { ran = st.StoreID == 5; return nil }); err != nil || !ran {
+	if err := m.DelegatedRead(t.Context(), c, "", func(_ context.Context, st seller.Store) error { ran = st.StoreID == 5; return nil }); err != nil || !ran {
 		t.Fatalf("有能力的上傳：err=%v 執行=%v", err, ran)
 	}
 	if len(rec.got) != 0 || len(rec.recorded) != 0 {

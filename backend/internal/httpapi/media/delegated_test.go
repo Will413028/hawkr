@@ -36,7 +36,7 @@ type fakeSessions struct {
 	readStore int64
 }
 
-func (f *fakeSessions) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(context.Context, seller.Store) error) error {
+func (f *fakeSessions) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, _ string, read func(context.Context, seller.Store) error) error {
 	if f.storeErr != nil {
 		f.denied = append(f.denied, c.Method)
 		return f.storeErr
@@ -79,7 +79,7 @@ type fakeRunner struct {
 	err   error
 }
 
-func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, read func(context.Context, seller.Store) error) error {
+func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, _ string, read func(context.Context, seller.Store) error) error {
 	f.reads++
 	if f.err != nil {
 		return f.err

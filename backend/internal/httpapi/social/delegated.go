@@ -127,7 +127,7 @@ func (h *Delegated) GetStoreSocialSummary(ctx context.Context, _ *connect.Reques
 		return nil, err
 	}
 	out := &pb.SocialDelegatedServiceGetStoreSocialSummaryResponse{}
-	err = h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
+	err = h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
 		s, err := h.posts.StoreSocialSummary(ctx, st)
 		if err != nil {
 			return err
@@ -162,7 +162,7 @@ func (h *Delegated) ListStorePosts(ctx context.Context, req *connect.Request[pb.
 		cur = &social.CreatedPostCursor{CreatedAt: after.CreatedAt, ID: after.ID}
 	}
 	out := &pb.ListStorePostsResponse{}
-	err = h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
+	err = h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
 		page, err := h.posts.ListMyPosts(ctx, st, status, cur, msg.GetPageSize())
 		if err != nil {
 			return err
@@ -191,7 +191,7 @@ func (h *Delegated) GetStorePost(ctx context.Context, req *connect.Request[pb.Ge
 		return nil, err
 	}
 	out := &pb.GetStorePostResponse{}
-	err = h.runner.DelegatedRead(ctx, c, func(ctx context.Context, st seller.Store) error {
+	err = h.runner.DelegatedRead(ctx, c, id.String(), func(ctx context.Context, st seller.Store) error {
 		p, err := h.posts.MyPost(ctx, st, id)
 		if err != nil {
 			return err

@@ -190,7 +190,7 @@ func (f *fixture) schedulePost(c DelegatedCaller, op uuid.UUID, id uuid.UUID, ve
 
 func (f *fixture) readPost(c DelegatedCaller, id uuid.UUID) (social.Post, error) {
 	var p social.Post
-	err := f.m.DelegatedRead(context.Background(), c, func(ctx context.Context, st seller.Store) error {
+	err := f.m.DelegatedRead(context.Background(), c, id.String(), func(ctx context.Context, st seller.Store) error {
 		var err error
 		p, err = f.realSocial.MyPost(ctx, st, id)
 		return err
@@ -654,7 +654,7 @@ func TestMediaUploadDenialLeavesAFailedRowAndSuccessLeavesNone(t *testing.T) {
 	f := build(t, true)
 	methodUpload := DelegatedMethod{Capability: CapabilityMediaUpload, Action: AuditMediaUpload, Resource: ResourceMedia}
 	read := func(c DelegatedCaller) error {
-		return f.m.DelegatedRead(context.Background(), c, func(context.Context, seller.Store) error { return nil })
+		return f.m.DelegatedRead(context.Background(), c, "", func(context.Context, seller.Store) error { return nil })
 	}
 	no := f.newOperator(t, "noupload", CapabilityPostsRead)
 	if d, ok := DelegationDenialOf(read(f.caller(t, no, methodUpload))); !ok || d.Denial != DenialCapabilityDenied {
@@ -685,14 +685,14 @@ func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing
 	sid := o.session.Session.ID
 	c := f.caller(t, o, methodRead)
 	c.CorrelationID = "corr-read-1"
-	if err := f.m.DelegatedRead(ctx, c, func(context.Context, seller.Store) error { return nil }); err != nil {
+	if err := f.m.DelegatedRead(ctx, c, "post-9", func(context.Context, seller.Store) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.auditRows(t, sid, string(AuditPostRead)); got != 1 || f.succeededRowsOfRequest(t, sid, "corr-read-1") != 1 {
+	if got := f.auditRows(t, sid, string(AuditPostRead)); got != 1 || f.succeededRowsOfRequest(t, sid, "corr-read-1") != 1 || f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND resource_id = $3`, sid, "corr-read-1", "post-9") != 1 {
 		t.Fatalf("一次成功的讀取要恰好一列 SUCCEEDED 稽核：%d", got)
 	}
 	failing := errors.New("not found")
-	if err := f.m.DelegatedRead(ctx, c, func(context.Context, seller.Store) error { return failing }); !errors.Is(err, failing) {
+	if err := f.m.DelegatedRead(ctx, c, "", func(context.Context, seller.Store) error { return failing }); !errors.Is(err, failing) {
 		t.Fatal(err)
 	}
 	if got := f.auditRows(t, sid, string(AuditPostRead)); got != 1 {

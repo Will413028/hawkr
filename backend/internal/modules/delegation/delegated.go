@@ -78,7 +78,7 @@ func (m *Module) AuthorizeDelegated(ctx context.Context, c DelegatedCaller) erro
 	return err
 }
 
-func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, read func(ctx context.Context, st seller.Store) error) error {
+func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error {
 	err := model.CheckSession(c.Session, c.Method.Capability)
 	var st seller.Store
 	if err == nil {
@@ -94,16 +94,16 @@ func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, read func
 	if !c.Method.Action.IsRead() {
 		return nil
 	}
-	return m.recordRead(ctx, c)
+	return m.recordRead(ctx, c, resourceID)
 }
 
-func (m *Module) recordRead(ctx context.Context, c DelegatedCaller) error {
+func (m *Module) recordRead(ctx context.Context, c DelegatedCaller, resourceID string) error {
 	requestID := c.CorrelationID
 	if requestID == "" {
 		requestID = uuid.New().String()
 	}
 	err := m.audit.RecordOperation(ctx, model.OperationAuditInput{
-		SessionID: c.Session.ID, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource,
+		SessionID: c.Session.ID, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource, ResourceID: resourceID,
 		RequestID: requestID, CorrelationID: c.CorrelationID, UserAgent: c.UserAgent,
 	}, model.OperationOutcome{})
 	if err != nil {

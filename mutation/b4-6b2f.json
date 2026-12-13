@@ -94,10 +94,19 @@
    "id": "revoked-end-reason-maps-to-ended",
    "stack": "go",
    "file": "backend/internal/modules/notification/internal/intake/governance_intents.go",
-   "old": "\tcase delegation.EndRevoked:\n\t\treturn registry.DelegationEndKindRevoked",
-   "new": "\tcase delegation.EndRevoked:\n\t\treturn registry.DelegationEndKindExpired",
+   "old": "\tcase r.Revokes():\n\t\treturn registry.DelegationEndKindRevoked",
+   "new": "\tcase r.Revokes():\n\t\treturn registry.DelegationEndKindExpired",
    "test": "internal/modules/notification/internal/intake ^TestDelegationEndKindSplitsExpiredAndRevoked$",
    "why": "a revoked session is summarised as expired"
+  },
+  {
+   "id": "deauthorized-end-reason-maps-to-ended",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/intake/governance_intents.go",
+   "old": "\tcase r.Revokes():\n\t\treturn registry.DelegationEndKindRevoked",
+   "new": "\tcase r == delegation.EndRevoked:\n\t\treturn registry.DelegationEndKindRevoked",
+   "test": "internal/modules/notification/internal/intake ^TestDelegationEndKindSplitsExpiredAndRevoked$",
+   "why": "a session ended by deauthorization or authorization revoke is summarised as ended although it is stored as revoked"
   },
   {
    "id": "activity-page-loads-actions-before-expanding",
@@ -161,6 +170,42 @@
    "new": "if denial := (*delegation.Denial)(nil); denial != nil {",
    "test": "internal/handler ^TestDelegatedReadsRecordOneSucceededAuditRowPerRequest$",
    "why": "a successful delegated order detail read through the legacy gateway leaves no audit row"
+  },
+  {
+   "id": "action-time-drops-the-date",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/display.ts",
+   "old": "\t\t? formatTaipeiTime(action.at)\n\t\t: formatTaipeiMonthDayTime(action.at);",
+   "new": "\t\t? formatTaipeiTime(action.at)\n\t\t: formatTaipeiTime(action.at);",
+   "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts shows the date on actions written on a later day",
+   "why": "an action written days after the session start shows only the clock time"
+  },
+  {
+   "id": "monolith-single-read-drops-the-resource-id-catalog",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/seller.go",
+   "old": "SellerCatalogAppServiceGetMyProductProcedure, id.String(), func",
+   "new": "SellerCatalogAppServiceGetMyProductProcedure, \"\", func",
+   "test": "internal/httpapi/catalog ^TestSingleReadPassesTheProductIDAndListsPassNone$",
+   "why": "a delegated product detail read is audited without the product id"
+  },
+  {
+   "id": "monolith-single-read-drops-the-resource-id-social",
+   "stack": "go",
+   "file": "backend/internal/httpapi/social/delegated.go",
+   "old": "DelegatedRead(ctx, c, id.String(), func",
+   "new": "DelegatedRead(ctx, c, \"\", func",
+   "test": "internal/httpapi/social ^TestSingleReadPassesThePostIDAndListsPassNone$",
+   "why": "a delegated post detail read is audited without the post id"
+  },
+  {
+   "id": "read-audit-ignores-the-resource-id",
+   "stack": "go",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "ResourceType: c.Method.Resource, ResourceID: resourceID,",
+   "new": "ResourceType: c.Method.Resource,",
+   "test": "internal/modules/delegation ^TestDelegatedReadRecordsDenialsAndSkipsTheRead$",
+   "why": "the success audit row of a read carries no resource id"
   }
  ]
 }
