@@ -67,3 +67,14 @@ D74 讓代行走店主的資源 service，要新增稽核動作 `PRODUCT_DELETE`
 - Google Cloud Audit Logs：https://cloud.google.com/logging/docs/audit/understanding-audit-logs
 - GitHub audit log events：https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/audit-log-events-for-your-organization
 - AWS CloudTrail record contents：https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html
+
+## 修訂 2026-12-13（Will）
+
+業界比較後修訂，以下取代原文對應處：
+
+1. 交接網址：`StartDelegation` 回完整 `handoff_url`，由後端以 `PUBLIC_WEB_ORIGIN` 組成（比照 Stripe Account Links）；admin 不讀 website origin，不設 `WEB_ORIGIN`，不加讀設定的 BFF route。不選 `NEXT_PUBLIC_*`：build 時寫死，同一映像不能跨環境。
+2. 能力儲存碼與 proto enum 名一致（大寫底線，例 `PRODUCTS_DELETE`），以 migration 改寫既有資料與 CHECK，刪 proto 值與儲存值的對照表。
+3. 宣告表、enum、CHECK 的一致性只在 CI 測試守，不在啟動時讀 `pg_constraint`；前提是 schema 與程式同一次部署（推論，部署設定未建）。
+4. 能力相依規則由 delegation 模組在開始、開通、調整三個入口強制，handler 只翻譯錯誤；不引入 policy engine（規則 6 條）。
+5. 寫入冪等走 API 層 `platform/idempotency`，不寫模組 `idempotency_key`。
+6. 只由單一 enum 值決定的提示與情境句進共用文案目錄，client 不以布林 helper 包 enum 比較；授權來源提示恢復（UX，Will 同意）。
