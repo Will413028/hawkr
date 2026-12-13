@@ -3,6 +3,7 @@ import { getDelegatedCookieName } from "@/features/delegated-operations/server/s
 
 const CREDENTIAL = "dops_test_credential_0123456789abcdef";
 const ORIGIN = "http://localhost:3000";
+const STORE_ID = "4";
 const SERVICE = "hawkr.catalog.v1alpha1.SellerCatalogAppService";
 
 type Handler = (
@@ -26,10 +27,17 @@ function stubFetch(
 			status: 200,
 			headers: { "content-type": "application/json" },
 		}),
+	currentStoreId = STORE_ID,
 ) {
 	const calls: FetchCall[] = [];
 	const original = globalThis.fetch;
 	globalThis.fetch = (async (input: unknown, init: RequestInit = {}) => {
+		if (String(input).endsWith("/admin/delegated-operations/current")) {
+			return Response.json({
+				code: 0,
+				data: { target: { storeId: currentStoreId } },
+			});
+		}
 		calls.push({ url: String(input), init });
 		return responder();
 	}) as typeof fetch;
@@ -47,6 +55,8 @@ function request(
 		xhr?: boolean;
 		contentType?: string;
 		headers?: Record<string, string>;
+		storeId?: string | null;
+		method?: string;
 	} = {},
 ): Request {
 	const headers = new Headers(over.headers ?? {});
@@ -56,11 +66,17 @@ function request(
 	if (over.xhr !== false) headers.set("x-requested-with", "XMLHttpRequest");
 	headers.set("origin", ORIGIN);
 	headers.set("content-type", over.contentType ?? "application/json");
-	return new Request(`${ORIGIN}/adm/api/connect/${SERVICE}/ListMyProducts`, {
-		method: "POST",
-		headers,
-		body: "{}",
-	});
+	if (over.storeId !== null) {
+		headers.set("x-page-store-id", over.storeId ?? STORE_ID);
+	}
+	return new Request(
+		`${ORIGIN}/adm/api/connect/${SERVICE}/${over.method ?? "ListMyProducts"}`,
+		{
+			method: "POST",
+			headers,
+			body: "{}",
+		},
+	);
 }
 
 const ctx = (service = SERVICE, method = "ListMyProducts") => ({
@@ -170,6 +186,56 @@ test("Connect 轉送：上游的 Connect 錯誤狀態與本文原樣回給瀏覽
 		const res = await handler(request(), ctx());
 		expect(res.status).toBe(400);
 		expect(await res.text()).toMatch(/failed_precondition/);
+	} finally {
+		stub.restore();
+	}
+});
+
+test("Connect 轉送：session 目標店與頁面店不同回 403 且不打 procedure", async () => {
+	const handler = await post();
+	const stub = stubFetch(undefined, "9");
+	try {
+		const res = await handler(request(), ctx());
+		expect(res.status).toBe(403);
+		expect(stub.calls.length).toBe(0);
+	} finally {
+		stub.restore();
+	}
+});
+
+test("Connect 轉送：缺或非數字的頁面店標頭回 400 且不打上游", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		for (const storeId of [null, "abc"]) {
+			const res = await handler(request({ storeId }), ctx());
+			expect(res.status).toBe(400);
+		}
+		expect(stub.calls.length).toBe(0);
+	} finally {
+		stub.restore();
+	}
+});
+
+test("Connect 轉送：批次方法的 Connect-Timeout-Ms 夾在 proxy 上限內並轉發", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		await handler(
+			request({
+				method: "BatchArchiveProducts",
+				headers: { "connect-timeout-ms": "999999" },
+			}),
+			ctx(SERVICE, "BatchArchiveProducts"),
+		);
+		await handler(
+			request({ headers: { "connect-timeout-ms": "5000" } }),
+			ctx(),
+		);
+		const sent = stub.calls.map((c) =>
+			new Headers(c.init.headers).get("connect-timeout-ms"),
+		);
+		expect(sent).toEqual(["60000", "5000"]);
 	} finally {
 		stub.restore();
 	}

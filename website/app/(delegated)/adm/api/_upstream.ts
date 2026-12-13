@@ -7,12 +7,16 @@ import {
 } from "@connectrpc/connect";
 import { SocialDelegatedService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { getEnv } from "@/lib/config/env";
-import { connectBaseUrl, publicTransport } from "@/lib/connect/transport";
+import {
+	connectBaseUrl,
+	DELEGATED_BATCH_TIMEOUT_MS,
+	publicTransport,
+} from "@/lib/connect/transport";
 
 const TIMEOUT_MS: Record<DelegatedUpstreamTimeout, number> = {
 	session: 10_000,
 	mutation: 15_000,
-	batch: 60_000,
+	batch: DELEGATED_BATCH_TIMEOUT_MS,
 	file: 100_000,
 };
 
@@ -179,7 +183,48 @@ export interface DelegatedRpcRequest {
 	contentType: string;
 	protocolVersion: string | null;
 	acceptLanguage: string | null;
+	clientTimeoutMs?: number | null;
 	body: ArrayBuffer;
+}
+
+export function clampTimeoutMs(
+	ceilingMs: number,
+	clientTimeoutMs: number | null | undefined,
+): number {
+	if (
+		clientTimeoutMs === null ||
+		clientTimeoutMs === undefined ||
+		!Number.isFinite(clientTimeoutMs) ||
+		clientTimeoutMs <= 0
+	) {
+		return ceilingMs;
+	}
+	return Math.min(ceilingMs, Math.floor(clientTimeoutMs));
+}
+
+export async function assertDelegatedTarget(request: {
+	credential: string;
+	storeId: string;
+	visitorIp?: string | null;
+}): Promise<DelegatedUpstreamResult | null> {
+	const current = await callDelegatedUpstream({
+		method: "GET",
+		path: "/admin/delegated-operations/current",
+		timeout: "session",
+		credential: request.credential,
+		visitorIp: request.visitorIp,
+	});
+	if (!current.ok) return current;
+	if (targetStoreIdOf(current.data) !== request.storeId) {
+		return {
+			ok: false,
+			status: 403,
+			code: 9262,
+			data: null,
+			traceId: current.traceId,
+		};
+	}
+	return null;
 }
 
 export async function callDelegatedRpc(
@@ -196,6 +241,11 @@ export async function callDelegatedRpc(
 	if (request.acceptLanguage !== null) {
 		headers.set("Accept-Language", request.acceptLanguage);
 	}
+	const timeoutMs = clampTimeoutMs(
+		TIMEOUT_MS[request.timeout],
+		request.clientTimeoutMs,
+	);
+	headers.set("Connect-Timeout-Ms", String(timeoutMs));
 	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
 		"@/lib/api/origin-auth.server"
 	);
@@ -212,7 +262,7 @@ export async function callDelegatedRpc(
 			body: request.body,
 			cache: "no-store",
 			redirect: "manual",
-			signal: AbortSignal.timeout(TIMEOUT_MS[request.timeout]),
+			signal: AbortSignal.timeout(timeoutMs),
 		});
 	} catch (error) {
 		throw new DelegatedUpstreamUnavailableError(error);
@@ -255,23 +305,12 @@ export async function callDelegatedConnect<
 	visitorIp?: string | null;
 }): Promise<DelegatedUpstreamResult> {
 	if (request.storeId !== undefined) {
-		const current = await callDelegatedUpstream({
-			method: "GET",
-			path: "/admin/delegated-operations/current",
-			timeout: "session",
+		const mismatch = await assertDelegatedTarget({
 			credential: request.credential,
+			storeId: request.storeId,
 			visitorIp: request.visitorIp,
 		});
-		if (!current.ok) return current;
-		if (targetStoreIdOf(current.data) !== request.storeId) {
-			return {
-				ok: false,
-				status: 403,
-				code: 9262,
-				data: null,
-				traceId: current.traceId,
-			};
-		}
+		if (mismatch) return mismatch;
 	}
 	const client = createClient(
 		(request.service ?? SocialDelegatedService) as S,

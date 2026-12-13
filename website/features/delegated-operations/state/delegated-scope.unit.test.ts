@@ -43,6 +43,7 @@ describe("delegated scope transport", () => {
 		);
 		expect(calls[0]?.headers.get("x-requested-with")).toBe("XMLHttpRequest");
 		expect(calls[0]?.credentials).toBe("same-origin");
+		expect(calls[0]?.headers.get("x-page-store-id")).toBe("4");
 	});
 
 	it("keeps the capability gate on the injected capabilities", () => {

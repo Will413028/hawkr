@@ -22,7 +22,7 @@ export function createDelegatedScope(args: {
 	return {
 		mode: "delegated",
 		repos: bundle.repos,
-		transport: delegatedTransport(),
+		transport: delegatedTransport({ storeId }),
 		keys: {
 			storefront: () => queryKeys.delegated.storefront(identity),
 			products: (params) => queryKeys.delegated.products(identity, params),

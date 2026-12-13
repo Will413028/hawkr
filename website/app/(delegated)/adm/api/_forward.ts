@@ -6,6 +6,7 @@ import {
 	getDelegatedCookieName,
 	isSafeOperationCredential,
 } from "@/features/delegated-operations/server/session";
+import { DELEGATED_STORE_HEADER } from "@/lib/connect/transport";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import {
 	assertDelegatedBrowserRequest,
@@ -13,6 +14,7 @@ import {
 	readIdempotencyKey,
 } from "./_csrf";
 import {
+	assertDelegatedTarget,
 	callDelegatedConnect,
 	callDelegatedFile,
 	callDelegatedRpc,
@@ -389,6 +391,7 @@ export async function forwardDelegatedRpc(
 	let credential: string | null;
 	let body: ArrayBuffer;
 	let contentType: string;
+	let storeId: string;
 	try {
 		assertDelegatedBrowserRequest(request);
 		const service = DELEGATED_RPC_SERVICES.get(target.service);
@@ -399,6 +402,7 @@ export async function forwardDelegatedRpc(
 		if (!credential) {
 			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
 		}
+		storeId = numericSegment(request.headers.get(DELEGATED_STORE_HEADER) ?? "");
 		contentType = request.headers.get("content-type") ?? "";
 		if (!RPC_CONTENT_TYPE.test(contentType)) {
 			throw new DelegatedRequestRejectedError("INVALID_BODY", 415);
@@ -416,6 +420,12 @@ export async function forwardDelegatedRpc(
 		throw error;
 	}
 	try {
+		const mismatch = await assertDelegatedTarget({
+			credential,
+			storeId,
+			visitorIp: getVisitorIp(request),
+		});
+		if (mismatch) return respond(mismatch);
 		const upstream = await callDelegatedRpc({
 			procedure: `/${target.service}/${target.method}`,
 			timeout: DELEGATED_RPC_BATCH.has(target.method) ? "batch" : "mutation",
@@ -424,6 +434,9 @@ export async function forwardDelegatedRpc(
 			contentType,
 			protocolVersion: request.headers.get("connect-protocol-version"),
 			acceptLanguage: request.headers.get("accept-language"),
+			clientTimeoutMs: parseTimeoutHeader(
+				request.headers.get("connect-timeout-ms"),
+			),
 			body,
 		});
 		return rpcResponse(upstream);
@@ -436,6 +449,11 @@ export async function forwardDelegatedRpc(
 		}
 		throw error;
 	}
+}
+
+function parseTimeoutHeader(value: string | null): number | null {
+	if (value === null || !/^\d{1,10}$/.test(value)) return null;
+	return Number(value);
 }
 
 function rpcResponse(upstream: Response): Response {
