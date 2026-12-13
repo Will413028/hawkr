@@ -164,29 +164,18 @@ CREATE TABLE catalog.sales_orders (
 
 CREATE TABLE catalog.restock_queue (
     sku_id        UUID        PRIMARY KEY,
+    seq           BIGINT      NOT NULL DEFAULT 1,
     due_at        TIMESTAMPTZ NOT NULL,
-    requested_at  TIMESTAMPTZ NOT NULL,
     claimed_until TIMESTAMPTZ,
+    claim_token   UUID,
     attempts      INTEGER     NOT NULL DEFAULT 0,
     last_error    TEXT,
     failed_at     TIMESTAMPTZ,
+    CONSTRAINT restock_queue_seq_check CHECK (seq >= 1),
     CONSTRAINT restock_queue_attempts_check CHECK (attempts >= 0)
 );
 
 CREATE INDEX restock_queue_due_idx ON catalog.restock_queue (due_at) WHERE failed_at IS NULL;
-
-CREATE TABLE catalog.restock_purge_queue (
-    sku_id        UUID        PRIMARY KEY,
-    due_at        TIMESTAMPTZ NOT NULL,
-    requested_at  TIMESTAMPTZ NOT NULL,
-    claimed_until TIMESTAMPTZ,
-    attempts      INTEGER     NOT NULL DEFAULT 0,
-    last_error    TEXT,
-    failed_at     TIMESTAMPTZ,
-    CONSTRAINT restock_purge_queue_attempts_check CHECK (attempts >= 0)
-);
-
-CREATE INDEX restock_purge_queue_due_idx ON catalog.restock_purge_queue (due_at) WHERE failed_at IS NULL;
 
 CREATE TABLE catalog.evidence_snapshots (
     id              UUID        PRIMARY KEY,

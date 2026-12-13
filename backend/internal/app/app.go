@@ -391,13 +391,15 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
+	skuGuard := &catalogSKUGuard{}
 	buyerModule := buyer.New(buyer.Deps{
 		DB: d, Events: bus,
-		Media: med, Now: time.Now, Logger: log,
+		Media: med, SKUs: skuGuard, Now: time.Now, Logger: log,
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
+	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
@@ -980,13 +982,15 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
+	skuGuard := &catalogSKUGuard{}
 	buyerModule := buyer.New(buyer.Deps{
 		DB: d, Events: bus,
-		Media: med, Now: time.Now, Logger: log,
+		Media: med, SKUs: skuGuard, Now: time.Now, Logger: log,
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
+	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)

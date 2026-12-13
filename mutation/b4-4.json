@@ -256,8 +256,8 @@
    "id": "rating-not-found-is-retried",
    "stack": "go-integration",
    "file": "backend/internal/modules/review/internal/rating/rating.go",
-   "old": "\t\t\tif !errors.Is(err, catalog.ErrProductNotFound) {\n\t\t\t\treturn err\n\t\t\t}\n",
-   "new": "\t\t\tif !errors.Is(err, catalog.ErrProductNotFound) || true {\n\t\t\t\treturn err\n\t\t\t}\n",
+   "old": "\t\tif !errors.Is(err, catalog.ErrProductNotFound) {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\tif !errors.Is(err, catalog.ErrProductNotFound) || true {\n\t\t\treturn err\n\t\t}\n",
    "test": "internal/modules/review ^TestReviewSucceedsWhenProductIsMissingAndWorkerDropsTheRow$",
    "why": "商品不存在也當成失敗重試：待重算列留在表上（含失敗次數），測試要紅。"
   },
@@ -300,9 +300,9 @@
   {
    "id": "rating-run-claims-single-batch",
    "stack": "go-integration",
-   "file": "backend/internal/modules/review/internal/rating/rating.go",
-   "old": "\tfor !s.stopping(ctx) {\n",
-   "new": "\tfor first := true; first && !s.stopping(ctx); first = false {\n",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\tfor !q.stopping(ctx) {\n",
+   "new": "\tfor first := true; first && !q.stopping(ctx); first = false {\n",
    "test": "internal/modules/review ^TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches$",
    "why": "一輪 Run 只認領一批（BatchSize）：超過一批的待辦要等下一個 30 秒週期，一輪結束後佇列沒清空，測試要紅。"
   },
@@ -318,11 +318,11 @@
   {
    "id": "rating-fail-uses-canceled-context",
    "stack": "go-integration",
-   "file": "backend/internal/modules/review/internal/rating/rating.go",
-   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failTimeout)\n",
-   "new": "\tctx, cancel := context.WithTimeout(ctx, failTimeout)\n",
-   "test": "internal/modules/review ^TestFailureIsRecordedEvenWhenContextIsCanceled$",
-   "why": "記失敗沿用已取消的 ctx：job 逾時時失敗沒有寫進列、租約也沒放掉，測試要紅。"
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n\tdefer cancel()\n\tvar errs []error",
+   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n\tdefer cancel()\n\tvar errs []error",
+   "test": "internal/modules/review ^TestShutdownDuringProjectionReleasesTheRowWithItsAttemptsRestored$",
+   "why": "放掉項目沿用已取消的 ctx：關機時租約沒有放掉、attempts 沒有還原，測試要紅。"
   },
   {
    "id": "rating-finish-ignores-claim-token",

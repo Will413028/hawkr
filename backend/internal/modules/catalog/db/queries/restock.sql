@@ -9,10 +9,10 @@ WHERE s.id = sqlc.arg(id);
 
 
 -- name: EnqueueRestock :exec
-INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)
-VALUES (sqlc.arg(sku_id), sqlc.arg(due_at), sqlc.arg(now))
+INSERT INTO catalog.restock_queue AS q (sku_id, due_at)
+VALUES (sqlc.arg(sku_id), sqlc.arg(due_at))
 ON CONFLICT (sku_id) DO UPDATE SET
-    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),
+    seq = q.seq + 1,
     due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,
     attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,
     last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,
@@ -26,63 +26,39 @@ WITH picked AS (
     ORDER BY due_at, sku_id
     LIMIT sqlc.arg(max_rows)
     FOR UPDATE SKIP LOCKED)
-UPDATE catalog.restock_queue AS q SET claimed_until = sqlc.arg(lease_until)::timestamptz
+UPDATE catalog.restock_queue AS q SET claimed_until = sqlc.arg(lease_until)::timestamptz, claim_token = sqlc.arg(claim_token)::uuid
 FROM picked AS p WHERE q.sku_id = p.sku_id
-RETURNING q.sku_id, q.requested_at, q.attempts;
+RETURNING q.sku_id, q.seq, q.attempts;
+
+-- name: StartRestock :execrows
+UPDATE catalog.restock_queue SET attempts = attempts + 1
+WHERE sku_id = sqlc.arg(sku_id) AND claim_token = sqlc.arg(claim_token)::uuid;
 
 -- name: FinishRestock :execrows
-DELETE FROM catalog.restock_queue WHERE sku_id = sqlc.arg(sku_id) AND requested_at = sqlc.arg(requested_at);
+DELETE FROM catalog.restock_queue WHERE sku_id = sqlc.arg(sku_id) AND seq = sqlc.arg(seq) AND claim_token = sqlc.arg(claim_token)::uuid;
 
--- name: RearmRestock :exec
-UPDATE catalog.restock_queue SET claimed_until = NULL, due_at = sqlc.arg(due_at), attempts = 0, last_error = NULL
-WHERE sku_id = sqlc.arg(sku_id) AND claimed_until IS NOT NULL;
+-- name: RearmRestock :execrows
+UPDATE catalog.restock_queue SET claimed_until = NULL, claim_token = NULL, due_at = sqlc.arg(due_at), attempts = sqlc.arg(attempts)
+WHERE sku_id = sqlc.arg(sku_id) AND claim_token = sqlc.arg(claim_token)::uuid;
 
 -- name: FailRestock :execrows
-UPDATE catalog.restock_queue SET attempts = attempts + 1, due_at = sqlc.arg(due_at), claimed_until = NULL, last_error = sqlc.arg(last_error), failed_at = sqlc.narg(failed_at)
-WHERE sku_id = sqlc.arg(sku_id) AND requested_at = sqlc.arg(requested_at);
-
--- name: EnqueuePurge :exec
-INSERT INTO catalog.restock_purge_queue AS q (sku_id, due_at, requested_at)
-VALUES (sqlc.arg(sku_id), sqlc.arg(due_at), sqlc.arg(now))
-ON CONFLICT (sku_id) DO UPDATE SET
-    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),
-    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,
-    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,
-    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,
-    failed_at = NULL
-WHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL;
-
--- name: ClaimPurge :many
-WITH picked AS (
-    SELECT sku_id FROM catalog.restock_purge_queue
-    WHERE failed_at IS NULL AND due_at <= sqlc.arg(now)::timestamptz AND (claimed_until IS NULL OR claimed_until < sqlc.arg(now)::timestamptz)
-    ORDER BY due_at, sku_id
-    LIMIT sqlc.arg(max_rows)
-    FOR UPDATE SKIP LOCKED)
-UPDATE catalog.restock_purge_queue AS q SET claimed_until = sqlc.arg(lease_until)::timestamptz
-FROM picked AS p WHERE q.sku_id = p.sku_id
-RETURNING q.sku_id, q.requested_at, q.attempts;
-
--- name: FinishPurge :execrows
-DELETE FROM catalog.restock_purge_queue WHERE sku_id = sqlc.arg(sku_id) AND requested_at = sqlc.arg(requested_at);
-
--- name: RearmPurge :exec
-UPDATE catalog.restock_purge_queue SET claimed_until = NULL, due_at = sqlc.arg(due_at), attempts = 0, last_error = NULL
-WHERE sku_id = sqlc.arg(sku_id) AND claimed_until IS NOT NULL;
-
--- name: FailPurge :execrows
-UPDATE catalog.restock_purge_queue SET attempts = attempts + 1, due_at = sqlc.arg(due_at), claimed_until = NULL, last_error = sqlc.arg(last_error), failed_at = sqlc.narg(failed_at)
-WHERE sku_id = sqlc.arg(sku_id) AND requested_at = sqlc.arg(requested_at);
+UPDATE catalog.restock_queue SET due_at = sqlc.arg(due_at), claimed_until = NULL, claim_token = NULL, last_error = sqlc.arg(last_error), failed_at = sqlc.narg(failed_at)
+WHERE sku_id = sqlc.arg(sku_id) AND seq = sqlc.arg(seq) AND claim_token = sqlc.arg(claim_token)::uuid;
 
 -- name: EnqueueRestockOfProduct :exec
-INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)
-SELECT s.id, sqlc.arg(due_at), sqlc.arg(now) FROM catalog.product_skus s
+INSERT INTO catalog.restock_queue AS q (sku_id, due_at)
+SELECT s.id, sqlc.arg(due_at) FROM catalog.product_skus s
 WHERE s.product_id = sqlc.arg(product_id) AND s.deleted_at IS NULL
 ORDER BY s.id
 ON CONFLICT (sku_id) DO UPDATE SET
-    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),
+    seq = q.seq + 1,
     due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,
     attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,
     last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,
     failed_at = NULL
 WHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL;
+
+-- name: LockSkuForSubscription :one
+SELECT s.id FROM catalog.product_skus s
+WHERE s.id = sqlc.arg(sku_id) AND s.product_id = sqlc.arg(product_id) AND s.deleted_at IS NULL
+FOR SHARE;

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
 const (
@@ -36,17 +37,18 @@ const (
 	backoffBase = time.Minute
 	backoffMax  = time.Hour
 	runTimeout  = 4 * time.Minute
+	itemTimeout = 30 * time.Second
 	stopMargin  = 15 * time.Second
 	failTimeout = 10 * time.Second
 )
 
-func Backoff(attempts int32) time.Duration {
-	d := backoffBase
-	for i := int32(1); i < attempts && d < backoffMax; i++ {
-		d *= 2
-	}
-	return min(d, backoffMax)
+var queueConfig = workqueue.Config{
+	Name: "review：評分重算", Interval: Interval, Lease: Lease, MaxRun: runTimeout, ItemTimeout: itemTimeout,
+	BatchSize: BatchSize, MaxAttempts: MaxAttempts, BackoffBase: backoffBase, BackoffMax: backoffMax,
+	StopMargin: stopMargin, FailTimeout: failTimeout,
 }
+
+func Backoff(attempts int32) time.Duration { return queueConfig.Backoff(attempts) }
 
 type Deps struct {
 	DB      *db.DB
@@ -64,67 +66,65 @@ type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d     Deps
+	queue *workqueue.Queue[uuid.UUID]
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	s := &Service{d: d}
+	s.queue = workqueue.New(queueConfig, workqueue.Deps[uuid.UUID]{
+		Store: queueStore{db: d.DB}, Tx: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
+	})
+	return s
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-type claimed struct {
-	productID uuid.UUID
-	seq       int64
-	attempts  int32
-	token     uuid.UUID
-}
+func (s *Service) Run(ctx context.Context) error { return s.queue.Drain(ctx, s.handle) }
 
-func (s *Service) Run(ctx context.Context) error {
-	var errs []error
-	for !s.stopping(ctx) {
-		now := s.d.Now()
-		token := s.d.NewID()
-		rows, err := s.q(ctx).ClaimRatingRecompute(ctx, store.ClaimRatingRecomputeParams{Now: now, LeaseUntil: now.Add(Lease), ClaimToken: token, MaxRows: BatchSize})
-		if err != nil {
-			errs = append(errs, fmt.Errorf("review：認領評分重算：%w", err))
-			break
+func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
+	if err := s.project(ctx, it.Key); err != nil {
+		if !errors.Is(err, catalog.ErrProductNotFound) {
+			return err
 		}
-		if len(rows) == 0 {
-			break
-		}
-		for _, r := range rows {
-			if ctx.Err() != nil {
-				break
-			}
-			c := claimed{productID: r.ProductID, seq: r.Seq, attempts: r.Attempts, token: token}
-			if err := s.process(ctx, c); err != nil {
-				errs = append(errs, err)
-			}
-		}
+		s.d.Logger.WarnContext(ctx, "review：評分重算的商品不存在，略過", "product_id", it.Key)
 	}
-	return errors.Join(errs...)
+	return nil
 }
 
-func (s *Service) stopping(ctx context.Context) bool {
-	if ctx.Err() != nil {
-		return true
+type queueStore struct{ db *db.DB }
+
+func (s queueStore) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
+
+func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[uuid.UUID], error) {
+	rows, err := s.q(ctx).ClaimRatingRecompute(ctx, store.ClaimRatingRecomputeParams{Now: c.Now, LeaseUntil: c.LeaseUntil, ClaimToken: c.Token, MaxRows: c.Max})
+	if err != nil {
+		return nil, err
 	}
-	dl, ok := ctx.Deadline()
-	return ok && time.Until(dl) < stopMargin
+	out := make([]workqueue.Item[uuid.UUID], len(rows))
+	for i, r := range rows {
+		out[i] = workqueue.Item[uuid.UUID]{Key: r.ProductID, Seq: r.Seq, Attempts: r.Attempts}
+	}
+	return out, nil
 }
 
-func (s *Service) process(ctx context.Context, c claimed) error {
-	procErr := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.project(ctx, c.productID); err != nil {
-			if !errors.Is(err, catalog.ErrProductNotFound) {
-				return err
-			}
-			s.d.Logger.WarnContext(ctx, "review：評分重算的商品不存在，略過", "product_id", c.productID)
-		}
-		return s.settle(ctx, c)
+func (s queueStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+	return s.q(ctx).StartRatingRecompute(ctx, store.StartRatingRecomputeParams{ProductID: it.Key, ClaimToken: token})
+}
+
+func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+	return s.q(ctx).FinishRatingRecompute(ctx, store.FinishRatingRecomputeParams{ProductID: it.Key, Seq: it.Seq, ClaimToken: token})
+}
+
+func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
+	return s.q(ctx).RearmRatingRecompute(ctx, store.RearmRatingRecomputeParams{ProductID: it.Key, DueAt: dueAt, Attempts: it.Attempts, ClaimToken: token})
+}
+
+func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {
+	return s.q(ctx).FailRatingRecompute(ctx, store.FailRatingRecomputeParams{
+		ProductID: it.Key, Seq: it.Seq, ClaimToken: f.Token, DueAt: f.DueAt, LastError: &f.Message, FailedAt: f.FailedAt,
 	})
-	if procErr == nil {
-		return nil
-	}
-	return s.fail(ctx, c, procErr)
 }
 
 func (s *Service) project(ctx context.Context, productID uuid.UUID) error {
@@ -159,50 +159,6 @@ func (s *Service) bust(ctx context.Context, storeID int64, productID uuid.UUID) 
 	return s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: tags}, nil)
 }
 
-func (s *Service) settle(ctx context.Context, c claimed) error {
-	n, err := s.q(ctx).FinishRatingRecompute(ctx, store.FinishRatingRecomputeParams{ProductID: c.productID, Seq: c.seq, ClaimToken: c.token})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return s.rearm(ctx, c, s.d.Now())
-	}
-	return nil
-}
-
-func (s *Service) rearm(ctx context.Context, c claimed, due time.Time) error {
-	n, err := s.q(ctx).RearmRatingRecompute(ctx, store.RearmRatingRecomputeParams{ProductID: c.productID, DueAt: due, ClaimToken: c.token})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		s.d.Logger.WarnContext(ctx, "review：評分重算的租約已被接手，不動該列", "product_id", c.productID)
-	}
-	return nil
-}
-
-func (s *Service) fail(ctx context.Context, c claimed, procErr error) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failTimeout)
-	defer cancel()
-	now := s.d.Now()
-	var failedAt *time.Time
-	if c.attempts+1 >= MaxAttempts {
-		failedAt = &now
-	}
-	msg := procErr.Error()
-	n, err := s.q(ctx).FailRatingRecompute(ctx, store.FailRatingRecomputeParams{
-		ProductID: c.productID, Seq: c.seq, ClaimToken: c.token, DueAt: now.Add(Backoff(c.attempts + 1)), LastError: &msg, FailedAt: failedAt,
-	})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return s.rearm(ctx, c, now)
-	}
-	s.d.Logger.WarnContext(ctx, "review：評分重算失敗", "product_id", c.productID, "attempts", c.attempts+1, "error", procErr)
-	return nil
-}
-
 func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	total := 0
 	after := uuid.Nil()
@@ -231,6 +187,8 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 type RunArgs struct{}
 
 func (RunArgs) Kind() string { return "review.rating_run" }
+
+func (RunArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(1) }
 
 type runWorker struct {
 	river.WorkerDefaults[RunArgs]
@@ -272,7 +230,7 @@ func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(
 			river.PeriodicInterval(Interval),
-			func() (river.JobArgs, *river.InsertOpts) { return RunArgs{}, &river.InsertOpts{MaxAttempts: 1} },
+			func() (river.JobArgs, *river.InsertOpts) { return RunArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "review.rating_run", RunOnStart: true},
 		),
 		river.NewPeriodicJob(

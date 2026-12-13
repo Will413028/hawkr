@@ -32,7 +32,7 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	db := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}))
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	b := buyer.New(buyer.Deps{DB: db, Events: bus, Now: time.Now, Logger: log})
+	b := buyer.New(buyer.Deps{DB: db, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
 	var accountID int64
 	if err := db.Pool().QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
 		t.Fatal(err)
@@ -149,4 +149,10 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
+}
+
+type foundSKUs struct{}
+
+func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
 }

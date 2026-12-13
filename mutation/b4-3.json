@@ -285,7 +285,7 @@
    "file": "backend/internal/modules/catalog/internal/product/product.go",
    "old": "\t\tif err := s.d.Restock.SkusDeleted(ctx, ids); err != nil || actor == nil {\n",
    "new": "\t\tif err := error(nil); err != nil || actor == nil {\n",
-   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeOfItsSubscriptions$",
+   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction$",
    "why": "刪除商品不排清補貨訂閱的 job，測試要紅。"
   },
   {
@@ -301,44 +301,44 @@
    "id": "restock-claimed-row-not-updated",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)\nVALUES ($1, $2, $3)\nON CONFLICT (sku_id) DO UPDATE SET\n    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
-   "new": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)\nVALUES ($1, $2, $3)\nON CONFLICT (sku_id) DO UPDATE SET\n    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.failed_at IS NOT NULL\n",
+   "old": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at)\nVALUES ($1, $2)\nON CONFLICT (sku_id) DO UPDATE SET\n    seq = q.seq + 1,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
+   "new": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at)\nVALUES ($1, $2)\nON CONFLICT (sku_id) DO UPDATE SET\n    seq = q.seq + 1,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.failed_at IS NOT NULL\n",
    "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
-   "why": "處理中（已認領）的列來新轉換時不記下新的請求時間：worker 完成時刪掉列，第二次轉換遺失，被認領轉換測試要紅。"
+   "why": "處理中（已認領）的列來新轉換時不把 seq 加一：worker 完成時 seq 沒變而刪掉列，第二次轉換遺失，被認領轉換測試要紅。"
   },
   {
    "id": "restock-claimed-request-time-not-advanced",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)\nVALUES ($1, $2, $3)\nON CONFLICT (sku_id) DO UPDATE SET\n    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
-   "new": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)\nVALUES ($1, $2, $3)\nON CONFLICT (sku_id) DO UPDATE SET\n    requested_at = q.requested_at,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
+   "old": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at)\nVALUES ($1, $2)\nON CONFLICT (sku_id) DO UPDATE SET\n    seq = q.seq + 1,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
+   "new": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at)\nVALUES ($1, $2)\nON CONFLICT (sku_id) DO UPDATE SET\n    seq = q.seq,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
    "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
-   "why": "處理中的新轉換沒有讓 requested_at 改變：worker 的條件式刪除仍成立，轉換遺失，被認領轉換測試要紅。"
+   "why": "處理中的新轉換沒有讓 seq 改變：worker 的條件式刪除仍成立，轉換遺失，被認領轉換測試要紅。"
   },
   {
    "id": "restock-unclaimed-row-not-coalesced",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)\nVALUES ($1, $2, $3)\nON CONFLICT (sku_id) DO UPDATE SET\n    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
-   "new": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at, requested_at)\nVALUES ($1, $2, $3)\nON CONFLICT (sku_id) DO UPDATE SET\n    requested_at = GREATEST(EXCLUDED.requested_at, q.requested_at + interval '1 microsecond'),\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE true\n",
+   "old": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at)\nVALUES ($1, $2)\nON CONFLICT (sku_id) DO UPDATE SET\n    seq = q.seq + 1,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL\n",
+   "new": "INSERT INTO catalog.restock_queue AS q (sku_id, due_at)\nVALUES ($1, $2)\nON CONFLICT (sku_id) DO UPDATE SET\n    seq = q.seq + 1,\n    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,\n    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,\n    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,\n    failed_at = NULL\nWHERE true\n",
    "test": "internal/modules/catalog ^TestRestockTransitionsWithinTheWindowCoalesceIntoOneNotification$",
-   "why": "沒被認領的列也被新請求改寫 requested_at：不再是合併，合併測試比對原本的請求時間要紅。"
+   "why": "沒被認領的列也被新請求把 seq 加一：不再是合併，合併測試比對原本的 seq 要紅。"
   },
   {
-   "id": "restock-finish-ignores-requested-at",
+   "id": "restock-finish-ignores-seq",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND requested_at = $2",
-   "new": "DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND $2::timestamptz IS NOT NULL",
+   "old": "DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND seq = $2 AND claim_token = $3::uuid",
+   "new": "DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND $2::bigint IS NOT NULL AND claim_token = $3::uuid",
    "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
-   "why": "完成時不比對 requested_at 就刪列：處理中的新轉換被一起刪掉，被認領轉換測試要紅。"
+   "why": "完成時不比對 seq 就刪列：處理中的新轉換被一起刪掉，被認領轉換測試要紅。"
   },
   {
    "id": "restock-claim-ignores-lease",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "SELECT sku_id FROM catalog.restock_queue\n    WHERE failed_at IS NULL AND due_at <= $2::timestamptz AND (claimed_until IS NULL OR claimed_until < $2::timestamptz)",
-   "new": "SELECT sku_id FROM catalog.restock_queue\n    WHERE failed_at IS NULL AND due_at <= $2::timestamptz",
+   "old": "SELECT sku_id FROM catalog.restock_queue\n    WHERE failed_at IS NULL AND due_at <= $3::timestamptz AND (claimed_until IS NULL OR claimed_until < $3::timestamptz)",
+   "new": "SELECT sku_id FROM catalog.restock_queue\n    WHERE failed_at IS NULL AND due_at <= $3::timestamptz",
    "test": "internal/modules/catalog ^TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires$",
    "why": "認領不看租約：別的 worker 還握著租約的列被重複處理，租約未過期的斷言（沒有通知）要紅。"
   },
@@ -346,19 +346,19 @@
    "id": "restock-activation-only-stocked-skus",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "WHERE s.product_id = $3 AND s.deleted_at IS NULL\nORDER BY s.id",
-   "new": "WHERE s.product_id = $3 AND s.deleted_at IS NULL AND s.stock_qty > 0\nORDER BY s.id",
+   "old": "WHERE s.product_id = $2 AND s.deleted_at IS NULL\nORDER BY s.id",
+   "new": "WHERE s.product_id = $2 AND s.deleted_at IS NULL AND s.stock_qty > 0\nORDER BY s.id",
    "test": "internal/modules/catalog ^TestActivationEnqueuesEveryLiveSkuRegardlessOfStock$",
    "why": "啟用只排有庫存的 SKU：與另一個 SKU 的 0 到正庫存並行時雙方都看不到對方而漏通知，沒庫存 SKU 沒有列的斷言要紅。"
   },
   {
    "id": "restock-failure-deletes-row",
    "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
-   "old": "\tif procErr == nil {\n\t\tn, err := finish(ctx, c)",
-   "new": "\tif procErr == nil || true {\n\t\tn, err := finish(ctx, c)",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\t\tif err := handle(ctx, it); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\tif err := handle(ctx, it); err != nil && false {\n\t\t\treturn err\n\t\t}\n",
    "test": "internal/modules/catalog ^TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts$",
-   "why": "通知失敗也當成完成而刪列：不累計次數、不退避、不重試，失敗測試讀不到那一列而紅。"
+   "why": "處理失敗也當成完成而刪列：不累計次數、不退避、不重試，失敗測試讀不到那一列而紅。"
   },
   {
    "id": "suggest-query-not-normalized",

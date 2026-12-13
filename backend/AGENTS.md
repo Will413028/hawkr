@@ -15,7 +15,7 @@
 細節見單體開發規範 §1。
 
 - `cmd/hawkr`：唯一部署的 binary；`internal/app` 是組裝點，模組之間的接線只在這裡做。`cmd/new-module` 產生模組骨架（`make new-module`），不部署。
-- `internal/platform`：跨模組的基礎設施（`db`、`events`、`jobs`、`apperr`、`adminperm`、`twtime`、`uitext`、`preservation` 等），不得依賴任何模組。
+- `internal/platform`：跨模組的基礎設施（`db`、`events`、`jobs`、`workqueue`、`apperr`、`adminperm`、`twtime`、`uitext`、`preservation` 等），不得依賴任何模組。
 - `internal/modules/<名稱>`：業務模組。根套件是公開 API，實作放在自己的 `internal/`；`db/` 放 `schema.sql`、`objects.sql`、`queries/`、`migrations/`，sqlc 生成到 `internal/store`，不得手改。
 - `internal/httpapi`：對外的入口，只做傳輸與畫面需要的讀取組裝，還沒搬的路徑轉給 gateway。每支 `*AdminService` 方法與 `/api/files/admin/…` 路由都要宣告權限或明列豁免，缺漏時單體不能啟動（`adminauth`）。新後台寫入 RPC 宣告 `audited`，同 transaction 呼叫 `adminaudit.Record`（ADR `2026-11-14-platform-admin-audit-log`）；`gen` 由 `api/` 生成，不得手改。
 - `internal/legacy`：遷移期轉接還在舊服務的功能，模組搬進單體後刪除。

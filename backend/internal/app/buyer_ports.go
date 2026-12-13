@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -68,6 +69,17 @@ func (a buyerSkus) RestockSku(ctx context.Context, skuID uuid.UUID) (httpbuyer.R
 		availability = catalog.AvailabilityOutOfStock
 	}
 	return httpbuyer.RestockSku{ProductID: snapshot.ProductID, Availability: availability}, true, nil
+}
+
+type catalogSKUGuard struct{ module *catalog.Module }
+
+func (g *catalogSKUGuard) bind(module *catalog.Module) { g.module = module }
+
+func (g *catalogSKUGuard) LockForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
+	if g.module == nil {
+		return false, errors.New("app: catalog SKU guard is not bound")
+	}
+	return g.module.LockSKUForSubscription(ctx, productID, skuID)
 }
 
 type buyerOrders struct{ client *orderservice.Client }

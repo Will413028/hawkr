@@ -8,6 +8,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -15,18 +16,22 @@ import (
 type recordedJobs struct {
 	mu       sync.Mutex
 	products []uuid.UUID
+	purges   []uuid.UUID
 }
 
 func (r *recordedJobs) Enqueue(ctx context.Context, args river.JobArgs, _ *river.InsertOpts) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog test: job enqueued outside the write transaction")
 	}
-	a, ok := args.(screen.Args)
-	if !ok {
-		return errors.New("catalog test: unexpected job kind " + args.Kind())
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.products = append(r.products, a.ProductID)
+	switch a := args.(type) {
+	case screen.Args:
+		r.products = append(r.products, a.ProductID)
+	case restock.PurgeSKUArgs:
+		r.purges = append(r.purges, a.SkuID)
+	default:
+		return errors.New("catalog test: unexpected job kind " + args.Kind())
+	}
 	return nil
 }

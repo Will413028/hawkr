@@ -8,15 +8,19 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -52,13 +56,15 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	now := func() time.Time { return catalogBuyerNow() }
 	f := &catalogBuyerFixture{t: t, d: d, bus: bus}
 	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: logger})
-	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: logger})
+	guard := &catalogSKUGuard{}
+	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: guard, Now: now, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.catalog = newCatalogWithContentMatch(d, bus, media.NewFake(), f.buyers, jc, noCatalogSeller{}, nil, now)
+	guard.bind(f.catalog)
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f
@@ -336,5 +342,143 @@ func TestBuyerSkusReportsAnArchivedProductAsDiscontinued(t *testing.T) {
 		if err != nil || !found || got.Availability != catalog.AvailabilityDiscontinued {
 			t.Fatalf("archived sku=%+v found=%v err=%v, want discontinued", got, found, err)
 		}
+	}
+}
+
+func (f *catalogBuyerFixture) waitForLockWaiter() {
+	f.t.Helper()
+	ctx := context.Background()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var n int64
+		if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
+			f.t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatal("the second transaction never waited on the SKU row lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubscription(t *testing.T) {
+	ctx := context.Background()
+	f := newCatalogBuyerFixture(t)
+	buyerID := f.newBuyer(ctx)
+	product := f.product(ctx, 0)
+	sku := product.Skus[0].ID
+
+	locked, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	subscribed := make(chan error, 1)
+	go func() {
+		subscribed <- f.d.InTx(ctx, func(ctx context.Context) error {
+			if err := f.buyers.SubscribeRestock(ctx, buyerID, product.ID, sku); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-locked:
+	case err := <-subscribed:
+		t.Fatalf("subscribe ended before it held the lock: %v", err)
+	}
+
+	deleted := make(chan error, 1)
+	go func() { deleted <- f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0, nil) }()
+	f.waitForLockWaiter()
+	select {
+	case err := <-deleted:
+		t.Fatalf("the delete finished while the subscribe held the SKU lock: %v", err)
+	default:
+	}
+	releaseOnce()
+	if err := <-subscribed; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatal(err)
+	}
+	if got := f.subscriptions(ctx, sku); got != 1 {
+		t.Fatalf("the subscription committed before the delete is purged only afterwards, got %d", got)
+	}
+
+	workers := river.NewWorkers()
+	f.catalog.AddWorkers(workers)
+	worker, err := jobs.NewWorker(f.d, workers, map[string]int{river.QueueDefault: 2}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	stopped := make(chan error, 1)
+	go func() { stopped <- worker.Run(runCtx) }()
+	deadline := time.Now().Add(30 * time.Second)
+	for f.subscriptions(ctx, sku) != 0 {
+		if time.Now().After(deadline) {
+			cancel()
+			if err := <-stopped; err != nil {
+				t.Error(err)
+			}
+			t.Fatal("the purge job never removed the subscription")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription(t *testing.T) {
+	ctx := context.Background()
+	f := newCatalogBuyerFixture(t)
+	buyerID := f.newBuyer(ctx)
+	product := f.product(ctx, 0)
+	sku := product.Skus[0].ID
+
+	deleting, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	deleted := make(chan error, 1)
+	go func() {
+		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
+			if err := f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0, nil); err != nil {
+				return err
+			}
+			close(deleting)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-deleting:
+	case err := <-deleted:
+		t.Fatalf("delete ended before it held the lock: %v", err)
+	}
+
+	subscribed := make(chan error, 1)
+	go func() { subscribed <- f.buyers.SubscribeRestock(ctx, buyerID, product.ID, sku) }()
+	f.waitForLockWaiter()
+	select {
+	case err := <-subscribed:
+		t.Fatalf("the subscribe finished while the delete held the SKU row: %v", err)
+	default:
+	}
+	releaseOnce()
+	if err := <-deleted; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-subscribed; apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("subscribe after the delete committed = %v, want not found", err)
+	}
+	if got := f.subscriptions(ctx, sku); got != 0 {
+		t.Fatalf("a rejected subscribe leaves no row, got %d", got)
 	}
 }
