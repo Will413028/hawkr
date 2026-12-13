@@ -92,7 +92,8 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 ## 8. 分頁
 
-- 列表以 OFFSET 分頁並回總數；分頁參數經驗證，不截斷。
+- 舊 gateway 的列表以 OFFSET 分頁並回總數；分頁參數經驗證，不截斷。
+- 治理 Connect 的四個列表（工作階段、稽核、授權、授權歷史）以 `(created_at, id)` 的 keyset 游標分頁（`DelegationPaging.After`，查詢條件 `(created_at, id) < (游標)`，排序新到舊），仍回 `total_size`。`page_token` 綁定方法與篩選條件，換條件重用回 `INVALID_ARGUMENT`；`page_size` 預設 20、上限 50。
 
 ## 9. 商品的代行寫入與批次下架（B4-5d）
 
@@ -100,3 +101,15 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - API 入口（B4-6b2a3，D74）：商品的代行走店主的 `SellerCatalogAppService`（catalog 規格第 9a 節）。`rpc.NewInterceptor` 收可代行的 App 方法集合（由各 httpapi 套件的代行宣告表組成）：帶 `X-HK-Operation-Session` 的 App 請求只有在集合內才略過帳號檢查，其餘回 `PERMISSION_DENIED`；`httpapi/delegation` 的 interceptor 掛在 App service 上時沒有標頭就照店主路徑，有標頭才以 `ResolveDelegation`、`AuthorizeDelegated` 解析出代行呼叫者。
 - 批次下架（D29）：一個 `request_id` 一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、`resource_name` 是商品數）；商品逐項記在 `admin_operation_audit_log_items`（`resource_id`、名稱、請求版本、寫入後版本；已下架的項目兩個版本相同）。`DelegatedWriteResult.Items` 在重送時帶回第一次的清單。
 
+
+## 10. 治理 Connect（B4-6b2a4ab）
+
+- 後台的代行治理走 `hawkr.admin.delegation.v1alpha1.DelegationAdminService`，14 個方法：預檢（`PreflightDelegation`）、開始（`StartDelegation`）、簽發交接連結（`CreateDelegationHandoff`）、工作階段列表與撤銷與摘要（`ListSessions`、`RevokeSession`、`GetSessionSummary`）、稽核列表（`ListAuditLogs`，可依工作階段、管理員、店家、動作、資源種類、結果與時間篩選）、能力目錄（`ListCapabilities`）、授權的列表、讀取、開通、調整、撤回與歷史（`ListAuthorizations`、`GetAuthorization`、`GrantAuthorization`、`UpdateAuthorization`、`RevokeAuthorization`、`ListAuthorizationHistory`）。舊 gateway 路由與 legacy RPC 在 6b2a4c 刪除前並存。
+- 寫入（開始、開通、調整、撤回授權）帶 `request_id`（UUIDv4，必填），冪等走 API 層 `platform/idempotency`，鍵為（店家、方法加呼叫的管理員、`request_id`）：同一個 `request_id` 由同一位管理員重送回放第一次的回應，內容不同回 `INVALID_ARGUMENT`；不同管理員的同一個 `request_id` 互不相干。`request_id` 只寫進模組的 `request_id` 稽核欄，不寫 `idempotency_key`（該欄位到 6b2a4c 才刪）。`RevokeSession` 沒有 `request_id`（撤銷以狀態判定冪等）。
+- `StartDelegation` 只回工作階段（快取的回應裡沒有任何憑證）。交接連結由另一個不冪等的方法 `CreateDelegationHandoff(session_id)` 簽發（比照 Stripe Account Links）：它以 `delegation.sessions.create` 授權，記後台稽核，每次呼叫都重簽一個單次使用、60 秒有效的 handoff code（上一個隨即失效），回 `handoff_url`（後端以 `PUBLIC_WEB_ORIGIN` 組成 `/adm/enter?code=…`，code 為空絕不組網址）。只有自己的、進行中、尚未兌換且未到期或閒置逾時的工作階段可以簽發；別人的回 `NOT_FOUND`，其餘（已兌換、已結束、已撤銷、已到期）回 `FAILED_PRECONDITION`，原因 `DELEGATION_HANDOFF_UNAVAILABLE`。
+- 每個寫入方法（含 `CreateDelegationHandoff`）宣告為 `auditAudited`，在同一個 transaction 呼叫 `adminaudit.Record`（對象種類 `store` 或 `delegation_session`）；讀取方法是 `auditReadOnly`。新權限：`delegation.sessions.{preflight,list,get,revoke}`、`delegation.audit_logs.list`、`delegation.capabilities.list`、`delegation.authorizations.{list,get,create,update,revoke}`、`delegation.authorization_history.list`；開始沿用 `delegation.sessions.create`。
+- 能力與稽核動作是 delegation 擁有的 proto enum（`hawkr.delegation.v1alpha1.Capability`、`AuditAction`）。儲存值不變：能力是小寫帶點的 `products.delete`，稽核動作是大寫底線；proto 值與儲存值由 `httpapi/delegation` 的宣告表明列對應（`AuditActionDeclarations`、`CapabilityDeclarations`），不靠命名推導。
+- 宣告表、proto enum、模組登錄表與資料庫 CHECK 必須一致：`CheckEnums` 比對前三者，`CheckStoredCodes` 另外讀 `pg_constraint` 比對 11 個 CHECK（動作、能力三處、資源種類、結果、風險、來源、理由、授權動作、稽核來源）。一致性只由 CI 測試守（`TestCheckStoredCodesAgainstTheRealConstraintsAndAfterTheyDrift` 對已 migrate 的 schema 跑、`TestEnumDeclarationsAgreeWithTheProtoAndTheModule`），不在啟動時讀資料庫；前提是 schema 與程式同一次部署。
+- 能力目錄的風險與相依由模組的 `Capability.RiskLevel()` 與 `DependsOn()` 提供（原本只在舊 gateway）：`storefront.write` 依 `storefront.read`；`products.write` 依 `products.read`；`products.publish` 依 `products.read`、`products.write`；`posts.write` 依 `posts.read`；`posts.publish` 依 `posts.read`、`posts.write`；`products.delete` 不依賴其他能力。模組的 `ValidateCapabilities` 在開始、開通與調整三個入口強制，缺相依回 `INVALID_ARGUMENT`，handler 不重複檢查。調整授權不會縮減進行中的工作階段：工作階段的能力在開始時定下，之後只有撤回授權會撤銷它。
+- 稽核回應不含 `idempotency_key`、`resource_image_key`、`biz_code`、`biz_code_label`、`action_label`；動作文字由 uitext 目錄（`AuditAction`）提供，失敗文字是開放字串 `failure_reason`；`changed_fields[].label` 是儲存的資料。
+- 預檢不允許時以 `PreflightDenial` enum 回原因（不再回 `denied_label` 文字），文字在 uitext 目錄；其餘拒絕沿用模組的錯誤文字。

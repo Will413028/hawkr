@@ -3,6 +3,10 @@ package audit
 import (
 	"context"
 	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
@@ -38,11 +42,15 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	rows, err := q.ListDelegationAuditLogs(ctx, store.ListDelegationAuditLogsParams{
 		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To,
-		RowOffset: p.Offset(), RowLimit: p.PageSize,
+		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
+		RowOffset: p.Offset(), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.AuditLogPage{}, fmt.Errorf("delegation：列出代行稽核：%w", err)
 	}
+	rows, next := model.TrimPage(rows, p, func(r store.ListDelegationAuditLogsRow) model.PageKey {
+		return model.PageKey{CreatedAt: r.DelegationAdminOperationAuditLog.CreatedAt, ID: r.DelegationAdminOperationAuditLog.ID.String()}
+	})
 	total, err := q.CountDelegationAuditLogs(ctx, store.CountDelegationAuditLogsParams{
 		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To,
@@ -50,7 +58,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	if err != nil {
 		return model.AuditLogPage{}, fmt.Errorf("delegation：計算代行稽核數：%w", err)
 	}
-	page := model.AuditLogPage{Total: total, Paging: p, Logs: []model.AuditLog{}}
+	page := model.AuditLogPage{Total: total, Paging: p, Next: next, Logs: []model.AuditLog{}}
 	for _, r := range rows {
 		l := toAuditLog(r.DelegationAdminOperationAuditLog)
 		l.ReasonCode = r.ReasonCode
@@ -59,4 +67,22 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		page.Logs = append(page.Logs, l)
 	}
 	return page, nil
+}
+
+func afterTime(k *model.PageKey) *time.Time {
+	if k == nil {
+		return nil
+	}
+	return &k.CreatedAt
+}
+
+func afterUUID(k *model.PageKey) pgtype.UUID {
+	if k == nil {
+		return pgtype.UUID{}
+	}
+	id, err := uuid.Parse(k.ID)
+	if err != nil {
+		return pgtype.UUID{}
+	}
+	return pgtype.UUID{Bytes: id, Valid: true}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -142,11 +143,15 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	q := m.q(ctx)
 	rows, err := q.ListDelegationSessions(ctx, store.ListDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
-		RowOffset: p.Offset(), RowLimit: p.PageSize,
+		AfterCreatedAt: afterTime(p.After), AfterID: afterInt64(p.After),
+		RowOffset: p.Offset(), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：列出代行：%w", err)
 	}
+	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
+		return model.PageKey{CreatedAt: r.CreatedAt, ID: strconv.FormatInt(r.ID, 10)}
+	})
 	total, err := q.CountDelegationSessions(ctx, store.CountDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
 	})
@@ -154,7 +159,7 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：計算代行數：%w", err)
 	}
 	now := m.d.Now()
-	page := model.DelegationSessionPage{Total: total, Paging: p, Sessions: []model.DelegationSession{}}
+	page := model.DelegationSessionPage{Total: total, Paging: p, Next: next, Sessions: []model.DelegationSession{}}
 	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		if r.RevokedByAdminID != nil {
@@ -171,6 +176,24 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 		page.Sessions = append(page.Sessions, s)
 	}
 	return page, nil
+}
+
+func afterTime(k *model.PageKey) *time.Time {
+	if k == nil {
+		return nil
+	}
+	return &k.CreatedAt
+}
+
+func afterInt64(k *model.PageKey) *int64 {
+	if k == nil {
+		return nil
+	}
+	id, err := strconv.ParseInt(k.ID, 10, 64)
+	if err != nil {
+		return nil
+	}
+	return &id
 }
 
 func validDisplayCode(s string) bool {

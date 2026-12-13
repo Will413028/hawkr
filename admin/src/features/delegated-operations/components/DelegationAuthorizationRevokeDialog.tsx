@@ -1,23 +1,23 @@
 "use client";
 
+import {
+	type Authorization,
+	DelegationAdminService,
+	type RevokeAuthorizationResponse,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
-import {
-	DELEGATION_REASON_MAX_LENGTH,
-	type DelegationAuthorization,
-} from "@/features/delegated-operations/authorization";
-import { delegationCapabilityLabel } from "@/features/delegated-operations/labels";
-import {
-	createDelegatedOperationIdempotencyKey,
-	delegationAuthorizationErrorText,
-	revokeDelegationAuthorization,
-} from "@/services/delegated-operations";
+import { DELEGATION_REASON_MAX_LENGTH } from "@/features/delegated-operations/authorization";
+import { capabilityListText } from "@/features/delegated-operations/labels";
+import { errorMessage } from "@/lib/error-text";
+import { keepsRequestId, useDelegationClient } from "../client";
+import { buildRevokeAuthorizationRequest, createRequestId } from "../requests";
 
 interface DelegationAuthorizationRevokeDialogProps {
 	storeId: string;
 	storeName: string;
-	authorization: DelegationAuthorization;
+	authorization: Authorization;
 	activeSessionCount: number;
 	onClose: () => void;
 	onRevoked: (message: string) => void;
@@ -31,16 +31,11 @@ export default function DelegationAuthorizationRevokeDialog({
 	onClose,
 	onRevoked,
 }: DelegationAuthorizationRevokeDialogProps) {
+	const client = useDelegationClient();
 	const [reason, setReason] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
-	const [idempotencyKey] = useState(() => {
-		try {
-			return createDelegatedOperationIdempotencyKey();
-		} catch {
-			return "";
-		}
-	});
+	const [requestId, setRequestId] = useState(() => createRequestId() ?? "");
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -49,18 +44,33 @@ export default function DelegationAuthorizationRevokeDialog({
 			setError("請填寫撤回理由，它會寫入授權變更歷程。");
 			return;
 		}
-		if (!idempotencyKey) {
+		if (!requestId) {
 			setError("瀏覽器無法建立安全的操作識別碼，請更新瀏覽器後再試。");
 			return;
 		}
 		setError(null);
 		setSubmitting(true);
 		try {
-			const result = await revokeDelegationAuthorization({
+			let result: RevokeAuthorizationResponse;
+			const request = buildRevokeAuthorizationRequest({
+				requestId,
 				storeId,
-				revokeReason: trimmed,
-				idempotencyKey,
+				reason: trimmed,
 			});
+			try {
+				result = await client.revokeAuthorization(request);
+			} catch (caught) {
+				if (
+					!keepsRequestId(
+						caught,
+						DelegationAdminService.method.revokeAuthorization,
+						request,
+					)
+				) {
+					setRequestId(createRequestId() ?? "");
+				}
+				throw caught;
+			}
 			onRevoked(
 				result.alreadyRevoked
 					? "這家店的代行授權先前已被撤回，本次沒有變更。"
@@ -69,12 +79,7 @@ export default function DelegationAuthorizationRevokeDialog({
 						: "已撤回代行授權。",
 			);
 		} catch (caught) {
-			setError(
-				delegationAuthorizationErrorText(
-					caught,
-					"撤回失敗，請重試；重試會沿用同一次請求。",
-				),
-			);
+			setError(errorMessage(caught));
 			setSubmitting(false);
 		}
 	};
@@ -110,12 +115,7 @@ export default function DelegationAuthorizationRevokeDialog({
 				<span>授權對象</span>
 				<strong>{storeName}</strong>
 				<span>Store ID · {storeId}</span>
-				<span>
-					目前範圍 ·{" "}
-					{authorization.grantedCapabilities
-						.map(delegationCapabilityLabel)
-						.join("、")}
-				</span>
+				<span>目前範圍 · {capabilityListText(authorization.capabilities)}</span>
 			</div>
 
 			<div

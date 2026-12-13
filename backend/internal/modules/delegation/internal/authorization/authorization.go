@@ -7,10 +7,12 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -129,18 +131,22 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	}
 	now := m.d.Now()
 	rows, err := q.ListDelegationAuthorizations(ctx, store.ListDelegationAuthorizationsParams{
-		TargetStoreID: f.StoreID, Status: string(f.Status), Now: now, RowOffset: p.Offset(), RowLimit: p.PageSize,
+		TargetStoreID: f.StoreID, Status: string(f.Status), Now: now,
+		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After), RowOffset: p.Offset(), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationAuthorizationPage{}, fmt.Errorf("delegation：列出代行授權：%w", err)
 	}
+	rows, next := model.TrimPage(rows, p, func(r store.DelegationSellerDelegationAuthorization) model.PageKey {
+		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
+	})
 	total, err := q.CountDelegationAuthorizations(ctx, store.CountDelegationAuthorizationsParams{
 		TargetStoreID: f.StoreID, Status: string(f.Status), Now: now,
 	})
 	if err != nil {
 		return model.DelegationAuthorizationPage{}, fmt.Errorf("delegation：計算代行授權數：%w", err)
 	}
-	page := model.DelegationAuthorizationPage{Total: total, Paging: p, Authorizations: []model.DelegationAuthorization{}}
+	page := model.DelegationAuthorizationPage{Total: total, Paging: p, Next: next, Authorizations: []model.DelegationAuthorization{}}
 	admins, err := m.authorizationAdmins(ctx, rows)
 	if err != nil {
 		return model.DelegationAuthorizationPage{}, err
@@ -431,16 +437,20 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.De
 		return model.AuthorizationHistoryPage{}, model.Deny(model.DenialAuthorizationNotFound, "找不到此店家的代行營運授權設定")
 	}
 	rows, err := q.ListDelegationAuthorizationAuditLogs(ctx, store.ListDelegationAuthorizationAuditLogsParams{
-		TargetStoreID: storeID, RowOffset: p.Offset(), RowLimit: p.PageSize,
+		TargetStoreID: storeID, AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
+		RowOffset: p.Offset(), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.AuthorizationHistoryPage{}, fmt.Errorf("delegation：列出治理歷史：%w", err)
 	}
+	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegationAuthorizationAuditLog) model.PageKey {
+		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
+	})
 	total, err := q.CountDelegationAuthorizationAuditLogs(ctx, storeID)
 	if err != nil {
 		return model.AuthorizationHistoryPage{}, fmt.Errorf("delegation：計算治理歷史數：%w", err)
 	}
-	page := model.AuthorizationHistoryPage{Total: total, Paging: p, Entries: []model.AuthorizationAuditEntry{}}
+	page := model.AuthorizationHistoryPage{Total: total, Paging: p, Next: next, Entries: []model.AuthorizationAuditEntry{}}
 	for _, r := range rows {
 		page.Entries = append(page.Entries, toAuthorizationAuditEntry(r))
 	}
@@ -522,4 +532,22 @@ func (m *Module) writeAuthorizationAudit(ctx context.Context, q *store.Queries, 
 		return fmt.Errorf("delegation：寫入治理歷史：%w", err)
 	}
 	return nil
+}
+
+func afterTime(k *model.PageKey) *time.Time {
+	if k == nil {
+		return nil
+	}
+	return &k.CreatedAt
+}
+
+func afterUUID(k *model.PageKey) pgtype.UUID {
+	if k == nil {
+		return pgtype.UUID{}
+	}
+	id, err := uuid.Parse(k.ID)
+	if err != nil {
+		return pgtype.UUID{}
+	}
+	return pgtype.UUID{Bytes: id, Valid: true}
 }

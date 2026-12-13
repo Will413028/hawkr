@@ -91,6 +91,7 @@ func setup(t *testing.T) *fixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "content", Dir: content.Migrations()},
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 	))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	m := content.New(content.Deps{DB: d, Social: noPosts{}, Products: publicProducts{}, Media: &fakeMedia{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})

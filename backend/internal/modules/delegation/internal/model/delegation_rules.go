@@ -60,6 +60,54 @@ func DefaultCapabilities() []Capability {
 
 func (c Capability) Valid() bool { return slices.Contains(Capabilities(), c) }
 
+var capabilityRisks = map[Capability]RiskLevel{
+	CapabilityStorefrontRead:  RiskLow,
+	CapabilityStorefrontWrite: RiskMedium,
+	CapabilityProductsRead:    RiskLow,
+	CapabilityProductsWrite:   RiskMedium,
+	CapabilityProductsPublish: RiskHigh,
+	CapabilityProductsDelete:  RiskHigh,
+	CapabilityPostsRead:       RiskLow,
+	CapabilityPostsWrite:      RiskMedium,
+	CapabilityPostsPublish:    RiskHigh,
+	CapabilityOrdersRead:      RiskHigh,
+	CapabilityMediaUpload:     RiskLow,
+}
+
+var capabilityDependencies = map[Capability][]Capability{
+	CapabilityStorefrontWrite: {CapabilityStorefrontRead},
+	CapabilityProductsWrite:   {CapabilityProductsRead},
+	CapabilityProductsPublish: {CapabilityProductsRead, CapabilityProductsWrite},
+	CapabilityPostsWrite:      {CapabilityPostsRead},
+	CapabilityPostsPublish:    {CapabilityPostsRead, CapabilityPostsWrite},
+}
+
+func (c Capability) RiskLevel() RiskLevel {
+	if r, ok := capabilityRisks[c]; ok {
+		return r
+	}
+	return RiskHigh
+}
+
+func (c Capability) DependsOn() []Capability { return slices.Clone(capabilityDependencies[c]) }
+
+func MissingCapabilityDependencies(caps []Capability) []Capability {
+	have := make(map[Capability]bool, len(caps))
+	for _, c := range caps {
+		have[c] = true
+	}
+	var missing []Capability
+	for _, c := range caps {
+		for _, d := range capabilityDependencies[c] {
+			if !have[d] && !slices.Contains(missing, d) {
+				missing = append(missing, d)
+			}
+		}
+	}
+	slices.Sort(missing)
+	return missing
+}
+
 type DelegationReason string
 
 const (
@@ -201,6 +249,10 @@ func DelegationDenialOf(err error) (*DelegationError, bool) {
 	return e, ok
 }
 
+func DenyWithReason(d DelegationDenial, reason apperr.Reason, format string, args ...any) error {
+	return &DelegationError{Denial: d, err: apperr.FailedPrecondition(format, args...).WithReason(reason)}
+}
+
 func Deny(d DelegationDenial, format string, args ...any) error {
 	return &DelegationError{Denial: d, err: d.newError(format, args...)}
 }
@@ -244,9 +296,26 @@ type StoreState struct {
 	UnavailableText string
 }
 
+type PageKey struct {
+	CreatedAt time.Time
+	ID        string
+}
+
 type DelegationPaging struct {
 	Page     int32
 	PageSize int32
+	After    *PageKey
+}
+
+func (p DelegationPaging) Limit() int32 { return p.PageSize + 1 }
+
+func TrimPage[T any](rows []T, p DelegationPaging, key func(T) PageKey) ([]T, *PageKey) {
+	if int32(len(rows)) <= p.PageSize { //nolint:gosec // page size is at most 50
+		return rows, nil
+	}
+	rows = rows[:p.PageSize]
+	k := key(rows[len(rows)-1])
+	return rows, &k
 }
 
 func (p DelegationPaging) Normalize() (DelegationPaging, error) {
@@ -262,7 +331,12 @@ func (p DelegationPaging) Normalize() (DelegationPaging, error) {
 	return p, nil
 }
 
-func (p DelegationPaging) Offset() int32 { return (p.Page - 1) * p.PageSize }
+func (p DelegationPaging) Offset() int32 {
+	if p.After != nil {
+		return 0
+	}
+	return (p.Page - 1) * p.PageSize
+}
 
 func ValidateCaseReference(ref string) error {
 	if strings.TrimSpace(ref) != ref {
@@ -302,6 +376,9 @@ func ValidateCapabilities(field string, caps []Capability) error {
 			return Deny(DenialInvalidCommand, "%s 不得重複", field)
 		}
 		seen[c] = true
+	}
+	if missing := MissingCapabilityDependencies(caps); len(missing) > 0 {
+		return Deny(DenialInvalidCommand, "%s must include its dependencies: %s", field, strings.Join(FromCapabilities(missing), ", "))
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -767,21 +768,25 @@ WHERE ($1::bigint IS NULL OR a.session_id = $1::bigint)
   AND ($6::text = '' OR a.result = $6::text)
   AND ($7::timestamptz IS NULL OR a.created_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR a.created_at <= $8::timestamptz)
+  AND ($9::timestamptz IS NULL
+       OR (a.created_at, a.id) < ($9::timestamptz, $10::uuid))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $10 OFFSET $9
+LIMIT $12 OFFSET $11
 `
 
 type ListDelegationAuditLogsParams struct {
-	SessionID     *int64
-	ActorAdminID  *int64
-	TargetStoreID *int64
-	Action        string
-	ResourceType  string
-	Result        string
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	RowOffset     int32
-	RowLimit      int32
+	SessionID      *int64
+	ActorAdminID   *int64
+	TargetStoreID  *int64
+	Action         string
+	ResourceType   string
+	Result         string
+	DateFrom       *time.Time
+	DateTo         *time.Time
+	AfterCreatedAt *time.Time
+	AfterID        pgtype.UUID
+	RowOffset      int32
+	RowLimit       int32
 }
 
 type ListDelegationAuditLogsRow struct {
@@ -801,6 +806,8 @@ func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegatio
 		arg.Result,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.AfterCreatedAt,
+		arg.AfterID,
 		arg.RowOffset,
 		arg.RowLimit,
 	)

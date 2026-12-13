@@ -1,0 +1,392 @@
+syntax = "proto3";
+
+package hawkr.admin.delegation.v1alpha1;
+
+import "google/api/field_behavior.proto";
+import "google/api/field_info.proto";
+import "google/protobuf/timestamp.proto";
+import "hawkr/delegation/v1alpha1/delegation.proto";
+
+service DelegationAdminService {
+  rpc PreflightDelegation(PreflightDelegationRequest) returns (PreflightDelegationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc StartDelegation(StartDelegationRequest) returns (StartDelegationResponse);
+
+  rpc CreateDelegationHandoff(CreateDelegationHandoffRequest) returns (CreateDelegationHandoffResponse);
+
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+
+  rpc GetSessionSummary(GetSessionSummaryRequest) returns (GetSessionSummaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListCapabilities(ListCapabilitiesRequest) returns (ListCapabilitiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListAuthorizations(ListAuthorizationsRequest) returns (ListAuthorizationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetAuthorization(GetAuthorizationRequest) returns (GetAuthorizationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GrantAuthorization(GrantAuthorizationRequest) returns (GrantAuthorizationResponse);
+
+  rpc UpdateAuthorization(UpdateAuthorizationRequest) returns (UpdateAuthorizationResponse);
+
+  rpc RevokeAuthorization(RevokeAuthorizationRequest) returns (RevokeAuthorizationResponse);
+
+  rpc ListAuthorizationHistory(ListAuthorizationHistoryRequest) returns (ListAuthorizationHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum PreflightDenial {
+  PREFLIGHT_DENIAL_UNSPECIFIED = 0;
+  PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED = 1;
+  PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE = 2;
+  PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND = 3;
+  PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED = 4;
+  PREFLIGHT_DENIAL_CAPABILITY_DENIED = 5;
+  PREFLIGHT_DENIAL_STORE_NOT_OPERABLE = 6;
+  PREFLIGHT_DENIAL_STORE_CLOSED = 7;
+  PREFLIGHT_DENIAL_ACTOR_BUSY = 8;
+  PREFLIGHT_DENIAL_STORE_BUSY = 9;
+}
+
+enum AuditOrigin {
+  AUDIT_ORIGIN_UNSPECIFIED = 0;
+  AUDIT_ORIGIN_INTERACTIVE = 1;
+  AUDIT_ORIGIN_SCHEDULED = 2;
+}
+
+enum AuthorizationSource {
+  AUTHORIZATION_SOURCE_UNSPECIFIED = 0;
+  AUTHORIZATION_SOURCE_CONTRACT = 1;
+  AUTHORIZATION_SOURCE_TICKET = 2;
+  AUTHORIZATION_SOURCE_PLATFORM_POLICY = 3;
+}
+
+enum AuthorizationAction {
+  AUTHORIZATION_ACTION_UNSPECIFIED = 0;
+  AUTHORIZATION_ACTION_GRANT = 1;
+  AUTHORIZATION_ACTION_REINSTATE = 2;
+  AUTHORIZATION_ACTION_UPDATE = 3;
+  AUTHORIZATION_ACTION_REVOKE = 4;
+}
+
+enum AuthorizationStatusFilter {
+  AUTHORIZATION_STATUS_FILTER_UNSPECIFIED = 0;
+  AUTHORIZATION_STATUS_FILTER_EFFECTIVE = 1;
+  AUTHORIZATION_STATUS_FILTER_INEFFECTIVE = 2;
+}
+
+enum GrantOutcome {
+  GRANT_OUTCOME_UNSPECIFIED = 0;
+  GRANT_OUTCOME_CREATED = 1;
+  GRANT_OUTCOME_REINSTATED = 2;
+}
+
+message Target {
+  string store_id = 1;
+  string seller_account_id = 2;
+  string store_name = 3;
+}
+
+message Actor {
+  string admin_id = 1;
+  string display_name = 2;
+}
+
+message ReasonOption {
+  hawkr.delegation.v1alpha1.DelegationReason reason = 1;
+  bool case_reference_required = 2;
+}
+
+message Session {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string display_code = 2;
+  Target target = 3;
+  Actor actor = 4;
+  hawkr.delegation.v1alpha1.DelegationReason reason = 5;
+  string case_reference = 6;
+  repeated hawkr.delegation.v1alpha1.Capability capabilities = 7;
+  google.protobuf.Timestamp issue_time = 8;
+  google.protobuf.Timestamp expire_time = 9;
+  google.protobuf.Timestamp end_time = 10;
+  hawkr.delegation.v1alpha1.DelegationStatus status = 11;
+  int32 revision = 12;
+  google.protobuf.Timestamp revoke_time = 13;
+  optional string revoked_by_admin_id = 14;
+  optional string revoked_by_display_name = 15;
+  optional string revoke_reason = 16;
+}
+
+message SessionSummary {
+  Session session = 1;
+  int32 duration_seconds = 2;
+  int32 operation_count = 3;
+  int32 risk_operation_count = 4;
+  int32 pending_audit_count = 5;
+  int32 fulfillment_action_count = 6;
+  int32 finance_action_count = 7;
+  int32 audit_retention_days = 8;
+}
+
+message ChangedField {
+  string field = 1;
+  string label = 2;
+  string before = 3;
+  string after = 4;
+}
+
+message AuditLog {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string session_id = 2;
+  google.protobuf.Timestamp create_time = 3;
+  google.protobuf.Timestamp confirm_time = 4;
+  Actor actor = 5;
+  Target target = 6;
+  hawkr.delegation.v1alpha1.AuditAction action = 7;
+  hawkr.delegation.v1alpha1.RiskLevel risk_level = 8;
+  hawkr.delegation.v1alpha1.Capability capability = 9;
+  hawkr.delegation.v1alpha1.AuditResourceType resource_type = 10;
+  string resource_id = 11;
+  string resource_name = 12;
+  hawkr.delegation.v1alpha1.DelegationReason reason = 13;
+  string case_reference = 14;
+  hawkr.delegation.v1alpha1.AuditResult result = 15;
+  string failure_reason = 16;
+  optional int64 resource_version_before = 17;
+  optional int64 resource_version_after = 18;
+  repeated ChangedField changed_fields = 19;
+  string correlation_id = 20;
+  string request_id = 21;
+  AuditOrigin origin = 22;
+  string user_agent = 23;
+}
+
+message CapabilityDescriptor {
+  hawkr.delegation.v1alpha1.Capability capability = 1;
+  hawkr.delegation.v1alpha1.RiskLevel risk_level = 2;
+  repeated hawkr.delegation.v1alpha1.Capability depends_on = 3;
+}
+
+message Authorization {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string store_id = 2;
+  AuthorizationSource source = 3;
+  string source_reference = 4;
+  repeated hawkr.delegation.v1alpha1.Capability capabilities = 5;
+  google.protobuf.Timestamp effective_from = 6;
+  google.protobuf.Timestamp effective_until = 7;
+  string approved_by_admin_id = 8;
+  string approved_by_display_name = 9;
+  google.protobuf.Timestamp approve_time = 10;
+  google.protobuf.Timestamp revoke_time = 11;
+  optional string revoked_by_admin_id = 12;
+  optional string revoked_by_display_name = 13;
+  optional string revoke_reason = 14;
+  bool effective = 15;
+  google.protobuf.Timestamp create_time = 16;
+  google.protobuf.Timestamp update_time = 17;
+}
+
+message AuthorizationHistoryEntry {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string authorization_id = 2;
+  string store_id = 3;
+  AuthorizationAction action = 4;
+  string actor_admin_id = 5;
+  string actor_display_name = 6;
+  string operation_reason = 7;
+  optional AuthorizationSource source = 8;
+  optional string source_reference = 9;
+  repeated hawkr.delegation.v1alpha1.Capability capabilities_before = 10;
+  repeated hawkr.delegation.v1alpha1.Capability capabilities_after = 11;
+  google.protobuf.Timestamp effective_until_before = 12;
+  google.protobuf.Timestamp effective_until_after = 13;
+  google.protobuf.Timestamp create_time = 14;
+}
+
+message PreflightDelegationRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message PreflightDelegationResponse {
+  bool allowed = 1;
+  optional PreflightDenial denial = 2;
+  Target target = 3;
+  Actor actor = 4;
+  repeated ReasonOption reason_options = 5;
+  repeated hawkr.delegation.v1alpha1.Capability capabilities = 6;
+  int32 ttl_seconds = 7;
+  int32 idle_seconds = 8;
+  bool case_reference_required = 9;
+}
+
+message StartDelegationRequest {
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+  string store_id = 2 [(google.api.field_behavior) = REQUIRED];
+  hawkr.delegation.v1alpha1.DelegationReason reason = 3 [(google.api.field_behavior) = REQUIRED];
+  string case_reference = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated hawkr.delegation.v1alpha1.Capability capabilities = 5 [(google.api.field_behavior) = REQUIRED];
+  optional int32 ttl_seconds = 6;
+}
+
+message StartDelegationResponse {
+  Session session = 1;
+}
+
+message CreateDelegationHandoffRequest {
+  string session_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message CreateDelegationHandoffResponse {
+  string handoff_url = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListSessionsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  string admin_id = 3;
+  string store_id = 4;
+  string display_code = 5;
+  google.protobuf.Timestamp issue_time_start = 6;
+  google.protobuf.Timestamp issue_time_end = 7;
+}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message RevokeSessionRequest {
+  string session_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string reason = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RevokeSessionResponse {
+  Session session = 1;
+}
+
+message GetSessionSummaryRequest {
+  string session_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetSessionSummaryResponse {
+  SessionSummary summary = 1;
+}
+
+message ListAuditLogsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  string session_id = 3;
+  string admin_id = 4;
+  string store_id = 5;
+  hawkr.delegation.v1alpha1.AuditAction action = 6;
+  hawkr.delegation.v1alpha1.AuditResourceType resource_type = 7;
+  hawkr.delegation.v1alpha1.AuditResult result = 8;
+  google.protobuf.Timestamp create_time_start = 9;
+  google.protobuf.Timestamp create_time_end = 10;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLog audit_logs = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message ListCapabilitiesRequest {}
+
+message ListCapabilitiesResponse {
+  repeated CapabilityDescriptor capabilities = 1;
+}
+
+message ListAuthorizationsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  AuthorizationStatusFilter status = 3;
+  string store_id = 4;
+}
+
+message ListAuthorizationsResponse {
+  repeated Authorization authorizations = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message GetAuthorizationRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetAuthorizationResponse {
+  optional Authorization authorization = 1;
+  int32 active_session_count = 2;
+}
+
+message GrantAuthorizationRequest {
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+  string store_id = 2 [(google.api.field_behavior) = REQUIRED];
+  AuthorizationSource source = 3 [(google.api.field_behavior) = REQUIRED];
+  string source_reference = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated hawkr.delegation.v1alpha1.Capability capabilities = 5 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.Timestamp effective_until = 6;
+  string operation_reason = 7 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GrantAuthorizationResponse {
+  Authorization authorization = 1;
+  GrantOutcome outcome = 2;
+}
+
+message UpdateAuthorizationRequest {
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+  string store_id = 2 [(google.api.field_behavior) = REQUIRED];
+  AuthorizationSource source = 3 [(google.api.field_behavior) = REQUIRED];
+  string source_reference = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated hawkr.delegation.v1alpha1.Capability capabilities = 5 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.Timestamp effective_until = 6;
+  string operation_reason = 7 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateAuthorizationResponse {
+  Authorization authorization = 1;
+}
+
+message RevokeAuthorizationRequest {
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+  string store_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RevokeAuthorizationResponse {
+  Authorization authorization = 1;
+  bool already_revoked = 2;
+  repeated string revoked_session_ids = 3;
+}
+
+message ListAuthorizationHistoryRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListAuthorizationHistoryResponse {
+  repeated AuthorizationHistoryEntry entries = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}

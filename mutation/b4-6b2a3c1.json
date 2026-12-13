@@ -64,15 +64,6 @@
       "why": "共用文案目錄接受 reasons 段，reason 句子可能出現在 client 的 TS 輸出"
     },
     {
-      "id": "admin-audit-action-set-drops-a-product-action",
-      "stack": "admin",
-      "file": "admin/src/features/delegated-operations/governance.ts",
-      "old": "\t\"PRODUCT_DRAFT\",\n",
-      "new": "",
-      "test": "tests/delegated-operation-all-audit-logs.test.ts 商品刪除、庫存調整、庫存設定、存為草稿的稽核列可以解析",
-      "why": "admin 的稽核動作封閉值域少了 PRODUCT_DRAFT，含該動作的頁面被 parser 整頁拒絕"
-    },
-    {
       "id": "gateway-audit-filter-drops-a-product-action",
       "stack": "go:backend/gateway",
       "file": "backend/gateway/internal/codemeta/codemeta.go",
@@ -89,15 +80,6 @@
       "new": "\"AUDIT_CORRECTION\": {},",
       "test": "internal/codemeta ^TestDelegationAuditActionFilterKnowsTheProductActionsAddedWithTheCatalogMigration$",
       "why": "gateway 的稽核動作篩選集少了 MEDIA_UPLOAD，該動作的篩選被當成未知值拒絕"
-    },
-    {
-      "id": "admin-product-stock-set-label-removed",
-      "stack": "admin",
-      "file": "admin/src/features/delegated-operations/labels.ts",
-      "old": "\t\tPRODUCT_STOCK_SET: \"設定商品庫存\",\n",
-      "new": "",
-      "test": "tests/delegated-operation-audit-display.test.ts 商品刪除、庫存調整、庫存設定、存為草稿各自顯示對應的中文標籤",
-      "why": "PRODUCT_STOCK_SET 沒有中文標籤，稽核列與動作下拉退回顯示原始代碼"
     },
     {
       "id": "apperr-literals-reasoned-not-exempt",

@@ -552,6 +552,70 @@ func (q *Queries) InsertDelegationSession(ctx context.Context, arg InsertDelegat
 	return i, err
 }
 
+const issueDelegationHandoff = `-- name: IssueDelegationHandoff :one
+UPDATE delegation.delegated_operation_sessions
+SET handoff_code_hash = $1, handoff_expires_at = $2::timestamptz
+WHERE id = $3 AND actor_admin_id = $4
+  AND credential_hash IS NULL
+  AND status = 'ACTIVE' AND ended_at IS NULL
+  AND $5::timestamptz < expires_at
+  AND last_active_at > $6::timestamptz
+RETURNING id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, idempotency_key, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
+`
+
+type IssueDelegationHandoffParams struct {
+	HandoffCodeHash  []byte
+	HandoffExpiresAt time.Time
+	ID               int64
+	ActorAdminID     int64
+	Now              time.Time
+	IdleSince        time.Time
+}
+
+func (q *Queries) IssueDelegationHandoff(ctx context.Context, arg IssueDelegationHandoffParams) (DelegationDelegatedOperationSession, error) {
+	row := q.db.QueryRow(ctx, issueDelegationHandoff,
+		arg.HandoffCodeHash,
+		arg.HandoffExpiresAt,
+		arg.ID,
+		arg.ActorAdminID,
+		arg.Now,
+		arg.IdleSince,
+	)
+	var i DelegationDelegatedOperationSession
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayCode,
+		&i.CredentialHash,
+		&i.HandoffCodeHash,
+		&i.HandoffExpiresAt,
+		&i.ActorAdminID,
+		&i.ActorDisplayName,
+		&i.TargetStoreID,
+		&i.TargetSellerAccountID,
+		&i.TargetStoreName,
+		&i.ReasonCode,
+		&i.ReasonLabel,
+		&i.CaseReference,
+		&i.Capabilities,
+		&i.IssuedAt,
+		&i.ExpiresAt,
+		&i.LastActiveAt,
+		&i.EndedAt,
+		&i.RevokedAt,
+		&i.RevokedByAdminID,
+		&i.RevokeReason,
+		&i.Status,
+		&i.Revision,
+		&i.IdempotencyKey,
+		&i.CreateRequestID,
+		&i.CreateCorrelationID,
+		&i.CreateUserAgent,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listDelegationSessions = `-- name: ListDelegationSessions :many
 SELECT s.id, s.display_code, s.credential_hash, s.handoff_code_hash, s.handoff_expires_at, s.actor_admin_id, s.actor_display_name, s.target_store_id, s.target_seller_account_id, s.target_store_name, s.reason_code, s.reason_label, s.case_reference, s.capabilities, s.issued_at, s.expires_at, s.last_active_at, s.ended_at, s.revoked_at, s.revoked_by_admin_id, s.revoke_reason, s.status, s.revision, s.idempotency_key, s.create_request_id, s.create_correlation_id, s.create_user_agent, s.created_at, s.updated_at
 FROM delegation.delegated_operation_sessions s
@@ -560,18 +624,22 @@ WHERE ($1::bigint IS NULL OR s.actor_admin_id = $1::bigint)
   AND ($3::text = '' OR s.display_code = $3::text)
   AND ($4::timestamptz IS NULL OR s.issued_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR s.issued_at <= $5::timestamptz)
+  AND ($6::timestamptz IS NULL
+       OR (s.created_at, s.id) < ($6::timestamptz, $7::bigint))
 ORDER BY s.created_at DESC, s.id DESC
-LIMIT $7 OFFSET $6
+LIMIT $9 OFFSET $8
 `
 
 type ListDelegationSessionsParams struct {
-	ActorAdminID  *int64
-	TargetStoreID *int64
-	DisplayCode   string
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	RowOffset     int32
-	RowLimit      int32
+	ActorAdminID   *int64
+	TargetStoreID  *int64
+	DisplayCode    string
+	DateFrom       *time.Time
+	DateTo         *time.Time
+	AfterCreatedAt *time.Time
+	AfterID        *int64
+	RowOffset      int32
+	RowLimit       int32
 }
 
 func (q *Queries) ListDelegationSessions(ctx context.Context, arg ListDelegationSessionsParams) ([]DelegationDelegatedOperationSession, error) {
@@ -581,6 +649,8 @@ func (q *Queries) ListDelegationSessions(ctx context.Context, arg ListDelegation
 		arg.DisplayCode,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.AfterCreatedAt,
+		arg.AfterID,
 		arg.RowOffset,
 		arg.RowLimit,
 	)

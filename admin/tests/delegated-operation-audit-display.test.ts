@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import {
+	AuthorizationSource,
+	GrantOutcome,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import {
+	AuditAction,
+	AuditResult,
+	Capability,
+	DelegationStatus,
+	RiskLevel,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import {
 	auditConfirmationText,
 	delegationScopeDelta,
@@ -8,9 +20,18 @@ import {
 	sessionEndText,
 } from "../src/features/delegated-operations/format";
 import {
-	DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS,
+	auditActionText,
+	auditDiffSummaryEmptyText,
+	auditNoDiffNoticeText,
+	auditPendingNoticeText,
+	authorizationSourceHint,
 	delegatedAuditResourceDisplay,
+	grantSavedText,
+	riskBadgeText,
+	sessionOpenEndText,
 } from "../src/features/delegated-operations/labels";
+
+const ENDED = timestampFromDate(new Date("2026-08-16T12:14:53Z"));
 
 test("有名稱時顯示名稱", () => {
 	assert.equal(
@@ -103,50 +124,84 @@ test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要�
 	}
 });
 
-test("表格「變更摘要」欄的 FAILED 文案仍是「未寫入」（衝突只由稽核狀態那一側讓開）", async () => {
-	const source = await readFile(
-		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
-		"utf8",
+test("只由單一列舉值決定的句子來自共用目錄", () => {
+	assert.equal(auditDiffSummaryEmptyText(AuditResult.FAILED), "未寫入");
+	assert.equal(auditDiffSummaryEmptyText(AuditResult.PENDING), "結果未確認");
+	assert.equal(auditDiffSummaryEmptyText(AuditResult.SUCCEEDED), "無欄位差異");
+	assert.equal(
+		auditNoDiffNoticeText(AuditResult.FAILED),
+		"這次操作未寫入，因此沒有欄位差異。",
 	);
-	assert.match(source, /case "FAILED":\s*\n\s*return "未寫入";/u);
+	assert.equal(
+		auditPendingNoticeText(AuditResult.PENDING),
+		"尚未收到結果確認，這一筆不計入成功數。",
+	);
+	assert.equal(auditPendingNoticeText(AuditResult.FAILED), undefined);
+	assert.equal(riskBadgeText(RiskLevel.HIGH), "風險操作");
+	assert.equal(riskBadgeText(RiskLevel.MEDIUM), undefined);
+	assert.equal(grantSavedText(GrantOutcome.REINSTATED), "已重新開通代行授權。");
+	assert.equal(grantSavedText(GrantOutcome.CREATED), "已開通代行授權。");
+	assert.equal(
+		authorizationSourceHint(AuthorizationSource.CONTRACT),
+		"填合約編號",
+	);
+	assert.equal(
+		authorizationSourceHint(AuthorizationSource.TICKET),
+		"填工單或案件編號",
+	);
+	assert.equal(
+		authorizationSourceHint(AuthorizationSource.PLATFORM_POLICY),
+		"填政策文號",
+	);
+	assert.equal(sessionOpenEndText(DelegationStatus.ACTIVE), "尚未結束");
+	assert.equal(sessionOpenEndText(DelegationStatus.REVOKED), undefined);
 });
 
 test("已撤銷／已到期但沒有 endedAt 時，不得宣稱「尚未結束」", () => {
-	assert.equal(sessionEndText(null, "revoked"), "已撤銷（未記錄時刻）");
-	assert.equal(sessionEndText(null, "expired"), "已結束（未記錄時刻）");
+	assert.equal(
+		sessionEndText(undefined, DelegationStatus.REVOKED),
+		"已撤銷（未記錄時刻）",
+	);
+	assert.equal(
+		sessionEndText(undefined, DelegationStatus.EXPIRED),
+		"已結束（未記錄時刻）",
+	);
 });
 
 test("真的還在進行時才說「尚未結束」；有 endedAt 一律顯示時刻", () => {
-	assert.equal(sessionEndText(null, "active"), "尚未結束");
+	assert.equal(sessionEndText(undefined, DelegationStatus.ACTIVE), "尚未結束");
+	assert.notEqual(sessionEndText(ENDED, DelegationStatus.REVOKED), "尚未結束");
 	assert.notEqual(
-		sessionEndText("2026-08-16T12:14:53Z", "revoked"),
-		"尚未結束",
-	);
-	assert.notEqual(
-		sessionEndText("2026-08-16T12:14:53Z", "revoked"),
+		sessionEndText(ENDED, DelegationStatus.REVOKED),
 		"已撤銷（未記錄時刻）",
 	);
 });
 
 test("已撤銷但沒有 endedAt 時，工作時長不得印出一個以「現在」為右端的秒數", () => {
 	assert.equal(
-		sessionDurationText(48, null, "revoked"),
+		sessionDurationText(48, undefined, DelegationStatus.REVOKED),
 		"未知（撤銷未記錄結束時刻）",
 	);
 });
 
 test("右端釘得住的三種情形照印秒數，不因為守門而漏掉真的量得到的時長", () => {
 	assert.equal(
-		sessionDurationText(48, "2026-08-16T12:22:45Z", "revoked"),
+		sessionDurationText(48, ENDED, DelegationStatus.REVOKED),
 		"48 秒",
 	);
-	assert.equal(sessionDurationText(900, null, "expired"), "15 分 0 秒");
-	assert.equal(sessionDurationText(48, null, "active"), "48 秒");
+	assert.equal(
+		sessionDurationText(900, undefined, DelegationStatus.EXPIRED),
+		"15 分 0 秒",
+	);
+	assert.equal(
+		sessionDurationText(48, undefined, DelegationStatus.ACTIVE),
+		"48 秒",
+	);
 });
 
 test("同一組輸入下，兩列不得一列說時刻沒記、另一列照報一個量過的秒數", () => {
-	const end = sessionEndText(null, "revoked");
-	const duration = sessionDurationText(48, null, "revoked");
+	const end = sessionEndText(undefined, DelegationStatus.REVOKED);
+	const duration = sessionDurationText(48, undefined, DelegationStatus.REVOKED);
 	assert.match(end, /未記錄時刻/u);
 	assert.doesNotMatch(
 		duration,
@@ -166,53 +221,58 @@ test("摘要卡的工作時長走 sessionDurationText，且三個參數都傳", 
 		.replace(/^[ \t]*\/\/.*$/gmu, "");
 	assert.match(
 		code,
-		/sessionDurationText\(\s*report\.durationSeconds,\s*report\.endedAt,\s*report\.status,?\s*\)/u,
+		/sessionDurationText\(\s*report\.durationSeconds,\s*session\.endTime,\s*session\.status,?\s*\)/u,
 		"工作時長沒有同時吃進 endedAt 與 status ⇒ 它無從得知右端是不是 now",
 	);
 	assert.doesNotMatch(code, /function formatDuration\b/u);
 });
 
 test("範圍差異：新增／移除／同時增減／未變／首次開通各自算得出來", () => {
+	const { PRODUCTS_READ, PRODUCTS_WRITE, POSTS_READ, ORDERS_READ } = Capability;
 	assert.deepEqual(
-		delegationScopeDelta(
-			["products.read"],
-			["products.read", "products.write"],
-		),
-		{ added: ["products.write"], removed: [] },
+		delegationScopeDelta([PRODUCTS_READ], [PRODUCTS_READ, PRODUCTS_WRITE]),
+		{ added: [PRODUCTS_WRITE], removed: [] },
+	);
+	assert.deepEqual(
+		delegationScopeDelta([PRODUCTS_READ, PRODUCTS_WRITE], [PRODUCTS_READ]),
+		{ added: [], removed: [PRODUCTS_WRITE] },
 	);
 	assert.deepEqual(
 		delegationScopeDelta(
-			["products.read", "products.write"],
-			["products.read"],
+			[PRODUCTS_READ, POSTS_READ],
+			[PRODUCTS_READ, ORDERS_READ],
 		),
-		{ added: [], removed: ["products.write"] },
+		{ added: [ORDERS_READ], removed: [POSTS_READ] },
 	);
-	assert.deepEqual(
-		delegationScopeDelta(
-			["products.read", "posts.read"],
-			["products.read", "orders.read"],
-		),
-		{ added: ["orders.read"], removed: ["posts.read"] },
-	);
-	assert.deepEqual(delegationScopeDelta(["products.read"], ["products.read"]), {
+	assert.deepEqual(delegationScopeDelta([PRODUCTS_READ], [PRODUCTS_READ]), {
 		added: [],
 		removed: [],
 	});
-	assert.deepEqual(
-		delegationScopeDelta([], ["products.read", "products.write"]),
-		{ added: ["products.read", "products.write"], removed: [] },
-	);
-	assert.deepEqual(delegationScopeDelta(["products.read"], []), {
+	assert.deepEqual(delegationScopeDelta([], [PRODUCTS_READ, PRODUCTS_WRITE]), {
+		added: [PRODUCTS_READ, PRODUCTS_WRITE],
+		removed: [],
+	});
+	assert.deepEqual(delegationScopeDelta([PRODUCTS_READ], []), {
 		added: [],
-		removed: ["products.read"],
+		removed: [PRODUCTS_READ],
 	});
 });
 
 test("順序沿用來源陣列，不另行排序", () => {
 	assert.deepEqual(
-		delegationScopeDelta([], ["posts.publish", "products.read", "orders.read"])
-			.added,
-		["posts.publish", "products.read", "orders.read"],
+		delegationScopeDelta(
+			[],
+			[
+				Capability.POSTS_PUBLISH,
+				Capability.PRODUCTS_READ,
+				Capability.ORDERS_READ,
+			],
+		).added,
+		[
+			Capability.POSTS_PUBLISH,
+			Capability.PRODUCTS_READ,
+			Capability.ORDERS_READ,
+		],
 	);
 });
 
@@ -288,14 +348,15 @@ test("理由欄有自己的下限與換行規則，且兩張表都掛上了", as
 	}
 });
 
-test("商品刪除、庫存調整、庫存設定、存為草稿各自顯示對應的中文標籤", () => {
-	const expected: Record<string, string> = {
-		PRODUCT_DELETE: "刪除商品",
-		PRODUCT_STOCK_ADJUST: "調整商品庫存",
-		PRODUCT_STOCK_SET: "設定商品庫存",
-		PRODUCT_DRAFT: "商品存為草稿",
-	};
-	for (const [action, label] of Object.entries(expected)) {
-		assert.equal(DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS[action], label);
+test("商品刪除、庫存調整、庫存設定、存為草稿各自顯示共用文案目錄的中文標籤", () => {
+	const expected: Array<[AuditAction, string]> = [
+		[AuditAction.PRODUCT_DELETE, "刪除商品"],
+		[AuditAction.PRODUCT_STOCK_ADJUST, "調整庫存"],
+		[AuditAction.PRODUCT_STOCK_SET, "設定庫存"],
+		[AuditAction.PRODUCT_DRAFT, "商品轉為草稿"],
+		[AuditAction.MEDIA_UPLOAD, "上傳檔案（被拒絕）"],
+	];
+	for (const [action, label] of expected) {
+		assert.equal(auditActionText(action), label);
 	}
 });

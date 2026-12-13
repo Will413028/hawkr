@@ -72,6 +72,9 @@
     "CRM_TAG_NAME_TAKEN": {
       "message": "A tag with this name already exists."
     },
+    "DELEGATION_HANDOFF_UNAVAILABLE": {
+      "message": "This delegation can no longer hand off. Please start a new one."
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "This request was already sent with different content. Please start the action again."
     },

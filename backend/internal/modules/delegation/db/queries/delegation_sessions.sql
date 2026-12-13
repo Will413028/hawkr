@@ -110,6 +110,16 @@ WHERE handoff_code_hash = sqlc.arg(handoff_code_hash)
   AND last_active_at > sqlc.arg(idle_since)::timestamptz
 RETURNING *;
 
+-- name: IssueDelegationHandoff :one
+UPDATE delegation.delegated_operation_sessions
+SET handoff_code_hash = sqlc.arg(handoff_code_hash), handoff_expires_at = sqlc.arg(handoff_expires_at)::timestamptz
+WHERE id = sqlc.arg(id) AND actor_admin_id = sqlc.arg(actor_admin_id)
+  AND credential_hash IS NULL
+  AND status = 'ACTIVE' AND ended_at IS NULL
+  AND sqlc.arg(now)::timestamptz < expires_at
+  AND last_active_at > sqlc.arg(idle_since)::timestamptz
+RETURNING *;
+
 -- name: ReissueDelegationHandoff :one
 UPDATE delegation.delegated_operation_sessions
 SET handoff_code_hash = sqlc.arg(handoff_code_hash), handoff_expires_at = sqlc.arg(handoff_expires_at)::timestamptz
@@ -202,6 +212,8 @@ WHERE (sqlc.narg(actor_admin_id)::bigint IS NULL OR s.actor_admin_id = sqlc.narg
   AND (sqlc.arg(display_code)::text = '' OR s.display_code = sqlc.arg(display_code)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR s.issued_at <= sqlc.narg(date_to)::timestamptz)
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (s.created_at, s.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::bigint))
 ORDER BY s.created_at DESC, s.id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

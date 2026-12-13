@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -290,18 +291,28 @@ func (q *Queries) InsertDelegationAuthorizationAuditLog(ctx context.Context, arg
 const listDelegationAuthorizationAuditLogs = `-- name: ListDelegationAuthorizationAuditLogs :many
 SELECT id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason, source, source_reference, capabilities_before, capabilities_after, effective_until_before, effective_until_after, idempotency_key, request_id, correlation_id, created_at FROM delegation.delegation_authorization_audit_logs
 WHERE target_store_id = $1
+  AND ($2::timestamptz IS NULL
+       OR (created_at, id) < ($2::timestamptz, $3::uuid))
 ORDER BY created_at DESC, id DESC
-LIMIT $3 OFFSET $2
+LIMIT $5 OFFSET $4
 `
 
 type ListDelegationAuthorizationAuditLogsParams struct {
-	TargetStoreID int64
-	RowOffset     int32
-	RowLimit      int32
+	TargetStoreID  int64
+	AfterCreatedAt *time.Time
+	AfterID        pgtype.UUID
+	RowOffset      int32
+	RowLimit       int32
 }
 
 func (q *Queries) ListDelegationAuthorizationAuditLogs(ctx context.Context, arg ListDelegationAuthorizationAuditLogsParams) ([]DelegationDelegationAuthorizationAuditLog, error) {
-	rows, err := q.db.Query(ctx, listDelegationAuthorizationAuditLogs, arg.TargetStoreID, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.Query(ctx, listDelegationAuthorizationAuditLogs,
+		arg.TargetStoreID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -348,16 +359,20 @@ WHERE a.target_store_id IS NOT NULL
           = (a.revoked_at IS NULL
              AND a.effective_from <= $3::timestamptz
              AND (a.effective_until IS NULL OR a.effective_until > $3::timestamptz)))
+  AND ($4::timestamptz IS NULL
+       OR (a.created_at, a.id) < ($4::timestamptz, $5::uuid))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $5 OFFSET $4
+LIMIT $7 OFFSET $6
 `
 
 type ListDelegationAuthorizationsParams struct {
-	TargetStoreID *int64
-	Status        string
-	Now           time.Time
-	RowOffset     int32
-	RowLimit      int32
+	TargetStoreID  *int64
+	Status         string
+	Now            time.Time
+	AfterCreatedAt *time.Time
+	AfterID        pgtype.UUID
+	RowOffset      int32
+	RowLimit       int32
 }
 
 func (q *Queries) ListDelegationAuthorizations(ctx context.Context, arg ListDelegationAuthorizationsParams) ([]DelegationSellerDelegationAuthorization, error) {
@@ -365,6 +380,8 @@ func (q *Queries) ListDelegationAuthorizations(ctx context.Context, arg ListDele
 		arg.TargetStoreID,
 		arg.Status,
 		arg.Now,
+		arg.AfterCreatedAt,
+		arg.AfterID,
 		arg.RowOffset,
 		arg.RowLimit,
 	)

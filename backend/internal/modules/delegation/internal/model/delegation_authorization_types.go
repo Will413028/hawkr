@@ -119,6 +119,7 @@ type DelegationAuthorizationPage struct {
 	Authorizations []DelegationAuthorization
 	Total          int64
 	Paging         DelegationPaging
+	Next           *PageKey
 }
 
 type DelegationAuthorizationPanel struct {
@@ -170,4 +171,5 @@ type AuthorizationHistoryPage struct {
 	Entries []AuthorizationAuditEntry
 	Total   int64
 	Paging  DelegationPaging
+	Next    *PageKey
 }

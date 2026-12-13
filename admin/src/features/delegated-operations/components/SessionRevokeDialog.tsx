@@ -1,36 +1,28 @@
 "use client";
 
+import type { Session } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
-import {
-	createDelegatedOperationIdempotencyKey,
-	DelegatedOperationClientError,
-	revokeDelegatedSession,
-} from "@/services/delegated-operations";
-import type { DelegatedSessionReport } from "../governance";
+import { errorMessage } from "@/lib/error-text";
+import { useDelegationClient } from "../client";
+import { buildRevokeSessionRequest } from "../requests";
 
 interface SessionRevokeDialogProps {
-	report: DelegatedSessionReport;
+	session: Session;
 	onClose: () => void;
 	onRevoked: () => void;
 }
 
 export default function SessionRevokeDialog({
-	report,
+	session,
 	onClose,
 	onRevoked,
 }: SessionRevokeDialogProps) {
+	const client = useDelegationClient();
 	const [reason, setReason] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
-	const [idempotencyKey] = useState(() => {
-		try {
-			return createDelegatedOperationIdempotencyKey();
-		} catch {
-			return "";
-		}
-	});
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -39,25 +31,15 @@ export default function SessionRevokeDialog({
 			setError("請填寫撤銷理由，它會寫入治理紀錄。");
 			return;
 		}
-		if (!idempotencyKey) {
-			setError("瀏覽器無法建立安全的操作識別碼，請更新瀏覽器後再試。");
-			return;
-		}
 		setError(null);
 		setSubmitting(true);
 		try {
-			await revokeDelegatedSession({
-				sessionId: report.sessionId,
-				revokeReason: trimmed,
-				idempotencyKey,
-			});
+			await client.revokeSession(
+				buildRevokeSessionRequest(session.id, trimmed),
+			);
 			onRevoked();
 		} catch (caught) {
-			setError(
-				caught instanceof DelegatedOperationClientError
-					? `${caught.message}${caught.traceId ? `（追蹤編號 ${caught.traceId}）` : ""}`
-					: "撤銷失敗，請重試；重試會沿用同一次請求。",
-			);
+			setError(errorMessage(caught));
 			setSubmitting(false);
 		}
 	};
@@ -91,11 +73,11 @@ export default function SessionRevokeDialog({
 		>
 			<div className="adm-audit-revoke-target">
 				<span>工作階段</span>
-				<strong>{report.displayCode}</strong>
+				<strong>{session.displayCode}</strong>
 				<span>
-					{report.target.storeName}（{report.target.storeId}）
+					{session.target?.storeName}（{session.target?.storeId}）
 				</span>
-				<span>操作者 · {report.actor.displayName}</span>
+				<span>操作者 · {session.actor?.displayName}</span>
 			</div>
 			<div className="adm-operation-field adm-operation-field--wide">
 				<label htmlFor="adm-revoke-reason">撤銷理由（必填）</label>

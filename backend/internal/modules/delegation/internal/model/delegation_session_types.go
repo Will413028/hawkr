@@ -111,3 +111,13 @@ type AuditSessionInput struct {
 	Origin AuditOrigin
 	Now    time.Time
 }
+
+type IssueHandoffInput struct {
+	SessionID int64
+	AdminID   int64
+}
+
+type IssuedHandoff struct {
+	HandoffCode string
+	Session     DelegationSession
+}

@@ -118,6 +118,8 @@ WHERE (sqlc.narg(session_id)::bigint IS NULL OR a.session_id = sqlc.narg(session
   AND (sqlc.arg(result)::text = '' OR a.result = sqlc.arg(result)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR a.created_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR a.created_at <= sqlc.narg(date_to)::timestamptz)
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (a.created_at, a.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

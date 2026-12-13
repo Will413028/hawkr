@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -280,6 +281,35 @@ func sameStartPayload(s store.DelegationDelegatedOperationSession, in model.Star
 		return false
 	}
 	return s.ExpiresAt.Sub(s.IssuedAt) == time.Duration(in.TTLSeconds)*time.Second
+}
+
+func (m *Module) IssueDelegationHandoff(ctx context.Context, in model.IssueHandoffInput) (model.IssuedHandoff, error) {
+	now := m.d.Now()
+	code := model.NewHandoffCode()
+	var out model.IssuedHandoff
+	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := m.q(ctx)
+		row, err := q.IssueDelegationHandoff(ctx, store.IssueDelegationHandoffParams{
+			HandoffCodeHash: model.TokenHash(code), HandoffExpiresAt: now.Truncate(time.Second).Add(model.DelegationHandoffTTL),
+			ID: in.SessionID, ActorAdminID: in.AdminID, Now: now, IdleSince: model.IdleSince(now),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			existing, gerr := q.GetDelegationSession(ctx, in.SessionID)
+			if errors.Is(gerr, pgx.ErrNoRows) || (gerr == nil && existing.ActorAdminID != in.AdminID) {
+				return model.Deny(model.DenialSessionNotFound, "delegation session not found")
+			}
+			if gerr != nil {
+				return fmt.Errorf("delegation：讀取代行：%w", gerr)
+			}
+			return model.DenyWithReason(model.DenialHandoffInvalid, apperr.ReasonDelegationHandoffUnavailable, "the delegation session can no longer issue a handoff")
+		}
+		if err != nil {
+			return fmt.Errorf("delegation：簽發 handoff code：%w", err)
+		}
+		out = model.IssuedHandoff{HandoffCode: code, Session: toDelegationSession(row, now)}
+		return nil
+	})
+	return out, err
 }
 
 func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (model.RedeemedDelegation, error) {

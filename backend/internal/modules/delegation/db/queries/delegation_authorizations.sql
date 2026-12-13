@@ -24,6 +24,8 @@ WHERE a.target_store_id IS NOT NULL
           = (a.revoked_at IS NULL
              AND a.effective_from <= sqlc.arg(now)::timestamptz
              AND (a.effective_until IS NULL OR a.effective_until > sqlc.arg(now)::timestamptz)))
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (a.created_at, a.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -105,6 +107,8 @@ WHERE authorization_id = sqlc.arg(authorization_id) AND idempotency_key = sqlc.a
 -- name: ListDelegationAuthorizationAuditLogs :many
 SELECT * FROM delegation.delegation_authorization_audit_logs
 WHERE target_store_id = sqlc.arg(target_store_id)
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

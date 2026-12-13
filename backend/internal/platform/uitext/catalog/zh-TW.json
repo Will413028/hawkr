@@ -10,6 +10,136 @@
       "description": "商品集合依篩選條件與排序規則產生。",
       "descriptionOverride": "商品集合依篩選條件與排序規則產生。"
     },
+    "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE": {
+      "message": "人工操作",
+      "description": "代行稽核紀錄的來源：人工操作",
+      "descriptionOverride": "代行稽核紀錄的來源：人工操作"
+    },
+    "admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED": {
+      "message": "排程執行",
+      "description": "代行稽核紀錄的來源：排程執行",
+      "descriptionOverride": "代行稽核紀錄的來源：排程執行"
+    },
+    "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT": {
+      "message": "開通",
+      "description": "代行授權異動的動作：開通",
+      "descriptionOverride": "代行授權異動的動作：開通"
+    },
+    "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REINSTATE": {
+      "message": "重新開通",
+      "description": "代行授權異動的動作：重新開通",
+      "descriptionOverride": "代行授權異動的動作：重新開通"
+    },
+    "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REVOKE": {
+      "message": "撤回",
+      "description": "代行授權異動的動作：撤回",
+      "descriptionOverride": "代行授權異動的動作：撤回"
+    },
+    "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_UPDATE": {
+      "message": "調整",
+      "description": "代行授權異動的動作：調整",
+      "descriptionOverride": "代行授權異動的動作：調整"
+    },
+    "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_CONTRACT": {
+      "message": "合作合約",
+      "description": "代行授權的依據：合作合約",
+      "descriptionOverride": "代行授權的依據：合作合約"
+    },
+    "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_PLATFORM_POLICY": {
+      "message": "平台政策",
+      "description": "代行授權的依據：平台政策",
+      "descriptionOverride": "代行授權的依據：平台政策"
+    },
+    "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_TICKET": {
+      "message": "工單",
+      "description": "代行授權的依據：工單",
+      "descriptionOverride": "代行授權的依據：工單"
+    },
+    "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_CONTRACT": {
+      "message": "填合約編號",
+      "description": "開通代行授權時，各授權依據下方的依據編號填寫提示，只由依據（AuthorizationSource）決定。（值 AUTHORIZATION_SOURCE_CONTRACT）"
+    },
+    "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_PLATFORM_POLICY": {
+      "message": "填政策文號",
+      "description": "開通代行授權時，各授權依據下方的依據編號填寫提示，只由依據（AuthorizationSource）決定。（值 AUTHORIZATION_SOURCE_PLATFORM_POLICY）"
+    },
+    "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_TICKET": {
+      "message": "填工單或案件編號",
+      "description": "開通代行授權時，各授權依據下方的依據編號填寫提示，只由依據（AuthorizationSource）決定。（值 AUTHORIZATION_SOURCE_TICKET）"
+    },
+    "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_EFFECTIVE": {
+      "message": "生效中",
+      "description": "代行授權列表的狀態篩選：生效中",
+      "descriptionOverride": "代行授權列表的狀態篩選：生效中"
+    },
+    "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_INEFFECTIVE": {
+      "message": "已撤回或到期",
+      "description": "代行授權列表的狀態篩選：已撤回或到期",
+      "descriptionOverride": "代行授權列表的狀態篩選：已撤回或到期"
+    },
+    "admin.delegation.GrantOutcome.GRANT_OUTCOME_CREATED": {
+      "message": "已開通",
+      "description": "開通代行授權的結果：已開通",
+      "descriptionOverride": "開通代行授權的結果：已開通"
+    },
+    "admin.delegation.GrantOutcome.GRANT_OUTCOME_REINSTATED": {
+      "message": "已重新開通",
+      "description": "開通代行授權的結果：已重新開通",
+      "descriptionOverride": "開通代行授權的結果：已重新開通"
+    },
+    "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_CREATED": {
+      "message": "已開通代行授權。",
+      "description": "開通代行授權成功後的提示句，只由開通結果（GrantOutcome）決定。（值 GRANT_OUTCOME_CREATED）"
+    },
+    "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_REINSTATED": {
+      "message": "已重新開通代行授權。",
+      "description": "開通代行授權成功後的提示句，只由開通結果（GrantOutcome）決定。（值 GRANT_OUTCOME_REINSTATED）"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ACTOR_BUSY": {
+      "message": "您已有進行中的代行工作階段，請先結束",
+      "description": "無法開始代行的原因：您已有進行中的代行工作階段，請先結束",
+      "descriptionOverride": "無法開始代行的原因：您已有進行中的代行工作階段，請先結束"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": {
+      "message": "此管理員尚未開通代行營運，請洽有治理權限的管理員",
+      "description": "無法開始代行的原因：此管理員尚未開通代行營運，請洽有治理權限的管理員",
+      "descriptionOverride": "無法開始代行的原因：此管理員尚未開通代行營運，請洽有治理權限的管理員"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND": {
+      "message": "此店家尚未開通代行營運",
+      "description": "無法開始代行的原因：此店家尚未開通代行營運",
+      "descriptionOverride": "無法開始代行的原因：此店家尚未開通代行營運"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED": {
+      "message": "此店家的代行營運授權已撤回或已到期，請重新開通",
+      "description": "無法開始代行的原因：此店家的代行營運授權已撤回或已到期，請重新開通",
+      "descriptionOverride": "無法開始代行的原因：此店家的代行營運授權已撤回或已到期，請重新開通"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_CAPABILITY_DENIED": {
+      "message": "目前不可代行",
+      "description": "無法開始代行的原因：目前不可代行",
+      "descriptionOverride": "無法開始代行的原因：目前不可代行"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_BUSY": {
+      "message": "此店家已有其他管理員正在代行",
+      "description": "無法開始代行的原因：此店家已有其他管理員正在代行",
+      "descriptionOverride": "無法開始代行的原因：此店家已有其他管理員正在代行"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_CLOSED": {
+      "message": "目前不可代行",
+      "description": "無法開始代行的原因：目前不可代行",
+      "descriptionOverride": "無法開始代行的原因：目前不可代行"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE": {
+      "message": "此店家目前不可代行",
+      "description": "無法開始代行的原因：此店家目前不可代行",
+      "descriptionOverride": "無法開始代行的原因：此店家目前不可代行"
+    },
+    "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE": {
+      "message": "目前不可代行",
+      "description": "無法開始代行的原因：目前不可代行",
+      "descriptionOverride": "無法開始代行的原因：目前不可代行"
+    },
     "admin.moderation.CaseReport.outcome_unset": {
       "message": "審核中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
@@ -344,6 +474,319 @@
     "crm.CustomerType.CUSTOMER_TYPE_VIP": {
       "message": "VIP",
       "description": "CustomerType 是店家對買家的分類。（值 CUSTOMER_TYPE_VIP）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION": {
+      "message": "稽核補正（維運）",
+      "description": "代行稽核紀錄的動作：稽核補正（維運）",
+      "descriptionOverride": "代行稽核紀錄的動作：稽核補正（維運）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD": {
+      "message": "上傳檔案（被拒絕）",
+      "description": "代行稽核紀錄的動作：上傳檔案（被拒絕）",
+      "descriptionOverride": "代行稽核紀錄的動作：上傳檔案（被拒絕）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL": {
+      "message": "查看訂單完整收件資訊",
+      "description": "代行稽核紀錄的動作：查看訂單完整收件資訊",
+      "descriptionOverride": "代行稽核紀錄的動作：查看訂單完整收件資訊"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_ORDER_READ": {
+      "message": "查看訂單（被拒絕）",
+      "description": "代行稽核紀錄的動作：查看訂單（被拒絕）",
+      "descriptionOverride": "代行稽核紀錄的動作：查看訂單（被拒絕）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_CREATE": {
+      "message": "建立貼文",
+      "description": "代行稽核紀錄的動作：建立貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：建立貼文"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH": {
+      "message": "發布貼文",
+      "description": "代行稽核紀錄的動作：發布貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：發布貼文"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_READ": {
+      "message": "查看貼文（被拒絕）",
+      "description": "代行稽核紀錄的動作：查看貼文（被拒絕）",
+      "descriptionOverride": "代行稽核紀錄的動作：查看貼文（被拒絕）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE": {
+      "message": "排程發布貼文",
+      "description": "代行稽核紀錄的動作：排程發布貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：排程發布貼文"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH": {
+      "message": "下架貼文",
+      "description": "代行稽核紀錄的動作：下架貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：下架貼文"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE": {
+      "message": "編輯貼文",
+      "description": "代行稽核紀錄的動作：編輯貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：編輯貼文"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH": {
+      "message": "批次下架商品",
+      "description": "代行稽核紀錄的動作：批次下架商品",
+      "descriptionOverride": "代行稽核紀錄的動作：批次下架商品"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE": {
+      "message": "建立商品",
+      "description": "代行稽核紀錄的動作：建立商品",
+      "descriptionOverride": "代行稽核紀錄的動作：建立商品"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE": {
+      "message": "刪除商品",
+      "description": "代行稽核紀錄的動作：刪除商品",
+      "descriptionOverride": "代行稽核紀錄的動作：刪除商品"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT": {
+      "message": "商品轉為草稿",
+      "description": "代行稽核紀錄的動作：商品轉為草稿",
+      "descriptionOverride": "代行稽核紀錄的動作：商品轉為草稿"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH": {
+      "message": "上架商品",
+      "description": "代行稽核紀錄的動作：上架商品",
+      "descriptionOverride": "代行稽核紀錄的動作：上架商品"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ": {
+      "message": "查看商品（被拒絕）",
+      "description": "代行稽核紀錄的動作：查看商品（被拒絕）",
+      "descriptionOverride": "代行稽核紀錄的動作：查看商品（被拒絕）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST": {
+      "message": "調整庫存",
+      "description": "代行稽核紀錄的動作：調整庫存",
+      "descriptionOverride": "代行稽核紀錄的動作：調整庫存"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET": {
+      "message": "設定庫存",
+      "description": "代行稽核紀錄的動作：設定庫存",
+      "descriptionOverride": "代行稽核紀錄的動作：設定庫存"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH": {
+      "message": "下架商品",
+      "description": "代行稽核紀錄的動作：下架商品",
+      "descriptionOverride": "代行稽核紀錄的動作：下架商品"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE": {
+      "message": "編輯商品",
+      "description": "代行稽核紀錄的動作：編輯商品",
+      "descriptionOverride": "代行稽核紀錄的動作：編輯商品"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE": {
+      "message": "更新商店封面",
+      "description": "代行稽核紀錄的動作：更新商店封面",
+      "descriptionOverride": "代行稽核紀錄的動作：更新商店封面"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE": {
+      "message": "更新商店 Logo",
+      "description": "代行稽核紀錄的動作：更新商店 Logo",
+      "descriptionOverride": "代行稽核紀錄的動作：更新商店 Logo"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ": {
+      "message": "查看店面內容（被拒絕）",
+      "description": "代行稽核紀錄的動作：查看店面內容（被拒絕）",
+      "descriptionOverride": "代行稽核紀錄的動作：查看店面內容（被拒絕）"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE": {
+      "message": "更新店面資料",
+      "description": "代行稽核紀錄的動作：更新店面資料",
+      "descriptionOverride": "代行稽核紀錄的動作：更新店面資料"
+    },
+    "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA": {
+      "message": "檔案",
+      "description": "代行稽核紀錄的資源種類：檔案",
+      "descriptionOverride": "代行稽核紀錄的資源種類：檔案"
+    },
+    "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_ORDER": {
+      "message": "訂單",
+      "description": "代行稽核紀錄的資源種類：訂單",
+      "descriptionOverride": "代行稽核紀錄的資源種類：訂單"
+    },
+    "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_POST": {
+      "message": "內容",
+      "description": "代行稽核紀錄的資源種類：內容",
+      "descriptionOverride": "代行稽核紀錄的資源種類：內容"
+    },
+    "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT": {
+      "message": "商品",
+      "description": "代行稽核紀錄的資源種類：商品",
+      "descriptionOverride": "代行稽核紀錄的資源種類：商品"
+    },
+    "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT": {
+      "message": "店面",
+      "description": "代行稽核紀錄的資源種類：店面",
+      "descriptionOverride": "代行稽核紀錄的資源種類：店面"
+    },
+    "delegation.AuditResult.AUDIT_RESULT_FAILED": {
+      "message": "失敗",
+      "description": "代行稽核紀錄的結果：失敗",
+      "descriptionOverride": "代行稽核紀錄的結果：失敗"
+    },
+    "delegation.AuditResult.AUDIT_RESULT_PENDING": {
+      "message": "結果未確認",
+      "description": "代行稽核紀錄的結果：結果未確認",
+      "descriptionOverride": "代行稽核紀錄的結果：結果未確認"
+    },
+    "delegation.AuditResult.AUDIT_RESULT_REPLAYED": {
+      "message": "重送（重播）",
+      "description": "代行稽核紀錄的結果：重送（重播）",
+      "descriptionOverride": "代行稽核紀錄的結果：重送（重播）"
+    },
+    "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED": {
+      "message": "成功",
+      "description": "代行稽核紀錄的結果：成功",
+      "descriptionOverride": "代行稽核紀錄的結果：成功"
+    },
+    "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED": {
+      "message": "未寫入",
+      "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_FAILED）"
+    },
+    "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING": {
+      "message": "結果未確認",
+      "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_PENDING）"
+    },
+    "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED": {
+      "message": "無欄位差異",
+      "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_REPLAYED）"
+    },
+    "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED": {
+      "message": "無欄位差異",
+      "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_SUCCEEDED）"
+    },
+    "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED": {
+      "message": "這次操作未寫入，因此沒有欄位差異。",
+      "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_FAILED）"
+    },
+    "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING": {
+      "message": "結果尚未確認，這一筆沒有已確認的欄位差異。",
+      "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_PENDING）"
+    },
+    "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED": {
+      "message": "這次操作沒有產生欄位差異。",
+      "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_REPLAYED）"
+    },
+    "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED": {
+      "message": "這次操作沒有產生欄位差異。",
+      "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_SUCCEEDED）"
+    },
+    "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING": {
+      "message": "尚未收到結果確認，這一筆不計入成功數。",
+      "description": "代行稽核紀錄結果尚未確認時的補充說明；其他結果沒有這句。（值 AUDIT_RESULT_PENDING）"
+    },
+    "delegation.Capability.CAPABILITY_MEDIA_UPLOAD": {
+      "message": "上傳檔案",
+      "description": "代行可授權的能力：上傳檔案",
+      "descriptionOverride": "代行可授權的能力：上傳檔案"
+    },
+    "delegation.Capability.CAPABILITY_ORDERS_READ": {
+      "message": "查看訂單（唯讀）",
+      "description": "代行可授權的能力：查看訂單（唯讀）",
+      "descriptionOverride": "代行可授權的能力：查看訂單（唯讀）"
+    },
+    "delegation.Capability.CAPABILITY_POSTS_PUBLISH": {
+      "message": "發布與下架貼文",
+      "description": "代行可授權的能力：發布與下架貼文",
+      "descriptionOverride": "代行可授權的能力：發布與下架貼文"
+    },
+    "delegation.Capability.CAPABILITY_POSTS_READ": {
+      "message": "查看貼文",
+      "description": "代行可授權的能力：查看貼文",
+      "descriptionOverride": "代行可授權的能力：查看貼文"
+    },
+    "delegation.Capability.CAPABILITY_POSTS_WRITE": {
+      "message": "編輯貼文",
+      "description": "代行可授權的能力：編輯貼文",
+      "descriptionOverride": "代行可授權的能力：編輯貼文"
+    },
+    "delegation.Capability.CAPABILITY_PRODUCTS_DELETE": {
+      "message": "刪除商品",
+      "description": "代行可授權的能力：刪除商品",
+      "descriptionOverride": "代行可授權的能力：刪除商品"
+    },
+    "delegation.Capability.CAPABILITY_PRODUCTS_PUBLISH": {
+      "message": "上架與下架商品",
+      "description": "代行可授權的能力：上架與下架商品",
+      "descriptionOverride": "代行可授權的能力：上架與下架商品"
+    },
+    "delegation.Capability.CAPABILITY_PRODUCTS_READ": {
+      "message": "查看商品",
+      "description": "代行可授權的能力：查看商品",
+      "descriptionOverride": "代行可授權的能力：查看商品"
+    },
+    "delegation.Capability.CAPABILITY_PRODUCTS_WRITE": {
+      "message": "編輯商品",
+      "description": "代行可授權的能力：編輯商品",
+      "descriptionOverride": "代行可授權的能力：編輯商品"
+    },
+    "delegation.Capability.CAPABILITY_STOREFRONT_READ": {
+      "message": "查看店面內容",
+      "description": "代行可授權的能力：查看店面內容",
+      "descriptionOverride": "代行可授權的能力：查看店面內容"
+    },
+    "delegation.Capability.CAPABILITY_STOREFRONT_WRITE": {
+      "message": "編輯店面內容",
+      "description": "代行可授權的能力：編輯店面內容",
+      "descriptionOverride": "代行可授權的能力：編輯店面內容"
+    },
+    "delegation.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE": {
+      "message": "內容治理",
+      "description": "開始代行的理由：內容治理",
+      "descriptionOverride": "開始代行的理由：內容治理"
+    },
+    "delegation.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE": {
+      "message": "平台維護",
+      "description": "開始代行的理由：平台維護",
+      "descriptionOverride": "開始代行的理由：平台維護"
+    },
+    "delegation.DelegationReason.DELEGATION_REASON_SELLER_REQUEST": {
+      "message": "賣家請求（管理員記錄）",
+      "description": "開始代行的理由：賣家請求（管理員記錄）",
+      "descriptionOverride": "開始代行的理由：賣家請求（管理員記錄）"
+    },
+    "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE": {
+      "message": "進行中",
+      "description": "代行工作階段的狀態：進行中",
+      "descriptionOverride": "代行工作階段的狀態：進行中"
+    },
+    "delegation.DelegationStatus.DELEGATION_STATUS_EXPIRED": {
+      "message": "已結束",
+      "description": "代行工作階段的狀態：已結束",
+      "descriptionOverride": "代行工作階段的狀態：已結束"
+    },
+    "delegation.DelegationStatus.DELEGATION_STATUS_REVOKED": {
+      "message": "已撤銷",
+      "description": "代行工作階段的狀態：已撤銷",
+      "descriptionOverride": "代行工作階段的狀態：已撤銷"
+    },
+    "delegation.DelegationStatus.duration_unknown.DELEGATION_STATUS_REVOKED": {
+      "message": "未知（撤銷未記錄結束時刻）",
+      "description": "代行工作階段的時長欄在無法得知時的文字；只有已撤銷但沒有記錄結束時刻會用到。（值 DELEGATION_STATUS_REVOKED）"
+    },
+    "delegation.DelegationStatus.open_end_text.DELEGATION_STATUS_ACTIVE": {
+      "message": "尚未結束",
+      "description": "代行工作階段沒有結束時刻時的結束欄文字；只有進行中才是「尚未結束」，其他狀態由 client 以狀態名稱說明。（值 DELEGATION_STATUS_ACTIVE）"
+    },
+    "delegation.RiskLevel.RISK_LEVEL_HIGH": {
+      "message": "風險操作",
+      "description": "代行操作的風險等級：風險操作",
+      "descriptionOverride": "代行操作的風險等級：風險操作"
+    },
+    "delegation.RiskLevel.RISK_LEVEL_LOW": {
+      "message": "一般",
+      "description": "代行操作的風險等級：一般",
+      "descriptionOverride": "代行操作的風險等級：一般"
+    },
+    "delegation.RiskLevel.RISK_LEVEL_MEDIUM": {
+      "message": "需留意",
+      "description": "代行操作的風險等級：需留意",
+      "descriptionOverride": "代行操作的風險等級：需留意"
+    },
+    "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH": {
+      "message": "風險操作",
+      "description": "代行稽核紀錄上的風險標記；只有高風險有標記。（值 RISK_LEVEL_HIGH）"
     },
     "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION": {
       "message": "商品集合",
@@ -1601,6 +2044,55 @@
     }
   },
   "variants": {
+    "admin.delegation.AuthorizationSource.reference_hint": {
+      "description": "開通代行授權時，各授權依據下方的依據編號填寫提示，只由依據（AuthorizationSource）決定。"
+    },
+    "admin.delegation.GrantOutcome.saved_notice": {
+      "description": "開通代行授權成功後的提示句，只由開通結果（GrantOutcome）決定。"
+    },
+    "delegation.AuditResult.diff_summary_empty": {
+      "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。"
+    },
+    "delegation.AuditResult.no_diff_notice": {
+      "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。"
+    },
+    "delegation.AuditResult.pending_notice": {
+      "omit": {
+        "default": [
+          "AUDIT_RESULT_SUCCEEDED",
+          "AUDIT_RESULT_FAILED",
+          "AUDIT_RESULT_REPLAYED"
+        ]
+      },
+      "description": "代行稽核紀錄結果尚未確認時的補充說明；其他結果沒有這句。"
+    },
+    "delegation.DelegationStatus.duration_unknown": {
+      "omit": {
+        "default": [
+          "DELEGATION_STATUS_ACTIVE",
+          "DELEGATION_STATUS_EXPIRED"
+        ]
+      },
+      "description": "代行工作階段的時長欄在無法得知時的文字；只有已撤銷但沒有記錄結束時刻會用到。"
+    },
+    "delegation.DelegationStatus.open_end_text": {
+      "omit": {
+        "default": [
+          "DELEGATION_STATUS_EXPIRED",
+          "DELEGATION_STATUS_REVOKED"
+        ]
+      },
+      "description": "代行工作階段沒有結束時刻時的結束欄文字；只有進行中才是「尚未結束」，其他狀態由 client 以狀態名稱說明。"
+    },
+    "delegation.RiskLevel.operation_badge": {
+      "omit": {
+        "default": [
+          "RISK_LEVEL_LOW",
+          "RISK_LEVEL_MEDIUM"
+        ]
+      },
+      "description": "代行稽核紀錄上的風險標記；只有高風險有標記。"
+    },
     "seller.MeasureRequestKind.submitted_note": {
       "description": "請求已提交、等候平台複核的說明行。"
     },

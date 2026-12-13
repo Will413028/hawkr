@@ -44,6 +44,18 @@ const (
 	CouponSellerQuotasGet                  Permission = "coupon.seller_quotas.get"
 	CouponSellerQuotasUpdate               Permission = "coupon.seller_quotas.update"
 	DelegationSessionsCreate               Permission = "delegation.sessions.create"
+	DelegationSessionsPreflight            Permission = "delegation.sessions.preflight"
+	DelegationSessionsList                 Permission = "delegation.sessions.list"
+	DelegationSessionsGet                  Permission = "delegation.sessions.get"
+	DelegationSessionsRevoke               Permission = "delegation.sessions.revoke"
+	DelegationAuditLogsList                Permission = "delegation.audit_logs.list"
+	DelegationCapabilitiesList             Permission = "delegation.capabilities.list"
+	DelegationAuthorizationsList           Permission = "delegation.authorizations.list"
+	DelegationAuthorizationsGet            Permission = "delegation.authorizations.get"
+	DelegationAuthorizationsCreate         Permission = "delegation.authorizations.create"
+	DelegationAuthorizationsUpdate         Permission = "delegation.authorizations.update"
+	DelegationAuthorizationsRevoke         Permission = "delegation.authorizations.revoke"
+	DelegationAuthorizationHistoryList     Permission = "delegation.authorization_history.list"
 	IdentityAccountsList                   Permission = "identity.accounts.list"
 	IdentityAccountsGet                    Permission = "identity.accounts.get"
 	IdentityAccountsDelete                 Permission = "identity.accounts.delete"
@@ -153,7 +165,7 @@ func Catalog() []Permission {
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
 		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
-		DelegationSessionsCreate,
+		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList,
 		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,

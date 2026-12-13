@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -68,6 +69,8 @@ type auditor interface {
 }
 
 type Module struct {
+	db                   *db.DB
+	adminAudit           *adminaudit.Log
 	seller               Seller
 	cancelStoreSchedules func(ctx context.Context, storeID int64) error
 	logger               *slog.Logger
@@ -144,6 +147,8 @@ func New(d Deps) *Module {
 		return err
 	}
 	return &Module{
+		db:                   d.DB,
+		adminAudit:           newAdminAudit(d),
 		cancelStoreSchedules: cancelStoreSchedules,
 		session:              s,
 		audit:                auditModule,
@@ -206,6 +211,10 @@ type RevokeDelegationInput = model.RevokeDelegationInput
 type RevokedAuthorization = model.RevokedAuthorization
 type StartDelegationInput = model.StartDelegationInput
 type StartedDelegation = model.StartedDelegation
+
+type IssueHandoffInput = model.IssueHandoffInput
+
+type IssuedHandoff = model.IssuedHandoff
 type RiskLevel = model.RiskLevel
 
 type AuditItem = model.AuditItem
@@ -313,6 +322,39 @@ const (
 )
 
 const DelegationMaxBatch = model.DelegationMaxBatch
+const DelegationTTL = model.DelegationTTL
+const DelegationIdleTimeout = model.DelegationIdleTimeout
+
+type PageKey = model.PageKey
+
+const AuditReplayed = model.AuditReplayed
+
+func Capabilities() []Capability { return model.Capabilities() }
+
+func AuditResourceTypes() []AuditResourceType {
+	return []AuditResourceType{ResourceStorefront, ResourceProduct, ResourcePost, ResourceOrder, ResourceMedia}
+}
+
+func AuditResults() []AuditResult {
+	return []AuditResult{AuditPending, AuditSucceeded, AuditFailed, AuditReplayed}
+}
+
+func RiskLevels() []RiskLevel { return []RiskLevel{RiskLow, RiskMedium, RiskHigh} }
+
+func AuditOrigins() []AuditOrigin { return []AuditOrigin{AuditInteractive, AuditScheduled} }
+
+func DelegationReasons() []DelegationReason {
+	return []DelegationReason{ReasonSellerRequest, ReasonPlatformMaintenance, ReasonContentGovernance}
+}
+
+func AuthorizationSources() []AuthorizationSource {
+	return []AuthorizationSource{AuthorizationContract, AuthorizationTicket, AuthorizationPlatformPolicy}
+}
+
+func AuthorizationActions() []AuthorizationAction {
+	return []AuthorizationAction{AuthorizationGrant, AuthorizationReinstate, AuthorizationUpdate, AuthorizationRevoke}
+}
+
 const RevokeReasonAuthorizationRevoked = model.RevokeReasonAuthorizationRevoked
 const RevokeReasonAdminRoleRevoked = model.RevokeReasonAdminRoleRevoked
 
@@ -384,6 +426,10 @@ func (m *Module) DelegationPreflight(ctx context.Context, in DelegationPreflight
 
 func (m *Module) StartDelegation(ctx context.Context, in StartDelegationInput) (StartedDelegation, error) {
 	return m.session.StartDelegation(ctx, in)
+}
+
+func (m *Module) IssueDelegationHandoff(ctx context.Context, in IssueHandoffInput) (IssuedHandoff, error) {
+	return m.session.IssueDelegationHandoff(ctx, in)
 }
 
 func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (RedeemedDelegation, error) {
@@ -497,4 +543,23 @@ func NewScheduleAuthorizer(d Deps) social.ScheduleAuthorizer {
 	return scheduleAuthorizer{session: session.New(session.Deps{
 		DB: d.DB, Identity: d.Identity, StoreState: storeStateOf(d.Seller), Now: d.Now, Logger: d.Logger,
 	})}
+}
+
+func (m *Module) RecordAdminAction(ctx context.Context, e adminaudit.Entry) error {
+	return m.adminAudit.Record(ctx, e)
+}
+
+func (m *Module) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return m.db.InTx(ctx, fn)
+}
+
+func newAdminAudit(d Deps) *adminaudit.Log {
+	if d.DB == nil || d.Now == nil {
+		return nil
+	}
+	return adminaudit.New(d.DB, d.Now)
+}
+
+func MissingCapabilityDependencies(caps []Capability) []Capability {
+	return model.MissingCapabilityDependencies(caps)
 }

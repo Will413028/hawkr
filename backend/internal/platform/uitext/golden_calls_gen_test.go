@@ -36,6 +36,22 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	switch c.Fn {
 	case "admin.catalog.CollectionKind":
 		return t.AdminCatalogCollectionKind(goldenEnum(c.Value, "COLLECTION_KIND_"))
+	case "admin.delegation.AuditOrigin":
+		return t.AdminDelegationAuditOrigin(goldenEnum(c.Value, "AUDIT_ORIGIN_"))
+	case "admin.delegation.AuthorizationAction":
+		return t.AdminDelegationAuthorizationAction(goldenEnum(c.Value, "AUTHORIZATION_ACTION_"))
+	case "admin.delegation.AuthorizationSource":
+		return t.AdminDelegationAuthorizationSource(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+	case "admin.delegation.AuthorizationSource.reference_hint":
+		return t.AdminDelegationAuthorizationSourceReferenceHint(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+	case "admin.delegation.AuthorizationStatusFilter":
+		return t.AdminDelegationAuthorizationStatusFilter(goldenEnum(c.Value, "AUTHORIZATION_STATUS_FILTER_"))
+	case "admin.delegation.GrantOutcome":
+		return t.AdminDelegationGrantOutcome(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+	case "admin.delegation.GrantOutcome.saved_notice":
+		return t.AdminDelegationGrantOutcomeSavedNotice(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+	case "admin.delegation.PreflightDenial":
+		return t.AdminDelegationPreflightDenial(goldenEnum(c.Value, "PREFLIGHT_DENIAL_"))
 	case "admin.moderation.CaseReport.outcome_unset":
 		return t.AdminModerationCaseReportOutcomeUnset(), true
 	case "assistant.AssistantTool":
@@ -87,6 +103,32 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.CrmCustomerSort(goldenEnum(c.Value, "CUSTOMER_SORT_"))
 	case "crm.CustomerType":
 		return t.CrmCustomerType(goldenEnum(c.Value, "CUSTOMER_TYPE_"))
+	case "delegation.AuditAction":
+		return t.DelegationAuditAction(goldenEnum(c.Value, "AUDIT_ACTION_"))
+	case "delegation.AuditResourceType":
+		return t.DelegationAuditResourceType(goldenEnum(c.Value, "AUDIT_RESOURCE_TYPE_"))
+	case "delegation.AuditResult":
+		return t.DelegationAuditResult(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.AuditResult.diff_summary_empty":
+		return t.DelegationAuditResultDiffSummaryEmpty(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.AuditResult.no_diff_notice":
+		return t.DelegationAuditResultNoDiffNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.AuditResult.pending_notice":
+		return t.DelegationAuditResultPendingNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.Capability":
+		return t.DelegationCapability(goldenEnum(c.Value, "CAPABILITY_"))
+	case "delegation.DelegationReason":
+		return t.DelegationDelegationReason(goldenEnum(c.Value, "DELEGATION_REASON_"))
+	case "delegation.DelegationStatus":
+		return t.DelegationDelegationStatus(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+	case "delegation.DelegationStatus.duration_unknown":
+		return t.DelegationDelegationStatusDurationUnknown(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+	case "delegation.DelegationStatus.open_end_text":
+		return t.DelegationDelegationStatusOpenEndText(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+	case "delegation.RiskLevel":
+		return t.DelegationRiskLevel(goldenEnum(c.Value, "RISK_LEVEL_"))
+	case "delegation.RiskLevel.operation_badge":
+		return t.DelegationRiskLevelOperationBadge(goldenEnum(c.Value, "RISK_LEVEL_"))
 	case "discovery.HomeBlockKind":
 		return t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
 	case "media.RejectReason":

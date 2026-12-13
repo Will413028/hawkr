@@ -15,6 +15,108 @@ func (t Text) AdminCatalogCollectionKind(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) AdminDelegationAuditOrigin(v string) (string, bool) {
+	switch v {
+	case "INTERACTIVE":
+		return "人工操作", true
+	case "SCHEDULED":
+		return "排程執行", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationAction(v string) (string, bool) {
+	switch v {
+	case "GRANT":
+		return "開通", true
+	case "REINSTATE":
+		return "重新開通", true
+	case "UPDATE":
+		return "調整", true
+	case "REVOKE":
+		return "撤回", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationSource(v string) (string, bool) {
+	switch v {
+	case "CONTRACT":
+		return "合作合約", true
+	case "TICKET":
+		return "工單", true
+	case "PLATFORM_POLICY":
+		return "平台政策", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationSourceReferenceHint(v string) (string, bool) {
+	switch v {
+	case "CONTRACT":
+		return "填合約編號", true
+	case "TICKET":
+		return "填工單或案件編號", true
+	case "PLATFORM_POLICY":
+		return "填政策文號", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationStatusFilter(v string) (string, bool) {
+	switch v {
+	case "EFFECTIVE":
+		return "生效中", true
+	case "INEFFECTIVE":
+		return "已撤回或到期", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationGrantOutcome(v string) (string, bool) {
+	switch v {
+	case "CREATED":
+		return "已開通", true
+	case "REINSTATED":
+		return "已重新開通", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (string, bool) {
+	switch v {
+	case "CREATED":
+		return "已開通代行授權。", true
+	case "REINSTATED":
+		return "已重新開通代行授權。", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationPreflightDenial(v string) (string, bool) {
+	switch v {
+	case "ADMIN_NOT_ALLOWLISTED":
+		return "此管理員尚未開通代行營運，請洽有治理權限的管理員", true
+	case "STORE_NOT_DELEGABLE":
+		return "此店家目前不可代行", true
+	case "AUTHORIZATION_NOT_FOUND":
+		return "此店家尚未開通代行營運", true
+	case "AUTHORIZATION_REVOKED":
+		return "此店家的代行營運授權已撤回或已到期，請重新開通", true
+	case "CAPABILITY_DENIED":
+		return "目前不可代行", true
+	case "STORE_NOT_OPERABLE":
+		return "目前不可代行", true
+	case "STORE_CLOSED":
+		return "目前不可代行", true
+	case "ACTOR_BUSY":
+		return "您已有進行中的代行工作階段，請先結束", true
+	case "STORE_BUSY":
+		return "此店家已有其他管理員正在代行", true
+	}
+	return "", false
+}
+
 func (t Text) AdminModerationCaseReportOutcomeUnset() string {
 	if t.staff {
 		return "處理中"
@@ -465,6 +567,214 @@ func (t Text) CrmCustomerType(v string) (string, bool) {
 		return "一般客戶", true
 	case "VIP":
 		return "VIP", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditAction(v string) (string, bool) {
+	switch v {
+	case "STOREFRONT_UPDATE":
+		return "更新店面資料", true
+	case "STOREFRONT_LOGO_UPDATE":
+		return "更新商店 Logo", true
+	case "STOREFRONT_COVER_UPDATE":
+		return "更新商店封面", true
+	case "PRODUCT_CREATE":
+		return "建立商品", true
+	case "PRODUCT_UPDATE":
+		return "編輯商品", true
+	case "PRODUCT_PUBLISH":
+		return "上架商品", true
+	case "PRODUCT_UNPUBLISH":
+		return "下架商品", true
+	case "PRODUCT_BATCH_UNPUBLISH":
+		return "批次下架商品", true
+	case "PRODUCT_DELETE":
+		return "刪除商品", true
+	case "PRODUCT_STOCK_ADJUST":
+		return "調整庫存", true
+	case "PRODUCT_STOCK_SET":
+		return "設定庫存", true
+	case "PRODUCT_DRAFT":
+		return "商品轉為草稿", true
+	case "POST_CREATE":
+		return "建立貼文", true
+	case "POST_UPDATE":
+		return "編輯貼文", true
+	case "POST_PUBLISH":
+		return "發布貼文", true
+	case "POST_UNPUBLISH":
+		return "下架貼文", true
+	case "POST_SCHEDULE":
+		return "排程發布貼文", true
+	case "ORDER_PII_REVEAL":
+		return "查看訂單完整收件資訊", true
+	case "STOREFRONT_READ":
+		return "查看店面內容（被拒絕）", true
+	case "PRODUCT_READ":
+		return "查看商品（被拒絕）", true
+	case "POST_READ":
+		return "查看貼文（被拒絕）", true
+	case "ORDER_READ":
+		return "查看訂單（被拒絕）", true
+	case "AUDIT_CORRECTION":
+		return "稽核補正（維運）", true
+	case "MEDIA_UPLOAD":
+		return "上傳檔案（被拒絕）", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResourceType(v string) (string, bool) {
+	switch v {
+	case "STOREFRONT":
+		return "店面", true
+	case "PRODUCT":
+		return "商品", true
+	case "POST":
+		return "內容", true
+	case "ORDER":
+		return "訂單", true
+	case "MEDIA":
+		return "檔案", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResult(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "結果未確認", true
+	case "SUCCEEDED":
+		return "成功", true
+	case "FAILED":
+		return "失敗", true
+	case "REPLAYED":
+		return "重送（重播）", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "結果未確認", true
+	case "SUCCEEDED":
+		return "無欄位差異", true
+	case "FAILED":
+		return "未寫入", true
+	case "REPLAYED":
+		return "無欄位差異", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResultNoDiffNotice(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "結果尚未確認，這一筆沒有已確認的欄位差異。", true
+	case "SUCCEEDED":
+		return "這次操作沒有產生欄位差異。", true
+	case "FAILED":
+		return "這次操作未寫入，因此沒有欄位差異。", true
+	case "REPLAYED":
+		return "這次操作沒有產生欄位差異。", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResultPendingNotice(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "尚未收到結果確認，這一筆不計入成功數。", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationCapability(v string) (string, bool) {
+	switch v {
+	case "STOREFRONT_READ":
+		return "查看店面內容", true
+	case "STOREFRONT_WRITE":
+		return "編輯店面內容", true
+	case "PRODUCTS_READ":
+		return "查看商品", true
+	case "PRODUCTS_WRITE":
+		return "編輯商品", true
+	case "PRODUCTS_PUBLISH":
+		return "上架與下架商品", true
+	case "PRODUCTS_DELETE":
+		return "刪除商品", true
+	case "POSTS_READ":
+		return "查看貼文", true
+	case "POSTS_WRITE":
+		return "編輯貼文", true
+	case "POSTS_PUBLISH":
+		return "發布與下架貼文", true
+	case "ORDERS_READ":
+		return "查看訂單（唯讀）", true
+	case "MEDIA_UPLOAD":
+		return "上傳檔案", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationReason(v string) (string, bool) {
+	switch v {
+	case "SELLER_REQUEST":
+		return "賣家請求（管理員記錄）", true
+	case "PLATFORM_MAINTENANCE":
+		return "平台維護", true
+	case "CONTENT_GOVERNANCE":
+		return "內容治理", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationStatus(v string) (string, bool) {
+	switch v {
+	case "ACTIVE":
+		return "進行中", true
+	case "EXPIRED":
+		return "已結束", true
+	case "REVOKED":
+		return "已撤銷", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationStatusDurationUnknown(v string) (string, bool) {
+	switch v {
+	case "REVOKED":
+		return "未知（撤銷未記錄結束時刻）", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationStatusOpenEndText(v string) (string, bool) {
+	switch v {
+	case "ACTIVE":
+		return "尚未結束", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationRiskLevel(v string) (string, bool) {
+	switch v {
+	case "LOW":
+		return "一般", true
+	case "MEDIUM":
+		return "需留意", true
+	case "HIGH":
+		return "風險操作", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationRiskLevelOperationBadge(v string) (string, bool) {
+	switch v {
+	case "HIGH":
+		return "風險操作", true
 	}
 	return "", false
 }

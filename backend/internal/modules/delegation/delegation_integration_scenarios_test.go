@@ -100,7 +100,7 @@ func fixedFn(status seller.Status, suspended bool) func(int64) (seller.Store, er
 func (f *fixture) grant(t *testing.T, admin, storeID int64, caps ...Capability) GrantedAuthorization {
 	t.Helper()
 	if len(caps) == 0 {
-		caps = []Capability{model.CapabilityProductsRead, CapabilityProductsWrite, model.CapabilityPostsPublish, model.CapabilityOrdersRead}
+		caps = []Capability{model.CapabilityProductsRead, CapabilityProductsWrite, model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish, model.CapabilityOrdersRead}
 	}
 	g, err := f.m.GrantDelegationAuthorization(context.Background(), DelegationAuthorizationChange{
 		AdminID: admin, StoreID: storeID, Source: model.AuthorizationContract, SourceReference: "CT-2026-0927",
@@ -162,7 +162,7 @@ func TestDelegationLifecycle(t *testing.T) {
 	f.grant(t, admin, testStore)
 
 	pre, err := f.m.DelegationPreflight(ctx, DelegationPreflightInput{AdminID: admin, StoreID: testStore})
-	if err != nil || !pre.Allowed || !pre.TargetKnown || pre.Target.StoreName != "梨山盛花園" || len(pre.Capabilities) != 4 ||
+	if err != nil || !pre.Allowed || !pre.TargetKnown || pre.Target.StoreName != "梨山盛花園" || len(pre.Capabilities) != 6 ||
 		pre.TTL != 30*time.Minute || pre.IdleTimeout != 15*time.Minute || pre.Actor.DisplayName != "ops@hawkr.example" {
 		t.Fatalf("preflight = %+v, %v", pre, err)
 	}
@@ -858,7 +858,7 @@ func TestScheduledIntentUsesTheSessionReason(t *testing.T) {
 	f := setup(t)
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityPostsPublish))
+	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish))
 	f.now = s.Session.ExpiresAt.Add(time.Hour)
 	run := AuditIntentInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityPostsPublish, Action: model.AuditPostPublish, ResourceType: model.ResourcePost,
@@ -1429,4 +1429,32 @@ func sanctionsOf(suspended bool) *seller.Sanctions {
 	}
 	ground := seller.RiskFraud
 	return seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground})
+}
+
+func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+	change := func(caps ...Capability) DelegationAuthorizationChange {
+		return DelegationAuthorizationChange{
+			AdminID: admin, StoreID: testStore, Source: model.AuthorizationContract, SourceReference: "CT-1",
+			Capabilities: caps, OperationReason: "signed",
+		}
+	}
+	wantInvalid := func(what string, err error) {
+		t.Helper()
+		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "products.read") {
+			t.Fatalf("%s: err = %v", what, err)
+		}
+	}
+	_, err := f.m.GrantDelegationAuthorization(ctx, change(CapabilityProductsWrite))
+	wantInvalid("grant", err)
+	f.grant(t, admin, testStore, model.CapabilityProductsRead, CapabilityProductsWrite)
+	_, err = f.m.UpdateDelegationAuthorization(ctx, change(CapabilityProductsWrite))
+	wantInvalid("update", err)
+	_, err = f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-1", CapabilityProductsWrite))
+	wantInvalid("start", err)
+	if _, err := f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-2", model.CapabilityProductsRead, CapabilityProductsWrite)); err != nil {
+		t.Fatal(err)
+	}
 }

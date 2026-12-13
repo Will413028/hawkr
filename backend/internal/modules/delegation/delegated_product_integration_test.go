@@ -459,7 +459,7 @@ func TestMissingProductCapabilityIsRejectedForEveryWriteAndLeavesFailedRows(t *t
 	if st, v := f.productStatus(t, full.storeID, p.ID); st != catalog.StatusActive || v != p.Version {
 		t.Fatalf("既有商品被動到：%s v%d", st, v)
 	}
-	w := f.newOperator(t, "prod-writeonly", CapabilityProductsWrite)
+	w := f.newOperator(t, "prod-writeonly", CapabilityProductsRead, CapabilityProductsWrite)
 	mine := f.mustCreateProduct(t, w, "自己的")
 	_, err = f.setProductStatus(f.caller(t, w, methodProductPublish), f.op("r"), mine.ID, mine.Version, catalog.StatusActive)
 	deny("只有 write 的上架", err)

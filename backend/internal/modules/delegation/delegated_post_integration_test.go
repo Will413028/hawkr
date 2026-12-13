@@ -413,7 +413,7 @@ func TestMissingCapabilityIsRejectedAndLeavesFailedRows(t *testing.T) {
 	if n := f.auditRows(t, sid, "POST_READ"); n != 0 {
 		t.Fatalf("成功的讀取留下 %d 列稽核", n)
 	}
-	w := f.newOperator(t, "writeonly", CapabilityPostsWrite)
+	w := f.newOperator(t, "noposts", CapabilityProductsRead)
 	_, err = f.readPost(f.caller(t, w, methodRead), p.ID)
 	deny("讀取", err)
 	row := f.failedRow(t, w.session.Session.ID, "POST_READ")

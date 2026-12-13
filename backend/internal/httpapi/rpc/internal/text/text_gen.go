@@ -205,6 +205,14 @@ func ReasonCrmTagNameTaken(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個標籤名稱已經存在。", Locale: uitext.ZhTW}
 }
 
+func ReasonDelegationHandoffUnavailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This delegation can no longer hand off. Please start a new one.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個代行工作階段已經不能再取得交接連結，請重新開始代行。", Locale: uitext.ZhTW}
+}
+
 func ReasonIdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -599,6 +607,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonCrmStoreTagLimit(l), true
 	case "CRM_TAG_NAME_TAKEN":
 		return ReasonCrmTagNameTaken(l), true
+	case "DELEGATION_HANDOFF_UNAVAILABLE":
+		return ReasonDelegationHandoffUnavailable(l), true
 	case "IDEMPOTENCY_KEY_REUSED":
 		return ReasonIdempotencyKeyReused(l), true
 	case "IDENTITY_ALREADY_LINKED":

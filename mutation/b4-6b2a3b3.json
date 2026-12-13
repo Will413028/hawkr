@@ -35,15 +35,6 @@
    "new": "\treturn m.audit.RecordReplay(db.WithoutTx(ctx), auditInput(c, w))",
    "test": "internal/modules/delegation ^TestDelegatedReplayStillWritesItsRowWhenTheRequestContextIsCancelled$",
    "why": "重送稽核用請求 context 寫入：客戶端取消或逾時後 REPLAYED 列遺失。"
-  },
-  {
-   "id": "admin-products-delete-capability-dropped",
-   "stack": "admin",
-   "file": "admin/src/features/delegated-operations/policy.ts",
-   "old": "\t\"products.publish\",\n\t\"products.delete\",\n",
-   "new": "\t\"products.publish\",\n",
-   "test": "tests/delegated-operations-contract.test.ts",
-   "why": "admin 的已知能力少了 products.delete：被授予的刪除能力在解析時被靜默丟掉。"
   }
  ]
 }

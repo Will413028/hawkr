@@ -15,6 +15,7 @@ import (
 	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
 	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
 	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
@@ -178,6 +179,21 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerGovernanceAdminServiceDecideRemediationProcedure:           requires(adminperm.SellerMeasuresDecideRemediation, auditPending),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureNoteProcedure:           requires(adminperm.SellerMeasureNotesCreate, auditPending),
 	sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasureNotesProcedure:            requires(adminperm.SellerMeasureNotesList, auditReadOnly),
+
+	delegationv1alpha1connect.DelegationAdminServicePreflightDelegationProcedure:      requires(adminperm.DelegationSessionsPreflight, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure:          requires(adminperm.DelegationSessionsCreate, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure:  requires(adminperm.DelegationSessionsCreate, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             requires(adminperm.DelegationSessionsList, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            requires(adminperm.DelegationSessionsRevoke, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure:        requires(adminperm.DelegationSessionsGet, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure:            requires(adminperm.DelegationAuditLogsList, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceListCapabilitiesProcedure:         requires(adminperm.DelegationCapabilitiesList, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceListAuthorizationsProcedure:       requires(adminperm.DelegationAuthorizationsList, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceGetAuthorizationProcedure:         requires(adminperm.DelegationAuthorizationsGet, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure:       requires(adminperm.DelegationAuthorizationsCreate, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure:      requires(adminperm.DelegationAuthorizationsUpdate, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure:      requires(adminperm.DelegationAuthorizationsRevoke, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceListAuthorizationHistoryProcedure: requires(adminperm.DelegationAuthorizationHistoryList, auditReadOnly),
 
 	reviewqueuev1alpha1connect.ReviewQueueAdminServiceListReviewQueueProcedure: requires(adminperm.ReviewQueueItemsList, auditReadOnly),
 

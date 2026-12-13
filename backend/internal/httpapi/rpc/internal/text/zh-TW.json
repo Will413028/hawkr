@@ -101,6 +101,10 @@
       "message": "這個標籤名稱已經存在。",
       "description": "同一家店已有同名標籤（UNIQUE (store_id, name)）。"
     },
+    "DELEGATION_HANDOFF_UNAVAILABLE": {
+      "message": "這個代行工作階段已經不能再取得交接連結，請重新開始代行。",
+      "description": "代行工作階段已被兌換、結束、撤銷、到期或閒置逾時，不能再簽發交接連結。"
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "這個請求已用不同的內容送出過，請重新操作。",
       "description": "同一個 request_id 帶了與先前不同的請求內容。"

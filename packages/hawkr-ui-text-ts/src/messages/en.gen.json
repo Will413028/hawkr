@@ -6,6 +6,51 @@
         "COLLECTION_KIND_RULE": "規則集合"
       }
     },
+    "delegation": {
+      "AuditOrigin": {
+        "AUDIT_ORIGIN_INTERACTIVE": "人工操作",
+        "AUDIT_ORIGIN_SCHEDULED": "排程執行"
+      },
+      "AuthorizationAction": {
+        "AUTHORIZATION_ACTION_GRANT": "開通",
+        "AUTHORIZATION_ACTION_REINSTATE": "重新開通",
+        "AUTHORIZATION_ACTION_REVOKE": "撤回",
+        "AUTHORIZATION_ACTION_UPDATE": "調整"
+      },
+      "AuthorizationSource": {
+        "AUTHORIZATION_SOURCE_CONTRACT": "合作合約",
+        "AUTHORIZATION_SOURCE_PLATFORM_POLICY": "平台政策",
+        "AUTHORIZATION_SOURCE_TICKET": "工單",
+        "reference_hint": {
+          "AUTHORIZATION_SOURCE_CONTRACT": "填合約編號",
+          "AUTHORIZATION_SOURCE_PLATFORM_POLICY": "填政策文號",
+          "AUTHORIZATION_SOURCE_TICKET": "填工單或案件編號"
+        }
+      },
+      "AuthorizationStatusFilter": {
+        "AUTHORIZATION_STATUS_FILTER_EFFECTIVE": "生效中",
+        "AUTHORIZATION_STATUS_FILTER_INEFFECTIVE": "已撤回或到期"
+      },
+      "GrantOutcome": {
+        "GRANT_OUTCOME_CREATED": "已開通",
+        "GRANT_OUTCOME_REINSTATED": "已重新開通",
+        "saved_notice": {
+          "GRANT_OUTCOME_CREATED": "已開通代行授權。",
+          "GRANT_OUTCOME_REINSTATED": "已重新開通代行授權。"
+        }
+      },
+      "PreflightDenial": {
+        "PREFLIGHT_DENIAL_ACTOR_BUSY": "您已有進行中的代行工作階段，請先結束",
+        "PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": "此管理員尚未開通代行營運，請洽有治理權限的管理員",
+        "PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND": "此店家尚未開通代行營運",
+        "PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED": "此店家的代行營運授權已撤回或已到期，請重新開通",
+        "PREFLIGHT_DENIAL_CAPABILITY_DENIED": "目前不可代行",
+        "PREFLIGHT_DENIAL_STORE_BUSY": "此店家已有其他管理員正在代行",
+        "PREFLIGHT_DENIAL_STORE_CLOSED": "目前不可代行",
+        "PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE": "此店家目前不可代行",
+        "PREFLIGHT_DENIAL_STORE_NOT_OPERABLE": "目前不可代行"
+      }
+    },
     "moderation": {
       "CaseReport": {
         "outcome_unset": "Under review"
@@ -146,6 +191,99 @@
     "CustomerType": {
       "CUSTOMER_TYPE_NORMAL": "Regular customer",
       "CUSTOMER_TYPE_VIP": "VIP"
+    }
+  },
+  "delegation": {
+    "AuditAction": {
+      "AUDIT_ACTION_AUDIT_CORRECTION": "稽核補正（維運）",
+      "AUDIT_ACTION_MEDIA_UPLOAD": "上傳檔案（被拒絕）",
+      "AUDIT_ACTION_ORDER_PII_REVEAL": "查看訂單完整收件資訊",
+      "AUDIT_ACTION_ORDER_READ": "查看訂單（被拒絕）",
+      "AUDIT_ACTION_POST_CREATE": "建立貼文",
+      "AUDIT_ACTION_POST_PUBLISH": "發布貼文",
+      "AUDIT_ACTION_POST_READ": "查看貼文（被拒絕）",
+      "AUDIT_ACTION_POST_SCHEDULE": "排程發布貼文",
+      "AUDIT_ACTION_POST_UNPUBLISH": "下架貼文",
+      "AUDIT_ACTION_POST_UPDATE": "編輯貼文",
+      "AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH": "批次下架商品",
+      "AUDIT_ACTION_PRODUCT_CREATE": "建立商品",
+      "AUDIT_ACTION_PRODUCT_DELETE": "刪除商品",
+      "AUDIT_ACTION_PRODUCT_DRAFT": "商品轉為草稿",
+      "AUDIT_ACTION_PRODUCT_PUBLISH": "上架商品",
+      "AUDIT_ACTION_PRODUCT_READ": "查看商品（被拒絕）",
+      "AUDIT_ACTION_PRODUCT_STOCK_ADJUST": "調整庫存",
+      "AUDIT_ACTION_PRODUCT_STOCK_SET": "設定庫存",
+      "AUDIT_ACTION_PRODUCT_UNPUBLISH": "下架商品",
+      "AUDIT_ACTION_PRODUCT_UPDATE": "編輯商品",
+      "AUDIT_ACTION_STOREFRONT_COVER_UPDATE": "更新商店封面",
+      "AUDIT_ACTION_STOREFRONT_LOGO_UPDATE": "更新商店 Logo",
+      "AUDIT_ACTION_STOREFRONT_READ": "查看店面內容（被拒絕）",
+      "AUDIT_ACTION_STOREFRONT_UPDATE": "更新店面資料"
+    },
+    "AuditResourceType": {
+      "AUDIT_RESOURCE_TYPE_MEDIA": "檔案",
+      "AUDIT_RESOURCE_TYPE_ORDER": "訂單",
+      "AUDIT_RESOURCE_TYPE_POST": "內容",
+      "AUDIT_RESOURCE_TYPE_PRODUCT": "商品",
+      "AUDIT_RESOURCE_TYPE_STOREFRONT": "店面"
+    },
+    "AuditResult": {
+      "AUDIT_RESULT_FAILED": "失敗",
+      "AUDIT_RESULT_PENDING": "結果未確認",
+      "AUDIT_RESULT_REPLAYED": "重送（重播）",
+      "AUDIT_RESULT_SUCCEEDED": "成功",
+      "diff_summary_empty": {
+        "AUDIT_RESULT_FAILED": "未寫入",
+        "AUDIT_RESULT_PENDING": "結果未確認",
+        "AUDIT_RESULT_REPLAYED": "無欄位差異",
+        "AUDIT_RESULT_SUCCEEDED": "無欄位差異"
+      },
+      "no_diff_notice": {
+        "AUDIT_RESULT_FAILED": "這次操作未寫入，因此沒有欄位差異。",
+        "AUDIT_RESULT_PENDING": "結果尚未確認，這一筆沒有已確認的欄位差異。",
+        "AUDIT_RESULT_REPLAYED": "這次操作沒有產生欄位差異。",
+        "AUDIT_RESULT_SUCCEEDED": "這次操作沒有產生欄位差異。"
+      },
+      "pending_notice": {
+        "AUDIT_RESULT_PENDING": "尚未收到結果確認，這一筆不計入成功數。"
+      }
+    },
+    "Capability": {
+      "CAPABILITY_MEDIA_UPLOAD": "上傳檔案",
+      "CAPABILITY_ORDERS_READ": "查看訂單（唯讀）",
+      "CAPABILITY_POSTS_PUBLISH": "發布與下架貼文",
+      "CAPABILITY_POSTS_READ": "查看貼文",
+      "CAPABILITY_POSTS_WRITE": "編輯貼文",
+      "CAPABILITY_PRODUCTS_DELETE": "刪除商品",
+      "CAPABILITY_PRODUCTS_PUBLISH": "上架與下架商品",
+      "CAPABILITY_PRODUCTS_READ": "查看商品",
+      "CAPABILITY_PRODUCTS_WRITE": "編輯商品",
+      "CAPABILITY_STOREFRONT_READ": "查看店面內容",
+      "CAPABILITY_STOREFRONT_WRITE": "編輯店面內容"
+    },
+    "DelegationReason": {
+      "DELEGATION_REASON_CONTENT_GOVERNANCE": "內容治理",
+      "DELEGATION_REASON_PLATFORM_MAINTENANCE": "平台維護",
+      "DELEGATION_REASON_SELLER_REQUEST": "賣家請求（管理員記錄）"
+    },
+    "DelegationStatus": {
+      "DELEGATION_STATUS_ACTIVE": "進行中",
+      "DELEGATION_STATUS_EXPIRED": "已結束",
+      "DELEGATION_STATUS_REVOKED": "已撤銷",
+      "duration_unknown": {
+        "DELEGATION_STATUS_REVOKED": "未知（撤銷未記錄結束時刻）"
+      },
+      "open_end_text": {
+        "DELEGATION_STATUS_ACTIVE": "尚未結束"
+      }
+    },
+    "RiskLevel": {
+      "RISK_LEVEL_HIGH": "風險操作",
+      "RISK_LEVEL_LOW": "一般",
+      "RISK_LEVEL_MEDIUM": "需留意",
+      "operation_badge": {
+        "RISK_LEVEL_HIGH": "風險操作"
+      }
     }
   },
   "discovery": {

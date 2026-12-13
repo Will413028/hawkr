@@ -36,6 +36,8 @@ func (d Declaration) check() error {
 			return "宣告了不存在的能力 " + string(m.Capability)
 		case m.Action == "" || m.Resource == "":
 			return "必須宣告稽核的動作與資源種類"
+		case !m.Action.Known():
+			return "declares an unknown audit action " + string(m.Action)
 		}
 		return ""
 	})

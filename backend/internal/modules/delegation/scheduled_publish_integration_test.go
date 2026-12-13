@@ -125,8 +125,8 @@ func (f *fixture) newScheduler(t *testing.T, tag string) scheduler {
 	t.Helper()
 	storeID := f.exposableStore(t)
 	admin := f.delegationAdmin(t, tag+"@hawkr.example", true)
-	f.grant(t, admin, storeID, model.CapabilityProductsRead, model.CapabilityPostsPublish)
-	return scheduler{storeID: storeID, admin: admin, session: f.start(t, startInput(admin, storeID, "ik-"+tag, model.CapabilityPostsPublish))}
+	f.grant(t, admin, storeID, model.CapabilityProductsRead, model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish)
+	return scheduler{storeID: storeID, admin: admin, session: f.start(t, startInput(admin, storeID, "ik-"+tag, model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish))}
 }
 
 func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testing.T) {

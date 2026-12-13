@@ -19,6 +19,7 @@ type AuditLogPage struct {
 	Logs   []AuditLog
 	Total  int64
 	Paging DelegationPaging
+	Next   *PageKey
 }
 
 func ValidateRange(from, to *time.Time) error {
@@ -56,4 +57,5 @@ type DelegationSessionPage struct {
 	Sessions []DelegationSession
 	Total    int64
 	Paging   DelegationPaging
+	Next     *PageKey
 }
