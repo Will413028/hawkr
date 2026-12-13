@@ -1,19 +1,3 @@
-
-[[IgnoredVulns]]
-id = "GHSA-hfg8-hc9c-6c3h"
-ignoreUntil = 2026-11-29
-reason = "基準：Go github.com/moby/go-archive@0.2.0（CVSS 7.1，HIGH）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-mjcv-p78q-w5fw"
-ignoreUntil = 2027-01-28
-reason = "基準：Go github.com/moby/sys/user@0.4.0（CVSS 5.5，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-vvgj-x9jq-8cj9"
-ignoreUntil = 2027-01-28
-reason = "基準：Go github.com/quic-go/quic-go@0.59.0（CVSS 5.3，MEDIUM）；升級待核准"
-
 [[IgnoredVulns]]
 id = "GO-2026-5932"
 ignoreUntil = 2026-11-29
@@ -35,66 +19,6 @@ ignoreUntil = 2027-02-13
 reason = "基準：Maven org.springframework.boot:spring-boot-starter-actuator@3.2.1（CVSS 8.2，HIGH）；修正需 Spring Boot 3.2→3.5，有 Spring Cloud／alibaba／grpc-spring-boot 相容風險；Java 服務在遷移 phase B 改寫；Will 2026-11-15 核准延後"
 
 [[IgnoredVulns]]
-id = "GHSA-27r3-jxmh-p828"
-ignoreUntil = 2026-11-29
-reason = "基準：npm body-parser@1.20.5, body-parser@2.3.0（CVSS 7.5，HIGH）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-333x-w4r6-6crp"
-ignoreUntil = 2027-01-28
-reason = "基準：npm fast-uri@3.1.8（CVSS 3.7，LOW）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-4mjr-xmp4-gh2g"
-ignoreUntil = 2027-01-28
-reason = "基準：npm qs@6.15.2（CVSS 6.3，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-6pq8-jhm2-2vcw"
-ignoreUntil = 2027-01-28
-reason = "基準：npm qs@6.15.2（CVSS 6.3，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-82fw-gwwq-j7x9"
-ignoreUntil = 2027-01-28
-reason = "基準：npm @vitest/mocker@4.1.10, @vitest/mocker@4.1.8 等（CVSS 5.9，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-9wx9-5pv9-3349"
-ignoreUntil = 2027-01-28
-reason = "基準：npm seroval@1.6.8（CVSS 4.7，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-f86p-h4j2-7qgj"
-ignoreUntil = 2027-01-28
-reason = "基準：npm seroval@1.6.8（CVSS 5.3，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-qxg6-89mg-rqv8"
-ignoreUntil = 2027-01-28
-reason = "基準：npm @vitest/mocker@4.1.10, @vitest/mocker@4.1.8（CVSS 4.7，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-w74x-v6f9-j3xg"
-ignoreUntil = 2027-01-28
-reason = "基準：npm fast-uri@3.1.8（CVSS 6.1，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-wjr9-j795-jxcr"
-ignoreUntil = 2027-01-28
-reason = "基準：npm fast-uri@3.1.8（CVSS 4.8，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-x5fp-wj9c-mxmx"
-ignoreUntil = 2027-01-28
-reason = "基準：npm qs@6.15.2（CVSS 6.3，MEDIUM）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-xhq7-xmqj-769h"
-ignoreUntil = 2027-01-28
-reason = "基準：npm fast-uri@3.1.8（CVSS 3.7，LOW）；升級待核准"
-
-[[IgnoredVulns]]
 id = "GHSA-xxph-c9ww-hj94"
 ignoreUntil = 2027-03-15
 reason = "基準：Maven com.google.guava:guava@32.0.1-android，內含在 nacos-client-2.3.0.jar（Java 服務；CVSS 3.1 AV:N/AC:H/A:H，HIGH，2026-11-15 發現；修正版 33.7.2）；上游 nacos-client 最新 3.3.0 仍內含 guava 33.5.0，沒有修正版；系統未上線，Java 服務在遷移 phase B 移除時一併刪除本筆，不升級"
@@ -108,3 +32,8 @@ reason = "基準：Maven io.netty:netty-transport-native-epoll@4.1.93.Final，�
 id = "GHSA-crwc-vw2r-qr6m"
 ignoreUntil = 2027-05-13
 reason = "基準：Maven ognl:ognl@3.4.2，內含在 mybatis-3.5.15.jar（Java 服務；CVSS 3.1 AV:N/AC:H，MODERATE，2026-11-15 發現；修正版 3.4.13）；修正需覆寫 mybatis 3.6.0；系統未上線，Java 服務在遷移 phase B 移除時一併刪除本筆，不升級"
+
+[[IgnoredVulns]]
+id = "GO-2026-7051"
+ignoreUntil = 2026-12-23
+reason = "基準：Go golang.org/x/net@0.63.0（indirect，backend、pkg、invoice-service；CVSS 未評分，2026-12-13 發現；修正版 0.64.0 於 2026-12-08 發佈，未滿兩週）；滿兩週後經同意升級並刪除本筆"
