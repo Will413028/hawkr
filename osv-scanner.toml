@@ -32,8 +32,3 @@ reason = "基準：Maven io.netty:netty-transport-native-epoll@4.1.93.Final，�
 id = "GHSA-crwc-vw2r-qr6m"
 ignoreUntil = 2027-05-13
 reason = "基準：Maven ognl:ognl@3.4.2，內含在 mybatis-3.5.15.jar（Java 服務；CVSS 3.1 AV:N/AC:H，MODERATE，2026-11-15 發現；修正版 3.4.13）；修正需覆寫 mybatis 3.6.0；系統未上線，Java 服務在遷移 phase B 移除時一併刪除本筆，不升級"
-
-[[IgnoredVulns]]
-id = "GO-2026-7051"
-ignoreUntil = 2026-12-23
-reason = "基準：Go golang.org/x/net@0.63.0（indirect，backend、pkg、invoice-service；CVSS 未評分，2026-12-13 發現；修正版 0.64.0 於 2026-12-08 發佈，未滿兩週）；滿兩週後經同意升級並刪除本筆"
