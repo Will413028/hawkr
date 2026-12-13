@@ -252,7 +252,8 @@ test("翻頁：下一頁帶回傳的 token，上一頁退回；換篩選回第�
 });
 
 test("下架：貼文已有生效中的下架措施時顯示伺服器的句子並重新讀取列表", async () => {
-	const message = "這則內容已經有生效中的下架措施";
+	const message =
+		"這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。";
 	const { transport, creates, lists } = setup(
 		new ConnectError("active", Code.FailedPrecondition, undefined, [
 			{

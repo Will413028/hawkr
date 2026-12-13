@@ -240,7 +240,7 @@ func TestDeletedProductsDropOutOfAManualCollectionAndItsDeleteAudit(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.must(f.m.DeleteProduct(f.ct, s, gone.ID, 0))
+	f.must(f.m.DeleteProduct(f.ct, s, gone.ID, 0, nil))
 	got, err := f.m.AdminGetCollection(f.ct, c.ID)
 	if err != nil || !slices.Equal(got.ProductIDs, []uuid.UUID{keep.ID}) {
 		t.Fatalf("a deleted product drops out of the admin read: %v %v", got.ProductIDs, err)

@@ -170,6 +170,11 @@ func (h *Holder) ListDelegatedOrders(c *gin.Context) {
 		return
 	}
 
+	if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess("order", "")); denial != nil {
+		denyDelegated(c, denial)
+		return
+	}
+
 	records := make([]DelegatedOrderListItem, 0, len(resp.GetOrders()))
 	for _, o := range resp.GetOrders() {
 		city, district := splitMaskedAddress(o.GetShippingAddress())
@@ -219,6 +224,10 @@ func (h *Holder) GetDelegatedOrder(c *gin.Context) {
 		if denial.Code == bizcode.DelegationResourceNotOwned {
 			orch.RecordReadDenial(c.Request.Context(), req.readDenial("order", orderNo, denial.Code))
 		}
+		denyDelegated(c, denial)
+		return
+	}
+	if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess("order", orderNo)); denial != nil {
 		denyDelegated(c, denial)
 		return
 	}

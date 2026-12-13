@@ -53,7 +53,7 @@ docker exec -it hawkr-postgres psql -U dbadmin -d postgres
 
 ### `init-databases.sh` - 建立資料庫
 
-建立所有服務需要的 PostgreSQL 資料庫，並補上必要的 extension（`hawkr_product` 的 `pg_trgm`）。
+建立所有服務需要的 PostgreSQL 資料庫。
 
 **使用方式:**
 ```bash

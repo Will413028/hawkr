@@ -24,13 +24,13 @@ Services do **not** own:
 ## Migration
 
 Today, repository code lives at `lib/<domain>/repo.ts` (e.g.
-`lib/products/seller-repo.ts`, `lib/seller/shipment.ts`). They will be
+`lib/products/repo.ts`, `lib/seller/shipment.ts`). They will be
 gradually unified under `lib/services/<domain>.ts` with a thin, stable
 public surface.
 
 ```txt
 lib/services/
-  products.ts      # was lib/products/{repo,seller-repo}.ts
+  products.ts      # was lib/products/repo.ts
   sellers.ts       # was lib/seller/repo.ts
   orders.ts        # was lib/orders/repo.ts
   shipments.ts     # was lib/seller/shipment.ts

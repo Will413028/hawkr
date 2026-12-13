@@ -40,7 +40,8 @@ const (
 	ReasonOrderNotReviewable Reason = "ORDER_NOT_REVIEWABLE"
 	ReasonItemHasNoProduct   Reason = "REVIEW_ITEM_HAS_NO_PRODUCT"
 	ReasonWindowExpired      Reason = "REVIEW_WINDOW_EXPIRED"
-	ReasonNotReplyable       Reason = "REVIEW_NOT_REPLYABLE"
+	ReasonHidden             Reason = "REVIEW_HIDDEN"
+	ReasonReplyTakenDown     Reason = "REVIEW_REPLY_TAKEN_DOWN"
 	ReasonModerationRejected Reason = "MODERATION_REJECTED"
 )
 

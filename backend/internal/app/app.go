@@ -23,6 +23,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/bizcalendarrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
+	"github.com/Will413028/hawkr/backend/internal/legacy/catalogconsumer"
+	"github.com/Will413028/hawkr/backend/internal/legacy/catalogserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/crmconsumer"
@@ -32,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/paymentserver"
@@ -67,6 +70,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -76,7 +80,7 @@ import (
 
 const shutdownTimeout = 30 * time.Second
 
-const usage = "可用的子命令：serve、worker、migrate、dev-token、dev-seed、reannounce-exposures、delegation-eligibility、admin-role、admin-audit、social-recount"
+const usage = "可用的子命令：serve、worker、migrate、dev-token、dev-seed、delegation-eligibility、admin-role、admin-audit、social-recount"
 
 type ServeApp struct {
 	run      func(context.Context) error
@@ -145,7 +149,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err != nil {
 		return serveGraph{}, err
 	}
-	path, couponHandler := couponconnect.NewCouponServiceHandler(couponserver.New(deps.Coupon, deps.Logger))
+	path, couponHandler := couponconnect.NewCouponServiceHandler(couponserver.New(deps.Coupon, deps.Logger, rpc.ReasonSentence))
 	legacyMux := http.NewServeMux()
 	legacyMux.Handle(path, couponHandler)
 	deps.MountLegacy(legacyMux)
@@ -250,8 +254,6 @@ func run(ctx context.Context, args []string) error {
 		return runDevToken(ctx, args[1:], os.Stdout, os.Stderr)
 	case "dev-seed":
 		return runDevSeed(ctx, args[1:], os.Stdout)
-	case "reannounce-exposures":
-		return runReannounceExposures(ctx, args[1:], os.Stdout)
 	case "delegation-eligibility":
 		return runDelegationEligibility(ctx, args[1:])
 	case "admin-role":
@@ -420,6 +422,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
+	idem := newIdempotency(d)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageGenerator(llmConfig, log), med, log)
@@ -487,6 +490,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{catalogModule}, Skus: buyerSkus{catalogModule}, Stores: sellerModule, Orders: buyerOrders{orders}},
 		Deletion:              deletion,
 		Delegation:            del,
+		Idempotency:           idem,
 		Images:                images,
 		WebOrigin:             web,
 		Origins:               origins,
@@ -504,6 +508,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
 			mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
 			mux.Handle(paymentconnect.NewPaymentServiceHandler(paymentserver.New(payments)))
+			mux.Handle(productconnect.NewProductServiceHandler(catalogserver.New(catalogModule, log)))
 			mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, ratingPorts.legacy, buyerModule, log)))
 			mux.Handle(accountconnect.NewDelegationServiceHandler(delegationservice.New(del, log)))
 		},
@@ -612,6 +617,7 @@ type workerAssemblyDeps struct {
 	BuyerConsumer     *buyerconsumer.Consumer
 	CRMConsumer       *crmconsumer.Consumer
 	CouponConsumer    consumerRunner
+	CatalogConsumer   consumerRunner
 	BuyerRunner       consumerRunner
 	CRMRunner         consumerRunner
 	Revalidate        *revalidate.Worker
@@ -619,6 +625,7 @@ type workerAssemblyDeps struct {
 	Seller            *seller.Module
 	Payments          *payment.Module
 	Inbox             *inbox.Inbox
+	Idempotency       *idempotency.Store
 	Social            *social.Module
 	IM                *im.Module
 	Moderation        *moderation.Retention
@@ -628,6 +635,7 @@ type workerAssemblyDeps struct {
 	Publisher         *rabbitmq.Worker
 	Identity          *identity.Module
 	ContentMatch      *contentmatch.Module
+	Delegation        *delegation.Module
 }
 
 func (deps workerAssemblyDeps) validate() error {
@@ -645,6 +653,9 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.ContentMatch == nil {
 		return errors.New("app: missing required worker dependency ContentMatch")
+	}
+	if deps.Delegation == nil {
+		return errors.New("app: missing required worker dependency Delegation")
 	}
 	if deps.Sellers == nil {
 		return errors.New("app: missing required worker dependency Sellers")
@@ -694,6 +705,9 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.CouponConsumer == nil {
 		return errors.New("app: missing required worker dependency CouponConsumer")
 	}
+	if deps.CatalogConsumer == nil {
+		return errors.New("app: missing required worker dependency CatalogConsumer")
+	}
 	if deps.BuyerRunner == nil {
 		return errors.New("app: missing required worker dependency BuyerRunner")
 	}
@@ -714,6 +728,9 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.Inbox == nil {
 		return errors.New("app: missing required worker dependency Inbox")
+	}
+	if deps.Idempotency == nil {
+		return errors.New("app: missing required worker dependency Idempotency")
 	}
 	if deps.Social == nil {
 		return errors.New("app: missing required worker dependency Social")
@@ -780,11 +797,14 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Seller.AddWorkers)
 	registry.addWorkers(deps.Payments.AddWorkers)
 	registry.addWorkers(deps.Inbox.AddWorkers)
+	registry.addWorkers(deps.Idempotency.AddWorkers)
 	registry.addWorkers(deps.Social.AddWorkers)
 	registry.addWorkers(deps.Review.AddWorkers)
 	registry.addWorkers(deps.IM.AddWorkers)
 	registry.addWorkers(deps.Moderation.AddWorkers)
 	registry.addWorkers(deps.Notification.AddWorkers)
+	registry.addWorkers(deps.Delegation.AddWorkers)
+	registry.addPeriodic(deps.Delegation.PeriodicJobs())
 	registry.addWorkers(deps.Discovery.AddWorkers)
 	registry.addWorkers(deps.Deletion.AddWorkers)
 	river.AddWorker(registry.workers, deps.Publisher)
@@ -805,10 +825,9 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Seller.PeriodicJobs())
 	registry.addPeriodic(deps.Payments.PeriodicJobs())
 	registry.addPeriodic(deps.Inbox.PeriodicJobs())
+	registry.addPeriodic(deps.Idempotency.PeriodicJobs())
 	registry.addPeriodic(deps.Social.PeriodicJobs())
 	registry.addPeriodic(deps.Review.PeriodicJobs())
-	registry.addWorkers(deps.Events.Delegation.AddWorkers)
-	registry.addPeriodic(deps.Events.Delegation.PeriodicJobs())
 	registry.addPeriodic(deps.IM.PeriodicJobs())
 	registry.addPeriodic(deps.Moderation.PeriodicJobs())
 	registry.addPeriodic(deps.Notification.PeriodicJobs())
@@ -819,15 +838,16 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{
 		workers: registry.workers, periodic: registry.periodic,
-		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.RabbitURL, deps.Logger),
+		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.CatalogConsumer, deps.RabbitURL, deps.Logger),
 	}
 }
 
-func newWorkerConsumers(buyer, crm, coupon consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
+func newWorkerConsumers(buyer, crm, coupon, catalog consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
 	return []workerConsumer{
 		{name: "buyer", run: func(ctx context.Context) { buyer.Run(ctx, rabbitURL, logger) }},
 		{name: "crm", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},
 		{name: "coupon", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},
+		{name: "catalog", run: func(ctx context.Context) { catalog.Run(ctx, rabbitURL, logger) }},
 	}
 }
 
@@ -991,6 +1011,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
+	idem := newIdempotency(d)
 	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	consumer := buyerconsumer.Consumer{
@@ -1019,6 +1040,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
 	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
+	catalogConsumer := catalogconsumer.Consumer{Catalog: catalogModule}
 	publisher := rabbitmq.NewWorker(pub)
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
@@ -1027,11 +1049,11 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
 		Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
-		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer,
+		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer, CatalogConsumer: catalogConsumer,
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
-		Payments: payments, Inbox: box, Social: socialModule, IM: imModule,
+		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
-		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch,
+		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch, Delegation: del,
 	})
 	if err != nil {
 		return nil, err

@@ -7,7 +7,7 @@
   "check_a": [
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 16713,
+      "line_hint": 11063,
       "key": "acceptedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -15,15 +15,15 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 12537,
+      "line_hint": 9597,
       "key": "actorAccountId",
       "direction": "spec",
-      "count": 2,
+      "count": 1,
       "reason": "規格描述的是現有 wire，與 admin_product_certification.go、invoice_dto.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 1722,
+      "line_hint": 553,
       "key": "actor_account_id",
       "direction": "spec",
       "count": 1,
@@ -31,7 +31,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14902,
+      "line_hint": 9932,
       "key": "approvedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -39,7 +39,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 15876,
+      "line_hint": 10521,
       "key": "createdByAccountId",
       "direction": "spec",
       "count": 1,
@@ -47,7 +47,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14919,
+      "line_hint": 9949,
       "key": "requestedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -55,31 +55,15 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 12504,
-      "key": "reviewedByAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 admin_product_certification.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 13902,
+      "line_hint": 9476,
       "key": "sellerAccountId",
       "direction": "spec",
-      "count": 2,
+      "count": 1,
       "reason": "規格描述的是現有 wire，與 admin_delegated_audit.go、admin_delegation.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
     },
     {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 12521,
-      "key": "submittedByAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 admin_product_certification.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
       "file": "gateway/internal/handler/admin_delegated_audit.go",
-      "line_hint": 29,
+      "line_hint": 17,
       "key": "sellerAccountId",
       "direction": "outbound",
       "count": 1,
@@ -87,39 +71,15 @@
     },
     {
       "file": "gateway/internal/handler/admin_delegation.go",
-      "line_hint": 43,
+      "line_hint": 28,
       "key": "sellerAccountId",
       "direction": "outbound",
       "count": 1,
       "reason": "56 號代行營運契約明訂的欄位，語意正確不是漏改：delegated 的 target 同時要帶「營運鍵 storeId」與「登入 principal sellerAccountId」兩個值，前端拿它做 preflight ↔ create ↔ current 三者的逐欄回音比對（九欄對帳其中一欄）。這裡的 sellerAccountId 指的就是 accounts PK，改名成 storeId 會讓同一個物件出現兩個同義欄位、而對帳比的正好是它。"
     },
     {
-      "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 178,
-      "key": "actorAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "19 號設計書 §10.2 的 product_certification_review_event.actor_account_id：審核事件流水裡「這個動作是誰做的」。ADMIN 動作記管理員的 accounts PK、SELLER 動作記賣家本人的 accounts PK、SYSTEM 動作為 null——三種 actor 共用同一欄，而只有 account_id 是三者都有的鍵（系統沒有 store_id，管理員也沒有）。改成 storeId 會讓 ADMIN 與 SYSTEM 兩種 actor 無處可放。語意正確，非漏改。"
-    },
-    {
-      "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 110,
-      "key": "reviewedByAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "19 號設計書 §10.2 的 product_certification_application.reviewed_by_account_id：裁決者是 ADM 管理員，管理員只有登入 principal、沒有營運鍵，store_id/buyer_id 在這裡不存在對應值。自動核准時為 null（actor 由審核事件的 SYSTEM 標示）。語意正確，非漏改。"
-    },
-    {
-      "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 98,
-      "key": "submittedByAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "19 號設計書 §9.2 明列於 ADM 詳情契約、§10.2 對應 product_certification_application.submitted_by_account_id：送件者的登入 principal。同一物件已經帶了營運鍵 storeId，這一欄回答的是另一個問題——賣家換手（store-stint）之後 storeId 不變而送件者會變，稽核要靠它才查得回「當時是誰送的」。改名成 storeId 會讓同一個物件出現兩個同義欄位並丟掉那個資訊。與 admin_delegation.go 的 sellerAccountId 同源。"
-    },
-    {
       "file": "gateway/internal/handler/invoice_admin.go",
-      "line_hint": 1446,
+      "line_hint": 1418,
       "key": "actor_account_id",
       "direction": "swagger",
       "count": 1,
@@ -127,7 +87,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 374,
+      "line_hint": 362,
       "key": "acceptedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -135,7 +95,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 92,
+      "line_hint": 91,
       "key": "actorAccountId",
       "direction": "outbound",
       "count": 1,
@@ -143,7 +103,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 283,
+      "line_hint": 277,
       "key": "approvedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -151,7 +111,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 330,
+      "line_hint": 319,
       "key": "createdByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -159,7 +119,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 282,
+      "line_hint": 276,
       "key": "requestedByAccountId",
       "direction": "outbound",
       "count": 1,

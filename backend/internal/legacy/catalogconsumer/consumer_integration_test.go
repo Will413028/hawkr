@@ -72,7 +72,7 @@ func product(t *testing.T, f *fixture, ctx context.Context, stock int32) catalog
 			break
 		}
 	}
-	p, err := f.m.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, uuid.NewV7(), catalog.ProductInput{
+	p, err := f.m.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, catalog.ProductInput{
 		Title: "手工皂", CategoryID: leaf, Gallery: []catalog.Image{{Token: "img-" + uuid.NewV7().String()}},
 		Skus: []catalog.SkuInput{{Price: 120, StockQty: stock}},
 	}, nil)

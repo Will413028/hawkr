@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminCatalogCollectionKind, adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { adminCatalogCollectionKind, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationAuditResultPendingNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
 import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
@@ -18,6 +18,34 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.admin.catalog.v1alpha1.CollectionKind.COLLECTION_KIND_MANUAL": 2,
 	"hawkr.admin.catalog.v1alpha1.CollectionKind.COLLECTION_KIND_RULE": 1,
 	"hawkr.admin.catalog.v1alpha1.CollectionKind.COLLECTION_KIND_UNSPECIFIED": 0,
+	"hawkr.admin.delegation.v1alpha1.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE": 1,
+	"hawkr.admin.delegation.v1alpha1.AuditOrigin.AUDIT_ORIGIN_SCHEDULED": 2,
+	"hawkr.admin.delegation.v1alpha1.AuditOrigin.AUDIT_ORIGIN_UNSPECIFIED": 0,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationAction.AUTHORIZATION_ACTION_GRANT": 1,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationAction.AUTHORIZATION_ACTION_REINSTATE": 2,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationAction.AUTHORIZATION_ACTION_REVOKE": 4,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationAction.AUTHORIZATION_ACTION_UNSPECIFIED": 0,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationAction.AUTHORIZATION_ACTION_UPDATE": 3,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationSource.AUTHORIZATION_SOURCE_CONTRACT": 1,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationSource.AUTHORIZATION_SOURCE_PLATFORM_POLICY": 3,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationSource.AUTHORIZATION_SOURCE_TICKET": 2,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationSource.AUTHORIZATION_SOURCE_UNSPECIFIED": 0,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_EFFECTIVE": 1,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_INEFFECTIVE": 2,
+	"hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_UNSPECIFIED": 0,
+	"hawkr.admin.delegation.v1alpha1.GrantOutcome.GRANT_OUTCOME_CREATED": 1,
+	"hawkr.admin.delegation.v1alpha1.GrantOutcome.GRANT_OUTCOME_REINSTATED": 2,
+	"hawkr.admin.delegation.v1alpha1.GrantOutcome.GRANT_OUTCOME_UNSPECIFIED": 0,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_ACTOR_BUSY": 8,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": 1,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND": 3,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED": 4,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_CAPABILITY_DENIED": 5,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_STORE_BUSY": 9,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_STORE_CLOSED": 7,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE": 2,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE": 6,
+	"hawkr.admin.delegation.v1alpha1.PreflightDenial.PREFLIGHT_DENIAL_UNSPECIFIED": 0,
 	"hawkr.assistant.v1alpha1.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL": 2,
 	"hawkr.assistant.v1alpha1.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS": 1,
 	"hawkr.assistant.v1alpha1.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE": 3,
@@ -40,6 +68,10 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.catalog.v1alpha1.ProductSort.PRODUCT_SORT_RELEVANCE": 6,
 	"hawkr.catalog.v1alpha1.ProductSort.PRODUCT_SORT_SALES": 4,
 	"hawkr.catalog.v1alpha1.ProductSort.PRODUCT_SORT_UNSPECIFIED": 0,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_ACTIVE": 2,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_ARCHIVED": 3,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_DRAFT": 1,
+	"hawkr.catalog.v1alpha1.ProductStatus.PRODUCT_STATUS_UNSPECIFIED": 0,
 	"hawkr.common.v1alpha1.PolicyCategory.POLICY_CATEGORY_COUNTERFEIT": 6,
 	"hawkr.common.v1alpha1.PolicyCategory.POLICY_CATEGORY_FAKE_CERTIFICATION": 5,
 	"hawkr.common.v1alpha1.PolicyCategory.POLICY_CATEGORY_FOOD_SAFETY": 1,
@@ -90,6 +122,71 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.crm.v1alpha1.CustomerType.CUSTOMER_TYPE_NORMAL": 1,
 	"hawkr.crm.v1alpha1.CustomerType.CUSTOMER_TYPE_UNSPECIFIED": 0,
 	"hawkr.crm.v1alpha1.CustomerType.CUSTOMER_TYPE_VIP": 2,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION": 23,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD": 24,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL": 18,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_READ": 22,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_CREATE": 13,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_PUBLISH": 15,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_READ": 21,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_SCHEDULE": 17,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_UNPUBLISH": 16,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_UPDATE": 14,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH": 8,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_CREATE": 4,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_DELETE": 9,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT": 12,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH": 6,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_READ": 20,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST": 10,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET": 11,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH": 7,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE": 5,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE": 3,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE": 2,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_READ": 19,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE": 1,
+	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA": 5,
+	"hawkr.delegation.v1alpha1.AuditResourceType.AUDIT_RESOURCE_TYPE_ORDER": 4,
+	"hawkr.delegation.v1alpha1.AuditResourceType.AUDIT_RESOURCE_TYPE_POST": 3,
+	"hawkr.delegation.v1alpha1.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT": 2,
+	"hawkr.delegation.v1alpha1.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT": 1,
+	"hawkr.delegation.v1alpha1.AuditResourceType.AUDIT_RESOURCE_TYPE_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.AuditResult.AUDIT_RESULT_FAILED": 3,
+	"hawkr.delegation.v1alpha1.AuditResult.AUDIT_RESULT_PENDING": 1,
+	"hawkr.delegation.v1alpha1.AuditResult.AUDIT_RESULT_REPLAYED": 4,
+	"hawkr.delegation.v1alpha1.AuditResult.AUDIT_RESULT_SUCCEEDED": 2,
+	"hawkr.delegation.v1alpha1.AuditResult.AUDIT_RESULT_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_MEDIA_UPLOAD": 11,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_ORDERS_READ": 10,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_POSTS_PUBLISH": 9,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_POSTS_READ": 7,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_POSTS_WRITE": 8,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_PRODUCTS_DELETE": 6,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_PRODUCTS_PUBLISH": 5,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_PRODUCTS_READ": 3,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_PRODUCTS_WRITE": 4,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_STOREFRONT_READ": 1,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_STOREFRONT_WRITE": 2,
+	"hawkr.delegation.v1alpha1.Capability.CAPABILITY_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE": 3,
+	"hawkr.delegation.v1alpha1.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE": 2,
+	"hawkr.delegation.v1alpha1.DelegationReason.DELEGATION_REASON_SELLER_REQUEST": 1,
+	"hawkr.delegation.v1alpha1.DelegationReason.DELEGATION_REASON_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.DelegationStatus.DELEGATION_STATUS_ACTIVE": 1,
+	"hawkr.delegation.v1alpha1.DelegationStatus.DELEGATION_STATUS_EXPIRED": 2,
+	"hawkr.delegation.v1alpha1.DelegationStatus.DELEGATION_STATUS_REVOKED": 3,
+	"hawkr.delegation.v1alpha1.DelegationStatus.DELEGATION_STATUS_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_HIGH": 3,
+	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_LOW": 1,
+	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_MEDIUM": 2,
+	"hawkr.delegation.v1alpha1.RiskLevel.RISK_LEVEL_UNSPECIFIED": 0,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE": 1,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED": 2,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED": 3,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED": 4,
+	"hawkr.delegation.v1alpha1.SellerDelegationState.SELLER_DELEGATION_STATE_UNSPECIFIED": 0,
 	"hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION": 1,
 	"hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_POSTS": 3,
 	"hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS": 2,
@@ -385,6 +482,30 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "admin.catalog.CollectionKind": {
 		return adminCatalogCollectionKind(num("hawkr.admin.catalog.v1alpha1.CollectionKind", c.value));
 	}
+	case "admin.delegation.AuditOrigin": {
+		return adminDelegationAuditOrigin(num("hawkr.admin.delegation.v1alpha1.AuditOrigin", c.value));
+	}
+	case "admin.delegation.AuthorizationAction": {
+		return adminDelegationAuthorizationAction(num("hawkr.admin.delegation.v1alpha1.AuthorizationAction", c.value));
+	}
+	case "admin.delegation.AuthorizationSource": {
+		return adminDelegationAuthorizationSource(num("hawkr.admin.delegation.v1alpha1.AuthorizationSource", c.value));
+	}
+	case "admin.delegation.AuthorizationSource.reference_hint": {
+		return adminDelegationAuthorizationSourceReferenceHint(num("hawkr.admin.delegation.v1alpha1.AuthorizationSource", c.value));
+	}
+	case "admin.delegation.AuthorizationStatusFilter": {
+		return adminDelegationAuthorizationStatusFilter(num("hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter", c.value));
+	}
+	case "admin.delegation.GrantOutcome": {
+		return adminDelegationGrantOutcome(num("hawkr.admin.delegation.v1alpha1.GrantOutcome", c.value));
+	}
+	case "admin.delegation.GrantOutcome.saved_notice": {
+		return adminDelegationGrantOutcomeSavedNotice(num("hawkr.admin.delegation.v1alpha1.GrantOutcome", c.value));
+	}
+	case "admin.delegation.PreflightDenial": {
+		return adminDelegationPreflightDenial(num("hawkr.admin.delegation.v1alpha1.PreflightDenial", c.value));
+	}
 	case "admin.moderation.CaseReport.outcome_unset": {
 		return adminModerationCaseReportOutcomeUnset();
 	}
@@ -411,6 +532,9 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "catalog.ProductSort": {
 		return catalogProductSort(num("hawkr.catalog.v1alpha1.ProductSort", c.value));
+	}
+	case "catalog.ProductStatus": {
+		return catalogProductStatus(num("hawkr.catalog.v1alpha1.ProductStatus", c.value));
 	}
 	case "chat.Message.unsupported_kind": {
 		return chatMessageUnsupportedKind();
@@ -459,6 +583,51 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "crm.CustomerType": {
 		return crmCustomerType(num("hawkr.crm.v1alpha1.CustomerType", c.value));
+	}
+	case "delegation.AuditAction": {
+		return delegationAuditAction(num("hawkr.delegation.v1alpha1.AuditAction", c.value));
+	}
+	case "delegation.AuditResourceType": {
+		return delegationAuditResourceType(num("hawkr.delegation.v1alpha1.AuditResourceType", c.value));
+	}
+	case "delegation.AuditResult": {
+		return delegationAuditResult(num("hawkr.delegation.v1alpha1.AuditResult", c.value));
+	}
+	case "delegation.AuditResult.diff_summary_empty": {
+		return delegationAuditResultDiffSummaryEmpty(num("hawkr.delegation.v1alpha1.AuditResult", c.value));
+	}
+	case "delegation.AuditResult.no_diff_notice": {
+		return delegationAuditResultNoDiffNotice(num("hawkr.delegation.v1alpha1.AuditResult", c.value));
+	}
+	case "delegation.AuditResult.pending_notice": {
+		return delegationAuditResultPendingNotice(num("hawkr.delegation.v1alpha1.AuditResult", c.value));
+	}
+	case "delegation.Capability": {
+		return delegationCapability(num("hawkr.delegation.v1alpha1.Capability", c.value));
+	}
+	case "delegation.DelegationReason": {
+		return delegationDelegationReason(num("hawkr.delegation.v1alpha1.DelegationReason", c.value));
+	}
+	case "delegation.DelegationReason.seller_view": {
+		return delegationDelegationReasonSellerView(num("hawkr.delegation.v1alpha1.DelegationReason", c.value));
+	}
+	case "delegation.DelegationStatus": {
+		return delegationDelegationStatus(num("hawkr.delegation.v1alpha1.DelegationStatus", c.value));
+	}
+	case "delegation.DelegationStatus.duration_unknown": {
+		return delegationDelegationStatusDurationUnknown(num("hawkr.delegation.v1alpha1.DelegationStatus", c.value));
+	}
+	case "delegation.DelegationStatus.open_end_text": {
+		return delegationDelegationStatusOpenEndText(num("hawkr.delegation.v1alpha1.DelegationStatus", c.value));
+	}
+	case "delegation.RiskLevel": {
+		return delegationRiskLevel(num("hawkr.delegation.v1alpha1.RiskLevel", c.value));
+	}
+	case "delegation.RiskLevel.operation_badge": {
+		return delegationRiskLevelOperationBadge(num("hawkr.delegation.v1alpha1.RiskLevel", c.value));
+	}
+	case "delegation.SellerDelegationState": {
+		return delegationSellerDelegationState(num("hawkr.delegation.v1alpha1.SellerDelegationState", c.value));
 	}
 	case "discovery.HomeBlockKind": {
 		return discoveryHomeBlockKind(num("hawkr.discovery.v1alpha1.HomeBlockKind", c.value));

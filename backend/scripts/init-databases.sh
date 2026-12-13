@@ -60,7 +60,6 @@ DATABASES=(
   "hawkr_seller"
   "hawkr_aftersales"
   "hawkr_order"
-  "hawkr_product"
   "hawkr_invoice"
 )
 
@@ -121,26 +120,6 @@ echo -e "${RED}失敗: ${FAILED}${NC}"
 if [ ${FAILED} -gt 0 ]; then
   exit 1
 fi
-
-echo ""
-echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}設置必要的 extensions${NC}"
-echo -e "${BLUE}========================================${NC}"
-
-declare -A EXTENSIONS=(
-  ["hawkr_product"]="pg_trgm"
-)
-
-for db in "${!EXTENSIONS[@]}"; do
-  ext="${EXTENSIONS[$db]}"
-  if psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$db" \
-       -c "CREATE EXTENSION IF NOT EXISTS ${ext};" > /dev/null 2>&1; then
-    echo -e "${GREEN}[${db}]${NC} ✓ ${ext} extension 已啟用"
-  else
-    echo -e "${RED}[${db}]${NC} ✗ 建立 ${ext} extension 失敗"
-    exit 1
-  fi
-done
 
 echo -e "\n${GREEN}所有資料庫初始化完成! 🎉${NC}"
 echo -e "${YELLOW}下一步: Java 服務由 Flyway 於啟動時自動套用 schema；Go 服務執行 ./dev.sh seed（Atlas migrate apply + 測試資料）${NC}"

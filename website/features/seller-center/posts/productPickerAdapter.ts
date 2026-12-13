@@ -1,6 +1,7 @@
+import type { SellerProductSummary } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { imageUri } from "@/lib/media/image";
 import {
-	getProductPriceDisplay,
-	type PriceFields,
+	formatPriceRange,
 	type ProductPriceDisplay,
 } from "@/lib/products/pricing";
 
@@ -8,32 +9,42 @@ export interface ProductRow {
 	id: string;
 	name: string;
 	imageUrl?: string;
-
 	price: ProductPriceDisplay;
 }
 
-export function mapProductRecord(
-	p: Record<string, unknown>,
-): ProductRow | null {
-	const idRaw = p.id;
-	if (idRaw === undefined || idRaw === null || idRaw === "") return null;
-	const str = (v: unknown): string | undefined =>
-		typeof v === "string" && v ? v : undefined;
+function upperOrUndefined(min: number, max: number): number | undefined {
+	return max > min ? max : undefined;
+}
+
+export function mapProductSummary(product: SellerProductSummary): ProductRow {
+	const min = Number(product.minPrice);
+	const onSale = product.compareAtMinPrice !== undefined;
+	const compareMin = Number(product.compareAtMinPrice ?? 0);
+	const compareMax = Number(product.compareAtMaxPrice ?? 0);
 	return {
-		id: String(idRaw),
-		name: str(p.name) ?? "未命名商品",
-		imageUrl: str(p.imageUrl),
-		price: getProductPriceDisplay(p as PriceFields),
+		id: product.id,
+		name: product.title,
+		imageUrl: imageUri(product.coverImage, "thumb"),
+		price: {
+			effectiveText: formatPriceRange(
+				min,
+				upperOrUndefined(min, Number(product.maxPrice)),
+			),
+			...(onSale
+				? {
+						originalText: formatPriceRange(
+							compareMin,
+							upperOrUndefined(compareMin, compareMax),
+						),
+					}
+				: {}),
+			isOnSale: onSale,
+		},
 	};
 }
 
-export function mapProductRecords(
-	records: Array<Record<string, unknown>>,
+export function mapProductSummaries(
+	products: readonly SellerProductSummary[],
 ): ProductRow[] {
-	const out: ProductRow[] = [];
-	for (const rec of records) {
-		const row = mapProductRecord(rec);
-		if (row) out.push(row);
-	}
-	return out;
+	return products.map(mapProductSummary);
 }

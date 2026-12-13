@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import {
 	classifyDelegatedLoadFailure,
@@ -50,6 +51,20 @@ describe("classifyDelegatedLoadFailure", () => {
 				"not-owned",
 			);
 		}
+	});
+
+	it("Connect 錯誤依 code 分類：NotFound 是找不到、PermissionDenied 是授權不足，其餘 temporary", () => {
+		expect(
+			classifyDelegatedLoadFailure(new ConnectError("x", Code.NotFound)),
+		).toBe("not-owned");
+		expect(
+			classifyDelegatedLoadFailure(
+				new ConnectError("x", Code.PermissionDenied),
+			),
+		).toBe("denied");
+		expect(
+			classifyDelegatedLoadFailure(new ConnectError("x", Code.Unavailable)),
+		).toBe("temporary");
 	});
 
 	it("delegatedFailureCode 讀得到數字碼與字串碼，其餘回 null", () => {

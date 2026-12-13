@@ -121,7 +121,8 @@ const (
 	ReasonCustomerNotFound Reason = "CRM_CUSTOMER_NOT_FOUND"
 	ReasonTagNotFound      Reason = "CRM_TAG_NOT_FOUND"
 	ReasonTagNameTaken     Reason = "CRM_TAG_NAME_TAKEN"
-	ReasonTagLimit         Reason = "CRM_TAG_LIMIT"
+	ReasonStoreTagLimit    Reason = "CRM_STORE_TAG_LIMIT"
+	ReasonCustomerTagLimit Reason = "CRM_CUSTOMER_TAG_LIMIT"
 )
 
 type reasoned struct {

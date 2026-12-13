@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
+	connectRequestMessage,
 	fulfillConnect,
 	type MockKycStatus,
 	type MockOnboardingTask,
@@ -7,6 +8,7 @@ import {
 	mockMyKyc,
 	mockMyStore,
 	seedStoredActiveRole,
+	sellerCatalogMethod,
 	setupGatewayMocks,
 	socialMethod,
 } from "./helpers/mock-gateway";
@@ -74,17 +76,15 @@ const NOT_STARTED: SellerFixture = {
 	flow: "NOT_STARTED",
 };
 
-interface ProductListRequest {
-	page: string | null;
-	pageSize: string | null;
-	status: string | null;
+interface ProductCountRequest {
+	status: unknown;
 }
 
 async function prepareSellerPage(
 	page: Page,
 	baseURL: string,
 	fixture: SellerFixture,
-): Promise<{ productListRequests: ProductListRequest[] }> {
+): Promise<{ productCountRequests: ProductCountRequest[] }> {
 	await page.route("**/api/v1/**", (route) => {
 		void route.fulfill({
 			status: 200,
@@ -115,33 +115,12 @@ async function prepareSellerPage(
 		void fulfillConnect(route, { posts: [], nextPageToken: "" });
 	});
 
-	const productListRequests: ProductListRequest[] = [];
-	await page.route("**/api/v1/app/products**", (route) => {
-		const request = route.request();
-		const url = new URL(request.url());
-		if (request.method() !== "GET" || !url.pathname.endsWith("/app/products")) {
-			void route.fallback();
-			return;
-		}
-
-		productListRequests.push({
-			page: url.searchParams.get("page"),
-			pageSize: url.searchParams.get("page_size"),
-			status: url.searchParams.get("status"),
-		});
-		void route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				code: 0,
-				data: {
-					records: [],
-					total: 0,
-					page: Number(url.searchParams.get("page") ?? 1),
-					pageSize: Number(url.searchParams.get("page_size") ?? 20),
-				},
-			}),
-		});
+	const productCountRequests: ProductCountRequest[] = [];
+	await page.route(sellerCatalogMethod("CountMyProducts"), (route) => {
+		const message = connectRequestMessage(route);
+		const filter = (message.filter ?? {}) as { status?: unknown };
+		productCountRequests.push({ status: filter.status ?? null });
+		void fulfillConnect(route, { count: "0", defaultLowStockThreshold: 5 });
 	});
 
 	await page
@@ -156,7 +135,7 @@ async function prepareSellerPage(
 		[LOADER_KEY, DASHBOARD_UI_KEY] as const,
 	);
 
-	return { productListRequests };
+	return { productCountRequests };
 }
 
 async function openDashboardTasks(page: Page): Promise<Locator> {
@@ -286,7 +265,7 @@ const APPROVED_TASK_ACTIONS: TaskActionCase[] = [
 			await expect(
 				page.getByRole("heading", { name: "新增商品", exact: true }),
 			).toBeVisible();
-			await expect(page.locator("form.product-form-wizard")).toBeVisible();
+			await expect(page.locator("form.product-editor-form")).toBeVisible();
 		},
 	},
 ];
@@ -297,7 +276,7 @@ test.describe("seller dashboard onboarding task actions", {
 	test("dashboard asks for active products only", async ({ page, baseURL }) => {
 		test.skip(!baseURL, "Playwright baseURL is required");
 
-		const { productListRequests } = await prepareSellerPage(
+		const { productCountRequests } = await prepareSellerPage(
 			page,
 			baseURL as string,
 			APPROVED,
@@ -307,14 +286,12 @@ test.describe("seller dashboard onboarding task actions", {
 		await expect
 			.poll(
 				() =>
-					productListRequests.some(
-						(request) =>
-							request.page === "1" &&
-							request.pageSize === "1" &&
-							request.status === "4004",
+					productCountRequests.some(
+						(request) => request.status === "PRODUCT_STATUS_ACTIVE",
 					),
 				{
-					message: "dashboard product count request should include status=4004",
+					message:
+						"dashboard product count request should filter on PRODUCT_STATUS_ACTIVE",
 				},
 			)
 			.toBe(true);
@@ -512,7 +489,7 @@ test.describe("seller dashboard onboarding task actions", {
 		await expect(
 			page.getByRole("heading", { name: "新增商品", exact: true }),
 		).toBeVisible();
-		await expect(page.locator("form.product-form-wizard")).toBeVisible();
+		await expect(page.locator("form.product-editor-form")).toBeVisible();
 	});
 
 	test("not-started seller can use the certification task CTA", async ({

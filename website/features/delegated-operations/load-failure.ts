@@ -1,3 +1,5 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+
 export const DELEGATION_RESOURCE_NOT_OWNED = 9275;
 
 export const DELEGATION_CAPABILITY_DENIED = 9262;
@@ -13,6 +15,11 @@ export function delegatedFailureCode(error: unknown): number | string | null {
 export function classifyDelegatedLoadFailure(
 	error: unknown,
 ): DelegatedLoadFailureKind {
+	if (error instanceof ConnectError) {
+		if (error.code === Code.NotFound) return "not-owned";
+		if (error.code === Code.PermissionDenied) return "denied";
+		return "temporary";
+	}
 	switch (delegatedFailureCode(error)) {
 		case DELEGATION_RESOURCE_NOT_OWNED:
 			return "not-owned";

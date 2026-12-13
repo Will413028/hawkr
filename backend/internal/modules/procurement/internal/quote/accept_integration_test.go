@@ -131,7 +131,7 @@ func TestAcceptRejectsWhenTheSellerStoppedWriting(t *testing.T) {
 	r := f.respond(f.publication, 11, version{goods: 400})
 	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, r, start)
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
-	_ = wantPrecondition(t, err, apperr.ReasonRfqRecipientClosed)
+	_ = wantPrecondition(t, err, apperr.ReasonRfqDeclinedBySeller)
 	f.noAcceptanceOrJob()
 }
 

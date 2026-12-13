@@ -148,8 +148,8 @@
       "id": "denial-only-excludes-media-upload",
       "stack": "go",
       "file": "backend/internal/modules/delegation/internal/model/delegation_audit_types.go",
-      "old": "return a.ReadDenial() || a == AuditMediaUpload",
-      "new": "return a.ReadDenial()",
+      "old": "return a == AuditMediaUpload",
+      "new": "return false",
       "test": "internal/modules/delegation/internal/model ^TestMediaUploadAuditIsDenialOnly$",
       "why": "DenialOnly 不含 MEDIA_UPLOAD：上傳動作可以寫成功列、要求操作原因並通知賣家（C6）"
     },
@@ -184,7 +184,7 @@
       "id": "delegated-route-skips-store-check",
       "stack": "go",
       "file": "backend/internal/httpapi/media/secure_files.go",
-      "old": "\t\terr = h.sessions.DelegatedRead(r.Context(), c, func(_ context.Context, st seller.Store) error {\n\t\t\tu = media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}\n\t\t\treturn nil\n\t\t})",
+      "old": "\t\terr = h.sessions.DelegatedRead(r.Context(), c, \"\", func(_ context.Context, st seller.Store) error {\n\t\t\tu = media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}\n\t\t\treturn nil\n\t\t})",
       "new": "\t\t_ = seller.Store{}\n\t\tu = media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: c.Session.Target.StoreID}",
       "test": "internal/httpapi/media ^TestDelegatedRoutesRejectAStoreThatIsNoLongerDelegable$",
       "why": "代行段上傳與預覽路由不再檢查店家此刻可不可代行：關店、停權或撤回代行授權後仍能續傳與預覽，也不寫 FAILED 稽核"

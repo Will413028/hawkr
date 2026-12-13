@@ -183,6 +183,8 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		must(err)
 		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
 		must(err)
+		_, err = m.StampFirstExposed(ctx)
+		must(err)
 		return accountID, s
 	}
 

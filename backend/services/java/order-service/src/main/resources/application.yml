@@ -70,8 +70,8 @@ hawkr:
     grpc:
       targets:
         product:
-          host: ${PRODUCT_SERVICE_HOST:127.0.0.1}
-          port: ${PRODUCT_SERVICE_GRPC_PORT:9913}
+          host: ${LEGACY_PRODUCT_GRPC_HOST:127.0.0.1}
+          port: ${LEGACY_PRODUCT_GRPC_PORT:9941}
           plaintext: true
         cart:
           host: ${CART_SERVICE_HOST:127.0.0.1}

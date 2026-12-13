@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "update-time-from-updated-at",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "publicStore(exposed[0], row.CreatedAt, row.PublicUpdatedAt)",
+      "new": "publicStore(exposed[0], row.UpdatedAt, nil)",
+      "test": "internal/modules/seller ^TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges$",
+      "why": "公開更新時間改回取 updated_at，非公開欄位與停權也讓它前進。"
+    },
+    {
+      "id": "update-time-bumps-on-every-save",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "            IS DISTINCT FROM ($1::text, $2, $7, $9, $10)",
+      "new": "            IS NOT DISTINCT FROM ($1::text, $2, $7, $9, $10) OR true",
+      "test": "internal/modules/seller ^TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges$",
+      "why": "UpdateProfile 不比對公開欄位，每次儲存都前進 public_updated_at。"
+    },
+    {
+      "id": "update-time-ignores-public-profile-change",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "        THEN $12 ELSE public_updated_at END",
+      "new": "        THEN public_updated_at ELSE public_updated_at END",
+      "test": "internal/modules/seller ^TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges$",
+      "why": "公開欄位改變時 public_updated_at 不前進。"
+    },
+    {
+      "id": "update-time-ignores-cover-change",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "public_updated_at = CASE WHEN cover_key IS DISTINCT FROM $1 THEN $3 ELSE public_updated_at END",
+      "new": "public_updated_at = CASE WHEN cover_key IS DISTINCT FROM $1 THEN public_updated_at ELSE public_updated_at END",
+      "test": "internal/modules/seller ^TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges$",
+      "why": "換封面時 public_updated_at 不前進。"
+    }
+  ]
+}

@@ -12,7 +12,6 @@ package hawkr.catalog.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
-import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
@@ -112,32 +111,8 @@ service SellerCatalogAppService {
   // 現值不等於預期（期間有訂單扣減或別處調整）回 failed_precondition，不寫入，client 重讀後再決定。
   // 同一家店以同一個 request_id 重送且內容相同只生效一次；內容不同回 invalid_argument。不改商品的 etag。
   rpc SetStock(SetStockRequest) returns (SetStockResponse);
-}
 
-service CatalogDelegatedService {
-  rpc ListStoreProducts(ListStoreProductsRequest) returns (ListStoreProductsResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-
-  rpc GetStoreProduct(GetStoreProductRequest) returns (GetStoreProductResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-
-  rpc CreateStoreProduct(CreateStoreProductRequest) returns (CreateStoreProductResponse);
-
-  rpc UpdateStoreProduct(UpdateStoreProductRequest) returns (UpdateStoreProductResponse) {
-    option idempotency_level = IDEMPOTENT;
-  }
-
-  rpc PublishStoreProduct(PublishStoreProductRequest) returns (PublishStoreProductResponse) {
-    option idempotency_level = IDEMPOTENT;
-  }
-
-  rpc UnpublishStoreProduct(UnpublishStoreProductRequest) returns (UnpublishStoreProductResponse) {
-    option idempotency_level = IDEMPOTENT;
-  }
-
-  rpc BatchUnpublishStoreProducts(BatchUnpublishStoreProductsRequest) returns (BatchUnpublishStoreProductsResponse) {
+  rpc BatchArchiveProducts(BatchArchiveProductsRequest) returns (BatchArchiveProductsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 }
@@ -387,6 +362,7 @@ message UpdateProductRequest {
   string etag = 2 [(google.api.field_behavior) = REQUIRED];
   // 完整內容，整體取代；沒有 update_mask。
   ProductInput product = 3 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 4 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
 }
 
 // UpdateProductResponse 的商品是修改後的完整資源（含新的 etag）。
@@ -400,6 +376,7 @@ message SetProductStatusRequest {
   ProductStatus status = 2 [(google.api.field_behavior) = REQUIRED];
   // 讀取時拿到的 etag，必填。
   string etag = 3 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 4 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
 }
 
 message SetProductStatusResponse {
@@ -410,6 +387,7 @@ message DeleteProductRequest {
   string product_id = 1 [(google.api.field_behavior) = REQUIRED];
   // 選填；帶了就與目前版本比對。
   string etag = 2;
+  string request_id = 3 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
 }
 
 message DeleteProductResponse {}
@@ -713,89 +691,24 @@ message SkuInput {
 }
 
 
-message ListStoreProductsRequest {
-  MyProductFilter filter = 1;
-  int32 page_size = 2;
-  string page_token = 3;
-}
-
-message ListStoreProductsResponse {
-  repeated SellerProductSummary products = 1;
-  string next_page_token = 2;
-}
-
-message GetStoreProductRequest {
-  string product_id = 1 [(google.api.field_behavior) = REQUIRED];
-}
-
-message GetStoreProductResponse {
-  SellerProduct product = 1;
-}
-
-message CreateStoreProductRequest {
+message BatchArchiveProductsRequest {
   string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
-  ProductInput product = 2 [(google.api.field_behavior) = REQUIRED];
-}
-
-message CreateStoreProductResponse {
-  SellerProduct product = 1;
-  string audit_log_id = 2;
-}
-
-message UpdateStoreProductRequest {
-  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
-  string product_id = 2 [(google.api.field_behavior) = REQUIRED];
-  string etag = 3 [(google.api.field_behavior) = REQUIRED];
-  ProductInput product = 4 [(google.api.field_behavior) = REQUIRED];
-  google.protobuf.FieldMask update_mask = 5 [(google.api.field_behavior) = REQUIRED];
-}
-
-message UpdateStoreProductResponse {
-  SellerProduct product = 1;
-  string audit_log_id = 2;
-}
-
-message PublishStoreProductRequest {
-  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
-  string product_id = 2 [(google.api.field_behavior) = REQUIRED];
-  string etag = 3 [(google.api.field_behavior) = REQUIRED];
-}
-
-message PublishStoreProductResponse {
-  SellerProduct product = 1;
-  string audit_log_id = 2;
-}
-
-message UnpublishStoreProductRequest {
-  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
-  string product_id = 2 [(google.api.field_behavior) = REQUIRED];
-  string etag = 3 [(google.api.field_behavior) = REQUIRED];
-}
-
-message UnpublishStoreProductResponse {
-  SellerProduct product = 1;
-  string audit_log_id = 2;
-}
-
-message BatchUnpublishStoreProductsRequest {
-  string request_id = 1 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
-  repeated BatchUnpublishItem items = 2 [
+  repeated BatchArchiveItem items = 2 [
     (google.api.field_behavior) = REQUIRED,
     (hawkr.common.v1alpha1.limits).max_items = 50
   ];
 }
 
-message BatchUnpublishItem {
+message BatchArchiveItem {
   string product_id = 1 [(google.api.field_behavior) = REQUIRED];
   string etag = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
-message BatchUnpublishStoreProductsResponse {
-  repeated UnpublishedProduct products = 1;
-  string audit_log_id = 2;
+message BatchArchiveProductsResponse {
+  repeated ArchivedProduct products = 1;
 }
 
-message UnpublishedProduct {
+message ArchivedProduct {
   string product_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string etag = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   ProductStatus status = 3 [(google.api.field_behavior) = OUTPUT_ONLY];

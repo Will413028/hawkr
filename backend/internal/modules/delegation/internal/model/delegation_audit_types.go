@@ -21,6 +21,10 @@ const (
 	AuditProductPublish        AuditAction = "PRODUCT_PUBLISH"
 	AuditProductUnpublish      AuditAction = "PRODUCT_UNPUBLISH"
 	AuditProductBatchUnpublish AuditAction = "PRODUCT_BATCH_UNPUBLISH"
+	AuditProductDelete         AuditAction = "PRODUCT_DELETE"
+	AuditProductStockAdjust    AuditAction = "PRODUCT_STOCK_ADJUST"
+	AuditProductStockSet       AuditAction = "PRODUCT_STOCK_SET"
+	AuditProductDraft          AuditAction = "PRODUCT_DRAFT"
 	AuditPostCreate            AuditAction = "POST_CREATE"
 	AuditPostUpdate            AuditAction = "POST_UPDATE"
 	AuditPostPublish           AuditAction = "POST_PUBLISH"
@@ -57,16 +61,20 @@ var auditActions = map[AuditAction]auditActionRule{
 	AuditProductPublish:        {"上架商品", RiskHigh},
 	AuditProductUnpublish:      {"下架商品", RiskHigh},
 	AuditProductBatchUnpublish: {"批次下架商品", RiskHigh},
+	AuditProductDelete:         {"刪除商品", RiskHigh},
+	AuditProductStockAdjust:    {"調整庫存", RiskMedium},
+	AuditProductStockSet:       {"設定庫存", RiskMedium},
+	AuditProductDraft:          {"商品轉為草稿", RiskHigh},
 	AuditPostCreate:            {"建立貼文", RiskMedium},
 	AuditPostUpdate:            {"編輯貼文", RiskMedium},
 	AuditPostPublish:           {"發布貼文", RiskHigh},
 	AuditPostUnpublish:         {"下架貼文", RiskHigh},
 	AuditPostSchedule:          {"排程發布貼文", RiskHigh},
 	AuditOrderPIIReveal:        {"查看訂單完整收件資訊", RiskHigh},
-	AuditStorefrontRead:        {"查看店面內容（被拒絕）", RiskLow},
-	AuditProductRead:           {"查看商品（被拒絕）", RiskLow},
-	AuditPostRead:              {"查看貼文（被拒絕）", RiskLow},
-	AuditOrderRead:             {"查看訂單（被拒絕）", RiskLow},
+	AuditStorefrontRead:        {"查看店面內容", RiskLow},
+	AuditProductRead:           {"查看商品", RiskLow},
+	AuditPostRead:              {"查看貼文", RiskLow},
+	AuditOrderRead:             {"查看訂單", RiskLow},
 	AuditCorrection:            {"稽核補正（維運）", RiskLow},
 	AuditMediaUpload:           {"上傳檔案（被拒絕）", RiskLow},
 }
@@ -99,12 +107,12 @@ func (a AuditAction) RiskLevel() RiskLevel {
 	return RiskHigh
 }
 
-func (a AuditAction) ReadDenial() bool {
+func (a AuditAction) IsRead() bool {
 	return a == AuditStorefrontRead || a == AuditProductRead || a == AuditPostRead || a == AuditOrderRead
 }
 
 func (a AuditAction) DenialOnly() bool {
-	return a.ReadDenial() || a == AuditMediaUpload
+	return a == AuditMediaUpload
 }
 
 type AuditResult string
@@ -113,6 +121,7 @@ const (
 	AuditPending   AuditResult = "PENDING"
 	AuditSucceeded AuditResult = "SUCCEEDED"
 	AuditFailed    AuditResult = "FAILED"
+	AuditReplayed  AuditResult = "REPLAYED"
 )
 
 type AuditOrigin string
@@ -145,7 +154,6 @@ type ChangedField struct {
 
 type AuditLog struct {
 	Items        []AuditItem
-	Replay       json.RawMessage
 	ID           uuid.UUID
 	SessionID    int64
 	Actor        DelegationActor
@@ -253,6 +261,8 @@ type OperationAuditInput struct {
 	UserAgent     string
 
 	PayloadHash string
+
+	AuditID uuid.UUID
 }
 
 type OperationOutcome struct {
@@ -261,7 +271,6 @@ type OperationOutcome struct {
 
 	VersionAfter int64
 	Items        []AuditItem
-	Snapshot     json.RawMessage
 }
 
 type AuditItem struct {

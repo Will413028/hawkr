@@ -1,10 +1,12 @@
 import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
+import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { SocialDelegatedService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	getDelegatedCookieName,
 	isSafeOperationCredential,
 } from "@/features/delegated-operations/server/session";
+import { DELEGATED_STORE_HEADER } from "@/lib/connect/transport";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import {
 	assertDelegatedBrowserRequest,
@@ -12,8 +14,10 @@ import {
 	readIdempotencyKey,
 } from "./_csrf";
 import {
+	assertDelegatedTarget,
 	callDelegatedConnect,
 	callDelegatedFile,
+	callDelegatedRpc,
 	callDelegatedUpstream,
 	type DelegatedUpstreamResult,
 	type DelegatedUpstreamTimeout,
@@ -368,4 +372,104 @@ export async function forwardDelegatedFile(
 		}
 		throw error;
 	}
+}
+
+const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map([
+	[SellerCatalogAppService.typeName, SellerCatalogAppService],
+]);
+
+const DELEGATED_RPC_BATCH = new Set(["BatchArchiveProducts"]);
+
+const RPC_BODY_MAX_BYTES = 1 << 20;
+
+const RPC_CONTENT_TYPE = /^application\/(?:json|proto)(?:\s*;.*)?$/i;
+
+export async function forwardDelegatedRpc(
+	request: Request,
+	target: { service: string; method: string },
+): Promise<Response> {
+	let credential: string | null;
+	let body: ArrayBuffer;
+	let contentType: string;
+	let storeId: string;
+	try {
+		assertDelegatedBrowserRequest(request);
+		const service = DELEGATED_RPC_SERVICES.get(target.service);
+		if (!service?.methods.some((m) => m.name === target.method)) {
+			throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 404);
+		}
+		credential = readOperationCredential(request);
+		if (!credential) {
+			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
+		}
+		storeId = numericSegment(request.headers.get(DELEGATED_STORE_HEADER) ?? "");
+		contentType = request.headers.get("content-type") ?? "";
+		if (!RPC_CONTENT_TYPE.test(contentType)) {
+			throw new DelegatedRequestRejectedError("INVALID_BODY", 415);
+		}
+		const declared = request.headers.get("content-length");
+		if (declared !== null && Number(declared) > RPC_BODY_MAX_BYTES) {
+			throw new DelegatedRequestRejectedError("INVALID_BODY", 413);
+		}
+		body = await request.arrayBuffer();
+		if (body.byteLength > RPC_BODY_MAX_BYTES) {
+			throw new DelegatedRequestRejectedError("INVALID_BODY", 413);
+		}
+	} catch (error) {
+		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
+		throw error;
+	}
+	try {
+		const mismatch = await assertDelegatedTarget({
+			credential,
+			storeId,
+			visitorIp: getVisitorIp(request),
+		});
+		if (mismatch) return respond(mismatch);
+		const upstream = await callDelegatedRpc({
+			procedure: `/${target.service}/${target.method}`,
+			timeout: DELEGATED_RPC_BATCH.has(target.method) ? "batch" : "mutation",
+			credential,
+			visitorIp: getVisitorIp(request),
+			contentType,
+			protocolVersion: request.headers.get("connect-protocol-version"),
+			acceptLanguage: request.headers.get("accept-language"),
+			clientTimeoutMs: parseTimeoutHeader(
+				request.headers.get("connect-timeout-ms"),
+			),
+			body,
+		});
+		return rpcResponse(upstream);
+	} catch (error) {
+		if (error instanceof DelegatedUpstreamUnavailableError) {
+			return delegatedJson(
+				{ code: UPSTREAM_FAILURE },
+				error.timedOut ? 504 : 502,
+			);
+		}
+		throw error;
+	}
+}
+
+function parseTimeoutHeader(value: string | null): number | null {
+	if (value === null || !/^\d{1,10}$/.test(value)) return null;
+	return Number(value);
+}
+
+function rpcResponse(upstream: Response): Response {
+	if (upstream.status >= 300 && upstream.status <= 399) {
+		return delegatedJson({ code: UPSTREAM_FAILURE }, 502);
+	}
+	const headers = new Headers({
+		"Cache-Control": "private, no-store",
+		"X-Content-Type-Options": "nosniff",
+	});
+	for (const name of ["content-type", "retry-after"] as const) {
+		const value = upstream.headers.get(name);
+		if (value !== null) headers.set(name, value);
+	}
+	return new Response(upstream.status === 204 ? null : upstream.body, {
+		status: upstream.status,
+		headers,
+	});
 }

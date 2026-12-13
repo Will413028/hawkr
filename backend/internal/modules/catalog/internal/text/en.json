@@ -3,11 +3,14 @@
     "evidence.image_unavailable": {
       "message": "This product image is unavailable for takedown evidence. Check that the image is still available."
     },
-    "product.match_review_pending": {
-      "message": "This product is under review and can't be listed until the review is complete"
+    "gallery.active_requires_image": {
+      "message": "An active product needs at least one gallery image."
     },
-    "product.shipping_fee_required": {
-      "message": "Set up your store's shipping fee before publishing products"
+    "stock.below_zero": {
+      "message": "The stock cannot go below 0 after the adjustment."
+    },
+    "stock.quantity_invalid": {
+      "message": "The stock quantity is not valid."
     }
   }
 }

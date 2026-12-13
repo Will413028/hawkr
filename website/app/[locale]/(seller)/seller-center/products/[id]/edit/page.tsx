@@ -1,4 +1,4 @@
-import { ProductFormPage } from "@/features/seller-center/products";
+import ProductEditorPage from "@/features/product-editor/ProductEditorPage";
 
 export const metadata = { title: "編輯商品 — 賣家中心" };
 
@@ -8,8 +8,7 @@ export default async function Page({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = await params;
-	if (!id || !/^\d+$/.test(id)) {
-		return <ProductFormPage mode="create" />;
-	}
-	return <ProductFormPage mode="edit" productId={id} />;
+	return (
+		<ProductEditorPage productId={id} backHref="/seller-center/products" />
+	);
 }

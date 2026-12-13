@@ -36,6 +36,11 @@ func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductPublishRepeated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductUnpublishRepeated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductsUnpublished)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductDrafted)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductDraftRepeated)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductDeleted)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductStockAdjusted)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductStockSet)
 	events.Subscribe(bus, m.OnStoreSuspended)
 	events.Subscribe(bus, m.OnStoreClosed)
 	events.Subscribe(bus, m.OnStorePendingDeletion)
@@ -55,5 +60,6 @@ func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *s
 	})
 	m := newDelegation(bus, deps)
 	subscribeDelegation(bus, m)
+	subscribeNotification(bus, newNotificationOffline(d, id, jc, log))
 	return m, nil
 }

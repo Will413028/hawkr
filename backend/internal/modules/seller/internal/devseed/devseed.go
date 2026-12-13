@@ -93,8 +93,6 @@ var clearChildrenSQL = []string{
 
 const insertShippingFeeSQL = `INSERT INTO seller.shipping_fee_settings (store_id, flat_fee, free_shipping_threshold, handling_days, created_at, updated_at) VALUES ($1, 60, 1000, 3, $2, $2)`
 
-const insertExposureSQL = `INSERT INTO seller.store_exposures (store_id) VALUES ($1) ON CONFLICT (store_id) DO NOTHING`
-
 const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.logo_key, s.logo_asset_id,
     s.prize, s.website_url, s.onboarding_completed)::text`
 
@@ -124,7 +122,11 @@ ON CONFLICT (store_id) DO UPDATE SET
     logo_key = COALESCE(seller.stores.logo_key, EXCLUDED.logo_key), logo_asset_id = COALESCE(seller.stores.logo_asset_id, EXCLUDED.logo_asset_id),
     prize = NULL, website_url = NULL,
     onboarding_completed = true,
-    updated_at = EXCLUDED.updated_at
+    updated_at = EXCLUDED.updated_at,
+    public_updated_at = CASE
+        WHEN (seller.stores.store_name, seller.stores.description, seller.stores.town_code, seller.stores.prize, seller.stores.website_url, seller.stores.logo_key)
+            IS DISTINCT FROM (EXCLUDED.store_name, EXCLUDED.description, EXCLUDED.town_code, NULL::text, NULL::text, COALESCE(seller.stores.logo_key, EXCLUDED.logo_key))
+        THEN EXCLUDED.updated_at ELSE seller.stores.public_updated_at END
 WHERE seller.stores.status = 'ACTIVE' AND seller.stores.pii_purged_at IS NULL`
 
 const advanceSequenceSQL = `
@@ -461,9 +463,6 @@ func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now t
 	}
 	if tag.RowsAffected() == 0 {
 		return errors.New("店家列不在 fixture 的生命週期狀態（ACTIVE、沒有關閉紀錄），種子不還原它")
-	}
-	if _, err := conn.Exec(ctx, insertExposureSQL, st.StoreID); err != nil {
-		return err
 	}
 	if _, err := conn.Exec(ctx, insertShippingFeeSQL, st.StoreID, now); err != nil {
 		return err

@@ -22,7 +22,6 @@
         <module>shared/observability-common</module>
         <module>shared/payuni-java-client</module>
 
-        <module>product-service</module>
         <module>order-service</module>
         <module>aftersales-service</module>
     </modules>

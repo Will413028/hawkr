@@ -1,18 +1,31 @@
 "use client";
 
+import type { AuditLog } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import {
+	AuditAction,
+	AuditResult,
+	Capability,
+	RiskLevel,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { Dialog } from "@/components/UI";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
-	DELEGATED_AUDIT_RESOURCE_TYPE_LABELS,
-	DELEGATED_AUDIT_RESULT_LABELS,
-	DELEGATED_AUDIT_RISK_LABELS,
+	auditActionText,
+	auditNoDiffNoticeText,
+	auditOriginText,
+	auditPendingNoticeText,
+	auditResourceTypeText,
+	auditResultText,
+	capabilityText,
 	delegatedAuditResourceDisplay,
+	reasonText,
+	riskLevelText,
 } from "@/features/delegated-operations/labels";
-import type { DelegatedAuditLogEntry } from "../governance";
+import { enumClass } from "../governance";
 import CopyIconButton from "./CopyIconButton";
 
 interface AuditDetailDialogProps {
-	entry: DelegatedAuditLogEntry;
+	entry: AuditLog;
 
 	auditRetentionDays: number | null;
 	onClose: () => void;
@@ -54,7 +67,7 @@ export default function AuditDetailDialog({
 			size="audit"
 			title="稽核內容"
 			titleIcon="find_in_page"
-			description={entry.actionLabel}
+			description={auditActionText(entry.action)}
 			closeLabel="關閉稽核內容"
 			onClose={onClose}
 		>
@@ -62,11 +75,7 @@ export default function AuditDetailDialog({
 				<h3>變更內容（系統紀錄）</h3>
 				{entry.changedFields.length === 0 ? (
 					<p className="adm-audit-detail-placeholder">
-						{entry.result === "FAILED"
-							? "這次操作未寫入，因此沒有欄位差異。"
-							: entry.result === "PENDING"
-								? "結果尚未確認，這一筆沒有已確認的欄位差異。"
-								: "這次操作沒有產生欄位差異。"}
+						{auditNoDiffNoticeText(entry.result)}
 					</p>
 				) : (
 					<table className="adm-audit-changed-table">
@@ -91,67 +100,74 @@ export default function AuditDetailDialog({
 			</div>
 
 			<DetailRow label="操作">
-				<strong>{entry.actionLabel}</strong>
-				<span className="adm-audit-detail-sub">{entry.action}</span>
+				<strong>{auditActionText(entry.action)}</strong>
+				<span className="adm-audit-detail-sub">
+					{AuditAction[entry.action]}
+				</span>
 			</DetailRow>
 			<DetailRow label="結果">
 				<span
-					className={`adm-audit-result adm-audit-result--${entry.result.toLowerCase()}`}
+					className={`adm-audit-result adm-audit-result--${enumClass(AuditResult, entry.result)}`}
 				>
-					{DELEGATED_AUDIT_RESULT_LABELS[entry.result]}
+					{auditResultText(entry.result)}
 				</span>
-				{entry.result === "FAILED" && entry.bizCode !== 0 && (
-					<>
-						{entry.bizCodeLabel && (
-							<span className="adm-audit-detail-sub">{entry.bizCodeLabel}</span>
-						)}
-						<span className="adm-audit-detail-sub">業務碼 {entry.bizCode}</span>
-					</>
+				{entry.failureReason && (
+					<span className="adm-audit-detail-sub">{entry.failureReason}</span>
 				)}
-				{entry.result === "PENDING" && (
+				{auditPendingNoticeText(entry.result) !== undefined && (
 					<span className="adm-audit-detail-sub">
-						尚未收到結果確認，這一筆不計入成功數。
+						{auditPendingNoticeText(entry.result)}
 					</span>
 				)}
 			</DetailRow>
 			<DetailRow label="風險等級">
-				<span className={`adm-audit-risk adm-audit-risk--${entry.riskLevel}`}>
-					{DELEGATED_AUDIT_RISK_LABELS[entry.riskLevel]}
+				<span
+					className={`adm-audit-risk adm-audit-risk--${enumClass(RiskLevel, entry.riskLevel)}`}
+				>
+					{riskLevelText(entry.riskLevel)}
 				</span>
 			</DetailRow>
 			<DetailRow label="操作者（Actor）">
-				<strong>{entry.actor.displayName}（ADM）</strong>
+				<strong>{entry.actor?.displayName}（ADM）</strong>
 				<span className="adm-audit-detail-sub">
-					Admin ID · {entry.actor.adminId}
+					Admin ID · {entry.actor?.adminId}
 				</span>
 			</DetailRow>
 			<DetailRow label="目標店家（Target）">
-				<strong>{entry.target.storeName}</strong>
+				<strong>{entry.target?.storeName}</strong>
 				<span className="adm-audit-detail-sub">
-					Store ID · {entry.target.storeId}
+					Store ID · {entry.target?.storeId}
 				</span>
 				<span className="adm-audit-detail-sub">
-					Account ID · {entry.target.sellerAccountId}
+					Account ID · {entry.target?.sellerAccountId}
 				</span>
 			</DetailRow>
 			<DetailRow label="目標資源">
 				<strong>{delegatedAuditResourceDisplay(entry)}</strong>
 				<span className="adm-audit-detail-sub">
-					{DELEGATED_AUDIT_RESOURCE_TYPE_LABELS[entry.resourceType]}
+					{auditResourceTypeText(entry.resourceType)}
 					{entry.resourceId ? ` · ${entry.resourceId}` : ""}
 				</span>
-				{(entry.resourceVersionBefore || entry.resourceVersionAfter) && (
+				{(entry.resourceVersionBefore !== undefined ||
+					entry.resourceVersionAfter !== undefined) && (
 					<span className="adm-audit-detail-sub">
-						版本 {entry.resourceVersionBefore || "—"} →{" "}
-						{entry.resourceVersionAfter || "—"}
+						版本 {entry.resourceVersionBefore?.toString() ?? "—"} →{" "}
+						{entry.resourceVersionAfter?.toString() ?? "—"}
 					</span>
 				)}
 			</DetailRow>
 			<DetailRow label="操作能力（Capability）">
-				<CopyableValue value={entry.capability} label="操作能力" />
+				{entry.capability === Capability.UNSPECIFIED ? (
+					<span className="adm-audit-detail-empty">—</span>
+				) : (
+					<CopyableValue
+						value={capabilityText(entry.capability)}
+						label="操作能力"
+					/>
+				)}
 			</DetailRow>
 			<DetailRow label="代行原因">
-				<span>{entry.reasonLabel}</span>
+				<span>{reasonText(entry.reason)}</span>
 				<span className="adm-audit-detail-sub">
 					案件編號 · {entry.caseReference}
 				</span>
@@ -159,12 +175,14 @@ export default function AuditDetailDialog({
 			<DetailRow label="關聯 ID（Correlation ID）">
 				<CopyableValue value={entry.correlationId} label="關聯 ID" />
 			</DetailRow>
-			<DetailRow label="冪等鍵（Idempotency Key）">
-				<CopyableValue value={entry.idempotencyKey} label="冪等鍵" />
+			<DetailRow label="請求 ID（Request ID）">
+				<CopyableValue value={entry.requestId} label="請求 ID" />
 			</DetailRow>
 			<DetailRow label="裝置">
 				<span className="adm-audit-detail-ua">{entry.userAgent || "—"}</span>
-				<span className="adm-audit-detail-sub">來源 · {entry.origin}</span>
+				<span className="adm-audit-detail-sub">
+					來源 · {auditOriginText(entry.origin)}
+				</span>
 			</DetailRow>
 			<DetailRow label="保留原則">
 				<span>
@@ -174,14 +192,12 @@ export default function AuditDetailDialog({
 				</span>
 			</DetailRow>
 			<DetailRow label="紀錄時間">
-				<span>{formatClockTime(entry.createdAt)}</span>
+				<span>{formatClockTime(entry.createTime)}</span>
 				<span className="adm-audit-detail-sub">
 					確認時間 ·{" "}
-					{entry.confirmedAt ? formatClockTime(entry.confirmedAt) : "未確認"}
+					{entry.confirmTime ? formatClockTime(entry.confirmTime) : "未確認"}
 				</span>
-				<span className="adm-audit-detail-sub">
-					Audit Log ID · {entry.auditLogId}
-				</span>
+				<span className="adm-audit-detail-sub">Audit Log ID · {entry.id}</span>
 			</DetailRow>
 		</Dialog>
 	);

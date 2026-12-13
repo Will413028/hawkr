@@ -54,6 +54,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -101,9 +102,9 @@ func setup(t *testing.T, o options) *fixture {
 	})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	del := delegation.New(delegation.Deps{DB: d, Identity: m, Events: bus, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})
 	events.Subscribe(bus, del.OnAdminRoleRevoked)
-	h, err := httpapi.NewHandler(httpapi.Deps{Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: buyers, Social: &social.Module{}, Legacy: o.legacy, LegacyPrefixes: []string{"/api/v1/"}, Ready: d.Ping, Identity: m, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: del, Origins: []string{"https://web.example"}, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: buyers, Social: &social.Module{}, Legacy: o.legacy, LegacyPrefixes: []string{"/api/v1/"}, Ready: d.Ping, Identity: m, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: del, Origins: []string{"https://web.example"}, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,11 +374,11 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	_, err = f.db.Pool().Exec(ctx, `INSERT INTO delegation.delegated_operation_sessions (
 		display_code, credential_hash, actor_admin_id, actor_display_name, target_store_id,
 		target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities,
-		issued_at, expires_at, last_active_at, status, idempotency_key, create_request_id, create_correlation_id
+		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
 	) VALUES ('OPS-0000000000001', decode(repeat('11', 32), 'hex'), $1, 'ops', 1, 2, 'store',
-		'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['products.read'],
+		'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['PRODUCTS_READ'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
-		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test', 'signout-test')`, adminID)
+		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test')`, adminID)
 	if err != nil {
 		t.Fatal(err)
 	}

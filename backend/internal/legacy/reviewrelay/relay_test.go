@@ -53,11 +53,10 @@ func (q *recordingJobs) publishJobs() []river.JobArgs {
 }
 
 type fakeReviews struct {
-	review  review.Review
-	hidden  bool
-	gone    bool
-	product map[uuid.UUID]review.ProductStats
-	store   map[int64]review.StoreStats
+	review review.Review
+	hidden bool
+	gone   bool
+	store  map[int64]review.StoreStats
 }
 
 func (f *fakeReviews) ReviewForRelay(context.Context, uuid.UUID) (review.RelayReview, error) {
@@ -65,10 +64,6 @@ func (f *fakeReviews) ReviewForRelay(context.Context, uuid.UUID) (review.RelayRe
 		return review.RelayReview{}, apperr.NotFound("gone")
 	}
 	return review.RelayReview{Review: f.review, Public: !f.hidden}, nil
-}
-
-func (f *fakeReviews) ProductStats(_ context.Context, id uuid.UUID) (review.ProductStats, error) {
-	return f.product[id], nil
 }
 
 func (f *fakeReviews) StoreStats(_ context.Context, id int64) (review.StoreStats, error) {
@@ -90,8 +85,7 @@ func newFixture() (*Worker, *fakeReviews) {
 			ID: reviewID, OrderNo: "O1", OrderItemID: 11, BuyerID: 301, StoreID: 91, ProductID: product700, Rating: 5, Content: "很甜",
 			Images: []review.Image{{AssetID: uuid.MustParse("01990000-0000-7000-8000-0000000000b1"), ObjectKey: "review/1.jpg"}, {AssetID: uuid.MustParse("01990000-0000-7000-8000-0000000000b2"), ObjectKey: "review/2.jpg"}}, CreatedAt: createdAt,
 		},
-		product: map[uuid.UUID]review.ProductStats{product700: {Count: 30, Average: 4.9}},
-		store:   map[int64]review.StoreStats{91: {Count: 120, Average: 4.8}},
+		store: map[int64]review.StoreStats{91: {Count: 120, Average: 4.8}},
 	}
 	return NewWorker(r, &recordingJobs{}, nil), r
 }
@@ -156,8 +150,7 @@ func TestReviewCreatedPayload(t *testing.T) {
 		"event_id": eventID.String(), "event_type": "REVIEW_CREATED", "version": "1.0", "timestamp": wireTimestamp, "source": "review-service",
 		"review_id": float64(0), "order_no": "O1", "order_item_id": float64(11), "store_id": float64(91),
 		"buyer_id": float64(301), "rating": float64(5), "content": "很甜", "image_keys": []any{"review/1.jpg", "review/2.jpg"},
-		"created_at": "2026-11-20T01:00:00Z", "avg_rating": 4.8, "total_count": float64(120), "product_id": product700.String(),
-		"product_avg_rating": 4.9, "product_review_count": float64(30),
+		"created_at": "2026-11-20T01:00:00Z", "avg_rating": 4.8, "total_count": float64(120),
 	}
 	if len(m) != len(want) {
 		t.Errorf("keys = %d，預期 %d：%v", len(m), len(want), m)
@@ -193,10 +186,9 @@ func TestReviewCreatedSkipsAReviewThatIsNoLongerPublic(t *testing.T) {
 
 func TestZeroAggregatesAreStillNumbers(t *testing.T) {
 	w, r := newFixture()
-	r.product = map[uuid.UUID]review.ProductStats{}
 	r.store = map[int64]review.StoreStats{}
 	m := body(t, run(t, w, OnReviewCreated, created())[0])
-	for _, k := range []string{"product_avg_rating", "product_review_count", "avg_rating", "total_count"} {
+	for _, k := range []string{"avg_rating", "total_count"} {
 		if v, ok := m[k].(float64); !ok || v != 0 {
 			t.Errorf("%s = %#v，預期數字 0", k, m[k])
 		}

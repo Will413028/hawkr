@@ -352,6 +352,30 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 	return i, err
 }
 
+const listActiveAcceptanceRequests = `-- name: ListActiveAcceptanceRequests :many
+SELECT DISTINCT request_id FROM procurement.buyer_quote_acceptances WHERE request_id = ANY($1::uuid[]) AND state = 'ACTIVE'
+`
+
+func (q *Queries) ListActiveAcceptanceRequests(ctx context.Context, requestIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActiveAcceptanceRequests, requestIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var request_id uuid.UUID
+		if err := rows.Scan(&request_id); err != nil {
+			return nil, err
+		}
+		items = append(items, request_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSellerPublicationViews = `-- name: ListSellerPublicationViews :many
 SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.packaging, rev.budget_per_unit, rev.delivery_city, rev.delivery_date, rev.exact_match_required, rev.created_at
 FROM procurement.rfq_publication_invites i
@@ -453,7 +477,7 @@ func (q *Queries) ListSellerPublicationViews(ctx context.Context, arg ListSeller
 }
 
 const listSellerResponseStates = `-- name: ListSellerResponseStates :many
-SELECT r.publication_id, r.latest_version, r.withdrawn_version, v.valid_until, (d.seller_response_id IS NOT NULL)::boolean AS has_draft
+SELECT r.publication_id, r.latest_version, r.withdrawn_version, r.write_closed_at, v.valid_until, (d.seller_response_id IS NOT NULL)::boolean AS has_draft
 FROM procurement.seller_responses r
 LEFT JOIN procurement.seller_response_versions v ON v.seller_response_id = r.id AND v.version = r.latest_version
 LEFT JOIN procurement.seller_response_drafts d ON d.seller_response_id = r.id
@@ -469,6 +493,7 @@ type ListSellerResponseStatesRow struct {
 	PublicationID    uuid.UUID
 	LatestVersion    int32
 	WithdrawnVersion *int32
+	WriteClosedAt    *time.Time
 	ValidUntil       *time.Time
 	HasDraft         bool
 }
@@ -486,6 +511,7 @@ func (q *Queries) ListSellerResponseStates(ctx context.Context, arg ListSellerRe
 			&i.PublicationID,
 			&i.LatestVersion,
 			&i.WithdrawnVersion,
+			&i.WriteClosedAt,
 			&i.ValidUntil,
 			&i.HasDraft,
 		); err != nil {

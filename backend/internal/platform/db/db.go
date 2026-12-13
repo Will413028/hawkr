@@ -152,3 +152,38 @@ func (d *DB) InReadSnapshot(ctx context.Context, fn func(ctx context.Context) er
 	}
 	return nil
 }
+
+var ErrSavepointWithoutTx = errors.New("db：savepoint 必須開在 transaction 內")
+
+func (d *DB) InSavepoint(ctx context.Context, fn func(ctx context.Context) error) (err error) {
+	outer, ok := TxFrom(ctx)
+	if !ok {
+		return ErrSavepointWithoutTx
+	}
+	sp, err := outer.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("db：開始 savepoint：%w", err)
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			_ = sp.Rollback(context.WithoutCancel(ctx))
+			panic(p)
+		}
+		if err != nil {
+			if rbErr := sp.Rollback(context.WithoutCancel(ctx)); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+				err = errors.Join(err, fmt.Errorf("db：rollback savepoint：%w", rbErr))
+			}
+		}
+	}()
+	if err := fn(context.WithValue(ctx, txKey{}, sp)); err != nil {
+		return err
+	}
+	if err = sp.Commit(ctx); err != nil {
+		return fmt.Errorf("db：release savepoint：%w", err)
+	}
+	return nil
+}
+
+func WithoutTx(ctx context.Context) context.Context {
+	return context.WithValue(ctx, txKey{}, nil)
+}

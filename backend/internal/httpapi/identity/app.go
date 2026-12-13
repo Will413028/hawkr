@@ -303,7 +303,7 @@ func contactEmail(c identity.ContactEmail) (*pb.ContactEmail, error) {
 
 func requireRecentAuthentication(authTime, now time.Time) error {
 	if now.Sub(authTime) > identity.ReauthWindow {
-		return apperr.FailedPrecondition("這個操作需要重新登入確認身分").WithReason(apperr.ReasonReauthenticationRequired)
+		return apperr.FailedPrecondition("recent reauthentication is required").WithReason(apperr.ReasonReauthenticationRequired)
 	}
 	return nil
 }

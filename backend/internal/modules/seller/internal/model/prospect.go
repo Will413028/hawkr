@@ -384,7 +384,7 @@ func NewProspectMatchFound(ids []int64) *apperr.Error {
 		labels[i] = strconv.FormatInt(id, 10)
 	}
 	joined := strings.Join(labels, ",")
-	return apperr.FailedPrecondition("聯絡方式與業者 %s 相同，請確認是否為同一家", strings.Join(labels, "、")).
+	return apperr.FailedPrecondition("contact points match prospects %s", joined).
 		WithReason(apperr.ReasonProspectMatchFound).WithMetadata(ProspectIDsMetadataKey, joined)
 }
 

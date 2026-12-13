@@ -184,7 +184,7 @@ class OrderOutboxPublisherCancelledEnrichTest {
 
         org.junit.jupiter.api.Assertions.assertTrue(publisher.publish(event),
                 "a row with an undeclared key must still publish — otherwise it retries to DEAD and "
-                        + "product-service never restores that cancelled order's stock");
+                        + "the monolith never restores that cancelled order's stock");
         verify(outboxMapper).markSent(eq(3L), org.mockito.ArgumentMatchers.any());
         verify(outboxMapper, org.mockito.Mockito.never())
                 .markFailedGuarded(org.mockito.ArgumentMatchers.anyLong(),

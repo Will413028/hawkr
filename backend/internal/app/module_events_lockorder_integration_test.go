@@ -121,7 +121,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
 	couponModule := newCoupon(d, sellers, buyers, bus)
-	delegationDeps := delegation.Deps{DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
+	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
@@ -345,7 +345,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		}
 	}
 	screenRepost := func(hash pdq.Hash) uuid.UUID {
-		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{ID: sellerAccount}, uuid.NewV7(), catalog.ProductInput{
+		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
 			Title: "鎖順序來源商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}}, Skus: []catalog.SkuInput{{Price: 100}},
 		}, nil)
 		if err != nil {

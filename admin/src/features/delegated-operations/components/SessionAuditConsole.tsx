@@ -1,60 +1,62 @@
 "use client";
 
+import { useQuery } from "@connectrpc/connect-query";
+import {
+	type AuditLog,
+	DelegationAdminService,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import {
+	type AuditAction,
+	type AuditResourceType,
+	AuditResult,
+	DelegationStatus,
+	RiskLevel,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Button, StatCard } from "@/components/UI";
-import { delegationAuthorizationErrorMessage } from "@/features/delegated-operations/authorization";
 import {
 	auditConfirmationText,
 	formatClockTime,
-	localInputToUtcInstant,
 	sessionDurationText,
 	sessionEndText,
 	sessionRevokedByText,
 } from "@/features/delegated-operations/format";
 import {
-	DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS,
-	DELEGATED_AUDIT_RESOURCE_TYPE_LABELS,
-	DELEGATED_AUDIT_RESULT_LABELS,
-	DELEGATED_SESSION_STATUS_LABELS,
+	auditActionText,
+	auditDiffSummaryEmptyText,
+	auditResourceTypeText,
+	auditResultText,
 	delegatedAuditResourceDisplay,
+	reasonText,
+	riskBadgeText,
+	sessionStatusText,
 } from "@/features/delegated-operations/labels";
-import { codeLabel, DELEGATION_AUDIT_ACTION_LABEL } from "@/lib/codemeta";
+import { errorMessage } from "@/lib/error-text";
 import {
-	DelegatedOperationClientError,
-	getDelegatedSessionReport,
-	listDelegatedAuditLogs,
-} from "@/services/delegated-operations";
+	currentPage,
+	currentToken,
+	firstPage,
+	nextPage,
+	pageCount,
+	previousPage,
+} from "@/lib/keyset-pages";
+import { invalidateDelegationReads } from "../client";
 import {
-	DELEGATED_AUDIT_ACTIONS,
 	DELEGATED_AUDIT_RESOURCE_TYPES,
 	DELEGATED_AUDIT_RESULTS,
-	type DelegatedAuditAction,
-	type DelegatedAuditLogEntry,
-	type DelegatedAuditResourceType,
-	type DelegatedAuditResult,
+	delegatedAuditActionGroups,
+	enumClass,
 } from "../governance";
+import { AUDIT_PAGE_SIZE, buildAuditLogsRequest } from "../requests";
 import AuditDetailDialog from "./AuditDetailDialog";
 import CopyIconButton from "./CopyIconButton";
 import SessionRevokeDialog from "./SessionRevokeDialog";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = AUDIT_PAGE_SIZE;
 
-const ACTION_GROUPS: {
-	key: DelegatedAuditResourceType | "other";
-	label: string;
-	prefix: string;
-}[] = [
-	{ key: "storefront", label: "店面", prefix: "STOREFRONT_" },
-	{ key: "product", label: "商品", prefix: "PRODUCT_" },
-	{ key: "post", label: "內容", prefix: "POST_" },
-	{ key: "order", label: "訂單", prefix: "ORDER_" },
-	{ key: "media", label: "檔案", prefix: "MEDIA_" },
-	{ key: "other", label: "其他", prefix: "" },
-];
-
-function changeSummaryOf(entry: DelegatedAuditLogEntry): string {
+function changeSummaryOf(entry: AuditLog): string {
 	if (entry.changedFields.length > 0) {
 		return entry.changedFields
 			.map(
@@ -63,25 +65,7 @@ function changeSummaryOf(entry: DelegatedAuditLogEntry): string {
 			)
 			.join("；");
 	}
-	switch (entry.result) {
-		case "FAILED":
-			return "未寫入";
-		case "PENDING":
-			return "結果未確認";
-		default:
-			return "無欄位差異";
-	}
-}
-
-function errorMessageOf(error: unknown, fallback: string): string {
-	if (error instanceof DelegatedOperationClientError) {
-		const byCode =
-			typeof error.code === "number"
-				? delegationAuthorizationErrorMessage(error.code, error.message)
-				: error.message;
-		return `${byCode}${error.traceId ? `（追蹤編號 ${error.traceId}）` : ""}`;
-	}
-	return error instanceof Error ? error.message : fallback;
+	return auditDiffSummaryEmptyText(entry.result);
 }
 
 interface SessionAuditConsoleProps {
@@ -92,90 +76,62 @@ export default function SessionAuditConsole({
 	sessionId,
 }: SessionAuditConsoleProps) {
 	const queryClient = useQueryClient();
-	const [page, setPage] = useState(1);
-	const [action, setAction] = useState<DelegatedAuditAction | "">("");
-	const [resourceType, setResourceType] = useState<
-		DelegatedAuditResourceType | ""
-	>("");
-	const [result, setResult] = useState<DelegatedAuditResult | "">("");
+	const [pageTokens, setPageTokens] = useState(firstPage);
+	const [action, setAction] = useState<AuditAction | 0>(0);
+	const [resourceType, setResourceType] = useState<AuditResourceType | 0>(0);
+	const [result, setResult] = useState<AuditResult | 0>(0);
 	const [dateFrom, setDateFrom] = useState("");
 	const [dateTo, setDateTo] = useState("");
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [revokeOpen, setRevokeOpen] = useState(false);
 	const [revokeNotice, setRevokeNotice] = useState<string | null>(null);
 
-	const reportQuery = useQuery({
-		queryKey: ["delegated-governance", sessionId, "summary"],
-		queryFn: () => getDelegatedSessionReport(sessionId),
-		retry: false,
-	});
+	const reportQuery = useQuery(
+		DelegationAdminService.method.getSessionSummary,
+		{ sessionId },
+	);
 
-	const failedCountQuery = useQuery({
-		queryKey: ["delegated-governance", sessionId, "failed-count"],
-		queryFn: () =>
-			listDelegatedAuditLogs(sessionId, {
-				page: 1,
-				pageSize: 1,
-				result: "FAILED",
-			}),
-		retry: false,
-	});
+	const failedCountQuery = useQuery(
+		DelegationAdminService.method.listAuditLogs,
+		buildAuditLogsRequest({ sessionId, result: AuditResult.FAILED }, "", 1),
+	);
 
-	const auditQuery = useQuery({
-		queryKey: [
-			"delegated-governance",
-			sessionId,
-			"audit-logs",
-			{ page, action, resourceType, result, dateFrom, dateTo },
-		],
-		queryFn: () =>
-			listDelegatedAuditLogs(sessionId, {
-				page,
-				pageSize: PAGE_SIZE,
-				action,
-				resourceType,
-				result,
-				dateFrom: localInputToUtcInstant(dateFrom),
-				dateTo: localInputToUtcInstant(dateTo),
-			}),
-		retry: false,
-	});
+	const auditQuery = useQuery(
+		DelegationAdminService.method.listAuditLogs,
+		buildAuditLogsRequest(
+			{ sessionId, action, resourceType, result, dateFrom, dateTo },
+			currentToken(pageTokens),
+			PAGE_SIZE,
+		),
+	);
 
-	const report = reportQuery.data ?? null;
-	const failedCount = failedCountQuery.data?.total ?? null;
-	const auditPage = auditQuery.data ?? null;
-	const records = auditPage?.records ?? [];
+	const report = reportQuery.data?.summary ?? null;
+	const session = report?.session;
+	const failedCount = failedCountQuery.data?.totalSize ?? null;
+	const records = auditQuery.data?.auditLogs ?? [];
+	const total = auditQuery.data?.totalSize ?? 0;
+	const page = currentPage(pageTokens);
+	const totalPages = Math.max(1, pageCount(total, PAGE_SIZE));
+	const nextPageToken = auditQuery.data?.nextPageToken ?? "";
 	const selected = useMemo(
-		() => records.find((entry) => entry.auditLogId === selectedId) ?? null,
+		() => records.find((entry) => entry.id === selectedId) ?? null,
 		[records, selectedId],
 	);
-	const totalPages = auditPage
-		? Math.max(1, Math.ceil(auditPage.total / auditPage.pageSize))
-		: 1;
-	const actionLabels = useMemo(() => {
-		const labels: Record<string, string> = {
-			...DELEGATION_AUDIT_ACTION_LABEL,
-			...DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS,
-		};
-		for (const entry of records) {
-			if (entry.actionLabel) labels[entry.action] = entry.actionLabel;
-		}
-		return labels;
-	}, [records]);
+	const actionGroups = useMemo(() => delegatedAuditActionGroups(), []);
 	const hasFilters =
-		action !== "" ||
-		resourceType !== "" ||
-		result !== "" ||
+		action !== 0 ||
+		resourceType !== 0 ||
+		result !== 0 ||
 		dateFrom !== "" ||
 		dateTo !== "";
 
 	const resetFilters = () => {
-		setAction("");
-		setResourceType("");
-		setResult("");
+		setAction(0);
+		setResourceType(0);
+		setResult(0);
 		setDateFrom("");
 		setDateTo("");
-		setPage(1);
+		setPageTokens(firstPage());
 	};
 
 	if (reportQuery.isError) {
@@ -185,12 +141,7 @@ export default function SessionAuditConsole({
 					<MaterialSymbol name="gpp_bad" />
 					<div>
 						<strong>無法載入這個代行工作階段</strong>
-						<p>
-							{errorMessageOf(
-								reportQuery.error,
-								"工作階段不存在，或代行營運服務暫時無法使用。",
-							)}
-						</p>
+						<p>{errorMessage(reportQuery.error)}</p>
 					</div>
 				</div>
 			</div>
@@ -205,17 +156,17 @@ export default function SessionAuditConsole({
 					<p>本次工作階段的操作、理由與資料差異</p>
 				</div>
 				<div className="adm-audit-header-actions">
-					{report && (
+					{session && (
 						<span
-							className={`adm-audit-status adm-audit-status--${report.status}`}
+							className={`adm-audit-status adm-audit-status--${enumClass(DelegationStatus, session.status)}`}
 						>
-							{DELEGATED_SESSION_STATUS_LABELS[report.status]}
+							{sessionStatusText(session.status)}
 						</span>
 					)}
 					<Button
 						variant="outline"
 						type="button"
-						disabled={!report || report.status === "revoked"}
+						disabled={!session || session.status === DelegationStatus.REVOKED}
 						onClick={() => setRevokeOpen(true)}
 					>
 						撤銷工作階段
@@ -233,17 +184,20 @@ export default function SessionAuditConsole({
 			<section className="adm-audit-summary-cards" aria-label="工作階段摘要">
 				<StatCard
 					label="工作階段代號"
-					value={report?.displayCode ?? "—"}
+					value={session?.displayCode ?? "—"}
 					icon="fingerprint"
 					valueAction={
-						report ? (
-							<CopyIconButton value={report.displayCode} label="工作階段代號" />
+						session ? (
+							<CopyIconButton
+								value={session.displayCode}
+								label="工作階段代號"
+							/>
 						) : null
 					}
 				/>
 				<StatCard
 					label="開始時間"
-					value={report ? formatClockTime(report.issuedAt) : "—"}
+					value={session ? formatClockTime(session.issueTime) : "—"}
 					icon="schedule"
 				/>
 				<StatCard
@@ -266,7 +220,7 @@ export default function SessionAuditConsole({
 				的紀錄；失敗與結果未確認不計入，見下方「操作結果」。
 			</p>
 
-			{report && (
+			{report && session && (
 				<section className="adm-audit-close-summary" aria-label="結束摘要">
 					<h2>工作階段摘要</h2>
 					<ul className="adm-audit-close-rows">
@@ -274,8 +228,8 @@ export default function SessionAuditConsole({
 							<MaterialSymbol name="tag" />
 							<span>工作階段 ID</span>
 							<strong>
-								{report.sessionId}
-								<CopyIconButton value={report.sessionId} label="工作階段 ID" />
+								{session.id}
+								<CopyIconButton value={session.id} label="工作階段 ID" />
 							</strong>
 						</li>
 						<li>
@@ -285,8 +239,8 @@ export default function SessionAuditConsole({
 							<strong>
 								{sessionDurationText(
 									report.durationSeconds,
-									report.endedAt,
-									report.status,
+									session.endTime,
+									session.status,
 								)}
 							</strong>
 						</li>
@@ -317,19 +271,18 @@ export default function SessionAuditConsole({
 							<span>代行原因</span>
 
 							<strong>
-								{report.session.reason.label} · 案件編號{" "}
-								{report.session.caseReference}
+								{reasonText(session.reason)} · 案件編號 {session.caseReference}
 							</strong>
 						</li>
 						<li>
 							<MaterialSymbol name="event_available" />
 							<span>結束時間</span>
 
-							<strong>{sessionEndText(report.endedAt, report.status)}</strong>
+							<strong>{sessionEndText(session.endTime, session.status)}</strong>
 						</li>
 					</ul>
 
-					{report.revokedAt && (
+					{session.revokeTime && (
 						<div className="adm-audit-revocation">
 							<MaterialSymbol name="cancel" />
 							<div>
@@ -337,13 +290,13 @@ export default function SessionAuditConsole({
 
 								<p className="adm-audit-revocation__meta">
 									{sessionRevokedByText(
-										report.revokedAt,
-										report.revokedByAdminDisplayName,
-										report.revokedByAdminId,
+										session.revokeTime,
+										session.revokedByDisplayName,
+										session.revokedByAdminId,
 									)}
 								</p>
 								<p className="adm-audit-revocation__reason">
-									{report.revokeReason ?? "未記錄撤銷理由"}
+									{session.revokeReason ?? "未記錄撤銷理由"}
 								</p>
 							</div>
 						</div>
@@ -381,30 +334,27 @@ export default function SessionAuditConsole({
 							id="adm-audit-action"
 							value={action}
 							onChange={(event) => {
-								setAction(event.target.value as DelegatedAuditAction | "");
-								setPage(1);
+								setAction(Number(event.target.value) as AuditAction | 0);
+								setPageTokens(firstPage());
 							}}
 						>
-							<option value="">全部</option>
-							{ACTION_GROUPS.map((group) => {
-								const options = DELEGATED_AUDIT_ACTIONS.filter((value) =>
-									group.prefix
-										? value.startsWith(group.prefix)
-										: !ACTION_GROUPS.some(
-												(other) =>
-													other.prefix && value.startsWith(other.prefix),
-											),
-								);
-								return options.length === 0 ? null : (
-									<optgroup key={group.key} label={group.label}>
-										{options.map((value) => (
-											<option key={value} value={value}>
-												{codeLabel(actionLabels, value)}
-											</option>
-										))}
-									</optgroup>
-								);
-							})}
+							<option value={0}>全部</option>
+							{actionGroups.map((group) => (
+								<optgroup
+									key={group.resourceType ?? "other"}
+									label={
+										group.resourceType === null
+											? "其他"
+											: auditResourceTypeText(group.resourceType)
+									}
+								>
+									{group.actions.map((value) => (
+										<option key={value} value={value}>
+											{auditActionText(value)}
+										</option>
+									))}
+								</optgroup>
+							))}
 						</select>
 					</div>
 					<div className="adm-operation-field">
@@ -414,15 +364,15 @@ export default function SessionAuditConsole({
 							value={resourceType}
 							onChange={(event) => {
 								setResourceType(
-									event.target.value as DelegatedAuditResourceType | "",
+									Number(event.target.value) as AuditResourceType | 0,
 								);
-								setPage(1);
+								setPageTokens(firstPage());
 							}}
 						>
-							<option value="">全部</option>
+							<option value={0}>全部</option>
 							{DELEGATED_AUDIT_RESOURCE_TYPES.map((value) => (
 								<option key={value} value={value}>
-									{DELEGATED_AUDIT_RESOURCE_TYPE_LABELS[value]}
+									{auditResourceTypeText(value)}
 								</option>
 							))}
 						</select>
@@ -433,14 +383,14 @@ export default function SessionAuditConsole({
 							id="adm-audit-result"
 							value={result}
 							onChange={(event) => {
-								setResult(event.target.value as DelegatedAuditResult | "");
-								setPage(1);
+								setResult(Number(event.target.value) as AuditResult | 0);
+								setPageTokens(firstPage());
 							}}
 						>
-							<option value="">全部</option>
+							<option value={0}>全部</option>
 							{DELEGATED_AUDIT_RESULTS.map((value) => (
 								<option key={value} value={value}>
-									{DELEGATED_AUDIT_RESULT_LABELS[value]}
+									{auditResultText(value)}
 								</option>
 							))}
 						</select>
@@ -453,7 +403,7 @@ export default function SessionAuditConsole({
 							value={dateFrom}
 							onChange={(event) => {
 								setDateFrom(event.target.value);
-								setPage(1);
+								setPageTokens(firstPage());
 							}}
 						/>
 					</div>
@@ -465,7 +415,7 @@ export default function SessionAuditConsole({
 							value={dateTo}
 							onChange={(event) => {
 								setDateTo(event.target.value);
-								setPage(1);
+								setPageTokens(firstPage());
 							}}
 						/>
 					</div>
@@ -482,12 +432,7 @@ export default function SessionAuditConsole({
 				{auditQuery.isError ? (
 					<div className="adm-operation-error" role="alert">
 						<MaterialSymbol name="error" />
-						<div>
-							{errorMessageOf(
-								auditQuery.error,
-								"無法載入代行稽核紀錄，請稍後再試。",
-							)}
-						</div>
+						<div>{errorMessage(auditQuery.error)}</div>
 					</div>
 				) : (
 					<div className="adm-audit-table-wrap">
@@ -522,46 +467,38 @@ export default function SessionAuditConsole({
 								) : (
 									records.map((entry) => (
 										<tr
-											key={entry.auditLogId}
-											className={
-												entry.auditLogId === selectedId ? "is-selected" : ""
-											}
+											key={entry.id}
+											className={entry.id === selectedId ? "is-selected" : ""}
 										>
-											<td>{formatClockTime(entry.createdAt)}</td>
+											<td>{formatClockTime(entry.createTime)}</td>
 											<td>
-												<strong>{entry.actionLabel}</strong>
-												{entry.riskLevel === "high" && (
+												<strong>{auditActionText(entry.action)}</strong>
+												{riskBadgeText(entry.riskLevel) !== undefined && (
 													<span className="adm-audit-risk adm-audit-risk--high">
-														風險操作
+														{riskBadgeText(entry.riskLevel)}
 													</span>
 												)}
 											</td>
 											<td>
 												<strong>{delegatedAuditResourceDisplay(entry)}</strong>
-												<span>
-													{
-														DELEGATED_AUDIT_RESOURCE_TYPE_LABELS[
-															entry.resourceType
-														]
-													}
-												</span>
+												<span>{auditResourceTypeText(entry.resourceType)}</span>
 											</td>
 											<td className="adm-audit-col-reason">
-												{report?.session.reason.label || entry.reasonLabel}
+												{reasonText(entry.reason)}
 											</td>
 											<td className="adm-audit-col-summary">
 												{changeSummaryOf(entry)}
 											</td>
 											<td>
 												<span
-													className={`adm-audit-result adm-audit-result--${entry.result.toLowerCase()}`}
+													className={`adm-audit-result adm-audit-result--${enumClass(AuditResult, entry.result)}`}
 												>
-													{DELEGATED_AUDIT_RESULT_LABELS[entry.result]}
+													{auditResultText(entry.result)}
 												</span>
 												<button
 													type="button"
 													className="adm-audit-detail-trigger"
-													onClick={() => setSelectedId(entry.auditLogId)}
+													onClick={() => setSelectedId(entry.id)}
 												>
 													查看前後差異
 												</button>
@@ -574,33 +511,34 @@ export default function SessionAuditConsole({
 					</div>
 				)}
 
-				{auditPage && auditPage.total > 0 && (
+				{total > 0 && (
 					<div className="adm-audit-pagination">
 						<span>
-							顯示第 {(auditPage.page - 1) * auditPage.pageSize + 1} 至{" "}
-							{Math.min(auditPage.page * auditPage.pageSize, auditPage.total)}{" "}
-							筆，
+							顯示第 {(page - 1) * PAGE_SIZE + 1} 至{" "}
+							{(page - 1) * PAGE_SIZE + records.length} 筆，
 							{hasFilters
-								? `符合篩選條件的共 ${auditPage.total} 筆`
-								: `共 ${auditPage.total} 筆紀錄（含成功、失敗與結果未確認）`}
+								? `符合篩選條件的共 ${total} 筆`
+								: `共 ${total} 筆紀錄（含成功、失敗與結果未確認）`}
 						</span>
 						<div>
 							<Button
 								variant="outline"
 								type="button"
-								disabled={auditPage.page <= 1}
-								onClick={() => setPage((current) => Math.max(1, current - 1))}
+								disabled={page <= 1}
+								onClick={() => setPageTokens(previousPage)}
 							>
 								上一頁
 							</Button>
 							<span className="adm-audit-page-indicator">
-								{auditPage.page} / {totalPages}
+								{page} / {totalPages}
 							</span>
 							<Button
 								variant="outline"
 								type="button"
-								disabled={auditPage.page >= totalPages}
-								onClick={() => setPage((current) => current + 1)}
+								disabled={nextPageToken === ""}
+								onClick={() =>
+									setPageTokens((tokens) => nextPage(tokens, nextPageToken))
+								}
 							>
 								下一頁
 							</Button>
@@ -617,18 +555,16 @@ export default function SessionAuditConsole({
 				/>
 			)}
 
-			{revokeOpen && report && (
+			{revokeOpen && session && (
 				<SessionRevokeDialog
-					report={report}
+					session={session}
 					onClose={() => setRevokeOpen(false)}
 					onRevoked={() => {
 						setRevokeOpen(false);
 						setRevokeNotice(
 							"已撤銷這個代行工作階段，工作區的後續操作都會被拒絕。",
 						);
-						void queryClient.invalidateQueries({
-							queryKey: ["delegated-governance", sessionId],
-						});
+						void invalidateDelegationReads(queryClient);
 					}}
 				/>
 			)}

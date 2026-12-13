@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
 	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
 	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
@@ -68,8 +69,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 125 {
-		t.Fatalf("declarations=%d methods=%d，預期 125", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 141 {
+		t.Fatalf("declarations=%d methods=%d，預期 141", got, want)
 	}
 
 	for procedure := range declarations {
@@ -121,13 +122,19 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 	}
 }
 
+func sharesCreatePermission(a, b string) bool {
+	start := delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure
+	handoff := delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure
+	return (a == start && b == handoff) || (a == handoff && b == start)
+}
+
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
 	seen := map[adminperm.Permission]string{}
 	for procedure, d := range declarations {
 		if d.permission == "" {
 			continue
 		}
-		if other, dup := seen[d.permission]; dup {
+		if other, dup := seen[d.permission]; dup && !sharesCreatePermission(procedure, other) {
 			t.Errorf("%s 與 %s 共用 %s", procedure, other, d.permission)
 		}
 		seen[d.permission] = procedure
@@ -353,6 +360,12 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiStyleProcedure,
 		imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure,
 		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiQuotaProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure,
 		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure,
@@ -380,6 +393,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
 	exceptions := map[string]string{
 		"RefreshPaymentAccount": "同步重讀 provider 並覆寫快取，結果由 provider 決定，不是管理員的決定",
+		"PreflightDelegation":   "read-only eligibility check before a delegation starts, changes no domain state",
 		"SignOut":               "結束管理員自己的 session，不是領域狀態",
 	}
 	for procedure, d := range declarations {
@@ -387,7 +401,7 @@ func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
 			continue
 		}
 		method := procedure[strings.LastIndex(procedure, "/")+1:]
-		if strings.HasPrefix(method, "Get") || strings.HasPrefix(method, "List") || method == "PreviewProspect" || method == "PreviewHolidayCalendar" {
+		if strings.HasPrefix(method, "Get") || strings.HasPrefix(method, "List") || strings.HasPrefix(method, "BatchGet") || method == "PreviewProspect" || method == "PreviewHolidayCalendar" {
 			continue
 		}
 		if _, ok := exceptions[method]; !ok {
@@ -537,5 +551,24 @@ func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	d, ok := declarations[socialv1alpha1connect.SocialAdminServiceListPostsProcedure]
 	if !ok || d.permission != adminperm.SocialPostsList || d.exemptReason != "" || d.audit != auditReadOnly {
 		t.Errorf("ListPosts 的宣告 = %+v，預期權限 %s、紀錄模式 %s", d, adminperm.SocialPostsList, auditReadOnly)
+	}
+}
+
+func TestDelegationHandoffNeedsOnlyTheCreatePermission(t *testing.T) {
+	d, ok := declarations[delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure]
+	if !ok || d.permission != adminperm.DelegationSessionsCreate || d.audit != auditAudited || d.exemptReason != "" {
+		t.Fatalf("declaration = %+v", d)
+	}
+	start := declarations[delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure]
+	if start.permission != d.permission {
+		t.Fatalf("start needs %s, handoff needs %s: a create-only admin must be able to do both", start.permission, d.permission)
+	}
+	for _, p := range []string{
+		delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure,
+	} {
+		if declarations[p].permission == d.permission {
+			t.Errorf("%s shares the create permission, so the test no longer separates create from get", p)
+		}
 	}
 }

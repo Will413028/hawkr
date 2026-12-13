@@ -1800,9 +1800,9 @@ func TestTaxIDHeldCarriesTheReasonHolderAndASentencePerOperationAndHolderStatus(
 		revive string
 	}{
 		{"進行中的持有者", active,
-			"統一編號已由業者 %d 使用", "統一編號已由業者 %d 使用，該做的是合併", "統一編號已由業者 %d 使用，是同一家的話不需要還原"},
+			"tax id is held by prospect %d", "tax id is held by prospect %d, merge them", "tax id is held by prospect %d, restoring is not needed if it is the same business"},
 		{"已入駐的持有者", converted,
-			"統一編號已由業者 %d 使用", "統一編號已由已入駐的業者 %d 使用；是同一家的話請封存這筆", "統一編號已由業者 %d 使用，是同一家的話不需要還原"},
+			"tax id is held by prospect %d", "tax id is held by converted prospect %d, archive this one if it is the same business", "tax id is held by prospect %d, restoring is not needed if it is the same business"},
 	}
 	for i, c := range cases {
 		taxID := *c.holder.TaxID
@@ -1884,7 +1884,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "建立", VendorType: VendorBusiness, TaxID: text("11112222")}})
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("統一編號已由業者 %d 使用", holder))
+		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("tax id is held by prospect %d", holder))
 		if n := f.count(t, `SELECT count(*) FROM seller.prospects WHERE display_name = '建立'`); n != 0 {
 			t.Fatalf("rejected create left %d rows", n)
 		}
@@ -1897,7 +1897,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, TaxID: ptr("11112222")})
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("統一編號已由業者 %d 使用，該做的是合併", holder))
+		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %d, merge them", holder))
 		if got := f.prospectRow(t, p.ID); got.Version != p.Version || got.TaxID != nil {
 			t.Fatalf("rejected update wrote: %+v", got)
 		}
@@ -1911,7 +1911,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.restore(t, p.ID)
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("統一編號已由業者 %d 使用，是同一家的話不需要還原", holder))
+		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %d, restoring is not needed if it is the same business", holder))
 		if got := f.prospectRow(t, p.ID); got.Status != ProspectStatusArchived || got.Version != archived.Version {
 			t.Fatalf("rejected restore wrote: %+v", got)
 		}

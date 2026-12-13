@@ -141,7 +141,7 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 		return procurement.Candidate{
 			ID: uuid.NewV7(), StoreID: store, Selected: selected, FactsAsOf: now,
 			MatchedFacts:      []procurement.MatchedFact{{SlotKey: "ITEM", Label: "品項"}},
-			UnverifiableFacts: []procurement.UnverifiableFact{{SlotKey: "QUANTITY", Reason: "請確認數量 3"}},
+			UnverifiableFacts: []procurement.UnverifiableFact{{SlotKey: "QUANTITY", Description: "請確認數量 3"}},
 		}
 	}
 	m := &fakeModule{search: procurement.CandidateSearch{
@@ -162,7 +162,7 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 	}
 	first, second := got.GetCandidates()[0], got.GetCandidates()[1]
 	if first.GetStore().GetName() != "店900" || !first.GetSelected() || first.GetMatchedFacts()[0].GetSlotKey() != pb.SlotKey_SLOT_KEY_ITEM ||
-		first.GetUnverifiableFacts()[0].GetReason() != "請確認數量 3" || !first.GetFactsTime().AsTime().Equal(now) {
+		first.GetUnverifiableFacts()[0].GetDescription() != "請確認數量 3" || !first.GetFactsTime().AsTime().Equal(now) {
 		t.Errorf("候選 = %v", first)
 	}
 	if second.GetStore().GetName() != "店901" || second.GetSelected() {

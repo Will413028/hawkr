@@ -15,11 +15,6 @@ func getAccountID(c *gin.Context) (int64, bool) {
 	return accountID, ok
 }
 
-func getOptionalAccountID(c *gin.Context) int64 {
-	accountID, _ := getAccountID(c)
-	return accountID
-}
-
 func parseAccountID(v interface{}) int64 {
 	switch id := v.(type) {
 	case int64:

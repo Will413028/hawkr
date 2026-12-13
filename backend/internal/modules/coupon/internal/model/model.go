@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -172,40 +173,35 @@ func ReasonOf(err error) Reason {
 
 var reasonText = map[Reason]func(uitext.Locale) uitext.Message{
 	ReasonCampaignNotFound:          text.ReasonCampaignNotFound,
-	ReasonStoreNotFound:             text.ReasonStoreNotFound,
 	ReasonVoucherNotFound:           text.ReasonVoucherNotFound,
-	ReasonCampaignNotActive:         text.ReasonCampaignNotActive,
-	ReasonOutsideWindow:             text.ReasonOutsideWindow,
-	ReasonNotEligible:               text.ReasonNotEligible,
-	ReasonStoreSuspended:            text.ReasonStoreSuspended,
-	ReasonIssueLimitReached:         text.ReasonIssueLimitReached,
 	ReasonVoucherUnavailable:        text.ReasonVoucherUnavailable,
 	ReasonVoucherLockedByOtherOrder: text.ReasonVoucherLockedByOtherOrder,
 	ReasonOrderHoldsAnotherVoucher:  text.ReasonOrderHoldsAnotherVoucher,
 	ReasonNotApplicableToStore:      text.ReasonNotApplicableToStore,
 	ReasonBelowThreshold:            text.ReasonBelowThreshold,
-	ReasonQuotaExceeded:             text.ReasonQuotaExceeded,
-	ReasonStoreNotPublic:            text.ReasonStoreNotPublic,
 	ReasonNotDesignated:             text.ReasonNotDesignated,
 	ReasonInvalidStatus:             text.ReasonInvalidStatus,
 	ReasonNoVoucherForOrder:         text.ReasonNoVoucherForOrder,
 	ReasonNoDiscount:                text.ReasonNoDiscount,
 }
 
-func message(ctx context.Context, r Reason) uitext.Message {
-	f, ok := reasonText[r]
-	if !ok {
-		panic("coupon：沒有原因句子：" + string(r))
+func devMessage(r Reason) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(string(r), "COUPON_"), "_", " "))
+}
+
+func newError(ctx context.Context, build func(string, ...any) *apperr.Error, r Reason) error {
+	if f, ok := reasonText[r]; ok {
+		return WithReason(build("%s", f(uitext.LocaleFrom(ctx))), r)
 	}
-	return f(uitext.LocaleFrom(ctx))
+	return WithReason(build("%s", "coupon: "+devMessage(r)), r)
 }
 
 func NotFound(ctx context.Context, r Reason) error {
-	return WithReason(apperr.NotFound("%s", message(ctx, r)), r)
+	return newError(ctx, apperr.NotFound, r)
 }
 
 func Precondition(ctx context.Context, r Reason) error {
-	return WithReason(apperr.FailedPrecondition("%s", message(ctx, r)), r)
+	return newError(ctx, apperr.FailedPrecondition, r)
 }
 
 type InvalidKey string

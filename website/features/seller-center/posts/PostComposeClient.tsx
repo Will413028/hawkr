@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import * as React from "react";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";
 import AppIcon from "@/components/shared/AppIcon";
@@ -13,10 +13,10 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { targetStoreLabel } from "@/features/delegated-operations/confirm-content";
 import { useOptionalDelegatedSession } from "@/features/delegated-operations/state/DelegatedSessionContext";
 import AiImageEnhanceDialog from "@/features/seller/components/AiImageEnhanceDialog";
-import { fetchSellerProducts } from "@/lib/api";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useResettableError } from "@/lib/hooks/useResettableError";
 import { useInvalidateSellerPosts } from "@/lib/hooks/useSellerPosts";
+import { useMyProducts } from "@/lib/hooks/useSellerProducts";
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { resolveCdnUrl } from "@/lib/media/cdn";
@@ -33,16 +33,16 @@ import {
 	POST_TAG_LIMIT,
 	type PostTaggingMode,
 } from "@/lib/posts/tags";
-import { queryKeys } from "@/lib/query/keys";
-import { storeIdOf } from "@/lib/seller/store";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { highlightHashtags } from "./highlightHashtags";
 import {
 	POST_IMAGE_REQUIRED_MESSAGE,
 	showPostImageRequiredToast,
 } from "./postImageRequirement";
-import { mapProductRecords } from "./productPickerAdapter";
+import { mapProductSummaries } from "./productPickerAdapter";
 
+const ACTIVE_PRODUCTS = { status: ProductStatus.ACTIVE };
+const PRODUCT_PICKER_SIZE = 50;
 const SCHEDULE_MIN_LEAD_MS = 5 * 60 * 1000;
 const SCHEDULE_MAX_LEAD_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -105,28 +105,18 @@ export default function PostComposeClient({
 	const [tagSuggestionsLoading, setTagSuggestionsLoading] =
 		React.useState(false);
 
-	const { data: seller, loading: sellerLoading } = useSellerSelf();
-	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
+	const { data: seller } = useSellerSelf();
 	const postsHref = delegated
 		? `/adm/${encodeURIComponent(scope.ownerStoreId ?? "")}/posts`
 		: "/seller-center/posts";
-	const productsQuery = useQuery({
-		queryKey: queryKeys.sellers.products(sellerId ?? "none", {
-			page: 1,
-			pageSize: 50,
-		}),
-		queryFn: async () => {
-			const data = await fetchSellerProducts(String(sellerId), 1, 50);
-			if (data == null) throw new Error("seller products unreachable");
-			const records =
-				(data?.records as Array<Record<string, unknown>> | undefined) ?? [];
-			return mapProductRecords(records);
-		},
-		enabled: sellerId != null,
-		staleTime: 30_000,
+	const myProducts = useMyProducts(ACTIVE_PRODUCTS, {
+		pageSize: PRODUCT_PICKER_SIZE,
 	});
-	const products = productsQuery.data ?? [];
-	const productsLoading = sellerLoading || productsQuery.isLoading;
+	const products = React.useMemo(
+		() => mapProductSummaries(myProducts.products),
+		[myProducts.products],
+	);
+	const productsLoading = myProducts.loading;
 
 	React.useEffect(() => {
 		return () => {
@@ -683,7 +673,7 @@ export default function PostComposeClient({
 														<span className="post-compose__product-thumb">
 															{p.imageUrl ? (
 																<AppImage
-																	src={resolveCdnUrl(p.imageUrl)}
+																	src={p.imageUrl}
 																	width={56}
 																	height={56}
 																	sizes="56px"
@@ -799,10 +789,7 @@ export default function PostComposeClient({
 										<div className="adm-post-preview__product">
 											{selectedProduct.imageUrl ? (
 												// biome-ignore lint/performance/noImgElement: 商品縮圖是 CDN 動態網址。
-												<img
-													src={resolveCdnUrl(selectedProduct.imageUrl)}
-													alt=""
-												/>
+												<img src={selectedProduct.imageUrl} alt="" />
 											) : null}
 											<span>
 												<strong>{selectedProduct.name}</strong>

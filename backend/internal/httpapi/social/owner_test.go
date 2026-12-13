@@ -401,7 +401,7 @@ func TestOwnerPropagatesModuleRefusals(t *testing.T) {
 	if _, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{PostId: id, Etag: "1"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("版本衝突：%v", err)
 	}
-	f.err = apperr.PermissionDenied("停權").WithReason(apperr.ReasonSellerSuspended)
+	f.err = apperr.PermissionDenied("seller suspended").WithReason(apperr.ReasonSellerSuspended)
 	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{Body: "x"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("缺能力建立：%v", err)
 	}

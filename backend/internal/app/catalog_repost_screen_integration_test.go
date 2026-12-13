@@ -188,7 +188,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			}
 		},
 		"刪除": func(r *repostScreen, p catalog.Product) {
-			if err := r.catalog.DeleteProduct(context.Background(), r.storeID, p.ID, r.ownProduct(p.ID).Version); err != nil {
+			if err := r.catalog.DeleteProduct(context.Background(), r.storeID, p.ID, r.ownProduct(p.ID).Version, nil); err != nil {
 				r.t.Fatal(err)
 			}
 		},
@@ -244,7 +244,7 @@ func TestScreenSkipsDraftAndDeletedProducts(t *testing.T) {
 	}
 	r.screen(p.ID)
 	deleted := r.repost(r.near(4))
-	if err := r.catalog.DeleteProduct(context.Background(), r.storeID, deleted.ID, r.ownProduct(deleted.ID).Version); err != nil {
+	if err := r.catalog.DeleteProduct(context.Background(), r.storeID, deleted.ID, r.ownProduct(deleted.ID).Version, nil); err != nil {
 		t.Fatal(err)
 	}
 	r.screen(deleted.ID)

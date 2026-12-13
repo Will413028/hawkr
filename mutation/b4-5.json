@@ -1027,15 +1027,6 @@
       "why": "Connect 錯誤要顯示伺服器的在地化訊息，不顯示帶代碼前綴的 message。"
     },
     {
-      "id": "b4-5g2-catalog-match-review-text-locale",
-      "stack": "go",
-      "file": "backend/internal/modules/catalog/catalog.go",
-      "old": "return text.ProductMatchReviewPending(uitext.LocaleFrom(ctx))",
-      "new": "return text.ProductMatchReviewPending(uitext.ZhTW)",
-      "test": "internal/httpapi/catalog ^TestMatchReviewPendingUsesRequestLocale$",
-      "why": "商品待審訊息依請求語系。"
-    },
-    {
       "id": "b4-5g2-conflict-closes-resolvable-dialog",
       "stack": "admin",
       "file": "admin/src/app/admin/match-reviews/[id]/page.tsx",

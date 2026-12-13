@@ -194,8 +194,8 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 			t.Fatalf("%s：err=%v", label, err)
 		}
 	}
-	const suspendedText = "帳號停權中，解除停權前不能開店"
-	const terminatedText = "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。"
+	const suspendedText = "account is suspended"
+	const terminatedText = "account has an effective termination"
 
 	suspendedAccount, s := f.open(t)
 	f.suspend(t, s.StoreID)
@@ -547,7 +547,7 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 			if !errors.As(applyErr, &ae) || apperr.KindOf(applyErr) != sc.kind || ae.Reason != sc.reason {
 				t.Fatalf("Apply 的錯誤要對應清單的第一個原因：%v", applyErr)
 			}
-			if ae.Message != got.Unavailable[0].Message.Text {
+			if ae.Reason == (apperr.Reason{}) && ae.Message != got.Unavailable[0].Message.Text {
 				t.Fatalf("Apply 的錯誤文字 %q 要等於可用性清單第一筆的文字 %q", ae.Message, got.Unavailable[0].Message)
 			}
 		})

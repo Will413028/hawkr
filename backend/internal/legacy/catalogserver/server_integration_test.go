@@ -81,7 +81,7 @@ func (f *fixture) product(ctx context.Context, title string, stock int32, compar
 			break
 		}
 	}
-	p, err := f.m.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, uuid.NewV7(), catalog.ProductInput{
+	p, err := f.m.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, catalog.ProductInput{
 		Title: title, CategoryID: leaf, Gallery: []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}},
 		Skus: []catalog.SkuInput{{Price: 120, CompareAtPrice: compare, StockQty: stock}},
 	}, nil)

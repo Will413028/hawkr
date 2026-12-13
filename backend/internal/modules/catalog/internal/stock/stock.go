@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -16,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -34,6 +33,7 @@ type Deps struct {
 	Now   func() time.Time
 
 	Restock *restock.Service
+	Written func(ctx context.Context, storeID int64, productID uuid.UUID, set bool, actor *delegatedactor.Actor) error
 }
 
 type Service struct{ d Deps }
@@ -74,10 +74,7 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	})
 }
 
-func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
+func (s *Service) Adjust(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
 	if storeID <= 0 || delta == 0 || skuID == uuid.Nil() {
 		return model.ErrInvalidStockInput
 	}
@@ -85,13 +82,8 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID u
 		q := s.q(ctx)
 		now := s.d.Now()
 		opID := s.d.NewID()
-		hash := idempotency.Hash(kindAdjust, skuID.String(), strconv.Itoa(int(delta)))
-		n, err := q.InsertStockOperation(ctx, store.InsertStockOperationParams{ID: opID, IdempotencyKey: key, Kind: kindAdjust, StoreID: &storeID, RequestHash: hash, Now: now})
-		if err != nil {
+		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindAdjust, StoreID: storeID, Now: now}); err != nil {
 			return err
-		}
-		if n == 0 {
-			return s.replayOwn(ctx, q, storeID, key, skuID, kindAdjust, hash)
 		}
 		affected, err := q.AdjustOwnSkuStock(ctx, store.AdjustOwnSkuStockParams{ID: skuID, StoreID: storeID, Delta: delta, Now: now})
 		if err != nil {
@@ -111,14 +103,14 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, key string, skuID u
 		if err := q.InsertStockMovement(ctx, store.InsertStockMovementParams{OperationID: opID, SkuID: skuID, Delta: delta}); err != nil {
 			return err
 		}
-		return s.d.Restock.StockIncreased(ctx, skuID, delta)
+		if err := s.d.Restock.StockIncreased(ctx, skuID, delta); err != nil {
+			return err
+		}
+		return s.written(ctx, q, storeID, skuID, false, actor)
 	})
 }
 
-func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
+func (s *Service) SetQuantity(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
 	if storeID <= 0 || skuID == uuid.Nil() || quantity < 0 || expected < 0 {
 		return model.ErrInvalidStockInput
 	}
@@ -126,13 +118,8 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, sk
 		q := s.q(ctx)
 		now := s.d.Now()
 		opID := s.d.NewID()
-		hash := idempotency.Hash(kindSet, skuID.String(), strconv.Itoa(int(quantity)), strconv.Itoa(int(expected)))
-		n, err := q.InsertStockOperation(ctx, store.InsertStockOperationParams{ID: opID, IdempotencyKey: key, Kind: kindSet, StoreID: &storeID, RequestHash: hash, Now: now})
-		if err != nil {
+		if err := q.InsertStoreStockOperation(ctx, store.InsertStoreStockOperationParams{ID: opID, Kind: kindSet, StoreID: storeID, Now: now}); err != nil {
 			return err
-		}
-		if n == 0 {
-			return s.replayOwn(ctx, q, storeID, key, skuID, kindSet, hash)
 		}
 		affected, err := q.SetOwnSkuStock(ctx, store.SetOwnSkuStockParams{ID: skuID, StoreID: storeID, Quantity: quantity, Expected: expected, Now: now})
 		if err != nil {
@@ -154,28 +141,23 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, key string, sk
 			}
 		}
 		if expected == 0 {
-			return s.d.Restock.StockIncreased(ctx, skuID, quantity)
+			if err := s.d.Restock.StockIncreased(ctx, skuID, quantity); err != nil {
+				return err
+			}
 		}
-		return nil
+		return s.written(ctx, q, storeID, skuID, true, actor)
 	})
 }
 
-func (s *Service) replayOwn(ctx context.Context, q *store.Queries, storeID int64, key string, skuID uuid.UUID, kind string, hash []byte) error {
-	own, err := q.SkuInStore(ctx, store.SkuInStoreParams{ID: skuID, StoreID: storeID})
+func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, skuID uuid.UUID, set bool, actor *delegatedactor.Actor) error {
+	if actor == nil {
+		return nil
+	}
+	sku, err := q.GetOwnLiveSku(ctx, store.GetOwnLiveSkuParams{ID: skuID, StoreID: storeID})
 	if err != nil {
 		return err
 	}
-	if !own {
-		return model.ErrSkuNotFound
-	}
-	op, err := q.GetStoreStockOperationByKey(ctx, store.GetStoreStockOperationByKeyParams{StoreID: storeID, IdempotencyKey: key})
-	if err != nil {
-		return err
-	}
-	if op.Kind != kind || !bytes.Equal(op.RequestHash, hash) {
-		return model.ErrIdempotencyKeyReused
-	}
-	return nil
+	return s.d.Written(ctx, storeID, sku.ProductID, set, actor)
 }
 
 func (s *Service) Restore(ctx context.Context, key, deductKey string, items []model.StockItem) error {

@@ -19,6 +19,7 @@ import (
 
 type AdminModule interface {
 	Store(ctx context.Context, storeID int64) (model.Store, error)
+	StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.Store, error)
 	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
@@ -163,6 +164,35 @@ func (h *Admin) GetStoreStats(ctx context.Context, _ *connect.Request[adminpb.Ge
 		TotalStores: stats.Total, KycAwaitingReviewStores: stats.KYCAwaitingReview, KycApprovedStores: stats.KYCApproved,
 		KycRejectedStores: stats.KYCRejected, NewStoresThisMonth: stats.NewThisMonth,
 	}), nil
+}
+
+func (h *Admin) BatchGetStores(ctx context.Context, req *connect.Request[adminpb.BatchGetStoresRequest]) (*connect.Response[adminpb.BatchGetStoresResponse], error) {
+	raw := req.Msg.GetIds()
+	if len(raw) == 0 {
+		return nil, rpc.RequiredField("ids", "ids 至少要有一個店家 id")
+	}
+	if len(raw) > maxBatchStores {
+		return nil, rpc.RequiredField("ids", "ids 最多 "+strconv.Itoa(maxBatchStores)+" 個")
+	}
+	ids := make([]int64, len(raw))
+	for i, s := range raw {
+		id, err := rpc.ParseID("ids", s)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	stores, err := h.m.StoresByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.BatchGetStoresResponse{Stores: make([]*adminpb.Store, len(stores))}
+	for i, st := range stores {
+		if out.Stores[i], err = h.toStore(st); err != nil {
+			return nil, err
+		}
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetStoreRequest]) (*connect.Response[adminpb.GetStoreResponse], error) {

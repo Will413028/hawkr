@@ -1,13 +1,16 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
 import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import type { HashtagMatch, ProductAvailability, ProductSort } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { HashtagMatch, ProductAvailability, ProductSort, ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
+import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason, DelegationStatus, RiskLevel } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
@@ -24,6 +27,33 @@ export type { DefaultErrorText, UiMessage } from "./message";
 export type UiTextKey =
 	| "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL"
 	| "admin.catalog.CollectionKind.COLLECTION_KIND_RULE"
+	| "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE"
+	| "admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REINSTATE"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REVOKE"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_UPDATE"
+	| "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_CONTRACT"
+	| "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_PLATFORM_POLICY"
+	| "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_TICKET"
+	| "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_CONTRACT"
+	| "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_PLATFORM_POLICY"
+	| "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_TICKET"
+	| "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_EFFECTIVE"
+	| "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_INEFFECTIVE"
+	| "admin.delegation.GrantOutcome.GRANT_OUTCOME_CREATED"
+	| "admin.delegation.GrantOutcome.GRANT_OUTCOME_REINSTATED"
+	| "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_CREATED"
+	| "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_REINSTATED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ACTOR_BUSY"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_CAPABILITY_DENIED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_BUSY"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_CLOSED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE"
 	| "admin.moderation.CaseReport.outcome_unset"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS"
@@ -45,6 +75,9 @@ export type UiTextKey =
 	| "catalog.ProductSort.PRODUCT_SORT_RATING"
 	| "catalog.ProductSort.PRODUCT_SORT_RELEVANCE"
 	| "catalog.ProductSort.PRODUCT_SORT_SALES"
+	| "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE"
+	| "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED"
+	| "catalog.ProductStatus.PRODUCT_STATUS_DRAFT"
 	| "chat.Message.unsupported_kind"
 	| "chat.Preview.erased"
 	| "chat.Preview.hidden"
@@ -107,6 +140,78 @@ export type UiTextKey =
 	| "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT"
 	| "crm.CustomerType.CUSTOMER_TYPE_NORMAL"
 	| "crm.CustomerType.CUSTOMER_TYPE_VIP"
+	| "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION"
+	| "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD"
+	| "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL"
+	| "delegation.AuditAction.AUDIT_ACTION_ORDER_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_CREATE"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_ORDER"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_POST"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT"
+	| "delegation.AuditResult.AUDIT_RESULT_FAILED"
+	| "delegation.AuditResult.AUDIT_RESULT_PENDING"
+	| "delegation.AuditResult.AUDIT_RESULT_REPLAYED"
+	| "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED"
+	| "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING"
+	| "delegation.Capability.CAPABILITY_MEDIA_UPLOAD"
+	| "delegation.Capability.CAPABILITY_ORDERS_READ"
+	| "delegation.Capability.CAPABILITY_POSTS_PUBLISH"
+	| "delegation.Capability.CAPABILITY_POSTS_READ"
+	| "delegation.Capability.CAPABILITY_POSTS_WRITE"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_DELETE"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_PUBLISH"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_READ"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_WRITE"
+	| "delegation.Capability.CAPABILITY_STOREFRONT_READ"
+	| "delegation.Capability.CAPABILITY_STOREFRONT_WRITE"
+	| "delegation.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE"
+	| "delegation.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE"
+	| "delegation.DelegationReason.DELEGATION_REASON_SELLER_REQUEST"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST"
+	| "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE"
+	| "delegation.DelegationStatus.DELEGATION_STATUS_EXPIRED"
+	| "delegation.DelegationStatus.DELEGATION_STATUS_REVOKED"
+	| "delegation.DelegationStatus.duration_unknown.DELEGATION_STATUS_REVOKED"
+	| "delegation.DelegationStatus.open_end_text.DELEGATION_STATUS_ACTIVE"
+	| "delegation.RiskLevel.RISK_LEVEL_HIGH"
+	| "delegation.RiskLevel.RISK_LEVEL_LOW"
+	| "delegation.RiskLevel.RISK_LEVEL_MEDIUM"
+	| "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS"
@@ -392,6 +497,105 @@ export function adminCatalogCollectionKind(v: CollectionKind): UiMessage | undef
 	return { key };
 }
 
+const ADMIN_DELEGATION_AUDIT_ORIGIN: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE",
+	2: "admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED",
+};
+
+export function adminDelegationAuditOrigin(v: AuditOrigin): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUDIT_ORIGIN[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT",
+	2: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REINSTATE",
+	3: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_UPDATE",
+	4: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REVOKE",
+};
+
+export function adminDelegationAuthorizationAction(v: AuthorizationAction): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_ACTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_SOURCE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_CONTRACT",
+	2: "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_TICKET",
+	3: "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_PLATFORM_POLICY",
+};
+
+export function adminDelegationAuthorizationSource(v: AuthorizationSource): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_SOURCE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_SOURCE_REFERENCE_HINT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_CONTRACT",
+	2: "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_TICKET",
+	3: "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_PLATFORM_POLICY",
+};
+
+export function adminDelegationAuthorizationSourceReferenceHint(v: AuthorizationSource): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_SOURCE_REFERENCE_HINT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_STATUS_FILTER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_EFFECTIVE",
+	2: "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_INEFFECTIVE",
+};
+
+export function adminDelegationAuthorizationStatusFilter(v: AuthorizationStatusFilter): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_STATUS_FILTER[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_GRANT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.GrantOutcome.GRANT_OUTCOME_CREATED",
+	2: "admin.delegation.GrantOutcome.GRANT_OUTCOME_REINSTATED",
+};
+
+export function adminDelegationGrantOutcome(v: GrantOutcome): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_GRANT_OUTCOME[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_GRANT_OUTCOME_SAVED_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_CREATED",
+	2: "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_REINSTATED",
+};
+
+export function adminDelegationGrantOutcomeSavedNotice(v: GrantOutcome): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_GRANT_OUTCOME_SAVED_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_PREFLIGHT_DENIAL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED",
+	2: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE",
+	3: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND",
+	4: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED",
+	5: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_CAPABILITY_DENIED",
+	6: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE",
+	7: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_CLOSED",
+	8: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ACTOR_BUSY",
+	9: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_BUSY",
+};
+
+export function adminDelegationPreflightDenial(v: PreflightDenial): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_PREFLIGHT_DENIAL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 export function adminModerationCaseReportOutcomeUnset(): UiMessage {
 	return { key: "admin.moderation.CaseReport.outcome_unset" };
 }
@@ -466,6 +670,18 @@ const CATALOG_PRODUCT_SORT: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function catalogProductSort(v: ProductSort): UiMessage | undefined {
 	const key = CATALOG_PRODUCT_SORT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const CATALOG_PRODUCT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductStatus.PRODUCT_STATUS_DRAFT",
+	2: "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE",
+	3: "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED",
+};
+
+export function catalogProductStatus(v: ProductStatus): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_STATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -635,6 +851,213 @@ const CRM_CUSTOMER_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function crmCustomerType(v: CustomerType): UiMessage | undefined {
 	const key = CRM_CUSTOMER_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE",
+	2: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE",
+	3: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE",
+	4: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE",
+	5: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE",
+	6: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH",
+	7: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH",
+	8: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH",
+	9: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE",
+	10: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST",
+	11: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET",
+	12: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT",
+	13: "delegation.AuditAction.AUDIT_ACTION_POST_CREATE",
+	14: "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE",
+	15: "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH",
+	16: "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH",
+	17: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE",
+	18: "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL",
+	19: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ",
+	20: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ",
+	21: "delegation.AuditAction.AUDIT_ACTION_POST_READ",
+	22: "delegation.AuditAction.AUDIT_ACTION_ORDER_READ",
+	23: "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION",
+	24: "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD",
+};
+
+export function delegationAuditAction(v: AuditAction): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_ACTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESOURCE_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT",
+	2: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT",
+	3: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_POST",
+	4: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_ORDER",
+	5: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA",
+};
+
+export function delegationAuditResourceType(v: AuditResourceType): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESOURCE_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.AUDIT_RESULT_PENDING",
+	2: "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED",
+	3: "delegation.AuditResult.AUDIT_RESULT_FAILED",
+	4: "delegation.AuditResult.AUDIT_RESULT_REPLAYED",
+};
+
+export function delegationAuditResult(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT_DIFF_SUMMARY_EMPTY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING",
+	2: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED",
+	3: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED",
+	4: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED",
+};
+
+export function delegationAuditResultDiffSummaryEmpty(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT_DIFF_SUMMARY_EMPTY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING",
+	2: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED",
+	3: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED",
+	4: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED",
+};
+
+export function delegationAuditResultNoDiffNotice(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT_PENDING_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING",
+};
+
+export function delegationAuditResultPendingNotice(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT_PENDING_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_CAPABILITY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.Capability.CAPABILITY_STOREFRONT_READ",
+	2: "delegation.Capability.CAPABILITY_STOREFRONT_WRITE",
+	3: "delegation.Capability.CAPABILITY_PRODUCTS_READ",
+	4: "delegation.Capability.CAPABILITY_PRODUCTS_WRITE",
+	5: "delegation.Capability.CAPABILITY_PRODUCTS_PUBLISH",
+	6: "delegation.Capability.CAPABILITY_PRODUCTS_DELETE",
+	7: "delegation.Capability.CAPABILITY_POSTS_READ",
+	8: "delegation.Capability.CAPABILITY_POSTS_WRITE",
+	9: "delegation.Capability.CAPABILITY_POSTS_PUBLISH",
+	10: "delegation.Capability.CAPABILITY_ORDERS_READ",
+	11: "delegation.Capability.CAPABILITY_MEDIA_UPLOAD",
+};
+
+export function delegationCapability(v: Capability): UiMessage | undefined {
+	const key = DELEGATION_CAPABILITY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationReason.DELEGATION_REASON_SELLER_REQUEST",
+	2: "delegation.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE",
+	3: "delegation.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE",
+};
+
+export function delegationDelegationReason(v: DelegationReason): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_REASON_SELLER_VIEW: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST",
+	2: "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE",
+	3: "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE",
+};
+
+export function delegationDelegationReasonSellerView(v: DelegationReason): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_REASON_SELLER_VIEW[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE",
+	2: "delegation.DelegationStatus.DELEGATION_STATUS_EXPIRED",
+	3: "delegation.DelegationStatus.DELEGATION_STATUS_REVOKED",
+};
+
+export function delegationDelegationStatus(v: DelegationStatus): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_STATUS_DURATION_UNKNOWN: Readonly<Partial<Record<number, UiTextKey>>> = {
+	3: "delegation.DelegationStatus.duration_unknown.DELEGATION_STATUS_REVOKED",
+};
+
+export function delegationDelegationStatusDurationUnknown(v: DelegationStatus): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_STATUS_DURATION_UNKNOWN[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_STATUS_OPEN_END_TEXT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationStatus.open_end_text.DELEGATION_STATUS_ACTIVE",
+};
+
+export function delegationDelegationStatusOpenEndText(v: DelegationStatus): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_STATUS_OPEN_END_TEXT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_RISK_LEVEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.RiskLevel.RISK_LEVEL_LOW",
+	2: "delegation.RiskLevel.RISK_LEVEL_MEDIUM",
+	3: "delegation.RiskLevel.RISK_LEVEL_HIGH",
+};
+
+export function delegationRiskLevel(v: RiskLevel): UiMessage | undefined {
+	const key = DELEGATION_RISK_LEVEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_RISK_LEVEL_OPERATION_BADGE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	3: "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH",
+};
+
+export function delegationRiskLevelOperationBadge(v: RiskLevel): UiMessage | undefined {
+	const key = DELEGATION_RISK_LEVEL_OPERATION_BADGE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_SELLER_DELEGATION_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE",
+	2: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED",
+	3: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED",
+	4: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED",
+};
+
+export function delegationSellerDelegationState(v: SellerDelegationState): UiMessage | undefined {
+	const key = DELEGATION_SELLER_DELEGATION_STATE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

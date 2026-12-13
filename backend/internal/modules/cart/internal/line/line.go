@@ -88,7 +88,7 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 				return err
 			}
 			if count >= model.MaxLines {
-				return apperr.FailedPrecondition("%s", text.CartLineLimitReached(uitext.LocaleFrom(ctx), text.CartLineLimitReachedArgs{Max: model.MaxLines})).WithReason(apperr.ReasonCartLineLimitReached)
+				return apperr.FailedPrecondition("the cart already holds the maximum number of lines").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", strconv.Itoa(model.MaxLines))
 			}
 		case err != nil:
 			return err
@@ -97,7 +97,7 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 		if total > model.MaxLineQuantity {
 			return apperr.FailedPrecondition("%s", text.CartQuantityLimitExceeded(uitext.LocaleFrom(ctx), text.CartQuantityLimitExceededArgs{Max: model.MaxLineQuantity}))
 		}
-		if err := purchaseError(ctx, snap.Purchase(total)); err != nil {
+		if err := purchaseError(snap.Purchase(total)); err != nil {
 			return err
 		}
 		return q.UpsertLine(ctx, store.UpsertLineParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: total, Now: now})
@@ -134,7 +134,7 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 		if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
 			return err
 		}
-		if err := purchaseError(ctx, snap.Purchase(quantity)); err != nil {
+		if err := purchaseError(snap.Purchase(quantity)); err != nil {
 			return err
 		}
 		if _, err := q.UpdateLineQuantity(ctx, store.UpdateLineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID, Quantity: quantity}); err != nil {
@@ -265,17 +265,16 @@ func lineNotFound(ctx context.Context) error {
 	return apperr.NotFound("%s", text.CartLineNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func purchaseError(ctx context.Context, p catalog.Purchase) error {
-	l := uitext.LocaleFrom(ctx)
+func purchaseError(p catalog.Purchase) error {
 	switch p.Status {
 	case catalog.PurchaseOK:
 		return nil
 	case catalog.PurchaseOutOfStock:
-		return apperr.FailedPrecondition("%s", text.CartOutOfStock(l)).WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "0")
+		return apperr.FailedPrecondition("the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
 	case catalog.PurchaseInsufficientStock:
-		return apperr.FailedPrecondition("%s", text.CartInsufficientStock(l, text.CartInsufficientStockArgs{Available: int(p.Available)})).WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
+		return apperr.FailedPrecondition("the requested quantity exceeds the available stock").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
 	case catalog.PurchaseNotPurchasable:
-		return apperr.FailedPrecondition("%s", text.CartNotPurchasable(l)).WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	}
-	return apperr.FailedPrecondition("%s", text.CartNotPurchasable(l)).WithReason(apperr.ReasonProductNotPurchasable)
+	return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 }

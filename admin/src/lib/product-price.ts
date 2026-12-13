@@ -1,4 +1,4 @@
-function positiveAmount(raw?: string | number | null): number | null {
+function positiveAmount(raw?: string | number | bigint | null): number | null {
 	if (raw == null) return null;
 	const n = typeof raw === "number" ? raw : Number(raw);
 	if (!Number.isFinite(n) || n <= 0) return null;
@@ -6,8 +6,8 @@ function positiveAmount(raw?: string | number | null): number | null {
 }
 
 export function formatProductPriceRange(
-	min?: string | number | null,
-	max?: string | number | null,
+	min?: string | number | bigint | null,
+	max?: string | number | bigint | null,
 ): string {
 	const minN = positiveAmount(min);
 	const maxN = positiveAmount(max);

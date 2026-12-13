@@ -43,6 +43,12 @@ func NewFake() *Fake {
 	return &Fake{confirmed: map[uuid.UUID]ConfirmedAsset{}, deleted: map[uuid.UUID]bool{}, secure: map[uuid.UUID][]byte{}, copied: map[uuid.UUID]bool{}, Fingerprints: map[uuid.UUID]ImageFingerprint{}}
 }
 
+func (f *Fake) SetFailConfirm(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.FailConfirm = err
+}
+
 func AssetFor(token string) uuid.UUID {
 	sum := sha256.Sum256([]byte(token))
 	return uuid.UUID(sum[:16])

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -33,6 +34,7 @@ type World struct {
 	T      *testing.T
 	DB     *db.DB
 	Module *catalog.Module
+	Idem   *idempotency.Store
 	Media  *media.Fake
 	Bus    *events.Bus
 	mu     sync.Mutex
@@ -48,6 +50,7 @@ func New(t *testing.T, pg *testdb.Server) *World {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
+		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
 	))
 	return NewWithDB(t, d)
 }
@@ -56,6 +59,7 @@ func NewWithDB(t *testing.T, d *db.DB) *World {
 	t.Helper()
 	w := &World{T: t, DB: d, Media: media.NewFake(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	w.Module = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	w.Idem = idempotency.NewStore(idempotency.Deps{DB: d, Now: w.Now})
 	return w
 }
 
@@ -114,7 +118,7 @@ func (w *World) Input(title string, stock int32) catalog.ProductInput {
 
 func (w *World) Create(storeID, accountID int64, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
-	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, uuid.NewV7(), in, nil)
+	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, in, nil)
 	if err != nil {
 		w.T.Fatal(err)
 	}

@@ -26,6 +26,7 @@ CREATE TABLE seller.stores (
     onboarding_completed BOOLEAN NOT NULL DEFAULT false,
     created_at           TIMESTAMPTZ NOT NULL,
     updated_at           TIMESTAMPTZ NOT NULL,
+    public_updated_at    TIMESTAMPTZ,
     pii_purged_at        TIMESTAMPTZ,
     first_exposed_at     TIMESTAMPTZ,
     current_closed_at    TIMESTAMPTZ,
@@ -88,18 +89,6 @@ CREATE TABLE seller.store_closures (
 );
 CREATE UNIQUE INDEX store_closures_current ON seller.store_closures (store_id) WHERE reopened_at IS NULL;
 CREATE INDEX store_closures_measure ON seller.store_closures (closed_by_measure_id) WHERE closed_by_measure_id IS NOT NULL;
-
-
-CREATE TABLE seller.store_exposures (
-    store_id             BIGINT PRIMARY KEY REFERENCES seller.stores (store_id),
-    exposable            BOOLEAN NOT NULL DEFAULT false,
-    version              BIGINT NOT NULL DEFAULT 0,
-    exposable_changed_at TIMESTAMPTZ,
-    CONSTRAINT store_exposures_version_check CHECK (version >= 0),
-    CONSTRAINT store_exposures_exposable_changed_check CHECK ((version = 0) = (exposable_changed_at IS NULL)),
-    CONSTRAINT store_exposures_placeholder_check CHECK (version > 0 OR NOT exposable)
-);
-CREATE INDEX store_exposures_exposable ON seller.store_exposures (store_id) WHERE exposable;
 
 CREATE TABLE seller.cases (
     id                 UUID PRIMARY KEY,

@@ -19,7 +19,7 @@ func storeNotFound(ctx context.Context, err error) error {
 }
 
 func quotaStale(ctx context.Context) *apperr.Error {
-	return apperr.VersionConflict("%s", text.AdminQuotaStale(loc(ctx)))
+	return apperr.VersionConflict("the quota was modified since it was read")
 }
 
 func (s *Service) toQuota(ctx context.Context, r store.ImageaiQuota) (model.AdminQuota, error) {
@@ -70,7 +70,7 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 			}
 			row, err = q.InsertQuota(ctx, store.InsertQuotaParams{StoreID: in.StoreID, WeeklyLimit: in.WeeklyLimit, Memo: memo, Now: now})
 			if notFound(err) {
-				return apperr.AlreadyExists("%s", text.AdminQuotaExists(l)).WithReason(apperr.ReasonVersionConflict)
+				return apperr.AlreadyExists("the store already has a custom quota").WithReason(apperr.ReasonVersionConflict)
 			}
 			if err != nil {
 				return fmt.Errorf("admin：建立店家 %d 的額度：%w", in.StoreID, err)
@@ -79,7 +79,7 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 		case err != nil:
 			return fmt.Errorf("admin：鎖定店家 %d 的額度：%w", in.StoreID, err)
 		case in.Version == 0:
-			return apperr.AlreadyExists("%s", text.AdminQuotaExists(l)).WithReason(apperr.ReasonVersionConflict)
+			return apperr.AlreadyExists("the store already has a custom quota").WithReason(apperr.ReasonVersionConflict)
 		default:
 			row, err = q.UpdateQuota(ctx, store.UpdateQuotaParams{StoreID: in.StoreID, WeeklyLimit: in.WeeklyLimit, Memo: memo, Now: now, ExpectedVersion: in.Version})
 			if notFound(err) {

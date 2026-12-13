@@ -1,13 +1,18 @@
 "use client";
 
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Drawer } from "@/components/shared/Drawer";
 import Button from "@/components/ui/Button";
 import { DrawerSkeleton } from "@/components/ui/DrawerSkeleton";
 import ProductSellerIntro from "@/features/product/components/ProductSellerIntro";
-import { deriveDetailLayoutProps } from "@/features/product/deriveDetailLayoutProps";
+import { mapLiveReviews } from "@/features/product/deriveDetailLayoutProps";
 import ProductDetailLayout from "@/features/product/ProductDetailLayout";
-import { fetchSellerProductEdit } from "@/lib/products/seller-repo";
+import { listCategories } from "@/lib/catalog/public";
+import { queryKeys } from "@/lib/query/keys";
 import {
 	fetchProductReviewStats,
 	fetchProductReviewsPage,
@@ -15,9 +20,11 @@ import {
 } from "@/lib/reviews/repo";
 import type { PublicStoreView } from "@/lib/seller/public-store";
 import {
-	previewDetailProduct,
+	previewSellerRecord,
 	previewStoreStats,
+	sellerProductPreviewView,
 } from "@/lib/seller/storefront-preview";
+import { useProductRepo } from "@/lib/seller-data/scope";
 
 interface StorefrontProductPreviewDrawerProps {
 	productId: string | null;
@@ -29,13 +36,14 @@ interface StorefrontProductPreviewDrawerProps {
 type ProductReviewsResult = { reviews: Review[]; total: number } | null;
 
 interface LoadedProductPreview {
-	detail: NonNullable<Awaited<ReturnType<typeof fetchSellerProductEdit>>>;
+	detail: SellerProduct;
 	reviewsResult: ProductReviewsResult;
 }
 
 interface ProductPreviewView {
-	product: Record<string, unknown>;
+	product: SellerProduct;
 	store: PublicStoreView;
+	categories: Awaited<ReturnType<typeof listCategories>>;
 	reviewsResult: ProductReviewsResult;
 }
 
@@ -46,19 +54,20 @@ type PreviewLoadState =
 	| { status: "error" };
 
 function ProductPreviewDetail({ data }: { data: ProductPreviewView }) {
-	const product = data.product;
 	const { sellerStats, followerStats } = previewStoreStats(data.store);
-	const derived = deriveDetailLayoutProps({
-		product,
-		seller: product.seller,
-		sellerStats,
-		reviewsResult: data.reviewsResult,
+	const seller = previewSellerRecord(data.store);
+	const view = sellerProductPreviewView(data.product, data.categories, {
+		id: data.store.storeId,
+		storeCode: data.store.storeCode,
+		name: data.store.name,
+		location: `${data.store.city}${data.store.district}`,
 	});
+	const { reviews } = mapLiveReviews(data.reviewsResult);
 
 	return (
 		<div
 			className="storefront-product-preview-drawer__content"
-			data-storefront-product-preview-ready={String(data.product.id ?? "")}
+			data-storefront-product-preview-ready={data.product.id}
 			onClickCapture={(event) => {
 				const target = event.target;
 				if (!(target instanceof Element) || !target.closest("a[href]")) return;
@@ -72,16 +81,20 @@ function ProductPreviewDetail({ data }: { data: ProductPreviewView }) {
 		>
 			<ProductDetailLayout
 				previewMode
-				productId={String(data.product.id ?? "")}
-				{...derived}
+				productId={data.product.id}
+				view={view}
+				seller={seller}
+				sellerStats={sellerStats}
+				reviews={reviews}
+				reviewTotal={data.product.reviewCount}
 				sellerIntroSlot={
 					<ProductSellerIntro
 						previewMode
 						sellerId={data.store.storeId}
-						seller={product.seller}
+						seller={seller}
 						sellerStats={sellerStats}
 						followerStats={followerStats}
-						productSeller={product.seller}
+						productSeller={seller}
 					/>
 				}
 			/>
@@ -95,6 +108,13 @@ export default function StorefrontProductPreviewDrawer({
 	store,
 	onClose,
 }: StorefrontProductPreviewDrawerProps) {
+	const t = useTranslations("seller.storefront");
+	const repo = useProductRepo();
+	const categories = useQuery({
+		queryKey: queryKeys.categories.publicTree(),
+		queryFn: ({ signal }) => listCategories({ signal }),
+		staleTime: 5 * 60 * 1000,
+	});
 	const [reloadKey, setReloadKey] = React.useState(0);
 	const [loadState, setLoadState] = React.useState<PreviewLoadState>({
 		status: "idle",
@@ -111,12 +131,8 @@ export default function StorefrontProductPreviewDrawer({
 		setLoadState({ status: "loading" });
 		(async () => {
 			try {
-				const detail = await fetchSellerProductEdit(productId);
+				const detail = await repo.get(productId);
 				if (!active) return;
-				if (!detail) {
-					setLoadState({ status: "unavailable" });
-					return;
-				}
 				const [reviewPage, reviewStats] = await Promise.all([
 					fetchProductReviewsPage(productId, { pageSize: 6 }),
 					fetchProductReviewStats(productId),
@@ -130,31 +146,37 @@ export default function StorefrontProductPreviewDrawer({
 					status: "ready",
 					data: { detail, reviewsResult },
 				});
-			} catch {
-				if (active) setLoadState({ status: "error" });
+			} catch (err) {
+				if (!active) return;
+				setLoadState(
+					ConnectError.from(err).code === Code.NotFound
+						? { status: "unavailable" }
+						: { status: "error" },
+				);
 			}
 		})();
 
 		return () => {
 			active = false;
 		};
-	}, [productId, reloadKey]);
+	}, [productId, reloadKey, repo]);
 
 	const preview = React.useMemo<ProductPreviewView | null>(
 		() =>
 			loadState.status === "ready"
 				? {
-						product: previewDetailProduct(loadState.data.detail, store),
+						product: loadState.data.detail,
 						store,
+						categories: categories.data ?? [],
 						reviewsResult: loadState.data.reviewsResult,
 					}
 				: null,
-		[loadState, store],
+		[loadState, store, categories.data],
 	);
 
 	const description =
 		preview !== null
-			? String(preview.product.name ?? productName ?? "")
+			? preview.product.title || (productName ?? "")
 			: productName || "以買家看到的公開資料呈現";
 
 	return (
@@ -181,10 +203,10 @@ export default function StorefrontProductPreviewDrawer({
 				>
 					<div className="max-w-sm">
 						<h3 className="m-0 text-lg font-bold text-hk-heading">
-							目前無法預覽這項商品
+							{t("previewUnavailableTitle")}
 						</h3>
 						<p className="mb-0 mt-2 text-sm leading-6 text-hk-muted">
-							商品可能已下架，或已不屬於目前預覽的商店。
+							{t("previewUnavailableBody")}
 						</p>
 					</div>
 				</div>

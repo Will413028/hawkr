@@ -1,13 +1,11 @@
 package product
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -18,14 +16,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -52,35 +47,22 @@ type Service struct{ d Deps }
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) written(p model.Product, actor *delegatedactor.Actor) model.ProductWritten {
-	return model.ProductWritten{EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), ProductID: p.ID, StoreID: p.StoreID, Title: p.Title, Version: p.Version, Actor: actor, Snapshot: p}
+	return model.ProductWritten{EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), ProductID: p.ID, StoreID: p.StoreID, Title: p.Title, Version: p.Version, Actor: actor}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-type errReplayed struct{ id uuid.UUID }
-
-func (e errReplayed) Error() string { return "catalog: create replayed" }
-
-func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uploader, requestID uuid.UUID, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uploader, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
 	if storeID <= 0 {
 		return model.Product{}, model.Invalid("StoreID", model.ReasonRequired)
-	}
-	if requestID == uuid.Nil() {
-		return model.Product{}, model.Invalid("RequestID", model.ReasonRequired)
 	}
 	p, err := prepare(in)
 	if err != nil {
 		return model.Product{}, err
 	}
-	hash := inputHash(in)
 	var out model.Product
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if id, found, err := s.replayedCreate(ctx, q, storeID, requestID, hash); err != nil {
-			return err
-		} else if found {
-			return errReplayed{id}
-		}
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
@@ -89,22 +71,12 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		if err != nil {
 			return err
 		}
-		n, err := q.InsertProduct(ctx, store.InsertProductParams{
+		err = q.InsertProduct(ctx, store.InsertProductParams{
 			ID: id, StoreID: storeID, CategoryID: p.categoryID, Title: p.title, Description: []byte("[]"), Status: string(model.StatusDraft),
-			LowStockThreshold: p.lowStock, RequestID: &requestID, RequestHash: hash, Now: now,
+			LowStockThreshold: p.lowStock, Now: now,
 		})
 		if err != nil {
 			return err
-		}
-		if n == 0 {
-			existing, found, err := s.replayedCreate(ctx, q, storeID, requestID, hash)
-			if err != nil {
-				return err
-			}
-			if !found {
-				return fmt.Errorf("catalog: product insert conflicted but request %s not found", requestID)
-			}
-			return errReplayed{existing}
 		}
 		if err := s.writeImages(ctx, q, id, nil, &p); err != nil {
 			return err
@@ -132,43 +104,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		}
 		return delegatedactor.Publish(ctx, s.d.Events, model.ProductCreated{ProductWritten: s.written(out, actor)}, actor)
 	})
-	var rep errReplayed
-	if errors.As(err, &rep) {
-		if actor != nil {
-			return model.Product{}, model.ErrCreateReplayed
-		}
-		return s.Get(ctx, storeID, rep.id)
-	}
-	if errors.Is(err, media.ErrUploadAlreadyConfirmed) {
-		id, found, rerr := s.replayedCreate(ctx, s.q(ctx), storeID, requestID, hash)
-		if rerr != nil {
-			return model.Product{}, rerr
-		}
-		if found {
-			if actor != nil {
-				return model.Product{}, model.ErrCreateReplayed
-			}
-			return s.Get(ctx, storeID, id)
-		}
-	}
 	return out, err
-}
-
-func (s *Service) replayedCreate(ctx context.Context, q *store.Queries, storeID int64, requestID uuid.UUID, hash []byte) (uuid.UUID, bool, error) {
-	row, err := q.GetProductByRequest(ctx, store.GetProductByRequestParams{StoreID: storeID, RequestID: &requestID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil(), false, nil
-	}
-	if err != nil {
-		return uuid.Nil(), false, err
-	}
-	if !bytes.Equal(row.RequestHash, hash) {
-		return uuid.Nil(), false, model.ErrIdempotencyKeyReused
-	}
-	if row.DeletedAt != nil {
-		return uuid.Nil(), false, model.ErrProductNotFound
-	}
-	return row.ID, true, nil
 }
 
 func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
@@ -256,7 +192,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 }
 
 func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
-	if !to.Valid() || (actor != nil && to == model.StatusDraft) {
+	if !to.Valid() {
 		return model.Product{}, model.Invalid("Status", model.ReasonUnknown)
 	}
 	if version < 1 {
@@ -312,6 +248,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		case model.StatusArchived:
 			return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublishRepeated{ProductWritten: w}, actor)
 		case model.StatusDraft:
+			return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductDraftRepeated{ProductWritten: w}, actor)
 		}
 		return out, nil
 	}
@@ -341,7 +278,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 			return model.Product{}, err
 		}
 		if !configured {
-			return model.Product{}, apperr.FailedPrecondition("%s", text.ProductShippingFeeRequired(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)
+			return model.Product{}, apperr.FailedPrecondition("shipping fee settings are required to publish a product").WithReason(apperr.ReasonShippingFeeNotConfigured)
 		}
 	}
 	if err := q.SetProductStatus(ctx, store.SetProductStatusParams{ID: productID, Status: string(to), Now: s.d.Now()}); err != nil {
@@ -364,6 +301,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 	case model.StatusArchived:
 		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductUnpublished{ProductWritten: w}, actor)
 	case model.StatusDraft:
+		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductDrafted{ProductWritten: w}, actor)
 	}
 	return out, nil
 }
@@ -425,24 +363,21 @@ func (s *Service) UnpublishMany(ctx context.Context, storeID int64, items []mode
 	return out, nil
 }
 
-func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID, version int64) error {
+func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		cur, err := s.lock(ctx, q, storeID, productID)
-		if errors.Is(err, model.ErrProductNotFound) {
-			deleted, derr := q.OwnProductDeleted(ctx, store.OwnProductDeletedParams{ID: productID, StoreID: storeID})
-			if derr != nil {
-				return derr
-			}
-			if deleted {
-				return nil
-			}
-		}
 		if err != nil {
 			return err
 		}
 		if version != 0 && cur.ContentVersion != version {
 			return model.ErrVersionConflict
+		}
+		var before model.Product
+		if actor != nil {
+			if before, err = s.load(ctx, q, productID, storeID, nil); err != nil {
+				return err
+			}
 		}
 		now := s.d.Now()
 		live, err := q.LockLiveSkus(ctx, productID)
@@ -459,7 +394,10 @@ func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID
 		for i, l := range live {
 			ids[i] = l.ID
 		}
-		return s.d.Restock.SkusDeleted(ctx, ids)
+		if err := s.d.Restock.SkusDeleted(ctx, ids); err != nil || actor == nil {
+			return err
+		}
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductDeleted{ProductWritten: s.written(before, actor)}, actor)
 	})
 }
 
@@ -686,47 +624,14 @@ func sameAssets(existing []store.CatalogProductImage, p prepared) bool {
 	return slices.Equal(slices.Compact(before), slices.Compact(after))
 }
 
-func inputHash(in model.ProductInput) []byte {
-	h := idempotency.New()
-	h.Put("create-product", in.Title, in.CategoryID.String(), strconv.Itoa(len(in.Hashtags)))
-	h.Put(in.Hashtags...)
-	if in.LowStockThreshold == nil {
-		h.Put("-")
-	} else {
-		h.Put(strconv.Itoa(int(*in.LowStockThreshold)))
+func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uuid.UUID, set bool, actor *delegatedactor.Actor) error {
+	out, err := s.load(ctx, s.q(ctx), productID, storeID, nil)
+	if err != nil {
+		return err
 	}
-	putImage := func(img model.Image) { h.Put(img.Token, img.AssetID.String(), img.Alt) }
-	h.Put("gallery", strconv.Itoa(len(in.Gallery)))
-	for _, img := range in.Gallery {
-		putImage(img)
+	w := s.written(out, actor)
+	if set {
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockSet{ProductWritten: w}, actor)
 	}
-	h.Put("description", strconv.Itoa(len(in.Description)))
-	for _, b := range in.Description {
-		h.Put(string(b.Kind), b.Text, strconv.Itoa(len(b.Items)))
-		h.Put(b.Items...)
-		if b.Image != nil {
-			putImage(*b.Image)
-		} else {
-			h.Put("-")
-		}
-		h.Put(strconv.Itoa(len(b.Rows)))
-		for _, r := range b.Rows {
-			h.Put(strconv.Itoa(len(r)))
-			h.Put(r...)
-		}
-	}
-	h.Put("axes", strconv.Itoa(len(in.Axes)))
-	for _, a := range in.Axes {
-		h.Put(a.Name, strconv.Itoa(len(a.Values)))
-		h.Put(a.Values...)
-	}
-	h.Put("skus", strconv.Itoa(len(in.Skus)))
-	for _, k := range in.Skus {
-		cmp := "-"
-		if k.CompareAtPrice != nil {
-			cmp = strconv.FormatInt(*k.CompareAtPrice, 10)
-		}
-		h.Put(k.Option1, k.Option2, strconv.FormatInt(k.Price, 10), cmp, strconv.Itoa(int(k.StockQty)))
-	}
-	return h.Sum()
+	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w}, actor)
 }

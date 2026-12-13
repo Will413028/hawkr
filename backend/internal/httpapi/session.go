@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -19,7 +20,7 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (identity.Authenticated, error)
 }
 
-func withSession(auth Authenticator, log *slog.Logger, next http.Handler) http.Handler {
+func withSession(auth Authenticator, log *slog.Logger, delegable rpc.Delegable, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, source := rpc.Credential(r)
 		if token == "" {
@@ -49,12 +50,12 @@ func withSession(auth Authenticator, log *slog.Logger, next http.Handler) http.H
 			ctx = rpc.WithSession(ctx, rpc.Session{ID: a.Session.ID, Client: a.Session.Client, Source: source})
 		}
 		if a.SuspendedAt != nil {
-			switch suspendedAccess(r) {
+			switch suspendedAccess(r, delegable) {
 			case accessGuest:
 				next.ServeHTTP(w, r)
 				return
 			case accessDenied:
-				writePermissionDenied(w, r, apperr.PermissionDenied("帳號已停權，無法執行這個操作").WithReason(apperr.ReasonAccountSuspended))
+				writePermissionDenied(w, r, apperr.PermissionDenied("the account is suspended and cannot perform this action").WithReason(apperr.ReasonAccountSuspended))
 				return
 			case accessAllowed:
 				ctx = rpc.WithSuspension(ctx, *a.SuspendedAt)
@@ -72,7 +73,7 @@ const (
 	accessDenied
 )
 
-func suspendedAccess(r *http.Request) suspendedAccessKind {
+func suspendedAccess(r *http.Request, delegable rpc.Delegable) suspendedAccessKind {
 	audience, connectPath := rpc.AudienceOf(r.URL.Path)
 	if !connectPath {
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !asksForUpgrade(r) {
@@ -84,6 +85,9 @@ func suspendedAccess(r *http.Request) suspendedAccessKind {
 	case rpc.AudiencePublic, rpc.AudienceDelegated:
 		return accessGuest
 	case rpc.AudienceApp:
+		if delegable.Delegated(r) {
+			return accessGuest
+		}
 		if effectOf(r.URL.Path) == EffectWrite {
 			return accessDenied
 		}
@@ -133,10 +137,23 @@ func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	envelope := map[string]any{"code": http.StatusForbidden, "message": ce.Message()}
+	envelope := map[string]any{"code": http.StatusForbidden, "message": userMessage(ce)}
 	if ae != nil && ae.Reason != (apperr.Reason{}) {
 		envelope["reason"] = ae.Reason.String()
 	}
 	body, _ := json.Marshal(envelope)
 	_, _ = w.Write(body)
+}
+
+func userMessage(ce *connect.Error) string {
+	for _, d := range ce.Details() {
+		v, err := d.Value()
+		if err != nil {
+			continue
+		}
+		if lm, ok := v.(*errdetails.LocalizedMessage); ok && lm.GetMessage() != "" {
+			return lm.GetMessage()
+		}
+	}
+	return ce.Message()
 }

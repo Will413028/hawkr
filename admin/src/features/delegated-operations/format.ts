@@ -1,18 +1,15 @@
+import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
+import type { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { formatDateTime } from "@/lib/format";
-import type { DelegatedSessionStatus } from "./governance";
-import { DELEGATED_SESSION_STATUS_LABELS } from "./labels";
+import {
+	sessionDurationUnknownText,
+	sessionOpenEndText,
+	sessionStatusText,
+} from "./labels";
 
-export function formatClockTime(iso: string | null): string {
-	if (!iso) return "—";
-	return formatDateTime(iso);
-}
-
-export function localInputToUtcInstant(local: string): string {
-	if (!local) return "";
-	const parsed = new Date(local);
-	return Number.isNaN(parsed.getTime())
-		? ""
-		: parsed.toISOString().replace(/\.\d{3}Z$/u, "Z");
+export function formatClockTime(ts: Timestamp | undefined): string {
+	if (!ts) return "—";
+	return formatDateTime(timestampDate(ts));
 }
 
 export function auditConfirmationText(
@@ -31,20 +28,21 @@ export function auditConfirmationText(
 }
 
 export function sessionEndText(
-	endedAt: string | null,
-	status: DelegatedSessionStatus,
+	endTime: Timestamp | undefined,
+	status: DelegationStatus,
 ): string {
-	if (endedAt) return formatClockTime(endedAt);
-	if (status === "active") return "尚未結束";
-	return `${DELEGATED_SESSION_STATUS_LABELS[status]}（未記錄時刻）`;
+	if (endTime) return formatClockTime(endTime);
+	const open = sessionOpenEndText(status);
+	if (open !== undefined) return open;
+	return `${sessionStatusText(status)}（未記錄時刻）`;
 }
 
 export function sessionRevokedByText(
-	revokedAt: string,
-	revokedByAdminDisplayName: string | null,
-	revokedByAdminId: string | null,
+	revokeTime: Timestamp | undefined,
+	revokedByDisplayName: string | undefined,
+	revokedByAdminId: string | undefined,
 ): string {
-	const name = revokedByAdminDisplayName;
+	const name = revokedByDisplayName;
 	const id = revokedByAdminId;
 	const actor =
 		name && id
@@ -54,7 +52,7 @@ export function sessionRevokedByText(
 				: id
 					? `管理員（${id}）撤銷`
 					: "未記錄操作者撤銷";
-	return `${formatClockTime(revokedAt)} 由 ${actor}`;
+	return `${formatClockTime(revokeTime)} 由 ${actor}`;
 }
 
 function formatDuration(seconds: number): string {
@@ -65,19 +63,18 @@ function formatDuration(seconds: number): string {
 
 export function sessionDurationText(
 	durationSeconds: number,
-	endedAt: string | null,
-	status: DelegatedSessionStatus,
+	endTime: Timestamp | undefined,
+	status: DelegationStatus,
 ): string {
-	if (status === "revoked" && endedAt === null) {
-		return "未知（撤銷未記錄結束時刻）";
-	}
+	const unknown = sessionDurationUnknownText(status);
+	if (unknown !== undefined && endTime === undefined) return unknown;
 	return formatDuration(durationSeconds);
 }
 
-export function delegationScopeDelta(
-	before: readonly string[],
-	after: readonly string[],
-): { added: string[]; removed: string[] } {
+export function delegationScopeDelta<T>(
+	before: readonly T[],
+	after: readonly T[],
+): { added: T[]; removed: T[] } {
 	const beforeSet = new Set(before);
 	const afterSet = new Set(after);
 	return {

@@ -16,7 +16,7 @@ func VersionFromEtag(s string) (int64, error) {
 	}
 	v, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || v <= 0 {
-		return 0, apperr.VersionConflict("etag 與目前的版本不符，請重新讀取後再送出")
+		return 0, apperr.VersionConflict("the etag does not match the current version")
 	}
 	return v, nil
 }

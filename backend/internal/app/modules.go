@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -57,7 +58,7 @@ func modules() []migrate.Module {
 }
 
 func platformData() []migrate.Module {
-	return []migrate.Module{{Name: preservation.Schema, Dir: preservation.Migrations()}, {Name: inbox.Schema, Dir: inbox.Migrations()}, {Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, {Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, {Name: contentmatch.Schema, Dir: contentmatch.Migrations()}}
+	return []migrate.Module{{Name: preservation.Schema, Dir: preservation.Migrations()}, {Name: inbox.Schema, Dir: inbox.Migrations()}, {Name: idempotency.Schema, Dir: idempotency.Migrations()}, {Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, {Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, {Name: contentmatch.Schema, Dir: contentmatch.Migrations()}}
 }
 
 func migrations() []migrate.Module { return append(platformData(), modules()...) }

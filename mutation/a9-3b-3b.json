@@ -49,8 +49,8 @@
    "id": "pending-interrupt-guard-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/turn/direct.go",
-   "old": "BuyerID: c.buyer}); err == nil {\n\t\treturn none(apperr.FailedPrecondition(\"這個需求有待回答的問題",
-   "new": "BuyerID: c.buyer}); err == nil && c.request == (uuid.UUID{}) {\n\t\treturn none(apperr.FailedPrecondition(\"這個需求有待回答的問題",
+   "old": "BuyerID: c.buyer}); err == nil {\n\t\treturn none(apperr.FailedPrecondition(\"request has an open interrupt",
+   "new": "BuyerID: c.buyer}); err == nil && c.request == (uuid.UUID{}) {\n\t\treturn none(apperr.FailedPrecondition(\"request has an open interrupt",
    "test": "internal/modules/procurement/internal/turn ^TestAnswerAndRewindWithAPendingInterruptAreFailedPreconditionApprovalPending$",
    "why": "不再擋待回覆的中斷：中斷還在時回答或倒回照樣寫入"
   },
@@ -58,8 +58,8 @@
    "id": "in-progress-run-guard-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/turn/direct.go",
-   "old": "BuyerID: c.buyer}); err == nil {\n\t\treturn none(apperr.FailedPrecondition(\"這個需求已有進行中的 run\")",
-   "new": "BuyerID: c.buyer}); err == nil && c.request == (uuid.UUID{}) {\n\t\treturn none(apperr.FailedPrecondition(\"這個需求已有進行中的 run\")",
+   "old": "BuyerID: c.buyer}); err == nil {\n\t\treturn none(apperr.FailedPrecondition(\"request already has a run in progress\")",
+   "new": "BuyerID: c.buyer}); err == nil && c.request == (uuid.UUID{}) {\n\t\treturn none(apperr.FailedPrecondition(\"request already has a run in progress\")",
    "test": "internal/modules/procurement/internal/turn ^TestAnswerAndRewindWhileARunIsInProgressAreRefused$",
    "why": "不再擋進行中的 run：run 還在跑時回答或倒回照樣寫入"
   },

@@ -1,56 +1,96 @@
-import type { DelegationAuthorizationSource } from "./authorization";
 import type {
-	DelegatedAuditResourceType,
-	DelegatedAuditResult,
-	DelegatedAuditRiskLevel,
-	DelegatedSessionStatus,
-} from "./governance";
+	AuditOrigin,
+	AuthorizationAction,
+	AuthorizationSource,
+	GrantOutcome,
+	PreflightDenial,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type {
-	DelegatedOperationCapability,
-	DelegatedOperationState,
-} from "./model";
+	AuditAction,
+	AuditResourceType,
+	AuditResult,
+	Capability,
+	DelegationReason,
+	DelegationStatus,
+	RiskLevel,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import {
+	adminDelegationAuditOrigin,
+	adminDelegationAuthorizationAction,
+	adminDelegationAuthorizationSource,
+	adminDelegationAuthorizationSourceReferenceHint,
+	adminDelegationGrantOutcome,
+	adminDelegationGrantOutcomeSavedNotice,
+	adminDelegationPreflightDenial,
+	delegationAuditAction,
+	delegationAuditResourceType,
+	delegationAuditResult,
+	delegationAuditResultDiffSummaryEmpty,
+	delegationAuditResultNoDiffNotice,
+	delegationAuditResultPendingNotice,
+	delegationCapability,
+	delegationDelegationReason,
+	delegationDelegationStatus,
+	delegationDelegationStatusDurationUnknown,
+	delegationDelegationStatusOpenEndText,
+	delegationRiskLevel,
+	delegationRiskLevelOperationBadge,
+} from "@hawkr/ui-text/keys";
+import { formatStaff } from "@hawkr/ui-text/zh-TW";
+import { staffTextOrUnknown } from "@/lib/ui-text";
+import type { DelegatedOperationState } from "./model";
 
-export const DELEGATED_OPERATION_CAPABILITY_LABELS: Record<
-	DelegatedOperationCapability,
-	string
-> = {
-	"storefront.read": "查看店面內容",
-	"storefront.write": "編輯店面內容",
-	"products.read": "查看商品",
-	"products.write": "編輯商品",
-	"products.publish": "上架與下架商品",
-	"posts.read": "查看貼文",
-	"posts.write": "編輯貼文",
-	"posts.publish": "發布與下架貼文",
-	"orders.read": "查看訂單（唯讀）",
-	"media.upload": "上傳檔案",
-};
-
-export function delegationCapabilityLabel(value: string): string {
-	return (
-		DELEGATED_OPERATION_CAPABILITY_LABELS[
-			value as DelegatedOperationCapability
-		] ?? value
-	);
+export function capabilityText(value: Capability): string {
+	return staffTextOrUnknown(delegationCapability(value));
 }
 
-export const DELEGATION_AUTHORIZATION_SOURCE_LABELS: Record<
-	DelegationAuthorizationSource,
-	string
-> = {
-	contract: "合作合約",
-	ticket: "工單",
-	platform_policy: "平台政策",
-};
+export function capabilityListText(values: readonly Capability[]): string {
+	return values.map(capabilityText).join("、") || "—";
+}
 
-export const DELEGATION_AUTHORIZATION_SOURCE_HINTS: Record<
-	DelegationAuthorizationSource,
-	string
-> = {
-	contract: "填合約編號",
-	ticket: "填工單或案件編號",
-	platform_policy: "填政策文號",
-};
+export function auditActionText(value: AuditAction): string {
+	return staffTextOrUnknown(delegationAuditAction(value));
+}
+
+export function auditResultText(value: AuditResult): string {
+	return staffTextOrUnknown(delegationAuditResult(value));
+}
+
+export function auditResourceTypeText(value: AuditResourceType): string {
+	return staffTextOrUnknown(delegationAuditResourceType(value));
+}
+
+export function riskLevelText(value: RiskLevel): string {
+	return staffTextOrUnknown(delegationRiskLevel(value));
+}
+
+export function sessionStatusText(value: DelegationStatus): string {
+	return staffTextOrUnknown(delegationDelegationStatus(value));
+}
+
+export function reasonText(value: DelegationReason): string {
+	return staffTextOrUnknown(delegationDelegationReason(value));
+}
+
+export function authorizationSourceText(value: AuthorizationSource): string {
+	return staffTextOrUnknown(adminDelegationAuthorizationSource(value));
+}
+
+export function authorizationActionText(value: AuthorizationAction): string {
+	return staffTextOrUnknown(adminDelegationAuthorizationAction(value));
+}
+
+export function auditOriginText(value: AuditOrigin): string {
+	return staffTextOrUnknown(adminDelegationAuditOrigin(value));
+}
+
+export function grantOutcomeText(value: GrantOutcome): string {
+	return staffTextOrUnknown(adminDelegationGrantOutcome(value));
+}
+
+export function preflightDenialText(value: PreflightDenial): string {
+	return staffTextOrUnknown(adminDelegationPreflightDenial(value));
+}
 
 export const DELEGATED_OPERATION_PROHIBITED_LABELS = [
 	"備貨、出貨與物流狀態",
@@ -58,26 +98,6 @@ export const DELEGATED_OPERATION_PROHIBITED_LABELS = [
 	"付款、結算、銀行與財務資料",
 	"身分、認證、密碼與帳號安全",
 ] as const;
-
-export const DELEGATED_AUDIT_RESULT_LABELS: Record<
-	DelegatedAuditResult,
-	string
-> = {
-	SUCCEEDED: "成功",
-	FAILED: "失敗",
-	PENDING: "結果未確認",
-};
-
-export const DELEGATED_AUDIT_RESOURCE_TYPE_LABELS: Record<
-	DelegatedAuditResourceType,
-	string
-> = {
-	storefront: "店面",
-	product: "商品",
-	post: "內容",
-	order: "訂單",
-	media: "檔案",
-};
 
 export function delegatedAuditResourceDisplay(entry: {
 	resourceName: string;
@@ -87,24 +107,6 @@ export function delegatedAuditResourceDisplay(entry: {
 	if (entry.resourceId) return `#${entry.resourceId}`;
 	return "—";
 }
-
-export const DELEGATED_AUDIT_RISK_LABELS: Record<
-	DelegatedAuditRiskLevel,
-	string
-> = {
-	low: "一般",
-	medium: "需留意",
-	high: "風險操作",
-};
-
-export const DELEGATED_SESSION_STATUS_LABELS: Record<
-	DelegatedSessionStatus,
-	string
-> = {
-	active: "進行中",
-	expired: "已結束",
-	revoked: "已撤銷",
-};
 
 export function delegatedOperationStateCopy(state: DelegatedOperationState): {
 	label: string;
@@ -162,7 +164,46 @@ export function delegatedOperationStateCopy(state: DelegatedOperationState): {
 	}
 }
 
-export const DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS: Record<string, string> =
-	{
-		MEDIA_UPLOAD: "上傳檔案（被拒絕）",
-	};
+function staffTextOrUndefined(
+	message: Parameters<typeof formatStaff>[0] | undefined,
+): string | undefined {
+	return message === undefined ? undefined : formatStaff(message);
+}
+
+export function auditNoDiffNoticeText(value: AuditResult): string {
+	return staffTextOrUnknown(delegationAuditResultNoDiffNotice(value));
+}
+
+export function auditDiffSummaryEmptyText(value: AuditResult): string {
+	return staffTextOrUnknown(delegationAuditResultDiffSummaryEmpty(value));
+}
+
+export function auditPendingNoticeText(value: AuditResult): string | undefined {
+	return staffTextOrUndefined(delegationAuditResultPendingNotice(value));
+}
+
+export function riskBadgeText(value: RiskLevel): string | undefined {
+	return staffTextOrUndefined(delegationRiskLevelOperationBadge(value));
+}
+
+export function sessionOpenEndText(
+	value: DelegationStatus,
+): string | undefined {
+	return staffTextOrUndefined(delegationDelegationStatusOpenEndText(value));
+}
+
+export function sessionDurationUnknownText(
+	value: DelegationStatus,
+): string | undefined {
+	return staffTextOrUndefined(delegationDelegationStatusDurationUnknown(value));
+}
+
+export function grantSavedText(value: GrantOutcome): string {
+	return staffTextOrUnknown(adminDelegationGrantOutcomeSavedNotice(value));
+}
+
+export function authorizationSourceHint(value: AuthorizationSource): string {
+	return staffTextOrUnknown(
+		adminDelegationAuthorizationSourceReferenceHint(value),
+	);
+}

@@ -4,9 +4,24 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import {
+	AuditLogSchema,
+	AuditOrigin,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { ProductStatus as CatalogProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import {
+	AuditAction,
+	AuditResourceType,
+	AuditResult,
+	Capability,
+	DelegationReason,
+	RiskLevel,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import * as codemeta from "../src/lib/codemeta";
-import { ProductStatus, toOptions } from "../src/lib/codemeta";
+import { toOptions } from "../src/lib/codemeta";
 import { getStatusMeta, UNKNOWN_STATUS_META } from "../src/lib/product-status";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -167,8 +182,14 @@ test("殘缺碼表偵測式本身有鑑別力", () => {
 	);
 });
 
-test("每個 ProductStatus 值都有自己的呈現 token，且四種狀態彼此可分辨", () => {
-	const codes = Object.values(ProductStatus);
+const PRODUCT_STATUSES = [
+	CatalogProductStatus.DRAFT,
+	CatalogProductStatus.ACTIVE,
+	CatalogProductStatus.ARCHIVED,
+];
+
+test("每個 ProductStatus 值都有自己的呈現 token，且三種狀態彼此可分辨", () => {
+	const codes = PRODUCT_STATUSES;
 
 	const fellBack = codes.filter(
 		(code) => getStatusMeta(code) === UNKNOWN_STATUS_META,
@@ -197,7 +218,7 @@ test("每個狀態的呈現 token 都對得到真的樣式（不是一個對不�
 	);
 
 	const metas = [
-		...Object.values(ProductStatus).map((code) => getStatusMeta(code)),
+		...PRODUCT_STATUSES.map((code) => getStatusMeta(code)),
 		UNKNOWN_STATUS_META,
 	];
 	const missing: string[] = [];
@@ -268,41 +289,36 @@ const AuditDetailDialog = requireFromTest(
 	"../src/features/delegated-operations/components/AuditDetailDialog",
 ).default as unknown;
 
-const AUDIT_ENTRY = {
-	auditLogId: "7495464541774413824",
-	createdAt: "2026-08-18T06:12:00Z",
-	confirmedAt: "2026-08-18T06:12:03Z",
+const AUDIT_ENTRY = create(AuditLogSchema, {
+	id: "7495464541774413824",
+	sessionId: "7495464541774413000",
+	createTime: timestampFromDate(new Date("2026-08-18T06:12:00Z")),
+	confirmTime: timestampFromDate(new Date("2026-08-18T06:12:03Z")),
 	actor: { adminId: "1001", displayName: "王小明" },
 	target: {
 		storeId: "2685914682",
 		storeName: "綠野有機農場",
 		sellerAccountId: "2685914682",
 	},
-	action: "PRODUCT_UPDATE",
-	actionLabel: "編輯商品",
-	riskLevel: "normal",
-	capability: "PRODUCT_EDIT",
-	resourceType: "product",
+	action: AuditAction.PRODUCT_UPDATE,
+	riskLevel: RiskLevel.MEDIUM,
+	capability: Capability.PRODUCTS_WRITE,
+	resourceType: AuditResourceType.PRODUCT,
 	resourceId: "7480000000000000000",
 	resourceName: "有機小松菜 200g",
-	resourceImageKey: "",
-	operationReason: "賣家來電要求更正產地",
+	reason: DelegationReason.SELLER_REQUEST,
 	caseReference: "CS-20260818-001",
-	result: "SUCCEEDED",
-	bizCode: 0,
-	bizCodeLabel: "",
-	resourceVersionBefore: "18",
-	resourceVersionAfter: "19",
+	result: AuditResult.SUCCEEDED,
+	resourceVersionBefore: BigInt(18),
+	resourceVersionAfter: BigInt(19),
 	changedFields: [
 		{ field: "certifications", label: "認證標章", before: "", after: "3701" },
 	],
 	correlationId: "corr-abc",
 	requestId: "req-abc",
-	idempotencyKey: "idem-abc",
-	origin: "adm",
+	origin: AuditOrigin.INTERACTIVE,
 	userAgent: "Mozilla/5.0",
-	notifiedAt: "2026-08-18T06:12:05Z",
-};
+});
 
 const renderAuditDialog = (patch: Record<string, unknown> = {}): string =>
 	renderToStaticMarkup(
@@ -355,29 +371,25 @@ test("「變更內容（系統紀錄）」是稽核內容的第一個區塊", ()
 	assert.match(markup, /認證標章/u, "三欄變更表沒有渲染出後端下發的 label");
 });
 
-test("失敗列印出後端下發的業務碼說明；拿不到說明才退回只顯示原碼", () => {
-	const withLabel = renderAuditDialog({
-		result: "FAILED",
-		bizCode: 9266,
-		bizCodeLabel: "資料已被更新，請重新載入後再試",
+test("失敗列印出後端下發的失敗原因，沒有就不編一句", () => {
+	const withReason = renderAuditDialog({
+		result: AuditResult.FAILED,
+		failureReason: "資料已被更新，請重新載入後再試",
 		changedFields: [],
 	});
 	assert.match(
-		withLabel,
+		withReason,
 		/資料已被更新，請重新載入後再試/u,
-		"失敗列沒有印出 bizCodeLabel —— 面板又退回只有裸業務碼",
+		"失敗列沒有印出 failureReason",
 	);
-	assert.match(withLabel, /業務碼 9266/u, "說明蓋掉了原碼");
 
-	const withoutLabel = renderAuditDialog({
-		result: "FAILED",
-		bizCode: 9266,
-		bizCodeLabel: "",
+	const withoutReason = renderAuditDialog({
+		result: AuditResult.FAILED,
+		failureReason: "",
 		changedFields: [],
 	});
-	assert.match(withoutLabel, /業務碼 9266/u, "連原碼都不見了");
 	assert.doesNotMatch(
-		withoutLabel,
+		withoutReason,
 		/未知錯誤|操作失敗/u,
 		"前端自己編了一句說明 —— 那會蓋掉唯一追得到的線索",
 	);

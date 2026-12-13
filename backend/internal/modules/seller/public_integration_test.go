@@ -14,9 +14,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-func (f *fixture) reconcile(t *testing.T) int {
+func (f *fixture) stampFirstExposed(t *testing.T) int {
 	t.Helper()
-	n, err := f.module.ReconcileExposure(context.Background())
+	n, err := f.module.StampFirstExposed(context.Background())
 	must(t, err)
 	return n
 }
@@ -174,6 +174,7 @@ func TestStoreCardsReturnEveryEverExposedStoreWithItsStatus(t *testing.T) {
 	_, deleting := f.exposable(t)
 	closer, closed := f.exposable(t)
 	_, rejected := f.exposable(t)
+	f.stampFirstExposed(t)
 	f.suspend(t, suspended.StoreID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, deleting.StoreID) }))
 	_, err := f.module.CloseCurrent(ctx, closer)
@@ -208,6 +209,7 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	closer, s := f.exposable(t)
+	f.stampFirstExposed(t)
 	if before := f.card(t, s.StoreID); before.TownCode == nil || before.Name == nil {
 		t.Fatalf("清除之前卡片有所在地與店名：%+v", before)
 	}
@@ -231,6 +233,7 @@ func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	_, exposable := f.exposable(t)
 	_, stamped := f.exposable(t)
 	_, lagging := f.exposable(t)
+	f.stampFirstExposed(t)
 	_, err := f.db.Conn(context.Background()).Exec(context.Background(), "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", lagging.StoreID)
 	must(t, err)
 	if f.firstExposedAt(t, lagging.StoreID) != nil {
@@ -273,7 +276,7 @@ func TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten(
 	_, unfinished := f.open(t)
 	accountID, pending := f.approvedStore(t)
 	firstAt := f.now
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, first.StoreID); at == nil || !at.Equal(firstAt) {
 		t.Fatalf("first=%v, want %v", at, firstAt)
 	}
@@ -289,11 +292,12 @@ func TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten(
 	}
 	f.logoed(t, accountID, pending)
 	secondAt := f.now
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, pending.StoreID); at == nil || !at.Equal(secondAt) {
 		t.Fatalf("pending=%v, want %v", at, secondAt)
 	}
 	f.now = f.now.Add(time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, first.StoreID); at == nil || !at.Equal(firstAt) {
 		t.Fatalf("已有的時間被覆寫：%v, want %v", at, firstAt)
 	}
@@ -310,7 +314,7 @@ func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "證件模糊"})
 	must(t, err)
 	_, approvedPending := f.approvedStore(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	ids := []int64{noApplication.StoreID, inReview.StoreID, rejected.StoreID, approvedPending.StoreID, approved.StoreID}
 	if got := f.cardIDs(t, ids...); !slices.Equal(got, []int64{approved.StoreID}) {
 		t.Fatalf("cards=%v, want only the exposed store %d", got, approved.StoreID)
@@ -326,7 +330,7 @@ func TestStoreCardHasNoNameAfterThePIIPurge(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	accountID, s := f.exposable(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	if got := f.card(t, s.StoreID); got.Name == nil {
@@ -366,7 +370,7 @@ func TestAnOpenCardIsExactlyAnExposableStore(t *testing.T) {
 	f := setup(t)
 	_, open := f.exposable(t)
 	_, rejected := f.exposable(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(time.Hour)
 	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
 	if got := f.card(t, rejected.StoreID); got.Status != CardPaused || got.Name == nil {
@@ -477,7 +481,7 @@ func TestListPublicStoresPagesAreFullWhenHiddenStoresSitBetweenVisibleOnes(t *te
 	}
 }
 
-func TestListPublicStoresReadsOnlyStoresWithAnAnnouncedExposure(t *testing.T) {
+func TestListPublicStoresPagesOverOnlyExposableStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -492,16 +496,16 @@ func TestListPublicStoresReadsOnlyStoresWithAnAnnouncedExposure(t *testing.T) {
 	must(t, err)
 	_, b := f.exposable(t)
 	first := f.listPublic(t, 1, nil)
-	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil {
+	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil || first.Next.StoreID != a.StoreID {
 		t.Fatalf("first=%+v", first)
 	}
 	second := f.listPublic(t, 1, first.Next)
 	if len(second.Items) != 1 || second.Items[0].StoreID != b.StoreID || second.Next != nil {
-		t.Fatalf("沒有公告列的店不是候選，不影響頁數：%+v", second)
+		t.Fatalf("不可曝光的店不是候選，不影響頁數：%+v", second)
 	}
 }
 
-func TestListPublicStoresDropsAStoreThatStoppedBeingExposableSinceTheLastAnnouncement(t *testing.T) {
+func TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -510,90 +514,41 @@ func TestListPublicStoresDropsAStoreThatStoppedBeingExposableSinceTheLastAnnounc
 	_, c := f.exposable(t)
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET status='PENDING_DELETION' WHERE store_id=$1", b.StoreID)
 	must(t, err)
-	if exposable, _ := f.announced(t, b.StoreID); !exposable {
-		t.Fatal("測試前提：b 最後公告的值仍是可曝光")
+	if len(f.exposed(t, b.StoreID)) != 0 {
+		t.Fatal("測試前提：b 現在不可曝光")
 	}
-	first := f.listPublic(t, 2, nil)
-	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil || first.Next.StoreID != b.StoreID {
-		t.Fatalf("一頁可以少於 page_size，cursor 是最後一個候選（含被濾掉的）：%+v", first)
+	first := f.listPublic(t, 1, nil)
+	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil || first.Next.StoreID != a.StoreID {
+		t.Fatalf("first=%+v", first)
 	}
-	second := f.listPublic(t, 2, first.Next)
+	second := f.listPublic(t, 1, first.Next)
 	if len(second.Items) != 1 || second.Items[0].StoreID != c.StoreID || second.Next != nil {
 		t.Fatalf("second=%+v", second)
 	}
 	alone := f.listPublic(t, 1, &PublicStoreCursor{StoreID: a.StoreID})
-	if len(alone.Items) != 0 || alone.Next == nil || alone.Next.StoreID != b.StoreID {
-		t.Fatalf("整頁都被濾掉時仍要給 next：%+v", alone)
+	if len(alone.Items) != 1 || alone.Items[0].StoreID != c.StoreID {
+		t.Fatalf("游標之後的下一個可曝光店要直接在這一頁：%+v", alone)
 	}
 	if got := f.listAllPublic(t, 1); !slices.Equal(got, []int64{a.StoreID, c.StoreID}) {
 		t.Fatalf("listAll=%v", got)
 	}
 }
 
-func TestListPublicStoresShowsAStoreAgainOnceItsExposureIsAnnounced(t *testing.T) {
+func TestListPublicStoresShowsAStoreAgainOnceItIsExposableAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, a := f.exposable(t)
 	_, b := f.exposable(t)
 	m := f.suspend(t, b.StoreID)
-	f.reconcile(t)
 	if got := f.listAllPublic(t, 10); !slices.Equal(got, []int64{a.StoreID}) {
 		t.Fatalf("停權的店不列出：%v", got)
 	}
-	before, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
 	f.now = f.now.Add(time.Hour)
-	_, err = f.lift(ctx, m)
+	_, err := f.lift(ctx, m)
 	must(t, err)
-	f.reconcile(t)
-	var listed *PublicStore
-	for _, s := range f.listPublic(t, 10, nil).Items {
-		if s.StoreID == b.StoreID {
-			listed = &s
-		}
-	}
-	if listed == nil {
-		t.Fatal("恢復並公告之後要重新列出")
-	}
-	byCode, err := f.module.PublicStoreByCode(ctx, b.StoreCode)
-	must(t, err)
-	if !listed.UpdateTime.Equal(byCode.UpdateTime) || !listed.UpdateTime.Equal(f.now) {
-		t.Fatalf("重新曝光時 update_time 要前進到公告時間：list=%v byCode=%v want=%v", listed.UpdateTime, byCode.UpdateTime, f.now)
-	}
-	if !before.UpdateTime.Before(f.now) {
-		t.Fatalf("其他店的 update_time 不動：%v", before.UpdateTime)
-	}
-}
-
-func TestReannounceDoesNotMoveUpdateTimeButAFlipDoes(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	_, a := f.exposable(t)
-	before, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
-	f.now = f.now.Add(time.Hour)
-	n, err := f.module.ReannounceExposures(ctx)
-	must(t, err)
-	if n == 0 {
-		t.Fatal("全量重新公告沒有公告任何店")
-	}
-	after, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
-	if !after.UpdateTime.Equal(before.UpdateTime) {
-		t.Fatalf("重發同一個公告值不該動 update_time：%v -> %v", before.UpdateTime, after.UpdateTime)
-	}
-	m := f.suspend(t, a.StoreID)
-	f.reconcile(t)
-	f.now = f.now.Add(time.Hour)
-	_, err = f.lift(ctx, m)
-	must(t, err)
-	f.reconcile(t)
-	flipped, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
-	if !flipped.UpdateTime.Equal(f.now) {
-		t.Fatalf("公告值翻轉要把 update_time 前進到 %v，got %v", f.now, flipped.UpdateTime)
+	if got := f.listAllPublic(t, 10); !slices.Equal(got, []int64{a.StoreID, b.StoreID}) {
+		t.Fatalf("恢復之後要重新列出：%v", got)
 	}
 }
 
@@ -656,25 +611,75 @@ func TestListPublicStoresValidatesPaging(t *testing.T) {
 	}
 }
 
-func TestPublicStoreCarriesTheLatestUpdateTime(t *testing.T) {
+func TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	accountID, a := f.exposable(t)
+	updateTime := func() time.Time {
+		t.Helper()
+		s, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
+		must(t, err)
+		return s.UpdateTime
+	}
+	save := func(in UpdateProfileInput) {
+		t.Helper()
+		cur, err := f.module.Store(ctx, a.StoreID)
+		must(t, err)
+		in.StoreID, in.ExpectedVersion, in.UploaderID = a.StoreID, cur.Version, accountID
+		_, err = f.module.UpdateProfile(ctx, in)
+		must(t, err)
+	}
+	str := func(v string) *string { return &v }
+	start := updateTime()
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{ContactName: str("李大華"), ContactMobile: str("0987654321"), SupportEmail: str("other@example.com")})
+	if row := f.storeRow(t, a.StoreID); !row.UpdatedAt.Equal(f.now) {
+		t.Fatalf("測試前提：聯絡資料要真的寫入，updated_at=%v want %v", row.UpdatedAt, f.now)
+	}
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("非公開欄位改變不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{})
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("內容沒變的儲存不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	m := f.suspend(t, a.StoreID)
+	f.now = f.now.Add(time.Hour)
+	_, err := f.lift(ctx, m)
+	must(t, err)
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("停權與恢復不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{Description: str("新的介紹")})
+	if got := updateTime(); !got.Equal(f.now) {
+		t.Fatalf("公開欄位改變要把 update_time 前進到 %v，got %v", f.now, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{CoverToken: f.logoToken(t, accountID)})
+	if got := updateTime(); !got.Equal(f.now) {
+		t.Fatalf("換封面要把 update_time 前進到 %v，got %v", f.now, got)
+	}
+}
+
+func TestPublicStoreUpdateTimeIsTheLastPublicEditOrTheCreation(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, plain := f.exposable(t)
-	var updatedAt time.Time
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT updated_at FROM seller.stores WHERE store_id=$1", plain.StoreID).Scan(&updatedAt))
+	var createdAt time.Time
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT created_at FROM seller.stores WHERE store_id=$1", plain.StoreID).Scan(&createdAt))
 	for name, c := range map[string]struct {
-		firstExposedAt, announcedAt *time.Time
-		want                        time.Time
+		publicUpdatedAt *time.Time
+		want            time.Time
 	}{
-		"first exposure later than the last edit": {ptr(updatedAt.Add(time.Hour)), ptr(updatedAt), updatedAt.Add(time.Hour)},
-		"first exposure earlier":                  {ptr(updatedAt.Add(-time.Hour)), ptr(updatedAt.Add(-time.Hour)), updatedAt},
-		"not recorded yet":                        {nil, ptr(updatedAt.Add(-time.Hour)), updatedAt},
-		"announced after everything else":         {ptr(updatedAt.Add(time.Hour)), ptr(updatedAt.Add(2 * time.Hour)), updatedAt.Add(2 * time.Hour)},
+		"edited after creation": {ptr(createdAt.Add(time.Hour)), createdAt.Add(time.Hour)},
+		"never edited":          {nil, createdAt},
 	} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at=$2 WHERE store_id=$1", plain.StoreID, c.firstExposedAt)
-		must(t, err)
-		_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE seller.store_exposures SET exposable_changed_at=$2 WHERE store_id=$1", plain.StoreID, c.announcedAt)
+		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET public_updated_at=$2 WHERE store_id=$1", plain.StoreID, c.publicUpdatedAt)
 		must(t, err)
 		byCode, err := f.module.PublicStoreByCode(ctx, plain.StoreCode)
 		must(t, err)
@@ -697,7 +702,7 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	f := setup(t)
 	_, rejected := f.exposable(t)
 	visible, hidden := f.hiddenWorld(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(time.Hour)
 	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
 	ids := slices.Concat(visible, hidden, []int64{rejected.StoreID})

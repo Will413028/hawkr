@@ -283,7 +283,7 @@ func TestWatchConvertsEveryEventKind(t *testing.T) {
 func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 	for _, kind := range []assistant.FailureKind{assistant.FailureNoOutput, assistant.FailureInterrupted} {
 		m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{
-			{Cursor: "1", Kind: assistant.EventError, Failure: kind, Message: "查詢失敗，請稍後再試。"},
+			{Cursor: "1", Kind: assistant.EventError, Failure: kind},
 		}}
 		c, _ := setup(t, m, time.Second)
 		got, err := drain(t, c, &pb.WatchAssistantTurnRequest{TurnId: "turn-1"}, accountID)
@@ -291,7 +291,7 @@ func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 			t.Fatalf("events = %v, %v", got, err)
 		}
 		e := got[0].GetError()
-		if e.GetReason() != commonpb.ErrorReason_ASSISTANT_TURN_FAILED || e.GetLocalizedMessage() != "查詢失敗，請稍後再試。" || len(e.GetMetadata()) != 0 {
+		if e.GetReason() != commonpb.ErrorReason_ASSISTANT_TURN_FAILED || e.GetLocalizedMessage() != "這次回覆沒有完成，請重新送出。" || len(e.GetMetadata()) != 0 {
 			t.Fatalf("error 事件 = %v", e)
 		}
 	}

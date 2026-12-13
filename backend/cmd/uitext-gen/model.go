@@ -89,6 +89,7 @@ type Model struct {
 
 	Catalog map[string]*File
 	Modules []*ModuleModel
+	Reasons *EnumInfo
 
 	Coverage []string
 }
@@ -145,6 +146,7 @@ func Build(in Inputs) (*Model, error) {
 		return nil, err
 	}
 	m := &Model{Schema: schema, Config: in.Config, Catalog: in.Catalog}
+	m.Reasons, _ = schema.enumByName(errorReasonEnum)
 	if in.EnforceUnavailableShape {
 		for _, e := range schema.unavailableShapeErrors {
 			errs.addf("D-L2 形狀：%s", e)
@@ -153,6 +155,8 @@ func Build(in Inputs) (*Model, error) {
 	for _, loc := range in.Config.Locales {
 		if in.Catalog[loc] == nil {
 			errs.addf("catalog 缺少語系 %s 的來源檔", loc)
+		} else if len(in.Catalog[loc].Reasons) > 0 {
+			errs.addf("catalog/%s.json：reasons 段只屬於 %s 的伺服器句子集，不進共用文案目錄（client 只讀 LocalizedMessage）", loc, rpcTextDir)
 		}
 	}
 	if len(errs) > 0 {
@@ -164,12 +168,17 @@ func Build(in Inputs) (*Model, error) {
 	m.Funcs = b.sorted()
 	b.completeness(in)
 	b.coverage(in)
+	reasons, ok := schema.enumByName(errorReasonEnum)
+	if !ok {
+		errs.addf("image 沒有 %s", errorReasonEnum)
+	}
 	for _, mi := range in.Modules {
-		mm := buildModule(in.Config, mi, &errs)
+		mm := buildModule(in.Config, mi, reasons, &errs)
 		if mm != nil {
 			m.Modules = append(m.Modules, mm)
 		}
 	}
+	checkReasonSentences(in, reasons, &errs)
 	if err := errs.err(); err != nil {
 		return nil, err
 	}
@@ -744,4 +753,24 @@ func (f *Func) Effective(m *Model, c *Case, a Audience, loc string) *Msg {
 		return msg
 	}
 	return c.Msgs[AudDefault][src]
+}
+
+func checkReasonSentences(in Inputs, reasons *EnumInfo, errs *errList) {
+	if reasons == nil {
+		return
+	}
+	var rpc *ModuleInput
+	for i := range in.Modules {
+		if in.Modules[i].Dir == rpcTextDir {
+			rpc = &in.Modules[i]
+		}
+	}
+	for _, v := range reasons.Values {
+		name := string(v.Name())
+		for _, loc := range in.Config.Locales {
+			if rpc == nil || rpc.Files[loc] == nil || strings.TrimSpace(rpc.Files[loc].Reasons[name].Message) == "" {
+				errs.addf("%s/%s.json reasons.%s：ErrorReason 成員缺 %s 句子（每個非零成員在每個語系都要恰好一句）", rpcTextDir, loc, name, loc)
+			}
+		}
+	}
 }

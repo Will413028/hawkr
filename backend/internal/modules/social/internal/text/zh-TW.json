@@ -32,10 +32,6 @@
       "message": "只有貼文所屬的店家能回覆留言",
       "description": "非貼文所屬的店家回覆留言（回覆是店家專屬的產品規則）。"
     },
-    "comment.version_conflict": {
-      "message": "這則內容已被修改，請對照最新的內容後再送出",
-      "description": "留言或討論區留言的 etag 版本與資料庫不同（樂觀鎖衝突）。"
-    },
     "comment_body.community_rules": {
       "message": "留言不符社群守則",
       "description": "留言命中髒字詞典（textfilter）。"
@@ -102,10 +98,6 @@
     "post.image_replace_and_clear": {
       "message": "不能同時換圖與清圖",
       "description": "修改貼文同時要求換圖與清圖。"
-    },
-    "post.match_review_pending": {
-      "message": "這則貼文正在審核中，審核完成前暫時無法發布或排程",
-      "description": "店家對有未結重刊比對待審的貼文發布或排程發布（待審結案前貼文不公開）。"
     },
     "post.not_found": {
       "message": "找不到這篇貼文",
@@ -194,10 +186,6 @@
     "post.update_taken_down": {
       "message": "被內容下架的貼文不能修改",
       "description": "修改被內容下架措施下架的貼文（取消發布與刪除不受限）。"
-    },
-    "post.version_conflict": {
-      "message": "這篇貼文已被其他人修改，請對照最新的內容後再送出",
-      "description": "貼文的 etag 版本與資料庫不同（樂觀鎖衝突）。"
     },
     "post_body.community_rules": {
       "message": "內文不符社群守則",

@@ -18,8 +18,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rating"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/read"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/write"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -111,7 +113,8 @@ const (
 	ReasonOrderNotReviewable = model.ReasonOrderNotReviewable
 	ReasonItemHasNoProduct   = model.ReasonItemHasNoProduct
 	ReasonWindowExpired      = model.ReasonWindowExpired
-	ReasonNotReplyable       = model.ReasonNotReplyable
+	ReasonHidden             = model.ReasonHidden
+	ReasonReplyTakenDown     = model.ReasonReplyTakenDown
 	ReasonModerationRejected = model.ReasonModerationRejected
 )
 
@@ -266,7 +269,7 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	}
 	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
 	if err != nil {
-		return err
+		return evidenceFreezeError(err)
 	}
 	for _, row := range rows {
 		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
@@ -277,11 +280,12 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 
 func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
 	_, err := m.evidence.Freeze(ctx, in)
-	return err
+	return evidenceFreezeError(err)
 }
 
 func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
-	return m.evidence.Freeze(ctx, in)
+	rows, err := m.evidence.Freeze(ctx, in)
+	return rows, evidenceFreezeError(err)
 }
 
 func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
@@ -307,4 +311,11 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 		return err
 	}
 	return nil
+}
+
+func evidenceFreezeError(err error) error {
+	if errors.Is(err, evidence.ErrEvidenceTargetNotFound) {
+		return apperr.NotFound("%s", text.HideReviewNotFound())
+	}
+	return err
 }

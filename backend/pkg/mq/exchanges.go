@@ -51,7 +51,6 @@ const (
 
 	RoutingKeyAccountDeleted = "account.deleted"
 
-	RoutingKeySellerDeleted     = "seller.deleted"
 	RoutingKeySellerOnboarded   = "seller.onboarded"
 	RoutingKeySellerSuspended   = "seller.suspended"
 	RoutingKeySellerUnsuspended = "seller.unsuspended"

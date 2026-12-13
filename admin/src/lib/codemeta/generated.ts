@@ -712,26 +712,6 @@ export const INVOICE_PROVIDER_ACCOUNT_STATUS_LABEL: Record<string, string> = {
 	"CONFIG_ERROR": "配置錯誤",
 };
 
-export const ProductCertificationStatus = {
-	SUBMITTED: "SUBMITTED",
-	APPROVED: "APPROVED",
-	REJECTED: "REJECTED",
-	WITHDRAWN: "WITHDRAWN",
-	SUPERSEDED: "SUPERSEDED",
-	REVOKED: "REVOKED",
-} as const;
-export type ProductCertificationStatusCode = keyof typeof ProductCertificationStatus;
-export type ProductCertificationStatusValue = (typeof ProductCertificationStatus)[ProductCertificationStatusCode];
-
-export const PRODUCT_CERTIFICATION_STATUS_LABEL: Record<string, string> = {
-	"SUBMITTED": "審核中",
-	"APPROVED": "已通過",
-	"REJECTED": "未通過",
-	"WITHDRAWN": "已撤回",
-	"SUPERSEDED": "已被新號碼取代",
-	"REVOKED": "已撤銷",
-};
-
 export const ReceiptStatus = {
 	PENDING: "PENDING",
 	BUYER_CONFIRMED: "BUYER_CONFIRMED",
@@ -1312,118 +1292,6 @@ export const INVOICE_TAX_RISK_FLAG_LABEL: Record<string, string> = {
 	"OPEN_COMPLAINTS": "有未結案發票申訴",
 };
 
-export const ProductCertificationSource = {
-	SELLER: "SELLER",
-	DELEGATED_ADMIN: "DELEGATED_ADMIN",
-	SEED: "SEED",
-	LEGACY_MIGRATION: "LEGACY_MIGRATION",
-} as const;
-export type ProductCertificationSourceCode = keyof typeof ProductCertificationSource;
-export type ProductCertificationSourceValue = (typeof ProductCertificationSource)[ProductCertificationSourceCode];
-
-export const PRODUCT_CERTIFICATION_SOURCE_LABEL: Record<string, string> = {
-	"SELLER": "賣家送出",
-	"DELEGATED_ADMIN": "管理員代行",
-	"SEED": "種子資料",
-	"LEGACY_MIGRATION": "存量遷移",
-};
-
-export const ProductCertificationGovVerifyState = {
-	PENDING: "PENDING",
-	VERIFIED: "VERIFIED",
-	NOT_FOUND: "NOT_FOUND",
-	EXPIRED: "EXPIRED",
-	UNSUPPORTED: "UNSUPPORTED",
-	UNAVAILABLE: "UNAVAILABLE",
-} as const;
-export type ProductCertificationGovVerifyStateCode = keyof typeof ProductCertificationGovVerifyState;
-export type ProductCertificationGovVerifyStateValue = (typeof ProductCertificationGovVerifyState)[ProductCertificationGovVerifyStateCode];
-
-export const PRODUCT_CERTIFICATION_GOV_VERIFY_STATE_LABEL: Record<string, string> = {
-	"PENDING": "待查驗",
-	"VERIFIED": "查驗通過",
-	"NOT_FOUND": "查無此編號",
-	"EXPIRED": "證書已失效",
-	"UNSUPPORTED": "不支援線上查驗",
-	"UNAVAILABLE": "查驗服務不可用",
-};
-
-export const ProductCertificationValidity = {
-	VALID: "VALID",
-	EXPIRED: "EXPIRED",
-	TERMINATED: "TERMINATED",
-	SUSPENDED: "SUSPENDED",
-	NOT_FOUND: "NOT_FOUND",
-	UNKNOWN: "UNKNOWN",
-} as const;
-export type ProductCertificationValidityCode = keyof typeof ProductCertificationValidity;
-export type ProductCertificationValidityValue = (typeof ProductCertificationValidity)[ProductCertificationValidityCode];
-
-export const PRODUCT_CERTIFICATION_VALIDITY_LABEL: Record<string, string> = {
-	"VALID": "有效",
-	"EXPIRED": "已過期",
-	"TERMINATED": "已終止",
-	"SUSPENDED": "暫時終止",
-	"NOT_FOUND": "查無此編號",
-	"UNKNOWN": "無法判讀",
-};
-
-export const ProductCertificationReviewAction = {
-	SUBMIT: "SUBMIT",
-	AUTO_APPROVE: "AUTO_APPROVE",
-	APPROVE: "APPROVE",
-	REJECT: "REJECT",
-	WITHDRAW: "WITHDRAW",
-	SUPERSEDE: "SUPERSEDE",
-	REVOKE: "REVOKE",
-} as const;
-export type ProductCertificationReviewActionCode = keyof typeof ProductCertificationReviewAction;
-export type ProductCertificationReviewActionValue = (typeof ProductCertificationReviewAction)[ProductCertificationReviewActionCode];
-
-export const PRODUCT_CERTIFICATION_REVIEW_ACTION_LABEL: Record<string, string> = {
-	"SUBMIT": "送出申請",
-	"AUTO_APPROVE": "系統自動核准",
-	"APPROVE": "管理員核准",
-	"REJECT": "管理員駁回",
-	"WITHDRAW": "撤回宣稱",
-	"SUPERSEDE": "被新號碼取代",
-	"REVOKE": "管理員撤銷",
-};
-
-export const ProductCertificationActorRole = {
-	SYSTEM: "SYSTEM",
-	SELLER: "SELLER",
-	ADMIN: "ADMIN",
-} as const;
-export type ProductCertificationActorRoleCode = keyof typeof ProductCertificationActorRole;
-export type ProductCertificationActorRoleValue = (typeof ProductCertificationActorRole)[ProductCertificationActorRoleCode];
-
-export const PRODUCT_CERTIFICATION_ACTOR_ROLE_LABEL: Record<string, string> = {
-	"SYSTEM": "系統",
-	"SELLER": "賣家",
-	"ADMIN": "管理員",
-};
-
-export const ProductCertificationRejectReason = {
-	CERT_NOT_FOUND: "CERT_NOT_FOUND",
-	CERT_EXPIRED: "CERT_EXPIRED",
-	CERT_PRODUCT_MISMATCH: "CERT_PRODUCT_MISMATCH",
-	CERT_HOLDER_MISMATCH: "CERT_HOLDER_MISMATCH",
-	CERT_EVIDENCE_UNCLEAR: "CERT_EVIDENCE_UNCLEAR",
-	OTHER: "OTHER",
-} as const;
-export type ProductCertificationRejectReasonCode = keyof typeof ProductCertificationRejectReason;
-export type ProductCertificationRejectReasonValue = (typeof ProductCertificationRejectReason)[ProductCertificationRejectReasonCode];
-
-export const PRODUCT_CERTIFICATION_REJECT_REASON_LABEL: Record<string, string> = {
-	"CERT_NOT_FOUND": "查無此證書",
-	"CERT_EXPIRED": "證書已失效",
-	"CERT_PRODUCT_MISMATCH": "證書與商品不符",
-	"CERT_HOLDER_MISMATCH": "證書非本店所有",
-	"CERT_EVIDENCE_UNCLEAR": "資料不清",
-	"OTHER": "其他原因",
-};
-
 export const CommerceModel = {
 	SELLER_DIRECT: "SELLER_DIRECT",
 	PLATFORM_CONSIGNMENT: "PLATFORM_CONSIGNMENT",
@@ -1472,52 +1340,6 @@ export type InvoiceModelValue = (typeof InvoiceModel)[InvoiceModelCode];
 export const INVOICE_MODEL_LABEL: Record<string, string> = {
 	"SELLER_TO_BUYER": "賣家對買家開立",
 	"PLATFORM_TO_BUYER": "平台對買家開立",
-};
-
-export const DelegationAuditAction = {
-	STOREFRONT_UPDATE: "STOREFRONT_UPDATE",
-	STOREFRONT_LOGO_UPDATE: "STOREFRONT_LOGO_UPDATE",
-	STOREFRONT_COVER_UPDATE: "STOREFRONT_COVER_UPDATE",
-	PRODUCT_CREATE: "PRODUCT_CREATE",
-	PRODUCT_UPDATE: "PRODUCT_UPDATE",
-	PRODUCT_PUBLISH: "PRODUCT_PUBLISH",
-	PRODUCT_UNPUBLISH: "PRODUCT_UNPUBLISH",
-	PRODUCT_BATCH_UNPUBLISH: "PRODUCT_BATCH_UNPUBLISH",
-	POST_CREATE: "POST_CREATE",
-	POST_UPDATE: "POST_UPDATE",
-	POST_PUBLISH: "POST_PUBLISH",
-	POST_UNPUBLISH: "POST_UNPUBLISH",
-	POST_SCHEDULE: "POST_SCHEDULE",
-	ORDER_PII_REVEAL: "ORDER_PII_REVEAL",
-	STOREFRONT_READ: "STOREFRONT_READ",
-	PRODUCT_READ: "PRODUCT_READ",
-	POST_READ: "POST_READ",
-	ORDER_READ: "ORDER_READ",
-	AUDIT_CORRECTION: "AUDIT_CORRECTION",
-} as const;
-export type DelegationAuditActionCode = keyof typeof DelegationAuditAction;
-export type DelegationAuditActionValue = (typeof DelegationAuditAction)[DelegationAuditActionCode];
-
-export const DELEGATION_AUDIT_ACTION_LABEL: Record<string, string> = {
-	"STOREFRONT_UPDATE": "更新店面資料",
-	"STOREFRONT_LOGO_UPDATE": "更新商店 Logo",
-	"STOREFRONT_COVER_UPDATE": "更新商店封面",
-	"PRODUCT_CREATE": "建立商品",
-	"PRODUCT_UPDATE": "編輯商品",
-	"PRODUCT_PUBLISH": "上架商品",
-	"PRODUCT_UNPUBLISH": "下架商品",
-	"PRODUCT_BATCH_UNPUBLISH": "批次下架商品",
-	"POST_CREATE": "建立貼文",
-	"POST_UPDATE": "編輯貼文",
-	"POST_PUBLISH": "發布貼文",
-	"POST_UNPUBLISH": "下架貼文",
-	"POST_SCHEDULE": "排程發布貼文",
-	"ORDER_PII_REVEAL": "查看訂單完整收件資訊",
-	"STOREFRONT_READ": "查看店面內容（被拒絕）",
-	"PRODUCT_READ": "查看商品（被拒絕）",
-	"POST_READ": "查看貼文（被拒絕）",
-	"ORDER_READ": "查看訂單（被拒絕）",
-	"AUDIT_CORRECTION": "稽核補正（維運）",
 };
 
 export const InvoiceManualReason = {

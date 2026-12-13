@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -51,7 +50,6 @@ type Deps struct {
 	Identity     Identity
 	Linked       LinkedIdentities
 	Closing      *closing.Service
-	Exposure     *exposure.Service
 	Now          func() time.Time
 	Calendar     Calendar
 	ContentMatch ContentMatch
@@ -71,7 +69,7 @@ func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microse
 func errMeasureNotFound() error { return apperr.NotFound("找不到這筆措施") }
 
 func errMeasureVersion() error {
-	return apperr.VersionConflict("措施已被修改，請重新讀取後再送出")
+	return apperr.VersionConflict("measure was modified")
 }
 
 func pageSize(size int32) (int32, error) { return pagination.PageSize(size, 20, 100) }

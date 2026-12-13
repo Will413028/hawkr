@@ -56,10 +56,6 @@
     }
   },
   "staff": {
-    "case.closed": {
-      "message": "案件已結案",
-      "description": "處理的案件已經結案。"
-    },
     "case.list_kind_invalid": {
       "message": "對象種類不合法",
       "description": "列案件的對象種類篩選不是檢舉對象的種類。"
@@ -71,10 +67,6 @@
     "case.not_found": {
       "message": "案件不存在",
       "description": "案件 ID 查無案件。"
-    },
-    "case.stale": {
-      "message": "案件已被結案或版本已過期，請重新讀取",
-      "description": "結案的轉移 0 列：案件已被結掉，或自管理員讀取之後有新的檢舉掛進來（版本改變）。"
     },
     "decide.action_invalid": {
       "message": "處置種類不合法",

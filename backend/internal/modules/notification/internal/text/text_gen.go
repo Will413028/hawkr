@@ -278,6 +278,102 @@ func ContentSourceSocial(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言", Locale: uitext.ZhTW}
 }
 
+type DelegationSessionEndedEndedBodyArgs struct {
+	Changes int
+	Reads   int
+	Reason  string
+	Reveals int
+	Time    string
+}
+
+func DelegationSessionEndedEndedBody(l uitext.Locale, a DelegationSessionEndedEndedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff finished operating your store at " + a.Time + " (reason: " + a.Reason + "). During the session they read " + strconv.Itoa(a.Reads) + " item(s), changed " + strconv.Itoa(a.Changes) + ", and viewed full personal details " + strconv.Itoa(a.Reveals) + " time(s). See every action in Delegation activity.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員於 " + a.Time + " 結束了對你店家的代行（理由：" + a.Reason + "）。期間讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。你可以在「代行紀錄」看到每一筆動作。", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedEndedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff finished operating your store", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員的代行已結束", Locale: uitext.ZhTW}
+}
+
+type DelegationSessionEndedExpiredBodyArgs struct {
+	Changes int
+	Reads   int
+	Reason  string
+	Reveals int
+	Time    string
+}
+
+func DelegationSessionEndedExpiredBody(l uitext.Locale, a DelegationSessionEndedExpiredBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff access to your store expired at " + a.Time + " (reason: " + a.Reason + "). During the session they read " + strconv.Itoa(a.Reads) + " item(s), changed " + strconv.Itoa(a.Changes) + ", and viewed full personal details " + strconv.Itoa(a.Reveals) + " time(s). See every action in Delegation activity.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員對你店家的代行已於 " + a.Time + " 到期結束（理由：" + a.Reason + "）。期間讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。你可以在「代行紀錄」看到每一筆動作。", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedExpiredTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff finished operating your store", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員的代行已結束", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedReasonContentGovernance(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "content governance", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "內容治理", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedReasonPlatformMaintenance(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "platform maintenance", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台維護", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedReasonSellerRequest(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "seller request", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家要求", Locale: uitext.ZhTW}
+}
+
+type DelegationSessionEndedRevokedBodyArgs struct {
+	Changes int
+	Reads   int
+	Reason  string
+	Reveals int
+	Time    string
+}
+
+func DelegationSessionEndedRevokedBody(l uitext.Locale, a DelegationSessionEndedRevokedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The platform revoked staff access to your store at " + a.Time + " (reason: " + a.Reason + "). Before that they read " + strconv.Itoa(a.Reads) + " item(s), changed " + strconv.Itoa(a.Changes) + ", and viewed full personal details " + strconv.Itoa(a.Reveals) + " time(s). See every action in Delegation activity.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台已於 " + a.Time + " 撤銷對你店家的代行（理由：" + a.Reason + "）。撤銷前讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。你可以在「代行紀錄」看到每一筆動作。", Locale: uitext.ZhTW}
+}
+
+func DelegationSessionEndedRevokedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The platform revoked a staff session on your store", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台已撤銷一次代行", Locale: uitext.ZhTW}
+}
+
 func DeviceAppInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

@@ -541,3 +541,37 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	f.suspend(t, none.StoreID)
 	check("risk suspension again", []int64{none.StoreID})
 }
+
+func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, a := f.open(t)
+	_, b := f.open(t)
+	ownerAccount, closing := f.open(t)
+	_, err := f.module.CloseCurrent(ctx, ownerAccount)
+	must(t, err)
+
+	got, err := f.module.StoresByIDs(ctx, []int64{b.StoreID, closing.StoreID, a.StoreID, b.StoreID})
+	must(t, err)
+	order := make([]int64, len(got))
+	for i, s := range got {
+		order[i] = s.StoreID
+	}
+	if !slices.Equal(order, []int64{b.StoreID, closing.StoreID, a.StoreID}) {
+		t.Fatalf("request order, duplicates once, closed store included: %v", order)
+	}
+	if got[1].Closure == nil {
+		t.Fatalf("the closed store keeps its closure: %+v", got[1])
+	}
+
+	if _, err := f.module.StoresByIDs(ctx, []int64{a.StoreID, 999999999}); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("a missing id fails the whole batch: %v", err)
+	}
+	if out, err := f.module.StoresByIDs(ctx, nil); err != nil || len(out) != 0 {
+		t.Fatalf("empty input: %v %v", out, err)
+	}
+	if _, err := f.module.StoresByIDs(ctx, []int64{0}); err == nil {
+		t.Fatal("a non-positive id is rejected")
+	}
+}

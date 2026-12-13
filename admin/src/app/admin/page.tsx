@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,6 @@ import { useEnvironment } from "@/services/environment";
 
 interface DashboardStats {
 	memberCount: number;
-	productCount: number;
 	orderCount: number;
 }
 
@@ -22,7 +22,6 @@ const Dashboard: React.FC = () => {
 	const { environment } = useEnvironment();
 	const [stats, setStats] = useState<DashboardStats>({
 		memberCount: 0,
-		productCount: 0,
 		orderCount: 0,
 	});
 	const storeStats = useConnectQuery(
@@ -30,6 +29,11 @@ const Dashboard: React.FC = () => {
 		{},
 	);
 	const refetchStoreStats = storeStats.refetch;
+	const productStats = useConnectQuery(
+		CatalogAdminService.method.getProductStats,
+		{},
+	);
+	const refetchProductStats = productStats.refetch;
 	const [lastUpdate, setLastUpdate] = useState<string>("--");
 	const [isLoading, setIsLoading] = useState(true);
 
@@ -37,20 +41,6 @@ const Dashboard: React.FC = () => {
 		setIsLoading(true);
 		try {
 			setLastUpdate(new Date().toLocaleTimeString("zh-TW"));
-
-			try {
-				const res = await api.get<{ code: number; data: { total: number } }>(
-					"/api/v1/admin/products?page=1&page_size=1",
-				);
-				if (res?.data) {
-					setStats((prev) => ({
-						...prev,
-						productCount: res.data.total || 0,
-					}));
-				}
-			} catch (e) {
-				console.warn("Product stats not available:", e);
-			}
 
 			try {
 				const res = await api.get<{ code: number; data: { total: number } }>(
@@ -93,6 +83,7 @@ const Dashboard: React.FC = () => {
 						onClick={() => {
 							void refreshDashboard();
 							void refetchStoreStats();
+							void refetchProductStats();
 						}}
 						disabled={isLoading}
 					>
@@ -122,7 +113,11 @@ const Dashboard: React.FC = () => {
 				<div className="stat-card-clickable">
 					<StatsCard
 						label="商品總數"
-						value={isLoading ? "--" : stats.productCount.toLocaleString()}
+						value={formatStat(
+							productStats.data?.totalProducts,
+							productStats.isLoading,
+							productStats.isError,
+						)}
 						icon="inventory_2"
 						variant="success"
 					/>
@@ -184,14 +179,6 @@ const Dashboard: React.FC = () => {
 						>
 							<MaterialSymbol name="currency_exchange" />
 							<span>訂單管理</span>
-						</button>
-						<button
-							type="button"
-							className="btn admin-quick-action"
-							onClick={() => router.push("/admin/category-audit")}
-						>
-							<MaterialSymbol name="device_hub" />
-							<span>分類管理</span>
 						</button>
 					</div>
 				</div>

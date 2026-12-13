@@ -768,7 +768,8 @@ func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 		reason string
 	}{
 		{withReason(apperr.AlreadyExists("taken"), crm.ReasonTagNameTaken), connect.CodeAlreadyExists, "CRM_TAG_NAME_TAKEN"},
-		{withReason(apperr.FailedPrecondition("limit"), crm.ReasonTagLimit), connect.CodeFailedPrecondition, "CRM_TAG_LIMIT"},
+		{withReason(apperr.FailedPrecondition("limit"), crm.ReasonStoreTagLimit), connect.CodeFailedPrecondition, "CRM_STORE_TAG_LIMIT"},
+		{withReason(apperr.FailedPrecondition("limit"), crm.ReasonCustomerTagLimit), connect.CodeFailedPrecondition, "CRM_CUSTOMER_TAG_LIMIT"},
 	} {
 		e.writes.err = c.err
 		_, err := e.app.CreateTag(signedIn(), connect.NewRequest(&pb.CreateTagRequest{StoreId: "11", Name: "x"}))
@@ -886,10 +887,12 @@ func TestAddCustomerTagsPassesTheNamesReturnsTheCustomerAndMapsErrors(t *testing
 		t.Errorf("回應要是寫入回傳的客戶、不在 commit 之後另外讀：%v %v", resp.Msg.GetCustomer(), e.reads.calls)
 	}
 
-	e.writes.err = withReason(apperr.FailedPrecondition("limit"), crm.ReasonTagLimit)
-	_, err = e.app.AddCustomerTags(signedIn(), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a"}}))
-	if reason, _ := detailsOf(err); codeOf(err) != connect.CodeFailedPrecondition || reason != "CRM_TAG_LIMIT" {
-		t.Errorf("上限：%v %q", codeOf(err), reason)
+	for reason, want := range map[crm.Reason]string{crm.ReasonStoreTagLimit: "CRM_STORE_TAG_LIMIT", crm.ReasonCustomerTagLimit: "CRM_CUSTOMER_TAG_LIMIT"} {
+		e.writes.err = withReason(apperr.FailedPrecondition("limit"), reason)
+		_, err = e.app.AddCustomerTags(signedIn(), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a"}}))
+		if got, _ := detailsOf(err); codeOf(err) != connect.CodeFailedPrecondition || got != want {
+			t.Errorf("上限：%v %q，預期 %q", codeOf(err), got, want)
+		}
 	}
 	e.writes.err = apperr.InvalidInputOn([]string{apperr.IndexedField("Names", 1)}, "bad")
 	_, err = e.app.AddCustomerTags(signedIn(), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a", ""}}))

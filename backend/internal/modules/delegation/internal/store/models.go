@@ -73,12 +73,12 @@ type DelegationDelegatedOperationSession struct {
 	ExpiresAt             time.Time
 	LastActiveAt          time.Time
 	EndedAt               *time.Time
+	EndReason             *string
 	RevokedAt             *time.Time
 	RevokedByAdminID      *int64
 	RevokeReason          *string
 	Status                string
 	Revision              int32
-	IdempotencyKey        string
 	CreateRequestID       string
 	CreateCorrelationID   string
 	CreateUserAgent       *string
@@ -100,16 +100,9 @@ type DelegationDelegationAuthorizationAuditLog struct {
 	CapabilitiesAfter    []string
 	EffectiveUntilBefore *time.Time
 	EffectiveUntilAfter  *time.Time
-	IdempotencyKey       *string
 	RequestID            *string
 	CorrelationID        *string
 	CreatedAt            time.Time
-}
-
-type DelegationOperationReplay struct {
-	AuditLogID uuid.UUID
-	Response   []byte
-	CreatedAt  time.Time
 }
 
 type DelegationSellerDelegationAuthorization struct {

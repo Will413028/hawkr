@@ -27,13 +27,6 @@ type delegationAuditFakeServer struct {
 	summaryData  *accountpb.SessionSummaryData
 }
 
-func (s *delegationAuditFakeServer) ListAuditLogs(_ context.Context, _ *accountpb.ListAuditLogsRequest) (*accountpb.ListAuditLogsResponse, error) {
-	if s.transportErr != nil {
-		return nil, s.transportErr
-	}
-	return &accountpb.ListAuditLogsResponse{Code: s.envelopeCode, Message: s.envelopeMsg}, nil
-}
-
 func (s *delegationAuditFakeServer) GetSessionSummary(_ context.Context, _ *accountpb.GetSessionSummaryRequest) (*accountpb.GetSessionSummaryResponse, error) {
 	if s.transportErr != nil {
 		return nil, s.transportErr
@@ -47,8 +40,7 @@ func TestDelegatedAdminSummaryReturnsFullSessionWithoutCredential(t *testing.T) 
 		SessionId: session.GetSessionId(), Session: session,
 	}})
 	w, c := newDelegationTestContext(t, http.MethodGet, "/api/v1/admin/delegated-operations/2701445580000001/summary", "")
-	c.Params = gin.Params{{Key: "session_id", Value: session.GetSessionId()}}
-	h.GetDelegatedSessionSummary(c)
+	h.respondSessionSummary(c, session.GetSessionId())
 	if w.Code != http.StatusOK {
 		t.Fatalf("HTTP = %d, body=%s", w.Code, w.Body.String())
 	}
@@ -105,20 +97,6 @@ var delegationAuditEndpoints = []struct {
 	invoke func(h *Holder, c *gin.Context)
 	prep   func(c *gin.Context)
 }{
-	{
-		name:   "GET {sessionId}/audit-logs",
-		invoke: (*Holder).ListDelegatedAuditLogs,
-		prep: func(c *gin.Context) {
-			c.Params = gin.Params{{Key: "session_id", Value: "2701445580000001"}}
-		},
-	},
-	{
-		name:   "GET {sessionId}/summary",
-		invoke: (*Holder).GetDelegatedSessionSummary,
-		prep: func(c *gin.Context) {
-			c.Params = gin.Params{{Key: "session_id", Value: "2701445580000001"}}
-		},
-	},
 	{
 		name:   "GET current/summary",
 		invoke: (*Holder).GetCurrentDelegatedSessionSummary,

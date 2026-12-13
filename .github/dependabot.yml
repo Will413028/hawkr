@@ -22,7 +22,6 @@ updates:
     ignore:
       - dependency-name: "msw"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "@editorjs/editorjs"
       - dependency-name: "@opennextjs/cloudflare"
       - dependency-name: "next"
     cooldown:

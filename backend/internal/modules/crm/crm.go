@@ -92,7 +92,8 @@ const (
 	ReasonCustomerNotFound = model.ReasonCustomerNotFound
 	ReasonTagNotFound      = model.ReasonTagNotFound
 	ReasonTagNameTaken     = model.ReasonTagNameTaken
-	ReasonTagLimit         = model.ReasonTagLimit
+	ReasonStoreTagLimit    = model.ReasonStoreTagLimit
+	ReasonCustomerTagLimit = model.ReasonCustomerTagLimit
 )
 
 var (

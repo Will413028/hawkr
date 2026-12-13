@@ -2,7 +2,11 @@
 
 import { createLocalPrivateStore } from "@/lib/state/createLocalPrivateStore";
 
-export type InventoryFilter = "all" | "low" | "ok";
+export type InventoryFilter = "all" | "low" | "out";
+
+export function normalizeInventoryFilter(value: unknown): InventoryFilter {
+	return value === "low" || value === "out" ? value : "all";
+}
 
 type SellerInventoryPersistedState = {
 	filter: InventoryFilter;
@@ -32,6 +36,16 @@ export const useSellerInventoryUiStore = createLocalPrivateStore<
 		keyName: "sellerInventoryUi",
 		devtoolsName: "seller-inventory-ui-store",
 		defaults: defaultState,
+		persistOptions: {
+			merge: (persisted, current) => ({
+				...current,
+				...(persisted as Partial<SellerInventoryPersistedState>),
+				filter: normalizeInventoryFilter(
+					(persisted as Partial<SellerInventoryPersistedState> | undefined)
+						?.filter,
+				),
+			}),
+		},
 		partialize: (state): SellerInventoryPersistedState => ({
 			filter: state.filter,
 			search: state.search,

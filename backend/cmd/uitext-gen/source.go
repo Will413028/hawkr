@@ -36,6 +36,7 @@ type VariantDecl struct {
 type File struct {
 	Default  map[string]Entry       `json:"default,omitempty"`
 	Staff    map[string]Entry       `json:"staff,omitempty"`
+	Reasons  map[string]Entry       `json:"reasons,omitempty"`
 	Variants map[string]VariantDecl `json:"variants,omitempty"`
 }
 

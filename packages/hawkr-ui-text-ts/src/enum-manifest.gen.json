@@ -8,6 +8,48 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.delegation.v1alpha1.AuditOrigin",
+      "tsName": "AuditOrigin",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.delegation.v1alpha1.AuthorizationAction",
+      "tsName": "AuthorizationAction",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.delegation.v1alpha1.AuthorizationSource",
+      "tsName": "AuthorizationSource",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter",
+      "tsName": "AuthorizationStatusFilter",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.delegation.v1alpha1.GrantOutcome",
+      "tsName": "GrantOutcome",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.delegation.v1alpha1.PreflightDenial",
+      "tsName": "PreflightDenial",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.moderation.v1alpha1.CaseAction",
       "tsName": "CaseAction",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
@@ -340,7 +382,7 @@
       "name": "hawkr.catalog.v1alpha1.ProductStatus",
       "tsName": "ProductStatus",
       "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
@@ -438,6 +480,62 @@
       "name": "hawkr.crm.v1alpha1.CustomerType",
       "tsName": "CustomerType",
       "tsModule": "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.AuditAction",
+      "tsName": "AuditAction",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.AuditResourceType",
+      "tsName": "AuditResourceType",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.AuditResult",
+      "tsName": "AuditResult",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.Capability",
+      "tsName": "Capability",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.DelegationReason",
+      "tsName": "DelegationReason",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.DelegationStatus",
+      "tsName": "DelegationStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.RiskLevel",
+      "tsName": "RiskLevel",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.delegation.v1alpha1.SellerDelegationState",
+      "tsName": "SellerDelegationState",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb",
       "inCatalog": true,
       "serverOwned": false
     },
@@ -780,6 +878,13 @@
     {
       "name": "hawkr.procurement.v1alpha1.TaxInclusionBasis",
       "tsName": "TaxInclusionBasis",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.procurement.v1alpha1.WriteClosedReason",
+      "tsName": "WriteClosedReason",
       "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false

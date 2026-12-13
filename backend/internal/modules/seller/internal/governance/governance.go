@@ -64,19 +64,19 @@ const (
 )
 
 func errReportVersion() error {
-	return apperr.VersionConflict("%s", text.ReportVersionConflict().Text).WithMetadata(ConflictTargetKey, ConflictTargetReport)
+	return apperr.VersionConflict("report was modified").WithMetadata(ConflictTargetKey, ConflictTargetReport)
 }
 
 func errCaseVersion() error {
-	return apperr.VersionConflict("%s", text.CaseVersionConflict().Text).WithMetadata(ConflictTargetKey, ConflictTargetCase)
+	return apperr.VersionConflict("case was modified").WithMetadata(ConflictTargetKey, ConflictTargetCase)
 }
 
 func errTargetCaseVersion() error {
-	return apperr.VersionConflict("%s", text.CaseTargetVersionConflict().Text).WithMetadata(ConflictTargetKey, ConflictTargetTargetCase)
+	return apperr.VersionConflict("target case was modified").WithMetadata(ConflictTargetKey, ConflictTargetTargetCase)
 }
 
 func errCategoryCaseOpened() error {
-	return apperr.VersionConflict("%s", text.CaseCategoryCaseOpened().Text).WithMetadata(ConflictTargetKey, ConflictTargetCategoryCaseOpened)
+	return apperr.VersionConflict("a case of this category was opened").WithMetadata(ConflictTargetKey, ConflictTargetCategoryCaseOpened)
 }
 
 func reportBlocked(blocks []model.ReportBlock) error {

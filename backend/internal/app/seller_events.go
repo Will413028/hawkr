@@ -20,9 +20,7 @@ func subscribeSellerViews(bus *events.Bus, module *seller.Module) {
 }
 
 func subscribeSellerRelay(bus *events.Bus, queue jobs.Enqueuer) {
-	events.SubscribeNamed(bus, "seller.relay_store_retired", sellerrelay.OnStoreRetired(queue))
 	events.SubscribeNamed(bus, "seller.relay_store_suspended", sellerrelay.OnStoreSuspended(queue))
-	events.SubscribeNamed(bus, "seller.relay_store_exposure_changed", sellerrelay.OnStoreExposureChanged(queue))
 }
 
 type sellerProducts struct{ catalog *catalog.Module }

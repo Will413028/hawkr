@@ -1,15 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
-import Pagination from "@/components/shared/Pagination";
+import Button from "@/components/ui/Button";
 import StorefrontProductGrid from "@/features/sellers/storefront/StorefrontProductGrid";
-import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
-import { useUrlPageParam } from "@/lib/hooks/useUrlPageParam";
-import { mapProduct } from "@/lib/market/listFilters";
-import { PRODUCT_STATUS } from "@/lib/products/seller-repo";
+import { useMyProducts } from "@/lib/hooks/useSellerProducts";
 import {
-	isOnSaleProduct,
-	previewProductRecord,
+	PREVIEW_PRODUCT_FILTER,
+	previewProductItem,
 } from "@/lib/seller/storefront-preview";
 import PreviewReadingControl from "./PreviewReadingControl";
 import { usePreviewStore } from "./PreviewStoreContext";
@@ -17,31 +15,29 @@ import { usePreviewStore } from "./PreviewStoreContext";
 export const PREVIEW_PRODUCTS_PAGE_SIZE = 12;
 
 export default function PreviewProductsTab() {
+	const t = useTranslations("seller.storefront");
 	const { view } = usePreviewStore();
-	const [page, setPage] = useUrlPageParam();
-	const { data, loading, error } = useSellerProducts({
-		page,
-		pageSize: PREVIEW_PRODUCTS_PAGE_SIZE,
-		status: PRODUCT_STATUS.ON,
-	});
+	const { products, loading, loadingMore, hasMore, error, loadMore } =
+		useMyProducts(PREVIEW_PRODUCT_FILTER, {
+			pageSize: PREVIEW_PRODUCTS_PAGE_SIZE,
+		});
 	const items = React.useMemo(
-		() =>
-			(data?.records ?? [])
-				.filter(isOnSaleProduct)
-				.map((item, index) =>
-					mapProduct(previewProductRecord(item, view), index),
-				),
-		[data, view],
+		() => products.map((product) => previewProductItem(product, view)),
+		[products, view],
 	);
 
-	if (!data) {
-		return error ? (
-			<p className="seller-profile__error" role="alert">
-				商品暫時載入不到，請稍後再試。
-			</p>
-		) : (
-			<p role="status" aria-busy={loading}>
+	if (loading) {
+		return (
+			<p role="status" aria-busy="true">
 				正在載入商品…
+			</p>
+		);
+	}
+
+	if (error && products.length === 0) {
+		return (
+			<p role="alert" className="mt-4 text-center text-hk-muted">
+				{t("unavailable")}
 			</p>
 		);
 	}
@@ -53,13 +49,27 @@ export default function PreviewProductsTab() {
 				items={items}
 				cardPreview
 				footer={
-					<PreviewReadingControl>
-						<Pagination
-							current={page}
-							total={Math.ceil(data.total / PREVIEW_PRODUCTS_PAGE_SIZE)}
-							onPageChange={setPage}
-						/>
-					</PreviewReadingControl>
+					<>
+						{error ? (
+							<p role="alert" className="mt-4 text-center text-hk-muted">
+								{t("unavailable")}
+							</p>
+						) : null}
+						{hasMore ? (
+							<PreviewReadingControl>
+								<div className="flex justify-center mt-6">
+									<Button
+										variant="bordered"
+										isLoading={loadingMore}
+										loadingLabel={t("loadingMore")}
+										onClick={() => void loadMore()}
+									>
+										{t("loadMore")}
+									</Button>
+								</div>
+							</PreviewReadingControl>
+						) : null}
+					</>
 				}
 			/>
 		</>

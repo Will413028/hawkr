@@ -11,6 +11,7 @@ import {
 } from "./helpers/dynamic-route-catalog";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import {
+	catalogPublicMethod,
 	couponMethod,
 	fulfillConnect,
 	type MockStore,
@@ -40,12 +41,6 @@ const INVOICE_DOCUMENT_ID = "INVDOC-ROUTE-SMOKE";
 const SELLER_INVOICE_DOCUMENT_ID = "SELLERINVDOC-ROUTE-SMOKE";
 const INVOICE_COMPLAINT_ID = "INVCMP-ROUTE-SMOKE";
 const INVOICE_JOB_ID = "INVJOB-ROUTE-SMOKE";
-const PRODUCT_DESCRIPTION_TEXT = {
-	first: "第一段",
-	second:
-		"第二段這是一段刻意超過手機單行寬度的商品故事，用來確認區塊操作圖示永遠對齊目前段落的第一行，不會掉到整段文字下方。",
-	third: "第三段",
-} as const;
 
 type UserRole = Exclude<DynamicRouteAccess, "public">;
 type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -301,6 +296,9 @@ function chatSetup(
 		await mockChatConversations(page, side, [
 			{ id: "conv-route-1", peerId: targetId, peerName: targetNickname },
 		]);
+		await page.route(catalogPublicMethod("ListProducts"), (route) =>
+			fulfillConnect(route, { products: [], nextPageToken: "" }),
+		);
 	};
 }
 
@@ -770,13 +768,12 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/posts/${POST_ID}/edit`,
 		pathname: `/seller-center/posts/${POST_ID}/edit`,
-		mocks: [
-			{
-				path: `/public/sellers/${SELLER_ID}/products`,
-				data: { records: [], total: 0, totalPages: 0 },
-			},
-		],
+		mocks: [],
 		async setup(page) {
+			await page.route(
+				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
+				(route) => fulfillConnect(route, { products: [], nextPageToken: "" }),
+			);
 			await page.route(socialMethod("SocialAppService", "GetMyPost"), (route) =>
 				fulfillConnect(route, {
 					post: {
@@ -788,12 +785,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				}),
 			);
 		},
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/public/sellers/${SELLER_ID}/products`,
-			},
-		],
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "編輯貼文");
 			await expect(page.getByLabel("貼文內容")).toHaveValue("路由測試貼文內容");
@@ -805,56 +797,29 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/products/${PRODUCT_ID}/edit`,
 		pathname: `/seller-center/products/${PRODUCT_ID}/edit`,
-		mocks: [
-			{
-				path: `/app/products/${PRODUCT_ID}`,
-				data: {
-					id: PRODUCT_ID,
-					name: "路由測試青菜",
-					description: {
-						version: "1.0",
-						blocks: [
-							{
-								id: "description-first",
-								type: "text",
-								runs: [{ text: PRODUCT_DESCRIPTION_TEXT.first }],
-							},
-							{
-								id: "description-second",
-								type: "text",
-								runs: [{ text: PRODUCT_DESCRIPTION_TEXT.second }],
-							},
-							{
-								id: "description-third",
-								type: "text",
-								runs: [{ text: PRODUCT_DESCRIPTION_TEXT.third }],
-							},
-						],
-					},
-					images: [],
-					categoryId: 301,
-					categoryName: "葉菜類",
-					tags: ["路由測試"],
-					origin: "台灣",
-					status: 0,
-					skus: [
-						{
-							id: "sku-1",
-							skuName: "一份",
-							price: "120",
-							salePrice: "",
-							stockQty: 10,
-							unit: "3301",
-							shippingMethods: [],
+		mocks: [],
+		async setup(page) {
+			await page.route(
+				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/GetMyProduct(?:\?|$)/,
+				(route) =>
+					fulfillConnect(route, {
+						product: {
+							id: PRODUCT_ID,
+							title: "路由測試青菜",
+							categoryId: "leaf-1",
+							status: "PRODUCT_STATUS_DRAFT",
+							etag: "etag-1",
+							axes: [],
+							skus: [{ id: "sku-1", price: "120", stockQty: 10 }],
 						},
-					],
-				},
-			},
-		],
-		requiredRequests: [{ method: "GET", path: `/app/products/${PRODUCT_ID}` }],
+					}),
+			);
+		},
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "編輯商品");
-			await expect(page.locator("#product-name")).toHaveValue("路由測試青菜");
+			await expect(page.locator("form.product-editor-form")).toBeVisible();
+			await expect(page.getByLabel(/商品名稱/)).toHaveValue("路由測試青菜");
 		},
 	},
 ];
@@ -1158,84 +1123,4 @@ test.describe("protected dynamic mobile canaries", { tag: ["@ui"] }, () => {
 			);
 		});
 	}
-
-	test("seller description editor keeps mobile block actions aligned", async ({
-		page,
-		baseURL,
-	}) => {
-		test.setTimeout(45_000);
-		const routeCase = ROUTE_CASES.find(
-			(candidate) => candidate.id === "seller-product-edit",
-		);
-		expect(routeCase).toBeTruthy();
-		if (!routeCase) return;
-
-		await runDynamicRouteSmoke(
-			page,
-			baseURL ?? "http://localhost:3000",
-			routeCase,
-		);
-
-		const editor = page.locator('.desc-editorjs[data-ready="true"]');
-		await expect(editor).toBeVisible();
-		const blocks = editor.locator(".codex-editor__redactor > .ce-block");
-		await expect(blocks).toHaveCount(3);
-
-		const secondEditable = blocks
-			.nth(1)
-			.locator('[contenteditable="true"]')
-			.first();
-		await secondEditable.tap();
-
-		const toolbar = editor.locator(".ce-toolbar");
-		const actions = toolbar.locator(".ce-toolbar__actions");
-		await expect(actions).toBeVisible();
-		await expect(toolbar).toHaveAttribute("data-mobile-block-index", "1");
-
-		const geometry = await Promise.all([
-			actions.evaluate((element) => {
-				const rect = element.getBoundingClientRect();
-				return {
-					top: rect.top,
-					left: rect.left,
-					right: rect.right,
-					centerY: rect.top + rect.height / 2,
-				};
-			}),
-			secondEditable.evaluate((element) => {
-				const rect = element.getBoundingClientRect();
-				const style = getComputedStyle(element);
-				const paddingTop = Number.parseFloat(style.paddingTop) || 0;
-				const lineHeight = Number.parseFloat(style.lineHeight);
-				return {
-					firstLineCenterY: rect.top + paddingTop + lineHeight / 2,
-					viewportWidth: window.innerWidth,
-				};
-			}),
-		]);
-		const [actionGeometry, textGeometry] = geometry;
-		expect(
-			Math.abs(actionGeometry.centerY - textGeometry.firstLineCenterY),
-		).toBeLessThanOrEqual(2);
-		expect(actionGeometry.left).toBeGreaterThanOrEqual(0);
-		expect(actionGeometry.top).toBeGreaterThanOrEqual(0);
-		expect(actionGeometry.right).toBeLessThanOrEqual(
-			textGeometry.viewportWidth,
-		);
-
-		await blocks.nth(2).dispatchEvent("mouseover", { bubbles: false });
-		await actions.locator(".ce-toolbar__plus").dispatchEvent("click");
-		await expect(blocks).toHaveCount(4);
-		const blockText = await blocks.evaluateAll((elements) =>
-			elements.map((element) =>
-				(element.textContent ?? "").replaceAll("\uFEFF", "").trim(),
-			),
-		);
-		expect(blockText).toEqual([
-			PRODUCT_DESCRIPTION_TEXT.first,
-			PRODUCT_DESCRIPTION_TEXT.second,
-			"",
-			PRODUCT_DESCRIPTION_TEXT.third,
-		]);
-	});
 });

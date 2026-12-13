@@ -127,7 +127,7 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 		existing, err := q.ShippingFeeSettings(ctx, in.StoreID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if in.ExpectedVersion != 0 {
-				return errVersionConflict(ctx)
+				return errVersionConflict()
 			}
 			row, err := q.InsertShippingFeeSettings(ctx, store.InsertShippingFeeSettingsParams{
 				StoreID: in.StoreID, FlatFee: in.Rule.FlatFee, FreeShippingThreshold: in.Rule.FreeShippingThreshold,
@@ -143,10 +143,10 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 			return err
 		}
 		if in.ExpectedVersion == 0 {
-			return errAlreadyExists(ctx)
+			return errAlreadyExists()
 		}
 		if existing.Version != in.ExpectedVersion {
-			return errVersionConflict(ctx)
+			return errVersionConflict()
 		}
 		if sameRule(toSettings(existing).Rule, in.Rule) {
 			saved = toSettings(existing)
@@ -157,7 +157,7 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingFeeInput) (mode
 			FreeShippingThreshold: in.Rule.FreeShippingThreshold, HandlingDays: in.Rule.HandlingDays, Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errVersionConflict(ctx)
+			return errVersionConflict()
 		}
 		if err != nil {
 			return err
@@ -178,18 +178,18 @@ func sameRule(a, b model.ShippingFeeRule) bool {
 	return a.FreeShippingThreshold == nil || *a.FreeShippingThreshold == *b.FreeShippingThreshold
 }
 
-func errVersionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("%s", sellertext.ShippingFeeVersionConflict(uitext.LocaleFrom(ctx)))
+func errVersionConflict() error {
+	return apperr.VersionConflict("shipping fee settings were changed")
 }
 
-func errAlreadyExists(ctx context.Context) error {
-	return apperr.AlreadyExists("%s", sellertext.ShippingFeeAlreadyExists(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonVersionConflict)
+func errAlreadyExists() error {
+	return apperr.AlreadyExists("shipping fee settings already exist").WithReason(apperr.ReasonVersionConflict)
 }
 
 func mapInsertError(ctx context.Context, err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == primaryKey {
-		return errAlreadyExists(ctx)
+		return errAlreadyExists()
 	}
 	return err
 }

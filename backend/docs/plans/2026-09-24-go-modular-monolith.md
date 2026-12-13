@@ -319,7 +319,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 採購建單與商品讀取改 in-process（目前經 `internal/legacy` 的 ordering、catalog client）。觸發：B8 ordering、B4 catalog 搬進單體。
     - 召回 eval 與別名層。觸發：上線前需要召回率基準（A9-D7）。
     - LLM 指標接告警，並補回 AI 告警規則（供應商停用、設定不完整、token 預算逼近與用盡、抽取降級）。觸發：單體開始匯出指標（主計畫「單體告警管道」）。
-- [ ] **A10 delegation**：從 gateway 搬出代行編排；session 與稽核資料留在 identity。
+- [ ] **A10 delegation**：從 gateway 搬出代行編排；session 與稽核資料留在 delegation 模組（原寫 identity，已併入 delegation）；治理部分（預檢、開始、撤銷、列表、授權）由 B4-6b2a4 接手，改走 `hawkr.admin.delegation.v1alpha1.DelegationAdminService`，舊 gateway 治理路由與舊 gRPC 治理 RPC 已刪；A10 只剩工作區編排與兩段式稽核。
   - 代行寫入搬進單體時，在領域寫入的同一個 transaction 以 `FOR SHARE` 讀 session 列檢查狀態，再寫入與寫稽核（撤銷與寫入序列化）。理由：撤銷以 session 為準，gateway 與領域服務不同 DB 時無法保證撤銷前後的順序，同 DB 後成本只是一次加鎖讀取。
   - 代行貼文的 6 條路由排在 A7-2d 改走單體 Connect（A7 計畫 S1），A10 只剩商品與訂單的路由；A7-2d 完成後，代行 Connect 的第一版形狀（credential、能力、`request_id`、限流）記在 ADR `2026-09-27-delegation-module.md` 的修訂段，A10 沿用或修訂。
   - 代行改店面（gateway 店面四條路由目前固定回 503）：設計書 56 §6.1.7 與 §2.2 第 2 列附近仍描述 gateway 呼叫 seller-service `UpdateSeller`；A10 依 seller 模組的欄位與限制重新設計店面代行，並改寫這些段落（Will 2026-10-28）。

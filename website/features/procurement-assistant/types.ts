@@ -89,7 +89,7 @@ export interface ProcurementCandidate {
 
 	displayName: string;
 	matchedFacts: Array<{ key: string; label: string }>;
-	unverifiableFacts: Array<{ key: string; reason: string }>;
+	unverifiableFacts: Array<{ key: string; description: string }>;
 
 	factsAsOf: string;
 	selected: boolean;

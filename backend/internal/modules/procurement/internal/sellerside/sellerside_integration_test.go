@@ -120,11 +120,11 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	_, err = svc.Get(ctx, outsider, f.publication)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-	wantClosed(t, err)
+	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
-	wantClosed(t, err)
+	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	_, err = svc.Withdraw(ctx, invitedStore, f.publication, d.Latest.ResponseID, "1", "")
-	wantClosed(t, err)
+	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	if _, err := svc.Decline(ctx, invitedStore, f.publication, "CLOSED"); err != nil {
 		t.Fatalf("買家刪除後仍可婉拒：%v", err)
 	}
@@ -474,16 +474,18 @@ func TestSubmitValidatesTheQuote(t *testing.T) {
 
 func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
 	type blocker struct {
-		name  string
-		apply func(f *fixture)
+		name   string
+		reason apperr.Reason
+		closed string
+		apply  func(f *fixture)
 	}
 	blockers := []blocker{
-		{"賣家已婉拒", func(f *fixture) {
+		{"賣家已婉拒", apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined, func(f *fixture) {
 			if _, err := f.service().Decline(context.Background(), invitedStore, f.publication, "NO"); err != nil {
 				f.t.Fatal(err)
 			}
 		}},
-		{"需求有進行中的成交", func(f *fixture) {
+		{"需求有進行中的成交", apperr.ReasonRfqCheckoutAlreadyActive, model.WriteClosedActiveAcceptance, func(f *fixture) {
 			r := f.submit(otherInvitedStore, "", f.validQuote())
 			if _, err := f.buyerQuotes().Accept(context.Background(), quote.AcceptInput{
 				BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: r.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash,
@@ -491,10 +493,10 @@ func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
 				f.t.Fatal(err)
 			}
 		}},
-		{"買家已刪除", func(f *fixture) {
+		{"買家已刪除", apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted, func(f *fixture) {
 			f.exec(`UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE id = $1`, f.publication)
 		}},
-		{"回價期限已過", func(f *fixture) {
+		{"回價期限已過", apperr.ReasonRfqResponseDeadlinePassed, model.WriteClosedDeadlinePassed, func(f *fixture) {
 			f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-22'`)
 		}},
 	}
@@ -509,21 +511,98 @@ func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
 			must(t, err)
 			f.hash = d.Summary.SellerFacingHash
 			_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-			wantClosed(t, err)
+			wantClosed(t, err, b.reason)
 			_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
-			wantClosed(t, err)
+			wantClosed(t, err, b.reason)
 			_, err = svc.Withdraw(ctx, invitedStore, f.publication, mine.ResponseID, "1", "")
-			wantClosed(t, err)
+			wantClosed(t, err, b.reason)
 			if n := f.count("procurement.seller_response_versions WHERE seller_response_id = $1", mine.ResponseID); n != 1 {
 				t.Fatalf("被擋下的寫入留下版本：%d", n)
 			}
 			if n := f.count("procurement.seller_response_drafts"); n != 0 {
 				t.Fatalf("被擋下的寫入留下草稿：%d", n)
 			}
-			if got, err := svc.Get(ctx, invitedStore, f.publication); err != nil || got.Latest == nil {
+			got, err := svc.Get(ctx, invitedStore, f.publication)
+			if err != nil || got.Latest == nil {
 				t.Fatalf("停止寫入後讀取照常：%v", err)
 			}
+			if got.WriteClosedReason != b.closed {
+				t.Fatalf("詳情的停止寫入原因 = %q，預期 %q", got.WriteClosedReason, b.closed)
+			}
+			page, err := svc.List(ctx, invitedStore, 0, "")
+			if err != nil || len(page.Items) != 1 || page.Items[0].WriteClosedReason != b.closed {
+				t.Fatalf("清單的停止寫入原因：%v、%+v", err, page.Items)
+			}
 		})
+	}
+}
+
+func TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins(t *testing.T) {
+	declined := func(f *fixture) {
+		f.exec(`INSERT INTO procurement.seller_responses (id, publication_id, request_id, store_id, write_closed_at, write_closed_reason, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, 'DECLINED', $5, $5)
+			ON CONFLICT (publication_id, store_id) DO UPDATE SET write_closed_at = $5, write_closed_reason = 'DECLINED'`, uuid.NewV7(), f.publication, f.request, invitedStore, start)
+	}
+	deleted := func(f *fixture) {
+		f.exec(`UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE id = $1`, f.publication)
+	}
+	deadline := func(f *fixture) {
+		f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-22'`)
+	}
+	active := func(f *fixture) {
+		r := f.submit(otherInvitedStore, "", f.validQuote())
+		if _, err := f.buyerQuotes().Accept(context.Background(), quote.AcceptInput{
+			BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: r.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash,
+		}); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		name   string
+		apply  []func(*fixture)
+		reason apperr.Reason
+		closed string
+	}{
+		{"婉拒與買家已刪除", []func(*fixture){deleted, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
+		{"婉拒與期限已過", []func(*fixture){deadline, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
+		{"婉拒與進行中的成交", []func(*fixture){active, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
+		{"買家已刪除與期限已過", []func(*fixture){deadline, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
+		{"買家已刪除與進行中的成交", []func(*fixture){active, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
+		{"期限已過與進行中的成交", []func(*fixture){active, deadline}, apperr.ReasonRfqResponseDeadlinePassed, model.WriteClosedDeadlinePassed},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := t.Context()
+			for _, apply := range c.apply {
+				apply(f)
+			}
+			svc := f.service()
+			_, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
+			wantClosed(t, err, c.reason)
+			d, err := svc.Get(ctx, invitedStore, f.publication)
+			must(t, err)
+			if d.WriteClosedReason != c.closed {
+				t.Fatalf("詳情的停止寫入原因 = %q，預期 %q", d.WriteClosedReason, c.closed)
+			}
+			page, err := svc.List(ctx, invitedStore, 0, "")
+			must(t, err)
+			if len(page.Items) != 1 || page.Items[0].WriteClosedReason != c.closed {
+				t.Fatalf("清單的停止寫入原因：%+v", page.Items)
+			}
+		})
+	}
+}
+
+func TestAWritableInviteReportsNoClosureReason(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	d, err := f.service().Get(ctx, invitedStore, f.publication)
+	must(t, err)
+	page, err := f.service().List(ctx, invitedStore, 0, "")
+	must(t, err)
+	if d.WriteClosedReason != "" || len(page.Items) != 1 || page.Items[0].WriteClosedReason != "" {
+		t.Fatalf("可寫入的邀請不該有停止寫入原因：%q、%+v", d.WriteClosedReason, page.Items)
 	}
 }
 
@@ -538,7 +617,7 @@ func TestADeadlineOfTodayStillAllowsWritesAndAFailedOrderReopensThem(t *testing.
 	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash})
 	must(t, err)
 	_, err = f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-	wantClosed(t, err)
+	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
 	f.exec(`UPDATE procurement.buyer_quote_acceptances SET state = 'ORDER_FAILED', order_provisioning_state = 'ORDER_FAILED', order_failure_reason = 'RETRY_EXHAUSTED' WHERE id = $1`, a.ID)
 	if _, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote()); err != nil {
 		t.Fatalf("建單失敗後賣家要能再寫入：%v", err)
@@ -678,7 +757,7 @@ func TestSubmitAndAcceptSerializeOnTheResponseRow(t *testing.T) {
 			t.Fatalf("賣家先改價：版本 %d、接受單 %d", versions, accepts)
 		}
 	case submitErr != nil && acceptErr == nil:
-		wantClosed(t, submitErr)
+		wantClosed(t, submitErr, apperr.ReasonRfqCheckoutAlreadyActive)
 		if versions != 1 || accepts != 1 {
 			t.Fatalf("買家先接受：版本 %d、接受單 %d", versions, accepts)
 		}

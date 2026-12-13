@@ -35,7 +35,7 @@ crm-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
 | 認證與身分（gateway 以「有訂單」判斷店家能不能操作某位客戶） | 店家只能操作自己的客戶 | 成立 | store_id 由 session 決定，資源以 `(store_id, buyer_id)` 授權 | 改：所有方法帶呼叫者決定的 `store_id`，客戶列不屬於這家店回 NotFound；貼標的資格由 DB 保證（只有客戶才有 `customer_tags`）；session 解析在 A6-5 |
-| 錯誤（舊 gateway 的錯誤碼） | client 要能分辨可處理的情境 | 成立 | 錯誤分類＋ reason | 改：`apperr` 分類加模組端的 `Reason` 常數（`CRM_CUSTOMER_NOT_FOUND`、`CRM_TAG_NOT_FOUND`、`CRM_TAG_NAME_TAKEN`、`CRM_TAG_LIMIT`）；proto 的 `ErrorReason` 在 A6-5 定案；句子在 `internal/text`（zh-TW、en） |
+| 錯誤（舊 gateway 的錯誤碼） | client 要能分辨可處理的情境 | 成立 | 錯誤分類＋ reason | 改：`apperr` 分類加模組端的 `Reason` 常數（`CRM_CUSTOMER_NOT_FOUND`、`CRM_TAG_NOT_FOUND`、`CRM_TAG_NAME_TAKEN`、`CRM_STORE_TAG_LIMIT`、`CRM_CUSTOMER_TAG_LIMIT`）；proto 的 `ErrorReason` 在 A6-5 定案；句子在 `internal/text`（zh-TW、en） |
 | 分頁 page／size＋總數 | 見 M18 | 不成立 | keyset | 改：見上；不回總數（Q9） |
 | 下游呼叫的逾時與重試 | 訂單服務不能無限等 | 成立 | 明確 deadline、失敗重試 | 沿用 `orderservice` 的逾時；失敗由 River 退避重試，有上限 |
 | 請求大小與限流 | 防濫用 | 成立 | 入口統一 | 不在模組：A6-5；名稱 50 字元、單次 20 個名稱、`VIPStatuses` 100 家店在模組與 DB CHECK |

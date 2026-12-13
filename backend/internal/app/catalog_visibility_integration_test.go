@@ -290,7 +290,7 @@ func (f *visibilityFixture) product(storeID, accountID int64, status catalog.Pro
 			break
 		}
 	}
-	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, uuid.NewV7(), catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
 		Title: fmt.Sprintf("商品 %d", f.seq), CategoryID: leaf, Gallery: []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}},
 		Skus: []catalog.SkuInput{{Price: 120, StockQty: stock}},
 	}, nil)
@@ -324,7 +324,7 @@ func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catal
 		}
 	}
 	f.seq++
-	p, err := f.catalog.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, uuid.NewV7(), catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
 		Title: fmt.Sprintf("無圖片商品 %d", f.seq), CategoryID: leaf, Skus: []catalog.SkuInput{{Price: 120, StockQty: 5}},
 	}, nil)
 	if err != nil {

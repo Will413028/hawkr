@@ -36,7 +36,7 @@ func newDelegatedOrderListRouterReturning(t *testing.T, resp *orderpb.GetSellerO
 			return resp, nil
 		},
 	}
-	h := &Holder{Order: grpcclient.NewOrderClientForTest(mock)}
+	h := &Holder{Order: grpcclient.NewOrderClientForTest(mock), Account: grpcclient.NewAccountDelegationClientForTest(&delegationStub{})}
 
 	r := gin.New()
 	g := r.Group("/api/v1/admin")

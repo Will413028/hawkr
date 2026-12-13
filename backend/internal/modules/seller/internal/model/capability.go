@@ -146,7 +146,7 @@ func Authorize(s Store, c Capability) error {
 	case slices.Contains(missing, RequirementActive):
 		return apperr.NotFound("店家已關閉")
 	case slices.Contains(missing, RequirementNotSuspended):
-		return apperr.PermissionDenied("賣家帳號停權中，無法執行此操作").WithReason(apperr.ReasonSellerSuspended)
+		return apperr.PermissionDenied("seller account is suspended").WithReason(apperr.ReasonSellerSuspended)
 	default:
 		return NewRequirementMissing(missing)
 	}

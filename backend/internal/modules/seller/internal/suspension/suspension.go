@@ -6,7 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -16,11 +15,10 @@ import (
 )
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Exposure *exposure.Service
-	Now      func() time.Time
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   jobs.Enqueuer
+	Now    func() time.Time
 }
 
 type Service struct{ d Deps }
@@ -50,7 +48,7 @@ func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID
 	return q.SnapshotMeasureIdentities(ctx, store.SnapshotMeasureIdentitiesParams{MeasureID: measureID, AccountID: accountID})
 }
 
-func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, ex *exposure.Service, accountID int64, now time.Time) error {
+func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, accountID int64, now time.Time) error {
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
 		return err
@@ -61,13 +59,7 @@ func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer 
 	if err := recomputePeriods(ctx, q, bus, enqueuer, stores, accountID, now); err != nil {
 		return err
 	}
-	var live []int64
-	for _, row := range stores {
-		if row.Status != string(model.Closed) {
-			live = append(live, row.StoreID)
-		}
-	}
-	return ex.Announce(ctx, q, now, live...)
+	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
 func recomputePeriods(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID int64, now time.Time) error {

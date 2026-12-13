@@ -4,16 +4,20 @@ import (
 	"context"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 type Deps struct {
 	DB       *db.DB
+	Events   *events.Bus
 	Identity *identity.Module
+	NewID    func() uuid.UUID
 
 	StoreState func(ctx context.Context, storeID int64) (model.StoreState, error)
 

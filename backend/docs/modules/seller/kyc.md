@@ -79,7 +79,7 @@
 
 - 送出（`SubmitKYC`）的順序：（1）驗證同意文件（種類不對 `invalid_argument`；版本不是現行版本 `AGREEMENT_OUTDATED`），先於一切業務檢查；（2）鎖內重新檢查能力與申請狀態（`model.CanEditKYC`：草稿與被退回的可送出），必填欄位齊全（缺的一次全部列出），再檢查帳號有聯絡信箱（沒有回 `failed_precondition` 與 `CONTACT_EMAIL_REQUIRED`）；（3）申請齊全之後，店家的必填資料（地址、客服信箱；聯絡人姓名與手機是選填）還缺時回 `failed_precondition`，client 讀 `GetMyKYC` 的 `missing_store_fields`，以 `UpdateMyStore` 補齊；（4）身分比對（見上）；（5）同一個 transaction：寫入、同意紀錄（綁這次送出的審核紀錄，表 `agreement_acceptances`，含 IP 與 User-Agent）、`SUBMIT` 審核紀錄、`KYCSubmitted` 事件，公司型再新增一列 `PENDING` 的登記資料查詢並排入 job。
 - 儲存草稿：證件圖片在 transaction 之外轉正（轉正不建立引用，失敗的請求已轉正的資產由 media 的 GC 在建立滿 7 天後回收），寫入的 transaction 內把被換掉的證件記成退場並排入引用的同步；證件請求的位置是狀態不是指令（單張的位置整個換成請求的那一張，公司文件整個換成請求的清單；同一個 staged token 在整個請求只能出現一次）。
-- 取消：已核准的不能取消，被退回的申請就留著；轉移為 `CANCELLED`、寫 `CANCEL` 審核紀錄、證件引用全數記退場、發 `KYCCancelled`、重新公告曝光。
+- 取消：已核准的不能取消，被退回的申請就留著；轉移為 `CANCELLED`、寫 `CANCEL` 審核紀錄、證件引用全數記退場、發 `KYCCancelled`；可曝光由 `pub_exposable_stores` 現算。
 - 核准：帳號停權時不能核准、可以退回；店家不是營運中或帳號停權的期間，申請不在後台待辦、沒有審核期限，恢復之後自動回到待辦。核准重新檢查 etag（申請版本加顯示的登記資料查詢序號，版本不符先於狀態檢查）、狀態、店家在營業中、帳號沒有停權、身分沒有命中別的帳號生效中的處分。核准在同一個 transaction 內請 payment 寫「建立中」的收款帳戶列並排入建立 job（§13.1），這裡不呼叫金流商。
 - 退回：`reason` 必填；`issues` 至少一項；帳號停權中仍可退回；賣家修改後重送沿用同一筆申請。
 - client 的串接次序（伺服器保證的行為，client 不複製規則）：進入認證先 `GetMyKYC`（`not_found` 表示還沒有申請）；`SaveKYCDraft` 第一次不帶 etag、之後帶最近讀到的 etag，`VERSION_CONFLICT` 時保留輸入並顯示最新版本；公司補充文件先以機敏上傳取得 staged token 再放進草稿；`SubmitKYC` 帶同意的文件與版本，`AGREEMENT_OUTDATED` 時重新取得現行版本（`GetSellerAgreements`）；`DRAFT` 與 `SUBMITTED` 時可 `CancelKYC`；被退回顯示 `reason` 與逐項問題（欄位路徑對應表單欄位）；已核准的申請不能再編輯或重送，收款開通的下一步由 `GetMyOnboarding` 決定（§13.1、§14）；`permission_denied` 加 `SELLER_SUSPENDED` 導向停權公告頁。表單欄位以 `KYCApplication` 的欄位路徑為準（共用、企業 `business.*`；個人賣家沒有專屬欄位，`individual` 是空的型態標記；公司文件最多 10 張），必填項目與缺少時的說明由伺服器的 `requirements` 決定。

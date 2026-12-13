@@ -11,14 +11,6 @@
     "return_policy.title": {
       "message": "🔄 退貨申請流程說明：",
       "description": "退貨政策固定回覆的標題行。"
-    },
-    "turn.failed": {
-      "message": "查詢失敗，請稍後再試。",
-      "description": "一輪助理回覆在還沒有任何文字送出時失敗。"
-    },
-    "turn.interrupted": {
-      "message": "回應中斷，請稍後再試。",
-      "description": "一輪助理回覆在已送出部分文字後失敗。"
     }
   }
 }

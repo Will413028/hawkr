@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const WatchWindow = 100 * time.Second
@@ -100,7 +101,7 @@ func sendError(err error) error {
 	case errors.Is(err, model.ErrSessionNotFound):
 		return apperr.NotFound("找不到這個對話")
 	case errors.Is(err, model.ErrTurnInProgress):
-		return apperr.FailedPrecondition("這個對話還有一則回覆進行中，請等它結束再送出").WithReason(apperr.ReasonAssistantTurnInProgress)
+		return apperr.FailedPrecondition("a reply is still in progress in this conversation").WithReason(apperr.ReasonAssistantTurnInProgress)
 	case errors.Is(err, model.ErrTooManyTurns), errors.Is(err, model.ErrRateLimited):
 		var le *model.LimitError
 		var retry time.Duration
@@ -130,7 +131,7 @@ func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.Wa
 		case errors.Is(err, model.ErrTurnNotFound):
 			return apperr.NotFound("找不到這一輪回覆，請重新送出")
 		case errors.Is(err, model.ErrCursorAhead):
-			return apperr.FailedPrecondition("接續的位置不正確，請重新送出").WithReason(apperr.ReasonReplayCursorAhead)
+			return apperr.FailedPrecondition("the replay cursor is ahead of the turn").WithReason(apperr.ReasonReplayCursorAhead)
 		}
 		return err
 	}
@@ -138,12 +139,12 @@ func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.Wa
 		if err != nil {
 			return err
 		}
-		out, err := eventToProto(ev)
+		out, err := eventToProto(ctx, ev)
 		if err != nil {
 			h.log.ErrorContext(ctx, "assistant：事件無法轉成回應，以失敗結束這條串流", "turn_id", req.Msg.GetTurnId(), "error", err)
 			out = &pb.WatchAssistantTurnResponse{Cursor: ev.Cursor, Event: &pb.WatchAssistantTurnResponse_Error{Error: &pb.AssistantStreamError{
 				Reason:           commonpb.ErrorReason_ASSISTANT_TURN_FAILED,
-				LocalizedMessage: rpc.CommonText(ctx, connect.CodeInternal).Text,
+				LocalizedMessage: turnFailedText(ctx),
 			}}}
 			h.m.AbortTurn(buyerID, req.Msg.GetTurnId())
 			return stream.Send(out)
@@ -155,7 +156,7 @@ func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.Wa
 	return nil
 }
 
-func eventToProto(ev model.TurnEvent) (*pb.WatchAssistantTurnResponse, error) {
+func eventToProto(ctx context.Context, ev model.TurnEvent) (*pb.WatchAssistantTurnResponse, error) {
 	out := &pb.WatchAssistantTurnResponse{Cursor: ev.Cursor}
 	switch ev.Kind {
 	case model.EventText:
@@ -171,7 +172,7 @@ func eventToProto(ev model.TurnEvent) (*pb.WatchAssistantTurnResponse, error) {
 	case model.EventError:
 		out.Event = &pb.WatchAssistantTurnResponse_Error{Error: &pb.AssistantStreamError{
 			Reason:           commonpb.ErrorReason_ASSISTANT_TURN_FAILED,
-			LocalizedMessage: ev.Message,
+			LocalizedMessage: turnFailedText(ctx),
 		}}
 	default:
 		return nil, fmt.Errorf("assistant：不認得的事件種類 %d", ev.Kind)
@@ -225,4 +226,12 @@ func toolToProto(t model.Tool) (pb.AssistantTool, bool) {
 	case model.ToolCount:
 	}
 	return pb.AssistantTool_ASSISTANT_TOOL_UNSPECIFIED, false
+}
+
+func turnFailedText(ctx context.Context) string {
+	m, ok := rpc.ReasonSentence(uitext.LocaleFrom(ctx), apperr.ReasonAssistantTurnFailed.String())
+	if !ok {
+		return rpc.CommonText(ctx, connect.CodeInternal).Text
+	}
+	return m.Text
 }

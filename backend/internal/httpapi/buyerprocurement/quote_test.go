@@ -237,7 +237,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	}{
 		"改版":    {apperr.VersionConflict("x").WithMetadata("conflictTarget", "seller_response"), connect.CodeAborted},
 		"過期":    {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqResponseExpired), connect.CodeFailedPrecondition},
-		"收件人關閉": {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqRecipientClosed), connect.CodeFailedPrecondition},
+		"賣家已婉拒": {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqDeclinedBySeller), connect.CodeFailedPrecondition},
 		"進行中":   {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqCheckoutAlreadyActive).WithMetadata("orderNo", "HK1"), connect.CodeFailedPrecondition},
 		"不屬於本人": {apperr.NotFound("x"), connect.CodeNotFound},
 	} {

@@ -13,7 +13,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/agreement"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -35,8 +34,6 @@ type Deps struct {
 	Events *events.Bus
 	Jobs   jobs.ReportingEnqueuer
 	Media  model.Media
-
-	Exposure *exposure.Service
 
 	Payment  Payment
 	Identity Identity
@@ -89,15 +86,15 @@ func (s *Service) requireContactEmail(ctx context.Context, accountID int64) (str
 		return "", err
 	}
 	if !ok {
-		return "", apperr.FailedPrecondition("請先填寫聯絡信箱").WithReason(apperr.ReasonContactEmailRequired)
+		return "", apperr.FailedPrecondition("contact email is required").WithReason(apperr.ReasonContactEmailRequired)
 	}
 	return email, nil
 }
 
-func errVersionConflict() error { return apperr.VersionConflict("申請資料已被修改") }
+func errVersionConflict() error { return apperr.VersionConflict("application was modified") }
 
 func errAlreadyExists() error {
-	return apperr.AlreadyExists("店家已經有申請，要修改請帶讀到的版本").WithReason(apperr.ReasonVersionConflict)
+	return apperr.AlreadyExists("application already exists, update it with the version you read").WithReason(apperr.ReasonVersionConflict)
 }
 
 func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID int64, c model.Capability) (store.SellerStore, error) {
@@ -176,9 +173,6 @@ func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.
 			return err
 		}
 		if current != nil && current.Status != row.Status {
-			if err := s.d.Exposure.Announce(ctx, q, now, locked.StoreID); err != nil {
-				return err
-			}
 			if err := stint.Invalidate(ctx, s.d.Jobs, locked); err != nil {
 				return err
 			}
@@ -382,9 +376,6 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
-			return err
-		}
 		out, err = s.sellerView(ctx, q, updated, locked.AccountID)
 		return err
 	})
@@ -435,9 +426,6 @@ func (s *Service) Cancel(ctx context.Context, in model.CancelKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := s.d.Exposure.Announce(ctx, q, now, row.StoreID); err != nil {
-			return err
-		}
 		out, err = s.sellerView(ctx, q, updated, locked.AccountID)
 		return err
 	})
@@ -480,6 +468,11 @@ func (s *Service) transition(ctx context.Context, q *store.Queries, row store.Se
 	}
 	if err != nil {
 		return updated, err
+	}
+	if to == model.KYCStatusApproved {
+		if err := stint.StampFirstExposed(ctx, q, row.StoreID, now); err != nil {
+			return updated, err
+		}
 	}
 	return updated, stint.InvalidateByID(ctx, q, s.d.Jobs, row.StoreID)
 }

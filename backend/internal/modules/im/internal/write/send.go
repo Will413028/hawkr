@@ -144,7 +144,7 @@ func (s *Service) closedGuardError(l uitext.Locale, buyerErr, storeErr error, se
 		return apperr.FailedPrecondition("%s", text.ImSenderInactive(l))
 	}
 	if receiverErr != nil {
-		return model.WithReason(apperr.FailedPrecondition("%s", text.ImReceiverDeleted(l)), model.ReasonReceiverDeleted)
+		return model.WithReason(apperr.FailedPrecondition("the receiver account is deleted"), model.ReasonReceiverDeleted)
 	}
 	return nil
 }
@@ -243,7 +243,7 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 		return target{}, 0, s.counterpartErr(l, err)
 	}
 	if account == t.store.AccountID {
-		return target{}, 0, model.WithReason(apperr.InvalidInput("%s", text.ImSelfMessageNotAllowed(l)), model.ReasonSelfMessageNotAllowed)
+		return target{}, 0, model.WithReason(apperr.InvalidInput("the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
 	}
 	return t, account, nil
 }
@@ -274,7 +274,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			return unavailable(l, err)
 		}
 		if !v {
-			return model.WithReason(apperr.PermissionDenied("%s", text.ImSellerSuspended(l)), model.ReasonSellerSuspended)
+			return model.WithReason(apperr.PermissionDenied("the seller account is suspended"), model.ReasonSellerSuspended)
 		}
 	}
 
@@ -287,7 +287,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			if inactive {
 				return s.closedGuardError(l, nil, authErr, sender.Kind)
 			}
-			return model.WithReason(apperr.FailedPrecondition("%s", text.ImStoreClosed(l)), model.ReasonStoreClosed)
+			return model.WithReason(apperr.FailedPrecondition("the store is closed and cannot receive messages"), model.ReasonStoreClosed)
 		}
 		return unavailable(l, authErr)
 	}
@@ -307,7 +307,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			return unavailable(l, err)
 		}
 		if !v {
-			return model.WithReason(apperr.FailedPrecondition("%s", text.ImChatBlocked(l)), model.ReasonChatBlocked)
+			return model.WithReason(apperr.FailedPrecondition("the conversation is blocked"), model.ReasonChatBlocked)
 		}
 	}
 
@@ -317,7 +317,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 		return err
 	}
 	if gone {
-		return model.WithReason(apperr.FailedPrecondition("%s", text.ImReceiverDeleted(l)), model.ReasonReceiverDeleted)
+		return model.WithReason(apperr.FailedPrecondition("the receiver account is deleted"), model.ReasonReceiverDeleted)
 	}
 
 	if body != "" {

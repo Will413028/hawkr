@@ -54,7 +54,7 @@
 
 **每位買家的上限（A9-D18）**：同時進行中的輪次最多 `DefaultMaxConcurrentTurns`（2，跨對話）、每分鐘最多送出 `DefaultMaxSubmitsPerMinute`（10，退貨政策也計），記憶體計數；超過回 `ErrTooManyTurns`、`ErrRateLimited`（以 `LimitError` 帶 `RetryAfter`），對外 `RESOURCE_EXHAUSTED`、無 reason、帶 `RetryInfo`。以同一個 `client_request_id` 重送已受理的請求不計入也不受上限擋；受理前失敗的送出不佔名額（同時輪次與每分鐘都撤回）；兩個上限同時超過時 `RetryAfter` 取較長的。`LatestSession` 只回最近 `history.MaxMessages`（100）則訊息（讀取只看最近 400 個 event，tool 呼叫特別密集時可能不足 100 則）。
 
-**對外對應（A9-2c）**：`ErrTurnInProgress` → `FAILED_PRECONDITION` + `ASSISTANT_TURN_IN_PROGRESS`；`ErrCursorAhead` → `FAILED_PRECONDITION` + `REPLAY_CURSOR_AHEAD`；`ErrShuttingDown` → `UNAVAILABLE`；`ErrTurnNotFound`（含已超過保留期被清除，A9-D17 修訂）、`ErrSessionNotFound` → `NOT_FOUND`；`ErrMessageRequired`、`ErrInvalidTopic`、`ErrIdempotencyMismatch` → `INVALID_ARGUMENT`；`ErrSessionCreate`、`ErrOuterTx` → `INTERNAL`。`error` 事件的 reason 一律 `ASSISTANT_TURN_FAILED`（`FailureKind` 只進 log）。
+**對外對應（A9-2c）**：`ErrTurnInProgress` → `FAILED_PRECONDITION` + `ASSISTANT_TURN_IN_PROGRESS`；`ErrCursorAhead` → `FAILED_PRECONDITION` + `REPLAY_CURSOR_AHEAD`；`ErrShuttingDown` → `UNAVAILABLE`；`ErrTurnNotFound`（含已超過保留期被清除，A9-D17 修訂）、`ErrSessionNotFound` → `NOT_FOUND`；`ErrMessageRequired`、`ErrInvalidTopic`、`ErrIdempotencyMismatch` → `INVALID_ARGUMENT`；`ErrSessionCreate`、`ErrOuterTx` → `INTERNAL`。`error` 事件的 reason 一律 `ASSISTANT_TURN_FAILED`，沒有 metadata，`localized_message` 是這個 reason 的句子（依請求語系，在 `httpapi/assistant` 組，模組不帶使用者文字）；`FailureKind`（中斷與沒有輸出）只進 log。
 
 **冪等（`client_request_id`，A9-D17 修訂）**：鍵是（買家，`client_request_id`），存請求內容（主題、對話、訊息、圖片網址）的雜湊與 `(turn_id, session_id)`，與該輪的保留期（10 分鐘）一起清除；同鍵同內容回放第一次的結果，不看對話是否進行中、不開新的一輪；同鍵不同內容 `INVALID_ARGUMENT`；第一次受理失敗不留紀錄；同時送出同一個鍵的請求等第一個的結果。存在記憶體，重啟後遺失。
 

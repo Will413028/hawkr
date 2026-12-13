@@ -87,7 +87,7 @@ func (h *Admin) ReplaceHomeLayout(ctx context.Context, req *connect.Request[admi
 			return nil, blockFieldError(path, input.Message)
 		}
 		if errors.Is(err, discovery.ErrHomeLayoutVersionConflict) {
-			return nil, apperr.VersionConflict("首頁區塊已被修改，請重新讀取後再送出")
+			return nil, apperr.VersionConflict("the home block was modified")
 		}
 		return nil, err
 	}

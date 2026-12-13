@@ -24,26 +24,23 @@ test("chat and notification image sinks normalize backend URLs before rendering"
 
 test("shared upload previews and product gallery sinks normalize remote URLs but leave local blobs on their own path", () => {
 	const uploader = source("components/ui/ImageUploader.tsx");
-	const gallery = source("features/seller/components/ProductImageUploader.tsx");
+	const gallery = source("features/product-editor/ProductGallery.tsx");
 
 	assert.match(uploader, /const previewUrl = resolveCdnUrl\(value\);/);
 	assert.match(uploader, /<img src=\{previewUrl\}/);
 	assert.doesNotMatch(uploader, /<img src=\{value as string\}/);
 
-	assert.match(gallery, /src=\{buildImageUrl\(img\.url, "thumb"\)\}/);
+	assert.match(gallery, /src=\{img\.previewUrl\}/);
 	assert.match(gallery, /<img src=\{p\.previewBlob\}/);
 });
 
-test("seller cover, AI style, order review, and product form boundaries normalize backend media", () => {
+test("seller cover, AI style, and order review boundaries normalize backend media", () => {
 	const sellerCover = source("features/seller/components/SellerCoverMedia.tsx");
 	const aiDialog = source(
 		"features/seller/components/AiImageEnhanceDialog.tsx",
 	);
 	const orderDetail = source(
 		"features/account/screens/orders/OrderDetailClient.tsx",
-	);
-	const adapter = source(
-		"features/seller-center/products/adapters/productFormAdapter.ts",
 	);
 
 	assert.match(sellerCover, /const imageSrc = buildImageUrl\(src, "banner"\);/);
@@ -54,13 +51,6 @@ test("seller cover, AI style, order review, and product form boundaries normaliz
 		/thumbnailUrl: resolveStyleThumbnail\(s\.thumbnailUrl\)/,
 	);
 	assert.match(orderDetail, /src=\{resolveCdnUrl\(url\)\}/);
-	assert.match(adapter, /const url = resolveCdnUrl\(toStr\(rec\.imageKey\)\);/);
-	assert.match(
-		adapter,
-		/main_image: images\[0\]\?\.url \|\| resolveCdnUrl\(toStr\(r\.imageKey\)\),/,
-	);
-	assert.doesNotMatch(adapter, /Array\.isArray\(r\.images\)/);
-	assert.doesNotMatch(adapter, /toStr\(raw\.main_image\)/);
 });
 
 test("seller and product metadata never emit raw backend image URLs", () => {

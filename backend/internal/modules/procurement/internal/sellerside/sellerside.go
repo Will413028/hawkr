@@ -61,8 +61,39 @@ func (s Service) guardWrite(ctx context.Context, storeID int64) error {
 
 func notFound() error { return apperr.NotFound("找不到這筆詢價") }
 
-func recipientClosed(msg string) error {
-	return apperr.FailedPrecondition("%s", msg).WithReason(apperr.ReasonRfqRecipientClosed)
+type closureFacts struct {
+	Declined         bool
+	RequesterDeleted bool
+	DeadlinePassed   bool
+	ActiveAcceptance bool
+}
+
+func (f closureFacts) cause() string {
+	switch {
+	case f.Declined:
+		return model.WriteClosedDeclined
+	case f.RequesterDeleted:
+		return model.WriteClosedRequesterDeleted
+	case f.DeadlinePassed:
+		return model.WriteClosedDeadlinePassed
+	case f.ActiveAcceptance:
+		return model.WriteClosedActiveAcceptance
+	}
+	return ""
+}
+
+func closedError(cause string) error {
+	switch cause {
+	case model.WriteClosedDeclined:
+		return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
+	case model.WriteClosedRequesterDeleted:
+		return apperr.FailedPrecondition("the buyer who sent this quote request was deleted").WithReason(apperr.ReasonRfqRequesterDeleted)
+	case model.WriteClosedDeadlinePassed:
+		return apperr.FailedPrecondition("the response deadline of this quote request has passed").WithReason(apperr.ReasonRfqResponseDeadlinePassed)
+	case model.WriteClosedActiveAcceptance:
+		return apperr.FailedPrecondition("a quote has already been accepted for this request").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
+	}
+	return nil
 }
 
 type view struct {
@@ -154,25 +185,23 @@ func (s Service) lock(ctx context.Context, q *store.Queries, storeID int64, publ
 	return r, nil
 }
 
+func deadlinePassed(payload model.SellerFacing, now time.Time) bool {
+	return payload.ResponseDate != nil && rfq.DeadlinePassed(*payload.ResponseDate, now)
+}
+
 func checkWritable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) error {
 	buyerID, err := q.LockPublicationBuyer(ctx, v.pub.ID)
 	if err != nil {
 		return fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err)
 	}
-	switch {
-	case resp.WriteClosedAt != nil:
-		return recipientClosed("你已婉拒這筆詢價")
-	case buyerID == nil:
-		return recipientClosed("買家已刪除，這筆詢價不再收報價")
-	case v.payload.ResponseDate != nil && rfq.DeadlinePassed(*v.payload.ResponseDate, now):
-		return recipientClosed("這筆詢價的回價期限已過")
-	}
 	active, err := q.HasActiveAcceptance(ctx, resp.RequestID)
 	if err != nil {
 		return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err)
 	}
-	if active {
-		return recipientClosed("買家已接受報價，這筆詢價不再收報價")
-	}
-	return nil
+	return closedError(closureFacts{
+		Declined:         resp.WriteClosedAt != nil,
+		RequesterDeleted: buyerID == nil,
+		DeadlinePassed:   deadlinePassed(v.payload, now),
+		ActiveAcceptance: active,
+	}.cause())
 }

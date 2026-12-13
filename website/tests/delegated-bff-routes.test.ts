@@ -71,63 +71,6 @@ const ROUTES: RouteCase[] = [
 	},
 
 	{
-		module: "products/[storeId]",
-		method: "GET",
-		handler: "GET",
-		params: { storeId: "4" },
-		bff: "/adm/api/products/4",
-		gateway: "/admin/sellers/4/products",
-	},
-	{
-		module: "products/[storeId]",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4" },
-		bff: "/adm/api/products/4",
-		gateway: "/admin/sellers/4/products",
-	},
-	{
-		module: "products/[storeId]/batch-unpublish",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4" },
-		bff: "/adm/api/products/4/batch-unpublish",
-		gateway: "/admin/sellers/4/products/batch-unpublish",
-	},
-	{
-		module: "products/[storeId]/[productId]",
-		method: "GET",
-		handler: "GET",
-		params: { storeId: "4", productId: "77" },
-		bff: "/adm/api/products/4/77",
-		gateway: "/admin/sellers/4/products/77",
-	},
-	{
-		module: "products/[storeId]/[productId]",
-		method: "PATCH",
-		handler: "PATCH",
-		params: { storeId: "4", productId: "77" },
-		bff: "/adm/api/products/4/77",
-		gateway: "/admin/sellers/4/products/77",
-	},
-	{
-		module: "products/[storeId]/[productId]/publish",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4", productId: "77" },
-		bff: "/adm/api/products/4/77/publish",
-		gateway: "/admin/sellers/4/products/77/publish",
-	},
-	{
-		module: "products/[storeId]/[productId]/unpublish",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4", productId: "77" },
-		bff: "/adm/api/products/4/77/unpublish",
-		gateway: "/admin/sellers/4/products/77/unpublish",
-	},
-
-	{
 		module: "orders/[storeId]",
 		method: "GET",
 		handler: "GET",
@@ -277,7 +220,7 @@ test("沒有 credential cookie：401 且一次都不打 gateway", async () => {
 
 test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打 gateway", async () => {
 	const mutations = ROUTES.filter((route) => route.method !== "GET");
-	assert.ok(mutations.length >= 8, "mutation 路由數不對，這張表可能被改壞了");
+	assert.ok(mutations.length >= 3, "mutation 路由數不對，這張表可能被改壞了");
 	for (const route of mutations) {
 		const handler = await loadHandler(route);
 		for (const overrides of [
@@ -332,7 +275,7 @@ test("GET 也受同源保護以外的那道：保留 header 出現即拒絕", as
 test("path param 值域：不是數字／訂單編號的一律 400，且不組成上游 URL", async () => {
 	const cases: Array<{ route: RouteCase; params: Record<string, string> }> = [
 		{
-			route: ROUTES.find((r) => r.module === "products/[storeId]") as RouteCase,
+			route: ROUTES.find((r) => r.module === "orders/[storeId]") as RouteCase,
 			params: { storeId: "4/../../app/sellers/me" },
 		},
 		{
@@ -361,27 +304,6 @@ test("path param 值域：不是數字／訂單編號的一律 400，且不組�
 });
 
 test("query allow-list：列表鍵原樣轉送，未登記的鍵 400", async () => {
-	const products = ROUTES.find(
-		(r) => r.module === "products/[storeId]" && r.method === "GET",
-	) as RouteCase;
-
-	const allowed = stubFetch();
-	try {
-		const response = await (await loadHandler(products))(
-			buildRequest(products, { query: "?page=2&page_size=50&status=4004" }),
-			contextOf(products),
-		);
-		assert.equal(response.status, 200);
-		assert.ok(
-			allowed.calls[0].url.endsWith(
-				"/admin/sellers/4/products?page=2&page_size=50&status=4004",
-			),
-			allowed.calls[0].url,
-		);
-	} finally {
-		allowed.restore();
-	}
-
 	const orders = ROUTES.find(
 		(r) => r.module === "orders/[storeId]",
 	) as RouteCase;
@@ -430,7 +352,7 @@ test("query allow-list：列表鍵原樣轉送，未登記的鍵 400", async () 
 
 test("Idempotency-Key：合法轉送、畸形當場 400、缺席不代為生成", async () => {
 	const route = ROUTES.find(
-		(r) => r.module === "products/[storeId]/[productId]/publish",
+		(r) => r.module === "storefront/[storeId]/logo",
 	) as RouteCase;
 	const handler = await loadHandler(route);
 

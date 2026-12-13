@@ -191,7 +191,7 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 			return addressError(err)
 		}
 		if old.Version != input.ExpectedVersion {
-			return apperr.VersionConflict("地址已被修改")
+			return apperr.VersionConflict("the address was modified")
 		}
 		def := input.IsDefault || old.IsDefault
 		changed := old.ReceiverName != input.ReceiverName ||
@@ -220,7 +220,7 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 			Version:       input.ExpectedVersion,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.VersionConflict("地址已被修改")
+			return apperr.VersionConflict("the address was modified")
 		}
 		return err
 	})
@@ -245,7 +245,7 @@ func (service *Service) Delete(ctx context.Context, buyerID, addressID, expected
 		}
 		if _, err := queries.DeleteAddress(ctx, store.DeleteAddressParams{BuyerID: buyerID, AddressID: addressID, CheckVersion: expectedVersion != 0, ExpectedVersion: expectedVersion}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("地址已被修改")
+				return apperr.VersionConflict("the address was modified")
 			}
 			return err
 		}

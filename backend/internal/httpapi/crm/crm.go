@@ -95,8 +95,9 @@ func (h *App) ownStore(ctx context.Context, storeID int64) error {
 }
 
 var reasons = map[crm.Reason]apperr.Reason{
-	crm.ReasonTagNameTaken: apperr.ReasonCrmTagNameTaken,
-	crm.ReasonTagLimit:     apperr.ReasonCrmTagLimit,
+	crm.ReasonTagNameTaken:     apperr.ReasonCrmTagNameTaken,
+	crm.ReasonStoreTagLimit:    apperr.ReasonCrmStoreTagLimit,
+	crm.ReasonCustomerTagLimit: apperr.ReasonCrmCustomerTagLimit,
 }
 
 func (h *App) failure(err error, paths rpc.FieldPaths) error {
@@ -105,7 +106,7 @@ func (h *App) failure(err error, paths rpc.FieldPaths) error {
 	}
 	var ae *apperr.Error
 	if r, ok := reasons[h.reasonOf(err)]; ok && errors.As(err, &ae) {
-		ae.Reason = r
+		_ = ae.WithReason(r)
 	}
 	return rpc.WithFieldPaths(err, paths)
 }

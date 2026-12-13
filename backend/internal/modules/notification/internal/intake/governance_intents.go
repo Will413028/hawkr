@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -63,4 +64,14 @@ func socialAuthorBuyer(a social.Actor) (int64, bool) {
 
 func messageAuthorBuyer(kind im.PartyKind, id int64) (int64, bool) {
 	return id, kind == im.PartyBuyer
+}
+
+func delegationEndKind(r delegation.EndReason) string {
+	switch {
+	case r.Revokes():
+		return registry.DelegationEndKindRevoked
+	case r == delegation.EndExpired || r == delegation.EndIdleExpired:
+		return registry.DelegationEndKindExpired
+	}
+	return registry.DelegationEndKindEnded
 }

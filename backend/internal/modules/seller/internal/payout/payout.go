@@ -7,7 +7,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -21,14 +20,13 @@ type Identities interface {
 type Deps struct {
 	DB         *db.DB
 	Jobs       jobs.Enqueuer
-	Exposure   *exposure.Service
 	Identities Identities
 }
 
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
-	if d.DB == nil || d.Jobs == nil || d.Exposure == nil || d.Identities == nil {
+	if d.DB == nil || d.Jobs == nil || d.Identities == nil {
 		panic("seller/payout: missing dependency")
 	}
 	return &Service{d: d}
@@ -57,11 +55,13 @@ func (s *Service) Apply(ctx context.Context, c Change) error {
 	if err := s.d.Identities.RecordBankFingerprints(ctx, q, c.StoreID, c.Provider, c.Fingerprints, c.At); err != nil {
 		return err
 	}
+	if c.TransfersActive {
+		if err := stint.StampFirstExposed(ctx, q, c.StoreID, c.At); err != nil {
+			return err
+		}
+	}
 	if before == c.TransfersActive {
 		return nil
-	}
-	if err := s.d.Exposure.Announce(ctx, q, c.At, c.StoreID); err != nil {
-		return err
 	}
 	return stint.InvalidateByID(ctx, q, s.d.Jobs, c.StoreID)
 }

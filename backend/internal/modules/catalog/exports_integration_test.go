@@ -38,7 +38,7 @@ func TestProductCardsPublicAndIncludeInactive(t *testing.T) {
 	}
 	draft := f.create(storeA, acctA, f.input("草稿"))
 	deleted := f.create(storeA, acctA, f.input("已刪除"))
-	if err := f.m.DeleteProduct(f.ct, storeA, deleted.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeA, deleted.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	hidden := f.active(storeB, acctB, f.input("店家不可曝光"))
@@ -110,7 +110,7 @@ func TestProductStoreIDsIncludeInactiveButNotDeleted(t *testing.T) {
 	}
 	f.setExposable(storeB, false)
 	deleted := f.create(storeA, acctA, f.input("已刪除"))
-	if err := f.m.DeleteProduct(f.ct, storeA, deleted.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeA, deleted.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.m.ProductStoreIDs(f.ct, []uuid.UUID{active.ID, draft.ID, archived.ID, deleted.ID, uuid.NewV7()})
@@ -146,7 +146,7 @@ func TestStoresWithPublicProductsOnlyCountsActiveProductsOfExposableStores(t *te
 	f.active(hidden, acct4, f.input("不可曝光"))
 	f.setExposable(hidden, false)
 	del := f.active(onlyDeleted, acct5, f.input("已刪除"))
-	if err := f.m.DeleteProduct(f.ct, onlyDeleted, del.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, onlyDeleted, del.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.m.StoresWithPublicProducts(f.ct, f.clock())
@@ -178,7 +178,7 @@ func TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive(t *testing.T) {
 	}
 	draft := f.create(storeID, acct, stocked(f.input("草稿"), 1))
 	gone := f.active(storeID, acct, stocked(f.input("已刪除"), 4))
-	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	two := f.active(storeID, acct, func() ProductInput {
@@ -289,7 +289,7 @@ func TestFavoriteCountOnMissingAndDeletedProducts(t *testing.T) {
 	if err := f.m.AddFavorite(f.ct, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.AddFavorite(f.ct, p.ID); !errors.Is(err, ErrProductNotFound) {
@@ -336,7 +336,7 @@ func TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone := f.active(storeID, acct, stocked(f.input("已刪除"), 4))
-	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0); err != nil {
+	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	two := f.active(storeID, acct, func() ProductInput {

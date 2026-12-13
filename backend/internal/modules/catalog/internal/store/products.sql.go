@@ -12,21 +12,56 @@ import (
 	"uuid"
 )
 
+const adminProductStatusCounts = `-- name: AdminProductStatusCounts :many
+SELECT p.status, count(*)::integer AS total
+FROM catalog.products p
+WHERE p.deleted_at IS NULL
+  AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
+GROUP BY p.status
+`
+
+type AdminProductStatusCountsRow struct {
+	Status string
+	Total  int32
+}
+
+func (q *Queries) AdminProductStatusCounts(ctx context.Context, storeID *int64) ([]AdminProductStatusCountsRow, error) {
+	rows, err := q.db.Query(ctx, adminProductStatusCounts, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminProductStatusCountsRow{}
+	for rows.Next() {
+		var i AdminProductStatusCountsRow
+		if err := rows.Scan(&i.Status, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countAdminProducts = `-- name: CountAdminProducts :one
 SELECT count(*)::integer
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
   AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
-  AND ($2::text = '' OR p.searchable_text ILIKE $2::text)
+  AND ($2::text IS NULL OR p.status = $2::text)
+  AND ($3::text = '' OR p.searchable_text ILIKE $3::text)
 `
 
 type CountAdminProductsParams struct {
 	StoreID      *int64
+	Status       *string
 	QueryPattern string
 }
 
 func (q *Queries) CountAdminProducts(ctx context.Context, arg CountAdminProductsParams) (int32, error) {
-	row := q.db.QueryRow(ctx, countAdminProducts, arg.StoreID, arg.QueryPattern)
+	row := q.db.QueryRow(ctx, countAdminProducts, arg.StoreID, arg.Status, arg.QueryPattern)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -297,28 +332,6 @@ func (q *Queries) GetOwnProduct(ctx context.Context, arg GetOwnProductParams) (G
 	return i, err
 }
 
-const getProductByRequest = `-- name: GetProductByRequest :one
-SELECT id, request_hash, deleted_at FROM catalog.products WHERE store_id = $1 AND request_id = $2
-`
-
-type GetProductByRequestParams struct {
-	StoreID   int64
-	RequestID *uuid.UUID
-}
-
-type GetProductByRequestRow struct {
-	ID          uuid.UUID
-	RequestHash []byte
-	DeletedAt   *time.Time
-}
-
-func (q *Queries) GetProductByRequest(ctx context.Context, arg GetProductByRequestParams) (GetProductByRequestRow, error) {
-	row := q.db.QueryRow(ctx, getProductByRequest, arg.StoreID, arg.RequestID)
-	var i GetProductByRequestRow
-	err := row.Scan(&i.ID, &i.RequestHash, &i.DeletedAt)
-	return i, err
-}
-
 const getPublicProduct = `-- name: GetPublicProduct :one
 SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
@@ -431,11 +444,10 @@ func (q *Queries) InsertOptionValue(ctx context.Context, arg InsertOptionValuePa
 	return err
 }
 
-const insertProduct = `-- name: InsertProduct :execrows
-INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, searchable_text, low_stock_threshold, request_id, request_hash, created_at, updated_at)
+const insertProduct = `-- name: InsertProduct :exec
+INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, searchable_text, low_stock_threshold, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $13, $14, $14)
-ON CONFLICT DO NOTHING
+        $8, $9, $10, $11, $12, $12)
 `
 
 type InsertProductParams struct {
@@ -450,13 +462,11 @@ type InsertProductParams struct {
 	MaxPrice          int64
 	SearchableText    string
 	LowStockThreshold *int32
-	RequestID         *uuid.UUID
-	RequestHash       []byte
 	Now               time.Time
 }
 
-func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertProduct,
+func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) error {
+	_, err := q.db.Exec(ctx, insertProduct,
 		arg.ID,
 		arg.StoreID,
 		arg.CategoryID,
@@ -468,14 +478,9 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (i
 		arg.MaxPrice,
 		arg.SearchableText,
 		arg.LowStockThreshold,
-		arg.RequestID,
-		arg.RequestHash,
 		arg.Now,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	return err
 }
 
 const insertProductHashtag = `-- name: InsertProductHashtag :exec
@@ -574,15 +579,17 @@ FROM (
     WHERE p.deleted_at IS NULL
       AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
       AND ($2::text = '' OR p.searchable_text ILIKE $2::text)
-      AND ($3::timestamptz IS NULL OR (p.created_at, p.id) < ($3::timestamptz, $4::uuid))
+      AND ($3::text IS NULL OR p.status = $3::text)
+      AND ($4::timestamptz IS NULL OR (p.created_at, p.id) < ($4::timestamptz, $5::uuid))
 ) t
 ORDER BY t.created_at DESC, t.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListAdminProductsParams struct {
 	StoreID      *int64
 	QueryPattern string
+	Status       *string
 	AfterAt      *time.Time
 	AfterID      *uuid.UUID
 	RowLimit     int32
@@ -616,6 +623,7 @@ func (q *Queries) ListAdminProducts(ctx context.Context, arg ListAdminProductsPa
 	rows, err := q.db.Query(ctx, listAdminProducts,
 		arg.StoreID,
 		arg.QueryPattern,
+		arg.Status,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.RowLimit,
@@ -1733,22 +1741,6 @@ func (q *Queries) LockProductForEvidence(ctx context.Context, id uuid.UUID) (Loc
 	var i LockProductForEvidenceRow
 	err := row.Scan(&i.ID, &i.StoreID)
 	return i, err
-}
-
-const ownProductDeleted = `-- name: OwnProductDeleted :one
-SELECT EXISTS (SELECT 1 FROM catalog.products WHERE id = $1 AND store_id = $2 AND deleted_at IS NOT NULL)
-`
-
-type OwnProductDeletedParams struct {
-	ID      uuid.UUID
-	StoreID int64
-}
-
-func (q *Queries) OwnProductDeleted(ctx context.Context, arg OwnProductDeletedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, ownProductDeleted, arg.ID, arg.StoreID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const recomputePriceRange = `-- name: RecomputePriceRange :execrows

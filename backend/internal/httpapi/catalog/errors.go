@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -55,12 +56,13 @@ func inputPaths(prefix string) rpc.FieldPaths {
 }
 
 var (
-	createPaths     = merge(inputPaths("product."), rpc.FieldPaths{"RequestID": "request_id"})
+	createPaths     = inputPaths("product.")
 	updatePaths     = merge(inputPaths("product."), rpc.FieldPaths{"Etag": "etag"})
 	statusPaths     = rpc.FieldPaths{"Status": "status", "Etag": "etag"}
 	deletePaths     = rpc.FieldPaths{"Etag": "etag"}
 	adjustPaths     = rpc.FieldPaths{"RequestID": "request_id", "Delta": "delta"}
 	setPaths        = rpc.FieldPaths{"RequestID": "request_id", "Quantity": "quantity"}
+	batchPaths      = rpc.FieldPaths{"Items": "items", "Etag": "items[].etag"}
 	sellerListPaths = rpc.FieldPaths{"Status": "filter.status", "StockStatus": "filter.stock_status"}
 	publicListPaths = rpc.FieldPaths{"Sort": "sort", "Hashtags": "filter.hashtags"}
 	noPaths         = rpc.FieldPaths{}
@@ -118,7 +120,7 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 	case errors.Is(err, catalog.ErrCollectionNotFound):
 		return apperr.NotFound("找不到這個商品集合")
 	case errors.Is(err, catalog.ErrCollectionVersionConflict):
-		return apperr.VersionConflict("商品集合已經被修改，請重新讀取後再送出")
+		return apperr.VersionConflict("the product set was modified")
 	case errors.Is(err, catalog.ErrCollectionCursorStale):
 		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"PageToken"}, "商品集合已經變更，請從第一頁重新讀取"), rpc.FieldPaths{"PageToken": "page_token"})
 	case errors.Is(err, catalog.ErrEvidenceSnapshotNotFound):
@@ -126,41 +128,39 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 	case errors.Is(err, catalog.ErrSkuNotFound):
 		return apperr.NotFound("找不到這個規格")
 	case errors.Is(err, catalog.ErrProductNotPurchasable):
-		return apperr.FailedPrecondition("這個商品目前無法購買").WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	case errors.As(err, &batchConflict):
 		ids := batchConflict.SortedIDs()
 		text := make([]string, len(ids))
 		for i, id := range ids {
 			text[i] = id.String()
 		}
-		return apperr.VersionConflict("有 %d 個商品已經被修改，請重新讀取後再送出", len(ids)).WithMetadata("conflictingProductIds", strings.Join(text, ","))
+		return apperr.VersionConflict("%d products were modified", len(ids)).WithMetadata("conflictingProductIds", strings.Join(text, ","))
 	case errors.As(err, &batchDrafts):
 		text := make([]string, len(batchDrafts.ProductIDs))
 		for i, id := range batchDrafts.ProductIDs {
 			text[i] = id.String()
 		}
-		return apperr.FailedPrecondition("有 %d 個商品是草稿，草稿沒有上架過、不能下架", len(text)).
+		return apperr.FailedPrecondition("%d products are drafts that were never published and cannot be unpublished", len(text)).
 			WithReason(apperr.ReasonProductNotPublished).WithMetadata("notPublishedProductIds", strings.Join(text, ","))
 	case errors.Is(err, catalog.ErrNotPublished):
-		return apperr.FailedPrecondition("草稿沒有上架過，不能下架").WithReason(apperr.ReasonProductNotPublished)
-	case errors.Is(err, catalog.ErrCreateReplayed):
-		return apperr.FailedPrecondition("這個 request_id 已經用來建立過這家店的商品，請改用新的 request_id")
+		return apperr.FailedPrecondition("a draft that was never published cannot be unpublished").WithReason(apperr.ReasonProductNotPublished)
 	case errors.Is(err, catalog.ErrVersionConflict):
-		return apperr.VersionConflict("商品已經被修改，請重新讀取後再送出")
+		return apperr.VersionConflict("the product was modified")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):
-		return apperr.FailedPrecondition("上架中的商品至少要有一張主圖")
+		return apperr.FailedPrecondition("%s", catalog.ActiveRequiresGalleryImageText(ctx))
 	case errors.Is(err, catalog.ErrActiveMeasure):
-		return apperr.FailedPrecondition("商品有進行中的下架措施，暫時不能重新上架").WithReason(apperr.ReasonProductHasActiveMeasure)
+		return apperr.FailedPrecondition("the product has an active takedown measure and cannot be republished").WithReason(apperr.ReasonProductHasActiveMeasure)
 	case errors.Is(err, catalog.ErrMatchReviewPending):
-		return apperr.FailedPrecondition("%s", catalog.MatchReviewPendingMessage(ctx)).WithReason(apperr.ReasonContentMatchReviewPending)
-	case errors.Is(err, catalog.ErrIdempotencyKeyReused):
-		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求"), paths)
+		return apperr.FailedPrecondition("the product has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	case errors.As(err, &shortage):
-		return apperr.FailedPrecondition("調整後的庫存不得小於 0")
+		return apperr.FailedPrecondition("%s", catalog.StockBelowZeroText(ctx))
 	case errors.As(err, &mismatch):
-		return apperr.FailedPrecondition("庫存已經變動（現在是 %d），請重新讀取後再設定", mismatch.Current)
+		return apperr.VersionConflict("the stock of the sku is not the expected quantity").
+			WithMetadata("conflictTarget", "stock").
+			WithMetadata("currentQuantity", strconv.FormatInt(int64(mismatch.Current), 10))
 	case errors.Is(err, catalog.ErrInvalidStockInput):
-		return apperr.InvalidInput("庫存的數量不合法")
+		return apperr.InvalidInput("%s", catalog.StockQuantityInvalidText(ctx))
 	}
 	return err
 }

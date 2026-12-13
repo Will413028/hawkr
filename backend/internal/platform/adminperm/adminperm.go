@@ -17,6 +17,7 @@ const (
 	BuyerBuyerStatsGet                     Permission = "buyer.buyer_stats.get"
 	CatalogProductsList                    Permission = "catalog.products.list"
 	CatalogProductsGet                     Permission = "catalog.products.get"
+	CatalogProductStatsGet                 Permission = "catalog.product_stats.get"
 	CatalogEvidenceSnapshotsGet            Permission = "catalog.evidence_snapshots.get"
 	CatalogCollectionsList                 Permission = "catalog.collections.list"
 	CatalogCollectionsGet                  Permission = "catalog.collections.get"
@@ -44,6 +45,18 @@ const (
 	CouponSellerQuotasGet                  Permission = "coupon.seller_quotas.get"
 	CouponSellerQuotasUpdate               Permission = "coupon.seller_quotas.update"
 	DelegationSessionsCreate               Permission = "delegation.sessions.create"
+	DelegationSessionsPreflight            Permission = "delegation.sessions.preflight"
+	DelegationSessionsList                 Permission = "delegation.sessions.list"
+	DelegationSessionsGet                  Permission = "delegation.sessions.get"
+	DelegationSessionsRevoke               Permission = "delegation.sessions.revoke"
+	DelegationAuditLogsList                Permission = "delegation.audit_logs.list"
+	DelegationCapabilitiesList             Permission = "delegation.capabilities.list"
+	DelegationAuthorizationsList           Permission = "delegation.authorizations.list"
+	DelegationAuthorizationsGet            Permission = "delegation.authorizations.get"
+	DelegationAuthorizationsCreate         Permission = "delegation.authorizations.create"
+	DelegationAuthorizationsUpdate         Permission = "delegation.authorizations.update"
+	DelegationAuthorizationsRevoke         Permission = "delegation.authorizations.revoke"
+	DelegationAuthorizationHistoryList     Permission = "delegation.authorization_history.list"
 	IdentityAccountsList                   Permission = "identity.accounts.list"
 	IdentityAccountsGet                    Permission = "identity.accounts.get"
 	IdentityAccountsDelete                 Permission = "identity.accounts.delete"
@@ -76,6 +89,7 @@ const (
 	ReviewQueueItemsList                   Permission = "reviewqueue.items.list"
 	SellerStoresList                       Permission = "seller.stores.list"
 	SellerStoresGet                        Permission = "seller.stores.get"
+	SellerStoresBatchGet                   Permission = "seller.stores.batch_get"
 	SellerStoreStatsGet                    Permission = "seller.store_stats.get"
 	SellerStoreOnboardingGet               Permission = "seller.store_onboarding.get"
 	SellerKYCApplicationsList              Permission = "seller.kyc_applications.list"
@@ -146,14 +160,14 @@ func Catalog() []Permission {
 	return []Permission{
 		BizcalendarHolidayCalendarsImport, BizcalendarHolidayCalendarsPreview, BizcalendarHolidayCalendarCoveragesGet,
 		BuyerBuyerStatsGet,
-		CatalogProductsList, CatalogProductsGet, CatalogEvidenceSnapshotsGet,
+		CatalogProductsList, CatalogProductsGet, CatalogProductStatsGet, CatalogEvidenceSnapshotsGet,
 		CatalogCollectionsList, CatalogCollectionsGet, CatalogCollectionsCreate, CatalogCollectionsUpdate, CatalogCollectionsDelete,
 		DiscoveryHomeLayoutGet, DiscoveryHomeLayoutReplace,
 		ContentBannersList, ContentBannersGet, ContentBannersCreate, ContentBannersUpdate, ContentBannersDelete,
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
 		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
-		DelegationSessionsCreate,
+		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList,
 		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
@@ -163,7 +177,7 @@ func Catalog() []Permission {
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
 		PaymentPaymentsList, PaymentTransfersList, PaymentRefundsList, PaymentAnomaliesResolve,
 		ReviewQueueItemsList,
-		SellerStoresList, SellerStoresGet,
+		SellerStoresList, SellerStoresGet, SellerStoresBatchGet,
 		SellerStoreStatsGet, SellerStoreOnboardingGet,
 		SellerKYCApplicationsList, SellerKYCApplicationsGet, SellerKYCApplicationsApprove, SellerKYCApplicationsReject,
 		SellerKYCApplicationsRequery,

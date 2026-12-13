@@ -1,14 +1,15 @@
 
 -- name: InsertStockOperation :execrows
-INSERT INTO catalog.stock_operations (id, idempotency_key, kind, store_id, deduct_operation_id, request_hash, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(idempotency_key), sqlc.arg(kind), sqlc.narg(store_id), sqlc.narg(deduct_operation_id), sqlc.narg(request_hash), sqlc.arg(now))
+INSERT INTO catalog.stock_operations (id, idempotency_key, kind, store_id, deduct_operation_id, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(idempotency_key)::text, sqlc.arg(kind), sqlc.narg(store_id), sqlc.narg(deduct_operation_id), sqlc.arg(now))
 ON CONFLICT DO NOTHING;
 
--- name: GetStockOperationByKey :one
-SELECT * FROM catalog.stock_operations WHERE idempotency_key = sqlc.arg(idempotency_key) AND store_id IS NULL;
+-- name: InsertStoreStockOperation :exec
+INSERT INTO catalog.stock_operations (id, kind, store_id, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(store_id)::bigint, sqlc.arg(now));
 
--- name: GetStoreStockOperationByKey :one
-SELECT * FROM catalog.stock_operations WHERE store_id = sqlc.arg(store_id)::bigint AND idempotency_key = sqlc.arg(idempotency_key);
+-- name: GetStockOperationByKey :one
+SELECT * FROM catalog.stock_operations WHERE idempotency_key = sqlc.arg(idempotency_key)::text AND store_id IS NULL;
 
 -- name: LockStockOperation :one
 SELECT * FROM catalog.stock_operations WHERE id = sqlc.arg(id) AND kind = 'DEDUCT' FOR UPDATE;
@@ -61,7 +62,7 @@ WHERE s.id = sqlc.arg(id) AND s.deleted_at IS NULL
   AND s.stock_qty = sqlc.arg(expected)::integer;
 
 -- name: GetOwnLiveSku :one
-SELECT s.id, s.stock_qty FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
+SELECT s.id, s.product_id, s.stock_qty FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
 WHERE s.id = sqlc.arg(id) AND s.deleted_at IS NULL AND p.store_id = sqlc.arg(store_id) AND p.deleted_at IS NULL;
 
 -- name: SkuInStore :one

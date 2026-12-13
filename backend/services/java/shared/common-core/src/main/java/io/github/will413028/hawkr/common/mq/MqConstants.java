@@ -14,8 +14,6 @@ public final class MqConstants {
 
     public static final String EXCHANGE_ACCOUNT = "hawkr.account";
 
-    public static final String EXCHANGE_PRODUCT = "hawkr.product";
-
     public static final String EXCHANGE_PRODUCT_DLX = "hawkr.product.dlx";
 
     public static final String EXCHANGE_ORDER_DLX = "hawkr.order.dlx";
@@ -41,14 +39,7 @@ public final class MqConstants {
     public static final String ROUTING_KEY_PRODUCT_RESTOCK = "product.restock";
     public static final String ROUTING_KEY_PRODUCT_RESTOCK_TARGET = "product.restock.target";
 
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_VERIFY_REQUESTED =
-            "product.certification.verify.requested";
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_APPROVED = "product.certification.approved";
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_REJECTED = "product.certification.rejected";
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_REVOKED = "product.certification.revoked";
     public static final String ROUTING_KEY_ACCOUNT_DELETED = "account.deleted";
-
-    public static final String ROUTING_KEY_SELLER_DELETED = "seller.deleted";
 
     public static final String ROUTING_KEY_BUYER_DELETED = "buyer.deleted";
 
@@ -56,8 +47,6 @@ public final class MqConstants {
     public static final String ROUTING_KEY_SELLER_UNSUSPENDED = "seller.unsuspended";
 
     public static final String ROUTING_KEY_SELLER_EXPOSURE_CHANGED = "seller.exposure.changed";
-    public static final String QUEUE_PRODUCT_SELLER_EXPOSURE_CHANGED = "product.seller.exposure.changed";
-    public static final String QUEUE_PRODUCT_SELLER_EXPOSURE_CHANGED_DLQ = "product.seller.exposure.changed.dlq";
 
     public static final String QUEUE_ORDER_SELLER_SUSPENDED = "order.seller.suspended";
     public static final String QUEUE_ORDER_SELLER_SUSPENDED_DLQ = "order.seller.suspended.dlq";
@@ -122,20 +111,6 @@ public final class MqConstants {
     public static final String QUEUE_ORDER_AFTERSALES_COUNTDOWN_DLQ = "order.aftersales.countdown.dlq";
     public static final String QUEUE_ORDER_REVIEW_CREATED_DLQ = "order.review.created.dlq";
 
-    public static final String QUEUE_PRODUCT_ORDER_CANCELLED = "product.order.cancelled";
-    public static final String QUEUE_PRODUCT_ORDER_CANCELLED_DLQ = "product.order.cancelled.dlq";
-
-    public static final String QUEUE_PRODUCT_ORDER_SALES_ACCUMULATED = "product.order.sales.accumulated";
-    public static final String QUEUE_PRODUCT_ORDER_SALES_ACCUMULATED_DLQ = "product.order.sales.accumulated.dlq";
-
-    public static final String QUEUE_PRODUCT_BUYER_FAVORITE_ADDED = "product.buyer.favorite.added";
-    public static final String QUEUE_PRODUCT_BUYER_FAVORITE_ADDED_DLQ = "product.buyer.favorite.added.dlq";
-
-    public static final String QUEUE_PRODUCT_BUYER_FAVORITE_REMOVED = "product.buyer.favorite.removed";
-    public static final String QUEUE_PRODUCT_BUYER_FAVORITE_REMOVED_DLQ = "product.buyer.favorite.removed.dlq";
-
-    public static final String QUEUE_PRODUCT_SELLER_DELETED = "product.seller.deleted";
-    public static final String QUEUE_PRODUCT_SELLER_DELETED_DLQ = "product.seller.deleted.dlq";
     public static final String EVENT_TYPE_MEMBER_REGISTERED = "MEMBER_REGISTERED";
     public static final String EVENT_TYPE_MEMBER_PROFILE_UPDATED = "MEMBER_PROFILE_UPDATED";
     public static final String EVENT_TYPE_MEMBER_PASSWORD_CHANGED = "MEMBER_PASSWORD_CHANGED";
@@ -202,12 +177,6 @@ public final class MqConstants {
     public static final String ROUTING_KEY_REVIEW_CREATED = "review.created";
     public static final String ROUTING_KEY_REVIEW_HIDDEN = "review.hidden";
     public static final String QUEUE_ORDER_REVIEW_CREATED = "order.review.created";
-
-    public static final String QUEUE_PRODUCT_REVIEW_STATS = "product.review.stats";
-    public static final String QUEUE_PRODUCT_REVIEW_STATS_DLQ = "product.review.stats.dlq";
-
-    public static final String QUEUE_PRODUCT_CERTIFICATION_VERIFY = "product.certification.verify";
-    public static final String QUEUE_PRODUCT_CERTIFICATION_VERIFY_DLQ = "product.certification.verify.dlq";
 
     public static final String ROUTING_KEY_CUSTOMER_STATUS_CHANGED = "seller.customer.status.changed";
     public static final String ROUTING_KEY_CUSTOMER_TAGGED = "seller.customer.tagged";

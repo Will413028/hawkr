@@ -33,6 +33,10 @@ service SellerAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  rpc BatchGetStores(BatchGetStoresRequest) returns (BatchGetStoresResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
   rpc GetStore(GetStoreRequest) returns (GetStoreResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -236,6 +240,14 @@ message GetStoreStatsResponse {
   int32 new_stores_this_month = 4;
   // 商家認證申請在後台待辦裡的店家數（審核中、店家營運中、帳號沒有停權），與 ListStoresRequest.kyc_awaiting_review 同一個成員。
   int32 kyc_awaiting_review_stores = 5;
+}
+
+message BatchGetStoresRequest {
+  repeated string ids = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message BatchGetStoresResponse {
+  repeated Store stores = 1;
 }
 
 message GetStoreRequest {

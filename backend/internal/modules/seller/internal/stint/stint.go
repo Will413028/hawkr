@@ -309,6 +309,16 @@ func Invalidate(ctx context.Context, enqueuer jobs.Enqueuer, row store.SellerSto
 	return enqueuer.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil)
 }
 
+func StampFirstExposed(ctx context.Context, q *store.Queries, storeID int64, now time.Time) error {
+	_, err := q.StampFirstExposedIfExposableByStore(ctx, store.StampFirstExposedIfExposableByStoreParams{StoreID: storeID, Now: now})
+	return err
+}
+
+func StampFirstExposedByAccount(ctx context.Context, q *store.Queries, accountID int64, now time.Time) error {
+	_, err := q.StampFirstExposedIfExposableByAccount(ctx, store.StampFirstExposedIfExposableByAccountParams{AccountID: accountID, Now: now})
+	return err
+}
+
 func InvalidateByID(ctx context.Context, q *store.Queries, enqueuer jobs.Enqueuer, storeID int64) error {
 	row, err := q.StoreByID(ctx, storeID)
 	if err != nil {

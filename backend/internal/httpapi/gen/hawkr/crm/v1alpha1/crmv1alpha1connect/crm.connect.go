@@ -77,7 +77,7 @@ type CrmAppServiceClient interface {
 	// UpdateCustomer 修改客戶的分類（update_mask 只能列 type；值 NORMAL 或 VIP，UNSPECIFIED 回 invalid_argument）。update_mask 沒有列 type 回 invalid_argument。
 	// 這家店沒有這位客戶回 not_found。
 	UpdateCustomer(context.Context, *connect.Request[v1alpha1.UpdateCustomerRequest]) (*connect.Response[v1alpha1.UpdateCustomerResponse], error)
-	// CreateTag 建立標籤，名稱去掉前後空白後 1 到 50 個字元。同店已有同名標籤回 already_exists 與 CRM_TAG_NAME_TAKEN；每家店最多 200 個標籤，超過回 failed_precondition 與 CRM_TAG_LIMIT。
+	// CreateTag 建立標籤，名稱去掉前後空白後 1 到 50 個字元。同店已有同名標籤回 already_exists 與 CRM_TAG_NAME_TAKEN；每家店最多 200 個標籤，超過回 failed_precondition 與 CRM_STORE_TAG_LIMIT。
 	CreateTag(context.Context, *connect.Request[v1alpha1.CreateTagRequest]) (*connect.Response[v1alpha1.CreateTagResponse], error)
 	// ListTags 列出店家全部的標籤，名稱升序，不分頁（每家店最多 200 個）。
 	ListTags(context.Context, *connect.Request[v1alpha1.ListTagsRequest]) (*connect.Response[v1alpha1.ListTagsResponse], error)
@@ -86,7 +86,7 @@ type CrmAppServiceClient interface {
 	// DeleteTag 刪標籤，它在客戶身上的關聯一併刪除。標籤不存在回 not_found。
 	DeleteTag(context.Context, *connect.Request[v1alpha1.DeleteTagRequest]) (*connect.Response[v1alpha1.DeleteTagResponse], error)
 	// AddCustomerTags 替客戶貼上一批標籤，名稱不存在的先建立，已貼的不重複；一次 1 到 20 個名稱。整批原子：任何一步失敗都沒有寫入。每位客戶最多 20 個標籤、每家店最多 200 個標籤，
-	// 超過回 failed_precondition 與 CRM_TAG_LIMIT。這家店沒有這位客戶回 not_found。回傳貼完之後的客戶。
+	// 超過依序回 failed_precondition 與 CRM_STORE_TAG_LIMIT、CRM_CUSTOMER_TAG_LIMIT。這家店沒有這位客戶回 not_found。回傳貼完之後的客戶。
 	AddCustomerTags(context.Context, *connect.Request[v1alpha1.AddCustomerTagsRequest]) (*connect.Response[v1alpha1.AddCustomerTagsResponse], error)
 	// RemoveCustomerTag 移除客戶身上的一個標籤，客戶本來就沒有這個標籤時也成功。這家店沒有這位客戶回 not_found。回傳移除之後的客戶。
 	RemoveCustomerTag(context.Context, *connect.Request[v1alpha1.RemoveCustomerTagRequest]) (*connect.Response[v1alpha1.RemoveCustomerTagResponse], error)
@@ -236,7 +236,7 @@ type CrmAppServiceHandler interface {
 	// UpdateCustomer 修改客戶的分類（update_mask 只能列 type；值 NORMAL 或 VIP，UNSPECIFIED 回 invalid_argument）。update_mask 沒有列 type 回 invalid_argument。
 	// 這家店沒有這位客戶回 not_found。
 	UpdateCustomer(context.Context, *connect.Request[v1alpha1.UpdateCustomerRequest]) (*connect.Response[v1alpha1.UpdateCustomerResponse], error)
-	// CreateTag 建立標籤，名稱去掉前後空白後 1 到 50 個字元。同店已有同名標籤回 already_exists 與 CRM_TAG_NAME_TAKEN；每家店最多 200 個標籤，超過回 failed_precondition 與 CRM_TAG_LIMIT。
+	// CreateTag 建立標籤，名稱去掉前後空白後 1 到 50 個字元。同店已有同名標籤回 already_exists 與 CRM_TAG_NAME_TAKEN；每家店最多 200 個標籤，超過回 failed_precondition 與 CRM_STORE_TAG_LIMIT。
 	CreateTag(context.Context, *connect.Request[v1alpha1.CreateTagRequest]) (*connect.Response[v1alpha1.CreateTagResponse], error)
 	// ListTags 列出店家全部的標籤，名稱升序，不分頁（每家店最多 200 個）。
 	ListTags(context.Context, *connect.Request[v1alpha1.ListTagsRequest]) (*connect.Response[v1alpha1.ListTagsResponse], error)
@@ -245,7 +245,7 @@ type CrmAppServiceHandler interface {
 	// DeleteTag 刪標籤，它在客戶身上的關聯一併刪除。標籤不存在回 not_found。
 	DeleteTag(context.Context, *connect.Request[v1alpha1.DeleteTagRequest]) (*connect.Response[v1alpha1.DeleteTagResponse], error)
 	// AddCustomerTags 替客戶貼上一批標籤，名稱不存在的先建立，已貼的不重複；一次 1 到 20 個名稱。整批原子：任何一步失敗都沒有寫入。每位客戶最多 20 個標籤、每家店最多 200 個標籤，
-	// 超過回 failed_precondition 與 CRM_TAG_LIMIT。這家店沒有這位客戶回 not_found。回傳貼完之後的客戶。
+	// 超過依序回 failed_precondition 與 CRM_STORE_TAG_LIMIT、CRM_CUSTOMER_TAG_LIMIT。這家店沒有這位客戶回 not_found。回傳貼完之後的客戶。
 	AddCustomerTags(context.Context, *connect.Request[v1alpha1.AddCustomerTagsRequest]) (*connect.Response[v1alpha1.AddCustomerTagsResponse], error)
 	// RemoveCustomerTag 移除客戶身上的一個標籤，客戶本來就沒有這個標籤時也成功。這家店沒有這位客戶回 not_found。回傳移除之後的客戶。
 	RemoveCustomerTag(context.Context, *connect.Request[v1alpha1.RemoveCustomerTagRequest]) (*connect.Response[v1alpha1.RemoveCustomerTagResponse], error)

@@ -546,6 +546,7 @@ type SellerStore struct {
 	OnboardingCompleted bool
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	PublicUpdatedAt     *time.Time
 	PiiPurgedAt         *time.Time
 	FirstExposedAt      *time.Time
 	CurrentClosedAt     *time.Time
@@ -565,13 +566,6 @@ type SellerStoreClosure struct {
 	ClosedByMeasureID *uuid.UUID
 	ReopenedAt        *time.Time
 	OpenClosedAt      *time.Time
-}
-
-type SellerStoreExposure struct {
-	StoreID            int64
-	Exposable          bool
-	Version            int64
-	ExposableChangedAt *time.Time
 }
 
 type SellerStoreRequirementFlag struct {

@@ -8,7 +8,6 @@
 - 採購自訂品項：`ClarifyQuestionCard` 使用正式 `Input`、`Textarea` 與 `Button`，整理描述、字數與單價單位。`crop_disambiguation` 僅含 `crop-other` 時直接顯示表單；有其他候選時保留原選項與展開操作。公開 props 不變，`onSubmitCropOther({ description, priceAmount })` 仍提交 trim 後字串，兩欄非空、非 pending 且有 callback 才能送出；不新增價格格式契約。`ClarifyQuestionCard.browser.test.tsx` 以固定資料驗證，沒有真實交易或 API 請求。
 - 共用欄位：`Input`、`Textarea`、`Select` 預設改為 App 對齊的描邊外觀，包含尺寸、浮動標籤、焦點、錯誤與停用狀態；`Input.browser.test.tsx` 覆蓋 App 外觀、大字級及保留變體。完整差異見 [跨平台契約](../design-system/cross-platform.md)。預設外觀與尺寸改變依維護規範記為 major 意圖；需維持舊畫面的使用端應明確指定變體，並檢查固定高度與密集布局。
 - 貼文輸入：高亮文字與 textarea 使用相同排版和捲動範圍，hashtag 不再因字重不同而偏離游標；`PostContent.browser.test.tsx` 覆蓋原畫面、浮動標籤、輸入選取、長文捲動、深色及窄版大字級，記為相容修正。
-- 商品描述：分組工具列、格式整理、閱讀預覽、放大編輯、可靠的刪除與復原、文字色盤，以及沒有說明欄的圖片上傳、重試與替換；詳細操作及本機驗證見 [商品描述編輯器驗證](./description-editor-validation.md)。
 
 ## 2026-09-12 採購自訂品項卡本機驗證
 
@@ -47,8 +46,6 @@
 上表是首次本機驗證紀錄；當時尚未執行遠端 CI 或部署。完整網站 `tsc --noEmit` 原設定會掃到本機 `output/playwright` 歷史診斷檔，含已不存在的臨時路徑；當時使用已移除的獨立 tsconfig 檢查元件庫及其 imports，未改寫或刪除歷史檔案。
 
 ## 重現與維護
-
-商品描述編輯器後續修正、色盤操作與最新測試範圍，見 [商品描述編輯器驗證](./description-editor-validation.md)。
 
 Web 元件行為測試是各元件旁的 `*.browser.test.tsx`（`pnpm test:browser`），本機不跑，由 CI 的 `website e2e` workflow 的 `元件 browser 測試` job 執行；a11y 由 Playwright e2e 的 axe 掃描（`tests/e2e/helpers/axe.ts`）守。原有 `pnpm test` 維持單元測試，不含 browser project。兩 App 的元件目錄在各 App 目錄以 `bash scripts/component-catalog.sh run` 獨立執行（見各 App 的 `docs/component-library.md`）。
 

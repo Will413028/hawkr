@@ -69,14 +69,6 @@ func HideTextInvalid() uitext.Message {
 	return uitext.Message{Text: "理由不是有效的文字", Locale: uitext.ZhTW}
 }
 
-func ImChatBlocked(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Messages cannot be sent in this conversation", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "無法傳送訊息", Locale: uitext.ZhTW}
-}
-
 func ImConversationNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -141,14 +133,6 @@ func ImPresenceTooMany(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "一次查詢的對話過多", Locale: uitext.ZhTW}
 }
 
-func ImReceiverDeleted(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The recipient's account has been deleted", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "對方帳號已刪除，無法傳送訊息", Locale: uitext.ZhTW}
-}
-
 func ImRequestIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -165,36 +149,12 @@ func ImRequestIdReused(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。", Locale: uitext.ZhTW}
 }
 
-func ImSelfMessageNotAllowed(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "You cannot message yourself", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "不能傳訊息給自己", Locale: uitext.ZhTW}
-}
-
-func ImSellerSuspended(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This seller account is suspended and cannot send messages", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "賣家帳號停權中，無法傳送訊息", Locale: uitext.ZhTW}
-}
-
 func ImSenderInactive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "Your account is being deleted and cannot send messages", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "帳號刪除中，無法傳送訊息", Locale: uitext.ZhTW}
-}
-
-func ImStoreClosed(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This store is closed and messages cannot be sent", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這家店已停止營業，無法傳送訊息", Locale: uitext.ZhTW}
 }
 
 func ImStreamLimit(l uitext.Locale) uitext.Message {

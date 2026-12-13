@@ -23,7 +23,7 @@ TMP_DIR="$(mktemp -d)"
 MD_FILES=("$MD_DIR/business-status-codes.md" "$MD_DIR/business-type-codes.md" "$MD_DIR/internal-technical-codes.md")
 ERROR_MD_FILE="$MD_DIR/error-codes.md"
 
-GO_LABEL_ENUMS=(ProductStatus PostPublishStatus OrderStatus DelegationReasonCode DelegationAuditAction DelegationAuthorizationAction CertificationType)
+GO_LABEL_ENUMS=(ProductStatus PostPublishStatus OrderStatus CertificationType)
 
 GO_REGISTRY_ENUMS=(
     CommonStatus
@@ -61,14 +61,11 @@ ADMIN_ENUMS=(
     ShippingMethod ShippingTemperature ShippingFeePayer WeightUnit ShippingStatus
     CommerceModel CollectionModel FulfillmentMode InvoiceModel
     ShippingType ReceiptStatus
-    ProviderSource DelegationAuditAction
+    ProviderSource
     SellerSuspensionReason AfterSalePlatformDecisionOutcome
     ProductStatus ProductPublicationState
     ReportStatus ReportTargetType ReportReasonCode ReportResolveAction
-    CertificationType ProductCertificationStatus ProductCertificationSource
-    ProductCertificationGovVerifyState ProductCertificationValidity
-    ProductCertificationReviewAction ProductCertificationActorRole
-    ProductCertificationRejectReason
+    CertificationType
     InvoiceDocumentStatus InvoiceOperationStatus InvoiceAdjustmentStatus InvoiceCorrectionStatus
     InvoiceComplaintStatus SellerTaxReviewStatus InvoiceProviderAccountStatus
     InvoiceIssuerType InvoiceRecipientType InvoiceDocumentKind InvoiceFulfillmentMode

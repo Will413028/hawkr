@@ -37,6 +37,7 @@ import (
 	admincatalogconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	admincontentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
 	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	admindelegationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
 	admindiscoveryconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	adminimageaiconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
@@ -54,6 +55,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1/crmv1alpha1connect"
+	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1/imageaiv1alpha1connect"
@@ -101,6 +103,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Deps struct {
@@ -112,6 +115,7 @@ type Deps struct {
 	SocialProducts httpsocial.Products
 	Deletion       *accountdeletion.Module
 	Delegation     *delegation.Module
+	Idempotency    *idempotency.Store
 	Discovery      *discovery.Module
 
 	ReviewQueue *reviewqueue.Module
@@ -187,6 +191,9 @@ const compressMinBytes = 1 << 10
 func NewHandler(deps Deps) (http.Handler, error) {
 	if deps.Delegation == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAdminService 需要 Delegation")
+	}
+	if deps.Idempotency == nil {
+		return nil, fmt.Errorf("httpapi：店家寫入需要 Idempotency")
 	}
 	if deps.Deletion == nil {
 		return nil, fmt.Errorf("httpapi：IdentityAppService 需要 Deletion")
@@ -271,9 +278,13 @@ func mediaUploads(m *media.Module) httpmedia.DelegatedUploads {
 	return m
 }
 
+func delegableProcedures() []string {
+	return httpcatalog.DelegatedDeclaration.Procedures()
+}
+
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
 	return []connect.HandlerOption{
-		connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)),
+		connect.WithInterceptors(rpc.NewInterceptor(log, delegableProcedures()...), adminauth.NewInterceptor(log)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 		connect.WithCompressMinBytes(compressMinBytes),
 	}
@@ -373,7 +384,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	}
 	var h http.Handler = mux
 	h = withSubject(deps.OriginAuth, deps.ClientIP, deps.Now, h)
-	h = withSession(deps.Identity, deps.Logger, h)
+	h = withSession(deps.Identity, deps.Logger, rpc.NewDelegable(delegableProcedures()...), h)
 	h = withCookieCSRF(cookieCSRFOrigins(deps.WebOrigin, deps.Origins), h)
 	h = csrf.Handler(h)
 	h = withPaymentWebhook(deps.Payment, deps.Logger, h)
@@ -474,6 +485,8 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminmoderationconnect.NewModerationAdminServiceHandler(httpmoderation.NewAdmin(deps.Moderation, httpmoderation.EvidenceOwners{
 		Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM,
 	}), opts...))
+	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.Idempotency, deps.WebOrigin), opts...))
+	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, deps.Seller), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
 	socialAdmin, err := httpsocial.NewAdmin(deps.Social, deps.Moderation, deps.Images)
 	if err != nil {
@@ -492,20 +505,15 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
-	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Images, deps.Logger)
+	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Delegation, deps.Idempotency, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, opts...))
 	catalogDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpcatalog.DelegatedDeclaration)
 	if err != nil {
 		return nil, err
 	}
-	delegatedCatalog, err := httpcatalog.NewDelegated(deps.Delegation, deps.Catalog, deps.Images, deps.Logger)
-	if err != nil {
-		return nil, err
-	}
-	add(catalogv1alpha1connect.NewCatalogDelegatedServiceHandler(delegatedCatalog, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
+	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
 	catalogAdmin, err := httpcatalog.NewAdmin(deps.Catalog, deps.Images)
 	if err != nil {
 		return nil, err
@@ -586,7 +594,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
+	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Idempotency, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

@@ -35,7 +35,7 @@ func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQu
 
 func quote(rev store.ProcurementRequestRevision, lower, upper int64) (model.PriceQuote, error) {
 	if rev.Unit == nil {
-		return model.PriceQuote{}, notReady("需求還沒有單位，算不出計價基準")
+		return model.PriceQuote{}, notReady("request has no unit to price against")
 	}
 	basisQty, basisUnit := Basis(*rev.Unit)
 	out := model.PriceQuote{LowerBoundAmount: lower, UpperBoundAmount: upper, BasisQuantity: basisQty, BasisUnit: basisUnit}

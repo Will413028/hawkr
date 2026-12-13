@@ -201,7 +201,7 @@ func TestDiff_ScopeAlsoContainsZeroValuedPresentKeys(t *testing.T) {
 		t.Fatalf("未收窄時 changed_fields 長度 = %d, want 2（status 真 + hashtags 假）", got)
 	}
 
-	scoped := Diff("product", before, after, ScopeProductStatus())
+	scoped := Diff("product", before, after, []string{"status"})
 	if len(scoped) != 1 || scoped[0].GetField() != "status" {
 		t.Fatalf("收窄後 changed_fields = %v, want 只有 status 一列（56 號 §6.1.11）", scoped)
 	}
@@ -217,40 +217,6 @@ func TestDiff_NilScopeStillComparesTheWholeRuleTable(t *testing.T) {
 	}
 	if len(got) != 2 || !got["name"] || !got["images"] {
 		t.Errorf("changed_fields = %v, want {name, images}", got)
-	}
-}
-
-func TestDiffScopes_OnlyReferenceRegisteredFields(t *testing.T) {
-	scopes := map[string]struct {
-		resourceType string
-		fields       []string
-	}{
-		"ScopeProductStatus": {"product", ScopeProductStatus()},
-	}
-	for name, sc := range scopes {
-		if len(sc.fields) == 0 {
-			t.Errorf("%s 回了空集合 —— 空 scope 等於「什麼都不比較」，要全表請用 nil", name)
-		}
-		seen := map[string]bool{}
-		for _, f := range sc.fields {
-			if seen[f] {
-				t.Errorf("%s 有重複欄位 %q —— 會產出兩列相同的 changed_field", name, f)
-			}
-			seen[f] = true
-			if _, registered := DelegationDiffRules[sc.resourceType][f]; !registered {
-				t.Errorf("%s 含未登記欄位 %q（resourceType=%s）—— 它會被 Diff 靜默略過",
-					name, f, sc.resourceType)
-			}
-		}
-	}
-}
-
-func TestDiffScopes_ReturnFreshSlices(t *testing.T) {
-	a := ScopeProductStatus()
-	a = append(a, "name")
-	_ = a
-	if b := ScopeProductStatus(); len(b) != 1 || b[0] != "status" {
-		t.Errorf("ScopeProductStatus() 被呼叫端污染：%v", b)
 	}
 }
 
@@ -286,11 +252,9 @@ func TestDiff_UnknownCertificationSegmentSurvivesAlongsideKnownOnes(t *testing.T
 
 func TestDiff_EveryRegisteredEnumNameResolves(t *testing.T) {
 	probes := map[string]string{
-		"ProductStatus":         "4004",
-		"OrderStatus":           "10",
-		"DelegationAuditAction": "PRODUCT_UPDATE",
-		"DelegationReasonCode":  "seller_request",
-		"CertificationType":     "3701",
+		"ProductStatus":     "4004",
+		"OrderStatus":       "10",
+		"CertificationType": "3701",
 	}
 
 	seen := map[string]bool{}

@@ -8,7 +8,6 @@ const UI_FILES = [
 	"src/features/delegated-operations/components/SessionAuditConsole.tsx",
 	"src/features/delegated-operations/components/AuditDetailDialog.tsx",
 	"src/features/delegated-operations/components/SessionRevokeDialog.tsx",
-	"src/services/delegated-operations.ts",
 ];
 
 async function readUiBundle() {
@@ -17,13 +16,14 @@ async function readUiBundle() {
 	).join("\n");
 }
 
-test("代行 UI 只呼叫專用 same-origin routes，不碰 seller API 或 token storage", async () => {
+test("代行 UI 只走產生的 Connect client，不碰 seller API 或 token storage", async () => {
 	const source = await readUiBundle();
 	assert.doesNotMatch(source, /\/api\/bff/u);
 	assert.doesNotMatch(source, /\/api\/v1\/app\//u);
 	assert.doesNotMatch(source, /sellerToken|accessToken|refreshToken/u);
 	assert.doesNotMatch(source, /localStorage|sessionStorage/u);
-	assert.match(source, /\/api\/admin\/delegated-operations/u);
+	assert.doesNotMatch(source, /\/api\/admin\/delegated-operations/u);
+	assert.match(source, /useDelegationClient|useQuery/u);
 });
 
 test("高權限 preflight dialog 走共用 Dialog（modal 語意、focus trap、背景隔離都在 Dialog 內）", async () => {
@@ -63,10 +63,10 @@ test("詳情頁的代行入口資格交給 preflight，不自建第二份店家�
 		/enabled=\{[^}]*activeSuspension[^}]*\}/u,
 		"詳情頁又自建了一份店家資格判準 ⇒ 治理停權與 allowlist 兩側再度失明",
 	);
-	assert.match(entry, /getDelegatedOperationPreflight/u);
-	assert.match(entry, /preflightQuery\.data\.target\.storeId !== storeId/u);
+	assert.match(entry, /preflightDelegation/u);
+	assert.match(entry, /data\.target\?\.storeId !== storeId/u);
 	assert.match(entry, /eligibilityGateLabel/u);
-	assert.match(entry, /preflightDenial\.message/u);
+	assert.match(entry, /preflightDenialText\(/u);
 });
 
 test("賣家列表提供分離的詳情與代行入口，且 preflight 只在開啟後查詢", async () => {
@@ -93,76 +93,40 @@ test("賣家列表提供分離的詳情與代行入口，且 preflight 只在開
 	assert.match(merchantList, /<MaterialSymbol name="search"/u);
 	assert.match(
 		entry,
-		/enabled: enabled && \(resolveEligibility \|\| dialogOpen \|\| startDenied\)/u,
+		/enabled: enabled && \(resolveEligibility \|\| dialogOpen\)/u,
 	);
 	assert.doesNotMatch(
 		merchantList,
 		/resolveEligibility/u,
 		"列表頁傳了 resolveEligibility ⇒ 一頁十列就是十次 preflight",
 	);
-	assert.match(entry, /getDelegatedOperationPreflight/u);
+	assert.match(entry, /preflightDelegation/u);
 	assert.match(preflight, /type="radio"/u);
 	assert.doesNotMatch(preflight, /type="checkbox"/u);
 });
 
-test("建立工作階段是頂層表單導覽，不是 fetch，也不在瀏覽器端組工作區網址", async () => {
+test("建立工作階段走產生的 StartDelegation，交接用 handoff_url，瀏覽器端不自組工作區網址", async () => {
 	const preflight = await readFile(
 		"src/features/delegated-operations/components/OperationPreflightDialog.tsx",
 		"utf8",
 	);
-	assert.match(preflight, /method: "post"/u);
-	assert.match(preflight, /action: START_ACTION/u);
-	assert.match(
-		preflight,
-		/START_ACTION = "\/api\/admin\/delegated-operations"/u,
-	);
-	assert.match(preflight, /name="storeId"/u);
-	assert.match(preflight, /name="reasonCode"/u);
-	assert.match(preflight, /name="caseReference"/u);
-	assert.match(preflight, /name="ttlSeconds"/u);
-	assert.match(preflight, /name="idempotencyKey"/u);
-	assert.doesNotMatch(preflight, /fetch\(/u);
+	assert.match(preflight, /startSession\(/u);
+	assert.match(preflight, /fetchHandoffUrl\(/u);
+	assert.match(preflight, /buildStartDelegationRequest\(/u);
+	assert.match(preflight, /window\.location\.assign\(/u);
+	assert.doesNotMatch(preflight, /method: "post"/u);
+	assert.doesNotMatch(preflight, /START_ACTION/u);
 	assert.doesNotMatch(preflight, /\/operate\//u);
 	assert.doesNotMatch(preflight, /adm\/enter/u);
 });
 
-test("CodeMeta 鏡像的動作鍵集合與封閉值域完全相等", async () => {
-	const [
-		{ DELEGATION_AUDIT_ACTION_LABEL },
-		{ DELEGATED_AUDIT_ACTIONS },
-		{ DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS },
-	] = await Promise.all([
-		import("../src/lib/codemeta"),
-		import("../src/features/delegated-operations/governance"),
-		import("../src/features/delegated-operations/labels"),
-	]);
-	assert.deepEqual(
-		[
-			...Object.keys(DELEGATION_AUDIT_ACTION_LABEL),
-			...Object.keys(DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS),
-		].sort(),
-		[...DELEGATED_AUDIT_ACTIONS].sort(),
-	);
-	for (const [action, label] of Object.entries({
-		...DELEGATION_AUDIT_ACTION_LABEL,
-		...DELEGATED_AUDIT_ACTION_POST_FREEZE_LABELS,
-	})) {
-		assert.notEqual(label, action, `${action} 沒有中文標籤`);
-		assert.doesNotMatch(label, /[A-Z]{2,}_/u, `${action} 的標籤看起來仍是常數`);
-	}
-});
-
-test("動作下拉渲染標籤而不是常數，且權威值優先於鏡像", async () => {
+test("動作下拉渲染目錄文字而不是常數", async () => {
 	const console_ = await readFile(
 		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
 		"utf8",
 	);
-	assert.match(
-		console_,
-		/<option key=\{value\} value=\{value\}>\s*\{codeLabel\(actionLabels, value\)\}/u,
-	);
-	assert.match(console_, /labels\[entry\.action\] = entry\.actionLabel/u);
-	assert.match(console_, /<strong>\{entry\.actionLabel\}<\/strong>/u);
+	assert.match(console_, /auditActionText\(/u);
+	assert.doesNotMatch(console_, /actionLabel/u);
 });
 
 test("兩張寬表的關鍵欄有結構性保護，不是靠剛好塞得下", async () => {
@@ -1052,7 +1016,7 @@ test("解 DOM：工作階段代號卡帶複製鍵，且剪貼簿實作在治理�
 	);
 	assert.match(
 		cards[0].attrs,
-		/valueAction=\{[\s\S]*CopyIconButton[\s\S]*report\.displayCode[\s\S]*\}/u,
+		/valueAction=\{[\s\S]*CopyIconButton[\s\S]*session\.displayCode[\s\S]*\}/u,
 		`「工作階段代號」卡沒有掛複製鍵（屬性為 ${JSON.stringify(cards[0].attrs)}）⇒ 這個代號只能用滑鼠圈選`,
 	);
 

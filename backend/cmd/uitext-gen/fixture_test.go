@@ -160,7 +160,7 @@ func cloneFiles(files map[string]*File) map[string]*File {
 
 func validInputs() Inputs {
 	cfg, files := validFiles()
-	return Inputs{Image: fixtureImage(), Config: cfg, Catalog: files}
+	return Inputs{Image: fixtureImage(), Config: cfg, Catalog: files, Modules: []ModuleInput{defaultRPCModule()}}
 }
 
 func buildWith(t *testing.T, mutate func(*Inputs)) (*Model, error) {
@@ -172,7 +172,26 @@ func buildWith(t *testing.T, mutate func(*Inputs)) (*Model, error) {
 	if mutate != nil {
 		mutate(&in)
 	}
+	if !hasRPCModule(in) {
+		in.Modules = append(in.Modules, defaultRPCModule())
+	}
 	return Build(in)
+}
+
+func defaultRPCModule() ModuleInput {
+	return ModuleInput{Dir: rpcTextDir, Files: map[string]*File{
+		"zh-TW": {Reasons: map[string]Entry{"BOOM": {Message: "爆炸了", Description: "測試用。"}}},
+		"en":    {Reasons: map[string]Entry{"BOOM": {Message: "Boom"}}},
+	}}
+}
+
+func hasRPCModule(in Inputs) bool {
+	for _, mi := range in.Modules {
+		if mi.Dir == rpcTextDir {
+			return true
+		}
+	}
+	return false
 }
 
 func mustBuild(t *testing.T, mutate func(*Inputs)) *Model {

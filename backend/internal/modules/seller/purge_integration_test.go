@@ -19,7 +19,7 @@ import (
 var (
 	storeKept = []string{
 		"store_id", "store_code", "account_id", "status", "version", "logo_key", "logo_asset_id", "cover_key", "cover_asset_id",
-		"onboarding_completed", "created_at", "updated_at", "pii_purged_at", "current_closed_at", "retired_at",
+		"onboarding_completed", "created_at", "updated_at", "public_updated_at", "pii_purged_at", "current_closed_at", "retired_at",
 	}
 	kycKept = []string{
 		"application_id", "store_id", "status", "version", "seller_type", "product_type",

@@ -120,3 +120,20 @@ func TestResolveStoreID_MissingIdentity401(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/probe", nil))
 	assertHTTPStatus(t, w, http.StatusUnauthorized)
 }
+
+func fakeSellerAuth() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		idStr := c.GetHeader("X-Account-Id")
+		if idStr == "" {
+			c.AbortWithStatusJSON(401, gin.H{"code": 401, "msg": "missing token"})
+			return
+		}
+		var accountID int64
+		for _, ch := range idStr {
+			accountID = accountID*10 + int64(ch-'0')
+		}
+		c.Set("accountId", accountID)
+		c.Set("accountType", 2)
+		c.Next()
+	}
+}

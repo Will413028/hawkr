@@ -5,7 +5,6 @@ import (
 	aftersalespb "github.com/Will413028/hawkr/go-pkg/proto/aftersales"
 	buyerpb "github.com/Will413028/hawkr/go-pkg/proto/buyer"
 	orderpb "github.com/Will413028/hawkr/go-pkg/proto/order"
-	productpb "github.com/Will413028/hawkr/go-pkg/proto/product"
 	sellerpb "github.com/Will413028/hawkr/go-pkg/proto/seller"
 	"google.golang.org/grpc"
 )
@@ -32,10 +31,6 @@ func NewOrderClientForTest(c orderpb.OrderServiceClient) *OrderClient {
 
 func NewBuyerClientForTest(c buyerpb.BuyerServiceClient) *BuyerClient {
 	return &BuyerClient{client: c}
-}
-
-func NewProductClientForTest(c productpb.ProductServiceClient) *ProductClient {
-	return &ProductClient{client: c}
 }
 
 func NewAftersalesClientForTest(c aftersalespb.AfterSalesServiceClient) *AftersalesClient {

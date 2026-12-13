@@ -1,16 +1,22 @@
 "use client";
 
+import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { catalogProductStatus } from "@hawkr/ui-text/keys";
+import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
-import { deriveDetailLayoutProps } from "@/features/product/deriveDetailLayoutProps";
 import ProductDetailLayout from "@/features/product/ProductDetailLayout";
-import { PRODUCT_STATUS_LABEL } from "@/lib/codemeta/enums";
+import { productRoutes } from "@/features/seller-center/products/productRoutes";
+import { listCategories } from "@/lib/catalog/public";
+import { optionalText, useUiText } from "@/lib/i18n/ui-text";
+import { queryKeys } from "@/lib/query/keys";
 import { type MyStore, storeImageUrls } from "@/lib/seller/store";
 import { townLocation } from "@/lib/seller/store-form";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { sellerProductPreviewView } from "@/lib/seller/storefront-preview";
+import { useProductRepo, useSellerDataScope } from "@/lib/seller-data/scope";
 import DelegatedAreaUnauthorized from "../components/DelegatedAreaUnauthorized";
 import {
 	classifyDelegatedLoadFailure,
@@ -18,11 +24,6 @@ import {
 	delegatedProductLoadFailureCopy,
 } from "../load-failure";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
-import { delegatedPreviewProduct } from "./preview-props";
-import {
-	createDelegatedProductEditRepo,
-	type DelegatedProductDetail,
-} from "./repo";
 
 export default function DelegatedProductPreviewPage({
 	productId,
@@ -34,15 +35,16 @@ export default function DelegatedProductPreviewPage({
 	const storeId = scope.ownerStoreId ?? summary?.target.storeId ?? "";
 	const canRead = hasCapability("products.read");
 	const productsHref = `/adm/${encodeURIComponent(storeId)}/products`;
-	const editHref = `${productsHref}/${encodeURIComponent(productId)}/edit`;
-	const repo = React.useMemo(
-		() => createDelegatedProductEditRepo(storeId),
-		[storeId],
-	);
+	const editHref = productRoutes(storeId).editHref(productId);
+	const repo = useProductRepo();
+	const ut = useUiText();
+	const categories = useQuery({
+		queryKey: queryKeys.categories.publicTree(),
+		queryFn: ({ signal }) => listCategories({ signal }),
+		staleTime: 5 * 60 * 1000,
+	});
 
-	const [detail, setDetail] = React.useState<DelegatedProductDetail | null>(
-		null,
-	);
+	const [detail, setDetail] = React.useState<SellerProduct | null>(null);
 	const [storefront, setStorefront] = React.useState<MyStore | null>(null);
 	const [loading, setLoading] = React.useState(true);
 	const [loadFailure, setLoadFailure] =
@@ -52,7 +54,7 @@ export default function DelegatedProductPreviewPage({
 		setLoading(true);
 		setLoadFailure(null);
 		try {
-			setDetail(await repo.detail(productId));
+			setDetail(await repo.get(productId));
 		} catch (e) {
 			setLoadFailure(classifyDelegatedLoadFailure(e));
 		} finally {
@@ -134,20 +136,20 @@ export default function DelegatedProductPreviewPage({
 	}
 
 	const seller = previewSellerView(storefront);
-	const derived = deriveDetailLayoutProps({
-		product: delegatedPreviewProduct(detail, storeId),
-		seller,
-		sellerStats: null,
-		reviewsResult: null,
+	const view = sellerProductPreviewView(detail, categories.data ?? [], {
+		id: storeId,
+		storeCode: "",
+		name: seller?.storeName ?? "",
+		location: [seller?.city, seller?.district].filter(Boolean).join(""),
 	});
 	const statusLabel =
-		detail.statusLabel || PRODUCT_STATUS_LABEL[detail.status] || detail.status;
+		optionalText(ut, catalogProductStatus(detail.status)) ?? "";
 
 	return (
 		<SellerPageShell
 			className="adm-product-preview"
 			title="買家視角預覽"
-			subtitle={`商品管理 / ${detail.name || "未命名商品"}（目前狀態：${statusLabel}）`}
+			subtitle={`商品管理 / ${detail.title || "未命名商品"}（目前狀態：${statusLabel}）`}
 			actions={
 				<Link href={editHref} className="seller-orders__btn">
 					<AppIcon name="edit" size={16} />
@@ -162,11 +164,13 @@ export default function DelegatedProductPreviewPage({
 			</p>
 			<ProductDetailLayout
 				previewMode
-				productId={detail.productId || productId}
-				{...derived}
-				sellerIntroSlot={
-					derived.sellerStoreId ? <PreviewSellerCard seller={seller} /> : null
-				}
+				productId={detail.id}
+				view={view}
+				seller={seller}
+				sellerStats={null}
+				reviews={[]}
+				reviewTotal={detail.reviewCount}
+				sellerIntroSlot={<PreviewSellerCard seller={seller} />}
 			/>
 		</SellerPageShell>
 	);

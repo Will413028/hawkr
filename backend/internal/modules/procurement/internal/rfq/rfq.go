@@ -12,11 +12,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -40,12 +38,12 @@ type Service struct {
 }
 
 const (
-	msgCandidateSetStalePreview = "這個候選集已不是有效的候選集，請重新載入"
-	msgCandidateSetStaleExecute = "這個候選集已不是有效的候選集，請重新預覽"
+	msgCandidateSetStalePreview = "the candidate set is no longer valid"
+	msgCandidateSetStaleExecute = "the candidate set is no longer valid for execution"
 )
 
-func audienceUnavailable(ctx context.Context) error {
-	return versionConflict(text.RfqAudienceUnavailable(uitext.LocaleFrom(ctx)).Text, TargetCandidateSet)
+func audienceUnavailable() error {
+	return versionConflict("a selected store can no longer receive rfqs", TargetCandidateSet)
 }
 
 func versionConflict(msg, target string) error {
@@ -62,7 +60,7 @@ func notReady(msg string) error {
 
 func checkPublishable(req store.ProcurementRequest) error {
 	if !search.Searchable(req.Status) {
-		return notReady("需求還沒有備妥，不能發布詢價")
+		return notReady("request is not ready to publish an rfq")
 	}
 	return nil
 }
@@ -86,7 +84,7 @@ func checkOwner(ctx context.Context, q *store.Queries, buyerID int64, requestID 
 
 func settle(req store.ProcurementRequest, active store.ProcurementRequestRevision, hasActive bool, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
 	if !hasActive || active.ID != expected {
-		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, versionConflict("需求已被改版，請重新載入", TargetRequestRevision)
+		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, versionConflict("the request revision changed", TargetRequestRevision)
 	}
 	if err := checkPublishable(req); err != nil {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, err
@@ -138,10 +136,10 @@ func (s Service) checkStores(ctx context.Context, buyerID int64, storeIDs []int6
 	}
 	for _, id := range storeIDs {
 		if _, isBlocked := blocked[id]; isBlocked {
-			return audienceUnavailable(ctx)
+			return audienceUnavailable()
 		}
 		if _, isOpen := open[id]; !isOpen {
-			return audienceUnavailable(ctx)
+			return audienceUnavailable()
 		}
 	}
 	return nil

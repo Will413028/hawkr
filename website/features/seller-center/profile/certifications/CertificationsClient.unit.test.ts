@@ -1616,13 +1616,15 @@ describe("金流商聯絡信箱（D23 修訂）", () => {
 				},
 				{
 					desc: LocalizedMessageSchema,
-					value: { locale: "zh-TW", message: "請先填寫聯絡信箱" },
+					value: { locale: "zh-TW", message: "請先填寫聯絡信箱，再送出申請。" },
 				},
 			]),
 		);
 		await mount();
 		await clickSubmit();
-		expect(screen.getByRole("alert").textContent).toContain("請先填寫聯絡信箱");
+		expect(screen.getByRole("alert").textContent).toContain(
+			"請先填寫聯絡信箱，再送出申請。",
+		);
 		expect(mocks.refetchContact).toHaveBeenCalled();
 	});
 });

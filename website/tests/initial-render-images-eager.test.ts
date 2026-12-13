@@ -170,7 +170,7 @@ test("seller management list media never waits for scroll", () => {
 	const surfaces = [
 		[
 			"features/seller-center/products/ProductsPage.tsx",
-			'src={ossImageUrl(p.main_image, "productThumb")}',
+			'src={imageUri(p.coverImage, "thumb")}',
 		],
 		[
 			"features/seller-center/posts/SellerPostsClient.tsx",

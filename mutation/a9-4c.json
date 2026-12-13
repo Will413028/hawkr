@@ -103,7 +103,7 @@
    "id": "no-quota-already-exists",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/admin/quota.go",
-   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.AlreadyExists(\"%s\", text.AdminQuotaExists(l)).WithReason(apperr.ReasonVersionConflict)\n",
+   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.AlreadyExists(\"the store already has a custom quota\").WithReason(apperr.ReasonVersionConflict)\n",
    "new": "",
    "test": "internal/modules/imageai/internal/admin ^TestUpdateQuotaWithoutAVersionWhenACustomSettingExistsIsAlreadyExists$",
    "why": "已有個別設定卻沒帶 etag 不回 ALREADY_EXISTS"

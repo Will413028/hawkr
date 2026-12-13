@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -61,7 +62,7 @@ func monolith(t *testing.T) *connectDriver {
 		DB: d, Events: events.NewBus(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +75,7 @@ func monolith(t *testing.T) *connectDriver {
 	mediaModule := media.New(media.Deps{
 		DB: d, Jobs: jc, Store: media.NewMemoryStore(), NewID: uuid.NewV7, Now: time.Now, Logger: log, Keyring: keyring,
 	})
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{},
 		Ready: d.Ping, Identity: id, Delegation: del, Media: mediaModule, Logger: log,
 		Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{},
 		Buyer: &buyer.Module{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},

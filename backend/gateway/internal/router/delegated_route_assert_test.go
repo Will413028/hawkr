@@ -1,8 +1,6 @@
 package router
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -22,69 +20,21 @@ func TestDelegatedRouteInventory(t *testing.T) {
 		mounted[ri.Method+" "+ri.Path] = struct{}{}
 	}
 
-	if got := len(authz.RegisteredAdmin()); got != 14 {
-		t.Errorf("delegatedHandle registry = %d 支，應為 14", got)
+	if got := len(authz.RegisteredAdmin()); got != 7 {
+		t.Errorf("delegatedHandle registry = %d 支，應為 7", got)
 	}
 
 	noAuth := registeredAdminNoAuth()
-	if len(noAuth) != 18 {
-		t.Errorf("credential-only 路由 = %d 支，A31 白名單恰為 18", len(noAuth))
+	if len(noAuth) != 11 {
+		t.Errorf("credential-only 路由 = %d 支，A31 白名單11", len(noAuth))
 	}
-	if len(adminNoAuthWhitelist) != 18 {
-		t.Errorf("adminNoAuthWhitelist = %d 條，恰為 18", len(adminNoAuthWhitelist))
+	if len(adminNoAuthWhitelist) != 11 {
+		t.Errorf("adminNoAuthWhitelist = %d 條，11", len(adminNoAuthWhitelist))
 	}
 	if p := checkAdminNoAuthWhitelist(mounted, noAuth, adminNoAuthWhitelist); len(p) != 0 {
 		t.Errorf("白名單雙向比對不通過：%v", p)
 	}
 
-	admOnly := delegatedAdmHostRoutes()
-	noAuthSet := map[string]struct{}{}
-	for _, k := range noAuth {
-		noAuthSet[k] = struct{}{}
-	}
-	for _, k := range admOnly {
-		if _, ok := mounted[k]; !ok {
-			t.Errorf("ADM host 端點未掛載：%s", k)
-		}
-		if _, ok := noAuthSet[k]; ok {
-			t.Errorf("ADM host 端點被掛到 credential-only 群組：%s", k)
-		}
-	}
-
-	if total := len(admOnly) + len(noAuth); total != 32 {
-		t.Errorf("代行端點合計 %d 支，總表為 32", total)
-	}
-}
-
-func TestDelegatedSessionSummaryRequiresAdmin(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	SetupRoutes(r, &handler.Holder{})
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet,
-		adminPrefix+"/delegated-operations/2701445580000001/summary", nil))
-	if w.Code != http.StatusUnauthorized {
-		t.Fatalf("沒有管理員身分的摘要查詢 = %d，預期 401", w.Code)
-	}
-}
-
-func delegatedAdmHostRoutes() []string {
-	return []string{
-		"GET " + adminPrefix + "/sellers/:store_id/delegated-operation/preflight",
-		"POST " + adminPrefix + "/delegated-operations",
-		"POST " + adminPrefix + "/delegated-operations/:session_id/revoke",
-		"GET " + adminPrefix + "/delegated-operations/:session_id/audit-logs",
-		"GET " + adminPrefix + "/delegated-operations/:session_id/summary",
-		"GET " + adminPrefix + "/delegated-operations",
-		"GET " + adminPrefix + "/delegated-operations/audit-logs",
-		"GET " + adminPrefix + "/delegated-operations/capabilities",
-		"GET " + adminPrefix + "/delegated-operations/authorizations",
-		"POST " + adminPrefix + "/delegated-operations/authorizations",
-		"GET " + adminPrefix + "/delegated-operations/authorizations/:store_id",
-		"PUT " + adminPrefix + "/delegated-operations/authorizations/:store_id",
-		"POST " + adminPrefix + "/delegated-operations/authorizations/:store_id/revoke",
-		"GET " + adminPrefix + "/delegated-operations/authorizations/:store_id/history",
-	}
 }
 
 func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
@@ -98,14 +48,11 @@ func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
 	}
 
 	want := map[string]struct{}{}
-	for _, k := range delegatedAdmHostRoutes() {
-		want[k] = struct{}{}
-	}
 	for _, k := range registeredAdminNoAuth() {
 		want[k] = struct{}{}
 	}
-	if len(want) != 32 {
-		t.Fatalf("代行端點合計 %d 支，總表為 32 —— 先修 TestDelegatedRouteInventory", len(want))
+	if len(want) != 11 {
+		t.Fatalf("代行端點合計 %d 支，總表為 11 —— 先修 TestDelegatedRouteInventory", len(want))
 	}
 
 	got := map[string]struct{}{}

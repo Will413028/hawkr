@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClientError, type ApiEnvelope } from "@/lib/api/client";
+import type { ApiEnvelope } from "@/lib/api/client";
 import type { RepoFetcher } from "@/lib/api/delegated";
 import {
 	DelegatedRuntimeTransportError,
@@ -7,10 +7,6 @@ import {
 } from "@/lib/api/delegated-runtime";
 import { createMediaUploadRepo, uploadImageFile } from "@/lib/media/upload";
 import { createOrderRepo, fetchOrders } from "@/lib/orders/repo";
-import {
-	createSellerProductRepo,
-	fetchSellerProducts,
-} from "@/lib/products/seller-repo";
 import { fetchMyStore, fetchSellerPosts } from "@/lib/seller/repo";
 
 const release: (() => void)[] = [];
@@ -41,7 +37,6 @@ afterEach(() => {
 });
 
 const sellerEntryPoints: ReadonlyArray<[string, () => Promise<unknown>]> = [
-	["fetchSellerProducts", () => fetchSellerProducts({ page: 1, pageSize: 20 })],
 	["fetchMyStore", () => fetchMyStore()],
 	["fetchSellerPosts", () => fetchSellerPosts(undefined, { pageSize: 50 })],
 	["fetchOrders", () => fetchOrders({ view: "seller" })],
@@ -75,13 +70,8 @@ describe("② 賣家路徑：同一批函式一個都不能 throw", () => {
 			code: 0,
 			data: { records: [] },
 		});
-		const restEntryPoints = sellerEntryPoints.filter(
-			([name]) => name !== "fetchMyStore" && name !== "fetchSellerPosts",
-		);
-		for (const [, call] of restEntryPoints.slice(0, 2)) {
-			await expect(call()).resolves.toBeDefined();
-		}
-		expect(fetchSpy).toHaveBeenCalledTimes(2);
+		await expect(fetchOrders({ view: "seller" })).resolves.toBeDefined();
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
 		expect(urls.every((url) => url.includes("/app/"))).toBe(true);
 		expect(urls.some((url) => url.includes("/adm/"))).toBe(false);
 	});
@@ -111,14 +101,11 @@ describe("③ 注入的 fetcher：代行執行期照常運作", () => {
 		return { seen, fetcher };
 	}
 
-	it("三支資源工廠都吃得到注入的 root，且不經過賣家傳輸層", async () => {
+	it("資源工廠都吃得到注入的 root，且不經過賣家傳輸層", async () => {
 		const { fetchSpy } = stubBrowserFetch();
 		enterDelegated();
 		const { seen, fetcher } = recordingFetcher();
 
-		await createSellerProductRepo(fetcher, {
-			root: "/products",
-		}).fetchSellerProducts({ page: 2, pageSize: 10 });
 		await createOrderRepo(fetcher, { root: "/orders" }).fetchOrders({});
 		await createMediaUploadRepo(fetcher, { root: "/media/upload_sessions" })
 			.uploadImageFile(
@@ -129,7 +116,6 @@ describe("③ 注入的 fetcher：代行執行期照常運作", () => {
 			.catch(() => undefined);
 
 		expect(seen.map((call) => call.path)).toEqual([
-			"/products?page=2&page_size=10",
 			"/orders?page=1&page_size=20",
 			"/media/upload_sessions",
 		]);
@@ -138,24 +124,9 @@ describe("③ 注入的 fetcher：代行執行期照常運作", () => {
 
 	it("工廠不帶 root 時等於賣家路徑（預設值就是既有端點）", async () => {
 		const { seen, fetcher } = recordingFetcher();
-		await createSellerProductRepo(fetcher).fetchSellerProducts();
 		await createOrderRepo(fetcher).fetchOrderStatusCounts();
 		expect(seen.map((call) => call.path)).toEqual([
-			"/app/products?page=1&page_size=20",
 			"/app/orders/status_counts",
 		]);
-	});
-
-	it("商品編輯讀取：404 是 null，其他失敗照拋", async () => {
-		const notFound: RepoFetcher = () =>
-			Promise.reject(new ApiClientError("missing", 404));
-		const outage: RepoFetcher = () =>
-			Promise.reject(new ApiClientError("down", 503));
-		expect(
-			await createSellerProductRepo(notFound).fetchSellerProductEdit("1"),
-		).toBeNull();
-		await expect(
-			createSellerProductRepo(outage).fetchSellerProductEdit("1"),
-		).rejects.toThrow("down");
 	});
 });

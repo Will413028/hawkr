@@ -11,6 +11,10 @@ const (
 	goDir      = "backend/internal/platform/uitext"
 	policyDir  = "backend/internal/platform/policy"
 	tsDir      = "packages/hawkr-ui-text-ts"
+	apperrDir  = "backend/internal/platform/apperr"
+	rpcTextDir = "backend/internal/httpapi/rpc/internal/text"
+
+	errorReasonEnum = "hawkr.common.v1alpha1.ErrorReason"
 )
 
 func (m *Model) Outputs() (map[string][]byte, error) {
@@ -80,6 +84,9 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 		out[path] = b
 	}
 	out[tsDir+"/src/limits.gen.ts"] = EmitTSLimits(limits)
+	if out[apperrDir+"/reasons_gen.go"], err = m.EmitApperrReasons(); err != nil {
+		return nil, fmt.Errorf("reasons_gen.go：%w", err)
+	}
 	for _, mm := range m.Modules {
 		b, err := m.EmitModule(mm)
 		if err != nil {

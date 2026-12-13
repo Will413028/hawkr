@@ -28,17 +28,19 @@ type SellerModule interface {
 	CountSellerProducts(ctx context.Context, storeID int64, f catalog.SellerFilter) (int32, error)
 	Product(ctx context.Context, storeID int64, productID uuid.UUID) (catalog.Product, error)
 	OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (catalog.SkuState, error)
-	CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, requestID uuid.UUID, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
+	CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
 	UpdateProduct(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
 	SetProductStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to catalog.ProductStatus, actor *delegatedactor.Actor) (catalog.Product, error)
-	DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64) error
-	AdjustStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, delta int32) error
-	SetStock(ctx context.Context, storeID int64, key string, skuID uuid.UUID, quantity, expected int32) error
+	DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error
+	UnpublishProducts(ctx context.Context, storeID int64, items []catalog.VersionedProduct, actor *delegatedactor.Actor) ([]catalog.UnpublishedItem, error)
+	AdjustStock(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error
+	SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error
 }
 
 type AdminModule interface {
 	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
 	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
+	AdminProductStats(ctx context.Context, storeID *int64) (catalog.AdminProductStats, error)
 	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
 	AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error)
 	AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in catalog.CollectionInput) (catalog.Collection, error)

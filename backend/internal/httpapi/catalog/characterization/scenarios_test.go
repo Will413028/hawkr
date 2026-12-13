@@ -15,10 +15,7 @@ var scenarios = []ch.Scenario[Driver]{
 	{Name: "seller API rejects anonymous callers and non-sellers", Run: func(ctx context.Context, t ch.T, d Driver) {
 		_, err := d.SellerList(ctx, ch.Anonymous, "")
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
-		want := ch.ErrPermission
-		if !d.Legacy() {
-			want = ch.ErrNotFound
-		}
+		want := ch.ErrNotFound
 		_, err = d.SellerList(ctx, ch.Buyer, "")
 		ch.WantKind(t, err, want)
 		_, err = d.SellerCreate(ctx, ch.Buyer, ProductInput{Name: "x", Price: 100, Stock: 1})
@@ -72,9 +69,6 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "new product starts as a draft", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipOnLegacy(t, d, "D16：Java 建立即上架（ProductService.java:383）") {
-			return
-		}
 		p := createIn(ctx, t, d, ch.Seller, ch.Nonce())
 		if p.Status != StatusDraft {
 			t.Errorf("新建商品的狀態 %s，預期 %s", p.Status, StatusDraft)
@@ -269,9 +263,6 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 	}},
 	{Name: "activating a product needs a main image", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipOnLegacy(t, d, "D22：Java 上架不要求主圖") {
-			return
-		}
 		n := ch.Nonce()
 		p := createWith(ctx, t, d, ch.Seller, ProductInput{Name: n + " 無圖", Price: 100, Stock: 1})
 		ch.WantKind(t, d.SellerSetListed(ctx, ch.Seller, p.ID, true), ErrWrongStatus)
@@ -284,9 +275,6 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, true)))
 	}},
 	{Name: "stock is set against the expected quantity", Run: func(ctx context.Context, t ch.T, d Driver) {
-		if skipOnLegacy(t, d, "D24 Q13：Java 沒有預期值的比對（整份編輯直接覆蓋庫存）") {
-			return
-		}
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		ch.WantKind(t, d.SellerSetStock(ctx, ch.Seller, p.ID, 4, 99), ErrStockMismatch)
@@ -326,18 +314,6 @@ func wantDenied(t ch.T, d Driver, err error) {
 		t.Fatalf("別家店的寫入成功了")
 	}
 	ch.WantKind(t, err, ch.ErrNotFound)
-}
-
-func skipOnLegacy(t ch.T, d Driver, why string) bool {
-	if !d.Legacy() {
-		return false
-	}
-	s, ok := t.(interface{ Skipf(string, ...any) })
-	if !ok {
-		panic("skipOnLegacy：這個 T 不能跳過，情境不能在舊的一端靜默通過")
-	}
-	s.Skipf("舊的 product-service 的行為不同：%s", why)
-	return true
 }
 
 func leafOf(t ch.T, cats []Category) string {

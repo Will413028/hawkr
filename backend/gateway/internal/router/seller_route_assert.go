@@ -11,8 +11,6 @@ var appPrefix = APIV1Path + AppPath
 
 var strictSellerPrefixes = []string{
 	appPrefix + "/products",
-	appPrefix + "/categories",
-	appPrefix + "/hashtags",
 	appPrefix + "/seller/after_sales",
 	appPrefix + "/seller/invoices",
 }
@@ -51,13 +49,6 @@ var adminNoAuthWhitelist = []string{
 	"PATCH " + adminPrefix + "/sellers/:store_id/storefront",
 	"POST " + adminPrefix + "/sellers/:store_id/storefront/logo",
 	"POST " + adminPrefix + "/sellers/:store_id/storefront/cover",
-	"GET " + adminPrefix + "/sellers/:store_id/products",
-	"POST " + adminPrefix + "/sellers/:store_id/products",
-	"POST " + adminPrefix + "/sellers/:store_id/products/batch-unpublish",
-	"GET " + adminPrefix + "/sellers/:store_id/products/:product_id",
-	"PATCH " + adminPrefix + "/sellers/:store_id/products/:product_id",
-	"POST " + adminPrefix + "/sellers/:store_id/products/:product_id/publish",
-	"POST " + adminPrefix + "/sellers/:store_id/products/:product_id/unpublish",
 	"GET " + adminPrefix + "/sellers/:store_id/orders",
 	"GET " + adminPrefix + "/sellers/:store_id/orders/:order_no",
 	"GET " + adminPrefix + "/sellers/:store_id/orders/:order_no/recipient-contact",

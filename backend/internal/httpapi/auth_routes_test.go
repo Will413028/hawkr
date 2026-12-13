@@ -99,7 +99,7 @@ func TestAuthRoutesAreGetOnlyAndOutsideTheEffectDeclarations(t *testing.T) {
 	for _, route := range routes {
 		inner.Handle(route.Pattern, route.Handler)
 	}
-	h := withSession(suspendedAccountAuth{}, slog.New(slog.DiscardHandler), inner)
+	h := withSession(suspendedAccountAuth{}, slog.New(slog.DiscardHandler), nil, inner)
 	for _, route := range routes {
 		method, path, _ := strings.Cut(route.Pattern, " ")
 		if method != http.MethodGet || !strings.HasPrefix(path, httpidentity.AuthPathPrefix) {
@@ -191,7 +191,7 @@ func TestGETOnAWriteProcedureNeverReachesTheHandler(t *testing.T) {
 	path, handler := identityconnect.NewIdentityAppServiceHandler(app)
 	inner := http.NewServeMux()
 	mount(inner, path, handler)
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, inner)
 	credentials := map[string]func(*http.Request){
 		"cookie": func(r *http.Request) { r.AddCookie(&http.Cookie{Name: rpc.SessionCookie, Value: "good"}) },
 		"Bearer": func(r *http.Request) { r.Header.Set("Authorization", "Bearer good") },

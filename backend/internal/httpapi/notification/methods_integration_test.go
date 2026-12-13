@@ -540,7 +540,7 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	req = connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
 	req.Header().Set("X-HK-Operation-Session", "delegated-session")
 	_, err = s.client.GetUnreadCount(ctx, req)
-	wantCode(t, err, connect.CodeUnauthenticated)
+	wantCode(t, err, connect.CodePermissionDenied)
 
 	req = connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
 	req.Header().Set("X-Test-Principal", "admin:3")

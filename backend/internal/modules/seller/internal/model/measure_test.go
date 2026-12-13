@@ -534,10 +534,10 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 		want apperr.Reason
 		text string
 	}{
-		{"停權", SanctionedBy(suspension), apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店"},
-		{"終止", SanctionedBy(termination), apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。"},
-		{"停權加終止", SanctionedBy(suspension, termination), apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。"},
-		{"沒有推導過（fail-closed）", nil, apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店"},
+		{"停權", SanctionedBy(suspension), apperr.ReasonStoreOpeningSuspended, "account is suspended"},
+		{"終止", SanctionedBy(termination), apperr.ReasonStoreOpeningTerminated, "account has an effective termination"},
+		{"停權加終止", SanctionedBy(suspension, termination), apperr.ReasonStoreOpeningTerminated, "account has an effective termination"},
+		{"沒有推導過（fail-closed）", nil, apperr.ReasonStoreOpeningSuspended, "account is suspended"},
 	} {
 		var ae *apperr.Error
 		err := OpeningBlock(uitext.ZhTW, OpeningState{AccountActive: true, Sanctions: tc.s})

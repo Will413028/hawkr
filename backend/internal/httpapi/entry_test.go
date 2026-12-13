@@ -61,7 +61,7 @@ func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testi
 	var got rpc.Session
 	var ok bool
 	probe := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got, ok = rpc.SessionFrom(r.Context()) })
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), probe)
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, probe)
 	for name, tc := range map[string]struct {
 		credential func(*http.Request)
 		want       bool
@@ -110,7 +110,7 @@ func entryWithAuth(t *testing.T, legacy http.Handler) http.Handler {
 	inner.Handle("/api/v1/", legacy)
 	inner.Handle("/hawkr.identity.v1alpha1.IdentityAppService/", legacy)
 	inner.Handle("/hawkr.buyer.v1alpha1.BuyerAppService/", legacy)
-	return withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
+	return withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, inner)
 }
 
 func do(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
@@ -449,7 +449,7 @@ func TestEntryStartsItsOwnTrace(t *testing.T) {
 
 func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	keys := OriginAuth{Main: []byte("main-secret")}
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
 	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:3"}, {"dead", "v:192.0.2.1"}} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
@@ -487,7 +487,7 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 		"沒有設定 header 時不讀 header": {ClientIP{}, "198.51.100.4", "", "192.0.2.1", "v:192.0.2.1"},
 	} {
 		got = ""
-		h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
+		h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		if c.header != "" {

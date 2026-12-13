@@ -8,12 +8,6 @@
     },
     "return_policy.title": {
       "message": "🔄 How to request a return:"
-    },
-    "turn.failed": {
-      "message": "The lookup failed. Please try again later."
-    },
-    "turn.interrupted": {
-      "message": "The reply was interrupted. Please try again later."
     }
   }
 }

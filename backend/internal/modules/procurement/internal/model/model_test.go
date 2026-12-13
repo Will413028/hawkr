@@ -6,8 +6,8 @@ import (
 )
 
 var buyerFacingStrings = map[string]bool{
-	"Candidate.MatchedFacts[].Label":       true,
-	"Candidate.UnverifiableFacts[].Reason": true,
+	"Candidate.MatchedFacts[].Label":            true,
+	"Candidate.UnverifiableFacts[].Description": true,
 }
 
 func TestCandidateCarriesNoFreeText(t *testing.T) {

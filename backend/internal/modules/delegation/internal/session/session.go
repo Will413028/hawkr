@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -43,6 +44,7 @@ func toDelegationSession(s store.DelegationDelegatedOperationSession, now time.T
 		RevokedAt:        s.RevokedAt,
 		RevokedByAdminID: s.RevokedByAdminID,
 		RevokeReason:     s.RevokeReason,
+		EndReason:        endReasonOf(s.EndReason),
 	}
 }
 
@@ -59,7 +61,7 @@ func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.Deleg
 		Target:                model.DelegationTarget{StoreID: in.StoreID},
 		Actor:                 model.DelegationActor{AdminID: st.Admin.ID, DisplayName: st.Admin.Email},
 		ReasonOptions:         model.DelegationReasonOptions(),
-		Capabilities:          model.Capabilities(),
+		Capabilities:          model.DefaultCapabilities(),
 		TTL:                   model.DelegationTTL,
 		IdleTimeout:           model.DelegationIdleTimeout,
 		CaseReferenceRequired: model.AnyCaseReferenceRequired(),
@@ -108,30 +110,11 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 	}
 	now := m.d.Now()
 	q := m.q(ctx)
-	existing, err := q.GetDelegationSessionByIdempotencyKey(ctx, store.GetDelegationSessionByIdempotencyKeyParams{
-		ActorAdminID: in.AdminID, IdempotencyKey: in.IdempotencyKey,
-	})
-	if err == nil {
-		return m.replayDelegation(ctx, q, existing, in, now)
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return model.StartedDelegation{}, fmt.Errorf("delegation：讀取代行的冪等鍵：%w", err)
-	}
-
 	pre, err := m.preflight(ctx, q, model.DelegationPreflightInput{AdminID: in.AdminID, StoreID: in.StoreID}, now, false)
 	if err != nil {
 		return model.StartedDelegation{}, err
 	}
 	if !pre.Allowed {
-		existing, err := q.GetDelegationSessionByIdempotencyKey(ctx, store.GetDelegationSessionByIdempotencyKeyParams{
-			ActorAdminID: in.AdminID, IdempotencyKey: in.IdempotencyKey,
-		})
-		if err == nil {
-			return m.replayDelegation(ctx, q, existing, in, now)
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return model.StartedDelegation{}, fmt.Errorf("delegation：讀取代行的冪等鍵：%w", err)
-		}
 		return model.StartedDelegation{}, model.Deny(pre.Denial, "%s", pre.DeniedLabel)
 	}
 	for _, c := range in.Capabilities {
@@ -160,7 +143,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		Capabilities:          model.FromCapabilities(in.Capabilities),
 		IssuedAt:              issued,
 		ExpiresAt:             issued.Add(time.Duration(in.TTLSeconds) * time.Second),
-		IdempotencyKey:        in.IdempotencyKey,
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
 		UserAgent:             model.Optional(in.UserAgent),
@@ -181,9 +163,10 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		} else if err != nil {
 			return fmt.Errorf("delegation：鎖定管理員代行資格：%w", err)
 		}
-		if _, err := q.EndStaleDelegationSessions(ctx, store.EndStaleDelegationSessionsParams{
-			Now: now, IdleSince: model.IdleSince(now), ActorAdminID: in.AdminID, TargetStoreID: in.StoreID,
-		}); err != nil {
+		if _, err := m.finish(ctx, finishInput{Scope: scopeStale, ActorAdminID: &in.AdminID}); err != nil {
+			return fmt.Errorf("delegation：結束到期的代行：%w", err)
+		}
+		if _, err := m.finish(ctx, finishInput{Scope: scopeStale, StoreID: &pre.Target.StoreID}); err != nil {
 			return fmt.Errorf("delegation：結束到期的代行：%w", err)
 		}
 		for attempt := 1; ; attempt++ {
@@ -195,16 +178,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 			}
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("delegation：建立代行：%w", err)
-			}
-			existing, err := q.GetDelegationSessionByIdempotencyKey(ctx, store.GetDelegationSessionByIdempotencyKeyParams{
-				ActorAdminID: in.AdminID, IdempotencyKey: in.IdempotencyKey,
-			})
-			if err == nil {
-				out, err = m.replayDelegation(ctx, q, existing, in, now)
-				return err
-			}
-			if !errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("delegation：讀取代行的冪等鍵：%w", err)
 			}
 			if taken, err := q.DelegationActorSlotTaken(ctx, in.AdminID); err != nil {
 				return fmt.Errorf("delegation：查詢管理員進行中的代行：%w", err)
@@ -226,8 +199,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 
 func validateStart(in model.StartDelegationInput) error {
 	switch {
-	case in.IdempotencyKey == "":
-		return model.Deny(model.DenialInvalidCommand, "缺少 Idempotency-Key")
 	case in.StoreID <= 0:
 		return model.Deny(model.DenialInvalidCommand, "storeId 不正確")
 	case in.Reason.Label() == "":
@@ -245,41 +216,33 @@ func validateStart(in model.StartDelegationInput) error {
 	return nil
 }
 
-func (m *Module) replayDelegation(ctx context.Context, q *store.Queries, s store.DelegationDelegatedOperationSession, in model.StartDelegationInput, now time.Time) (model.StartedDelegation, error) {
-	if !sameStartPayload(s, in) {
-		return model.StartedDelegation{}, model.Deny(model.DenialIdempotencyKeyReused, "冪等鍵已用於不同的請求內容")
-	}
-	if len(s.CredentialHash) != 0 {
-		return model.StartedDelegation{Session: toDelegationSession(s, now)}, nil
-	}
-	handoff := model.NewHandoffCode()
-	row, err := q.ReissueDelegationHandoff(ctx, store.ReissueDelegationHandoffParams{
-		HandoffCodeHash: model.TokenHash(handoff), HandoffExpiresAt: now.Truncate(time.Second).Add(model.DelegationHandoffTTL), ID: s.ID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		row, err = q.GetDelegationSession(ctx, s.ID)
-		if err != nil {
-			return model.StartedDelegation{}, fmt.Errorf("delegation：讀取已兌換的代行：%w", err)
+func (m *Module) IssueDelegationHandoff(ctx context.Context, in model.IssueHandoffInput) (model.IssuedHandoff, error) {
+	now := m.d.Now()
+	code := model.NewHandoffCode()
+	var out model.IssuedHandoff
+	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := m.q(ctx)
+		row, err := q.IssueDelegationHandoff(ctx, store.IssueDelegationHandoffParams{
+			HandoffCodeHash: model.TokenHash(code), HandoffExpiresAt: now.Truncate(time.Second).Add(model.DelegationHandoffTTL),
+			ID: in.SessionID, ActorAdminID: in.AdminID, Now: now, IdleSince: model.IdleSince(now),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			existing, gerr := q.GetDelegationSession(ctx, in.SessionID)
+			if errors.Is(gerr, pgx.ErrNoRows) || (gerr == nil && existing.ActorAdminID != in.AdminID) {
+				return model.Deny(model.DenialSessionNotFound, "delegation session not found")
+			}
+			if gerr != nil {
+				return fmt.Errorf("delegation：讀取代行：%w", gerr)
+			}
+			return model.DenyWithReason(model.DenialHandoffInvalid, apperr.ReasonDelegationHandoffUnavailable, "the delegation session can no longer issue a handoff")
 		}
-		return model.StartedDelegation{Session: toDelegationSession(row, now)}, nil
-	}
-	if err != nil {
-		return model.StartedDelegation{}, fmt.Errorf("delegation：重簽 handoff code：%w", err)
-	}
-	return model.StartedDelegation{HandoffCode: handoff, Session: toDelegationSession(row, now)}, nil
-}
-
-func sameStartPayload(s store.DelegationDelegatedOperationSession, in model.StartDelegationInput) bool {
-	if s.TargetStoreID != in.StoreID || s.ReasonCode != string(in.Reason) {
-		return false
-	}
-	if s.CaseReference != in.CaseReference {
-		return false
-	}
-	if !model.SameCapabilitySet(model.ToCapabilities(s.Capabilities), in.Capabilities) {
-		return false
-	}
-	return s.ExpiresAt.Sub(s.IssuedAt) == time.Duration(in.TTLSeconds)*time.Second
+		if err != nil {
+			return fmt.Errorf("delegation：簽發 handoff code：%w", err)
+		}
+		out = model.IssuedHandoff{HandoffCode: code, Session: toDelegationSession(row, now)}
+		return nil
+	})
+	return out, err
 }
 
 func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (model.RedeemedDelegation, error) {
@@ -324,7 +287,27 @@ func (m *Module) ResolveDelegation(ctx context.Context, credential string, activ
 	if err != nil {
 		return model.DelegationSession{}, fmt.Errorf("delegation：以 credential 讀取代行：%w", err)
 	}
-	return toDelegationSession(row, now), nil
+	out := toDelegationSession(row, now)
+	if out.Status == model.DelegationActive {
+		if out.Capabilities, err = m.effectiveCapabilities(ctx, q, out.Target.StoreID, out.Capabilities, now); err != nil {
+			return model.DelegationSession{}, err
+		}
+	}
+	return out, nil
+}
+
+func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
+	auth, err := q.GetDelegationAuthorizationForStore(ctx, storeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return []model.Capability{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("delegation：讀取代行授權：%w", err)
+	}
+	if !model.IsAuthorizationEffective(auth.RevokedAt, auth.EffectiveFrom, auth.EffectiveUntil, now) {
+		return []model.Capability{}, nil
+	}
+	return model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil
 }
 
 func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
@@ -347,7 +330,7 @@ func (m *Module) EndDelegation(ctx context.Context, credential string) error {
 	if err != nil {
 		return fmt.Errorf("delegation：以 credential 讀取代行：%w", err)
 	}
-	if _, err := q.EndDelegationSession(ctx, store.EndDelegationSessionParams{Now: m.d.Now(), ID: row.ID}); err != nil {
+	if _, err := m.finish(ctx, finishInput{Scope: scopeAny, Reason: model.EndedByOperator, ID: &row.ID, Clamp: true}); err != nil {
 		return fmt.Errorf("delegation：結束代行：%w", err)
 	}
 	return nil
@@ -364,17 +347,29 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 		}
 		now := m.d.Now()
 		q := m.q(ctx)
-		row, err := q.RevokeDelegationSession(ctx, store.RevokeDelegationSessionParams{
-			Now: now, RevokeReason: in.Reason, RevokedByAdminID: in.AdminID, ID: in.SessionID,
+		id, by, reason := in.SessionID, in.AdminID, in.Reason
+		rows, err := m.finish(ctx, finishInput{
+			Scope: scopeAny, Reason: model.EndRevoked, ID: &id, Revoke: &revocation{ByAdminID: &by, Reason: reason},
 		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			row, err = q.GetDelegationSession(ctx, in.SessionID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return model.Deny(model.DenialSessionNotFound, "找不到指定的代行工作階段")
-			}
-		}
 		if err != nil {
 			return fmt.Errorf("delegation：撤銷代行：%w", err)
+		}
+		var row store.DelegationDelegatedOperationSession
+		if len(rows) == 1 {
+			row = rows[0]
+		} else {
+			row, err = q.MarkEndedDelegationRevoked(ctx, store.MarkEndedDelegationRevokedParams{
+				Now: now, RevokeReason: in.Reason, RevokedByAdminID: in.AdminID, ID: in.SessionID,
+			})
+			if errors.Is(err, pgx.ErrNoRows) {
+				row, err = q.GetDelegationSession(ctx, in.SessionID)
+				if errors.Is(err, pgx.ErrNoRows) {
+					return model.Deny(model.DenialSessionNotFound, "找不到指定的代行工作階段")
+				}
+			}
+			if err != nil {
+				return fmt.Errorf("delegation：撤銷代行：%w", err)
+			}
 		}
 		out = toDelegationSession(row, now)
 		return nil
@@ -383,24 +378,18 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 }
 
 func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error {
-	now := m.d.Now()
-	ids, err := m.q(ctx).EndActiveDelegationsOfActor(ctx, store.EndActiveDelegationsOfActorParams{
-		ActorAdminID: adminID, Now: now, IdleSince: model.IdleSince(now),
-	})
+	rows, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.OperatorSignedOut, ActorAdminID: &adminID, Clamp: true})
 	if err != nil {
 		return fmt.Errorf("delegation：結束管理員進行中的代行：%w", err)
 	}
-	if len(ids) > 0 {
-		m.d.Logger.InfoContext(ctx, "delegation：結束管理員進行中的代行", "admin_id", adminID, "sessions", len(ids))
+	if len(rows) > 0 {
+		m.d.Logger.InfoContext(ctx, "delegation：結束管理員進行中的代行", "admin_id", adminID, "sessions", len(rows))
 	}
 	return nil
 }
 
 func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID int64) error {
-	now := m.d.Now()
-	ids, err := m.q(ctx).EndActiveDelegationsOfStore(ctx, store.EndActiveDelegationsOfStoreParams{
-		TargetStoreID: storeID, Now: now, IdleSince: model.IdleSince(now),
-	})
+	ids, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.StoreUnavailable, StoreID: &storeID, Clamp: true})
 	if err != nil {
 		return fmt.Errorf("delegation：結束店家進行中的代行：%w", err)
 	}
@@ -444,10 +433,9 @@ func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID int64) erro
 }
 
 func (m *Module) revokeActiveDelegationsOfAdmin(ctx context.Context, adminID int64, operatorAdminID *int64, reason string) error {
-	now := m.d.Now()
-	ids, err := m.q(ctx).RevokeActiveDelegationsOfActor(ctx, store.RevokeActiveDelegationsOfActorParams{
-		ActorAdminID: adminID, Now: now, IdleSince: model.IdleSince(now),
-		RevokedByAdminID: operatorAdminID, RevokeReason: reason,
+	ids, err := m.finish(ctx, finishInput{
+		Scope: scopeLive, Reason: model.OperatorDeauthorized, ActorAdminID: &adminID,
+		Revoke: &revocation{ByAdminID: operatorAdminID, Reason: reason},
 	})
 	if err != nil {
 		return fmt.Errorf("delegation：撤銷管理員進行中的代行：%w", err)
@@ -487,13 +475,13 @@ func (m *Module) AdminEligible(ctx context.Context, adminID int64) (bool, error)
 }
 
 func (m *Module) RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]int64, error) {
-	now := in.Now
-	ids, err := m.q(ctx).RevokeActiveDelegationsOfStore(ctx, store.RevokeActiveDelegationsOfStoreParams{
-		TargetStoreID: in.StoreID, Now: now, IdleSince: model.IdleSince(now),
-		RevokedByAdminID: in.AdminID, RevokeReason: model.RevokeReasonAuthorizationRevoked,
+	adminID := in.AdminID
+	ids, err := m.finish(ctx, finishInput{
+		Scope: scopeLive, Reason: model.StoreAuthorizationRevoke, StoreID: &in.StoreID,
+		Revoke: &revocation{ByAdminID: &adminID, Reason: model.RevokeReasonAuthorizationRevoked},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("delegation：撤銷店家進行中的代行：%w", err)
 	}
-	return ids, nil
+	return idsOf(ids), nil
 }

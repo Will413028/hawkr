@@ -76,12 +76,6 @@ type ServiceConfig struct {
 }
 
 var services = map[string]ServiceConfig{
-	"product": {
-		Name:   "product-service",
-		Host:   getEnvOrDefault("PRODUCT_SERVICE_HOST", "127.0.0.1"),
-		Port:   getEnvOrDefault("PRODUCT_SERVICE_PORT", "9912"),
-		Prefix: "",
-	},
 	"order": {
 		Name:   "order-service",
 		Host:   getEnvOrDefault("ORDER_SERVICE_HOST", "127.0.0.1"),

@@ -70,12 +70,13 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 	f.setPayment(t, s.StoreID, enabledSnapshot)
 	approved := f.now
 	f.now = approved.Add(60 * 24 * time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, s.StoreID); at != nil {
 		t.Fatalf("還沒有 logo 不該被記下：%v", at)
 	}
 	f.logoed(t, accountID, s)
 	logoAt := f.now
+	f.stampFirstExposed(t)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(logoAt) || !got.After(approved) {
 		t.Fatalf("PublishedAt=%v, want the logo time %v (approved %v)", got, logoAt, approved)
 	}
@@ -83,7 +84,7 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 		t.Fatalf("first_exposed_at=%v, want the write that made the store exposable (%v)", at, logoAt)
 	}
 	f.now = f.now.Add(time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(10 * 24 * time.Hour)
 	f.setPayment(t, s.StoreID, rejectedSnapshot)
 	f.now = f.now.Add(24 * time.Hour)
@@ -105,7 +106,7 @@ func TestPublishedAtIsTheReadTimeUntilStampedThenTheStamp(t *testing.T) {
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(f.now) {
 		t.Fatalf("unstamped PublishedAt=%v, want the read time %v", got, f.now)
 	}
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	stamped := f.now
 	f.now = f.now.Add(24 * time.Hour)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(stamped) {
@@ -326,5 +327,104 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 				t.Fatalf("%s=%+v", st.Capability, st)
 			}
 		}
+	}
+}
+
+func (f *fixture) setLogoDirectly(t *testing.T, storeID int64) {
+	t.Helper()
+	ctx := context.Background()
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET logo_key = 'logo', logo_asset_id = gen_random_uuid() WHERE store_id = $1", storeID)
+	must(t, err)
+}
+
+func TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	cases := map[string]func(t *testing.T, f *fixture) int64{
+		"logo is the last write": func(t *testing.T, f *fixture) int64 {
+			_, s := f.exposable(t)
+			return s.StoreID
+		},
+		"payment account is the last write": func(t *testing.T, f *fixture) int64 {
+			accountID, s := f.approvedStore(t)
+			f.logoed(t, accountID, s)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
+			return s.StoreID
+		},
+		"kyc approval is the last write": func(t *testing.T, f *fixture) int64 {
+			accountID, s, sub := f.submitted(t)
+			f.logoed(t, accountID, s)
+			_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.payout_capabilities (store_id, provider, transfers_active, updated_at) VALUES ($1, 'stripe', true, $2)", s.StoreID, f.now)
+			must(t, err)
+			if f.firstExposedAt(t, s.StoreID) != nil {
+				t.Fatalf("還沒核准不該被記下")
+			}
+			must(t, approve(f, sub))
+			return s.StoreID
+		},
+		"admin suspension lifted is the last write": func(t *testing.T, f *fixture) int64 {
+			_, s := f.approvedStore(t)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
+			admin := f.suspend(t, s.StoreID)
+			f.setLogoDirectly(t, s.StoreID)
+			if f.firstExposedAt(t, s.StoreID) != nil {
+				t.Fatalf("停權中不該被記下")
+			}
+			_, err := f.lift(ctx, admin)
+			must(t, err)
+			return s.StoreID
+		},
+	}
+	for name, run := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			storeID := run(t, f)
+			at := f.firstExposedAt(t, storeID)
+			if at == nil || !at.Equal(f.now) {
+				t.Fatalf("first_exposed_at=%v right after the write, want %v", at, f.now)
+			}
+			f.suspend(t, storeID)
+			if at := f.firstExposedAt(t, storeID); at == nil {
+				t.Fatalf("first_exposed_at lost after suspension")
+			}
+		})
+	}
+}
+
+func TestFirstExposedAtSweepStampsAStoreWhoseSuspensionExpiredWithoutAnyWrite(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.approvedStore(t)
+	f.setPayment(t, s.StoreID, enabledSnapshot)
+	ends := f.now.Add(30 * 24 * time.Hour)
+	f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	f.setLogoDirectly(t, s.StoreID)
+	if at := f.firstExposedAt(t, s.StoreID); at != nil {
+		t.Fatalf("停權中不該被記下：%v", at)
+	}
+	f.now = ends.Add(time.Hour)
+	f.stampFirstExposed(t)
+	if at := f.firstExposedAt(t, s.StoreID); at == nil || !at.Equal(f.now) {
+		t.Fatalf("first_exposed_at=%v, want the sweep time %v", at, f.now)
+	}
+}
+
+func TestFirstExposedAtIsWrittenWhenRevokingATerminationReopensTheStore(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	_, s := f.exposable(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", s.StoreID)
+	must(t, err)
+	m := f.terminate(t, s.StoreID, GroundFraud)
+	f.effect(t, m)
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed {
+		t.Fatalf("終止之後要關店：%+v", got)
+	}
+	f.now = f.now.Add(time.Hour)
+	f.revoke(t, m)
+	if at := f.firstExposedAt(t, s.StoreID); at == nil || !at.Equal(f.now) {
+		t.Fatalf("first_exposed_at=%v, want the reopen time %v", at, f.now)
 	}
 }

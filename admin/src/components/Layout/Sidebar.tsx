@@ -99,11 +99,6 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				label: "商品集合",
 				icon: "inventory_2",
 			},
-			{
-				href: "/admin/category-audit",
-				label: "分類審核",
-				icon: "library_add_check",
-			},
 		],
 	},
 	{

@@ -234,8 +234,8 @@ CrmService,GetSellerStats,crm-service,removed: 唯一的呼叫方是 gateway 的
 CrmService,GetSellerDashboardGrowth,crm-service,removed: 同上
 CrmService,SearchCustomersByTags,crm-service,removed: 唯一呼叫方是 gateway 的標籤搜尋，A6-D18 W5 拿掉客戶列表的搜尋
 CrmService,GetBuyerVipStatuses,crm-service,api: crm.VIPStatuses（單體內呼叫，取代 legacy/crmservice）
-DelegationService,Preflight,account-service,api: identity.DelegationPreflight；gateway、social 經 internal/legacy/delegationservice
-DelegationService,CreateSession,account-service,api: identity.StartDelegation；gateway、social 經 internal/legacy/delegationservice
+DelegationService,Preflight,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation（admin Connect）
+DelegationService,CreateSession,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation（admin Connect）
 DelegationService,RedeemHandoff,account-service,api: identity.RedeemDelegationHandoff；gateway、social 經 internal/legacy/delegationservice
 DelegationService,GetCurrentSession,account-service,api: identity.ResolveDelegation；gateway、social 經 internal/legacy/delegationservice
 DelegationService,EndSession,account-service,api: identity.EndDelegation；gateway、social 經 internal/legacy/delegationservice
@@ -245,16 +245,16 @@ DelegationService,RecordAuditIntent,account-service,api: identity.RecordDelegati
 DelegationService,ConfirmAuditResult,account-service,api: identity.ConfirmDelegationAudit；gateway、social 經 internal/legacy/delegationservice
 DelegationService,RecordAuditIntentBatch,account-service,api: identity.RecordDelegationAuditIntents；gateway、social 經 internal/legacy/delegationservice
 DelegationService,ConfirmAuditResultBatch,account-service,api: identity.ConfirmDelegationAudits；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListAuditLogs,account-service,api: identity.DelegationAuditLogs；gateway、social 經 internal/legacy/delegationservice
+DelegationService,ListAuditLogs,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs（admin Connect）
 DelegationService,GetSessionSummary,account-service,api: identity.DelegationSessionSummary；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListSessions,account-service,api: identity.DelegationSessions；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListAllAuditLogs,account-service,api: identity.DelegationAuditLogs（不限 session）；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListDelegationAuthorizations,account-service,api: identity.DelegationAuthorizations；gateway、social 經 internal/legacy/delegationservice
-DelegationService,GetDelegationAuthorization,account-service,api: identity.DelegationAuthorizationOfStore；gateway、social 經 internal/legacy/delegationservice
-DelegationService,GrantDelegationAuthorization,account-service,api: identity.GrantDelegationAuthorization；gateway、social 經 internal/legacy/delegationservice
-DelegationService,UpdateDelegationAuthorization,account-service,api: identity.UpdateDelegationAuthorization；gateway、social 經 internal/legacy/delegationservice
-DelegationService,RevokeDelegationAuthorization,account-service,api: identity.RevokeDelegationAuthorization；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListDelegationAuthorizationHistory,account-service,api: identity.DelegationAuthorizationHistory；gateway、social 經 internal/legacy/delegationservice
+DelegationService,ListSessions,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions（admin Connect）
+DelegationService,ListAllAuditLogs,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs（不限 session）（admin Connect）
+DelegationService,ListDelegationAuthorizations,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations（admin Connect）
+DelegationService,GetDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization（admin Connect）
+DelegationService,GrantDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization（admin Connect）
+DelegationService,UpdateDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization（admin Connect）
+DelegationService,RevokeDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization（admin Connect）
+DelegationService,ListDelegationAuthorizationHistory,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory（admin Connect）
 FulfillmentResponsibilityService,ProposeResponsibilityResolutionForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
 FulfillmentResponsibilityService,ReviewResponsibilityResolutionForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
 IMService,SendMessage,im-service,api: ChatAppService.SendMessage、SendMessageToStore、SendMessageToBuyer
@@ -493,8 +493,8 @@ ProductService,GetProductList,product-service,http: catalog Public／賣家 App�
 ProductService,GetProductForAdmin,product-service,http: catalog Admin Connect 商品詳情（B4-3）
 ProductService,UpdateProductStatus,product-service,http: admin 強制下架改成商品限制措施（B4-5、D7）
 ProductService,UpdateSellerProductStatus,product-service,http: catalog 賣家 App 上下架 active／archived（B4-3、D16）
-ProductService,BatchUpdateSellerProductStatus,product-service,http: CatalogDelegatedService 批次下架（B4-5d、D9）
-ProductService,BatchGetSellerProductsForDelegation,product-service,http: CatalogDelegatedService 批次讀取（B4-5d、D9）
+ProductService,BatchUpdateSellerProductStatus,product-service,http: SellerCatalogAppService.BatchArchiveProducts（店主與代行共用，B4-6b2a3、D74）
+ProductService,BatchGetSellerProductsForDelegation,product-service,http: SellerCatalogAppService.ListMyProducts、GetMyProduct（店主與代行共用，B4-6b2a3、D74）
 ProductService,PurgeProductCache,product-service,removed: 無 client（B4 D5）
 ProductService,DeductStock,product-service,api: catalog 扣庫存（stock_movements 冪等，D2）；B8 前經 legacy/catalogserver（D1）
 ProductService,RestoreStock,product-service,api: catalog 依原扣減歸還（D2）；B8 前經 legacy/catalogserver 與 catalogconsumer（D1）

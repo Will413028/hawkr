@@ -9,40 +9,6 @@ const (
 )
 
 const (
-	ProductsPath            = "/products"
-	HashtagsPath            = "/hashtags"
-	OriginsSummaryPath      = "/origins/summary"
-	SellerCitiesSummaryPath = "/seller-cities/summary"
-	ProductID               = "/:id"
-	ProductBrief            = "/:id/brief"
-	ProductSkus             = "/:id/skus"
-	ProductRelated          = "/:id/related"
-
-	ProductsIDPath  = "/:id"
-	ProductsBrief   = "/:id/brief"
-	ProductsRating  = "/:id/rating"
-	ProductsRelated = "/:id/related"
-
-	ProductStatus = "/:id/status"
-
-	CertificationVerify = "/certifications/verify"
-
-	ProductCertificationApplications        = "/:id/certification_applications"
-	ProductCertificationApplicationWithdraw = "/:id/certification_applications/:application_id/withdraw"
-)
-
-const (
-	CategoriesPath         = "/categories"
-	CategoriesTree         = "/tree"
-	CategoryID             = "/:id"
-	CategoryPathSeg        = "/:id/path"
-	CategoryChildren       = "/:id/children"
-	CategoryProducts       = "/:id/products"
-	CategoryRestore        = "/:id/restore"
-	ProductsBatchChangeCat = "/products/batch-change-category"
-)
-
-const (
 	OrdersPath               = "/orders"
 	OrderStatusCounts        = "/status_counts"
 	OrderNo                  = "/:order_no"
@@ -60,35 +26,8 @@ const (
 )
 
 const (
-	AdminProductsPath  = "/products"
-	AdminProducts      = "/products"
-	AdminProductDetail = "/products/:id"
-	AdminProductStatus = "/products/:id/status"
-	AdminProductCache  = "/products/cache"
-)
-
-const (
-	AdminProductCertificationApplications      = "/product_certification_applications"
-	AdminProductCertificationApplicationDetail = "/product_certification_applications/:id"
-	AdminProductCertificationAuditLogs         = "/product_certification_applications/:id/audit_logs"
-	AdminProductCertificationApprove           = "/product_certification_applications/:id/approve"
-	AdminProductCertificationReject            = "/product_certification_applications/:id/reject"
-	AdminProductCertificationRevoke            = "/product_certification_applications/:id/revoke"
-
-	AdminProductCertificationReverify = "/product_certification_applications/:id/reverify"
-)
-
-const (
-	SearchPath     = "/search"
-	SearchProducts = "/products"
-	SearchSuggest  = "/suggest"
-)
-
-const (
-	SellersPath     = "/sellers"
-	SellersIDPath   = "/sellers/:id"
-	SellersStats    = "/sellers/:id/stats"
-	SellersProducts = "/sellers/:id/products"
+	SellersIDPath = "/sellers/:id"
+	SellersStats  = "/sellers/:id/stats"
 )
 
 const (
@@ -196,17 +135,12 @@ const (
 )
 
 const (
-	ShareURLPath = "/share_url"
-)
-
-const (
 	CachesPath         = "/caches"
 	CachesFlush        = "/flush"
 	CachesFlushService = "/flush/:service"
 )
 
 const (
-	ServiceProduct    = "product"
 	ServiceOrder      = "order"
 	ServiceAftersales = "aftersales"
 

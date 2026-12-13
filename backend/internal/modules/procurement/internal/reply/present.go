@@ -179,8 +179,8 @@ func CandidateFacts(l uitext.Locale, s slots.Set) ([]model.MatchedFact, []model.
 		matched = append(matched, model.MatchedFact{SlotKey: slots.Item, Label: SlotLabel(l, slots.Item)})
 	}
 	unverifiable := []model.UnverifiableFact{}
-	add := func(key model.SlotKey, reason string) {
-		unverifiable = append(unverifiable, model.UnverifiableFact{SlotKey: key, Reason: reason})
+	add := func(key model.SlotKey, description string) {
+		unverifiable = append(unverifiable, model.UnverifiableFact{SlotKey: key, Description: description})
 	}
 	if s.BudgetPerUnit != nil {
 		if s.Unit != nil {

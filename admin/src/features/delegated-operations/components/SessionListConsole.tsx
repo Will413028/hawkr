@@ -1,31 +1,36 @@
 "use client";
 
+import { useQuery } from "@connectrpc/connect-query";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/UI";
-import { delegationAuthorizationErrorMessage } from "@/features/delegated-operations/authorization";
+import { formatClockTime } from "@/features/delegated-operations/format";
 import {
-	formatClockTime,
-	localInputToUtcInstant,
-} from "@/features/delegated-operations/format";
-import {
-	DELEGATED_SESSION_STATUS_LABELS,
-	delegationCapabilityLabel,
+	capabilityListText,
+	reasonText,
+	sessionStatusText,
 } from "@/features/delegated-operations/labels";
+import { errorMessage } from "@/lib/error-text";
 import {
-	DelegatedOperationClientError,
-	listDelegatedOperationSessions,
-} from "@/services/delegated-operations";
+	currentPage,
+	currentToken,
+	firstPage,
+	nextPage,
+	pageCount,
+	previousPage,
+} from "@/lib/keyset-pages";
 import {
-	delegatedSessionListQueryKey,
+	enumClass,
 	isDelegatedNumericId,
 	resolveDelegatedLookup,
 } from "../governance";
+import { buildSessionsRequest, SESSION_PAGE_SIZE } from "../requests";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = SESSION_PAGE_SIZE;
 
 interface FilterDraft {
 	actorAdminId: string;
@@ -41,17 +46,6 @@ const EMPTY_FILTERS: FilterDraft = {
 	dateTo: "",
 };
 
-function errorMessageOf(error: unknown, fallback: string): string {
-	if (error instanceof DelegatedOperationClientError) {
-		const byCode =
-			typeof error.code === "number"
-				? delegationAuthorizationErrorMessage(error.code, error.message)
-				: error.message;
-		return `${byCode}${error.traceId ? `（追蹤編號 ${error.traceId}）` : ""}`;
-	}
-	return error instanceof Error ? error.message : fallback;
-}
-
 export default function SessionListConsole() {
 	const router = useRouter();
 	const [lookup, setLookup] = useState("");
@@ -60,29 +54,29 @@ export default function SessionListConsole() {
 	const [draft, setDraft] = useState<FilterDraft>(EMPTY_FILTERS);
 	const [applied, setApplied] = useState<FilterDraft>(EMPTY_FILTERS);
 	const [filterError, setFilterError] = useState<string | null>(null);
-	const [page, setPage] = useState(1);
+	const [pageTokens, setPageTokens] = useState(firstPage);
 
-	const query = {
-		page,
-		pageSize: PAGE_SIZE,
-		actorAdminId: applied.actorAdminId,
-		storeId: applied.storeId,
-		displayCode,
-		dateFrom: localInputToUtcInstant(applied.dateFrom),
-		dateTo: localInputToUtcInstant(applied.dateTo),
-	};
-
-	const sessionsQuery = useQuery({
-		queryKey: delegatedSessionListQueryKey(query),
-		queryFn: () => listDelegatedOperationSessions(query),
-		retry: false,
-	});
+	const sessionsQuery = useQuery(
+		DelegationAdminService.method.listSessions,
+		buildSessionsRequest(
+			{
+				adminId: applied.actorAdminId,
+				storeId: applied.storeId,
+				displayCode,
+				dateFrom: applied.dateFrom,
+				dateTo: applied.dateTo,
+			},
+			currentToken(pageTokens),
+			PAGE_SIZE,
+		),
+	);
 
 	const sessionPage = sessionsQuery.data ?? null;
-	const records = sessionPage?.records ?? [];
-	const totalPages = sessionPage
-		? Math.max(1, Math.ceil(sessionPage.total / sessionPage.pageSize))
-		: 1;
+	const records = sessionPage?.sessions ?? [];
+	const page = currentPage(pageTokens);
+	const total = sessionPage?.totalSize ?? 0;
+	const totalPages = Math.max(1, pageCount(total, PAGE_SIZE));
+	const nextPageToken = sessionPage?.nextPageToken ?? "";
 	const isBlank = (filters: FilterDraft): boolean =>
 		filters.actorAdminId === "" &&
 		filters.storeId === "" &&
@@ -101,7 +95,7 @@ export default function SessionListConsole() {
 		if (intent.kind === "displayCode") {
 			setDisplayCode(intent.displayCode);
 			setLookupError(null);
-			setPage(1);
+			setPageTokens(firstPage());
 			return;
 		}
 		setLookupError(
@@ -126,7 +120,7 @@ export default function SessionListConsole() {
 		}
 		setFilterError(null);
 		setApplied(draft);
-		setPage(1);
+		setPageTokens(firstPage());
 	};
 
 	const resetFilters = () => {
@@ -134,7 +128,7 @@ export default function SessionListConsole() {
 		setApplied(EMPTY_FILTERS);
 		setDisplayCode("");
 		setFilterError(null);
-		setPage(1);
+		setPageTokens(firstPage());
 	};
 
 	return (
@@ -193,7 +187,7 @@ export default function SessionListConsole() {
 						type="button"
 						onClick={() => {
 							setDisplayCode("");
-							setPage(1);
+							setPageTokens(firstPage());
 						}}
 					>
 						清除代號篩選
@@ -288,12 +282,7 @@ export default function SessionListConsole() {
 				{sessionsQuery.isError ? (
 					<div className="adm-operation-error" role="alert">
 						<MaterialSymbol name="error" />
-						<div>
-							{errorMessageOf(
-								sessionsQuery.error,
-								"無法載入代行工作階段列表，請稍後再試。",
-							)}
-						</div>
+						<div>{errorMessage(sessionsQuery.error)}</div>
 					</div>
 				) : (
 					<div className="adm-audit-table-wrap">
@@ -326,43 +315,39 @@ export default function SessionListConsole() {
 									</tr>
 								) : (
 									records.map((record) => (
-										<tr key={record.sessionId}>
+										<tr key={record.id}>
 											<td>
 												<strong>{record.displayCode}</strong>
-												<span>ID {record.sessionId}</span>
+												<span>ID {record.id}</span>
 											</td>
 											<td>
-												<strong>{record.target.storeName || "—"}</strong>
-												<span>#{record.target.storeId}</span>
+												<strong>{record.target?.storeName || "—"}</strong>
+												<span>#{record.target?.storeId}</span>
 											</td>
 											<td>
-												<strong>{record.actor.displayName || "—"}</strong>
-												<span>#{record.actor.adminId}</span>
+												<strong>{record.actor?.displayName || "—"}</strong>
+												<span>#{record.actor?.adminId}</span>
 											</td>
 											<td className="adm-audit-col-reason">
-												<strong>{record.reason.label}</strong>
+												<strong>{reasonText(record.reason)}</strong>
 												{record.caseReference && (
 													<span>案件編號 {record.caseReference}</span>
 												)}
 											</td>
 
 											<td className="adm-audit-col-summary">
-												{record.capabilities.length === 0
-													? "—"
-													: record.capabilities
-															.map(delegationCapabilityLabel)
-															.join("、")}
+												{capabilityListText(record.capabilities)}
 											</td>
-											<td>{formatClockTime(record.issuedAt)}</td>
+											<td>{formatClockTime(record.issueTime)}</td>
 											<td>
 												<span
-													className={`adm-audit-status adm-audit-status--${record.status}`}
+													className={`adm-audit-status adm-audit-status--${enumClass(DelegationStatus, record.status)}`}
 												>
-													{DELEGATED_SESSION_STATUS_LABELS[record.status]}
+													{sessionStatusText(record.status)}
 												</span>
 												<Link
 													className="adm-audit-detail-trigger"
-													href={`/admin/delegated-operations/${record.sessionId}`}
+													href={`/admin/delegated-operations/${record.id}`}
 												>
 													查看代行紀錄
 												</Link>
@@ -375,36 +360,34 @@ export default function SessionListConsole() {
 					</div>
 				)}
 
-				{sessionPage && sessionPage.total > 0 && (
+				{sessionPage && total > 0 && (
 					<div className="adm-audit-pagination">
 						<span>
-							顯示第 {(sessionPage.page - 1) * sessionPage.pageSize + 1} 至{" "}
-							{Math.min(
-								sessionPage.page * sessionPage.pageSize,
-								sessionPage.total,
-							)}{" "}
-							筆，
+							顯示第 {(page - 1) * PAGE_SIZE + 1} 至{" "}
+							{(page - 1) * PAGE_SIZE + records.length} 筆，
 							{hasFilters
-								? `符合篩選條件的共 ${sessionPage.total} 筆`
-								: `共 ${sessionPage.total} 個代行工作階段`}
+								? `符合篩選條件的共 ${total} 筆`
+								: `共 ${total} 個代行工作階段`}
 						</span>
 						<div>
 							<Button
 								variant="outline"
 								type="button"
-								disabled={sessionPage.page <= 1}
-								onClick={() => setPage((current) => Math.max(1, current - 1))}
+								disabled={page <= 1}
+								onClick={() => setPageTokens(previousPage)}
 							>
 								上一頁
 							</Button>
 							<span className="adm-audit-page-indicator">
-								{sessionPage.page} / {totalPages}
+								{page} / {totalPages}
 							</span>
 							<Button
 								variant="outline"
 								type="button"
-								disabled={sessionPage.page >= totalPages}
-								onClick={() => setPage((current) => current + 1)}
+								disabled={nextPageToken === ""}
+								onClick={() =>
+									setPageTokens((tokens) => nextPage(tokens, nextPageToken))
+								}
 							>
 								下一頁
 							</Button>

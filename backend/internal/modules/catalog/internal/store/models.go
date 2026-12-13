@@ -50,8 +50,6 @@ type CatalogProduct struct {
 	SearchableText    string
 	ContentVersion    int64
 	LowStockThreshold *int32
-	RequestID         *uuid.UUID
-	RequestHash       []byte
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -154,11 +152,10 @@ type CatalogStockMovement struct {
 
 type CatalogStockOperation struct {
 	ID                uuid.UUID
-	IdempotencyKey    string
+	IdempotencyKey    *string
 	Kind              string
 	StoreID           *int64
 	DeductOperationID *uuid.UUID
-	RequestHash       []byte
 	CreatedAt         time.Time
 }
 

@@ -75,6 +75,8 @@ type Context struct {
 	Images     []Image   `json:"images,omitempty"`
 }
 
+var ErrReportTargetNotFound = errors.New("im: report evidence target not found")
+
 type EvidenceImageUnavailableError struct {
 	ContentID uuid.UUID
 }
@@ -124,7 +126,7 @@ func (s *Service) LockReportTarget(ctx context.Context, id uuid.UUID) error {
 	}
 	_, err := s.q(ctx).LockReportTarget(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("chat report target not found")
+		return ErrReportTargetNotFound
 	}
 	return err
 }
@@ -134,7 +136,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 		return nil, errors.New("im: evidence freeze requires the caller's transaction")
 	}
 	if (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.ID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
-		return nil, apperr.InvalidInput("evidence capture is invalid")
+		return nil, errors.New("im: invalid evidence capture")
 	}
 	refs := slices.Clone(in.Refs)
 	slices.SortFunc(refs, func(a, b Ref) int {
@@ -331,7 +333,7 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 	m, err := q.MessageForEvidence(ctx, ref.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if in.Holder.Kind == preservation.HolderReportCase {
-			return Snapshot{}, false, apperr.NotFound("chat evidence target not found")
+			return Snapshot{}, false, ErrReportTargetNotFound
 		}
 		return Snapshot{}, false, nil
 	}
@@ -340,7 +342,7 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 	}
 	if m.ErasedAt != nil {
 		if in.Holder.Kind == preservation.HolderReportCase {
-			return Snapshot{}, false, apperr.NotFound("chat evidence target not found")
+			return Snapshot{}, false, ErrReportTargetNotFound
 		}
 		return Snapshot{}, false, nil
 	}

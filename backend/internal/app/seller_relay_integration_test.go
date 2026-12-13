@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"testing"
@@ -85,79 +84,20 @@ func (f *sellerRelayFixture) relayJobs(t *testing.T, kind string) []map[string]a
 	return out
 }
 
-func TestStoreClosedIsNotRelayedAndStoreRetiredIsRelayedAtThePurge(t *testing.T) {
+func TestStoreClosureAndRetirementEnqueueNoLegacyRelayJob(t *testing.T) {
 	ctx := context.Background()
 	f := newSellerRelayFixture(t)
 	if _, err := f.sellers.CloseCurrent(ctx, f.account); err != nil {
 		t.Fatal(err)
-	}
-	for _, kind := range []string{"legacy.seller_store_closed", "legacy.seller_store_retired"} {
-		if got := f.relayJobs(t, kind); len(got) != 0 {
-			t.Fatalf("%s 在關店時排入了 %v：seller.deleted 只在個資清理時發", kind, got)
-		}
-	}
-	if n, err := f.sellers.PurgePII(ctx); err != nil || n != 0 {
-		t.Fatalf("保留期內清理了 %d 家（err=%v）", n, err)
 	}
 	*f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.sellers.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("保留期滿清理了 %d 家（err=%v）", n, err)
 	}
-	got := f.relayJobs(t, "legacy.seller_store_retired")
-	if len(got) != 1 {
-		t.Fatalf("relay jobs=%v", got)
-	}
-	if got[0]["store_id"] != float64(f.store.StoreID) || got[0]["account_id"] != float64(f.account) {
-		t.Fatalf("args=%v, want store %d account %d", got[0], f.store.StoreID, f.account)
-	}
-	if id, _ := got[0]["event_id"].(string); id == "" || id[14] != '7' {
-		t.Fatalf("event_id=%v, want the module event's UUIDv7", got[0]["event_id"])
-	}
-}
-
-func TestRelayJobRollsBackWithTheWrite(t *testing.T) {
-	ctx := context.Background()
-	f := newSellerRelayFixture(t)
-	if _, err := f.sellers.CloseCurrent(ctx, f.account); err != nil {
-		t.Fatal(err)
-	}
-	*f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
-	boom := errors.New("later step failed")
-	err := f.d.InTx(ctx, func(ctx context.Context) error {
-		if n, err := f.sellers.PurgePII(ctx); err != nil || n != 1 {
-			t.Errorf("清理了 %d 家（err=%v）", n, err)
+	for _, kind := range []string{"legacy.seller_store_closed", "legacy.seller_store_retired"} {
+		if got := f.relayJobs(t, kind); len(got) != 0 {
+			t.Fatalf("%s 排入了 %v：店家退場不再發 seller.deleted", kind, got)
 		}
-		return boom
-	})
-	if !errors.Is(err, boom) {
-		t.Fatalf("err=%v", err)
-	}
-	if got := f.relayJobs(t, "legacy.seller_store_retired"); len(got) != 0 {
-		t.Fatalf("a rolled back purge left relay jobs: %v", got)
-	}
-	if s, err := f.sellers.Store(ctx, f.store.StoreID); err != nil || s.StoreName == "" {
-		t.Fatalf("store=%+v err=%v", s, err)
-	}
-}
-
-func TestReconcileExposureAnnouncementIsRelayed(t *testing.T) {
-	ctx := context.Background()
-	f := newSellerRelayFixture(t)
-	if _, err := f.sellers.ReconcileExposure(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.relayJobs(t, "legacy.seller_store_exposure_changed"); len(got) != 0 {
-		t.Fatalf("a store that was never exposable announced %v", got)
-	}
-	if _, err := f.d.Conn(ctx).Exec(ctx, "UPDATE seller.store_exposures SET exposable=true, version=1, exposable_changed_at=now() WHERE store_id=$1", f.store.StoreID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.sellers.ReconcileExposure(ctx); err != nil {
-		t.Fatal(err)
-	}
-	got := f.relayJobs(t, "legacy.seller_store_exposure_changed")
-	if len(got) != 1 || got[0]["store_id"] != float64(f.store.StoreID) || got[0]["exposable"] != false || got[0]["version"] != float64(2) {
-		t.Fatalf("relay jobs=%v, want one not-exposable announcement at version 2", got)
 	}
 }
 
@@ -188,7 +128,7 @@ func TestRejectingAKYCApplicationEnqueuesNoLegacyRelayJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	kinds := []string{
-		"legacy.seller_store_retired", "legacy.seller_store_suspended", "legacy.seller_store_unsuspended",
+		"legacy.seller_store_suspended", "legacy.seller_store_unsuspended",
 		"legacy.seller_store_exposure_changed",
 	}
 	before := map[string]int{}

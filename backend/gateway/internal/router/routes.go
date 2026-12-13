@@ -22,20 +22,16 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	admin.Use(middleware.StripDelegationReservedHeaders())
 	adminNoAuth.Use(middleware.StripDelegationReservedHeaders())
 
-	registerProductRoutes(public, app, admin, h)
 	registerOrderRoutes(app, admin, h)
 	registerCheckoutRoutes(app, h)
 
 	registerInvoiceRoutes(app, admin, h)
-	registerSearchRoutes(public, h)
-	registerSellerRoutes(public, app, h)
 	registerBuyerRoutes(app, h)
 	registerAfterSalesRoutes(app, r, h)
 	registerAdminNonManagedRoutes(app, admin, h)
-	registerShareRoutes(app, h)
 	registerDevRoutes(public, h)
 
-	registerDelegatedOperationRoutes(admin, adminNoAuth, h)
+	registerDelegatedOperationRoutes(adminNoAuth, h)
 
 	registerDocsRoutes(r, h.Docs)
 

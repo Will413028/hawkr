@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -24,7 +23,7 @@ func (m *Module) ShippingFee(ctx context.Context, storeID int64) (*ShippingFeeSe
 		return nil, err
 	}
 	if settings == nil {
-		return nil, apperr.NotFound("%s", sellertext.ShippingFeeSettingsNotFound(uitext.LocaleFrom(ctx))).WithReason(apperr.ReasonShippingFeeNotConfigured)
+		return nil, apperr.NotFound("shipping fee settings are not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
 	return settings, nil
 }

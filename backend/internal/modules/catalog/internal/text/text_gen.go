@@ -15,18 +15,26 @@ func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "商品圖片目前無法作為下架證據，請確認圖片仍可使用", Locale: uitext.ZhTW}
 }
 
-func ProductMatchReviewPending(l uitext.Locale) uitext.Message {
+func GalleryActiveRequiresImage(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This product is under review and can't be listed until the review is complete", Locale: uitext.EN}
+		return uitext.Message{Text: "An active product needs at least one gallery image.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "這件商品正在審核中，審核完成前暫時無法上架", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "上架中的商品至少要有一張主圖", Locale: uitext.ZhTW}
 }
 
-func ProductShippingFeeRequired(l uitext.Locale) uitext.Message {
+func StockBelowZero(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Set up your store's shipping fee before publishing products", Locale: uitext.EN}
+		return uitext.Message{Text: "The stock cannot go below 0 after the adjustment.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "商店還沒有設定運費，設定後才能上架商品", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "調整後的庫存不得小於 0", Locale: uitext.ZhTW}
+}
+
+func StockQuantityInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The stock quantity is not valid.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "庫存的數量不合法", Locale: uitext.ZhTW}
 }

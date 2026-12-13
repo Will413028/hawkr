@@ -123,7 +123,7 @@ func (s *Service) charge(ctx context.Context, l uitext.Locale, storeID int64) (m
 	case err == nil:
 		return usage, nil
 	case errors.Is(err, model.ErrQuotaExhausted):
-		return usage, apperr.ResourceExhausted(0, "%s", text.TransformQuotaExceeded(l)).
+		return usage, apperr.ResourceExhausted(0, "the weekly image edit quota is used up").
 			WithReason(apperr.ReasonImageQuotaExceeded).
 			WithMetadata("remaining", "0").
 			WithMetadata("resetTime", usage.ResetTime.UTC().Format(time.RFC3339))
@@ -144,13 +144,13 @@ func (s *Service) generate(ctx context.Context, l uitext.Locale, req llm.ImageRe
 		}
 		switch refusal(res) {
 		case refusalSafety:
-			return llm.ImageResult{}, apperr.InvalidInput("%s", text.TransformSafetyBlocked(l)).WithReason(apperr.ReasonImageSafetyBlocked)
+			return llm.ImageResult{}, apperr.InvalidInput("the image or prompt was blocked by the safety check").WithReason(apperr.ReasonImageSafetyBlocked)
 		case refusalRecitation:
-			return llm.ImageResult{}, apperr.InvalidInput("%s", text.TransformRecitationBlocked(l)).WithReason(apperr.ReasonImageRecitationBlocked)
+			return llm.ImageResult{}, apperr.InvalidInput("the result was blocked as too similar to copyrighted content").WithReason(apperr.ReasonImageRecitationBlocked)
 		case refusalNone:
 		}
 		if attempt == 2 {
-			return llm.ImageResult{}, apperr.Unavailable("%s", text.TransformNotProduced(l)).WithReason(apperr.ReasonImageNotProduced)
+			return llm.ImageResult{}, apperr.Unavailable("the model produced no image").WithReason(apperr.ReasonImageNotProduced)
 		}
 	}
 }

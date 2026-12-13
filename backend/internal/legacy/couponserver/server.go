@@ -29,20 +29,21 @@ var compensationEndAt = time.Date(2099, 12, 31, 23, 59, 59, 0, time.UTC)
 
 type Server struct {
 	couponconnect.UnimplementedCouponServiceHandler
-	coupon *coupon.Module
-	log    *slog.Logger
+	coupon   *coupon.Module
+	log      *slog.Logger
+	sentence ReasonSentence
 }
 
 var _ couponconnect.CouponServiceHandler = (*Server)(nil)
 
-func New(m *coupon.Module, log *slog.Logger) *Server {
-	if m == nil {
+func New(m *coupon.Module, log *slog.Logger, sentence ReasonSentence) *Server {
+	if m == nil || sentence == nil {
 		panic("couponserver: missing dependency")
 	}
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Server{coupon: m, log: log}
+	return &Server{coupon: m, log: log, sentence: sentence}
 }
 
 func parseTemplate(s string) (uuid.UUID, error) {
@@ -68,23 +69,23 @@ func (s *Server) ValidateCoupon(ctx context.Context, req *connect.Request[pb.Val
 	}
 	campaignID, err := parseTemplate(m.GetTemplateId())
 	if err != nil {
-		return reply(codeInvalidParam, userMessage(err), nil)
+		return reply(codeInvalidParam, s.userMessage(ctx, err), nil)
 	}
 	storeID, err := parsePositive("store_id", m.GetStoreId())
 	if err != nil {
-		return reply(codeInvalidParam, userMessage(err), nil)
+		return reply(codeInvalidParam, s.userMessage(ctx, err), nil)
 	}
 	amount, err := parsePositive("order_amount", m.GetOrderAmount())
 	if err != nil {
-		return reply(codeInvalidParam, userMessage(err), nil)
+		return reply(codeInvalidParam, s.userMessage(ctx, err), nil)
 	}
 	v, err := s.coupon.VoucherForCampaign(ctx, m.GetBuyerId(), campaignID)
 	if err != nil {
-		return s.validateFailure(err, reply)
+		return s.validateFailure(ctx, err, reply)
 	}
 	res, err := s.coupon.Quote(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), StoreID: storeID, OrderAmount: amount})
 	if err != nil {
-		return s.validateFailure(err, reply)
+		return s.validateFailure(ctx, err, reply)
 	}
 	return reply(codeOK, "success", &pb.CouponValidateResult{
 		Valid:          true,
@@ -93,15 +94,15 @@ func (s *Server) ValidateCoupon(ctx context.Context, req *connect.Request[pb.Val
 	})
 }
 
-func (s *Server) validateFailure(err error, reply func(int32, string, *pb.CouponValidateResult) (*connect.Response[pb.ValidateCouponResponse], error)) (*connect.Response[pb.ValidateCouponResponse], error) {
+func (s *Server) validateFailure(ctx context.Context, err error, reply func(int32, string, *pb.CouponValidateResult) (*connect.Response[pb.ValidateCouponResponse], error)) (*connect.Response[pb.ValidateCouponResponse], error) {
 	if coupon.ReasonOf(err) == coupon.ReasonVoucherNotFound {
 		return reply(codeNotClaimed, "此優惠券尚未領取", nil)
 	}
 	switch apperr.KindOf(err) {
 	case apperr.KindInvalidInput:
-		return reply(codeInvalidParam, userMessage(err), nil)
+		return reply(codeInvalidParam, s.userMessage(ctx, err), nil)
 	case apperr.KindNotFound, apperr.KindFailedPrecondition:
-		return reply(codeOK, "success", &pb.CouponValidateResult{Valid: false, Description: userMessage(err)})
+		return reply(codeOK, "success", &pb.CouponValidateResult{Valid: false, Description: s.userMessage(ctx, err)})
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindUnauthenticated,
 		apperr.KindPermissionDenied, apperr.KindUnavailable, apperr.KindResourceExhausted:
 		return nil, connectError(err)
@@ -145,7 +146,7 @@ func (s *Server) ReserveCoupon(ctx context.Context, req *connect.Request[pb.Rese
 	case apperr.KindInvalidInput:
 		return invalid(err)
 	case apperr.KindNotFound, apperr.KindFailedPrecondition:
-		return fail(codeReserveFailed, userMessage(err))
+		return fail(codeReserveFailed, s.userMessage(ctx, err))
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindUnauthenticated,
 		apperr.KindPermissionDenied, apperr.KindUnavailable, apperr.KindResourceExhausted:
 		return nil, connectError(err)
@@ -160,7 +161,7 @@ func (s *Server) ConsumeCoupon(ctx context.Context, req *connect.Request[pb.Cons
 	case err == nil:
 		return connect.NewResponse(&pb.ConsumeCouponResponse{Code: codeOK, Message: "success", Success: true}), nil
 	case apperr.KindOf(err) == apperr.KindInvalidInput:
-		return connect.NewResponse(&pb.ConsumeCouponResponse{Code: codeInvalidParam, Message: userMessage(err)}), nil
+		return connect.NewResponse(&pb.ConsumeCouponResponse{Code: codeInvalidParam, Message: s.userMessage(ctx, err)}), nil
 	case coupon.ReasonOf(err) == coupon.ReasonNoVoucherForOrder:
 		return connect.NewResponse(&pb.ConsumeCouponResponse{Code: codeInvalidStatus, Message: "消耗失敗"}), nil
 	default:
@@ -174,7 +175,7 @@ func (s *Server) ReleaseCoupon(ctx context.Context, req *connect.Request[pb.Rele
 	case err == nil:
 		return connect.NewResponse(&pb.ReleaseCouponResponse{Code: codeOK, Message: "success", Success: true}), nil
 	case apperr.KindOf(err) == apperr.KindInvalidInput:
-		return connect.NewResponse(&pb.ReleaseCouponResponse{Code: codeInvalidParam, Message: userMessage(err)}), nil
+		return connect.NewResponse(&pb.ReleaseCouponResponse{Code: codeInvalidParam, Message: s.userMessage(ctx, err)}), nil
 	default:
 		return nil, connectError(err)
 	}
@@ -187,19 +188,19 @@ func (s *Server) GrantSellerCompensationCoupon(ctx context.Context, req *connect
 	}
 	storeID, err := parsePositive("store_id", m.GetStoreId())
 	if err != nil {
-		return bad(userMessage(err))
+		return bad(s.userMessage(ctx, err))
 	}
 	buyerID, err := parsePositive("buyer_id", m.GetBuyerId())
 	if err != nil {
-		return bad(userMessage(err))
+		return bad(s.userMessage(ctx, err))
 	}
 	amount, err := parsePositive("amount", m.GetAmount())
 	if err != nil {
-		return bad(userMessage(err))
+		return bad(s.userMessage(ctx, err))
 	}
 	minOrder, err := parsePositive("min_order_amount", m.GetMinOrderAmount())
 	if err != nil {
-		return bad(userMessage(err))
+		return bad(s.userMessage(ctx, err))
 	}
 	sourceID := strings.TrimSpace(m.GetSourceId())
 	if sourceID == "" {
@@ -213,7 +214,7 @@ func (s *Server) GrantSellerCompensationCoupon(ctx context.Context, req *connect
 	})
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindInvalidInput || coupon.ReasonOf(err) == coupon.ReasonStoreNotPublic {
-			return bad(userMessage(err))
+			return bad(s.userMessage(ctx, err))
 		}
 		return nil, connectError(err)
 	}

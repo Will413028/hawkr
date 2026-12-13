@@ -1,37 +1,51 @@
 "use client";
 
+import { useQuery } from "@connectrpc/connect-query";
+import {
+	type Authorization,
+	DelegationAdminService,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/UI";
+import { READ_CAPABILITIES } from "@/features/delegated-operations/authorization";
 import {
 	delegationScopeDelta,
 	formatClockTime,
 } from "@/features/delegated-operations/format";
 import {
-	DELEGATION_AUTHORIZATION_SOURCE_LABELS,
-	delegationCapabilityLabel,
+	authorizationActionText,
+	authorizationSourceText,
+	capabilityListText,
+	capabilityText,
 } from "@/features/delegated-operations/labels";
+import { errorMessage } from "@/lib/error-text";
 import {
-	delegationAuthorizationErrorText,
-	getDelegationAuthorization,
-	getDelegationCapabilityCatalog,
-	listDelegationAuthorizationHistory,
-} from "@/services/delegated-operations";
-import type { DelegationAuthorization } from "../authorization";
+	currentPage,
+	currentToken,
+	firstPage,
+	nextPage,
+	pageCount,
+	previousPage,
+} from "@/lib/keyset-pages";
+import { invalidateDelegationReads } from "../client";
+import {
+	AUTHORIZATION_HISTORY_PAGE_SIZE,
+	buildAuthorizationHistoryRequest,
+} from "../requests";
 import DelegationAuthorizationDialog from "./DelegationAuthorizationDialog";
 import DelegationAuthorizationRevokeDialog from "./DelegationAuthorizationRevokeDialog";
 
-const HISTORY_PAGE_SIZE = 10;
+const HISTORY_PAGE_SIZE = AUTHORIZATION_HISTORY_PAGE_SIZE;
 
 interface MerchantDelegationAuthorizationPanelProps {
 	storeId: string;
 	storeName: string;
 }
 
-function capabilityList(codes: readonly string[]): string {
-	return codes.map(delegationCapabilityLabel).join("、") || "—";
-}
+const capabilityList = capabilityListText;
 
 function ScopeChangeCell({
 	before,
@@ -39,8 +53,8 @@ function ScopeChangeCell({
 	expanded,
 	onToggle,
 }: {
-	before: readonly string[];
-	after: readonly string[];
+	before: readonly Capability[];
+	after: readonly Capability[];
 	expanded: boolean;
 	onToggle: () => void;
 }) {
@@ -92,9 +106,9 @@ function ScopeChangeCell({
 	);
 }
 
-function ineffectiveReason(authorization: DelegationAuthorization): string {
-	if (authorization.revokedAt) {
-		return `已於 ${formatClockTime(authorization.revokedAt)} 撤回`;
+function ineffectiveReason(authorization: Authorization): string {
+	if (authorization.revokeTime) {
+		return `已於 ${formatClockTime(authorization.revokeTime)} 撤回`;
 	}
 	if (authorization.effectiveUntil) {
 		return `期限至 ${formatClockTime(authorization.effectiveUntil)}`;
@@ -110,41 +124,35 @@ export default function MerchantDelegationAuthorizationPanel({
 	const [dialogMode, setDialogMode] = useState<"grant" | "update" | null>(null);
 	const [revokeOpen, setRevokeOpen] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
-	const [historyPage, setHistoryPage] = useState(1);
+	const [historyTokens, setHistoryTokens] = useState(firstPage);
 	const [expandedScopeId, setExpandedScopeId] = useState<string | null>(null);
 
-	const authorizationQuery = useQuery({
-		queryKey: ["delegation-authorization", storeId],
-		queryFn: () => getDelegationAuthorization(storeId),
-		enabled: !!storeId,
-		retry: false,
-	});
+	const authorizationQuery = useQuery(
+		DelegationAdminService.method.getAuthorization,
+		{ storeId },
+		{ enabled: !!storeId },
+	);
 	const lookup = authorizationQuery.data;
 	const authorization = lookup?.authorization ?? null;
 
-	const historyQuery = useQuery({
-		queryKey: ["delegation-authorization", storeId, "history", historyPage],
-		queryFn: () =>
-			listDelegationAuthorizationHistory(storeId, {
-				page: historyPage,
-				pageSize: HISTORY_PAGE_SIZE,
-			}),
-		enabled: !!storeId && lookup?.exists === true,
-		retry: false,
-	});
+	const historyQuery = useQuery(
+		DelegationAdminService.method.listAuthorizationHistory,
+		buildAuthorizationHistoryRequest(
+			storeId,
+			currentToken(historyTokens),
+			HISTORY_PAGE_SIZE,
+		),
+		{ enabled: !!storeId && authorization !== null },
+	);
 
-	const catalogQuery = useQuery({
-		queryKey: ["delegation-capability-catalog"],
-		queryFn: getDelegationCapabilityCatalog,
-		enabled: dialogMode !== null,
-		retry: false,
-		staleTime: 5 * 60_000,
-	});
+	const catalogQuery = useQuery(
+		DelegationAdminService.method.listCapabilities,
+		{},
+		{ enabled: dialogMode !== null, staleTime: 5 * 60_000 },
+	);
 
 	const refresh = () => {
-		void queryClient.invalidateQueries({
-			queryKey: ["delegation-authorization", storeId],
-		});
+		void invalidateDelegationReads(queryClient);
 	};
 
 	if (authorizationQuery.isLoading) {
@@ -168,12 +176,7 @@ export default function MerchantDelegationAuthorizationPanel({
 					<MaterialSymbol name="gpp_bad" />
 					<div>
 						<strong>無法讀取代行授權設定</strong>
-						<p>
-							{delegationAuthorizationErrorText(
-								authorizationQuery.error,
-								"目前無法確認這家店的代行授權，請稍後再試。",
-							)}
-						</p>
+						<p>{errorMessage(authorizationQuery.error)}</p>
 					</div>
 				</div>
 				<div className="adm-authorization-actions">
@@ -189,16 +192,20 @@ export default function MerchantDelegationAuthorizationPanel({
 	}
 
 	const history = historyQuery.data;
-	const historyTotalPages = history
-		? Math.max(1, Math.ceil(history.total / HISTORY_PAGE_SIZE))
-		: 1;
+	const historyTotal = history?.totalSize ?? 0;
+	const historyPage = currentPage(historyTokens);
+	const historyTotalPages = Math.max(
+		1,
+		pageCount(historyTotal, HISTORY_PAGE_SIZE),
+	);
+	const historyNextToken = history?.nextPageToken ?? "";
 	const readCapabilities =
-		authorization?.grantedCapabilities.filter((capability) =>
-			capability.endsWith(".read"),
+		authorization?.capabilities.filter((capability) =>
+			READ_CAPABILITIES.has(capability),
 		) ?? [];
 	const writeCapabilities =
-		authorization?.grantedCapabilities.filter(
-			(capability) => !capability.endsWith(".read"),
+		authorization?.capabilities.filter(
+			(capability) => !READ_CAPABILITIES.has(capability),
 		) ?? [];
 
 	return (
@@ -210,7 +217,7 @@ export default function MerchantDelegationAuthorizationPanel({
 				</div>
 			)}
 
-			{!lookup.exists || !authorization ? (
+			{!authorization ? (
 				<section className="adm-authorization-empty">
 					<MaterialSymbol name="shield_person" />
 					<div>
@@ -252,8 +259,8 @@ export default function MerchantDelegationAuthorizationPanel({
 							<div>
 								<dt>授權依據</dt>
 								<dd>
-									{DELEGATION_AUTHORIZATION_SOURCE_LABELS[authorization.source]}
-									｜{authorization.sourceReference}
+									{authorizationSourceText(authorization.source)}｜
+									{authorization.sourceReference}
 								</dd>
 							</div>
 							<div>
@@ -271,21 +278,21 @@ export default function MerchantDelegationAuthorizationPanel({
 							<div>
 								<dt>核准者</dt>
 								<dd>
-									{authorization.approvedByAdminName}（
+									{authorization.approvedByDisplayName}（
 									{authorization.approvedByAdminId}）·{" "}
-									{formatClockTime(authorization.approvedAt)}
+									{formatClockTime(authorization.approveTime)}
 								</dd>
 							</div>
 							<div>
 								<dt>進行中的代行工作階段</dt>
 								<dd>{lookup.activeSessionCount} 個</dd>
 							</div>
-							{authorization.revokedAt && (
+							{authorization.revokeTime && (
 								<div className="adm-authorization-facts__wide">
 									<dt>撤回紀錄</dt>
 									<dd>
-										{formatClockTime(authorization.revokedAt)} 由{" "}
-										{authorization.revokedByAdminName ?? "—"} 撤回：
+										{formatClockTime(authorization.revokeTime)} 由{" "}
+										{authorization.revokedByDisplayName ?? "—"} 撤回：
 										{authorization.revokeReason ?? "—"}
 									</dd>
 								</div>
@@ -302,7 +309,7 @@ export default function MerchantDelegationAuthorizationPanel({
 									<div className="adm-operation-scope-list">
 										{readCapabilities.map((capability) => (
 											<span className="adm-operation-scope" key={capability}>
-												{delegationCapabilityLabel(capability)}
+												{capabilityText(capability)}
 											</span>
 										))}
 									</div>
@@ -321,7 +328,7 @@ export default function MerchantDelegationAuthorizationPanel({
 									<div className="adm-operation-scope-list">
 										{writeCapabilities.map((capability) => (
 											<span className="adm-operation-scope" key={capability}>
-												{delegationCapabilityLabel(capability)}
+												{capabilityText(capability)}
 											</span>
 										))}
 									</div>
@@ -334,7 +341,7 @@ export default function MerchantDelegationAuthorizationPanel({
 						</div>
 
 						<div className="adm-authorization-actions">
-							{authorization.revokedAt ? (
+							{authorization.revokeTime ? (
 								<Button
 									onClick={() => {
 										setNotice(null);
@@ -379,12 +386,7 @@ export default function MerchantDelegationAuthorizationPanel({
 						{historyQuery.isError ? (
 							<div className="adm-operation-error" role="alert">
 								<MaterialSymbol name="error" />
-								<div>
-									{delegationAuthorizationErrorText(
-										historyQuery.error,
-										"目前無法讀取授權變更歷程。",
-									)}
-								</div>
+								<div>{errorMessage(historyQuery.error)}</div>
 							</div>
 						) : (
 							<div className="adm-audit-table-wrap">
@@ -413,12 +415,14 @@ export default function MerchantDelegationAuthorizationPanel({
 													讀取中…
 												</td>
 											</tr>
-										) : history && history.records.length > 0 ? (
-											history.records.map((entry) => (
+										) : history && history.entries.length > 0 ? (
+											history.entries.map((entry) => (
 												<tr key={entry.id}>
-													<td>{formatClockTime(entry.createdAt)}</td>
+													<td>{formatClockTime(entry.createTime)}</td>
 													<td className="adm-audit-col-action">
-														<strong>{entry.actionLabel}</strong>
+														<strong>
+															{authorizationActionText(entry.action)}
+														</strong>
 													</td>
 													<td>
 														<strong>{entry.actorDisplayName}</strong>
@@ -452,30 +456,28 @@ export default function MerchantDelegationAuthorizationPanel({
 								</table>
 							</div>
 						)}
-						{history && history.total > HISTORY_PAGE_SIZE && (
+						{history && historyTotal > HISTORY_PAGE_SIZE && (
 							<div className="adm-audit-pagination">
 								<span className="adm-audit-page-indicator">
-									第 {history.page} / {historyTotalPages} 頁 · 共{" "}
-									{history.total} 筆
+									第 {historyPage} / {historyTotalPages} 頁 · 共 {historyTotal}{" "}
+									筆
 								</span>
 								<div>
 									<Button
 										variant="outline"
 										size="sm"
 										disabled={historyPage <= 1}
-										onClick={() =>
-											setHistoryPage((page) => Math.max(1, page - 1))
-										}
+										onClick={() => setHistoryTokens(previousPage)}
 									>
 										上一頁
 									</Button>
 									<Button
 										variant="outline"
 										size="sm"
-										disabled={historyPage >= historyTotalPages}
+										disabled={historyNextToken === ""}
 										onClick={() =>
-											setHistoryPage((page) =>
-												Math.min(historyTotalPages, page + 1),
+											setHistoryTokens((tokens) =>
+												nextPage(tokens, historyNextToken),
 											)
 										}
 									>
@@ -500,10 +502,7 @@ export default function MerchantDelegationAuthorizationPanel({
 						catalogQuery.error
 							? {
 									title: "目前無法設定代行授權",
-									message: delegationAuthorizationErrorText(
-										catalogQuery.error,
-										"尚未取得代行能力目錄，已停止開啟設定表單。",
-									),
+									message: errorMessage(catalogQuery.error),
 								}
 							: undefined
 					}
@@ -512,7 +511,7 @@ export default function MerchantDelegationAuthorizationPanel({
 					onSaved={(message) => {
 						setDialogMode(null);
 						setNotice(message);
-						setHistoryPage(1);
+						setHistoryTokens(firstPage());
 						refresh();
 					}}
 				/>
@@ -528,7 +527,7 @@ export default function MerchantDelegationAuthorizationPanel({
 					onRevoked={(message) => {
 						setRevokeOpen(false);
 						setNotice(message);
-						setHistoryPage(1);
+						setHistoryTokens(firstPage());
 						refresh();
 					}}
 				/>

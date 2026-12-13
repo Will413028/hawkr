@@ -41,10 +41,6 @@ func CommentReplyStoreOnly(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "只有貼文所屬的店家能回覆留言", Locale: uitext.ZhTW}
 }
 
-func CommentVersionConflict(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "這則內容已被修改，請對照最新的內容後再送出", Locale: uitext.ZhTW}
-}
-
 func CommentBodyCommunityRules(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "留言不符社群守則", Locale: uitext.ZhTW}
 }
@@ -169,14 +165,6 @@ func PostImageReplaceAndClear(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "不能同時換圖與清圖", Locale: uitext.ZhTW}
 }
 
-func PostMatchReviewPending(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This post is under review and can't be published or scheduled until the review is complete", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這則貼文正在審核中，審核完成前暫時無法發布或排程", Locale: uitext.ZhTW}
-}
-
 func PostNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "找不到這篇貼文", Locale: uitext.ZhTW}
 }
@@ -260,10 +248,6 @@ func PostUpdateEtagRequired(l uitext.Locale) uitext.Message {
 
 func PostUpdateTakenDown(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "被內容下架的貼文不能修改", Locale: uitext.ZhTW}
-}
-
-func PostVersionConflict(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "這篇貼文已被其他人修改，請對照最新的內容後再送出", Locale: uitext.ZhTW}
 }
 
 func PostBodyCommunityRules(l uitext.Locale) uitext.Message {

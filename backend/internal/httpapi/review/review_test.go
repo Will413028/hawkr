@@ -569,13 +569,13 @@ func TestReplyReviewReadsTheReviewStoreWithoutThePublicPredicateSoTheStoreIsDeri
 	}
 }
 
-func TestReplyReviewOfAHiddenReviewByTheOwnerReachesTheModuleAndGetsNotReplyable(t *testing.T) {
+func TestReplyReviewOfAHiddenReviewByTheOwnerReachesTheModuleAndGetsReviewHidden(t *testing.T) {
 	e := newEnv(t, ownStore())
 	e.reads.one = sampleReview(1)
 	e.reads.hidden = true
-	e.writes.err = withReason(apperr.FailedPrecondition("不能回覆"), review.ReasonNotReplyable)
+	e.writes.err = withReason(apperr.FailedPrecondition("the review is hidden"), review.ReasonHidden)
 	_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
-	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_NOT_REPLYABLE" || len(e.writes.calls) != 1 {
+	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_HIDDEN" || len(e.writes.calls) != 1 {
 		t.Fatalf("店主回覆被隱藏的評價：%v %q calls=%v", codeOf(err), reasonOf(err), e.writes.calls)
 	}
 }
@@ -674,10 +674,10 @@ func TestCreateReviewMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		code   connect.Code
 		reason string
 	}{
-		{"已評價", withReason(apperr.AlreadyExists("已評價"), review.ReasonAlreadyExists), connect.CodeAlreadyExists, "REVIEW_ALREADY_EXISTS"},
-		{"訂單不能評價", withReason(apperr.FailedPrecondition("未完成"), review.ReasonOrderNotReviewable), connect.CodeFailedPrecondition, "ORDER_NOT_REVIEWABLE"},
-		{"超過期限", withReason(apperr.FailedPrecondition("過期"), review.ReasonWindowExpired), connect.CodeFailedPrecondition, "REVIEW_WINDOW_EXPIRED"},
-		{"訂單不存在不帶 reason", withReason(apperr.NotFound("找不到"), review.ReasonOrderNotFound), connect.CodeNotFound, ""},
+		{"已評價", withReason(apperr.AlreadyExists("developer message"), review.ReasonAlreadyExists), connect.CodeAlreadyExists, "REVIEW_ALREADY_EXISTS"},
+		{"訂單不能評價", withReason(apperr.FailedPrecondition("developer message"), review.ReasonOrderNotReviewable), connect.CodeFailedPrecondition, "ORDER_NOT_REVIEWABLE"},
+		{"超過期限", withReason(apperr.FailedPrecondition("developer message"), review.ReasonWindowExpired), connect.CodeFailedPrecondition, "REVIEW_WINDOW_EXPIRED"},
+		{"訂單不存在不帶 reason", withReason(apperr.NotFound("developer message"), review.ReasonOrderNotFound), connect.CodeNotFound, ""},
 		{"內容被擋不帶 reason", withReason(apperr.InvalidInputOn([]string{"Content"}, "不合規"), review.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
 	}
 	for _, c := range cases {
@@ -692,21 +692,23 @@ func TestCreateReviewMapsModuleReasonsToTheContractReasons(t *testing.T) {
 	}
 }
 
-func TestReplyReviewMapsNotReplyableToTheContractReason(t *testing.T) {
-	e := newEnv(t, ownStore())
-	e.reads.one = sampleReview(1)
-	e.writes.err = withReason(apperr.FailedPrecondition("不能回覆"), review.ReasonNotReplyable)
-	_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
-	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_NOT_REPLYABLE" {
-		t.Fatalf("%v %q", codeOf(err), reasonOf(err))
+func TestReplyReviewMapsTheRefusalReasonsToTheContractReasons(t *testing.T) {
+	for r, want := range map[review.Reason]string{review.ReasonHidden: "REVIEW_HIDDEN", review.ReasonReplyTakenDown: "REVIEW_REPLY_TAKEN_DOWN"} {
+		e := newEnv(t, ownStore())
+		e.reads.one = sampleReview(1)
+		e.writes.err = withReason(apperr.FailedPrecondition("cannot reply"), r)
+		_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
+		if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != want {
+			t.Fatalf("%s：%v %q", r, codeOf(err), reasonOf(err))
+		}
 	}
 }
 
 func TestEveryModuleReasonTheClientBranchesOnIsMappedToAContractReason(t *testing.T) {
 	want := map[review.Reason]string{
 		review.ReasonAlreadyExists: "REVIEW_ALREADY_EXISTS", review.ReasonOrderNotReviewable: "ORDER_NOT_REVIEWABLE",
-		review.ReasonItemHasNoProduct: "ORDER_NOT_REVIEWABLE",
-		review.ReasonWindowExpired:    "REVIEW_WINDOW_EXPIRED", review.ReasonNotReplyable: "REVIEW_NOT_REPLYABLE",
+		review.ReasonItemHasNoProduct: "REVIEW_ITEM_HAS_NO_PRODUCT",
+		review.ReasonWindowExpired:    "REVIEW_WINDOW_EXPIRED", review.ReasonHidden: "REVIEW_HIDDEN", review.ReasonReplyTakenDown: "REVIEW_REPLY_TAKEN_DOWN",
 	}
 	if len(reasons) != len(want) {
 		t.Fatalf("對照表 %d 項，預期 %d", len(reasons), len(want))

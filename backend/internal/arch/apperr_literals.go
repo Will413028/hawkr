@@ -14,17 +14,33 @@ func CheckApperrLiterals(filename string, src []byte) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	reasoned := map[*ast.CallExpr]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "WithReason" {
+				if recv, ok := sel.X.(*ast.CallExpr); ok {
+					reasoned[recv] = true
+				}
+				if len(call.Args) == 2 {
+					if inner, ok := call.Args[0].(*ast.CallExpr); ok {
+						reasoned[inner] = true
+					}
+				}
+			}
+		}
+		return true
+	})
 	var out []string
 	ast.Inspect(f, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
-		if !ok {
+		if !ok || reasoned[call] {
 			return true
 		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
-		if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "apperr" {
+		if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "apperr" || sel.Sel.Name == "IndexedField" || sel.Sel.Name == "VersionConflict" {
 			return true
 		}
 		for _, arg := range call.Args {

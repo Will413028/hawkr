@@ -679,7 +679,7 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in model.Creat
 		return err
 	}
 	if taken {
-		return apperr.FailedPrecondition("%s", text.MeasureTakedownAlreadyActive().Text).WithReason(apperr.ReasonContentTakedownActive)
+		return apperr.FailedPrecondition("content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
 	}
 	return nil
 }
@@ -725,7 +725,7 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 	}
 	immediate := in.Termination == nil || in.Termination.Ground != model.GroundNotice
 	if immediate {
-		return suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, locked.AccountID, now)
+		return suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, now)
 	}
 	return nil
 }

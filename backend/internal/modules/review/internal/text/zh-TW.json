@@ -1,9 +1,5 @@
 {
   "default": {
-    "review.already_exists": {
-      "message": "這個商品已經評價過了",
-      "description": "同一個訂單項目已有評價（UNIQUE order_item_id）。"
-    },
     "review.author_inactive": {
       "message": "帳號刪除中，無法評價",
       "description": "買家正在刪除帳號（不再營運中）時提交評價。"
@@ -25,10 +21,6 @@
       "message": "評分篩選必須是 0 到 5",
       "description": "列表的評分篩選不是 0（不篩）或 1 到 5。"
     },
-    "review.item_has_no_product": {
-      "message": "訂單項目沒有商品，無法評價",
-      "description": "訂單項目沒有商品 ID，不能建立評價。"
-    },
     "review.item_not_in_order": {
       "message": "這個商品不在該訂單裡",
       "description": "order_item_id 不屬於該訂單。"
@@ -41,10 +33,6 @@
       "message": "找不到這則評價",
       "description": "評價不存在，或對呼叫者不是公開可讀。"
     },
-    "review.not_replyable": {
-      "message": "這則評價目前不能回覆",
-      "description": "評價已被隱藏或作者已不在營運中，店家不能回覆。"
-    },
     "review.not_your_review": {
       "message": "只有被評價的店家能回覆這則評價",
       "description": "回覆的店家不是這則評價的店家。"
@@ -56,10 +44,6 @@
     "review.order_not_found": {
       "message": "找不到這筆訂單",
       "description": "訂單不存在（訂單服務明確回報 NOT_FOUND）。"
-    },
-    "review.order_not_reviewable": {
-      "message": "訂單完成後才能評價",
-      "description": "訂單狀態不是已完成（50）。"
     },
     "review.order_required": {
       "message": "訂單編號必填",
@@ -115,10 +99,6 @@
         }
       },
       "description": "staged token 數量超過上限。max 是 model.MaxImages。"
-    },
-    "review.window_expired": {
-      "message": "已超過評價期限",
-      "description": "訂單完成已超過評價期限（30 天）。"
     }
   },
   "staff": {

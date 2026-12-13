@@ -13,11 +13,13 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pg *testdb.Server
@@ -65,7 +67,7 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "coupon", Dir: coupon.Migrations()}))
 	m := coupon.New(coupon.Deps{DB: d, StoreFacts: openFacts{firstExposed: true}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
-	return &fixture{t: t, db: d, m: m, srv: New(m, slog.New(slog.NewTextHandler(io.Discard, nil)))}
+	return &fixture{t: t, db: d, m: m, srv: New(m, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)}
 }
 
 func (f *fixture) campaign(threshold int64) coupon.Campaign {
@@ -421,12 +423,67 @@ func TestCompensationDedupesBySourceID(t *testing.T) {
 func TestGrantCompensationMapsNeverPublicStoreToLegacyInvalidParam(t *testing.T) {
 	f := setup(t)
 	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
-	f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
 	r := f.grant("CASE-PRIVATE", "1001")
 	if r.GetCode() != codeInvalidParam || r.GetMessage() == "" {
 		t.Fatalf("未公開店家的補償券錯誤要使用 legacy invalid-param envelope：%+v", r)
 	}
 	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = 'CASE-PRIVATE'"); n != 0 {
 		t.Fatalf("拒絕的補償券仍寫入資料庫：%d", n)
+	}
+}
+
+func TestLegacyFailuresCarryTheReasonSentenceInTheRequestLocale(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		locale uitext.Locale
+		want   string
+	}{
+		{uitext.ZhTW, "這個優惠活動目前沒有進行。"},
+		{uitext.EN, "This coupon campaign is not active."},
+	} {
+		t.Run(string(tc.locale), func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			c := f.campaign(0)
+			f.claim(c, buyer1)
+			if _, err := f.db.Pool().Exec(context.Background(), "UPDATE coupon.coupon_campaigns SET status = 'ENDED', ended_at = now() WHERE id = $1", c.ID); err != nil {
+				t.Fatal(err)
+			}
+			ctx := uitext.WithLocale(context.Background(), tc.locale)
+
+			v, err := f.srv.ValidateCoupon(ctx, connect.NewRequest(&pb.ValidateCouponRequest{TemplateId: c.ID.String(), BuyerId: buyer1, StoreId: "501", OrderAmount: "1000"}))
+			if err != nil || v.Msg.GetData().GetValid() || v.Msg.GetData().GetDescription() != tc.want {
+				t.Errorf("ValidateCoupon description = %q err=%v，預期 %q", v.Msg.GetData().GetDescription(), err, tc.want)
+			}
+			r, err := f.srv.ReserveCoupon(ctx, connect.NewRequest(&pb.ReserveCouponRequest{TemplateId: c.ID.String(), BuyerId: buyer1, OrderNo: "ORDER-1", StoreId: "501", OrderAmount: "1000"}))
+			if err != nil || r.Msg.GetSuccess() || r.Msg.GetCode() != codeReserveFailed || r.Msg.GetMessage() != tc.want {
+				t.Errorf("ReserveCoupon message = %q err=%v，預期 %q", r.Msg.GetMessage(), err, tc.want)
+			}
+		})
+	}
+}
+
+func TestLegacyGrantCompensationNeverPublicStoreCarriesTheReasonSentenceInTheRequestLocale(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		locale uitext.Locale
+		want   string
+	}{
+		{uitext.ZhTW, "這家店還沒有公開，無法建立優惠活動。"},
+		{uitext.EN, "This store is not public yet, so a coupon campaign cannot be created."},
+	} {
+		t.Run(string(tc.locale), func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+			f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
+			r, err := f.srv.GrantSellerCompensationCoupon(uitext.WithLocale(context.Background(), tc.locale), connect.NewRequest(&pb.GrantSellerCompensationCouponRequest{
+				StoreId: "501", BuyerId: "1001", Amount: "100", MinOrderAmount: "600", Message: "抱歉", RefCaseNo: "AS-1", SourceId: "CASE-LOCALE",
+			}))
+			if err != nil || r.Msg.GetCode() != codeInvalidParam || r.Msg.GetMessage() != tc.want {
+				t.Errorf("message = %q err=%v，預期 %q", r.Msg.GetMessage(), err, tc.want)
+			}
+		})
 	}
 }

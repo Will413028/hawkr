@@ -17,6 +17,7 @@ interface PageRule {
 const PAGES: readonly PageRule[] = [
 	{ prefix: "/seller-center", exact: true },
 	{ prefix: "/seller-center/suspended" },
+	{ prefix: "/seller-center/delegation-activity" },
 	{ prefix: "/seller-center/dashboard", capability: C.MARKETING },
 	{ prefix: "/seller-center/notifications", capability: C.NOTIFICATION },
 	{ prefix: "/seller-center/preview", capability: C.STOREFRONT_WRITE },

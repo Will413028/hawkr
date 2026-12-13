@@ -1,7 +1,11 @@
+import { create } from "@bufbuild/protobuf";
+import {
+	ProductStatus,
+	SellerProductSummarySchema,
+} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SellerProductListItem } from "@/lib/products/seller-repo";
 import type { PublicStoreView } from "@/lib/seller/public-store";
 import {
 	PREVIEW_MESSAGES_UNAVAILABLE,
@@ -9,7 +13,7 @@ import {
 } from "@/lib/seller/storefront-preview";
 
 const mocks = vi.hoisted(() => ({
-	useSellerProducts: vi.fn(),
+	useMyProducts: vi.fn(),
 	gridProps: vi.fn(),
 	messageTab: vi.fn(),
 	reviewsFetch: vi.fn(),
@@ -18,7 +22,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/hooks/useSellerProducts", () => ({
-	useSellerProducts: mocks.useSellerProducts,
+	useMyProducts: mocks.useMyProducts,
+}));
+vi.mock("next-intl", () => ({
+	useTranslations: () => (key: string) => key,
 }));
 vi.mock("@/features/sellers/storefront/StorefrontProductGrid", () => ({
 	default: (props: Record<string, unknown>) => {
@@ -79,13 +86,6 @@ function renderTab(
 	);
 }
 
-function product(
-	id: string,
-	status: string | number | undefined,
-): SellerProductListItem {
-	return { id, name: `商品${id}`, status, price_min: "100", price_max: "100" };
-}
-
 beforeEach(() => {
 	mocks.queryState = { data: undefined, isError: false };
 	for (const mock of Object.values(mocks)) {
@@ -129,33 +129,86 @@ describe("preview reviews tab outage", () => {
 });
 
 describe("preview products tab", () => {
-	it("asks for on-sale products and drops draft, off-shelf and status-less items", () => {
-		mocks.useSellerProducts.mockReturnValue({
-			data: {
-				records: [
-					product("1", "4004"),
-					product("2", "4003"),
-					product("3", "4001"),
-					product("4", 4004),
-					product("5", undefined),
-				],
-				total: 5,
-				page: 1,
-				pageSize: 12,
-			},
+	function listResult(overrides: Record<string, unknown> = {}) {
+		return {
+			products: [
+				create(SellerProductSummarySchema, {
+					id: "1",
+					title: "商品1",
+					minPrice: BigInt(100),
+					maxPrice: BigInt(100),
+					totalStock: 3,
+				}),
+				create(SellerProductSummarySchema, {
+					id: "2",
+					title: "商品2",
+					minPrice: BigInt(200),
+					maxPrice: BigInt(200),
+					totalStock: 0,
+				}),
+			],
 			loading: false,
+			loadingMore: false,
+			hasMore: false,
 			error: null,
-		});
+			loadMore: vi.fn(),
+			refresh: vi.fn(),
+			...overrides,
+		};
+	}
+
+	it("asks only for ACTIVE products so drafts never reach the grid", () => {
+		mocks.useMyProducts.mockReturnValue(listResult());
 		renderTab(PreviewProductsTab, true);
 
-		expect(mocks.useSellerProducts).toHaveBeenCalledWith(
-			expect.objectContaining({ status: "4004" }),
+		expect(mocks.useMyProducts).toHaveBeenCalledWith(
+			{ status: ProductStatus.ACTIVE },
+			expect.objectContaining({ pageSize: 12 }),
 		);
 		const props = mocks.gridProps.mock.calls[0][0] as {
 			items: Array<{ id: string }>;
 			cardPreview: boolean;
 		};
-		expect(props.items.map((item) => item.id)).toEqual(["1", "4"]);
+		expect(props.items.map((item) => item.id)).toEqual(["1", "2"]);
 		expect(props.cardPreview).toBe(true);
+	});
+
+	it("shows load more only while the server has another page", () => {
+		mocks.useMyProducts.mockReturnValue(listResult({ hasMore: false }));
+		renderTab(PreviewProductsTab, true);
+		const footerOff = mocks.gridProps.mock.calls[0][0] as {
+			footer: React.ReactElement;
+		};
+		expect(renderToStaticMarkup(footerOff.footer)).not.toContain("loadMore");
+
+		mocks.gridProps.mockReset();
+		mocks.useMyProducts.mockReturnValue(listResult({ hasMore: true }));
+		renderTab(PreviewProductsTab, true);
+		const footerOn = mocks.gridProps.mock.calls[0][0] as {
+			footer: React.ReactElement;
+		};
+		expect(renderToStaticMarkup(footerOn.footer)).toContain("loadMore");
+	});
+
+	it("shows only the error state, not an empty grid, when the first page fails", () => {
+		mocks.useMyProducts.mockReturnValue(
+			listResult({ products: [], error: new Error("down") }),
+		);
+		const html = renderTab(PreviewProductsTab, true);
+		expect(html).toContain("unavailable");
+		expect(mocks.gridProps).not.toHaveBeenCalled();
+	});
+
+	it("keeps the loaded cards and shows the error when a later page fails", () => {
+		mocks.useMyProducts.mockReturnValue(
+			listResult({ hasMore: true, error: new Error("down") }),
+		);
+		renderTab(PreviewProductsTab, true);
+		const props = mocks.gridProps.mock.calls[0][0] as {
+			items: unknown[];
+			footer: React.ReactElement;
+		};
+		expect(props.items).toHaveLength(2);
+		expect(renderToStaticMarkup(props.footer)).toContain("unavailable");
 	});
 });

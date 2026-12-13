@@ -79,62 +79,6 @@ func OrderStatusLabel(value string) string {
 	return value
 }
 
-var delegationReasonCodeLabels = map[string]string{
-	"seller_request":       "賣家請求（管理員記錄）",
-	"platform_maintenance": "平台維護",
-	"content_governance":   "內容治理",
-}
-
-func DelegationReasonCodeLabel(value string) string {
-	if l, ok := delegationReasonCodeLabels[value]; ok {
-		return l
-	}
-	return value
-}
-
-var delegationAuditActionLabels = map[string]string{
-	"STOREFRONT_UPDATE":       "更新店面資料",
-	"STOREFRONT_LOGO_UPDATE":  "更新商店 Logo",
-	"STOREFRONT_COVER_UPDATE": "更新商店封面",
-	"PRODUCT_CREATE":          "建立商品",
-	"PRODUCT_UPDATE":          "編輯商品",
-	"PRODUCT_PUBLISH":         "上架商品",
-	"PRODUCT_UNPUBLISH":       "下架商品",
-	"PRODUCT_BATCH_UNPUBLISH": "批次下架商品",
-	"POST_CREATE":             "建立貼文",
-	"POST_UPDATE":             "編輯貼文",
-	"POST_PUBLISH":            "發布貼文",
-	"POST_UNPUBLISH":          "下架貼文",
-	"POST_SCHEDULE":           "排程發布貼文",
-	"ORDER_PII_REVEAL":        "查看訂單完整收件資訊",
-	"STOREFRONT_READ":         "查看店面內容（被拒絕）",
-	"PRODUCT_READ":            "查看商品（被拒絕）",
-	"POST_READ":               "查看貼文（被拒絕）",
-	"ORDER_READ":              "查看訂單（被拒絕）",
-	"AUDIT_CORRECTION":        "稽核補正（維運）",
-}
-
-func DelegationAuditActionLabel(value string) string {
-	if l, ok := delegationAuditActionLabels[value]; ok {
-		return l
-	}
-	return value
-}
-
-var delegationAuthorizationActionLabels = map[string]string{
-	"GRANT":     "開通授權",
-	"REINSTATE": "重新開通授權",
-	"UPDATE":    "調整授權範圍",
-	"REVOKE":    "撤回授權",
-}
-
-func DelegationAuthorizationActionLabel(value string) string {
-	if l, ok := delegationAuthorizationActionLabels[value]; ok {
-		return l
-	}
-	return value
-}
-
 const (
 	CertificationTypeOrganic = 3701
 	CertificationTypeTap     = 3702

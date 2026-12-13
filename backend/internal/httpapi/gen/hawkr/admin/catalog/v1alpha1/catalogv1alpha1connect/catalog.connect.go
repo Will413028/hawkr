@@ -43,6 +43,9 @@ const (
 	// CatalogAdminServiceGetProductProcedure is the fully-qualified name of the CatalogAdminService's
 	// GetProduct RPC.
 	CatalogAdminServiceGetProductProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetProduct"
+	// CatalogAdminServiceGetProductStatsProcedure is the fully-qualified name of the
+	// CatalogAdminService's GetProductStats RPC.
+	CatalogAdminServiceGetProductStatsProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetProductStats"
 	// CatalogAdminServiceGetEvidenceSnapshotProcedure is the fully-qualified name of the
 	// CatalogAdminService's GetEvidenceSnapshot RPC.
 	CatalogAdminServiceGetEvidenceSnapshotProcedure = "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot"
@@ -70,6 +73,7 @@ type CatalogAdminServiceClient interface {
 	ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error)
 	// GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
 	GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error)
+	GetProductStats(context.Context, *connect.Request[v1alpha1.GetProductStatsRequest]) (*connect.Response[v1alpha1.GetProductStatsResponse], error)
 	GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error)
 	ListCollections(context.Context, *connect.Request[v1alpha1.ListCollectionsRequest]) (*connect.Response[v1alpha1.ListCollectionsResponse], error)
 	GetCollection(context.Context, *connect.Request[v1alpha1.GetCollectionRequest]) (*connect.Response[v1alpha1.GetCollectionResponse], error)
@@ -101,6 +105,13 @@ func NewCatalogAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+CatalogAdminServiceGetProductProcedure,
 			connect.WithSchema(catalogAdminServiceMethods.ByName("GetProduct")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getProductStats: connect.NewClient[v1alpha1.GetProductStatsRequest, v1alpha1.GetProductStatsResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceGetProductStatsProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("GetProductStats")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -152,6 +163,7 @@ func NewCatalogAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 type catalogAdminServiceClient struct {
 	listProducts        *connect.Client[v1alpha1.ListProductsRequest, v1alpha1.ListProductsResponse]
 	getProduct          *connect.Client[v1alpha1.GetProductRequest, v1alpha1.GetProductResponse]
+	getProductStats     *connect.Client[v1alpha1.GetProductStatsRequest, v1alpha1.GetProductStatsResponse]
 	getEvidenceSnapshot *connect.Client[v1alpha1.GetEvidenceSnapshotRequest, v1alpha1.GetEvidenceSnapshotResponse]
 	listCollections     *connect.Client[v1alpha1.ListCollectionsRequest, v1alpha1.ListCollectionsResponse]
 	getCollection       *connect.Client[v1alpha1.GetCollectionRequest, v1alpha1.GetCollectionResponse]
@@ -168,6 +180,11 @@ func (c *catalogAdminServiceClient) ListProducts(ctx context.Context, req *conne
 // GetProduct calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct.
 func (c *catalogAdminServiceClient) GetProduct(ctx context.Context, req *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error) {
 	return c.getProduct.CallUnary(ctx, req)
+}
+
+// GetProductStats calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProductStats.
+func (c *catalogAdminServiceClient) GetProductStats(ctx context.Context, req *connect.Request[v1alpha1.GetProductStatsRequest]) (*connect.Response[v1alpha1.GetProductStatsResponse], error) {
+	return c.getProductStats.CallUnary(ctx, req)
 }
 
 // GetEvidenceSnapshot calls hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot.
@@ -207,6 +224,7 @@ type CatalogAdminServiceHandler interface {
 	ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error)
 	// GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
 	GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error)
+	GetProductStats(context.Context, *connect.Request[v1alpha1.GetProductStatsRequest]) (*connect.Response[v1alpha1.GetProductStatsResponse], error)
 	GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error)
 	ListCollections(context.Context, *connect.Request[v1alpha1.ListCollectionsRequest]) (*connect.Response[v1alpha1.ListCollectionsResponse], error)
 	GetCollection(context.Context, *connect.Request[v1alpha1.GetCollectionRequest]) (*connect.Response[v1alpha1.GetCollectionResponse], error)
@@ -233,6 +251,13 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 		CatalogAdminServiceGetProductProcedure,
 		svc.GetProduct,
 		connect.WithSchema(catalogAdminServiceMethods.ByName("GetProduct")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogAdminServiceGetProductStatsHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceGetProductStatsProcedure,
+		svc.GetProductStats,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("GetProductStats")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -283,6 +308,8 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 			catalogAdminServiceListProductsHandler.ServeHTTP(w, r)
 		case CatalogAdminServiceGetProductProcedure:
 			catalogAdminServiceGetProductHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceGetProductStatsProcedure:
+			catalogAdminServiceGetProductStatsHandler.ServeHTTP(w, r)
 		case CatalogAdminServiceGetEvidenceSnapshotProcedure:
 			catalogAdminServiceGetEvidenceSnapshotHandler.ServeHTTP(w, r)
 		case CatalogAdminServiceListCollectionsProcedure:
@@ -310,6 +337,10 @@ func (UnimplementedCatalogAdminServiceHandler) ListProducts(context.Context, *co
 
 func (UnimplementedCatalogAdminServiceHandler) GetProduct(context.Context, *connect.Request[v1alpha1.GetProductRequest]) (*connect.Response[v1alpha1.GetProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) GetProductStats(context.Context, *connect.Request[v1alpha1.GetProductStatsRequest]) (*connect.Response[v1alpha1.GetProductStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProductStats is not implemented"))
 }
 
 func (UnimplementedCatalogAdminServiceHandler) GetEvidenceSnapshot(context.Context, *connect.Request[v1alpha1.GetEvidenceSnapshotRequest]) (*connect.Response[v1alpha1.GetEvidenceSnapshotResponse], error) {

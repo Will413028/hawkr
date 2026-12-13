@@ -1,0 +1,67 @@
+{
+ "mutants": [
+  {
+   "id": "declaration-table-missing-product-delete",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/delegation/enums.go",
+   "old": "\tdpb.AuditAction_AUDIT_ACTION_PRODUCT_DELETE:          moddelegation.AuditProductDelete,\n",
+   "new": "",
+   "test": "internal/httpapi/delegation ^TestCheckStoredCodesAgainstTheRealConstraintsAndAfterTheyDrift$",
+   "why": "declaration table loses PRODUCT_DELETE so the CI consistency test against the migrated schema must fail"
+  },
+  {
+   "id": "audit-list-ignores-action-filter",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/delegation/admin.go",
+   "old": "StoreID: storeFilter, Action: action,",
+   "new": "StoreID: storeFilter, Action: \"\",",
+   "test": "internal/httpapi/delegation ^TestListAuditLogsFiltersByActionAndPages$",
+   "why": "the audit list stops applying the action filter"
+  },
+  {
+   "id": "admin-request-drops-action-filter",
+   "stack": "admin",
+   "file": "admin/src/features/delegated-operations/requests.ts",
+   "old": "\t\taction: merged.action,\n\t\tresourceType: merged.resourceType,",
+   "new": "\t\tresourceType: merged.resourceType,",
+   "test": "tests/delegation-requests.test.ts",
+   "why": "the admin audit-log request stops sending the action filter"
+  },
+  {
+   "id": "module-skips-capability-dependencies",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/model/delegation_rules.go",
+   "old": "if missing := MissingCapabilityDependencies(caps); len(missing) > 0 {",
+   "new": "if missing := MissingCapabilityDependencies(caps); false && len(missing) > 0 {",
+   "test": "internal/modules/delegation ^TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart$",
+   "why": "the module stops enforcing capability dependencies at grant, update and start"
+  },
+  {
+   "id": "handoff-code-replayed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/session/session.go",
+   "old": "code := model.NewHandoffCode()\n\tvar out model.IssuedHandoff",
+   "new": "code := \"dhof_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"\n\tvar out model.IssuedHandoff",
+   "test": "internal/httpapi/delegation ^TestCreateDelegationHandoffIssuesAFreshSingleUseURLEachTime$",
+   "why": "the handoff RPC hands out the same code on every call, as a cached replay would"
+  },
+  {
+   "id": "idempotency-scope-without-the-actor",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/delegation/admin.go",
+   "old": "return procedure + \"#admin=\" + strconv.FormatInt(adminID, 10)",
+   "new": "return procedure",
+   "test": "internal/httpapi/delegation ^TestIdempotencyIsScopedToTheCallingAdmin$",
+   "why": "the idempotency key no longer includes the calling admin, so another admin gets the first admin's cached response"
+  },
+  {
+   "id": "no-request-id-renewal-after-actor-busy",
+   "stack": "admin",
+   "file": "admin/src/features/delegated-operations/components/OperationPreflightDialog.tsx",
+   "old": "!keepsRequestId(",
+   "new": "false && !keepsRequestId(",
+   "test": "tests/delegation-request-id-renewal.test.ts",
+   "why": "the start dialog keeps the same request_id after a non-retryable error such as actor busy"
+  }
+ ]
+}

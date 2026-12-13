@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,8 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
@@ -97,7 +100,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := httpcatalog.NewApp(w.Module, acting{w}, images, log)
+	app, err := httpcatalog.NewApp(w.Module, acting{w}, delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), w.Idem, images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,14 +171,14 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 
 	_, err := b.GetMyProduct(ctx, connect.NewRequest(&pb.GetMyProductRequest{ProductId: a.ID.String()}))
 	wantCode(t, err, connect.CodeNotFound)
-	_, err = b.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{
+	_, err = b.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: uuid.NewV4().String(),
 		ProductId: a.ID.String(), Etag: catalog.Etag(a.Version),
 		Product: &pb.ProductInput{Title: "被 B 改掉", CategoryId: a.CategoryID.String(), Skus: []*pb.SkuInput{{Price: 1}}},
 	}))
 	wantCode(t, err, connect.CodeNotFound)
-	_, err = b.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: a.ID.String(), Etag: catalog.Etag(a.Version), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
+	_, err = b.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: uuid.NewV4().String(), ProductId: a.ID.String(), Etag: catalog.Etag(a.Version), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
 	wantCode(t, err, connect.CodeNotFound)
-	_, err = b.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{ProductId: a.ID.String()}))
+	_, err = b.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: uuid.NewV4().String(), ProductId: a.ID.String()}))
 	wantCode(t, err, connect.CodeNotFound)
 	_, err = b.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 100, RequestId: uuid.NewV4().String()}))
 	wantCode(t, err, connect.CodeNotFound)
@@ -213,6 +216,36 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	}
 }
 
+func TestSetStockMismatchIsAVersionConflictCarryingTheCurrentQuantity(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	storeID, acct := e.w.Store()
+	p := e.w.Active(storeID, acct, e.w.Input("山藥", 5))
+	req := &pb.SetStockRequest{SkuId: p.Skus[0].ID.String(), Quantity: 9, ExpectedQuantity: 4, RequestId: uuid.NewV4().String()}
+	_, err := e.seller(acct).SetStock(ctx, connect.NewRequest(req))
+	wantCode(t, err, connect.CodeAborted)
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatal(err)
+	}
+	var info *errdetails.ErrorInfo
+	for _, d := range ce.Details() {
+		if v, vErr := d.Value(); vErr == nil {
+			if x, ok := v.(*errdetails.ErrorInfo); ok {
+				info = x
+			}
+		}
+	}
+	if info == nil || info.GetReason() != "VERSION_CONFLICT" || info.GetMetadata()["conflictTarget"] != "stock" || info.GetMetadata()["currentQuantity"] != "5" {
+		t.Fatalf("ErrorInfo = %v", info)
+	}
+	got, err := e.w.Module.Product(ctx, storeID, p.ID)
+	if err != nil || got.Skus[0].StockQty != 5 {
+		t.Fatalf("a mismatch must not write: %+v, %v", got, err)
+	}
+}
+
 func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -238,7 +271,7 @@ func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 		t.Fatalf("新商品 = %v", p)
 	}
 	stale := strconv.FormatInt(mustVersion(t, p.GetEtag())+1, 10)
-	_, err = s.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: p.GetId(), Etag: stale, Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
+	_, err = s.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: uuid.NewV4().String(), ProductId: p.GetId(), Etag: stale, Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
 	wantCode(t, err, connect.CodeAborted)
 	adjust := &pb.AdjustStockRequest{SkuId: p.GetSkus()[0].GetId(), Delta: 2, RequestId: uuid.NewV4().String()}
 	for range 2 {
@@ -247,7 +280,7 @@ func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 			t.Fatalf("調整庫存 = %v, %v", adjusted, err)
 		}
 	}
-	active, err := s.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{ProductId: p.GetId(), Etag: p.GetEtag(), Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
+	active, err := s.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: uuid.NewV4().String(), ProductId: p.GetId(), Etag: p.GetEtag(), Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
 	if err != nil {
 		t.Fatalf("調整庫存不改 etag，用舊 etag 上架要成功：%v", err)
 	}
@@ -255,7 +288,7 @@ func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 		t.Fatalf("上架後 = %v", active.Msg.GetProduct())
 	}
 	_, err = s.SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{SkuId: p.GetSkus()[0].GetId(), Quantity: 1, ExpectedQuantity: 3, RequestId: uuid.NewV4().String()}))
-	wantCode(t, err, connect.CodeFailedPrecondition)
+	wantCode(t, err, connect.CodeAborted)
 	count, err := s.CountMyProducts(ctx, connect.NewRequest(&pb.CountMyProductsRequest{Filter: &pb.MyProductFilter{Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE, StockStatus: pb.StockStatus_STOCK_STATUS_LOW}}))
 	if err != nil || count.Msg.GetCount() != 1 || count.Msg.GetDefaultLowStockThreshold() != catalog.DefaultLowStockThreshold {
 		t.Fatalf("低庫存計數 = %v, %v", count, err)
@@ -351,7 +384,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	draft := e.w.Create(store, acct, e.w.Input("草稿", 1))
 	_, err = get(draft.ID)
 	wantCode(t, err, connect.CodeNotFound)
-	if err := e.w.Module.DeleteProduct(ctx, store, p.ID, 0); err != nil {
+	if err := e.w.Module.DeleteProduct(ctx, store, p.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err = get(p.ID)
@@ -398,10 +431,10 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	t.Parallel()
 	w := catalogtest.New(t, pg)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: w.Idem,
 		Procurement: &procurement.Module{}, Catalog: w.Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{},
 		Buyer: &buyer.Module{}, Social: &social.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
-		Ready: func(context.Context) error { return nil }, Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}, Social: &social.Module{}}),
+		Ready: func(context.Context) error { return nil }, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}),
 		Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t),
 		DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{},
 		IM: &im.Module{}, Identity: &identity.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Logger: log,
@@ -477,7 +510,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	}
 }
 
-func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
+func TestStockWriteReplayAfterTheProductIsDeletedReturnsTheFirstResponse(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	ctx := context.Background()
@@ -491,12 +524,12 @@ func TestAppliedStockWriteStillSucceedsAfterTheSkuIsDeleted(t *testing.T) {
 	if err != nil || first.Msg.GetSku().GetStockQty() != 7 {
 		t.Fatalf("第一次調整 = %v, %v", first, err)
 	}
-	if _, err := s.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{ProductId: p.ID.String()})); err != nil {
+	if _, err := s.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: uuid.NewV4().String(), ProductId: p.ID.String()})); err != nil {
 		t.Fatal(err)
 	}
 	again, err := s.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: rid}))
-	if err != nil || again.Msg.GetSku().GetStockQty() != 7 || again.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
-		t.Fatalf("商品刪除後重送同一個 request_id 要回已生效的結果：%v, %v", again, err)
+	if err != nil || !proto.Equal(again.Msg, first.Msg) {
+		t.Fatalf("商品刪除後重送同一個 request_id 要回第一次的回應：%v, %v，預期 %v", again, err, first.Msg)
 	}
 	_, otherAcct := e.w.Store()
 	_, err = e.seller(otherAcct).AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 1, RequestId: uuid.NewV4().String()}))

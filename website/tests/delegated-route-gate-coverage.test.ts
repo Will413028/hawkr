@@ -91,11 +91,9 @@ const COVERAGE: Record<string, Coverage> = {
 		client: "ProductsPage",
 	},
 	"products/new": {
-		kind: "component",
+		kind: "page",
 		capability: "products.write",
-		files: [
-			"features/delegated-operations/products/DelegatedProductCreatePage.tsx",
-		],
+		client: "ProductEditorPage",
 	},
 	"products/[productId]/preview": {
 		kind: "component",
@@ -106,10 +104,9 @@ const COVERAGE: Record<string, Coverage> = {
 	},
 
 	"products/[productId]/edit": {
-		kind: "postHoc",
+		kind: "page",
 		capability: "products.read",
-		file: "features/delegated-operations/products/DelegatedProductEditPage.tsx",
-		marker: 'loadFailure === "denied"',
+		client: "ProductEditorPage",
 	},
 
 	storefront: {
@@ -119,7 +116,7 @@ const COVERAGE: Record<string, Coverage> = {
 	},
 };
 
-const POST_HOC_ROUTES = ["products/[productId]/edit"];
+const POST_HOC_ROUTES: string[] = [];
 
 function discoverRoutes(): string[] {
 	const root = join(ROOT, WORKSPACE);

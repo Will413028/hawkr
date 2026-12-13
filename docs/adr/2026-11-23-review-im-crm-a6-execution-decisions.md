@@ -26,7 +26,7 @@ review、im、crm 三個舊服務（34 支 RPC、7 張表、14 列事件、33 �
 | D12、D13 | 刪帳後的評分重算只走 `review.purge_author` 每批同 tx 對該批 (店, 商品) 發的 `ReviewAggregateChanged`；刪除 `ReviewAuthorDeactivated` 與 relay 的逐組展開；purge 另加週期掃描補排失敗的 job | 刪帳當下發單一事件、relay 展開：purge 先跑完時 relay 列不到目標，Java 聚合停在舊值。兩條都留：延遲同級，只會每組重送。訂閱者 tx 內逐組發事件：無上限的工作搬進刪帳 transaction |
 | RD8 | 評分聚合的競態接受到 catalog 搬遷：relay job 執行時讀當下狀態重算，全量覆寫的消費者收斂到最後狀態 | 事件加版本：Java 不讀，改 wire 形狀違反並行期不變量 |
 | CD7 | crm ledger 冪等鍵：`order.completed` 取 `event_id`，退款取 `external_ref_id`（缺時 `case_no`）；每單淨額取 `GREATEST(…,0)` | 退款也用 `event_id`：Java 重發換新 ID，重複扣款 |
-| 5b | `ReplyReview` 由評價所屬店推導，以不套公開述詞的 `review.ReviewStore` 取店：店主遇隱藏得 `REVIEW_NOT_REPLYABLE`，非店主遇不公開 not_found、公開 permission_denied（Will 2026-11-22） | 用公開述詞取店：店主看不到自己被隱藏的評價為何不能回 |
+| 5b | `ReplyReview` 由評價所屬店推導，以不套公開述詞的 `review.ReviewStore` 取店：店主遇隱藏得 `REVIEW_HIDDEN`、遇回覆被下架得 `REVIEW_REPLY_TAKEN_DOWN`、遇作者已停用得 not_found，非店主遇不公開 not_found、公開 permission_denied（Will 2026-11-22；2026-12-12 修訂，見文末） | 用公開述詞取店：店主看不到自己被隱藏的評價為何不能回 |
 | 4c | 下架的店家聊天訊息顯示墓碑；`REVIEW_REPLY` 下架只遮回覆，店家自己的視圖也遮；能回覆聊天（`CapChatRead`）就能檢舉，不另設權限；店家每日檢舉額度 20，與買家分開計數（Will 2026-11-21） | 另設檢舉權限：seller 沒有員工角色模型，權限沒有對象 |
 | D24 | 聊天「回覆引用」先拿掉，要做時在契約加 `reply_to`；商品層級評價數與平均分由 review 新增統計方法（A6-5e），client 不分頁加總；評價列不提供封鎖，只留檢舉 | 保留文字前綴拼引用：契約外的格式，三端各自解析。client 加總：要讀全部評價、與公開述詞不一致 |
 | D25 | website、buyer-app、seller-app 各自開 PR 跑 CI，但合併到整合分支 `a6-clients`，與 6e（接 relay、consumer、評分讀取換模組、刪路由）以單一 PR 進 dev；admin 與後端步驟照常進 dev | 各 client 完成即進 dev：資料分在單體與舊服務兩邊，提早接 crm consumer 與舊 crm-service 搶 queue |
@@ -62,3 +62,15 @@ review、im、crm 三個舊服務（34 支 RPC、7 張表、14 列事件、33 �
 - catalog 搬進單體：RD8 的接受與 relay 的評分重算改由 review 發布 `pub_*`。
 - ordering 搬進單體：CD7 的退款冪等鍵與 CD10 的接受改為同 transaction 讀 ordering。
 - 產品要恢復回覆引用：D24 加 `reply_to`。
+
+## 修訂（2026-12-12，Will）
+
+5b 原寫「店主遇隱藏得 `REVIEW_NOT_REPLYABLE`」，實作把評價被隱藏、作者已停用、店家回覆被下架三種原因都回這一個 reason，違反「一個 reason 一個原因」（`docs/adr/2026-12-12-rfq-write-closure-reasons-by-cause.md` 的原則，計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D89）。改為：
+
+- 作者已停用：店主得 not_found（店家讀取本來就排除停用買家，評價列會被清除，不洩漏也沒有可處理的事）。
+- 評價被平台隱藏：`REVIEW_HIDDEN`。
+- 店家自己的回覆被措施下架：`REVIEW_REPLY_TAKEN_DOWN`。
+- 判斷順序：作者已停用、隱藏、回覆下架；非店主的分支不變。`REVIEW_NOT_REPLYABLE` 從 `ErrorReason` 移除並 reserve。規則寫在 `backend/docs/modules/review.md`，`review.proto` 不再放說明。
+
+不選：維持一個 reason（句子寫不成單一原因，店主分不出被處置還是作者離開）；三種各一個 reason（作者已停用的評價店家讀不到、即將清除，給 reason 等於揭露它）。業界基準：AIP-193 的 reason 指出直接原因；審核處置要告知被處置的一方（DSA 第 17 條，憑記憶未查證）。
+

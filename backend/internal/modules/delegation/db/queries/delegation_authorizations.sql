@@ -24,6 +24,8 @@ WHERE a.target_store_id IS NOT NULL
           = (a.revoked_at IS NULL
              AND a.effective_from <= sqlc.arg(now)::timestamptz
              AND (a.effective_until IS NULL OR a.effective_until > sqlc.arg(now)::timestamptz)))
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (a.created_at, a.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
@@ -86,25 +88,22 @@ RETURNING *;
 INSERT INTO delegation.delegation_authorization_audit_logs (
     id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason,
     source, source_reference, capabilities_before, capabilities_after,
-    effective_until_before, effective_until_after, idempotency_key, request_id, correlation_id, created_at
+    effective_until_before, effective_until_after, request_id, correlation_id, created_at
 ) VALUES (
     sqlc.arg(id), sqlc.arg(authorization_id), sqlc.arg(target_store_id), sqlc.arg(action), sqlc.arg(actor_admin_id),
     sqlc.arg(actor_display_name), sqlc.arg(operation_reason),
     sqlc.narg(source), sqlc.narg(source_reference), sqlc.narg(capabilities_before)::text[],
     sqlc.narg(capabilities_after)::text[],
-    sqlc.narg(effective_until_before), sqlc.narg(effective_until_after), sqlc.narg(idempotency_key),
+    sqlc.narg(effective_until_before), sqlc.narg(effective_until_after),
     sqlc.narg(request_id), sqlc.narg(correlation_id), sqlc.arg(now)::timestamptz
 )
-ON CONFLICT (authorization_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING *;
-
--- name: GetDelegationAuthorizationAuditLogByIdempotencyKey :one
-SELECT * FROM delegation.delegation_authorization_audit_logs
-WHERE authorization_id = sqlc.arg(authorization_id) AND idempotency_key = sqlc.arg(idempotency_key);
 
 -- name: ListDelegationAuthorizationAuditLogs :many
 SELECT * FROM delegation.delegation_authorization_audit_logs
 WHERE target_store_id = sqlc.arg(target_store_id)
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

@@ -8,15 +8,6 @@ packages:
 
 autoInstallPeers: false
 
-auditConfig:
-  ignoreGhsas:
-    - GHSA-333x-w4r6-6crp
-    - GHSA-9wx9-5pv9-3349
-    - GHSA-f86p-h4j2-7qgj
-    - GHSA-w74x-v6f9-j3xg
-    - GHSA-wjr9-j795-jxcr
-    - GHSA-xhq7-xmqj-769h
-
 catalog:
   "@biomejs/biome": ^2.6.9
   "@bufbuild/protobuf": 2.17.0
@@ -74,8 +65,6 @@ overrides:
   # EXCEEDS-UPSTREAM marker needed. Bounded to the 4.x line on purpose (see the
   # REMOVE-WHEN: requesters-demand >=4.28.7
   browserslist: ^4.28.7
-  # REMOVE-WHEN: requesters-demand >=1.2.2
-  source-map-js: ^1.2.2
   # REMOVE-WHEN: requesters-demand >=1.1.21
   brace-expansion@^1.0.0: ^1.1.21
   # REMOVE-WHEN: requesters-demand >=4.0.6
@@ -94,6 +83,5 @@ allowBuilds:
   workerd: true
 
 patchedDependencies:
-  '@editorjs/editorjs': patches/@editorjs__editorjs.patch
   '@opennextjs/cloudflare': patches/@opennextjs__cloudflare.patch
   next: patches/next.patch

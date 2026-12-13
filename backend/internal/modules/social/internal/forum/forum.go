@@ -53,7 +53,7 @@ func visible(e store.SocialForumEntry) model.ForumEntry {
 }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("%s", text.CommentVersionConflict(uitext.LocaleFrom(ctx)))
+	return apperr.VersionConflict("the comment was modified since it was read")
 }
 
 func withStats(ctx context.Context, q *store.Queries, out model.ForumEntry) (model.ForumEntry, error) {

@@ -8,10 +8,6 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FRESH_EMPTY = /(\?\?|\|\||:)\s*(\[\]|\{\})\s*[),;]*\s*$/;
 
 const ALLOWED = new Map<string, string[]>([
-	[
-		"lib/hooks/useSellerProducts.ts",
-		["queryFn: () => scope.repos.products.fetchSellerProducts(params ?? {}),"],
-	],
 	["lib/hooks/useNotifications.ts", ["return next ? [next] : [];"]],
 	[
 		"lib/hooks/useFeedPosts.ts",

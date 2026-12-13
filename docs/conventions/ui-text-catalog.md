@@ -115,7 +115,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
   ```
 
   `-write` 把兩份來源檔寫成正規形式（key 排序、`description` 依 §1.3 同步）；CI 跑同一條，再 `git diff --exit-code`。
-- 輸入：image、`catalog/{config,zh-TW,en}.json`、每個 `internal/modules/*/internal/text/*.json`（目錄存在才讀）。
+- 輸入：image、`catalog/{config,zh-TW,en}.json`、每個 `internal/modules/*/internal/text/*.json` 與共用 HTTP 層的 `internal/httpapi/rpc/internal/text/*.json`（目錄存在才讀）。
 
 ### 2.2 驗證（任一條失敗就不輸出、非零結束，訊息點名 key）
 
@@ -127,7 +127,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 6. 說明：每個 key 有 `description`（proto 帶入、`descriptionOverride` 或手寫）。
 7. `common.error.*` 剛好是 Connect 的 15 個 code（16 個減去 CANCELED）；每個 required 語系都有 `common.unknown`。
 8. D-L2 形狀守門（L′-2 起開啟）：名字以 `UnavailableReason` 結尾的 enum，只能出現在名為 `*Unavailability` 的 message 的 `reason` 欄位；出現在別處（例如 `repeated XxxUnavailableReason`）就失敗。
-9. 模組句子（`text/`）：key 是 lower_snake 的點分路徑，其餘同 3–6。
+9. 模組句子與 `httpapi/rpc` 的句子（`text/`）：key 是 lower_snake 的點分路徑，其餘同 3–6。
 
 ### 2.3 伺服器擁有文字的 enum（結構規則，不是清單）
 
@@ -141,7 +141,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 | 輸出 | 路徑 |
 |---|---|
 | Go 目錄函式 | `backend/internal/platform/uitext/catalog_gen.go` |
-| Go 模組句子 | `backend/internal/modules/seller/internal/text/text_gen.go` |
+| Go 模組句子 | `backend/internal/modules/seller/internal/text/text_gen.go`；共用 HTTP 層同格式：`backend/internal/httpapi/rpc/internal/text/text_gen.go` |
 | 共用 golden | `backend/internal/platform/uitext/testdata/golden.gen.json`，同一份複製到 `packages/hawkr-ui-text-ts/tests/golden.gen.json` |
 | next-intl messages（預設受眾，巢狀） | `packages/hawkr-ui-text-ts/src/messages/zh-TW.gen.json`、`en.gen.json`（**已與 zh-TW 合併**：en 缺的 key 填 zh-TW 文字） |
 | TS key 與 message 建構函式 | `packages/hawkr-ui-text-ts/src/keys.gen.ts` |

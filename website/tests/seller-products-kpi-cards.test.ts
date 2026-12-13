@@ -22,110 +22,30 @@ function statsRegion(text: string): string {
 	return text.slice(start, end);
 }
 
-function delegatedGuardsAt(region: string, index: number): string[] {
-	const stack: string[] = [];
-	let i = 0;
-	let quote: string | null = null;
-	while (i < index) {
-		const c = region[i];
-		if (quote) {
-			if (c === "\\") {
-				i += 2;
-				continue;
-			}
-			if (c === quote) quote = null;
-			i += 1;
-			continue;
-		}
-		if (region.startsWith("{/*", i)) {
-			const end = region.indexOf("*/}", i);
-			i = end === -1 ? region.length : end + 3;
-			continue;
-		}
-		if (c === '"' || c === "'" || c === "`") {
-			quote = c;
-			i += 1;
-			continue;
-		}
-		if (c === "{") {
-			stack.push(region.slice(i + 1, i + 60));
-			i += 1;
-			continue;
-		}
-		if (c === "}") {
-			stack.pop();
-			i += 1;
-			continue;
-		}
-		i += 1;
-	}
-	return stack.filter((head) => /^\s*!?\s*delegated\s*&&/.test(head));
-}
-
-function statCards(region: string): { at: number; guards: string[] }[] {
-	return [...region.matchAll(/<SummaryStatCard/g)].map((m) => ({
-		at: m.index ?? 0,
-		guards: delegatedGuardsAt(region, m.index ?? 0),
-	}));
-}
-
-test("「未上架」卡不得被 delegated 守衛擋在賣家側之外", () => {
-	const region = statsRegion(source(PRODUCTS));
-	const at = region.indexOf("PRODUCT_STATUS_LABEL[ProductStatus.INACTIVE]");
-	assert.ok(at !== -1, "摘要列裡找不到未上架（4003）那張卡");
-	assert.deepEqual(
-		delegatedGuardsAt(region, at),
-		[],
-		"未上架卡包在 delegated 守衛裡 ⇒ 賣家在自己的商品頁沒有任何篩選器找得到 4003",
-	);
-});
-
-test("掃描器認得出守衛：「庫存預警」確實只在賣家側渲染", () => {
-	const region = statsRegion(source(PRODUCTS));
-	const at = region.indexOf('label="庫存預警"');
-	assert.ok(at !== -1, "摘要列裡找不到庫存預警那張卡");
-	const guards = delegatedGuardsAt(region, at);
-	assert.equal(guards.length, 1, "庫存預警應剛好被一層 delegated 守衛包住");
-	assert.match(guards[0], /^\s*!\s*delegated\s*&&/);
-});
-
-test("賣家側的未上架數字要真的去數 4003，不是恆為 0", () => {
+test("摘要列對店主與代行是同一組五張卡，沒有 delegated 守衛", () => {
 	const text = source(PRODUCTS);
-	const from = text.indexOf("const summaryStats = React.useMemo(");
-	assert.ok(from !== -1, "找不到 summaryStats 的計算");
-	const memo = text.slice(from, text.indexOf("\treturn (", from));
-	assert.ok(
-		/off:\s*source\.filter\(\(p\) => isOffStatus\(p\.status\)\)\.length/.test(
-			memo,
-		),
-		"賣家分支必須從清單數 4003；寫死 0 會讓卡片永遠顯示 0 而看起來像「沒有下架商品」",
-	);
-	const predicate = text.slice(text.indexOf("function isOffStatus"));
-	assert.match(
-		predicate.slice(0, 160),
-		/"4003"/,
-		"isOffStatus 必須認 4003（另認舊資料的數字碼 2）",
-	);
+	const region = statsRegion(text);
+	assert.equal([...region.matchAll(/<SummaryStatCard/g)].length, 5);
+	assert.doesNotMatch(region, /delegated/);
+	assert.doesNotMatch(text, /\.mode\s*[!=]==\s*"delegated"/);
+	assert.match(region, /label="下架中"/);
+	assert.match(region, /setStatusFilter\("archived"\)/);
+	assert.match(region, /label="庫存預警"/);
+});
+
+test("數字來自 CountMyProducts 的 KPI，下架數去數 ARCHIVED，不是恆為 0", () => {
+	const text = source(PRODUCTS);
+	assert.match(text, /useMyProductKpi\(\)/);
+	assert.match(text, /summaryStats\?\.archived/);
+	const kpi = source("lib/products/kpi.ts");
+	assert.match(kpi, /status: ProductStatus\.ARCHIVED/);
+	assert.match(kpi, /stockStatus: StockStatus\.LOW/);
 });
 
 test("五張卡在桌面維持五欄，手機則採用訂單同款緊湊單列", () => {
 	const text = source(PRODUCTS);
-	const cards = statCards(statsRegion(text));
-	const forSeller = cards.filter(
-		(c) => !c.guards.some((g) => /^\s*delegated\s*&&/.test(g)),
-	).length;
-	const forDelegated = cards.filter(
-		(c) => !c.guards.some((g) => /^\s*!\s*delegated\s*&&/.test(g)),
-	).length;
-	assert.equal(forSeller, 5, "賣家側應有五張卡");
-	assert.equal(forDelegated, 4, "代行側應維持四張卡");
-	assert.match(
-		text,
-		/const statCardCount = delegated \? 4 : 5;/,
-		"卡片數若與實際渲染的張數對不上，格線欄數就會跟著錯",
-	);
 	assert.ok(
-		text.includes('statCardCount === 5 ? " seller-inventory__stats--5"'),
+		text.includes("seller-inventory__stats--5"),
 		"五張卡的那一列必須帶上 --5 變體，否則第五張會自己佔滿第二列的 1/4 寬",
 	);
 	assert.match(
@@ -171,7 +91,7 @@ test("商品摘要 tablist 使用 roving tabIndex，並宣告水平鍵盤操作"
 	assert.match(text, /nextSummaryTabIndex\(/);
 	assert.match(text, /nextTab\.focus\(\);\s*nextTab\.click\(\);/s);
 	assert.equal(
-		[...statsRegion(text).matchAll(/tabIndex=\{statusFilter ===/g)].length,
+		[...statsRegion(text).matchAll(/tabIndex=\{activeFilter ===/g)].length,
 		5,
 		"五張可能出現的商品狀態卡都必須由選取狀態控制 Tab 停駐點",
 	);

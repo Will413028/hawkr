@@ -5,10 +5,12 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	createConnectQueryKey,
+	skipToken,
 	useMutation as useConnectMutation,
 	useQuery as useConnectQuery,
 	useTransport,
 } from "@connectrpc/connect-query";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
@@ -36,7 +38,6 @@ import {
 	codeLabel,
 	ORDER_STATUS_LABEL,
 	OrderStatus,
-	PRODUCT_STATUS_LABEL,
 	SHIPPING_METHOD_LABEL,
 } from "@/lib/codemeta";
 import { type ActionResult, runAction } from "@/lib/connect-action";
@@ -44,7 +45,7 @@ import { connectErrorText, errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { isKycApproved } from "@/lib/kyc-status";
 import { formatProductPriceRange } from "@/lib/product-price";
-import { getStatusMeta } from "@/lib/product-status";
+import { getStatusMeta, productStatusText } from "@/lib/product-status";
 import { unavailableLabels } from "@/lib/unavailability";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
@@ -121,19 +122,13 @@ import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/Coupons.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-interface ProductItem {
+const MERCHANT_PRODUCT_PAGE_SIZE = 50;
+
+interface TakedownProduct {
 	id: string;
-	storeId: string;
-	sellerName?: string;
 	name: string;
-	imageUrl: string;
-	priceMin: string;
-	priceMax: string;
-	rating: string;
-	reviewCount: string;
-	status: string;
-	categoryName: string;
-	createdAt: string;
+	storeId: string;
+	storeName: string;
 }
 
 interface OrderItem {
@@ -201,9 +196,8 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 	const [endTargetId, setEndTargetId] = useState<string | null>(null);
 	const [showTerminationDialog, setShowTerminationDialog] = useState(false);
 	const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
-	const [takedownProduct, setTakedownProduct] = useState<ProductItem | null>(
-		null,
-	);
+	const [takedownProduct, setTakedownProduct] =
+		useState<TakedownProduct | null>(null);
 	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
 	const noticeRef = useRef<HTMLDivElement>(null);
 	const [activeTab, setActiveTab] = useState<
@@ -262,19 +256,14 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 			setQuotaError(errorMessage(error));
 		}
 	};
-	const { data: products = [], isLoading: productsLoading } = useQuery({
-		queryKey: ["merchants", "detail", storeIdStr, "products"],
-		queryFn: async () => {
-			const res = await api.get<{
-				code: number;
-				data: { records: ProductItem[] };
-			}>(
-				`/api/v1/admin/products?owner_id=${store?.accountId}&page=1&page_size=50`,
-			);
-			return res?.code === 0 && res?.data?.records ? res.data.records : [];
-		},
-		enabled: !!store?.accountId && activeTab === "products",
-	});
+	const productsQuery = useConnectQuery(
+		CatalogAdminService.method.listProducts,
+		activeTab === "products"
+			? { storeId: storeIdStr, pageSize: MERCHANT_PRODUCT_PAGE_SIZE }
+			: skipToken,
+	);
+	const products = productsQuery.data?.products ?? [];
+	const productsLoading = productsQuery.isLoading;
 
 	const { data: orders = [], isLoading: ordersLoading } = useQuery({
 		queryKey: ["merchants", "detail", storeIdStr, "orders"],
@@ -298,19 +287,11 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 		return Number.isFinite(n) ? n : null;
 	};
 
-	const { data: activeProductTotal = null } = useQuery({
-		queryKey: ["merchants", "detail", storeIdStr, "activeProductTotal"],
-		queryFn: async () => {
-			const res = await api.get<{
-				code: number;
-				data: { total: string };
-			}>(
-				`/api/v1/admin/products?owner_id=${store?.accountId}&status=4004&page=1&page_size=1`,
-			);
-			return totalFromPage(res);
-		},
-		enabled: !!store?.accountId,
-	});
+	const productStats = useConnectQuery(
+		CatalogAdminService.method.getProductStats,
+		{ storeId: storeIdStr },
+	);
+	const activeProductTotal = productStats.data?.activeProducts ?? null;
 
 	const { data: orderTotal = null } = useQuery({
 		queryKey: ["merchants", "detail", storeIdStr, "orderTotal"],
@@ -1137,7 +1118,6 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 									<th>照片</th>
 									<th>商品名稱</th>
 									<th>價格</th>
-									<th>評分</th>
 									<th>狀態</th>
 									<th>操作</th>
 								</tr>
@@ -1145,33 +1125,24 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 							<tbody>
 								{products.map((p) => {
 									const statusMeta = getStatusMeta(p.status);
+									const cover = imageUri(p.coverImage, "thumb");
 									return (
 										<tr key={p.id}>
 											<td>
 												<Image
-													src={
-														buildImageUrl(p.imageUrl, "thumb") ||
-														"/images/placeholder-product.png"
-													}
-													alt={p.name}
+													src={cover ?? "/images/placeholder-product.png"}
+													alt={p.title}
 													className="product-thumb"
 													width={80}
 													height={60}
 													unoptimized
-													onError={(e) => {
-														(e.target as HTMLImageElement).src =
-															"/images/placeholder-product.png";
-													}}
 												/>
 											</td>
-											<td>{p.name}</td>
-											<td>{formatProductPriceRange(p.priceMin, p.priceMax)}</td>
-											<td>
-												{p.rating || "-"} ({p.reviewCount || 0})
-											</td>
+											<td>{p.title}</td>
+											<td>{formatProductPriceRange(p.minPrice, p.maxPrice)}</td>
 											<td>
 												<StatusBadge variant={statusMeta.badgeVariant}>
-													{codeLabel(PRODUCT_STATUS_LABEL, p.status)}
+													{productStatusText(p.status)}
 												</StatusBadge>
 											</td>
 											<td>
@@ -1180,7 +1151,14 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 														type="button"
 														className="btn-product-takedown"
 														onClick={() =>
-															openDialog(() => setTakedownProduct(p))
+															openDialog(() =>
+																setTakedownProduct({
+																	id: p.id,
+																	name: p.title,
+																	storeId: p.storeId,
+																	storeName: store.storeName,
+																}),
+															)
 														}
 													>
 														下架商品
@@ -1365,10 +1343,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 
 			{takedownProduct && (
 				<ProductTakedownDialog
-					product={{
-						...takedownProduct,
-						storeName: takedownProduct.sellerName,
-					}}
+					product={takedownProduct}
 					onClose={() => setTakedownProduct(null)}
 					onConfirm={handleProductTakedown}
 				/>

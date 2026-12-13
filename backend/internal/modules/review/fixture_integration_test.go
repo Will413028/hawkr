@@ -56,8 +56,8 @@ func TestSubmitRejectsOrderItemWithoutProductWithItsOwnReasonAndSentence(t *test
 		t.Fatalf("沒有商品的訂單項目要有獨立原因：%v", err)
 	}
 	var appErr *apperr.Error
-	if !errors.As(err, &appErr) || appErr.Message != "訂單項目沒有商品，無法評價" {
-		t.Fatalf("沒有商品的訂單項目要有獨立句子：%v", err)
+	if !errors.As(err, &appErr) || appErr.Message != "the order item has no product" {
+		t.Fatalf("沒有商品的訂單項目要是英文開發者訊息，句子由 reason 提供：%v", err)
 	}
 }
 

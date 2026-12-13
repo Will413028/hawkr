@@ -437,9 +437,9 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 	var sent strings.Builder
 	fail := func() model.Event {
 		if sent.Len() > 0 {
-			return model.Event{Kind: model.EventError, Failure: model.FailureInterrupted, Message: text.TurnInterrupted(loc).Text}
+			return model.Event{Kind: model.EventError, Failure: model.FailureInterrupted}
 		}
-		return model.Event{Kind: model.EventError, Failure: model.FailureNoOutput, Message: text.TurnFailed(loc).Text}
+		return model.Event{Kind: model.EventError, Failure: model.FailureNoOutput}
 	}
 	defer func() {
 		if r := recover(); r != nil {

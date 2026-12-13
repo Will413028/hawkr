@@ -7,19 +7,10 @@ import type { MyPostDetail, PostListItem } from "@/lib/api/openapi-types";
 import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { createMediaUploadRepo } from "@/lib/media/upload";
 import { createOrderRepo } from "@/lib/orders/repo";
-import {
-	type ProductListResult,
-	type ProductWriteResult,
-	type SellerProductListItem,
-	type SellerProductRepo,
-	type SkuWriteInput,
-	toDescriptionWireInput,
-} from "@/lib/products/seller-repo";
 import type { SellerPostRepo, SellerStorefrontRepo } from "@/lib/seller/repo";
 import type { SellerDataRepos } from "./scope";
 
 const STOREFRONT_ROOT = "/storefront";
-const PRODUCTS_ROOT = "/products";
 const POSTS_ROOT = "/posts";
 const MEDIA_ROOT = "/media/upload_sessions";
 const ORDERS_ROOT = "/orders";
@@ -62,12 +53,6 @@ function mutationBody(
 
 function str(value: unknown): string | undefined {
 	return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-function numOrUndefined(value: unknown): number | undefined {
-	if (value == null || value === "") return undefined;
-	const n = Number(value);
-	return Number.isFinite(n) ? n : undefined;
 }
 
 function epochSeconds(value: unknown): number {
@@ -125,68 +110,6 @@ export function createDelegatedStorefrontRepo(
 	};
 }
 
-export function mapDelegatedProductItem(raw: unknown): SellerProductListItem {
-	const r = asRecord(raw);
-	const imageKey = str(r.imageKey);
-	return {
-		id: str(r.productId) ?? "",
-		version: str(r.version),
-		name: str(r.name) ?? "",
-		main_image: imageKey,
-		image_url: imageKey,
-		price_min: str(r.priceMin),
-		price_max: str(r.priceMax),
-		category_name: str(r.categoryName),
-		stock: numOrUndefined(r.stockQty),
-		sales_count: numOrUndefined(r.salesCount),
-		status: str(r.status),
-		status_label: str(r.statusLabel),
-	};
-}
-
-function toDelegatedSkuInput(sku: SkuWriteInput): Record<string, unknown> {
-	return {
-		spec: sku.skuName,
-		price: sku.price,
-		salePrice: sku.salePrice ?? "",
-		stockQty: sku.stockQty ?? "0",
-		unit: sku.unit,
-		weight: sku.weight ?? "",
-		lengthCm: sku.lengthCm ?? "",
-		widthCm: sku.widthCm ?? "",
-		heightCm: sku.heightCm ?? "",
-	};
-}
-
-export interface DelegatedBatchResultItem {
-	productId: string;
-	ok: boolean;
-	code: number;
-	version: string;
-	auditLogId: string;
-}
-
-export interface DelegatedBatchResult {
-	requested: number;
-	succeeded: number;
-	failed: number;
-	results: DelegatedBatchResultItem[];
-}
-
-export interface DelegatedBatchUnpublishItem {
-	productId: string;
-	expectedVersion: string;
-}
-
-export const DELEGATED_BATCH_UNPUBLISH_MAX = 50;
-
-export interface DelegatedProductCommands {
-	batchUnpublish(
-		items: readonly DelegatedBatchUnpublishItem[],
-		meta: DelegatedMutationMeta,
-	): Promise<DelegatedBatchResult>;
-}
-
 export interface DelegatedPostCommands {
 	publish(
 		postId: string | number,
@@ -197,129 +120,6 @@ export interface DelegatedPostCommands {
 		postId: string | number,
 		meta: DelegatedMutationMeta,
 	): Promise<void>;
-}
-
-export function createDelegatedProductRepo(
-	fetcher: RepoFetcher,
-	storeId: string,
-): SellerProductRepo & DelegatedProductCommands {
-	const root = `${PRODUCTS_ROOT}/${encodeURIComponent(storeId)}`;
-	const at = (id: number | string) =>
-		`${root}/${encodeURIComponent(String(id))}`;
-
-	return {
-		async fetchSellerProducts({
-			page = 1,
-			pageSize = 20,
-			status,
-		} = {}): Promise<ProductListResult> {
-			const query = new URLSearchParams({
-				page: String(page),
-				page_size: String(pageSize),
-			});
-			if (status != null) query.set("status", String(status));
-			const env = await fetcher<unknown>(`${root}?${query}`);
-			const data = asRecord(env.data);
-			const records = Array.isArray(data.records) ? data.records : [];
-			return {
-				records: records.map(mapDelegatedProductItem),
-				total: Number(data.total ?? records.length),
-				page: Number(data.page ?? page),
-				pageSize: Number(data.pageSize ?? pageSize),
-			};
-		},
-
-		fetchSellerProductEdit() {
-			return Promise.reject(new DelegatedRepoNotWiredError("商品編輯"));
-		},
-		fetchProductSkus() {
-			return Promise.reject(new DelegatedRepoNotWiredError("商品規格"));
-		},
-
-		async createProduct(
-			body,
-			_meta,
-		): Promise<{ id?: number | string; version?: string }> {
-			const env = await fetcher<unknown>(root, {
-				method: "POST",
-				json: mutationBody(
-					{},
-					{
-						name: body.name,
-						categoryId: String(body.categoryId ?? ""),
-						...(body.description === undefined
-							? {}
-							: { description: toDescriptionWireInput(body.description) }),
-						...(body.images === undefined ? {} : { images: body.images }),
-						skus: (body.skus ?? []).map(toDelegatedSkuInput),
-						...(body.origin === undefined ? {} : { origin: body.origin }),
-						...(body.hashtags === undefined ? {} : { hashtags: body.hashtags }),
-					},
-				),
-				idempotencyKey: newIdempotencyKey(),
-			});
-			const data = asRecord(env.data);
-			return {
-				id: str(mutationResource(data).productId),
-				version: str(data.version),
-			};
-		},
-
-		updateProduct() {
-			return Promise.reject(new DelegatedRepoNotWiredError("商品編輯"));
-		},
-
-		async updateProductStatus(id, status, meta): Promise<ProductWriteResult> {
-			const publish = status === "4004";
-			const checked = meta ?? {};
-			const env = await fetcher<unknown>(
-				`${at(id)}/${publish ? "publish" : "unpublish"}`,
-				{
-					method: "POST",
-					json: mutationBody(checked),
-					idempotencyKey: newIdempotencyKey(),
-				},
-			);
-			return { version: str(asRecord(env.data).version) };
-		},
-
-		deleteProduct() {
-			return Promise.reject(new DelegatedEndpointMissingError("刪除商品"));
-		},
-
-		async batchUnpublish(items, meta): Promise<DelegatedBatchResult> {
-			const checked = meta ?? {};
-			if (items.length === 0 || items.length > DELEGATED_BATCH_UNPUBLISH_MAX) {
-				throw new Error(
-					`批次下架一次只能處理 1–${DELEGATED_BATCH_UNPUBLISH_MAX} 筆商品。`,
-				);
-			}
-			const env = await fetcher<unknown>(`${root}/batch-unpublish`, {
-				method: "POST",
-				json: mutationBody(checked, {
-					items: items.map((item) => ({ ...item })),
-				}),
-				idempotencyKey: newIdempotencyKey(),
-			});
-			const data = asRecord(env.data);
-			const results = Array.isArray(data.results) ? data.results : [];
-			return {
-				requested: Number(data.requested ?? items.length),
-				succeeded: Number(data.succeeded ?? 0),
-				failed: Number(data.failed ?? 0),
-				results: results.map((entry) => {
-					const item = asRecord(entry);
-					return {
-						productId: String(item.productId ?? ""),
-						ok: item.ok === true,
-						code: Number(item.code ?? 0),
-						version: String(item.version ?? ""),
-						auditLogId: String(item.auditLogId ?? ""),
-					};
-				}),
-			};
-		},
-	};
 }
 
 export function mapDelegatedPost(raw: unknown, storeId: string): PostListItem {
@@ -506,7 +306,6 @@ export function createDelegatedPostRepo(
 
 export interface DelegatedRepoBundle {
 	repos: SellerDataRepos;
-	products: DelegatedProductCommands;
 	posts: DelegatedPostCommands;
 }
 
@@ -514,19 +313,16 @@ export function createDelegatedRepos(
 	storeId: string,
 	fetcher: RepoFetcher = delegatedFetch,
 ): DelegatedRepoBundle {
-	const products = createDelegatedProductRepo(fetcher, storeId);
 	const posts = createDelegatedPostRepo(fetcher, storeId);
 	return {
 		repos: {
 			storefront: createDelegatedStorefrontRepo(fetcher, storeId),
-			products,
 			posts,
 			orders: createOrderRepo(fetcher, {
 				root: `${ORDERS_ROOT}/${encodeURIComponent(storeId)}`,
 			}),
 			media: createMediaUploadRepo(fetcher, { root: MEDIA_ROOT }),
 		},
-		products,
 		posts,
 	};
 }

@@ -139,6 +139,21 @@ async function installBrowserApiStub(
 			body: JSON.stringify({ posts: [] }),
 		});
 	});
+	await page.route(
+		/SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
+		async (route) => {
+			seenRequests.push("SellerCatalogAppService/ListMyProducts");
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				headers: {
+					"access-control-allow-credentials": "true",
+					"access-control-allow-origin": appOrigin,
+				},
+				body: JSON.stringify({ products: [], nextPageToken: "" }),
+			});
+		},
+	);
 	for (const [method, body] of [
 		["ListStoreReviews", { reviews: [], nextPageToken: "" }],
 		["GetStoreReviewStats", { count: 0, average: 0, distribution: [] }],
@@ -438,7 +453,7 @@ test("production Next serves all four seller preview routes and the read-only gu
 	const seen = new Set(seenRequests);
 	const root = `/api/v1/public/sellers/${sellerId}`;
 	for (const expected of [
-		"/api/v1/app/products",
+		"SellerCatalogAppService/ListMyProducts",
 		"SocialAppService/ListMyPosts",
 		"ReviewPublicService/ListStoreReviews",
 		"ReviewPublicService/GetStoreReviewStats",

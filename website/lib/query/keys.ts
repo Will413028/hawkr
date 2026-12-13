@@ -338,6 +338,10 @@ export const queryKeys = {
 			] as const,
 		blockedBuyers: (id: QueryIdentity) =>
 			["seller", ...idPrefix(id), "blocked-buyers"] as const,
+		delegationSessions: (id: QueryIdentity) =>
+			["seller", ...idPrefix(id), "delegation-sessions"] as const,
+		delegationActions: (id: QueryIdentity, sessionId: string) =>
+			["seller", ...idPrefix(id), "delegation-actions", sessionId] as const,
 		measures: (id: QueryIdentity) =>
 			["seller", ...idPrefix(id), "measures"] as const,
 		measureList: (id: QueryIdentity, params: { state: number }) =>

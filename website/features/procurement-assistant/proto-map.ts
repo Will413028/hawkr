@@ -274,7 +274,7 @@ export function candidateFromProto(
 		})),
 		unverifiableFacts: candidate.unverifiableFacts.map((f) => ({
 			key: slotKeyCode(f.slotKey),
-			reason: f.reason,
+			description: f.description,
 		})),
 		factsAsOf: timestampIso(candidate.factsTime),
 		selected: candidate.selected,

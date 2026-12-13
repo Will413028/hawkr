@@ -107,8 +107,7 @@ func (m *Service) CreateAppVersionGate(ctx context.Context, g model.AppVersionGa
 		NoticeBody:     g.NoticeBody,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AppVersionGate{}, apperr.AlreadyExists("這組版本門檻已經有人建立，請對照最新的設定後再送出").
-			WithReason(apperr.ReasonVersionConflict)
+		return model.AppVersionGate{}, apperr.AlreadyExists("the app version gate already exists").WithReason(apperr.ReasonVersionConflict)
 	}
 	if err != nil {
 		return model.AppVersionGate{}, fmt.Errorf("content：建立 %s 的版本門檻：%w", g.AppType, err)
@@ -140,7 +139,7 @@ func (m *Service) UpdateAppVersionGate(ctx context.Context, g model.AppVersionGa
 		if err != nil {
 			return model.AppVersionGate{}, fmt.Errorf("content：讀取 %s 的版本門檻：%w", g.AppType, err)
 		}
-		return model.AppVersionGate{}, apperr.VersionConflict("這組版本門檻已被其他人修改，請對照最新的設定後再送出")
+		return model.AppVersionGate{}, apperr.VersionConflict("the app version gate was modified by someone else")
 	}
 	if err != nil {
 		return model.AppVersionGate{}, fmt.Errorf("content：修改 %s 的版本門檻：%w", g.AppType, err)

@@ -1,0 +1,40 @@
+{
+ "mutants": [
+  {
+   "id": "replay-copy-writes-succeeded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+   "old": "return m.recordOperation(ctx, in, outcome, model.AuditReplayed)\n\t})",
+   "new": "return m.recordOperation(ctx, in, outcome, model.AuditSucceeded)\n\t})",
+   "test": "internal/modules/delegation ^TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems$",
+   "why": "有第一次 SUCCEEDED 列可複製時，重播列仍寫 SUCCEEDED：稽核分不出執行與重播。"
+  },
+  {
+   "id": "replay-without-first-row-writes-succeeded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+   "old": "ResourceName: in.ResourceName}, model.AuditReplayed)",
+   "new": "ResourceName: in.ResourceName}, model.AuditSucceeded)",
+   "test": "internal/modules/delegation ^TestReplayWithoutAnyFirstSucceededRowLeavesOneReplayRowAndNoFailedRow$",
+   "why": "第一次沒有 SUCCEEDED 列（失敗或店主先送）時，重播列寫 SUCCEEDED。"
+  },
+  {
+   "id": "idempotent-write-checks-error-before-replay",
+   "stack": "go",
+   "file": "backend/internal/httpapi/delegation/operation.go",
+   "old": "\tcase info.Replayed:\n",
+   "new": "\tcase info.Replayed && err == nil:\n",
+   "test": "internal/httpapi/social ^TestReplayOfAStoredBusinessErrorIsAuditedAsAReplayNotAFailure$",
+   "why": "先看 err 再看 info.Replayed：重播存下的業務錯誤被記成 FAILED，不是 REPLAYED。"
+  },
+  {
+   "id": "replay-audit-uses-request-context",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "\tctx, cancel := detachedAuditContext(ctx)\n\tdefer cancel()\n\treturn m.audit.RecordReplay(ctx, auditInput(c, w))",
+   "new": "\treturn m.audit.RecordReplay(db.WithoutTx(ctx), auditInput(c, w))",
+   "test": "internal/modules/delegation ^TestDelegatedReplayStillWritesItsRowWhenTheRequestContextIsCancelled$",
+   "why": "重送稽核用請求 context 寫入：客戶端取消或逾時後 REPLAYED 列遺失。"
+  }
+ ]
+}

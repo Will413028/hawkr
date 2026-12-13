@@ -193,24 +193,12 @@ func AuthorityOrderUnavailableRevoked() uitext.Message {
 	return uitext.Message{Text: "這筆來函已撤銷登記。", Locale: uitext.ZhTW}
 }
 
-func AuthorityOrderVersionConflict() uitext.Message {
-	return uitext.Message{Text: "這筆來函剛被更新，請重新讀取後再送出。", Locale: uitext.ZhTW}
-}
-
 func CaseAwaitingSellerWithClosed() uitext.Message {
 	return uitext.Message{Text: "「等賣家」只能和進行中的案件一起篩選。", Locale: uitext.ZhTW}
 }
 
-func CaseCategoryCaseOpened() uitext.Message {
-	return uitext.Message{Text: "這個類別剛有進行中的案件，請重新選擇。", Locale: uitext.ZhTW}
-}
-
 func CaseNotFound() uitext.Message {
 	return uitext.Message{Text: "找不到這個案件。", Locale: uitext.ZhTW}
-}
-
-func CaseTargetVersionConflict() uitext.Message {
-	return uitext.Message{Text: "要移入的案件剛被更新，請重新選擇。", Locale: uitext.ZhTW}
 }
 
 func CaseUnavailableClosed() uitext.Message {
@@ -235,10 +223,6 @@ func CaseUnavailableStorePurged() uitext.Message {
 
 func CaseUnavailableUnrevokedMeasureExists() uitext.Message {
 	return uitext.Message{Text: "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。", Locale: uitext.ZhTW}
-}
-
-func CaseVersionConflict() uitext.Message {
-	return uitext.Message{Text: "這個案件剛被更新，請重新讀取後再送出。", Locale: uitext.ZhTW}
 }
 
 func DecideDecisionRequired() uitext.Message {
@@ -411,10 +395,6 @@ func MeasureSourceCaseClosed() uitext.Message {
 
 func MeasureSourceCaseOtherStore() uitext.Message {
 	return uitext.Message{Text: "案件不是這家店的。", Locale: uitext.ZhTW}
-}
-
-func MeasureTakedownAlreadyActive() uitext.Message {
-	return uitext.Message{Text: "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。", Locale: uitext.ZhTW}
 }
 
 func MoveSameCategory() uitext.Message {
@@ -666,7 +646,7 @@ func OpeningUnavailableSuspended(l uitext.Locale) uitext.Message {
 	case uitext.EN:
 		return uitext.Message{Text: "Your account is suspended. You cannot open a store until the suspension is lifted.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "帳號停權中，解除停權前不能開店", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "帳號停權中，解除停權前不能開店。", Locale: uitext.ZhTW}
 }
 
 func OpeningUnavailableTerminated(l uitext.Locale) uitext.Message {
@@ -820,10 +800,6 @@ func ReportUnavailableResolved() uitext.Message {
 	return uitext.Message{Text: "這筆通報已經有結果。", Locale: uitext.ZhTW}
 }
 
-func ReportVersionConflict() uitext.Message {
-	return uitext.Message{Text: "這筆通報剛被更新，請重新讀取後再送出。", Locale: uitext.ZhTW}
-}
-
 func ResolveNoteLength() uitext.Message {
 	return uitext.Message{Text: "結果說明最多 2000 字。", Locale: uitext.ZhTW}
 }
@@ -842,14 +818,6 @@ func SeverityRequired() uitext.Message {
 
 func SeverityUnchanged() uitext.Message {
 	return uitext.Message{Text: "嚴重度和目前相同。", Locale: uitext.ZhTW}
-}
-
-func ShippingFeeAlreadyExists(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This store already has shipping fee settings. Include the version you read to update them.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "店家已經有運費設定；要修改請帶上讀取時的版本。", Locale: uitext.ZhTW}
 }
 
 func ShippingFeeFlatFeeNegative(l uitext.Locale) uitext.Message {
@@ -876,14 +844,6 @@ func ShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這家店還沒有設定運費。", Locale: uitext.ZhTW}
 }
 
-func ShippingFeeSettingsNotFound(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Shipping fee settings could not be found.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "找不到店家的運費設定。", Locale: uitext.ZhTW}
-}
-
 func ShippingFeeSubtotalNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -906,14 +866,6 @@ func ShippingFeeThresholdRequiresPositiveFlatFee(l uitext.Locale) uitext.Message
 		return uitext.Message{Text: "A free shipping threshold requires a flat shipping fee greater than 0.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "設定免運門檻時，固定運費必須大於 0。", Locale: uitext.ZhTW}
-}
-
-func ShippingFeeVersionConflict(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The shipping fee settings have changed.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "運費設定已被修改。", Locale: uitext.ZhTW}
 }
 
 func ShippingFeeVersionInvalid(l uitext.Locale) uitext.Message {

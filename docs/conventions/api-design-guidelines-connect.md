@@ -25,9 +25,9 @@
   | service 名稱 | package | 誰能呼叫 | 單體 |
   |---|---|---|---|
   | `<模組>PublicService` | `hawkr.<模組>.*` | 任何人 | 不需要登入；有帶有效的 token 時 ctx 裡有呼叫者 |
-  | `<模組>AppService` | `hawkr.<模組>.*` | 登入的帳號（買家、賣家） | 沒有登入回 `UNAUTHENTICATED`，管理員回 `PERMISSION_DENIED` |
+  | `<模組>AppService` | `hawkr.<模組>.*` | 登入的帳號（買家、賣家）；店家資源的店主 service 也接受代行 session | 沒有登入回 `UNAUTHENTICATED`，管理員回 `PERMISSION_DENIED`。代行（ADR `2026-12-10-delegated-access-same-resource-service`）：擁有 service 的 httpapi 套件以代行宣告表列出可代行的方法，帶 `X-HK-Operation-Session` 的請求只在宣告表內才略過帳號檢查、改由下一列的代行 interceptor 驗證，不在宣告表的 App 方法帶這個標頭回 `PERMISSION_DENIED`；目前是 `SellerCatalogAppService` |
   | `<模組>InviteeService` | `hawkr.<模組>.*` | 兌換了邀請的供應商（沒有帳號） | 不讀顧客身分；憑證是 service 自己的 interceptor 驗證的 cookie，沒有或無效回 `UNAUTHENTICATED`（見 [api-design-guidelines-connect-gateway-and-vendor-portal.md](./api-design-guidelines-connect-gateway-and-vendor-portal.md)） |
-  | `<模組>DelegatedService` | `hawkr.<模組>.*`（擁有資源的模組的 package，例如 `hawkr.social.v1alpha1.SocialDelegatedService`） | 代行營運中的平台管理員（以代行 session 動作，不是顧客也不走後台登入） | 不讀顧客或管理員身分，也不經 adminauth；憑證是請求標頭 `X-HK-Operation-Session` 的代行 session。service 由擁有資源的模組擁有（A7-D25），共用的 interceptor 在 `backend/internal/httpapi/delegation`、每個 service 掛自己的一支並帶自己的宣告表（宣告表在擁有 service 的 httpapi 套件）：以 `delegation.ResolveDelegation` 解析，憑證缺少或無效回 `UNAUTHENTICATED`（不寫稽核列，只記安全 log），session 已到期、結束或撤銷回 `FAILED_PRECONDITION`，session 沒有該方法宣告的代行能力（`posts.read` 等，缺漏或多出都不能啟動）回 `PERMISSION_DENIED`，被拒絕的請求（含讀取）另寫一列 FAILED 稽核；目標店家只來自 session，請求不帶 `store_id`；每個寫入帶 `DelegatedOperation`（`request_id`、操作原因）並在同一個 transaction 寫單段 SUCCEEDED 稽核，寫入的業務失敗另寫 FAILED（ADR `2026-09-27-delegation-module` 「代行 Connect」修訂）；**唯一例外是上傳（`MediaDelegatedService.BeginSecureUpload` 與後台的段上傳，B1-D16）：不帶 `DelegatedOperation`，成功不寫稽核（上傳只產生會過期的暫存，不改賣家看得到的資料；稽核留在擁有者確認時的寫入），被拒絕仍寫 FAILED；**回應一律 `private, no-store`；額度用該類別一般額度（同 App、Admin，單獨計數） |
+  | `<模組>DelegatedService` | `hawkr.<模組>.*`（擁有資源的模組的 package，例如 `hawkr.social.v1alpha1.SocialDelegatedService`） | 代行營運中的平台管理員（以代行 session 動作，不是顧客也不走後台登入）；有店主 service 的資源改在店主 service 上代行（上一列），這一列只留給還沒併入的 service | 不讀顧客或管理員身分，也不經 adminauth；憑證是請求標頭 `X-HK-Operation-Session` 的代行 session。service 由擁有資源的模組擁有（A7-D25），共用的 interceptor 在 `backend/internal/httpapi/delegation`、每個 service 掛自己的一支並帶自己的宣告表（宣告表在擁有 service 的 httpapi 套件）：以 `delegation.ResolveDelegation` 解析，憑證缺少或無效回 `UNAUTHENTICATED`（不寫稽核列，只記安全 log），session 已到期、結束或撤銷回 `FAILED_PRECONDITION`，session 沒有該方法宣告的代行能力（`posts.read` 等，缺漏或多出都不能啟動）回 `PERMISSION_DENIED`，被拒絕的請求（含讀取）另寫一列 FAILED 稽核；目標店家只來自 session，請求不帶 `store_id`；每個寫入帶 `DelegatedOperation`（`request_id`、操作原因）並在同一個 transaction 寫單段 SUCCEEDED 稽核，寫入的業務失敗另寫 FAILED（ADR `2026-09-27-delegation-module` 「代行 Connect」修訂）；**唯一例外是上傳（`MediaDelegatedService.BeginSecureUpload` 與後台的段上傳，B1-D16）：不帶 `DelegatedOperation`，成功不寫稽核（上傳只產生會過期的暫存，不改賣家看得到的資料；稽核留在擁有者確認時的寫入），被拒絕仍寫 FAILED；**回應一律 `private, no-store`；額度用該類別一般額度（同 App、Admin，單獨計數） |
   | `<模組>AdminService` | `hawkr.admin.<模組>.*` | 管理員 | 沒有登入回 `UNAUTHENTICATED`，帳號回 `PERMISSION_DENIED`；管理員的角色不允許該方法宣告的權限（`backend/internal/httpapi/adminauth`，只有 `GetSession`、`SignOut` 豁免）也回 `PERMISSION_DENIED` |
 
 - 單體是對外的入口（遷移計畫 A2）：登入由 identity 處理（Google、LINE 聯合登入，憑證是 opaque session），入口的中介層以 identity 解析 session token（App 以 `Authorization: Bearer` 帶；web 是同源的 httpOnly cookie `__Host-hk_session`，瀏覽器直接導覽的下載也靠它；兩者都有時以 Bearer 為準，query、`token` header 與其他 scheme 一律不讀；cookie 請求的 CSRF 規則見 ADR D6），把呼叫者放進 ctx（`rpc.PrincipalFrom`）。決策見 ADR `2026-10-30-identity-self-hosted-federated-login.md`。token 無效、逾時或帳號已刪除時以訪客繼續，停權的帳號照樣認證、授權依動作性質（A7-D18），後台的使用者不是允許的帳號時回 `PERMISSION_DENIED`，問不到公鑰或資料庫時回 `UNAVAILABLE`，不當成訪客。帳號與管理員的 ID 各自發號，呼叫者一定連同類型判斷。
@@ -88,7 +88,7 @@
 - 並發修改以 etag 做樂觀鎖，規則在 ADR `2026-09-25-optimistic-concurrency-etag.md`，這裡是 Connect 的對應：
   - 可修改的資源帶 `string etag`，client 當成不透明的字串。
   - `Update`：資源裡的 `etag` 必填，沒帶回 `INVALID_ARGUMENT`；與目前版本不符回 `ABORTED`，`ErrorInfo.reason` 是 `VERSION_CONFLICT`，不寫入。
-  - `Delete`：請求的 `etag` 選填，帶了就同樣檢查。
+  - `Delete`：請求的 `etag` 選填，帶了就同樣檢查；方法的模組規格可以要求必填（例如代行的商品刪除，空的回 `INVALID_ARGUMENT`，見 catalog 規格）。
   - 整體取代的 `Update` 若寫入型別與讀取型別不同（寫入的 `ProductInput` 帶 staged token，讀取的資源帶 asset），資源不是請求本體，`etag` 放在請求上（偏離 AIP-134 的「資源帶 etag」，理由是讀寫型別不同；檢查與錯誤同上）。範例：catalog 的 `UpdateProductRequest.etag`。
   - 改變狀態的自訂方法（核准、合併、封存等）：決定依據的內容在狀態不變時仍可能被改的，請求的 `etag` 必填，檢查同 `Update`；決定只依據狀態機已經檢查的狀態、或依據不可變的內容的，不帶 etag（ADR `2026-09-25-optimistic-concurrency-etag.md` 修訂）。
   - 同一組裡只能有一筆的標記（預設、主要）不做成資源上可寫的布林：該欄位 `OUTPUT_ONLY`，改由自訂方法（`SetDefault<資源>`）設定，在同一個 transaction 鎖住整組的列、取消舊的再設定新的，稽核一筆。可寫布林會讓「設成 false」語意不明，並發設定時撞唯一索引。
@@ -135,7 +135,8 @@
   | （interceptor）身分不符 | `permission_denied` | `LocalizedMessage` |
 
 - 入口的中介層在 interceptor 之前擋下的請求（限流、認證時問不到資料庫、不是允許的後台帳號）由 connect-go 的 `ErrorWriter` 寫出 Connect 的錯誤（`rpc.RetryLater`、`rpc.UserError`），不帶 `ErrorInfo`。
-- client（四端相同）：`canceled` 不處理；方法可安全重送（`NO_SIDE_EFFECTS`、`IDEMPOTENT` 或帶 `request_id`）且錯誤可重試（`unavailable`、沒收到回應的傳輸失敗、帶 `RetryInfo` 的 `resource_exhausted`）才自動重試；`unauthenticated` 回到登入（session 由伺服器發放與撤銷，ADR `2026-10-30-identity-self-hosted-federated-login.md`）；認得的 reason 走它的流程；有 `BadRequest` 就標在欄位；其他顯示 `LocalizedMessage`，沒有就顯示該 code 的預設文字。
+- 冪等（AIP-155）：寫入帶 `request_id`（UUIDv4），伺服器只在 API 層有一個冪等層（D79；ADR `2026-12-11-single-store-scoped-idempotency-layer.md`），模組層不另存鍵或雜湊。鍵的範圍是（被操作的店家、方法全名、`request_id`），與呼叫者無關；存第一次的回應與可重播的業務錯誤（連同錯誤種類與 reason），保存 24 小時。同鍵內容不同回 `INVALID_ARGUMENT`＋`IDEMPOTENCY_KEY_REUSED`，同鍵仍在處理中回 `ABORTED`＋`REQUEST_IN_PROGRESS`（帶 `RetryInfo`）。驗證失敗與內部錯誤不存。
+- client（四端相同）：`canceled` 不處理；方法可安全重送（`NO_SIDE_EFFECTS`、`IDEMPOTENT` 或帶 `request_id`）且錯誤可重試（`unavailable`、沒收到回應的傳輸失敗、帶 `RetryInfo` 的 `resource_exhausted`、帶 `request_id` 的方法回 `REQUEST_IN_PROGRESS` 的 `aborted`）才自動重試；`unauthenticated` 回到登入（session 由伺服器發放與撤銷，ADR `2026-10-30-identity-self-hosted-federated-login.md`）；認得的 reason 走它的流程；有 `BadRequest` 就標在欄位；其他顯示 `LocalizedMessage`，沒有就顯示該 code 的預設文字。
 
 ## 九、讀取與快取
 

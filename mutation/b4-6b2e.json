@@ -1,0 +1,49 @@
+{
+ "mutants": [
+  {
+   "id": "preview-list-not-filtered-active",
+   "stack": "website",
+   "file": "website/lib/seller/storefront-preview.ts",
+   "old": "\tstatus: ProductStatus.ACTIVE,",
+   "new": "\tstatus: ProductStatus.UNSPECIFIED,",
+   "test": "features/seller-center/preview/preview-tabs.unit.test.ts asks only for ACTIVE products",
+   "why": "預覽商品列表不再篩 ACTIVE，草稿會出現在店面預覽"
+  },
+  {
+   "id": "preview-load-more-omits-token",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerProducts.ts",
+   "old": "repo.list({ filter, pageSize, pageToken: pageParam, signal })",
+   "new": "repo.list({ filter, pageSize, pageToken: \"\", signal })",
+   "test": "features/seller-center/preview/preview-products-paging.unit.test.ts filters ACTIVE on every page",
+   "why": "預覽載入更多不帶上一頁的 token"
+  },
+  {
+   "id": "preview-draft-shows-discontinued",
+   "stack": "website",
+   "file": "website/lib/seller/storefront-preview.ts",
+   "old": "if (product.status !== ProductStatus.DRAFT) return sku.availability;",
+   "new": "if (true) return sku.availability;",
+   "test": "lib/seller/storefront-preview.unit.test.ts draft preview never shows the discontinued state",
+   "why": "草稿預覽沿用伺服器的下架供貨狀態，顯示「此商品已停售」"
+  },
+  {
+   "id": "my-products-loading-is-pending",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerProducts.ts",
+   "old": "loading: query.isLoading,\n\t\tloadingMore: query.isFetchingNextPage,",
+   "new": "loading: query.isPending,\n\t\tloadingMore: query.isFetchingNextPage,",
+   "test": "lib/hooks/useMyProducts.unit.test.ts is not loading when the read capability is missing",
+   "why": "沒有讀取權限時查詢不會執行，卻永遠顯示載入中（貼文商品挑選骨架畫面不消失）"
+  },
+  {
+   "id": "preview-first-page-error-shows-empty-grid",
+   "stack": "website",
+   "file": "website/features/seller-center/preview/PreviewProductsTab.tsx",
+   "old": "if (error && products.length === 0) {",
+   "new": "if (false) {",
+   "test": "features/seller-center/preview/preview-tabs.unit.test.ts shows only the error state",
+   "why": "第一頁失敗時顯示空列表加錯誤，而不是只顯示錯誤"
+  }
+ ]
+}

@@ -121,7 +121,7 @@ func (s *Schema) collectMessages(ms protoreflect.MessageDescriptors) {
 }
 
 func (s *Schema) findServerOwned() {
-	if e, ok := s.enumByName("hawkr.common.v1alpha1.ErrorReason"); ok {
+	if e, ok := s.enumByName(errorReasonEnum); ok {
 		s.serverOwned[e.Desc.FullName()] = true
 	}
 	allowed := map[protoreflect.FullName]bool{}

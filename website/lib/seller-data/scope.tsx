@@ -1,14 +1,13 @@
 "use client";
 
+import type { Transport } from "@connectrpc/connect";
 import * as React from "react";
 import type { DelegatedMutationMeta } from "@/lib/api/delegated";
+import { authedTransport } from "@/lib/connect/transport";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { type MediaUploadRepo, mediaUploadRepo } from "@/lib/media/upload";
 import { type OrderRepo, orderRepo } from "@/lib/orders/repo";
-import {
-	type SellerProductRepo,
-	sellerProductRepo,
-} from "@/lib/products/seller-repo";
+import { createProductRepo, type ProductRepo } from "@/lib/products/repo";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	type SellerPostRepo,
@@ -20,20 +19,6 @@ import {
 export type SellerDataArea = "storefront" | "products" | "posts" | "orders";
 
 export interface SellerDelegatedCommands {
-	batchUnpublishProducts(
-		items: readonly { productId: string; expectedVersion: string }[],
-		meta: DelegatedMutationMeta,
-	): Promise<{
-		requested: number;
-		succeeded: number;
-		failed: number;
-		results: readonly {
-			productId: string;
-			ok: boolean;
-			code: number;
-			auditLogId: string;
-		}[];
-	}>;
 	publishPost(
 		postId: string | number,
 		meta: DelegatedMutationMeta,
@@ -41,9 +26,36 @@ export interface SellerDelegatedCommands {
 	): Promise<void>;
 }
 
+export type DelegationCapability =
+	| "storefront.read"
+	| "storefront.write"
+	| "products.read"
+	| "products.write"
+	| "products.publish"
+	| "products.delete"
+	| "posts.read"
+	| "posts.write"
+	| "posts.publish"
+	| "orders.read"
+	| "media.upload";
+
+export const OWNER_ONLY_CAPABILITIES = [
+	"imageai.enhance",
+	"reviews.read",
+] as const;
+
+export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];
+
+export type ScopeCapability = DelegationCapability | OwnerOnlyCapability;
+
+export function isOwnerOnlyCapability(
+	capability: string,
+): capability is OwnerOnlyCapability {
+	return (OWNER_ONLY_CAPABILITIES as readonly string[]).includes(capability);
+}
+
 export interface SellerDataRepos {
 	storefront: SellerStorefrontRepo;
-	products: SellerProductRepo;
 	posts: SellerPostRepo;
 	orders: OrderRepo;
 	media: MediaUploadRepo;
@@ -67,6 +79,7 @@ export interface SellerDataKeys {
 export interface SellerDataScope {
 	mode: "seller" | "delegated";
 	repos: SellerDataRepos;
+	transport: Transport;
 	keys: SellerDataKeys;
 
 	canRead(area: SellerDataArea, sellerGate: boolean): boolean;
@@ -77,12 +90,11 @@ export interface SellerDataScope {
 
 	delegatedCommands: SellerDelegatedCommands | null;
 
-	hasCapability(capability: string): boolean;
+	hasCapability(capability: ScopeCapability): boolean;
 }
 
 export const sellerDataRepos: SellerDataRepos = {
 	storefront: sellerStorefrontRepo,
-	products: sellerProductRepo,
 	posts: sellerPostRepo,
 	orders: orderRepo,
 	media: mediaUploadRepo,
@@ -114,6 +126,7 @@ export function useSellerDataScope(): SellerDataScope {
 		() => ({
 			mode: "seller",
 			repos: sellerDataRepos,
+			transport: authedTransport(),
 			keys: {
 				storefront: () => queryKeys.seller.self(identity),
 				products: (params) => queryKeys.seller.products(identity, params),
@@ -134,4 +147,9 @@ export function useSellerDataScope(): SellerDataScope {
 	);
 
 	return injected ?? sellerScope;
+}
+
+export function useProductRepo(): ProductRepo {
+	const { transport } = useSellerDataScope();
+	return React.useMemo(() => createProductRepo(transport), [transport]);
 }

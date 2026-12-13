@@ -17,24 +17,6 @@
       },
       "description": "VIPStatuses 的店家清單超過上限或含非正整數。max 是 model.MaxStoreIDs。"
     },
-    "crm.tag_limit_customer": {
-      "message": "每位客戶最多 {max} 個標籤",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "加上這次新增後超過每位客戶的標籤上限。max 是 model.MaxTagsPerCustomer。"
-    },
-    "crm.tag_limit_store": {
-      "message": "每家店最多 {max} 個標籤",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "新增後超過每店的標籤上限。max 是 model.MaxTagsPerStore。"
-    },
     "crm.tag_name_invalid": {
       "message": "標籤名稱必須是 1 到 {max} 個字，且不可只有空白",
       "params": {
@@ -43,10 +25,6 @@
         }
       },
       "description": "去頭尾空白後為空或以字元計超過上限。max 是 model.MaxTagNameRunes。"
-    },
-    "crm.tag_name_taken": {
-      "message": "這個標籤名稱已經存在",
-      "description": "同一家店已有同名標籤（UNIQUE (store_id, name)）。"
     },
     "crm.tag_names_invalid": {
       "message": "一次最多加上 {max} 個標籤，且至少要有一個",

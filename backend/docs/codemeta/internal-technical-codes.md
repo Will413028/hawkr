@@ -334,7 +334,6 @@
 
 | Name | Code | Value | Label | Description |
 |------|------|-------|-------------|-------------|
-| SELLER_DELETED | SELLER_DELETED | SELLER_DELETED | 賣家帳號刪除 | Routing key `seller.deleted`；product-service consume 後批次下架該賣家 ACTIVE 商品為 INACTIVE |
 | SELLER_SUSPENDED | SELLER_SUSPENDED | SELLER_SUSPENDED | 賣家帳號停權 | Routing key `seller.suspended`；product/order/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 通知賣買雙方 / 斷 WS（46 §5） |
 | SELLER_UNSUSPENDED | SELLER_UNSUSPENDED | SELLER_UNSUSPENDED | 賣家帳號解除停權 | Routing key `seller.unsuspended`；下游 consumer 依可逆快照精準還原停權前狀態（46 §5） |
 
@@ -423,63 +422,6 @@
 |------|------|-------|-------------|-------------|
 | OUTBOUND | OUTBOUND | OUTBOUND | 出向 | 我方 → PayUni 的 API 呼叫（含成功與各類失敗；由 payuni-java-client `onExchange` hook 或 ShipmentLabelService 手動補寫落庫） |
 | INBOUND | INBOUND | INBOUND | 入向 | PayUni → 我方（webhook / return 導回）解密後的稽核紀錄 |
-
----
-
-## DelegationAuditAction
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: account, gateway
-- **DB 儲存欄位**: `admin_operation_audit_logs.action`（存 Value）
-- **說明**: ADM 代行營運的稽核動作類型。Code 與 Value 一致（UPPER_SNAKE_CASE，直接存讀可辨識文字），對齊 EventType 系列字串式 value 設計。`riskLevel` 不是本 enum 的欄位，由 delegation 模組的 `RiskLevel()`（`internal/modules/delegation/internal/model`）純函式決定（未登錄的 action 一律回 high，忘記登記的後果必須是多記一次高風險而非靜默降級）；CodeMeta enum 內禁止放業務輔助邏輯。四個 READ 動作只在讀取被拒絕時寫入，result 恆為 FAILED、biz_code 僅 9262 / 9263 / 9275 三者，讀取成功一律不落稽核（可觀測性由 access log 承擔）。
-- **歷史背景**: 2026-08 新建，隨 56 號代行營運上線。
-- **特殊方法**: 無
-- **相關設計書**: [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| STOREFRONT_UPDATE | STOREFRONT_UPDATE | STOREFRONT_UPDATE | 更新店面資料 | capability `storefront.write`；店面欄位 PATCH |
-| STOREFRONT_LOGO_UPDATE | STOREFRONT_LOGO_UPDATE | STOREFRONT_LOGO_UPDATE | 更新商店 Logo | capability `storefront.write`；以 staged token 轉正媒體 |
-| STOREFRONT_COVER_UPDATE | STOREFRONT_COVER_UPDATE | STOREFRONT_COVER_UPDATE | 更新商店封面 | capability `storefront.write`；以 staged token 轉正媒體 |
-| PRODUCT_CREATE | PRODUCT_CREATE | PRODUCT_CREATE | 建立商品 | capability `products.write`；建立時由代行者顯性選擇「暫不上架」（落 `ProductStatus` 未上架）或「並上架」，後者另需 `products.publish` 並額外記一列 PRODUCT_PUBLISH |
-| PRODUCT_UPDATE | PRODUCT_UPDATE | PRODUCT_UPDATE | 編輯商品 | capability `products.write`；帶 expectedVersion 樂觀鎖 |
-| PRODUCT_PUBLISH | PRODUCT_PUBLISH | PRODUCT_PUBLISH | 上架商品 | capability `products.publish`；買家可見狀態變更 |
-| PRODUCT_UNPUBLISH | PRODUCT_UNPUBLISH | PRODUCT_UNPUBLISH | 下架商品 | capability `products.publish`；買家可見狀態變更 |
-| PRODUCT_BATCH_UNPUBLISH | PRODUCT_BATCH_UNPUBLISH | PRODUCT_BATCH_UNPUBLISH | 批次下架商品 | capability `products.publish`；整批一把 Idempotency-Key，稽核逐項一列 |
-| POST_CREATE | POST_CREATE | POST_CREATE | 建立貼文 | capability `posts.write`；建立時由代行者顯性選擇「暫不發布」（落 `PostPublishStatus` 未發布）或「並發布」，後者另需 `posts.publish` 並額外記一列 POST_PUBLISH |
-| POST_UPDATE | POST_UPDATE | POST_UPDATE | 編輯貼文 | capability `posts.write`；帶 expectedVersion 樂觀鎖 |
-| POST_PUBLISH | POST_PUBLISH | POST_PUBLISH | 發布貼文 | capability `posts.publish`；publishMode=immediate |
-| POST_UNPUBLISH | POST_UNPUBLISH | POST_UNPUBLISH | 下架貼文 | capability `posts.publish`；publish_status 轉 UNPUBLISHED，與平台強制下架 hidden_at 無關 |
-| POST_SCHEDULE | POST_SCHEDULE | POST_SCHEDULE | 排程發布貼文 | capability `posts.publish`；publishMode=scheduled，實際執行由 social-service 排程 worker 以 origin=scheduled 回寫 |
-| ORDER_PII_REVEAL | ORDER_PII_REVEAL | ORDER_PII_REVEAL | 查看訂單完整收件資訊 | capability `orders.read`；每次揭露都是獨立稽核事實，刻意不去重；與 ORDER_READ 是兩個不同事實不得互相取代 |
-| STOREFRONT_READ | STOREFRONT_READ | STOREFRONT_READ | 查看店面內容（被拒絕） | 僅讀取被拒時寫入，result 恆為 FAILED；快照兩欄皆 NULL |
-| PRODUCT_READ | PRODUCT_READ | PRODUCT_READ | 查看商品（被拒絕） | 同上 |
-| POST_READ | POST_READ | POST_READ | 查看貼文（被拒絕） | 同上 |
-| ORDER_READ | ORDER_READ | ORDER_READ | 查看訂單（被拒絕） | 同上；跨店讀取嘗試（9275）是本案安全模型最在意的形狀，此列是唯一痕跡 |
-| AUDIT_CORRECTION | AUDIT_CORRECTION | AUDIT_CORRECTION | 稽核補正（維運） | 維運補正列的動作，不是代行操作 |
-
----
-
-## DelegationAuthorizationAction
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: account, gateway
-- **DB 儲存欄位**: `delegation_authorization_audit_logs.action`（存 Value）
-- **說明**: ADM 代行**授權列本身**的治理動作類型（誰、在什麼時候、把哪家店的代行授權開通／復權／改範圍／撤回）。與 `DelegationAuditAction`（工作階段內對賣家資源的操作）是兩個不同的稽核事實，落在兩張不同的表，不得互相取代。Code 與 Value 一致（UPPER_SNAKE_CASE，直接存讀可辨識文字），對齊 EventType 系列字串式 value 設計；寫入前以 `CodeMetaValidator.validate` 驗證。Label 由後端隨稽核列下發（前端不得自建對照表），故本 enum 列入 `scripts/generate.sh` 的 `GO_LABEL_ENUMS`。「哪些 action 必須帶 `source_reference`」這類判定不是本 enum 的欄位，由 delegation 模組的純函式決定；CodeMeta enum 內禁止放業務輔助邏輯。
-- **歷史背景**: 2026-08 新建，隨 ADM 代行授權列管理介面上線（56 號 §11.1 技術債償還路徑②）。此前授權列只能以人工 SQL 維護、完全不留痕跡，且 `uq_sda_store` 一店一列使復權會覆蓋前一次撤回的全部欄位。
-- **特殊方法**: 無
-- **相關設計書**: [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| GRANT | GRANT | GRANT | 開通授權 | 該店此前沒有任何授權列，首次建立 |
-| REINSTATE | REINSTATE | REINSTATE | 重新開通授權 | 對已撤回的授權列復權；`uq_sda_store` 一店終生一列，復權是 UPDATE 同一列而非新增第二列 |
-| UPDATE | UPDATE | UPDATE | 調整授權範圍 | 對有效授權列全量取代 capability／依據／期限；打到已撤回的列一律拒絕（9264），不得靜默復權 |
-| REVOKE | REVOKE | REVOKE | 撤回授權 | 撤回授權，並在同一 transaction 內連帶中止該店進行中的代行工作階段 |
 
 ---
 

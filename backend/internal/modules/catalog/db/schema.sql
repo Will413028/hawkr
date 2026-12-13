@@ -40,14 +40,11 @@ CREATE TABLE catalog.products (
     searchable_text    TEXT             NOT NULL DEFAULT '',
     content_version    BIGINT           NOT NULL DEFAULT 1,
     low_stock_threshold INTEGER,
-    request_id         UUID,
-    request_hash       BYTEA,
     created_at         TIMESTAMPTZ      NOT NULL,
     updated_at         TIMESTAMPTZ      NOT NULL,
     CONSTRAINT products_store_check CHECK (store_id > 0),
     CONSTRAINT products_version_check CHECK (content_version >= 1),
     CONSTRAINT products_low_stock_check CHECK (low_stock_threshold IS NULL OR (low_stock_threshold >= 0 AND low_stock_threshold <= 9999)),
-    CONSTRAINT products_request_check CHECK ((request_id IS NULL) = (request_hash IS NULL)),
     CONSTRAINT products_title_check CHECK (char_length(title) >= 1 AND char_length(title) <= 100 AND title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT products_description_check CHECK (jsonb_typeof(description) = 'array'),
     CONSTRAINT products_status_check CHECK (status IN ('DRAFT', 'ACTIVE', 'ARCHIVED')),
@@ -60,7 +57,6 @@ CREATE TABLE catalog.products (
 CREATE INDEX products_store_idx ON catalog.products (store_id, created_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX products_category_idx ON catalog.products (category_id, id) WHERE deleted_at IS NULL AND status = 'ACTIVE';
 CREATE INDEX products_public_new_idx ON catalog.products (first_published_at DESC, id DESC) WHERE deleted_at IS NULL AND status = 'ACTIVE';
-CREATE UNIQUE INDEX products_request_key ON catalog.products (store_id, request_id) WHERE request_id IS NOT NULL;
 CREATE INDEX products_search_idx ON catalog.products USING gin (searchable_text public.gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX products_public_sales_idx ON catalog.products (sales_count DESC, id DESC) WHERE deleted_at IS NULL AND status = 'ACTIVE';
 CREATE INDEX products_public_price_asc_idx ON catalog.products ((-min_price) DESC, id DESC) WHERE deleted_at IS NULL AND status = 'ACTIVE';
@@ -111,21 +107,18 @@ CREATE INDEX skus_product_idx ON catalog.product_skus (product_id) WHERE deleted
 
 CREATE TABLE catalog.stock_operations (
     id                  UUID        PRIMARY KEY,
-    idempotency_key     TEXT        NOT NULL,
+    idempotency_key     TEXT,
     kind                TEXT        NOT NULL,
     store_id            BIGINT,
     deduct_operation_id UUID        REFERENCES catalog.stock_operations (id),
-    request_hash        BYTEA,
     created_at          TIMESTAMPTZ NOT NULL,
-    CONSTRAINT stock_operations_key_check CHECK (char_length(idempotency_key) >= 1 AND char_length(idempotency_key) <= 200),
+    CONSTRAINT stock_operations_key_check CHECK ((kind IN ('DEDUCT', 'RESTORE')) = (idempotency_key IS NOT NULL) AND (idempotency_key IS NULL OR (char_length(idempotency_key) >= 1 AND char_length(idempotency_key) <= 200))),
     CONSTRAINT stock_operations_kind_check CHECK (kind IN ('DEDUCT', 'RESTORE', 'ADJUST', 'SET')),
     CONSTRAINT stock_operations_restore_ref_check CHECK ((kind = 'RESTORE') = (deduct_operation_id IS NOT NULL)),
-    CONSTRAINT stock_operations_store_check CHECK ((kind IN ('ADJUST', 'SET')) = (store_id IS NOT NULL)),
-    CONSTRAINT stock_operations_hash_check CHECK ((kind IN ('ADJUST', 'SET')) = (request_hash IS NOT NULL))
+    CONSTRAINT stock_operations_store_check CHECK ((kind IN ('ADJUST', 'SET')) = (store_id IS NOT NULL))
 );
 
 CREATE UNIQUE INDEX stock_operations_global_key ON catalog.stock_operations (idempotency_key) WHERE store_id IS NULL;
-CREATE UNIQUE INDEX stock_operations_store_key ON catalog.stock_operations (store_id, idempotency_key) WHERE store_id IS NOT NULL;
 CREATE INDEX stock_operations_deduct_idx ON catalog.stock_operations (deduct_operation_id) WHERE deduct_operation_id IS NOT NULL;
 
 CREATE TABLE catalog.stock_movements (

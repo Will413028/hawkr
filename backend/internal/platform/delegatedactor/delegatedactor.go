@@ -2,6 +2,7 @@ package delegatedactor
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
@@ -15,6 +16,8 @@ type Actor struct {
 	StoreID int64
 
 	RequestID string
+
+	AuditID uuid.UUID
 
 	PayloadHash string
 

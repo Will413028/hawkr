@@ -21,7 +21,7 @@ func TestKindOfFollowsTheErrorChain(t *testing.T) {
 		{"nil", nil, KindInternal},
 		{"InvalidInput", InvalidInput("title 必填"), KindInvalidInput},
 		{"包過一層的 NotFound", fmt.Errorf("讀取 banner：%w", NotFound("banner %d 不存在", 7)), KindNotFound},
-		{"VersionConflict", VersionConflict("banner 已被修改"), KindVersionConflict},
+		{"VersionConflict", VersionConflict("banner was modified"), KindVersionConflict},
 		{"AlreadyExists", AlreadyExists("門檻已經存在"), KindAlreadyExists},
 		{"FailedPrecondition", FailedPrecondition("已達上限"), KindFailedPrecondition},
 		{"Unauthenticated", Unauthenticated("登入已失效"), KindUnauthenticated},
@@ -68,8 +68,17 @@ func TestInvalidInputFieldsKeepsPerFieldMessages(t *testing.T) {
 }
 
 func TestReasonsListsEveryDeclaredReason(t *testing.T) {
-	want := []Reason{ReasonVersionConflict, ReasonSellerSuspended, ReasonProspectMatchFound, ReasonProspectTaxIDHeld, ReasonAgreementOutdated, ReasonSellerRequirementMissing, ReasonStoreOpeningSuspended, ReasonStoreOpeningTerminated, ReasonAccountHasStore, ReasonAccountSuspended, ReasonIdentityAlreadyLinked, ReasonReauthenticationRequired, ReasonContactEmailRequired, ReasonContentTakedownActive, ReasonReviewAlreadyExists, ReasonOrderNotReviewable, ReasonReviewWindowExpired, ReasonReviewNotReplyable, ReasonSelfMessageNotAllowed, ReasonStoreClosed, ReasonChatBlocked, ReasonReceiverDeleted, ReasonCrmTagNameTaken, ReasonCrmTagLimit, ReasonReplayCursorExpired, ReasonReplayCursorAhead, ReasonRequirementNotReady, ReasonApprovalPending, ReasonApprovalAlreadyResolved, ReasonRunNotActive, ReasonRfqResponseExpired, ReasonRfqRecipientClosed, ReasonRfqCheckoutAlreadyActive, ReasonAgentMonthlyQuotaExceeded, ReasonImageQuotaExceeded, ReasonImageSafetyBlocked, ReasonImageRecitationBlocked, ReasonImageNotProduced, ReasonProcurementRunInProgress, ReasonAssistantTurnInProgress, ReasonAssistantTurnFailed, ReasonCouponCampaignNotActive, ReasonCouponOutsideWindow, ReasonCouponNotEligible, ReasonCouponStoreSuspended, ReasonCouponIssueLimitReached, ReasonCouponQuotaExceeded, ReasonCouponStoreNotFound, ReasonCouponStoreNotPublic, ReasonRestockSKUInStock, ReasonProductNotPublished, ReasonProductNotPurchasable, ReasonShippingFeeNotConfigured, ReasonProductHasActiveMeasure, ReasonContentMatchReviewPending, ReasonInsufficientStock, ReasonCartLineLimitReached, ReasonRestockProductDiscontinued}
-	if got := Reasons(); !slices.Equal(got, want) || len(got) != 58 || got[0].String() != "VERSION_CONFLICT" || got[1].String() != "SELLER_SUSPENDED" || got[2].String() != "PROSPECT_MATCH_FOUND" || got[3].String() != "PROSPECT_TAX_ID_HELD" || got[4].String() != "AGREEMENT_OUTDATED" || got[5].String() != "SELLER_REQUIREMENT_MISSING" || got[6].String() != "STORE_OPENING_SUSPENDED" || got[7].String() != "STORE_OPENING_TERMINATED" || got[8].String() != "ACCOUNT_HAS_STORE" || got[9].String() != "ACCOUNT_SUSPENDED" || got[10].String() != "IDENTITY_ALREADY_LINKED" || got[11].String() != "REAUTHENTICATION_REQUIRED" || got[12].String() != "CONTACT_EMAIL_REQUIRED" || got[13].String() != "CONTENT_TAKEDOWN_ACTIVE" || got[14].String() != "REVIEW_ALREADY_EXISTS" || got[15].String() != "ORDER_NOT_REVIEWABLE" || got[16].String() != "REVIEW_WINDOW_EXPIRED" || got[17].String() != "REVIEW_NOT_REPLYABLE" || got[18].String() != "SELF_MESSAGE_NOT_ALLOWED" || got[19].String() != "STORE_CLOSED" || got[20].String() != "CHAT_BLOCKED" || got[21].String() != "RECEIVER_DELETED" || got[22].String() != "CRM_TAG_NAME_TAKEN" || got[23].String() != "CRM_TAG_LIMIT" || got[24].String() != "REPLAY_CURSOR_EXPIRED" || got[25].String() != "REPLAY_CURSOR_AHEAD" || got[26].String() != "REQUIREMENT_NOT_READY" || got[27].String() != "APPROVAL_PENDING" || got[28].String() != "APPROVAL_ALREADY_RESOLVED" || got[29].String() != "RUN_NOT_ACTIVE" || got[30].String() != "RFQ_RESPONSE_EXPIRED" || got[31].String() != "RFQ_RECIPIENT_CLOSED" || got[32].String() != "RFQ_CHECKOUT_ALREADY_ACTIVE" || got[33].String() != "AGENT_MONTHLY_QUOTA_EXCEEDED" || got[34].String() != "IMAGE_QUOTA_EXCEEDED" || got[35].String() != "IMAGE_SAFETY_BLOCKED" || got[36].String() != "IMAGE_RECITATION_BLOCKED" || got[37].String() != "IMAGE_NOT_PRODUCED" || got[38].String() != "PROCUREMENT_RUN_IN_PROGRESS" || got[39].String() != "ASSISTANT_TURN_IN_PROGRESS" || got[40].String() != "ASSISTANT_TURN_FAILED" || got[41].String() != "COUPON_CAMPAIGN_NOT_ACTIVE" || got[46].String() != "COUPON_QUOTA_EXCEEDED" || got[47].String() != "COUPON_STORE_NOT_FOUND" || got[48].String() != "COUPON_STORE_NOT_PUBLIC" || got[49].String() != "RESTOCK_SKU_IN_STOCK" || got[50].String() != "PRODUCT_NOT_PUBLISHED" || got[51].String() != "PRODUCT_NOT_PURCHASABLE" || got[52].String() != "SHIPPING_FEE_NOT_CONFIGURED" || got[53].String() != "PRODUCT_HAS_ACTIVE_MEASURE" || got[54].String() != "CONTENT_MATCH_REVIEW_PENDING" || got[55].String() != "INSUFFICIENT_STOCK" || got[56].String() != "CART_LINE_LIMIT_REACHED" || got[57].String() != "RESTOCK_PRODUCT_DISCONTINUED" {
+	want := []Reason{ReasonVersionConflict, ReasonSellerSuspended, ReasonProspectMatchFound, ReasonProspectTaxIDHeld, ReasonAgreementOutdated, ReasonSellerRequirementMissing, ReasonStoreOpeningSuspended, ReasonStoreOpeningTerminated, ReasonAccountHasStore, ReasonAccountSuspended, ReasonIdentityAlreadyLinked, ReasonReauthenticationRequired, ReasonContactEmailRequired, ReasonContentTakedownActive, ReasonReviewAlreadyExists, ReasonOrderNotReviewable, ReasonReviewWindowExpired, ReasonReviewHidden, ReasonReviewReplyTakenDown, ReasonReviewItemHasNoProduct, ReasonSelfMessageNotAllowed, ReasonStoreClosed, ReasonChatBlocked, ReasonReceiverDeleted, ReasonCrmTagNameTaken, ReasonCrmStoreTagLimit, ReasonCrmCustomerTagLimit, ReasonReplayCursorExpired, ReasonReplayCursorAhead, ReasonRequirementNotReady, ReasonApprovalPending, ReasonApprovalAlreadyResolved, ReasonRunNotActive, ReasonRfqResponseExpired, ReasonRfqCheckoutAlreadyActive, ReasonAgentMonthlyQuotaExceeded, ReasonImageQuotaExceeded, ReasonImageSafetyBlocked, ReasonImageRecitationBlocked, ReasonImageNotProduced, ReasonProcurementRunInProgress, ReasonAssistantTurnInProgress, ReasonAssistantTurnFailed, ReasonCouponCampaignNotActive, ReasonCouponOutsideWindow, ReasonCouponNotEligible, ReasonCouponStoreSuspended, ReasonCouponIssueLimitReached, ReasonCouponQuotaExceeded, ReasonCouponStoreNotFound, ReasonCouponStoreNotPublic, ReasonRestockSKUInStock, ReasonProductNotPublished, ReasonProductNotPurchasable, ReasonShippingFeeNotConfigured, ReasonProductHasActiveMeasure, ReasonContentMatchReviewPending, ReasonInsufficientStock, ReasonCartLineLimitReached, ReasonRestockProductDiscontinued, ReasonIdempotencyKeyReused, ReasonRequestInProgress, ReasonRfqDeclinedBySeller, ReasonRfqRequesterDeleted, ReasonRfqResponseDeadlinePassed, ReasonOutOfStock, ReasonDelegationHandoffUnavailable}
+	for i, name := range []string{"VERSION_CONFLICT", "SELLER_SUSPENDED", "PROSPECT_MATCH_FOUND", "PROSPECT_TAX_ID_HELD", "AGREEMENT_OUTDATED", "SELLER_REQUIREMENT_MISSING", "STORE_OPENING_SUSPENDED", "STORE_OPENING_TERMINATED", "ACCOUNT_HAS_STORE", "ACCOUNT_SUSPENDED", "IDENTITY_ALREADY_LINKED", "REAUTHENTICATION_REQUIRED", "CONTACT_EMAIL_REQUIRED", "CONTENT_TAKEDOWN_ACTIVE", "REVIEW_ALREADY_EXISTS", "ORDER_NOT_REVIEWABLE", "REVIEW_WINDOW_EXPIRED", "REVIEW_HIDDEN", "REVIEW_REPLY_TAKEN_DOWN", "REVIEW_ITEM_HAS_NO_PRODUCT", "SELF_MESSAGE_NOT_ALLOWED", "STORE_CLOSED", "CHAT_BLOCKED", "RECEIVER_DELETED", "CRM_TAG_NAME_TAKEN", "CRM_STORE_TAG_LIMIT", "CRM_CUSTOMER_TAG_LIMIT", "REPLAY_CURSOR_EXPIRED", "REPLAY_CURSOR_AHEAD", "REQUIREMENT_NOT_READY", "APPROVAL_PENDING", "APPROVAL_ALREADY_RESOLVED", "RUN_NOT_ACTIVE", "RFQ_RESPONSE_EXPIRED", "RFQ_CHECKOUT_ALREADY_ACTIVE", "AGENT_MONTHLY_QUOTA_EXCEEDED", "IMAGE_QUOTA_EXCEEDED", "IMAGE_SAFETY_BLOCKED", "IMAGE_RECITATION_BLOCKED", "IMAGE_NOT_PRODUCED", "PROCUREMENT_RUN_IN_PROGRESS", "ASSISTANT_TURN_IN_PROGRESS", "ASSISTANT_TURN_FAILED", "COUPON_CAMPAIGN_NOT_ACTIVE", "COUPON_OUTSIDE_WINDOW", "COUPON_NOT_ELIGIBLE", "COUPON_STORE_SUSPENDED", "COUPON_ISSUE_LIMIT_REACHED", "COUPON_QUOTA_EXCEEDED", "COUPON_STORE_NOT_FOUND", "COUPON_STORE_NOT_PUBLIC", "RESTOCK_SKU_IN_STOCK", "PRODUCT_NOT_PUBLISHED", "PRODUCT_NOT_PURCHASABLE", "SHIPPING_FEE_NOT_CONFIGURED", "PRODUCT_HAS_ACTIVE_MEASURE", "CONTENT_MATCH_REVIEW_PENDING", "INSUFFICIENT_STOCK", "CART_LINE_LIMIT_REACHED", "RESTOCK_PRODUCT_DISCONTINUED", "IDEMPOTENCY_KEY_REUSED", "REQUEST_IN_PROGRESS", "RFQ_DECLINED_BY_SELLER", "RFQ_REQUESTER_DELETED", "RFQ_RESPONSE_DEADLINE_PASSED", "OUT_OF_STOCK", "DELEGATION_HANDOFF_UNAVAILABLE"} {
+		if want[i].String() != name {
+			t.Errorf("第 %d 個常數的值是 %q，預期 %q", i, want[i].String(), name)
+		}
+	}
+	got := Reasons()
+	byName := func(a, b Reason) int { return strings.Compare(a.String(), b.String()) }
+	slices.SortFunc(got, byName)
+	slices.SortFunc(want, byName)
+	if !slices.Equal(got, want) || len(got) != 67 {
 		t.Fatalf("Reasons() = %v", got)
 	}
 	if (VersionConflict("x").Reason) != ReasonVersionConflict || (NotFound("x").Reason != Reason{}) || (InvalidInput("x").Reason != Reason{}) || len(InvalidInput("x").Metadata) != 0 {
@@ -125,5 +134,46 @@ func TestLocaleFollowsTheUitextMessageArgument(t *testing.T) {
 	}
 	if l := NotFound("%s", "找不到").Locale(); l != uitext.ZhTW {
 		t.Errorf("字面值的語系 = %q", l)
+	}
+}
+
+func panicsWith(f func()) (panicked bool) {
+	defer func() { panicked = recover() != nil }()
+	f()
+	return false
+}
+
+func TestReasonWithHanMessagePanicsInTestMode(t *testing.T) {
+	han := "找不到"
+	for name, f := range map[string]func(){
+		"literal":        func() { _ = FailedPrecondition("商品已售完").WithReason(ReasonOutOfStock) },
+		"format arg":     func() { _ = FailedPrecondition("%s", "商品已售完").WithReason(ReasonOutOfStock) },
+		"variable":       func() { _ = FailedPrecondition(han).WithReason(ReasonOutOfStock) },
+		"uitext message": func() { _ = FailedPrecondition("%s", uitext.Message{Text: han}).WithReason(ReasonOutOfStock) },
+		"wrapped error":  func() { _ = NotFound("load: %v", errors.New(han)).WithReason(ReasonOutOfStock) },
+		"constructor":    func() { _ = VersionConflict("版本不符") },
+		"after metadata": func() { _ = FailedPrecondition(han).WithMetadata("a", "b").WithReason(ReasonOutOfStock) },
+		"direct field": func() {
+			e := FailedPrecondition("x")
+			e.Reason = ReasonOutOfStock
+			e.Message = han
+			e.AssertDeveloperMessage()
+		},
+	} {
+		if !panicsWith(f) {
+			t.Errorf("%s：帶 reason 的中文訊息要 panic", name)
+		}
+	}
+}
+
+func TestReasonWithEnglishMessageDoesNotPanic(t *testing.T) {
+	if panicsWith(func() { _ = FailedPrecondition("sold out: %s", "sku-1").WithReason(ReasonOutOfStock) }) {
+		t.Error("ASCII 訊息不該 panic")
+	}
+}
+
+func TestHanMessageWithoutReasonDoesNotPanic(t *testing.T) {
+	if panicsWith(func() { NotFound("找不到商品").AssertDeveloperMessage() }) {
+		t.Error("沒有 reason 的中文訊息不在守門範圍")
 	}
 }

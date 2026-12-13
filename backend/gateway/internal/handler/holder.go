@@ -11,9 +11,7 @@ type Holder struct {
 	Account      *grpcclient.AccountClient
 	Seller       *grpcclient.SellerClient
 	Buyer        *grpcclient.BuyerClient
-	Product      *grpcclient.ProductClient
 	Order        *grpcclient.OrderClient
-	Category     *grpcclient.CategoryClient
 	Aftersales   *grpcclient.AftersalesClient
 	Invoice      *grpcclient.InvoiceServiceClient
 	Store        *storeid.Resolver

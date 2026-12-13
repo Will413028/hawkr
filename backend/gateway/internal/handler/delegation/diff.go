@@ -80,8 +80,6 @@ func Project(resourceType string, resource map[string]any) map[string]any {
 	return out
 }
 
-func ScopeProductStatus() []string { return []string{"status"} }
-
 func Diff(resourceType string, before, after map[string]any, scope []string) []*accountpb.ChangedField {
 	rules, ok := DelegationDiffRules[resourceType]
 	if !ok {
@@ -226,10 +224,6 @@ func enumLabel(enumName, value string) string {
 		return codemeta.ProductStatusLabel(value)
 	case "OrderStatus":
 		return codemeta.OrderStatusLabel(value)
-	case "DelegationAuditAction":
-		return codemeta.DelegationAuditActionLabel(value)
-	case "DelegationReasonCode":
-		return codemeta.DelegationReasonCodeLabel(value)
 	case "CertificationType":
 		return codemeta.CertificationTypeLabel(value)
 	default:

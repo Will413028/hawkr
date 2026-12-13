@@ -16,8 +16,6 @@ const auditResultPending = "PENDING"
 type AuditClient interface {
 	RecordAuditIntent(ctx context.Context, req *accountpb.RecordAuditIntentRequest, deadlineMs int) (*accountpb.RecordAuditIntentResponse, error)
 	ConfirmAuditResult(ctx context.Context, req *accountpb.ConfirmAuditResultRequest, deadlineMs int) (*accountpb.ConfirmAuditResultResponse, error)
-	RecordAuditIntentBatch(ctx context.Context, req *accountpb.RecordAuditIntentBatchRequest, deadlineMs int) (*accountpb.RecordAuditIntentBatchResponse, error)
-	ConfirmAuditResultBatch(ctx context.Context, req *accountpb.ConfirmAuditResultBatchRequest, deadlineMs int) (*accountpb.ConfirmAuditResultBatchResponse, error)
 }
 
 type Orchestrator struct {
@@ -309,4 +307,55 @@ func (o *Orchestrator) RecordReadDenial(ctx context.Context, d ReadDenial) {
 		BizCode:    d.BizCode,
 		ResourceId: d.ResourceID,
 	})
+}
+
+type ReadSuccess struct {
+	Session      *accountpb.OperationSessionSummary
+	ResourceType string
+	ResourceID   string
+
+	RequestID     string
+	CorrelationID string
+	UserAgent     string
+}
+
+func (o *Orchestrator) RecordReadSuccess(ctx context.Context, d ReadSuccess) *Denial {
+	if o == nil || o.Audit == nil || d.Session == nil {
+		zap.L().Error("Delegation.dependency.unwired", zap.String("dep", "Audit"), zap.String("op", "RecordReadSuccess"))
+		return Deny(bizcode.DelegationInternalContractMismatch, "代行營運服務設定異常，重試無效")
+	}
+	action := readDenialAction(d.ResourceType)
+	if action == "" {
+		zap.L().Error("DelegationAudit.readSuccess.unknownResource", zap.String("resourceType", d.ResourceType))
+		return Deny(bizcode.DelegationInternalContractMismatch, "代行營運服務設定異常，重試無效")
+	}
+	intent, err := o.Audit.RecordAuditIntent(ctx, &accountpb.RecordAuditIntentRequest{
+		SessionId:     d.Session.GetSessionId(),
+		Capability:    string(ReadDenialCapability(d.ResourceType)),
+		Action:        action,
+		ResourceType:  d.ResourceType,
+		ResourceId:    d.ResourceID,
+		Origin:        "interactive",
+		RequestId:     d.RequestID,
+		CorrelationId: d.CorrelationID,
+		UserAgent:     d.UserAgent,
+	}, o.Cfg.GrpcDeadlineAuditIntentMs)
+	if err != nil {
+		return Deny(bizcode.DelegationAuditIntentFailed, "稽核紀錄寫入失敗，操作未執行")
+	}
+	if intent.GetCode() != 0 {
+		return Deny(intent.GetCode(), intent.GetMessage())
+	}
+	confirmed, err := o.Audit.ConfirmAuditResult(context.WithoutCancel(ctx), &accountpb.ConfirmAuditResultRequest{
+		AuditLogId: intent.GetData().GetAuditLogId(),
+		Result:     "SUCCEEDED",
+		ResourceId: d.ResourceID,
+	}, o.Cfg.GrpcDeadlineAuditConfirmMs)
+	if err != nil {
+		return Deny(bizcode.DelegationAuditIntentFailed, "稽核紀錄寫入失敗，操作未執行")
+	}
+	if confirmed.GetCode() != 0 {
+		return Deny(confirmed.GetCode(), confirmed.GetMessage())
+	}
+	return nil
 }

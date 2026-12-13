@@ -69,8 +69,6 @@ type Hashtag struct {
 }
 
 type Driver interface {
-	Legacy() bool
-
 	StoreOf(c ch.Caller) string
 
 	Unknown() string

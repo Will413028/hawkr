@@ -117,13 +117,13 @@ func New(d Deps) *Module {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	exposures := exposure.New(exposure.Deps{Events: d.Events})
-	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Exposure: exposures, Now: d.Now})
+	exposures := exposure.New()
+	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Now: d.Now})
 	closings := closing.New(closing.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Orders: d.Orders, Exposure: exposures, Now: d.Now,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Orders: d.Orders, Now: d.Now,
 	})
 	kycService := kyc.New(kyc.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Exposure: exposures, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
 	})
 	return &Module{
 		onboarding: onboarding.New(onboarding.Deps{
@@ -139,11 +139,11 @@ func New(d Deps) *Module {
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		}),
 		measure: measure.New(measure.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Exposure: exposures, Now: d.Now,
+			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Now: d.Now,
 			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
 		}),
 		kyc:    kycService,
-		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Exposure: exposures, Identities: kyc.NewFingerprints(d.KYCMAC)}),
+		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
 		purge:  purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now}),
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
@@ -407,6 +407,10 @@ func (m *Module) Store(ctx context.Context, storeID int64) (Store, error) {
 	return m.profile.Store(ctx, storeID)
 }
 
+func (m *Module) StoresByIDs(ctx context.Context, storeIDs []int64) ([]Store, error) {
+	return m.profile.StoresByIDs(ctx, storeIDs)
+}
+
 func (m *Module) ExposableStores(ctx context.Context, storeIDs []int64) ([]ExposableStore, error) {
 	return m.profile.ExposableStores(ctx, storeIDs)
 }
@@ -533,8 +537,8 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	return jobs
 }
 
-func (m *Module) ReconcileExposure(ctx context.Context) (int, error) {
-	return m.profile.ReconcileExposure(ctx)
+func (m *Module) StampFirstExposed(ctx context.Context) (int, error) {
+	return m.profile.StampFirstExposed(ctx)
 }
 
 type DevSeedStore = devseed.Store
@@ -545,10 +549,6 @@ func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedA
 
 func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64) error {
 	return m.devSeed.Check(ctx, stores, seedAccountIDs)
-}
-
-func (m *Module) ReannounceExposures(ctx context.Context) (int, error) {
-	return m.profile.ReannounceExposures(ctx)
 }
 
 func (m *Module) PurgePII(ctx context.Context) (int, error) {

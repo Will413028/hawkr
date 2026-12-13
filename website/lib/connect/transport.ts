@@ -143,6 +143,45 @@ export function authedTransport(opts: TransportOptions = {}): Transport {
 	);
 }
 
+export const DELEGATED_CONNECT_PATH = "/adm/api/connect";
+
+export const DELEGATED_STORE_HEADER = "X-Page-Store-Id";
+
+export const DELEGATED_BATCH_TIMEOUT_MS = 60_000;
+
+export function delegatedTransport(
+	opts: TransportOptions & { storeId: string },
+): Transport {
+	return createConnectTransport({
+		baseUrl: DELEGATED_CONNECT_PATH,
+		defaultTimeoutMs: Math.max(
+			getEnv().apiTimeoutMs,
+			DELEGATED_BATCH_TIMEOUT_MS,
+		),
+		fetch: delegatedFetch(opts.storeId),
+		interceptors: [
+			languageInterceptor({ locale: "zh-TW", ...opts }),
+			reportInterceptor(sentryCapture("authed")),
+			retryInterceptor({ server: false }),
+		],
+	});
+}
+
+function delegatedFetch(storeId: string): typeof fetch {
+	return (input, init) => {
+		const headers = new Headers(init?.headers);
+		headers.set("X-Requested-With", "XMLHttpRequest");
+		headers.set(DELEGATED_STORE_HEADER, storeId);
+		return fetch(input, {
+			...init,
+			headers,
+			credentials: "same-origin",
+			cache: "no-store",
+			redirect: "manual",
+		});
+	};
+}
+
 export function streamTransport(opts: TransportOptions = {}): Transport {
 	const isBrowser = typeof window !== "undefined";
 	return delegatedGuard(

@@ -93,3 +93,39 @@ test("catch-all BFF rejects operation and identity-context headers case-insensit
 	assert.equal(isReservedDelegatedOperationHeader("X-Requested-With"), false);
 	assert.equal(isReservedDelegatedOperationHeader("Content-Type"), false);
 });
+
+test("catch-all BFF lets the delegation governance Connect procedures through while the legacy REST namespace stays blocked", () => {
+	for (const method of [
+		"PreflightDelegation",
+		"StartDelegation",
+		"ListSessions",
+		"RevokeSession",
+		"GetSessionSummary",
+		"ListAuditLogs",
+		"ListCapabilities",
+		"ListAuthorizations",
+		"GetAuthorization",
+		"GrantAuthorization",
+		"UpdateAuthorization",
+		"RevokeAuthorization",
+		"ListAuthorizationHistory",
+	]) {
+		assert.equal(
+			isDelegatedOperationNamespace([
+				"hawkr.admin.delegation.v1alpha1.DelegationAdminService",
+				method,
+			]),
+			false,
+			method,
+		);
+	}
+	assert.equal(
+		isDelegatedOperationNamespace([
+			"api",
+			"v1",
+			"admin",
+			"delegated-operations",
+		]),
+		true,
+	);
+});

@@ -49,14 +49,17 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 		}
 		f.StoreID = &id
 	}
-	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure, query, msg.GetStoreId())
+	if msg.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_UNSPECIFIED {
+		f.Status = rpc.EnumFromProto[catalog.ProductStatus](msg.GetStatus())
+	}
+	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure, query, msg.GetStoreId(), msg.GetStatus().String())
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
 	page, total, err := h.m.ListAdminProducts(ctx, f, after, msg.GetPageSize())
 	if err != nil {
-		return nil, failure(ctx, err, noPaths)
+		return nil, failure(ctx, err, rpc.FieldPaths{"Status": "status"})
 	}
 	out := make([]*adminpb.ProductSummary, len(page.Items))
 	for i, s := range page.Items {
@@ -66,10 +69,31 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 		out[i] = &adminpb.ProductSummary{
 			Id: s.ID.String(), StoreId: rpc.FormatID(s.StoreID), Title: s.Title, Status: rpc.EnumToProto[pb.ProductStatus](s.Status),
 			CoverImage: h.images.Image(s.CoverKey), MinPrice: s.MinPrice, MaxPrice: s.MaxPrice,
-			FirstPublishTime: optTime(s.FirstPublishedAt), CreateTime: timestamppb.New(s.CreatedAt),
+			FirstPublishTime: optTime(s.FirstPublishedAt), CreateTime: timestamppb.New(s.CreatedAt), CategoryId: s.CategoryID.String(),
 		}
 	}
 	return connect.NewResponse(&adminpb.ListProductsResponse{Products: out, NextPageToken: nextToken(scope, page.Next), TotalSize: total}), nil
+}
+
+func (h *Admin) GetProductStats(ctx context.Context, req *connect.Request[adminpb.GetProductStatsRequest]) (*connect.Response[adminpb.GetProductStatsResponse], error) {
+	if _, err := rpc.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	var storeID *int64
+	if raw := req.Msg.GetStoreId(); raw != "" {
+		id, err := rpc.ParseID("store_id", raw)
+		if err != nil {
+			return nil, err
+		}
+		storeID = &id
+	}
+	stats, err := h.m.AdminProductStats(ctx, storeID)
+	if err != nil {
+		return nil, failure(ctx, err, noPaths)
+	}
+	return connect.NewResponse(&adminpb.GetProductStatsResponse{
+		TotalProducts: stats.Total, DraftProducts: stats.Draft, ActiveProducts: stats.Active, ArchivedProducts: stats.Archived,
+	}), nil
 }
 
 func (h *Admin) GetProduct(ctx context.Context, req *connect.Request[adminpb.GetProductRequest]) (*connect.Response[adminpb.GetProductResponse], error) {

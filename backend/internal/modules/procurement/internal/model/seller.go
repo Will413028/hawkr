@@ -26,6 +26,12 @@ const (
 	WriteClosedDeclined       = "DECLINED"
 )
 
+const (
+	WriteClosedRequesterDeleted = "REQUESTER_DELETED"
+	WriteClosedDeadlinePassed   = "DEADLINE_PASSED"
+	WriteClosedActiveAcceptance = "ACTIVE_ACCEPTANCE"
+)
+
 type QuoteInput struct {
 	ResponseType        string     `json:"responseType,omitempty"`
 	SpecNote            string     `json:"specNote,omitempty"`
@@ -77,6 +83,7 @@ type SellerPublicationItem struct {
 	Payload              SellerFacing
 	LatestResponseStatus *string
 	HasDraft             bool
+	WriteClosedReason    string
 }
 
 type SellerPublicationPage struct {
@@ -89,6 +96,8 @@ type SellerPublicationDetail struct {
 	Payload SellerFacing
 	Draft   *SellerDraft
 	Latest  *SellerResponseVersion
+
+	WriteClosedReason string
 }
 
 type ResponseClosure struct {
