@@ -347,7 +347,7 @@
 			"summaryLabel": "庫存摘要",
 			"statTotal": "總商品數",
 			"statLow": "庫存偏低",
-			"statOut": "有規格售完",
+			"statOut": "規格售完",
 			"shown": "顯示 {count} 件",
 			"filterLabel": "篩選庫存狀態",
 			"filterAll": "全部",

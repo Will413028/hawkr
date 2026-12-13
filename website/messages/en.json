@@ -347,7 +347,7 @@
 			"summaryLabel": "Inventory summary",
 			"statTotal": "Products",
 			"statLow": "Low stock",
-			"statOut": "Has sold-out option",
+			"statOut": "Sold out",
 			"shown": "Showing {count}",
 			"filterLabel": "Filter by stock status",
 			"filterAll": "All",
