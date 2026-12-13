@@ -38,22 +38,25 @@ const (
 var fixedNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
 type fakeModule struct {
-	collIn      catalog.CollectionInput
-	collID      uuid.UUID
-	collAfter   *catalog.CollectionCursor
-	collPage    catalog.ProductPage
-	collVersion int64
-	collection  catalog.Collection
-	stores      []int64
-	uploader    []int64
-	at          []time.Time
-	filters     []catalog.PublicFilter
-	sorts       []catalog.ProductSort
-	sizes       []int32
-	versions    []int64
-	deltas      []int32
-	calls       []string
-	queries     []string
+	collIn       catalog.CollectionInput
+	collID       uuid.UUID
+	collAfter    *catalog.CollectionCursor
+	collPage     catalog.ProductPage
+	collVersion  int64
+	collection   catalog.Collection
+	stores       []int64
+	uploader     []int64
+	at           []time.Time
+	filters      []catalog.PublicFilter
+	adminFilters []catalog.AdminFilter
+	statsStores  []*int64
+	stats        catalog.AdminProductStats
+	sorts        []catalog.ProductSort
+	sizes        []int32
+	versions     []int64
+	deltas       []int32
+	calls        []string
+	queries      []string
 
 	product  catalog.Product
 	sku      catalog.SkuState
@@ -180,9 +183,16 @@ func (f *fakeModule) AdminProduct(context.Context, uuid.UUID) (catalog.Product, 
 	return f.product, f.err
 }
 
-func (f *fakeModule) ListAdminProducts(context.Context, catalog.AdminFilter, *catalog.ListCursor, int32) (catalog.ProductPage, int32, error) {
+func (f *fakeModule) ListAdminProducts(_ context.Context, flt catalog.AdminFilter, _ *catalog.ListCursor, _ int32) (catalog.ProductPage, int32, error) {
 	f.rec("ListAdminProducts")
+	f.adminFilters = append(f.adminFilters, flt)
 	return f.page, 0, f.err
+}
+
+func (f *fakeModule) AdminProductStats(_ context.Context, storeID *int64) (catalog.AdminProductStats, error) {
+	f.rec("AdminProductStats")
+	f.statsStores = append(f.statsStores, storeID)
+	return f.stats, f.err
 }
 
 func (f *fakeModule) GetEvidenceSnapshot(context.Context, uuid.UUID) (catalog.EvidenceSnapshot, error) {

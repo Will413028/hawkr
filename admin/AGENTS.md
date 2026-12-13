@@ -27,7 +27,6 @@ src/
 │   ├── admin/                      # 管理後台主體 (Sidebar + Topbar 佈局)
 │   │   ├── merchants/              # 賣家管理與認證詳情
 │   │   ├── banners/                # Banner 管理與 Fabric.js 編輯器
-│   │   ├── category-audit/         # 分類審核
 │   │   └── ...                     # 其他模組 (通知模板、AI 修圖、售後爭議等)
 │   ├── api/
 │   │   └── bff/[...path]/           # 同源 BFF，只轉送 allowlist headers，Access JWT 以 Bearer 帶給單體

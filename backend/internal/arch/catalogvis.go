@@ -15,6 +15,7 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"DecrementProductFavorites": "收藏數減一",
 	"GetProductStoreIDs":        "商品所屬店家（內部歸屬查詢，不看可見性）",
 	"CountAdminProducts":        "後台計數",
+	"AdminProductStatusCounts":  "後台各狀態商品數（GetProductStats）",
 	"CountSellerProducts":       "賣家自己的商品計數",
 	"GetAdminProduct":           "後台讀單筆（任何狀態）",
 	"GetOwnProduct":             "賣家讀自己的商品",

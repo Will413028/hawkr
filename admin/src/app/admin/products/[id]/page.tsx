@@ -1,43 +1,55 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { ConnectError } from "@connectrpc/connect";
+import { skipToken, useQuery } from "@connectrpc/connect-query";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import { MaterialSymbol } from "@hawkr/icons/material-symbol";
+import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/UI";
-import {
-	codeLabel,
-	PRODUCT_STATUS_LABEL,
-	SHIPPING_FEE_PAYER_LABEL,
-	SHIPPING_METHOD_LABEL,
-	WEIGHT_UNIT_LABEL,
-} from "@/lib/codemeta";
-import { formatCategoryBreadcrumb } from "@/lib/product-description";
-import { getStatusMeta } from "@/lib/product-status";
-import { getProductDetail } from "@/services/products";
+import { errorMessage } from "@/lib/error-text";
+import { formatDateTime } from "@/lib/format";
+import { formatProductPriceRange } from "@/lib/product-price";
+import { getStatusMeta, productStatusText } from "@/lib/product-status";
+import { staffTextOrUnknown } from "@/lib/ui-text";
+import { imageUri } from "@/utils/image";
 import "@/styles/pages/ProductDetail.css";
-import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { buildImageUrl } from "@/utils/media";
+import { categoryLabel, storeLabel } from "../product-list";
+import { useCategoryNames, useStoreNames } from "../use-product-lookups";
 import DescriptionBlockView from "./DescriptionBlockView";
+
+function amount(value: bigint): string {
+	return `NT$ ${Number(value).toLocaleString()}`;
+}
 
 export default function ProductDetailPage() {
 	const params = useParams<{ id: string }>();
 	const productId = params.id;
 	const router = useRouter();
 
-	const { data: product = null, isLoading } = useQuery({
-		queryKey: ["products", "detail", productId],
-		queryFn: () => getProductDetail(productId),
-		enabled: !!productId,
-	});
+	const query = useQuery(
+		CatalogAdminService.method.getProduct,
+		productId ? { productId } : skipToken,
+	);
+	const product = query.data?.product;
+	const categories = useCategoryNames();
+	const stores = useStoreNames(product ? [product.storeId] : []);
 
-	if (isLoading) {
+	if (query.isLoading) {
 		return <div style={{ padding: 40, textAlign: "center" }}>載入中...</div>;
 	}
 
 	if (!product) {
 		return (
 			<div style={{ padding: 40, textAlign: "center" }}>
-				<p style={{ marginBottom: 16 }}>找不到商品資料</p>
+				<p style={{ marginBottom: 16 }} role="alert">
+					{query.error instanceof ConnectError
+						? errorMessage(query.error)
+						: "找不到商品資料"}
+				</p>
 				<Button
 					variant="primary"
 					onClick={() => router.push("/admin/products")}
@@ -49,11 +61,6 @@ export default function ProductDetailPage() {
 	}
 
 	const statusMeta = getStatusMeta(product.status);
-	const categoryBreadcrumb = formatCategoryBreadcrumb([
-		product.categoryLv1Name,
-		product.categoryLv2Name,
-		product.categoryLv3Name,
-	]);
 
 	return (
 		<div>
@@ -69,10 +76,10 @@ export default function ProductDetailPage() {
 					</button>
 					<div className="detail-title-section">
 						<div className="detail-title-row">
-							<h1 className="detail-title">{product.name}</h1>
+							<h1 className="detail-title">{product.title}</h1>
 							<span className={`status-badge ${statusMeta.className}`}>
 								<MaterialSymbol name={statusMeta.icon} />{" "}
-								{codeLabel(PRODUCT_STATUS_LABEL, product.status)}
+								{productStatusText(product.status)}
 							</span>
 						</div>
 					</div>
@@ -89,22 +96,66 @@ export default function ProductDetailPage() {
 					<div className="card-body">
 						<div className="info-grid">
 							<div className="info-field">
-								<div className="field-label">分類</div>
-								<div className="field-value">{categoryBreadcrumb}</div>
+								<div className="field-label">店家</div>
+								<div className="field-value">
+									<Link href={`/admin/merchants/${product.storeId}`}>
+										{storeLabel(stores.names, product.storeId)}
+									</Link>
+								</div>
 							</div>
 							<div className="info-field">
-								<div className="field-label">產地</div>
-								<div className="field-value">{product.origin || "-"}</div>
+								<div className="field-label">分類</div>
+								<div className="field-value">
+									{categoryLabel(categories.names, product.categoryId)}
+								</div>
+							</div>
+							<div className="info-field">
+								<div className="field-label">價格</div>
+								<div className="field-value">
+									{formatProductPriceRange(product.minPrice, product.maxPrice)}
+								</div>
 							</div>
 							<div className="info-field">
 								<div className="field-label">評分</div>
-								<div className="field-value">{product.rating || "-"}</div>
+								<div className="field-value">
+									{product.ratingAverage === undefined
+										? "-"
+										: product.ratingAverage.toFixed(1)}
+								</div>
 							</div>
 							<div className="info-field">
 								<div className="field-label">銷量 / 收藏 / 評論</div>
 								<div className="field-value">
-									{product.salesCount || "0"} / {product.favoriteCount} /{" "}
+									{product.salesCount} / {product.favoriteCount} /{" "}
 									{product.reviewCount}
+								</div>
+							</div>
+							<div className="info-field">
+								<div className="field-label">首次上架</div>
+								<div className="field-value">
+									{product.firstPublishTime
+										? formatDateTime(timestampDate(product.firstPublishTime))
+										: "-"}
+								</div>
+							</div>
+							<div className="info-field">
+								<div className="field-label">建立 / 更新</div>
+								<div className="field-value">
+									{product.createTime
+										? formatDateTime(timestampDate(product.createTime))
+										: "-"}{" "}
+									/{" "}
+									{product.updateTime
+										? formatDateTime(timestampDate(product.updateTime))
+										: "-"}
+								</div>
+							</div>
+							<div className="info-field">
+								<div className="field-label">標籤</div>
+								<div className="field-value">
+									{product.hashtags.length > 0
+										? product.hashtags.map((tag) => tag.display).join(" ")
+										: "-"}
 								</div>
 							</div>
 						</div>
@@ -118,22 +169,22 @@ export default function ProductDetailPage() {
 						</h3>
 					</div>
 					<div className="card-body">
-						{product.gallery && product.gallery.length > 0 ? (
+						{product.gallery.length > 0 ? (
 							<div className="product-gallery-grid">
-								{product.gallery.map((item, i) => (
-									<div
-										className="product-gallery-thumb"
-										key={item.assetId || `${item.imageKey}-${i}`}
-									>
-										<Image
-											src={buildImageUrl(item.imageKey, "card")}
-											alt={product.name}
-											width={200}
-											height={200}
-											unoptimized
-										/>
-									</div>
-								))}
+								{product.gallery.map((item) => {
+									const src = imageUri(item.image, "card");
+									return src ? (
+										<div className="product-gallery-thumb" key={item.assetId}>
+											<Image
+												src={src}
+												alt={item.alt || product.title}
+												width={200}
+												height={200}
+												unoptimized
+											/>
+										</div>
+									) : null;
+								})}
 							</div>
 						) : (
 							<p>尚無商品圖片</p>
@@ -148,10 +199,9 @@ export default function ProductDetailPage() {
 						</h3>
 					</div>
 					<div className="card-body">
-						{product.description?.blocks &&
-						product.description.blocks.length > 0 ? (
-							product.description.blocks.map((block, i) => (
-								<DescriptionBlockView key={block.id || i} block={block} />
+						{product.description.length > 0 ? (
+							product.description.map((block, i) => (
+								<DescriptionBlockView key={i} block={block} />
 							))
 						) : (
 							<p>尚無商品描述</p>
@@ -166,34 +216,43 @@ export default function ProductDetailPage() {
 						</h3>
 					</div>
 					<div className="card-body" style={{ overflowX: "auto" }}>
-						{product.skus && product.skus.length > 0 ? (
+						{product.axes.length > 0 && (
+							<p>
+								{product.axes
+									.map((axis) => `${axis.name}：${axis.values.join("、")}`)
+									.join("；")}
+							</p>
+						)}
+						{product.skus.length > 0 ? (
 							<table className="data-table">
 								<thead>
 									<tr>
-										<th>規格名稱</th>
-										<th>重量/單位</th>
-										<th>價格</th>
-										<th>特價</th>
+										<th>規格</th>
+										<th>售價</th>
+										<th>原價</th>
 										<th>庫存</th>
-										<th>尺寸 (長x寬x高 cm)</th>
+										<th>供貨</th>
 									</tr>
 								</thead>
 								<tbody>
 									{product.skus.map((sku) => (
 										<tr key={sku.id}>
-											<td>{sku.skuName}</td>
 											<td>
-												{sku.weight
-													? `${sku.weight} ${codeLabel(WEIGHT_UNIT_LABEL, sku.unit)}`
-													: codeLabel(WEIGHT_UNIT_LABEL, sku.unit)}
+												{[sku.option1, sku.option2]
+													.filter(Boolean)
+													.join(" / ") || "-"}
 											</td>
-											<td>NT$ {sku.price}</td>
-											<td>{sku.salePrice ? `NT$ ${sku.salePrice}` : "-"}</td>
+											<td>{amount(sku.price)}</td>
+											<td>
+												{sku.compareAtPrice === undefined
+													? "-"
+													: amount(sku.compareAtPrice)}
+											</td>
 											<td>{sku.stockQty}</td>
 											<td>
-												{sku.lengthCm && sku.widthCm && sku.heightCm
-													? `${sku.lengthCm} x ${sku.widthCm} x ${sku.heightCm}`
-													: "-"}
+												{staffTextOrUnknown(
+													catalogProductAvailability(sku.availability),
+												)}
 											</td>
 										</tr>
 									))}
@@ -201,41 +260,6 @@ export default function ProductDetailPage() {
 							</table>
 						) : (
 							<p>尚無 SKU 資料</p>
-						)}
-					</div>
-				</div>
-
-				<div className="card">
-					<div className="card-header">
-						<h3>
-							<MaterialSymbol name="local_shipping" /> 運送方式
-						</h3>
-					</div>
-					<div className="card-body">
-						{product.shippingMethods && product.shippingMethods.length > 0 ? (
-							<table className="data-table">
-								<thead>
-									<tr>
-										<th>類型</th>
-										<th>免運門檻</th>
-										<th>運費負擔方</th>
-									</tr>
-								</thead>
-								<tbody>
-									{product.shippingMethods.map((method, i) => (
-										// biome-ignore lint/suspicious/noArrayIndexKey: shipping methods are positional, no stable id from backend
-										<tr key={`${method.type}-${i}`}>
-											<td>{codeLabel(SHIPPING_METHOD_LABEL, method.type)}</td>
-											<td>NT$ {method.freeThreshold}</td>
-											<td>
-												{codeLabel(SHIPPING_FEE_PAYER_LABEL, method.feePayer)}
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						) : (
-							<p>尚無運送方式資料</p>
 						)}
 					</div>
 				</div>

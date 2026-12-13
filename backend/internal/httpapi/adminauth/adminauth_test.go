@@ -69,8 +69,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 139 {
-		t.Fatalf("declarations=%d methods=%d，預期 139", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 141 {
+		t.Fatalf("declarations=%d methods=%d，預期 141", got, want)
 	}
 
 	for procedure := range declarations {
@@ -401,7 +401,7 @@ func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
 			continue
 		}
 		method := procedure[strings.LastIndex(procedure, "/")+1:]
-		if strings.HasPrefix(method, "Get") || strings.HasPrefix(method, "List") || method == "PreviewProspect" || method == "PreviewHolidayCalendar" {
+		if strings.HasPrefix(method, "Get") || strings.HasPrefix(method, "List") || strings.HasPrefix(method, "BatchGet") || method == "PreviewProspect" || method == "PreviewHolidayCalendar" {
 			continue
 		}
 		if _, ok := exceptions[method]; !ok {

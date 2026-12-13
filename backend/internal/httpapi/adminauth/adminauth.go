@@ -64,6 +64,7 @@ var declarations = map[string]declaration{
 
 	catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure:          requires(adminperm.CatalogProductsList, auditReadOnly),
 	catalogv1alpha1connect.CatalogAdminServiceGetProductProcedure:            requires(adminperm.CatalogProductsGet, auditReadOnly),
+	catalogv1alpha1connect.CatalogAdminServiceGetProductStatsProcedure:       requires(adminperm.CatalogProductStatsGet, auditReadOnly),
 	catalogv1alpha1connect.CatalogAdminServiceGetEvidenceSnapshotProcedure:   requires(adminperm.CatalogEvidenceSnapshotsGet, auditReadOnly),
 	catalogv1alpha1connect.CatalogAdminServiceListCollectionsProcedure:       requires(adminperm.CatalogCollectionsList, auditReadOnly),
 	catalogv1alpha1connect.CatalogAdminServiceGetCollectionProcedure:         requires(adminperm.CatalogCollectionsGet, auditReadOnly),
@@ -131,6 +132,7 @@ var declarations = map[string]declaration{
 
 	sellerv1alpha1connect.SellerAdminServiceListStoresProcedure:              requires(adminperm.SellerStoresList, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceGetStoreStatsProcedure:           requires(adminperm.SellerStoreStatsGet, auditReadOnly),
+	sellerv1alpha1connect.SellerAdminServiceBatchGetStoresProcedure:          requires(adminperm.SellerStoresBatchGet, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceGetStoreProcedure:                requires(adminperm.SellerStoresGet, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceGetStoreOnboardingProcedure:      requires(adminperm.SellerStoreOnboardingGet, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceListKYCApplicationsProcedure:     requires(adminperm.SellerKYCApplicationsList, auditReadOnly),

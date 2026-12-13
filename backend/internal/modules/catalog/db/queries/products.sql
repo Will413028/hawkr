@@ -195,6 +195,7 @@ FROM (
     WHERE p.deleted_at IS NULL
       AND (sqlc.narg(store_id)::bigint IS NULL OR p.store_id = sqlc.narg(store_id)::bigint)
       AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
+      AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
       AND (sqlc.narg(after_at)::timestamptz IS NULL OR (p.created_at, p.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ) t
 ORDER BY t.created_at DESC, t.id DESC
@@ -205,7 +206,15 @@ SELECT count(*)::integer
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
   AND (sqlc.narg(store_id)::bigint IS NULL OR p.store_id = sqlc.narg(store_id)::bigint)
+  AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text);
+
+-- name: AdminProductStatusCounts :many
+SELECT p.status, count(*)::integer AS total
+FROM catalog.products p
+WHERE p.deleted_at IS NULL
+  AND (sqlc.narg(store_id)::bigint IS NULL OR p.store_id = sqlc.narg(store_id)::bigint)
+GROUP BY p.status;
 
 -- name: ListPublicProductsLatest :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,

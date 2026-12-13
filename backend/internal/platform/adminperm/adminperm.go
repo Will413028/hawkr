@@ -17,6 +17,7 @@ const (
 	BuyerBuyerStatsGet                     Permission = "buyer.buyer_stats.get"
 	CatalogProductsList                    Permission = "catalog.products.list"
 	CatalogProductsGet                     Permission = "catalog.products.get"
+	CatalogProductStatsGet                 Permission = "catalog.product_stats.get"
 	CatalogEvidenceSnapshotsGet            Permission = "catalog.evidence_snapshots.get"
 	CatalogCollectionsList                 Permission = "catalog.collections.list"
 	CatalogCollectionsGet                  Permission = "catalog.collections.get"
@@ -88,6 +89,7 @@ const (
 	ReviewQueueItemsList                   Permission = "reviewqueue.items.list"
 	SellerStoresList                       Permission = "seller.stores.list"
 	SellerStoresGet                        Permission = "seller.stores.get"
+	SellerStoresBatchGet                   Permission = "seller.stores.batch_get"
 	SellerStoreStatsGet                    Permission = "seller.store_stats.get"
 	SellerStoreOnboardingGet               Permission = "seller.store_onboarding.get"
 	SellerKYCApplicationsList              Permission = "seller.kyc_applications.list"
@@ -158,7 +160,7 @@ func Catalog() []Permission {
 	return []Permission{
 		BizcalendarHolidayCalendarsImport, BizcalendarHolidayCalendarsPreview, BizcalendarHolidayCalendarCoveragesGet,
 		BuyerBuyerStatsGet,
-		CatalogProductsList, CatalogProductsGet, CatalogEvidenceSnapshotsGet,
+		CatalogProductsList, CatalogProductsGet, CatalogProductStatsGet, CatalogEvidenceSnapshotsGet,
 		CatalogCollectionsList, CatalogCollectionsGet, CatalogCollectionsCreate, CatalogCollectionsUpdate, CatalogCollectionsDelete,
 		DiscoveryHomeLayoutGet, DiscoveryHomeLayoutReplace,
 		ContentBannersList, ContentBannersGet, ContentBannersCreate, ContentBannersUpdate, ContentBannersDelete,
@@ -175,7 +177,7 @@ func Catalog() []Permission {
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
 		PaymentPaymentsList, PaymentTransfersList, PaymentRefundsList, PaymentAnomaliesResolve,
 		ReviewQueueItemsList,
-		SellerStoresList, SellerStoresGet,
+		SellerStoresList, SellerStoresGet, SellerStoresBatchGet,
 		SellerStoreStatsGet, SellerStoreOnboardingGet,
 		SellerKYCApplicationsList, SellerKYCApplicationsGet, SellerKYCApplicationsApprove, SellerKYCApplicationsReject,
 		SellerKYCApplicationsRequery,

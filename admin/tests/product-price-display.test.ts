@@ -32,6 +32,11 @@ test("單一價格與區間的格式，含千分位", () => {
 	);
 	assert.equal(formatProductPriceRange("1200", "1200"), "NT$ 1,200");
 	assert.equal(formatProductPriceRange(1200, 1200), "NT$ 1,200");
+	assert.equal(
+		formatProductPriceRange(BigInt(1200), BigInt(35000)),
+		"NT$ 1,200 - NT$ 35,000",
+	);
+	assert.equal(formatProductPriceRange(BigInt(0), BigInt(0)), "--");
 });
 
 const PAGES = [
@@ -43,11 +48,11 @@ test("兩張商品表格都走同一個 helper，沒有裸插值", () => {
 	for (const rel of PAGES) {
 		const src = readFileSync(join(process.cwd(), rel), "utf8");
 		assert.ok(
-			src.includes("formatProductPriceRange(p.priceMin, p.priceMax)"),
+			src.includes("formatProductPriceRange(p.minPrice, p.maxPrice)"),
 			`${rel} 沒有透過 formatProductPriceRange 輸出價格區間`,
 		);
 		assert.ok(
-			!/NT\$\s*\{?\s*p\.price(Min|Max)/.test(src),
+			!/NT\$\s*\{?\s*p\.(min|max)Price/.test(src),
 			`${rel} 仍有裸插值的價格輸出（NT$ {p.priceMin...}），"0" 會被印成 NT$ 0`,
 		);
 		assert.ok(

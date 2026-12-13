@@ -635,3 +635,67 @@ func TestPublicCountMatchesTheVisibleListAndStopsAtTheLimit(t *testing.T) {
 		t.Fatalf("a non-positive limit is rejected: %v", err)
 	}
 }
+
+func TestAdminListFiltersByStatusAndStatsCountEachStatus(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	a, aAcct := f.store()
+	b, bAcct := f.store()
+	draftA := f.create(a, aAcct, f.input("草稿甲"))
+	f.advance(1_000_000_000)
+	activeA := f.active(a, aAcct, f.input("上架甲"))
+	f.advance(1_000_000_000)
+	activeB1 := f.active(b, bAcct, f.input("上架乙一"))
+	f.advance(1_000_000_000)
+	activeB2 := f.active(b, bAcct, f.input("上架乙二"))
+	f.advance(1_000_000_000)
+	archivedB := f.active(b, bAcct, f.input("下架乙"))
+	f.must(setStatusP(f.m, f.ct, b, archivedB.ID, StatusArchived))
+	gone := f.create(a, aAcct, f.input("已刪"))
+	f.must(f.m.DeleteProduct(f.ct, a, gone.ID, 0, nil))
+
+	list := func(flt AdminFilter, size int32) ([]uuid.UUID, int32) {
+		var ids []uuid.UUID
+		var total int32
+		var after *ListCursor
+		for range 10 {
+			page, tot, err := f.m.ListAdminProducts(f.ct, flt, after, size)
+			f.must(err)
+			ids, total = append(ids, f.ids(page)...), tot
+			if page.Next == nil {
+				return ids, total
+			}
+			after = page.Next
+		}
+		t.Fatal("pagination did not end")
+		return nil, 0
+	}
+	ids, total := list(AdminFilter{Status: StatusActive}, 1)
+	if total != 3 || len(ids) != 3 || slices.Contains(ids, draftA.ID) || slices.Contains(ids, archivedB.ID) {
+		t.Fatalf("active filter: total=%d ids=%v", total, ids)
+	}
+	want := []uuid.UUID{activeB2.ID, activeB1.ID, activeA.ID}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("active filter newest first: %v want %v", ids, want)
+	}
+	if ids, total = list(AdminFilter{Status: StatusDraft}, 10); total != 1 || len(ids) != 1 || ids[0] != draftA.ID {
+		t.Fatalf("draft filter: total=%d ids=%v", total, ids)
+	}
+	if ids, total = list(AdminFilter{Status: StatusArchived, StoreID: &b}, 10); total != 1 || len(ids) != 1 || ids[0] != archivedB.ID {
+		t.Fatalf("archived + store filter: total=%d ids=%v", total, ids)
+	}
+	if _, _, err := f.m.ListAdminProducts(f.ct, AdminFilter{Status: "BOGUS"}, nil, 10); err == nil {
+		t.Fatal("an unknown status is rejected")
+	}
+
+	all, err := f.m.AdminProductStats(f.ct, nil)
+	f.must(err)
+	if all != (AdminProductStats{Total: 5, Draft: 1, Active: 3, Archived: 1}) {
+		t.Fatalf("site stats = %+v", all)
+	}
+	ofB, err := f.m.AdminProductStats(f.ct, &b)
+	f.must(err)
+	if ofB != (AdminProductStats{Total: 3, Active: 2, Archived: 1}) {
+		t.Fatalf("store stats = %+v", ofB)
+	}
+}

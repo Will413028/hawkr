@@ -12,21 +12,56 @@ import (
 	"uuid"
 )
 
+const adminProductStatusCounts = `-- name: AdminProductStatusCounts :many
+SELECT p.status, count(*)::integer AS total
+FROM catalog.products p
+WHERE p.deleted_at IS NULL
+  AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
+GROUP BY p.status
+`
+
+type AdminProductStatusCountsRow struct {
+	Status string
+	Total  int32
+}
+
+func (q *Queries) AdminProductStatusCounts(ctx context.Context, storeID *int64) ([]AdminProductStatusCountsRow, error) {
+	rows, err := q.db.Query(ctx, adminProductStatusCounts, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminProductStatusCountsRow{}
+	for rows.Next() {
+		var i AdminProductStatusCountsRow
+		if err := rows.Scan(&i.Status, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countAdminProducts = `-- name: CountAdminProducts :one
 SELECT count(*)::integer
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
   AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
-  AND ($2::text = '' OR p.searchable_text ILIKE $2::text)
+  AND ($2::text IS NULL OR p.status = $2::text)
+  AND ($3::text = '' OR p.searchable_text ILIKE $3::text)
 `
 
 type CountAdminProductsParams struct {
 	StoreID      *int64
+	Status       *string
 	QueryPattern string
 }
 
 func (q *Queries) CountAdminProducts(ctx context.Context, arg CountAdminProductsParams) (int32, error) {
-	row := q.db.QueryRow(ctx, countAdminProducts, arg.StoreID, arg.QueryPattern)
+	row := q.db.QueryRow(ctx, countAdminProducts, arg.StoreID, arg.Status, arg.QueryPattern)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -544,15 +579,17 @@ FROM (
     WHERE p.deleted_at IS NULL
       AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
       AND ($2::text = '' OR p.searchable_text ILIKE $2::text)
-      AND ($3::timestamptz IS NULL OR (p.created_at, p.id) < ($3::timestamptz, $4::uuid))
+      AND ($3::text IS NULL OR p.status = $3::text)
+      AND ($4::timestamptz IS NULL OR (p.created_at, p.id) < ($4::timestamptz, $5::uuid))
 ) t
 ORDER BY t.created_at DESC, t.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListAdminProductsParams struct {
 	StoreID      *int64
 	QueryPattern string
+	Status       *string
 	AfterAt      *time.Time
 	AfterID      *uuid.UUID
 	RowLimit     int32
@@ -586,6 +623,7 @@ func (q *Queries) ListAdminProducts(ctx context.Context, arg ListAdminProductsPa
 	rows, err := q.db.Query(ctx, listAdminProducts,
 		arg.StoreID,
 		arg.QueryPattern,
+		arg.Status,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.RowLimit,

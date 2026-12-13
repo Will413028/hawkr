@@ -48,6 +48,9 @@ const (
 	// SellerAdminServiceGetStoreStatsProcedure is the fully-qualified name of the SellerAdminService's
 	// GetStoreStats RPC.
 	SellerAdminServiceGetStoreStatsProcedure = "/hawkr.admin.seller.v1alpha1.SellerAdminService/GetStoreStats"
+	// SellerAdminServiceBatchGetStoresProcedure is the fully-qualified name of the SellerAdminService's
+	// BatchGetStores RPC.
+	SellerAdminServiceBatchGetStoresProcedure = "/hawkr.admin.seller.v1alpha1.SellerAdminService/BatchGetStores"
 	// SellerAdminServiceGetStoreProcedure is the fully-qualified name of the SellerAdminService's
 	// GetStore RPC.
 	SellerAdminServiceGetStoreProcedure = "/hawkr.admin.seller.v1alpha1.SellerAdminService/GetStore"
@@ -81,6 +84,7 @@ type SellerAdminServiceClient interface {
 	ListStores(context.Context, *connect.Request[v1alpha1.ListStoresRequest]) (*connect.Response[v1alpha1.ListStoresResponse], error)
 	// GetStoreStats 回傳目前店家的統計（後台首頁與商家管理頁）。
 	GetStoreStats(context.Context, *connect.Request[v1alpha1.GetStoreStatsRequest]) (*connect.Response[v1alpha1.GetStoreStatsResponse], error)
+	BatchGetStores(context.Context, *connect.Request[v1alpha1.BatchGetStoresRequest]) (*connect.Response[v1alpha1.BatchGetStoresResponse], error)
 	// GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
 	GetStore(context.Context, *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error)
 	// GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
@@ -140,6 +144,13 @@ func NewSellerAdminServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+SellerAdminServiceGetStoreStatsProcedure,
 			connect.WithSchema(sellerAdminServiceMethods.ByName("GetStoreStats")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		batchGetStores: connect.NewClient[v1alpha1.BatchGetStoresRequest, v1alpha1.BatchGetStoresResponse](
+			httpClient,
+			baseURL+SellerAdminServiceBatchGetStoresProcedure,
+			connect.WithSchema(sellerAdminServiceMethods.ByName("BatchGetStores")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -203,6 +214,7 @@ func NewSellerAdminServiceClient(httpClient connect.HTTPClient, baseURL string, 
 type sellerAdminServiceClient struct {
 	listStores              *connect.Client[v1alpha1.ListStoresRequest, v1alpha1.ListStoresResponse]
 	getStoreStats           *connect.Client[v1alpha1.GetStoreStatsRequest, v1alpha1.GetStoreStatsResponse]
+	batchGetStores          *connect.Client[v1alpha1.BatchGetStoresRequest, v1alpha1.BatchGetStoresResponse]
 	getStore                *connect.Client[v1alpha1.GetStoreRequest, v1alpha1.GetStoreResponse]
 	getStoreOnboarding      *connect.Client[v1alpha1.GetStoreOnboardingRequest, v1alpha1.GetStoreOnboardingResponse]
 	listKYCApplications     *connect.Client[v1alpha1.ListKYCApplicationsRequest, v1alpha1.ListKYCApplicationsResponse]
@@ -221,6 +233,11 @@ func (c *sellerAdminServiceClient) ListStores(ctx context.Context, req *connect.
 // GetStoreStats calls hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats.
 func (c *sellerAdminServiceClient) GetStoreStats(ctx context.Context, req *connect.Request[v1alpha1.GetStoreStatsRequest]) (*connect.Response[v1alpha1.GetStoreStatsResponse], error) {
 	return c.getStoreStats.CallUnary(ctx, req)
+}
+
+// BatchGetStores calls hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores.
+func (c *sellerAdminServiceClient) BatchGetStores(ctx context.Context, req *connect.Request[v1alpha1.BatchGetStoresRequest]) (*connect.Response[v1alpha1.BatchGetStoresResponse], error) {
+	return c.batchGetStores.CallUnary(ctx, req)
 }
 
 // GetStore calls hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore.
@@ -272,6 +289,7 @@ type SellerAdminServiceHandler interface {
 	ListStores(context.Context, *connect.Request[v1alpha1.ListStoresRequest]) (*connect.Response[v1alpha1.ListStoresResponse], error)
 	// GetStoreStats 回傳目前店家的統計（後台首頁與商家管理頁）。
 	GetStoreStats(context.Context, *connect.Request[v1alpha1.GetStoreStatsRequest]) (*connect.Response[v1alpha1.GetStoreStatsResponse], error)
+	BatchGetStores(context.Context, *connect.Request[v1alpha1.BatchGetStoresRequest]) (*connect.Response[v1alpha1.BatchGetStoresResponse], error)
 	// GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
 	GetStore(context.Context, *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error)
 	// GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
@@ -326,6 +344,13 @@ func NewSellerAdminServiceHandler(svc SellerAdminServiceHandler, opts ...connect
 		SellerAdminServiceGetStoreStatsProcedure,
 		svc.GetStoreStats,
 		connect.WithSchema(sellerAdminServiceMethods.ByName("GetStoreStats")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAdminServiceBatchGetStoresHandler := connect.NewUnaryHandler(
+		SellerAdminServiceBatchGetStoresProcedure,
+		svc.BatchGetStores,
+		connect.WithSchema(sellerAdminServiceMethods.ByName("BatchGetStores")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -388,6 +413,8 @@ func NewSellerAdminServiceHandler(svc SellerAdminServiceHandler, opts ...connect
 			sellerAdminServiceListStoresHandler.ServeHTTP(w, r)
 		case SellerAdminServiceGetStoreStatsProcedure:
 			sellerAdminServiceGetStoreStatsHandler.ServeHTTP(w, r)
+		case SellerAdminServiceBatchGetStoresProcedure:
+			sellerAdminServiceBatchGetStoresHandler.ServeHTTP(w, r)
 		case SellerAdminServiceGetStoreProcedure:
 			sellerAdminServiceGetStoreHandler.ServeHTTP(w, r)
 		case SellerAdminServiceGetStoreOnboardingProcedure:
@@ -419,6 +446,10 @@ func (UnimplementedSellerAdminServiceHandler) ListStores(context.Context, *conne
 
 func (UnimplementedSellerAdminServiceHandler) GetStoreStats(context.Context, *connect.Request[v1alpha1.GetStoreStatsRequest]) (*connect.Response[v1alpha1.GetStoreStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats is not implemented"))
+}
+
+func (UnimplementedSellerAdminServiceHandler) BatchGetStores(context.Context, *connect.Request[v1alpha1.BatchGetStoresRequest]) (*connect.Response[v1alpha1.BatchGetStoresResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores is not implemented"))
 }
 
 func (UnimplementedSellerAdminServiceHandler) GetStore(context.Context, *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error) {

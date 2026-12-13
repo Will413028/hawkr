@@ -18,6 +18,8 @@ import (
 
 type fakeAdminModule struct {
 	AdminModule
+	byIDs    []model.Store
+	idsAsked [][]int64
 	stores   model.Store
 	list     model.StoreListInput
 	listPage model.StorePage
@@ -28,6 +30,11 @@ func (f *fakeAdminModule) Store(context.Context, int64) (model.Store, error) { r
 func (f *fakeAdminModule) AdminStores(_ context.Context, in model.StoreListInput) (model.StorePage, error) {
 	f.list = in
 	return f.listPage, nil
+}
+
+func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []int64) ([]model.Store, error) {
+	f.idsAsked = append(f.idsAsked, ids)
+	return f.byIDs, nil
 }
 
 func adminCtx(id int64) context.Context {
@@ -136,5 +143,36 @@ func TestListStoresMapsFiltersAndLeavesUnspecifiedUnfiltered(t *testing.T) {
 func TestAdminEnumsMatchTheModule(t *testing.T) {
 	if got := rpc.EnumMismatches[adminpb.StoreCloser](model.ClosedByValues()); len(got) != 0 {
 		t.Fatalf("StoreCloser：%v", got)
+	}
+}
+
+func TestBatchGetStoresRejectsBadIDLists(t *testing.T) {
+	h := newTestAdmin(&fakeAdminModule{})
+	many := make([]string, maxBatchStores+1)
+	for i := range many {
+		many[i] = "1"
+	}
+	for name, ids := range map[string][]string{"empty": nil, "malformed": {"1", "x"}, "too many": many} {
+		t.Run(name, func(t *testing.T) {
+			_, err := h.BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: ids}))
+			wantInvalidArgument(t, err)
+		})
+	}
+}
+
+func TestBatchGetStoresReturnsTheModuleOrder(t *testing.T) {
+	first, second := currentStore(), currentStore()
+	first.StoreID, second.StoreID = 21, 22
+	m := &fakeAdminModule{byIDs: []model.Store{second, first}}
+	res, err := newTestAdmin(m).BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"22", "21"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.idsAsked) != 1 || len(m.idsAsked[0]) != 2 || m.idsAsked[0][0] != 22 || m.idsAsked[0][1] != 21 {
+		t.Fatalf("ids = %v", m.idsAsked)
+	}
+	got := res.Msg.GetStores()
+	if len(got) != 2 || got[0].GetId() != "22" || got[1].GetId() != "21" {
+		t.Fatalf("stores = %v", got)
 	}
 }

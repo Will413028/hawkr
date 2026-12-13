@@ -308,14 +308,22 @@ func checkSellerFilter(f model.SellerFilter) error {
 }
 
 func (s *Service) ListAdmin(ctx context.Context, f model.AdminFilter, after *model.ListCursor, size int32) (model.ProductPage, int32, error) {
+	var status *string
+	if f.Status != "" {
+		if !f.Status.Valid() {
+			return model.ProductPage{}, 0, model.Invalid("Status", model.ReasonUnknown)
+		}
+		v := string(f.Status)
+		status = &v
+	}
 	size = pageSize(size)
 	at, aid := timeCursor(after)
 	q := s.q(ctx)
-	rows, err := q.ListAdminProducts(ctx, store.ListAdminProductsParams{StoreID: f.StoreID, QueryPattern: likePattern(f.Query), AfterAt: at, AfterID: aid, RowLimit: size + 1})
+	rows, err := q.ListAdminProducts(ctx, store.ListAdminProductsParams{StoreID: f.StoreID, Status: status, QueryPattern: likePattern(f.Query), AfterAt: at, AfterID: aid, RowLimit: size + 1})
 	if err != nil {
 		return model.ProductPage{}, 0, err
 	}
-	total, err := q.CountAdminProducts(ctx, store.CountAdminProductsParams{StoreID: f.StoreID, QueryPattern: likePattern(f.Query)})
+	total, err := q.CountAdminProducts(ctx, store.CountAdminProductsParams{StoreID: f.StoreID, Status: status, QueryPattern: likePattern(f.Query)})
 	if err != nil {
 		return model.ProductPage{}, 0, err
 	}
@@ -324,6 +332,26 @@ func (s *Service) ListAdmin(ctx context.Context, f model.AdminFilter, after *mod
 		out[i] = summaryRow(r)
 	}
 	return finishPage(out, size), total, nil
+}
+
+func (s *Service) AdminStats(ctx context.Context, storeID *int64) (model.AdminProductStats, error) {
+	rows, err := s.q(ctx).AdminProductStatusCounts(ctx, storeID)
+	if err != nil {
+		return model.AdminProductStats{}, err
+	}
+	var out model.AdminProductStats
+	for _, r := range rows {
+		out.Total += r.Total
+		switch model.ProductStatus(r.Status) {
+		case model.StatusDraft:
+			out.Draft = r.Total
+		case model.StatusActive:
+			out.Active = r.Total
+		case model.StatusArchived:
+			out.Archived = r.Total
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) ListPublic(ctx context.Context, at time.Time, f model.PublicFilter, sort model.ProductSort, after *model.ListCursor, size int32) (model.ProductPage, error) {

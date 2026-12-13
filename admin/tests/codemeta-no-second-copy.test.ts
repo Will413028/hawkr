@@ -10,6 +10,7 @@ import {
 	AuditLogSchema,
 	AuditOrigin,
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { ProductStatus as CatalogProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import {
 	AuditAction,
 	AuditResourceType,
@@ -20,7 +21,7 @@ import {
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import * as codemeta from "../src/lib/codemeta";
-import { ProductStatus, toOptions } from "../src/lib/codemeta";
+import { toOptions } from "../src/lib/codemeta";
 import { getStatusMeta, UNKNOWN_STATUS_META } from "../src/lib/product-status";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -181,8 +182,14 @@ test("殘缺碼表偵測式本身有鑑別力", () => {
 	);
 });
 
-test("每個 ProductStatus 值都有自己的呈現 token，且四種狀態彼此可分辨", () => {
-	const codes = Object.values(ProductStatus);
+const PRODUCT_STATUSES = [
+	CatalogProductStatus.DRAFT,
+	CatalogProductStatus.ACTIVE,
+	CatalogProductStatus.ARCHIVED,
+];
+
+test("每個 ProductStatus 值都有自己的呈現 token，且三種狀態彼此可分辨", () => {
+	const codes = PRODUCT_STATUSES;
 
 	const fellBack = codes.filter(
 		(code) => getStatusMeta(code) === UNKNOWN_STATUS_META,
@@ -211,7 +218,7 @@ test("每個狀態的呈現 token 都對得到真的樣式（不是一個對不�
 	);
 
 	const metas = [
-		...Object.values(ProductStatus).map((code) => getStatusMeta(code)),
+		...PRODUCT_STATUSES.map((code) => getStatusMeta(code)),
 		UNKNOWN_STATUS_META,
 	];
 	const missing: string[] = [];

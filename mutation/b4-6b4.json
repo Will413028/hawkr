@@ -1,0 +1,103 @@
+{
+ "mutants": [
+  {
+   "id": "admin-next-page-drops-cursor",
+   "stack": "admin",
+   "file": "admin/src/app/admin/products/product-list.ts",
+   "old": "pageToken: currentToken(args.tokens),",
+   "new": "pageToken: \"\",",
+   "test": "tests/product-list.test.ts 第一頁的請求不帶游標，翻到下一頁帶上一頁回的游標",
+   "why": "the list request never carries the cursor the previous response returned"
+  },
+  {
+   "id": "keyset-next-page-ignores-token",
+   "stack": "admin",
+   "file": "admin/src/lib/keyset-pages.ts",
+   "old": "return nextPageToken ? [...tokens, nextPageToken] : tokens;",
+   "new": "return tokens;",
+   "test": "tests/product-list.test.ts 第一頁的請求不帶游標，翻到下一頁帶上一頁回的游標",
+   "why": "next page does not advance to the token the previous page returned"
+  },
+  {
+   "id": "admin-status-filter-not-sent",
+   "stack": "admin",
+   "file": "admin/src/app/admin/products/product-list.ts",
+   "old": "status: args.status,",
+   "new": "status: ProductStatus.UNSPECIFIED,",
+   "test": "tests/product-list.test.ts 請求帶關鍵字、狀態篩選、店家與固定頁大小",
+   "why": "the status tab never reaches ListProducts"
+  },
+  {
+   "id": "list-status-filter-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/read.go",
+   "old": "store.ListAdminProductsParams{StoreID: f.StoreID, Status: status,",
+   "new": "store.ListAdminProductsParams{StoreID: f.StoreID,",
+   "test": "internal/modules/catalog ^TestAdminListFiltersByStatusAndStatsCountEachStatus$",
+   "why": "the admin list ignores the status filter"
+  },
+  {
+   "id": "count-status-filter-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/read.go",
+   "old": "store.CountAdminProductsParams{StoreID: f.StoreID, Status: status,",
+   "new": "store.CountAdminProductsParams{StoreID: f.StoreID,",
+   "test": "internal/modules/catalog ^TestAdminListFiltersByStatusAndStatsCountEachStatus$",
+   "why": "total_size ignores the status filter"
+  },
+  {
+   "id": "handler-status-not-forwarded",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/admin.go",
+   "old": "f.Status = rpc.EnumFromProto[catalog.ProductStatus](msg.GetStatus())",
+   "new": "f.Status = \"\"",
+   "test": "internal/httpapi/catalog ^TestAdminListForwardsTheStatusFilter$",
+   "why": "the handler drops the status filter before the module"
+  },
+  {
+   "id": "token-not-bound-to-status",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/admin.go",
+   "old": "msg.GetStoreId(), msg.GetStatus().String())",
+   "new": "msg.GetStoreId())",
+   "test": "internal/httpapi/catalog ^TestAdminListTokenIsBoundToTheStatusFilter$",
+   "why": "a page token from one status is accepted under another"
+  },
+  {
+   "id": "stats-store-scope-ignored",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/admin.go",
+   "old": "stats, err := h.m.AdminProductStats(ctx, storeID)",
+   "new": "_ = storeID\n\tstats, err := h.m.AdminProductStats(ctx, nil)",
+   "test": "internal/httpapi/catalog ^TestAdminProductStatsMapsEveryCountAndTheStoreScope$",
+   "why": "GetProductStats ignores store_id"
+  },
+  {
+   "id": "stores-batch-order-follows-db",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/profile/profile.go",
+   "old": "ordered := inInputOrder(storeIDs, rows)\n\tif want :=",
+   "new": "ordered := rows\n\tif want :=",
+   "test": "internal/modules/seller ^TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID$",
+   "why": "BatchGetStores returns stores in storage order, not request order"
+  },
+  {
+   "id": "stores-batch-missing-id-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/profile/profile.go",
+   "old": "len(ordered) != want {",
+   "new": "len(ordered) != want && len(ordered) < 0 {",
+   "test": "internal/modules/seller ^TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID$",
+   "why": "BatchGetStores silently skips an id that does not exist"
+  },
+  {
+   "id": "stores-batch-handler-reverses",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/admin.go",
+   "old": "out.Stores[i], err = h.toStore(st)",
+   "new": "out.Stores[len(stores)-1-i], err = h.toStore(st)",
+   "test": "internal/httpapi/seller ^TestBatchGetStoresReturnsTheModuleOrder$",
+   "why": "the handler reverses the order the module returned"
+  }
+ ]
+}

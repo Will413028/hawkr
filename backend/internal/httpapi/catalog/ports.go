@@ -40,6 +40,7 @@ type SellerModule interface {
 type AdminModule interface {
 	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
 	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
+	AdminProductStats(ctx context.Context, storeID *int64) (catalog.AdminProductStats, error)
 	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
 	AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error)
 	AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in catalog.CollectionInput) (catalog.Collection, error)

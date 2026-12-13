@@ -111,7 +111,15 @@ type SellerFilter struct {
 
 type AdminFilter struct {
 	StoreID *int64
+	Status  ProductStatus
 	Query   string
+}
+
+type AdminProductStats struct {
+	Total    int32
+	Draft    int32
+	Active   int32
+	Archived int32
 }
 
 type StockMismatchError struct {

@@ -100,6 +100,8 @@ type (
 
 	AdminFilter = model.AdminFilter
 
+	AdminProductStats = model.AdminProductStats
+
 	StockMismatchError = model.StockMismatchError
 
 	Media = model.Media
@@ -547,6 +549,10 @@ func (m *Module) CountSellerProducts(ctx context.Context, storeID int64, f Selle
 
 func (m *Module) ListAdminProducts(ctx context.Context, f AdminFilter, after *ListCursor, size int32) (ProductPage, int32, error) {
 	return m.product.ListAdmin(ctx, f, after, size)
+}
+
+func (m *Module) AdminProductStats(ctx context.Context, storeID *int64) (AdminProductStats, error) {
+	return m.product.AdminStats(ctx, storeID)
 }
 
 func (m *Module) ListPublicProducts(ctx context.Context, at time.Time, f PublicFilter, sort ProductSort, after *ListCursor, size int32) (ProductPage, error) {
