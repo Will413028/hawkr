@@ -11,6 +11,7 @@ import {
 } from "./helpers/dynamic-route-catalog";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import {
+	catalogPublicMethod,
 	couponMethod,
 	fulfillConnect,
 	type MockStore,
@@ -295,6 +296,9 @@ function chatSetup(
 		await mockChatConversations(page, side, [
 			{ id: "conv-route-1", peerId: targetId, peerName: targetNickname },
 		]);
+		await page.route(catalogPublicMethod("ListProducts"), (route) =>
+			fulfillConnect(route, { products: [], nextPageToken: "" }),
+		);
 	};
 }
 

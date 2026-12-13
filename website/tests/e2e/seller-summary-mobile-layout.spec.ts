@@ -52,7 +52,7 @@ const SUMMARY_SURFACES = [
 		name: "庫存管理",
 		path: "/seller-center/inventory",
 		selector: ".seller-inventory__stats.seller-summary-rail--compact-phone",
-		count: 4,
+		count: 3,
 		compactOnPhone: true,
 	},
 	{

@@ -1282,6 +1282,27 @@ async function mockNotificationDefaults(page: Page): Promise<void> {
 	);
 }
 
+export function delegationMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.delegation\\.v1alpha1\\.DelegationAppService/${method}(?:\\?|$)`,
+	);
+}
+
+async function mockSellerCatalogDefaults(page: Page): Promise<void> {
+	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+		["CountMyProducts", { count: "0", defaultLowStockThreshold: 5 }],
+		["ListMyProducts", { products: [], nextPageToken: "" }],
+	];
+	for (const [method, body] of empty) {
+		await page.route(sellerCatalogMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+	await page.route(delegationMethod("ListMyDelegationSessions"), (route) => {
+		void fulfillConnect(route, { sessions: [], nextPageToken: "" });
+	});
+}
+
 async function mockSocialDefaults(page: Page): Promise<void> {
 	const empty: Array<[RegExp, unknown]> = [
 		[socialMethod("SocialPublicService", "ListPosts"), { posts: [] }],
@@ -1351,6 +1372,7 @@ export async function setupGatewayMocks(
 	await mockProcurementDefaults(page);
 	await mockNotificationDefaults(page);
 	await mockCrmDefaults(page);
+	await mockSellerCatalogDefaults(page);
 
 	await mockMyMeasures(page, opts.measures ?? []);
 
