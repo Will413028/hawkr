@@ -59,3 +59,7 @@ D76 要求每個 session 結束時發一則摘要。現況 session 狀態只存 
 - `docs/adr/2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`（D76）
 - `docs/adr/2026-10-05-notification-module.md`
 - 決策簡報：簡報未進版控；要點已摘於本檔
+
+## 補充（2026-12-13）
+
+成功讀取的稽核列一律附被讀資源的 ID（單體 `DelegatedRead` 與 gateway 一致），賣家活動頁可看到讀了哪一筆；比照 Google Access Transparency、AWS CloudTrail 記到被存取資源。不選：讀取列都不帶 ID（改動小，但賣家只看得到次數，削弱 D76 的透明度目的）。Will 2026-12-13（照建議）。
