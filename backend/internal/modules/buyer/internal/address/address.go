@@ -31,16 +31,8 @@ func New(deps Deps) *Service { return &Service{deps: deps} }
 
 func Validate(input *model.AddressInput) error {
 	input.ReceiverName = strings.TrimSpace(input.ReceiverName)
-	count := 0
-	for _, character := range input.ReceiverName {
-		if character <= 127 {
-			count++
-		} else {
-			count += 2
-		}
-	}
-	if count < 4 || count > 30 {
-		return apperr.InvalidInputOn([]string{"ReceiverName"}, "收件人姓名長度必須為 4 到 30")
+	if n := utf8.RuneCountInString(input.ReceiverName); n < 1 || n > 100 {
+		return apperr.InvalidInputOn([]string{"ReceiverName"}, "收件人姓名長度必須為 1 到 100 個字")
 	}
 	input.ReceiverPhone = phone.NormalizeToLocal(input.ReceiverPhone)
 	if !phone.Valid(input.ReceiverPhone) {
