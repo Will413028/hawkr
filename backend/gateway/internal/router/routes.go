@@ -35,7 +35,7 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	registerShareRoutes(app, h)
 	registerDevRoutes(public, h)
 
-	registerDelegatedOperationRoutes(admin, adminNoAuth, h)
+	registerDelegatedOperationRoutes(adminNoAuth, h)
 
 	registerDocsRoutes(r, h.Docs)
 

@@ -59,64 +59,10 @@ func (c *AccountClient) ConfirmAuditResultBatch(ctx context.Context, req *accoun
 	return c.delegation.ConfirmAuditResultBatch(ctx, req)
 }
 
-func (c *AccountClient) ListDelegationAuditLogs(ctx context.Context, req *accountpb.ListAuditLogsRequest, deadlineMs int) (*accountpb.ListAuditLogsResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.ListAuditLogs(ctx, req)
-}
-
 func (c *AccountClient) GetDelegationSessionSummary(ctx context.Context, sessionID string, deadlineMs int) (*accountpb.GetSessionSummaryResponse, error) {
 	ctx, cancel := withDeadline(ctx, deadlineMs)
 	defer cancel()
 	return c.delegation.GetSessionSummary(ctx, &accountpb.GetSessionSummaryRequest{SessionId: sessionID})
-}
-
-func (c *AccountClient) ListDelegationSessions(ctx context.Context, req *accountpb.ListSessionsRequest, deadlineMs int) (*accountpb.ListSessionsResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.ListSessions(ctx, req)
-}
-
-func (c *AccountClient) ListAllDelegationAuditLogs(ctx context.Context, req *accountpb.ListAllAuditLogsRequest, deadlineMs int) (*accountpb.ListAllAuditLogsResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.ListAllAuditLogs(ctx, req)
-}
-
-func (c *AccountClient) ListDelegationAuthorizations(ctx context.Context, req *accountpb.ListDelegationAuthorizationsRequest, deadlineMs int) (*accountpb.ListDelegationAuthorizationsResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.ListDelegationAuthorizations(ctx, req)
-}
-
-func (c *AccountClient) GetDelegationAuthorization(ctx context.Context, req *accountpb.GetDelegationAuthorizationRequest, deadlineMs int) (*accountpb.GetDelegationAuthorizationResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.GetDelegationAuthorization(ctx, req)
-}
-
-func (c *AccountClient) GrantDelegationAuthorization(ctx context.Context, req *accountpb.GrantDelegationAuthorizationRequest, deadlineMs int) (*accountpb.GrantDelegationAuthorizationResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.GrantDelegationAuthorization(ctx, req)
-}
-
-func (c *AccountClient) UpdateDelegationAuthorization(ctx context.Context, req *accountpb.UpdateDelegationAuthorizationRequest, deadlineMs int) (*accountpb.UpdateDelegationAuthorizationResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.UpdateDelegationAuthorization(ctx, req)
-}
-
-func (c *AccountClient) RevokeDelegationAuthorization(ctx context.Context, req *accountpb.RevokeDelegationAuthorizationRequest, deadlineMs int) (*accountpb.RevokeDelegationAuthorizationResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.RevokeDelegationAuthorization(ctx, req)
-}
-
-func (c *AccountClient) ListDelegationAuthorizationHistory(ctx context.Context, req *accountpb.ListDelegationAuthorizationHistoryRequest, deadlineMs int) (*accountpb.ListDelegationAuthorizationHistoryResponse, error) {
-	ctx, cancel := withDeadline(ctx, deadlineMs)
-	defer cancel()
-	return c.delegation.ListDelegationAuthorizationHistory(ctx, req)
 }
 
 func (c *SellerClient) GetStoreStateForGuard(ctx context.Context, storeID int64, deadlineMs int) (*sellerpb.SellerResponse, error) {

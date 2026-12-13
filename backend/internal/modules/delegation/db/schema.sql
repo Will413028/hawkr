@@ -32,7 +32,6 @@ CREATE TABLE delegation.delegated_operation_sessions (
     revoke_reason            TEXT,
     status                   TEXT         NOT NULL,
     revision                 INTEGER      NOT NULL DEFAULT 0,
-    idempotency_key          TEXT         NOT NULL,
     create_request_id        TEXT         NOT NULL,
     create_correlation_id    TEXT         NOT NULL,
     create_user_agent        TEXT,
@@ -68,28 +67,26 @@ CREATE TABLE delegation.delegated_operation_sessions (
     CONSTRAINT delegated_operation_sessions_capabilities_check CHECK (
         cardinality(capabilities) >= 1 AND cardinality(capabilities) <= 11
         AND capabilities <@ ARRAY[
-              'storefront.read', 'storefront.write',
-              'products.read', 'products.write', 'products.publish', 'products.delete',
-              'posts.read', 'posts.write', 'posts.publish',
-              'orders.read', 'media.upload'
+              'STOREFRONT_READ', 'STOREFRONT_WRITE',
+              'PRODUCTS_READ', 'PRODUCTS_WRITE', 'PRODUCTS_PUBLISH', 'PRODUCTS_DELETE',
+              'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH',
+              'ORDERS_READ', 'MEDIA_UPLOAD'
             ]::text[]
         AND cardinality(capabilities) =
-              (CASE WHEN 'storefront.read'  = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'storefront.write' = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.read'    = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.write'   = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.publish' = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.delete'  = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'posts.read'       = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'posts.write'      = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'posts.publish'    = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'orders.read'      = ANY (capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'media.upload'     = ANY (capabilities) THEN 1 ELSE 0 END)
+              (CASE WHEN 'STOREFRONT_READ'  = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'STOREFRONT_WRITE' = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_READ'    = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_WRITE'   = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_PUBLISH' = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_DELETE'  = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'POSTS_READ'       = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'POSTS_WRITE'      = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'POSTS_PUBLISH'    = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'ORDERS_READ'      = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'MEDIA_UPLOAD'     = ANY (capabilities) THEN 1 ELSE 0 END)
     )
 );
 
-CREATE UNIQUE INDEX uidx_delegated_operation_sessions_actor_idempotency
-    ON delegation.delegated_operation_sessions (actor_admin_id, idempotency_key);
 CREATE UNIQUE INDEX uidx_delegated_operation_sessions_credential_hash
     ON delegation.delegated_operation_sessions (credential_hash);
 CREATE UNIQUE INDEX uidx_delegated_operation_sessions_handoff_code_hash
@@ -141,23 +138,23 @@ CREATE TABLE delegation.seller_delegation_authorizations (
     CONSTRAINT seller_delegation_authorizations_capabilities_check CHECK (
         cardinality(granted_capabilities) >= 1 AND cardinality(granted_capabilities) <= 11
         AND granted_capabilities <@ ARRAY[
-              'storefront.read', 'storefront.write',
-              'products.read', 'products.write', 'products.publish', 'products.delete',
-              'posts.read', 'posts.write', 'posts.publish',
-              'orders.read', 'media.upload'
+              'STOREFRONT_READ', 'STOREFRONT_WRITE',
+              'PRODUCTS_READ', 'PRODUCTS_WRITE', 'PRODUCTS_PUBLISH', 'PRODUCTS_DELETE',
+              'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH',
+              'ORDERS_READ', 'MEDIA_UPLOAD'
             ]::text[]
         AND cardinality(granted_capabilities) =
-              (CASE WHEN 'storefront.read'  = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'storefront.write' = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.read'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.write'   = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.publish' = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'products.delete'  = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'posts.read'       = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'posts.write'      = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'posts.publish'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'orders.read'      = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-            + (CASE WHEN 'media.upload'     = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+              (CASE WHEN 'STOREFRONT_READ'  = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'STOREFRONT_WRITE' = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_READ'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_WRITE'   = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_PUBLISH' = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'PRODUCTS_DELETE'  = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'POSTS_READ'       = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'POSTS_WRITE'      = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'POSTS_PUBLISH'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'ORDERS_READ'      = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'MEDIA_UPLOAD'     = ANY (granted_capabilities) THEN 1 ELSE 0 END)
     )
 );
 
@@ -219,10 +216,10 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     ),
     CONSTRAINT admin_operation_audit_logs_capability_check CHECK (
         capability::text IN (
-            'storefront.read', 'storefront.write',
-            'products.read', 'products.write', 'products.publish', 'products.delete',
-            'posts.read', 'posts.write', 'posts.publish',
-            'orders.read', 'media.upload'
+            'STOREFRONT_READ', 'STOREFRONT_WRITE',
+            'PRODUCTS_READ', 'PRODUCTS_WRITE', 'PRODUCTS_PUBLISH', 'PRODUCTS_DELETE',
+            'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH',
+            'ORDERS_READ', 'MEDIA_UPLOAD'
         )
     )
 );
@@ -261,7 +258,6 @@ CREATE TABLE delegation.delegation_authorization_audit_logs (
     capabilities_after     TEXT[],
     effective_until_before TIMESTAMPTZ,
     effective_until_after  TIMESTAMPTZ,
-    idempotency_key        TEXT,
     request_id             TEXT,
     correlation_id         TEXT,
     created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -275,6 +271,3 @@ CREATE TABLE delegation.delegation_authorization_audit_logs (
 
 CREATE INDEX idx_delegation_authorization_audit_logs_store_created_at
     ON delegation.delegation_authorization_audit_logs (target_store_id, created_at DESC);
-CREATE UNIQUE INDEX uidx_delegation_authorization_audit_logs_idempotency
-    ON delegation.delegation_authorization_audit_logs (authorization_id, idempotency_key)
-    WHERE idempotency_key IS NOT NULL;

@@ -78,7 +78,6 @@ type DelegationDelegatedOperationSession struct {
 	RevokeReason          *string
 	Status                string
 	Revision              int32
-	IdempotencyKey        string
 	CreateRequestID       string
 	CreateCorrelationID   string
 	CreateUserAgent       *string
@@ -100,7 +99,6 @@ type DelegationDelegationAuthorizationAuditLog struct {
 	CapabilitiesAfter    []string
 	EffectiveUntilBefore *time.Time
 	EffectiveUntilAfter  *time.Time
-	IdempotencyKey       *string
 	RequestID            *string
 	CorrelationID        *string
 	CreatedAt            time.Time

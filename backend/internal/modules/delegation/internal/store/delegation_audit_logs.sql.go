@@ -646,7 +646,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, $7,
-    'SCHEDULED', 'posts.publish', 'POST_PUBLISH', 'POST', $8::text, $9,
+    'SCHEDULED', 'POSTS_PUBLISH', 'POST_PUBLISH', 'POST', $8::text, $9,
     'SUCCEEDED',
     $10, $11, $12::text,
     $13, $14::timestamptz, date_trunc('second', $14::timestamptz)

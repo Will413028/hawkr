@@ -61,13 +61,13 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 	}
 	if _, err := m.delegation.GrantDelegationAuthorization(ctx, delegation.DelegationAuthorizationChange{
 		AdminID: admin, StoreID: store, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-" + key,
-		Capabilities: caps, OperationReason: "合約簽署", IdempotencyKey: "grant-" + key, RequestID: "grant-" + key,
+		Capabilities: caps, OperationReason: "合約簽署", RequestID: "grant-" + key,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	started, err := m.delegation.StartDelegation(ctx, delegation.StartDelegationInput{
 		AdminID: admin, StoreID: store, Reason: delegation.ReasonSellerRequest, CaseReference: "HK-2026-" + key,
-		Capabilities: caps, TTLSeconds: 1800, IdempotencyKey: "start-" + key, RequestID: "start-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
+		Capabilities: caps, TTLSeconds: 1800, RequestID: "start-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
 	})
 	if err != nil {
 		t.Fatal(err)

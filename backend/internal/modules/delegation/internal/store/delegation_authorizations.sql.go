@@ -48,41 +48,6 @@ func (q *Queries) CountDelegationAuthorizations(ctx context.Context, arg CountDe
 	return count, err
 }
 
-const getDelegationAuthorizationAuditLogByIdempotencyKey = `-- name: GetDelegationAuthorizationAuditLogByIdempotencyKey :one
-SELECT id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason, source, source_reference, capabilities_before, capabilities_after, effective_until_before, effective_until_after, idempotency_key, request_id, correlation_id, created_at FROM delegation.delegation_authorization_audit_logs
-WHERE authorization_id = $1 AND idempotency_key = $2
-`
-
-type GetDelegationAuthorizationAuditLogByIdempotencyKeyParams struct {
-	AuthorizationID uuid.UUID
-	IdempotencyKey  *string
-}
-
-func (q *Queries) GetDelegationAuthorizationAuditLogByIdempotencyKey(ctx context.Context, arg GetDelegationAuthorizationAuditLogByIdempotencyKeyParams) (DelegationDelegationAuthorizationAuditLog, error) {
-	row := q.db.QueryRow(ctx, getDelegationAuthorizationAuditLogByIdempotencyKey, arg.AuthorizationID, arg.IdempotencyKey)
-	var i DelegationDelegationAuthorizationAuditLog
-	err := row.Scan(
-		&i.ID,
-		&i.AuthorizationID,
-		&i.TargetStoreID,
-		&i.Action,
-		&i.ActorAdminID,
-		&i.ActorDisplayName,
-		&i.OperationReason,
-		&i.Source,
-		&i.SourceReference,
-		&i.CapabilitiesBefore,
-		&i.CapabilitiesAfter,
-		&i.EffectiveUntilBefore,
-		&i.EffectiveUntilAfter,
-		&i.IdempotencyKey,
-		&i.RequestID,
-		&i.CorrelationID,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const getDelegationAuthorizationForStore = `-- name: GetDelegationAuthorizationForStore :one
 SELECT id, target_store_id, source, source_reference, granted_capabilities, effective_from, effective_until, approved_by_admin_id, approved_at, revoked_at, revoked_by_admin_id, revoke_reason, created_at, updated_at FROM delegation.seller_delegation_authorizations
 WHERE target_store_id = $1::bigint OR target_store_id IS NULL
@@ -212,17 +177,16 @@ const insertDelegationAuthorizationAuditLog = `-- name: InsertDelegationAuthoriz
 INSERT INTO delegation.delegation_authorization_audit_logs (
     id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason,
     source, source_reference, capabilities_before, capabilities_after,
-    effective_until_before, effective_until_after, idempotency_key, request_id, correlation_id, created_at
+    effective_until_before, effective_until_after, request_id, correlation_id, created_at
 ) VALUES (
     $1, $2, $3, $4, $5,
     $6, $7,
     $8, $9, $10::text[],
     $11::text[],
-    $12, $13, $14,
-    $15, $16, $17::timestamptz
+    $12, $13,
+    $14, $15, $16::timestamptz
 )
-ON CONFLICT (authorization_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
-RETURNING id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason, source, source_reference, capabilities_before, capabilities_after, effective_until_before, effective_until_after, idempotency_key, request_id, correlation_id, created_at
+RETURNING id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason, source, source_reference, capabilities_before, capabilities_after, effective_until_before, effective_until_after, request_id, correlation_id, created_at
 `
 
 type InsertDelegationAuthorizationAuditLogParams struct {
@@ -239,7 +203,6 @@ type InsertDelegationAuthorizationAuditLogParams struct {
 	CapabilitiesAfter    []string
 	EffectiveUntilBefore *time.Time
 	EffectiveUntilAfter  *time.Time
-	IdempotencyKey       *string
 	RequestID            *string
 	CorrelationID        *string
 	Now                  time.Time
@@ -260,7 +223,6 @@ func (q *Queries) InsertDelegationAuthorizationAuditLog(ctx context.Context, arg
 		arg.CapabilitiesAfter,
 		arg.EffectiveUntilBefore,
 		arg.EffectiveUntilAfter,
-		arg.IdempotencyKey,
 		arg.RequestID,
 		arg.CorrelationID,
 		arg.Now,
@@ -280,7 +242,6 @@ func (q *Queries) InsertDelegationAuthorizationAuditLog(ctx context.Context, arg
 		&i.CapabilitiesAfter,
 		&i.EffectiveUntilBefore,
 		&i.EffectiveUntilAfter,
-		&i.IdempotencyKey,
 		&i.RequestID,
 		&i.CorrelationID,
 		&i.CreatedAt,
@@ -289,7 +250,7 @@ func (q *Queries) InsertDelegationAuthorizationAuditLog(ctx context.Context, arg
 }
 
 const listDelegationAuthorizationAuditLogs = `-- name: ListDelegationAuthorizationAuditLogs :many
-SELECT id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason, source, source_reference, capabilities_before, capabilities_after, effective_until_before, effective_until_after, idempotency_key, request_id, correlation_id, created_at FROM delegation.delegation_authorization_audit_logs
+SELECT id, authorization_id, target_store_id, action, actor_admin_id, actor_display_name, operation_reason, source, source_reference, capabilities_before, capabilities_after, effective_until_before, effective_until_after, request_id, correlation_id, created_at FROM delegation.delegation_authorization_audit_logs
 WHERE target_store_id = $1
   AND ($2::timestamptz IS NULL
        OR (created_at, id) < ($2::timestamptz, $3::uuid))
@@ -334,7 +295,6 @@ func (q *Queries) ListDelegationAuthorizationAuditLogs(ctx context.Context, arg 
 			&i.CapabilitiesAfter,
 			&i.EffectiveUntilBefore,
 			&i.EffectiveUntilAfter,
-			&i.IdempotencyKey,
 			&i.RequestID,
 			&i.CorrelationID,
 			&i.CreatedAt,

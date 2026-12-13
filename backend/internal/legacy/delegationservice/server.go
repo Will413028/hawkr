@@ -29,10 +29,9 @@ func New(m *delegation.Module, log *slog.Logger) *Server {
 var bizCodes = delegation.DenialBizCodes()
 
 var (
-	codeInvalidCommand       = bizCodes[delegation.DenialInvalidCommand]
-	codeAdminSessionRequired = bizCodes[delegation.DenialAdminRequired]
-	codeSessionNotFound      = bizCodes[delegation.DenialSessionNotFound]
-	codeAuditIntentFailed    = bizCodes[delegation.DenialAuditIntentFailed]
+	codeInvalidCommand    = bizCodes[delegation.DenialInvalidCommand]
+	codeSessionNotFound   = bizCodes[delegation.DenialSessionNotFound]
+	codeAuditIntentFailed = bizCodes[delegation.DenialAuditIntentFailed]
 )
 
 func (s *Server) reject(ctx context.Context, rpc string, err error) (code int32, msg string, rpcErr error) {
@@ -46,79 +45,6 @@ func (s *Server) reject(ctx context.Context, rpc string, err error) (code int32,
 }
 
 const success = "success"
-
-func (s *Server) Preflight(ctx context.Context, req *connect.Request[pb.PreflightRequest]) (*connect.Response[pb.PreflightResponse], error) {
-	adminID, ok := parseID(req.Msg.GetActorAdminId())
-	if !ok {
-		return connect.NewResponse(&pb.PreflightResponse{Code: codeInvalidCommand, Message: "actorAdminId 不正確"}), nil
-	}
-	storeID, ok := parseID(req.Msg.GetTargetStoreId())
-	if !ok {
-		return connect.NewResponse(&pb.PreflightResponse{Code: codeInvalidCommand, Message: "targetStoreId 不正確"}), nil
-	}
-	res, err := s.m.DelegationPreflight(ctx, delegation.DelegationPreflightInput{
-		AdminID: adminID, StoreID: storeID,
-	})
-	if err != nil {
-		code, msg, err := s.reject(ctx, "Preflight", err)
-		return connect.NewResponse(&pb.PreflightResponse{Code: code, Message: msg}), err
-	}
-	target := toTarget(res.Target)
-	if !res.TargetKnown {
-		target.SellerAccountId, target.StoreName = "0", "（查無此店家）"
-	}
-	data := &pb.PreflightData{
-		Allowed:               res.Allowed,
-		Target:                target,
-		Actor:                 toActor(res.Actor),
-		Capabilities:          capabilityStrings(res.Capabilities),
-		TtlSeconds:            int32(res.TTL / time.Second),         //nolint:gosec // module TTL is fixed at 1800 seconds
-		IdleSeconds:           int32(res.IdleTimeout / time.Second), //nolint:gosec // module idle timeout is fixed at 900 seconds
-		CaseReferenceRequired: res.CaseReferenceRequired,
-		DeniedLabel:           res.DeniedLabel,
-	}
-	if !res.Allowed {
-		data.DeniedCode = bizCodes[res.Denial]
-	}
-	for _, o := range res.ReasonOptions {
-		data.ReasonOptions = append(data.ReasonOptions, &pb.ReasonOption{
-			Code: toWire(o.Code), Label: o.Label, CaseReferenceRequired: o.CaseReferenceRequired,
-		})
-	}
-	return connect.NewResponse(&pb.PreflightResponse{Message: success, Data: data}), nil
-}
-
-func (s *Server) CreateSession(ctx context.Context, req *connect.Request[pb.CreateSessionRequest]) (*connect.Response[pb.CreateSessionResponse], error) {
-	m := req.Msg
-	adminID, ok := parseID(m.GetActorAdminId())
-	if !ok {
-		return connect.NewResponse(&pb.CreateSessionResponse{Code: codeInvalidCommand, Message: "actorAdminId 不正確"}), nil
-	}
-	storeID, ok := parseID(m.GetTargetStoreId())
-	if !ok {
-		return connect.NewResponse(&pb.CreateSessionResponse{Code: codeInvalidCommand, Message: "storeId 不正確"}), nil
-	}
-	res, err := s.m.StartDelegation(ctx, delegation.StartDelegationInput{
-		AdminID:          adminID,
-		AdminDisplayName: m.GetActorDisplayName(),
-		StoreID:          storeID,
-		Reason:           fromWire[delegation.DelegationReason](m.GetReasonCode()),
-		CaseReference:    m.CaseReference,
-		Capabilities:     toCapabilities(m.GetRequestedCapabilities()),
-		TTLSeconds:       m.GetRequestedTtlSeconds(),
-		IdempotencyKey:   m.GetIdempotencyKey(),
-		RequestID:        m.GetRequestId(),
-		CorrelationID:    m.GetCorrelationId(),
-		UserAgent:        m.GetUserAgent(),
-	})
-	if err != nil {
-		code, msg, err := s.reject(ctx, "CreateSession", err)
-		return connect.NewResponse(&pb.CreateSessionResponse{Code: code, Message: msg}), err
-	}
-	return connect.NewResponse(&pb.CreateSessionResponse{Message: success, Data: &pb.CreateSessionData{
-		HandoffCode: res.HandoffCode, Session: toSummary(res.Session),
-	}}), nil
-}
 
 func (s *Server) RedeemHandoff(ctx context.Context, req *connect.Request[pb.RedeemHandoffRequest]) (*connect.Response[pb.RedeemHandoffResponse], error) {
 	res, err := s.m.RedeemDelegationHandoff(ctx, req.Msg.GetHandoffCode())
@@ -180,14 +106,6 @@ func parseUUID(s string) (uuid.UUID, bool) {
 	return id, err == nil
 }
 
-func parseOptionalID(s string) (*int64, bool) {
-	if s == "" {
-		return nil, true
-	}
-	v, ok := parseID(s)
-	return &v, ok
-}
-
 func optionalString(s string) *string {
 	if s == "" {
 		return nil
@@ -201,14 +119,6 @@ func parseOptionalInt64(s string) *int64 {
 		return nil
 	}
 	return &v
-}
-
-func parseOptionalInt32(s string) (int32, bool) {
-	if s == "" {
-		return 0, true
-	}
-	v, err := strconv.ParseInt(s, 10, 32)
-	return int32(v), err == nil
 }
 
 func parseTime(s string) (*time.Time, bool) {
@@ -250,18 +160,10 @@ func optionalID(id *int64) *string {
 
 func formatID(id int64) string { return strconv.FormatInt(id, 10) }
 
-func toCapabilities(s []string) []delegation.Capability {
-	out := make([]delegation.Capability, len(s))
-	for i, c := range s {
-		out[i] = delegation.Capability(c)
-	}
-	return out
-}
-
 func capabilityStrings(c []delegation.Capability) []string {
 	out := make([]string, len(c))
 	for i, v := range c {
-		out[i] = string(v)
+		out[i] = capabilityToWire(v)
 	}
 	return out
 }

@@ -70,10 +70,9 @@ type StartDelegationInput struct {
 	Capabilities     []Capability
 	TTLSeconds       int32
 
-	IdempotencyKey string
-	RequestID      string
-	CorrelationID  string
-	UserAgent      string
+	RequestID     string
+	CorrelationID string
+	UserAgent     string
 }
 
 type StartedDelegation struct {

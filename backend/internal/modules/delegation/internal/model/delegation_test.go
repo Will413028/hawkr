@@ -12,10 +12,10 @@ import (
 
 func TestCapabilitiesAreTheClosedEleven(t *testing.T) {
 	defaults := []Capability{
-		"storefront.read", "storefront.write", "products.read", "products.write", "products.publish",
-		"posts.read", "posts.write", "posts.publish", "orders.read", "media.upload",
+		"STOREFRONT_READ", "STOREFRONT_WRITE", "PRODUCTS_READ", "PRODUCTS_WRITE", "PRODUCTS_PUBLISH",
+		"POSTS_READ", "POSTS_WRITE", "POSTS_PUBLISH", "ORDERS_READ", "MEDIA_UPLOAD",
 	}
-	all := slices.Insert(slices.Clone(defaults), 5, "products.delete")
+	all := slices.Insert(slices.Clone(defaults), 5, "PRODUCTS_DELETE")
 	if got := Capabilities(); !slices.Equal(got, all) {
 		t.Fatalf("Capabilities() = %v", got)
 	}
@@ -25,7 +25,7 @@ func TestCapabilitiesAreTheClosedEleven(t *testing.T) {
 	if !CapabilityProductsDelete.Valid() {
 		t.Error("products.delete 應是可授權的能力")
 	}
-	for _, c := range []Capability{"STOREFRONT.READ", "orders.write", "payments.read", ""} {
+	for _, c := range []Capability{"STOREFRONT.READ", "ORDERS_WRITE", "payments.read", ""} {
 		if c.Valid() {
 			t.Errorf("%q 不在封閉的十一個值內", c)
 		}

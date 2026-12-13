@@ -33,7 +33,7 @@ CodeMeta 的目標是把跨服務、跨語言、跨介面的共享值集中定�
 | `scripts/generate.sh` | CodeMeta 生成腳本 |
 | `internal/platform/codemeta/code_meta.go`（相對於 backend 根目錄） | Go 輸出（`--go`），屬於單體的 platform。目前只含「前端可見」的 enum，Go modular monolith 遷移計畫階段 0.2 擴充 |
 | `website/lib/codemeta/generated.ts` | Web/TypeScript 輸出（`--web`；`lib/codemeta/enums.ts` re-export 此檔並額外維護非 CodeMeta 範疇的手寫工具函式） |
-| `admin/src/lib/codemeta/generated.ts` | ADM/TypeScript 輸出（`--admin`；`src/lib/codemeta/index.ts` re-export 此檔並額外維護 `codeLabel`/`toOptions`）。**走 allowlist 而非「前端可見」全掃**，清單見 `generate.sh` 的 `ADMIN_ENUMS`，且**不受前端可見過濾**（同 `GO_LABEL_ENUMS`）——ADM 是內部後台，需要顯示 `DelegationAuditAction` 這種標「前端可見: No」的治理值域，但那些值不該同時外洩給買賣家前端 |
+| `admin/src/lib/codemeta/generated.ts` | ADM/TypeScript 輸出（`--admin`；`src/lib/codemeta/index.ts` re-export 此檔並額外維護 `codeLabel`/`toOptions`）。**走 allowlist 而非「前端可見」全掃**，清單見 `generate.sh` 的 `ADMIN_ENUMS`，且**不受前端可見過濾**（同 `GO_LABEL_ENUMS`）——ADM 是內部後台，需要顯示 `ProcurementRunStatus` 這種標「前端可見: No」的治理值域，但那些值不該同時外洩給買賣家前端 |
 | `services/java/shared/common-core/src/main/java/io/github/will413028/hawkr/common/utils/code/` | Java 最終覆蓋輸出目錄 |
 | `pkg/errors/bizcode/bizcode.go` | Go 業務碼常數直寫輸出（`--go-errors`；來源 `error-codes.md`，只取 code ≥ 1000 的業務碼） |
 | `pkg/media/ref_type.go` | Go media 引用類型常數直寫輸出（`--go-media`；`AssetReferenceType`，前端可見=No 故不走 `--go`） |
@@ -48,7 +48,7 @@ CodeMeta 的目標是把跨服務、跨語言、跨介面的共享值集中定�
 4. 生成結果以 Markdown 定義為主。若生成檔案與 Markdown 描述不一致，應先修正 Markdown 與生成流程，而不是在生成檔案中直接補規則。
 5. Web 生成的 `*_LABEL` map 型別統一為 `Record<string, string>`（非 `Record<XxxValue, string>`）：既有 web 呼叫端有多處以未收斂型別的原始字串（後端傳來、未先轉型）直接查表，嚴格型別會在這類呼叫點產生 TS7053，故統一放寬，避免每個 caller 各自 cast。
 6. 第 3 條「只生成 `前端可見: Yes`」有一個 Go 例外：`AssetReferenceType`（前端可見=No）由各 Go 服務帶 `ref_type` 呼叫 media-service 使用，故以獨立 `--go-media` 通道直寫 `pkg/media/ref_type.go`（比照 `--go-errors` 直寫 `bizcode.go`），不受前端可見過濾。此舉杜絕手維護副本 drift。
-7. 第 3 條的第二個例外是 `--admin`：它**走 `ADMIN_ENUMS` allowlist 而非可見性過濾**（同 `GO_LABEL_ENUMS` 的理由）。「前端可見」這個旗標實際區分的是「要不要給買賣家前端」，而 ADM 是內部後台——把 `DelegationAuditAction` 改成 `Yes` 只為了讓 ADM 拿到它，會連帶灌進 website 的生成物。`--web` / `--go` 兩者的可見性語意不變。
+7. 第 3 條的第二個例外是 `--admin`：它**走 `ADMIN_ENUMS` allowlist 而非可見性過濾**（同 `GO_LABEL_ENUMS` 的理由）。「前端可見」這個旗標實際區分的是「要不要給買賣家前端」，而 ADM 是內部後台——把 `ProcurementRunStatus` 改成 `Yes` 只為了讓 ADM 拿到它，會連帶灌進 website 的生成物。`--web` / `--go` 兩者的可見性語意不變。
 8. `--web` 與 `--admin` 共用同一個生成器（`generate_ts_file`），差別只在 allowlist 與檔頭文案。**不要為了 ADM 複製第二份 TS 生成器**：依 Value 去重、剝除 Label 尾綴「（終態）」、`Record<string, string>` 型別放寬這三個細節若各自演化，兩份輸出就會在細微處分歧。
 
 ### client 生成物與 drift 檢查

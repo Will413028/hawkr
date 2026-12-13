@@ -169,7 +169,7 @@ func TestGrantingProductsDeleteRoundTripsThroughTheContract(t *testing.T) {
 		t.Fatalf("get = %+v, %v", got, err)
 	}
 	var stored []string
-	if err := e.d.Pool().QueryRow(e.ctx, `SELECT granted_capabilities FROM delegation.seller_delegation_authorizations WHERE target_store_id = $1`, testStore).Scan(&stored); err != nil || len(stored) != 1 || stored[0] != "products.delete" {
+	if err := e.d.Pool().QueryRow(e.ctx, `SELECT granted_capabilities FROM delegation.seller_delegation_authorizations WHERE target_store_id = $1`, testStore).Scan(&stored); err != nil || len(stored) != 1 || stored[0] != "PRODUCTS_DELETE" {
 		t.Fatalf("stored = %v, %v", stored, err)
 	}
 	recs, err := e.audit.List(e.ctx, adminaudit.Filter{Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure})
@@ -181,7 +181,7 @@ func TestGrantingProductsDeleteRoundTripsThroughTheContract(t *testing.T) {
 		t.Fatalf("session = %+v", s)
 	}
 	caps, err := e.h.ListCapabilities(e.ctx, req(&adminpb.ListCapabilitiesRequest{}))
-	if err != nil || len(caps.Msg.GetCapabilities()) != len(CapabilityDeclarations) {
+	if err != nil || len(caps.Msg.GetCapabilities()) != len(moddelegation.Capabilities()) {
 		t.Fatalf("capabilities = %+v, %v", caps, err)
 	}
 	for _, c := range caps.Msg.GetCapabilities() {
@@ -303,7 +303,7 @@ func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoHandoff(t *testi
 	if second.GetSession().GetId() != first.GetSession().GetId() || first.GetSession().GetStatus() != dpb.DelegationStatus_DELEGATION_STATUS_ACTIVE {
 		t.Fatalf("replay = %+v, first = %+v", second, first)
 	}
-	var sessions, audits, keys int
+	var sessions, audits int
 	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM delegation.delegated_operation_sessions`).Scan(&sessions); err != nil || sessions != 1 {
 		t.Fatalf("sessions = %d, %v", sessions, err)
 	}
@@ -316,9 +316,6 @@ func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoHandoff(t *testi
 	}))
 	if connect.CodeOf(rpc.ConnectError(e.ctx, err)) != connect.CodeInvalidArgument {
 		t.Fatalf("same request_id with other content: %v", err)
-	}
-	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM delegation.delegated_operation_sessions WHERE idempotency_key = $1`, id).Scan(&keys); err != nil || keys != 0 {
-		t.Fatalf("request_id leaked into the module idempotency_key: %d, %v", keys, err)
 	}
 }
 
@@ -405,7 +402,7 @@ func TestIncompleteCapabilitiesAreRejectedByTheModuleThroughTheHandler(t *testin
 		Source: adminpb.AuthorizationSource_AUTHORIZATION_SOURCE_CONTRACT, SourceReference: "CT-1",
 		Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH}, OperationReason: "signed",
 	}))
-	if err == nil || !strings.Contains(err.Error(), "products.read") {
+	if err == nil || !strings.Contains(err.Error(), "PRODUCTS_READ") {
 		t.Fatalf("err = %v", err)
 	}
 }

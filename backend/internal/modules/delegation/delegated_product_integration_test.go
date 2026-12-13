@@ -183,10 +183,10 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		op                               uuid.UUID
 		result                           wroteProduct
 	}{
-		{"PRODUCT_CREATE", "products.write", "店家請我們代為建立", "山藥", createOp, created},
-		{"PRODUCT_UPDATE", "products.write", "修改標題", "山藥二號", updOp, updated},
-		{"PRODUCT_PUBLISH", "products.publish", "店家要求上架", "山藥二號", pubOp, published},
-		{"PRODUCT_UNPUBLISH", "products.publish", "內容有爭議先下架", "山藥二號", unOp, unpublished},
+		{"PRODUCT_CREATE", "PRODUCTS_WRITE", "店家請我們代為建立", "山藥", createOp, created},
+		{"PRODUCT_UPDATE", "PRODUCTS_WRITE", "修改標題", "山藥二號", updOp, updated},
+		{"PRODUCT_PUBLISH", "PRODUCTS_PUBLISH", "店家要求上架", "山藥二號", pubOp, published},
+		{"PRODUCT_UNPUBLISH", "PRODUCTS_PUBLISH", "內容有爭議先下架", "山藥二號", unOp, unpublished},
 	}
 	for _, w := range want {
 		if n := f.auditRows(t, sid, w.action); n != 1 {
@@ -274,7 +274,7 @@ func TestBatchUnpublishConflictWritesNothingAndTheRetryRecordsOneRow(t *testing.
 		t.Fatalf("被拒絕的批次留下 SUCCEEDED 的批次列")
 	}
 	row := f.failedRow(t, sid, "PRODUCT_BATCH_UNPUBLISH")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.capability != "products.publish" {
+	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.capability != "PRODUCTS_PUBLISH" {
 		t.Fatalf("FAILED 列 = %+v", row)
 	}
 	if _, err := f.batchUnpublish(call, op, versioned(a, b, c3)); err != nil {

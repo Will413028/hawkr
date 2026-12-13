@@ -65,8 +65,6 @@ func actorScoped(procedure string, adminID int64) string {
 	return procedure + "#admin=" + strconv.FormatInt(adminID, 10)
 }
 
-func freshKey() string { return uuid.NewV7().String() }
-
 func (h *Admin) audited(ctx context.Context, procedure string, adminID int64, targetType, targetID string, detail map[string]any, fn func(ctx context.Context) error) error {
 	return h.m.InTx(ctx, func(ctx context.Context) error {
 		if err := fn(ctx); err != nil {
@@ -279,16 +277,15 @@ func (h *Admin) StartDelegation(ctx context.Context, req *connect.Request[adminp
 			err := h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, adminID, "store", rpc.FormatID(storeID), map[string]any{"reason": string(reason), "ttl_seconds": ttl}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.StartDelegation(ctx, moddelegation.StartDelegationInput{
-					AdminID:        adminID,
-					StoreID:        storeID,
-					Reason:         reason,
-					CaseReference:  msg.GetCaseReference(),
-					Capabilities:   capabilities,
-					TTLSeconds:     ttl,
-					IdempotencyKey: freshKey(),
-					RequestID:      requestID.String(),
-					CorrelationID:  rpc.TraceID(ctx),
-					UserAgent:      req.Header().Get("User-Agent"),
+					AdminID:       adminID,
+					StoreID:       storeID,
+					Reason:        reason,
+					CaseReference: msg.GetCaseReference(),
+					Capabilities:  capabilities,
+					TTLSeconds:    ttl,
+					RequestID:     requestID.String(),
+					CorrelationID: rpc.TraceID(ctx),
+					UserAgent:     req.Header().Get("User-Agent"),
 				})
 				return err
 			})
@@ -597,7 +594,6 @@ func authorizationChange(ctx context.Context, adminID int64, id *uuid.UUID, stor
 		Capabilities:    capabilities,
 		EffectiveUntil:  optionalTime(until),
 		OperationReason: reason,
-		IdempotencyKey:  freshKey(),
 		RequestID:       id.String(),
 		CorrelationID:   rpc.TraceID(ctx),
 	}, nil
@@ -696,7 +692,7 @@ func (h *Admin) RevokeAuthorization(ctx context.Context, req *connect.Request[ad
 				var err error
 				res, err = h.m.RevokeDelegationAuthorization(ctx, moddelegation.DelegationAuthorizationRevocation{
 					AdminID: adminID, StoreID: storeID, Reason: req.Msg.GetReason(),
-					IdempotencyKey: freshKey(), RequestID: requestID.String(), CorrelationID: rpc.TraceID(ctx),
+					RequestID: requestID.String(), CorrelationID: rpc.TraceID(ctx),
 				})
 				return err
 			})

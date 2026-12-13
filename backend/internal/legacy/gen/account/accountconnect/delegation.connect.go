@@ -33,12 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// DelegationServicePreflightProcedure is the fully-qualified name of the DelegationService's
-	// Preflight RPC.
-	DelegationServicePreflightProcedure = "/hawkr.account.DelegationService/Preflight"
-	// DelegationServiceCreateSessionProcedure is the fully-qualified name of the DelegationService's
-	// CreateSession RPC.
-	DelegationServiceCreateSessionProcedure = "/hawkr.account.DelegationService/CreateSession"
 	// DelegationServiceRedeemHandoffProcedure is the fully-qualified name of the DelegationService's
 	// RedeemHandoff RPC.
 	DelegationServiceRedeemHandoffProcedure = "/hawkr.account.DelegationService/RedeemHandoff"
@@ -66,48 +60,13 @@ const (
 	// DelegationServiceConfirmAuditResultBatchProcedure is the fully-qualified name of the
 	// DelegationService's ConfirmAuditResultBatch RPC.
 	DelegationServiceConfirmAuditResultBatchProcedure = "/hawkr.account.DelegationService/ConfirmAuditResultBatch"
-	// DelegationServiceListAuditLogsProcedure is the fully-qualified name of the DelegationService's
-	// ListAuditLogs RPC.
-	DelegationServiceListAuditLogsProcedure = "/hawkr.account.DelegationService/ListAuditLogs"
 	// DelegationServiceGetSessionSummaryProcedure is the fully-qualified name of the
 	// DelegationService's GetSessionSummary RPC.
 	DelegationServiceGetSessionSummaryProcedure = "/hawkr.account.DelegationService/GetSessionSummary"
-	// DelegationServiceListSessionsProcedure is the fully-qualified name of the DelegationService's
-	// ListSessions RPC.
-	DelegationServiceListSessionsProcedure = "/hawkr.account.DelegationService/ListSessions"
-	// DelegationServiceListAllAuditLogsProcedure is the fully-qualified name of the DelegationService's
-	// ListAllAuditLogs RPC.
-	DelegationServiceListAllAuditLogsProcedure = "/hawkr.account.DelegationService/ListAllAuditLogs"
-	// DelegationServiceListDelegationAuthorizationsProcedure is the fully-qualified name of the
-	// DelegationService's ListDelegationAuthorizations RPC.
-	DelegationServiceListDelegationAuthorizationsProcedure = "/hawkr.account.DelegationService/ListDelegationAuthorizations"
-	// DelegationServiceGetDelegationAuthorizationProcedure is the fully-qualified name of the
-	// DelegationService's GetDelegationAuthorization RPC.
-	DelegationServiceGetDelegationAuthorizationProcedure = "/hawkr.account.DelegationService/GetDelegationAuthorization"
-	// DelegationServiceGrantDelegationAuthorizationProcedure is the fully-qualified name of the
-	// DelegationService's GrantDelegationAuthorization RPC.
-	DelegationServiceGrantDelegationAuthorizationProcedure = "/hawkr.account.DelegationService/GrantDelegationAuthorization"
-	// DelegationServiceUpdateDelegationAuthorizationProcedure is the fully-qualified name of the
-	// DelegationService's UpdateDelegationAuthorization RPC.
-	DelegationServiceUpdateDelegationAuthorizationProcedure = "/hawkr.account.DelegationService/UpdateDelegationAuthorization"
-	// DelegationServiceRevokeDelegationAuthorizationProcedure is the fully-qualified name of the
-	// DelegationService's RevokeDelegationAuthorization RPC.
-	DelegationServiceRevokeDelegationAuthorizationProcedure = "/hawkr.account.DelegationService/RevokeDelegationAuthorization"
-	// DelegationServiceListDelegationAuthorizationHistoryProcedure is the fully-qualified name of the
-	// DelegationService's ListDelegationAuthorizationHistory RPC.
-	DelegationServiceListDelegationAuthorizationHistoryProcedure = "/hawkr.account.DelegationService/ListDelegationAuthorizationHistory"
 )
 
 // DelegationServiceClient is a client for the hawkr.account.DelegationService service.
 type DelegationServiceClient interface {
-	// 判定某位管理員此刻能否對某店家開始代行，並回傳可用 scope / reason 選項 / TTL。
-	// **必須唯讀且可安全重複呼叫**（前端每 30 秒、focus 與每次 create 前都會呼叫）。
-	//    不得寫入任何資料、不得產生稽核列、不得消耗冪等額度。
-	Preflight(context.Context, *connect.Request[account.PreflightRequest]) (*connect.Response[account.PreflightResponse], error)
-	// 建立短效代行工作階段，回傳 handoff code 與安全摘要；credential 只在兌換時簽發。
-	// 冪等鍵為 (actor_admin_id, idempotency_key)；同 key 重放回同一個 session，
-	//    並改簽一把新的 handoff code、覆蓋舊 hash。
-	CreateSession(context.Context, *connect.Request[account.CreateSessionRequest]) (*connect.Response[account.CreateSessionResponse], error)
 	// 兌換一次性 handoff code，取回該工作階段的 operation credential
 	//    （A29／設計書 §4.5「憑證跨 host 傳遞」；Gateway 側是 S6）。
 	// **唯一呼叫方是 Gateway 的 S6 端點**，而 S6 既不要 ADM session cookie、
@@ -174,8 +133,6 @@ type DelegationServiceClient interface {
 	//    INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
 	//    重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
 	ConfirmAuditResultBatch(context.Context, *connect.Request[account.ConfirmAuditResultBatchRequest]) (*connect.Response[account.ConfirmAuditResultBatchResponse], error)
-	// 稽核時間線查詢（UI 的「代行紀錄」頁）。唯讀。
-	ListAuditLogs(context.Context, *connect.Request[account.ListAuditLogsRequest]) (*connect.Response[account.ListAuditLogsResponse], error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -183,87 +140,6 @@ type DelegationServiceClient interface {
 	//    GET .../current/summary      → operation credential 授權，session_id 由 Gateway 反查（只回自己那一個）
 	//    **不新增第二支 RPC**：兩者的回應形狀與計算規則完全相同，分開會讓「零出貨零財務」有兩個實作。
 	GetSessionSummary(context.Context, *connect.Request[account.GetSessionSummaryRequest]) (*connect.Response[account.GetSessionSummaryResponse], error)
-	// ==================== 跨工作階段治理查詢（§11.3 P1） ====================
-	// 兩支都是治理回看：ListSessions 答「這段期間誰代行了哪些店」，ListAllAuditLogs
-	//    答「這家店／這位操作者跨工作階段做過什麼」。唯讀。
-	// 兩者刻意**不帶 actor_admin_id**，與上面兩支查詢 RPC 一致：身分由 Gateway 的
-	//    requireAdmin 承擔，這一層不做第二道判定。加一個用不到的 actor 欄位會讓下一個
-	//    人以為它是授權閘門，而它不是——真正的閘門在 Gateway。
-	// 也刻意**不吃 admin_accounts.delegation_enabled**：那把尺管的是「誰可以發起代行」，
-	//    回看已經發生的事是稽核，兩者不同問題。綁在一起會讓稽核角色查不到東西。
-	ListSessions(context.Context, *connect.Request[account.ListSessionsRequest]) (*connect.Response[account.ListSessionsResponse], error)
-	ListAllAuditLogs(context.Context, *connect.Request[account.ListAllAuditLogsRequest]) (*connect.Response[account.ListAllAuditLogsResponse], error)
-	// 授權列表（治理總覽）。唯讀。
-	// status 只有 ""／effective／ineffective 三值。{active, revoked, expired} 那種分類
-	//    會漏掉 effective_from 落在未來的列（維運 SQL 仍可能建），那些列不屬於任何一類
-	//    ⇒ 篩選時靜默消失。二分是全覆蓋的；畫面要說明「為什麼無效」時讀該列的
-	//    revoked_at／effective_until 自己判斷。
-	// effective 由伺服端以 now() 逐列評估後放進投影，**前端不得自行從三個時間欄推導**。
-	ListDelegationAuthorizations(context.Context, *connect.Request[account.ListDelegationAuthorizationsRequest]) (*connect.Response[account.ListDelegationAuthorizationsResponse], error)
-	// 單店授權詳情（商家詳情頁的「代行授權」面板）。唯讀。
-	// 查無授權列**不是錯誤**：回 code=0 ＋ data.exists=false（照 seller.proto 的
-	//    GetActiveSellerSuspensionForAdmin「查無即空投影」慣例）。用 9286 表示「尚未開通」
-	//    會讓「這家店還沒開通」與「上游掛了」在前端長得一模一樣。
-	// ⚠️ **只查 store 級那一列，不得回落全域列**：全域列存在時會遮蔽所有店，治理畫面
-	//    若把它當成「這家店的設定」顯示，管理員會對著一列不屬於該店的授權按下撤回。
-	//    delegation 模組側要用 store 級專用查詢，**不要沿用工作階段建立路徑那一支**
-	//    （那支「不過濾有效性、含全域回落」是刻意的，改它會動到 Preflight 的判定）。
-	GetDelegationAuthorization(context.Context, *connect.Request[account.GetDelegationAuthorizationRequest]) (*connect.Response[account.GetDelegationAuthorizationResponse], error)
-	// 開通或重新開通一家店的代行授權。
-	// ⚠️ **uq_sda_store 的述詞是 WHERE target_store_id IS NOT NULL，不含 revoked_at
-	//    ⇒ 每店終生一列**。因此復權只能 UPDATE 同一列，**不得 INSERT 第二列**；本 RPC
-	//    同時承載「首建」與「復權」，兩者在維運語意上本來就同義（都是重設
-	//    effective_from／approved_at／approved_by_admin_id ＝ 一次全新的授權）。
-	//    實際走了哪一條由回應的 outcome 回報，**不由呼叫方以旗標指定**。
-	// CAS（單句，rows 數即判定）：
-	//    INSERT … ON CONFLICT (target_store_id) WHERE target_store_id IS NOT NULL
-	//      DO UPDATE SET … WHERE seller_delegation_authorizations.revoked_at IS NOT NULL
-	//      RETURNING *
-	//    rows = 0 ⇒ 已存在有效授權 → 9285（不是例外、不是重試訊號）。
-	// ⚠️ **禁止先 SELECT 再決定 INSERT 或 UPDATE** —— 那是兩個管理員同時開通同一家店時
-	//    一個靜默覆蓋另一個的形狀。
-	// ⚠️ **也禁止「讓 DB 拋唯一鍵錯再 catch」** —— PostgreSQL 交易內任一句 SQL 失敗即
-	//    整個交易 aborted（25P02），catch 得到例外，但後續任何一句 SELECT 都會炸成 500。
-	// 授權列的寫入與稽核列的 INSERT **必須同一個交易**：分開就會出現「授權變了但沒有人
-	//    知道是誰改的」，而那正是本組 RPC 存在的理由。
-	// 不接受 effective_from，一律 now()：未來生效會長出「已建立但尚未生效」的第三態，
-	//    preflight／告警／UI 全部要跟著長，而沒有任何營運需求要它（DB 仍保留該能力給維運 SQL）。
-	// target_store_id 必填，**不開放由本 RPC 建立全域列**（uq_sda_global 那一列營運上禁建，
-	//    Runbook 把它列為「查到就要追查來源」的異常）。
-	GrantDelegationAuthorization(context.Context, *connect.Request[account.GrantDelegationAuthorizationRequest]) (*connect.Response[account.GrantDelegationAuthorizationResponse], error)
-	// 調整既有有效授權的範圍／依據／期限。**全量取代，不是 partial update**：
-	//    granted_capabilities 送什麼就是什麼，未送的欄位不會沿用舊值。
-	// CAS：UPDATE … WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//    rows = 0 時再以一句唯讀 SELECT 分辨成因：該列不存在 → 9286；已撤回 → 9264。
-	//    **不得把兩者合併成同一個模糊錯誤**——前者要引導去「開通」，後者要引導去「復權」。
-	// ⚠️ **與 Grant 分開是刻意的，不要合成一支 upsert**：兩者的 CAS 述詞恰好相反
-	//    （revoked_at IS NOT NULL vs IS NULL）。合成之後，管理員對著一張過時分頁按下
-	//    「調整範圍」，會把一個因故撤回的店**靜默復權**，而且沒有任何錯誤訊號。分開之後
-	//    這條路徑在 SQL 層就不可能發生 —— 這也是本組 RPC 不需要 revision 樂觀鎖的理由。
-	UpdateDelegationAuthorization(context.Context, *connect.Request[account.UpdateDelegationAuthorizationRequest]) (*connect.Response[account.UpdateDelegationAuthorizationResponse], error)
-	// 撤回一家店的代行授權。
-	// CAS：UPDATE … SET revoked_at = now(), revoked_by_admin_id = $2, revoke_reason = $3
-	//        WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//    rows = 0 且該列存在 ⇒ 早已撤回，回**成功**且 already_revoked = true（照
-	//    RevokeSession「對已終態者仍回成功」）；該列不存在才是 9286。
-	// ⚠️ **冪等成功不得補寫第二列稽核**：稽核列記的是「發生了什麼」，第二次撤回什麼都
-	//    沒發生。同理 revoked_at／revoked_by_admin_id／revoke_reason 一律保留第一次的值。
-	// **同一個交易內連帶撤銷該店所有進行中的工作階段**，被撤銷的 id 回在 revoked_session_ids。
-	//    理由：Runbook 明定「撤回授權不會中止進行中的工作階段，須另走人工撤銷，兩者都做
-	//    才是完整的撤回」——把一個已知會被忘記的人工第二步留到 API 時代，等於交付一個
-	//    半殘的治理動作。⚠️ 這一段**必須與授權列同交易**：分開就留下「授權已撤回但代行
-	//    還在跑」的窗口，而那正是本欄要消除的東西。
-	//    revoked_session_ids 恆為陣列（無工作階段時為空陣列，不是 null）。
-	RevokeDelegationAuthorization(context.Context, *connect.Request[account.RevokeDelegationAuthorizationRequest]) (*connect.Response[account.RevokeDelegationAuthorizationResponse], error)
-	// 單店的授權變更歷程（delegation_authorization_audit_logs）。唯讀。
-	// 這張表存在的理由：uq_sda_store 每店一列 ⇒ 復權會就地覆蓋前一次撤回的
-	//    revoked_at／revoked_by_admin_id／revoke_reason，「這家店曾經被撤回過」在授權列上
-	//    不留任何痕跡。手寫 SQL 時代靠「source_reference 指向的依據文件能追溯前一次撤回」
-	//    勉強撐住，那是**人的流程保證**；有了介面之後改授權變成一次點擊，該保證失效。
-	// ⚠️ append-only：本表沒有任何 UPDATE／DELETE 路徑（連 updated_at 都不設）。
-	// 從未開通過的店回 9286，**不是空清單** —— 「查無此店的授權」與「有授權但沒改過」是
-	//    兩件事，而後者不可能發生：開通本身就會留下第一列 GRANT。
-	ListDelegationAuthorizationHistory(context.Context, *connect.Request[account.ListDelegationAuthorizationHistoryRequest]) (*connect.Response[account.ListDelegationAuthorizationHistoryResponse], error)
 }
 
 // NewDelegationServiceClient constructs a client for the hawkr.account.DelegationService service.
@@ -277,18 +153,6 @@ func NewDelegationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 	baseURL = strings.TrimRight(baseURL, "/")
 	delegationServiceMethods := account.File_account_delegation_proto.Services().ByName("DelegationService").Methods()
 	return &delegationServiceClient{
-		preflight: connect.NewClient[account.PreflightRequest, account.PreflightResponse](
-			httpClient,
-			baseURL+DelegationServicePreflightProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("Preflight")),
-			connect.WithClientOptions(opts...),
-		),
-		createSession: connect.NewClient[account.CreateSessionRequest, account.CreateSessionResponse](
-			httpClient,
-			baseURL+DelegationServiceCreateSessionProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("CreateSession")),
-			connect.WithClientOptions(opts...),
-		),
 		redeemHandoff: connect.NewClient[account.RedeemHandoffRequest, account.RedeemHandoffResponse](
 			httpClient,
 			baseURL+DelegationServiceRedeemHandoffProcedure,
@@ -343,64 +207,10 @@ func NewDelegationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(delegationServiceMethods.ByName("ConfirmAuditResultBatch")),
 			connect.WithClientOptions(opts...),
 		),
-		listAuditLogs: connect.NewClient[account.ListAuditLogsRequest, account.ListAuditLogsResponse](
-			httpClient,
-			baseURL+DelegationServiceListAuditLogsProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ListAuditLogs")),
-			connect.WithClientOptions(opts...),
-		),
 		getSessionSummary: connect.NewClient[account.GetSessionSummaryRequest, account.GetSessionSummaryResponse](
 			httpClient,
 			baseURL+DelegationServiceGetSessionSummaryProcedure,
 			connect.WithSchema(delegationServiceMethods.ByName("GetSessionSummary")),
-			connect.WithClientOptions(opts...),
-		),
-		listSessions: connect.NewClient[account.ListSessionsRequest, account.ListSessionsResponse](
-			httpClient,
-			baseURL+DelegationServiceListSessionsProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ListSessions")),
-			connect.WithClientOptions(opts...),
-		),
-		listAllAuditLogs: connect.NewClient[account.ListAllAuditLogsRequest, account.ListAllAuditLogsResponse](
-			httpClient,
-			baseURL+DelegationServiceListAllAuditLogsProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ListAllAuditLogs")),
-			connect.WithClientOptions(opts...),
-		),
-		listDelegationAuthorizations: connect.NewClient[account.ListDelegationAuthorizationsRequest, account.ListDelegationAuthorizationsResponse](
-			httpClient,
-			baseURL+DelegationServiceListDelegationAuthorizationsProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ListDelegationAuthorizations")),
-			connect.WithClientOptions(opts...),
-		),
-		getDelegationAuthorization: connect.NewClient[account.GetDelegationAuthorizationRequest, account.GetDelegationAuthorizationResponse](
-			httpClient,
-			baseURL+DelegationServiceGetDelegationAuthorizationProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("GetDelegationAuthorization")),
-			connect.WithClientOptions(opts...),
-		),
-		grantDelegationAuthorization: connect.NewClient[account.GrantDelegationAuthorizationRequest, account.GrantDelegationAuthorizationResponse](
-			httpClient,
-			baseURL+DelegationServiceGrantDelegationAuthorizationProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("GrantDelegationAuthorization")),
-			connect.WithClientOptions(opts...),
-		),
-		updateDelegationAuthorization: connect.NewClient[account.UpdateDelegationAuthorizationRequest, account.UpdateDelegationAuthorizationResponse](
-			httpClient,
-			baseURL+DelegationServiceUpdateDelegationAuthorizationProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("UpdateDelegationAuthorization")),
-			connect.WithClientOptions(opts...),
-		),
-		revokeDelegationAuthorization: connect.NewClient[account.RevokeDelegationAuthorizationRequest, account.RevokeDelegationAuthorizationResponse](
-			httpClient,
-			baseURL+DelegationServiceRevokeDelegationAuthorizationProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("RevokeDelegationAuthorization")),
-			connect.WithClientOptions(opts...),
-		),
-		listDelegationAuthorizationHistory: connect.NewClient[account.ListDelegationAuthorizationHistoryRequest, account.ListDelegationAuthorizationHistoryResponse](
-			httpClient,
-			baseURL+DelegationServiceListDelegationAuthorizationHistoryProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ListDelegationAuthorizationHistory")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -408,37 +218,16 @@ func NewDelegationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // delegationServiceClient implements DelegationServiceClient.
 type delegationServiceClient struct {
-	preflight                          *connect.Client[account.PreflightRequest, account.PreflightResponse]
-	createSession                      *connect.Client[account.CreateSessionRequest, account.CreateSessionResponse]
-	redeemHandoff                      *connect.Client[account.RedeemHandoffRequest, account.RedeemHandoffResponse]
-	getCurrentSession                  *connect.Client[account.GetCurrentSessionRequest, account.GetCurrentSessionResponse]
-	endSession                         *connect.Client[account.EndSessionRequest, account.EndSessionResponse]
-	revokeSession                      *connect.Client[account.RevokeSessionRequest, account.RevokeSessionResponse]
-	revokeSessionsByActor              *connect.Client[account.RevokeSessionsByActorRequest, account.RevokeSessionsByActorResponse]
-	recordAuditIntent                  *connect.Client[account.RecordAuditIntentRequest, account.RecordAuditIntentResponse]
-	confirmAuditResult                 *connect.Client[account.ConfirmAuditResultRequest, account.ConfirmAuditResultResponse]
-	recordAuditIntentBatch             *connect.Client[account.RecordAuditIntentBatchRequest, account.RecordAuditIntentBatchResponse]
-	confirmAuditResultBatch            *connect.Client[account.ConfirmAuditResultBatchRequest, account.ConfirmAuditResultBatchResponse]
-	listAuditLogs                      *connect.Client[account.ListAuditLogsRequest, account.ListAuditLogsResponse]
-	getSessionSummary                  *connect.Client[account.GetSessionSummaryRequest, account.GetSessionSummaryResponse]
-	listSessions                       *connect.Client[account.ListSessionsRequest, account.ListSessionsResponse]
-	listAllAuditLogs                   *connect.Client[account.ListAllAuditLogsRequest, account.ListAllAuditLogsResponse]
-	listDelegationAuthorizations       *connect.Client[account.ListDelegationAuthorizationsRequest, account.ListDelegationAuthorizationsResponse]
-	getDelegationAuthorization         *connect.Client[account.GetDelegationAuthorizationRequest, account.GetDelegationAuthorizationResponse]
-	grantDelegationAuthorization       *connect.Client[account.GrantDelegationAuthorizationRequest, account.GrantDelegationAuthorizationResponse]
-	updateDelegationAuthorization      *connect.Client[account.UpdateDelegationAuthorizationRequest, account.UpdateDelegationAuthorizationResponse]
-	revokeDelegationAuthorization      *connect.Client[account.RevokeDelegationAuthorizationRequest, account.RevokeDelegationAuthorizationResponse]
-	listDelegationAuthorizationHistory *connect.Client[account.ListDelegationAuthorizationHistoryRequest, account.ListDelegationAuthorizationHistoryResponse]
-}
-
-// Preflight calls hawkr.account.DelegationService.Preflight.
-func (c *delegationServiceClient) Preflight(ctx context.Context, req *connect.Request[account.PreflightRequest]) (*connect.Response[account.PreflightResponse], error) {
-	return c.preflight.CallUnary(ctx, req)
-}
-
-// CreateSession calls hawkr.account.DelegationService.CreateSession.
-func (c *delegationServiceClient) CreateSession(ctx context.Context, req *connect.Request[account.CreateSessionRequest]) (*connect.Response[account.CreateSessionResponse], error) {
-	return c.createSession.CallUnary(ctx, req)
+	redeemHandoff           *connect.Client[account.RedeemHandoffRequest, account.RedeemHandoffResponse]
+	getCurrentSession       *connect.Client[account.GetCurrentSessionRequest, account.GetCurrentSessionResponse]
+	endSession              *connect.Client[account.EndSessionRequest, account.EndSessionResponse]
+	revokeSession           *connect.Client[account.RevokeSessionRequest, account.RevokeSessionResponse]
+	revokeSessionsByActor   *connect.Client[account.RevokeSessionsByActorRequest, account.RevokeSessionsByActorResponse]
+	recordAuditIntent       *connect.Client[account.RecordAuditIntentRequest, account.RecordAuditIntentResponse]
+	confirmAuditResult      *connect.Client[account.ConfirmAuditResultRequest, account.ConfirmAuditResultResponse]
+	recordAuditIntentBatch  *connect.Client[account.RecordAuditIntentBatchRequest, account.RecordAuditIntentBatchResponse]
+	confirmAuditResultBatch *connect.Client[account.ConfirmAuditResultBatchRequest, account.ConfirmAuditResultBatchResponse]
+	getSessionSummary       *connect.Client[account.GetSessionSummaryRequest, account.GetSessionSummaryResponse]
 }
 
 // RedeemHandoff calls hawkr.account.DelegationService.RedeemHandoff.
@@ -486,69 +275,13 @@ func (c *delegationServiceClient) ConfirmAuditResultBatch(ctx context.Context, r
 	return c.confirmAuditResultBatch.CallUnary(ctx, req)
 }
 
-// ListAuditLogs calls hawkr.account.DelegationService.ListAuditLogs.
-func (c *delegationServiceClient) ListAuditLogs(ctx context.Context, req *connect.Request[account.ListAuditLogsRequest]) (*connect.Response[account.ListAuditLogsResponse], error) {
-	return c.listAuditLogs.CallUnary(ctx, req)
-}
-
 // GetSessionSummary calls hawkr.account.DelegationService.GetSessionSummary.
 func (c *delegationServiceClient) GetSessionSummary(ctx context.Context, req *connect.Request[account.GetSessionSummaryRequest]) (*connect.Response[account.GetSessionSummaryResponse], error) {
 	return c.getSessionSummary.CallUnary(ctx, req)
 }
 
-// ListSessions calls hawkr.account.DelegationService.ListSessions.
-func (c *delegationServiceClient) ListSessions(ctx context.Context, req *connect.Request[account.ListSessionsRequest]) (*connect.Response[account.ListSessionsResponse], error) {
-	return c.listSessions.CallUnary(ctx, req)
-}
-
-// ListAllAuditLogs calls hawkr.account.DelegationService.ListAllAuditLogs.
-func (c *delegationServiceClient) ListAllAuditLogs(ctx context.Context, req *connect.Request[account.ListAllAuditLogsRequest]) (*connect.Response[account.ListAllAuditLogsResponse], error) {
-	return c.listAllAuditLogs.CallUnary(ctx, req)
-}
-
-// ListDelegationAuthorizations calls hawkr.account.DelegationService.ListDelegationAuthorizations.
-func (c *delegationServiceClient) ListDelegationAuthorizations(ctx context.Context, req *connect.Request[account.ListDelegationAuthorizationsRequest]) (*connect.Response[account.ListDelegationAuthorizationsResponse], error) {
-	return c.listDelegationAuthorizations.CallUnary(ctx, req)
-}
-
-// GetDelegationAuthorization calls hawkr.account.DelegationService.GetDelegationAuthorization.
-func (c *delegationServiceClient) GetDelegationAuthorization(ctx context.Context, req *connect.Request[account.GetDelegationAuthorizationRequest]) (*connect.Response[account.GetDelegationAuthorizationResponse], error) {
-	return c.getDelegationAuthorization.CallUnary(ctx, req)
-}
-
-// GrantDelegationAuthorization calls hawkr.account.DelegationService.GrantDelegationAuthorization.
-func (c *delegationServiceClient) GrantDelegationAuthorization(ctx context.Context, req *connect.Request[account.GrantDelegationAuthorizationRequest]) (*connect.Response[account.GrantDelegationAuthorizationResponse], error) {
-	return c.grantDelegationAuthorization.CallUnary(ctx, req)
-}
-
-// UpdateDelegationAuthorization calls
-// hawkr.account.DelegationService.UpdateDelegationAuthorization.
-func (c *delegationServiceClient) UpdateDelegationAuthorization(ctx context.Context, req *connect.Request[account.UpdateDelegationAuthorizationRequest]) (*connect.Response[account.UpdateDelegationAuthorizationResponse], error) {
-	return c.updateDelegationAuthorization.CallUnary(ctx, req)
-}
-
-// RevokeDelegationAuthorization calls
-// hawkr.account.DelegationService.RevokeDelegationAuthorization.
-func (c *delegationServiceClient) RevokeDelegationAuthorization(ctx context.Context, req *connect.Request[account.RevokeDelegationAuthorizationRequest]) (*connect.Response[account.RevokeDelegationAuthorizationResponse], error) {
-	return c.revokeDelegationAuthorization.CallUnary(ctx, req)
-}
-
-// ListDelegationAuthorizationHistory calls
-// hawkr.account.DelegationService.ListDelegationAuthorizationHistory.
-func (c *delegationServiceClient) ListDelegationAuthorizationHistory(ctx context.Context, req *connect.Request[account.ListDelegationAuthorizationHistoryRequest]) (*connect.Response[account.ListDelegationAuthorizationHistoryResponse], error) {
-	return c.listDelegationAuthorizationHistory.CallUnary(ctx, req)
-}
-
 // DelegationServiceHandler is an implementation of the hawkr.account.DelegationService service.
 type DelegationServiceHandler interface {
-	// 判定某位管理員此刻能否對某店家開始代行，並回傳可用 scope / reason 選項 / TTL。
-	// **必須唯讀且可安全重複呼叫**（前端每 30 秒、focus 與每次 create 前都會呼叫）。
-	//    不得寫入任何資料、不得產生稽核列、不得消耗冪等額度。
-	Preflight(context.Context, *connect.Request[account.PreflightRequest]) (*connect.Response[account.PreflightResponse], error)
-	// 建立短效代行工作階段，回傳 handoff code 與安全摘要；credential 只在兌換時簽發。
-	// 冪等鍵為 (actor_admin_id, idempotency_key)；同 key 重放回同一個 session，
-	//    並改簽一把新的 handoff code、覆蓋舊 hash。
-	CreateSession(context.Context, *connect.Request[account.CreateSessionRequest]) (*connect.Response[account.CreateSessionResponse], error)
 	// 兌換一次性 handoff code，取回該工作階段的 operation credential
 	//    （A29／設計書 §4.5「憑證跨 host 傳遞」；Gateway 側是 S6）。
 	// **唯一呼叫方是 Gateway 的 S6 端點**，而 S6 既不要 ADM session cookie、
@@ -615,8 +348,6 @@ type DelegationServiceHandler interface {
 	//    INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
 	//    重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
 	ConfirmAuditResultBatch(context.Context, *connect.Request[account.ConfirmAuditResultBatchRequest]) (*connect.Response[account.ConfirmAuditResultBatchResponse], error)
-	// 稽核時間線查詢（UI 的「代行紀錄」頁）。唯讀。
-	ListAuditLogs(context.Context, *connect.Request[account.ListAuditLogsRequest]) (*connect.Response[account.ListAuditLogsResponse], error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -624,87 +355,6 @@ type DelegationServiceHandler interface {
 	//    GET .../current/summary      → operation credential 授權，session_id 由 Gateway 反查（只回自己那一個）
 	//    **不新增第二支 RPC**：兩者的回應形狀與計算規則完全相同，分開會讓「零出貨零財務」有兩個實作。
 	GetSessionSummary(context.Context, *connect.Request[account.GetSessionSummaryRequest]) (*connect.Response[account.GetSessionSummaryResponse], error)
-	// ==================== 跨工作階段治理查詢（§11.3 P1） ====================
-	// 兩支都是治理回看：ListSessions 答「這段期間誰代行了哪些店」，ListAllAuditLogs
-	//    答「這家店／這位操作者跨工作階段做過什麼」。唯讀。
-	// 兩者刻意**不帶 actor_admin_id**，與上面兩支查詢 RPC 一致：身分由 Gateway 的
-	//    requireAdmin 承擔，這一層不做第二道判定。加一個用不到的 actor 欄位會讓下一個
-	//    人以為它是授權閘門，而它不是——真正的閘門在 Gateway。
-	// 也刻意**不吃 admin_accounts.delegation_enabled**：那把尺管的是「誰可以發起代行」，
-	//    回看已經發生的事是稽核，兩者不同問題。綁在一起會讓稽核角色查不到東西。
-	ListSessions(context.Context, *connect.Request[account.ListSessionsRequest]) (*connect.Response[account.ListSessionsResponse], error)
-	ListAllAuditLogs(context.Context, *connect.Request[account.ListAllAuditLogsRequest]) (*connect.Response[account.ListAllAuditLogsResponse], error)
-	// 授權列表（治理總覽）。唯讀。
-	// status 只有 ""／effective／ineffective 三值。{active, revoked, expired} 那種分類
-	//    會漏掉 effective_from 落在未來的列（維運 SQL 仍可能建），那些列不屬於任何一類
-	//    ⇒ 篩選時靜默消失。二分是全覆蓋的；畫面要說明「為什麼無效」時讀該列的
-	//    revoked_at／effective_until 自己判斷。
-	// effective 由伺服端以 now() 逐列評估後放進投影，**前端不得自行從三個時間欄推導**。
-	ListDelegationAuthorizations(context.Context, *connect.Request[account.ListDelegationAuthorizationsRequest]) (*connect.Response[account.ListDelegationAuthorizationsResponse], error)
-	// 單店授權詳情（商家詳情頁的「代行授權」面板）。唯讀。
-	// 查無授權列**不是錯誤**：回 code=0 ＋ data.exists=false（照 seller.proto 的
-	//    GetActiveSellerSuspensionForAdmin「查無即空投影」慣例）。用 9286 表示「尚未開通」
-	//    會讓「這家店還沒開通」與「上游掛了」在前端長得一模一樣。
-	// ⚠️ **只查 store 級那一列，不得回落全域列**：全域列存在時會遮蔽所有店，治理畫面
-	//    若把它當成「這家店的設定」顯示，管理員會對著一列不屬於該店的授權按下撤回。
-	//    delegation 模組側要用 store 級專用查詢，**不要沿用工作階段建立路徑那一支**
-	//    （那支「不過濾有效性、含全域回落」是刻意的，改它會動到 Preflight 的判定）。
-	GetDelegationAuthorization(context.Context, *connect.Request[account.GetDelegationAuthorizationRequest]) (*connect.Response[account.GetDelegationAuthorizationResponse], error)
-	// 開通或重新開通一家店的代行授權。
-	// ⚠️ **uq_sda_store 的述詞是 WHERE target_store_id IS NOT NULL，不含 revoked_at
-	//    ⇒ 每店終生一列**。因此復權只能 UPDATE 同一列，**不得 INSERT 第二列**；本 RPC
-	//    同時承載「首建」與「復權」，兩者在維運語意上本來就同義（都是重設
-	//    effective_from／approved_at／approved_by_admin_id ＝ 一次全新的授權）。
-	//    實際走了哪一條由回應的 outcome 回報，**不由呼叫方以旗標指定**。
-	// CAS（單句，rows 數即判定）：
-	//    INSERT … ON CONFLICT (target_store_id) WHERE target_store_id IS NOT NULL
-	//      DO UPDATE SET … WHERE seller_delegation_authorizations.revoked_at IS NOT NULL
-	//      RETURNING *
-	//    rows = 0 ⇒ 已存在有效授權 → 9285（不是例外、不是重試訊號）。
-	// ⚠️ **禁止先 SELECT 再決定 INSERT 或 UPDATE** —— 那是兩個管理員同時開通同一家店時
-	//    一個靜默覆蓋另一個的形狀。
-	// ⚠️ **也禁止「讓 DB 拋唯一鍵錯再 catch」** —— PostgreSQL 交易內任一句 SQL 失敗即
-	//    整個交易 aborted（25P02），catch 得到例外，但後續任何一句 SELECT 都會炸成 500。
-	// 授權列的寫入與稽核列的 INSERT **必須同一個交易**：分開就會出現「授權變了但沒有人
-	//    知道是誰改的」，而那正是本組 RPC 存在的理由。
-	// 不接受 effective_from，一律 now()：未來生效會長出「已建立但尚未生效」的第三態，
-	//    preflight／告警／UI 全部要跟著長，而沒有任何營運需求要它（DB 仍保留該能力給維運 SQL）。
-	// target_store_id 必填，**不開放由本 RPC 建立全域列**（uq_sda_global 那一列營運上禁建，
-	//    Runbook 把它列為「查到就要追查來源」的異常）。
-	GrantDelegationAuthorization(context.Context, *connect.Request[account.GrantDelegationAuthorizationRequest]) (*connect.Response[account.GrantDelegationAuthorizationResponse], error)
-	// 調整既有有效授權的範圍／依據／期限。**全量取代，不是 partial update**：
-	//    granted_capabilities 送什麼就是什麼，未送的欄位不會沿用舊值。
-	// CAS：UPDATE … WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//    rows = 0 時再以一句唯讀 SELECT 分辨成因：該列不存在 → 9286；已撤回 → 9264。
-	//    **不得把兩者合併成同一個模糊錯誤**——前者要引導去「開通」，後者要引導去「復權」。
-	// ⚠️ **與 Grant 分開是刻意的，不要合成一支 upsert**：兩者的 CAS 述詞恰好相反
-	//    （revoked_at IS NOT NULL vs IS NULL）。合成之後，管理員對著一張過時分頁按下
-	//    「調整範圍」，會把一個因故撤回的店**靜默復權**，而且沒有任何錯誤訊號。分開之後
-	//    這條路徑在 SQL 層就不可能發生 —— 這也是本組 RPC 不需要 revision 樂觀鎖的理由。
-	UpdateDelegationAuthorization(context.Context, *connect.Request[account.UpdateDelegationAuthorizationRequest]) (*connect.Response[account.UpdateDelegationAuthorizationResponse], error)
-	// 撤回一家店的代行授權。
-	// CAS：UPDATE … SET revoked_at = now(), revoked_by_admin_id = $2, revoke_reason = $3
-	//        WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//    rows = 0 且該列存在 ⇒ 早已撤回，回**成功**且 already_revoked = true（照
-	//    RevokeSession「對已終態者仍回成功」）；該列不存在才是 9286。
-	// ⚠️ **冪等成功不得補寫第二列稽核**：稽核列記的是「發生了什麼」，第二次撤回什麼都
-	//    沒發生。同理 revoked_at／revoked_by_admin_id／revoke_reason 一律保留第一次的值。
-	// **同一個交易內連帶撤銷該店所有進行中的工作階段**，被撤銷的 id 回在 revoked_session_ids。
-	//    理由：Runbook 明定「撤回授權不會中止進行中的工作階段，須另走人工撤銷，兩者都做
-	//    才是完整的撤回」——把一個已知會被忘記的人工第二步留到 API 時代，等於交付一個
-	//    半殘的治理動作。⚠️ 這一段**必須與授權列同交易**：分開就留下「授權已撤回但代行
-	//    還在跑」的窗口，而那正是本欄要消除的東西。
-	//    revoked_session_ids 恆為陣列（無工作階段時為空陣列，不是 null）。
-	RevokeDelegationAuthorization(context.Context, *connect.Request[account.RevokeDelegationAuthorizationRequest]) (*connect.Response[account.RevokeDelegationAuthorizationResponse], error)
-	// 單店的授權變更歷程（delegation_authorization_audit_logs）。唯讀。
-	// 這張表存在的理由：uq_sda_store 每店一列 ⇒ 復權會就地覆蓋前一次撤回的
-	//    revoked_at／revoked_by_admin_id／revoke_reason，「這家店曾經被撤回過」在授權列上
-	//    不留任何痕跡。手寫 SQL 時代靠「source_reference 指向的依據文件能追溯前一次撤回」
-	//    勉強撐住，那是**人的流程保證**；有了介面之後改授權變成一次點擊，該保證失效。
-	// ⚠️ append-only：本表沒有任何 UPDATE／DELETE 路徑（連 updated_at 都不設）。
-	// 從未開通過的店回 9286，**不是空清單** —— 「查無此店的授權」與「有授權但沒改過」是
-	//    兩件事，而後者不可能發生：開通本身就會留下第一列 GRANT。
-	ListDelegationAuthorizationHistory(context.Context, *connect.Request[account.ListDelegationAuthorizationHistoryRequest]) (*connect.Response[account.ListDelegationAuthorizationHistoryResponse], error)
 }
 
 // NewDelegationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -714,18 +364,6 @@ type DelegationServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewDelegationServiceHandler(svc DelegationServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	delegationServiceMethods := account.File_account_delegation_proto.Services().ByName("DelegationService").Methods()
-	delegationServicePreflightHandler := connect.NewUnaryHandler(
-		DelegationServicePreflightProcedure,
-		svc.Preflight,
-		connect.WithSchema(delegationServiceMethods.ByName("Preflight")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceCreateSessionHandler := connect.NewUnaryHandler(
-		DelegationServiceCreateSessionProcedure,
-		svc.CreateSession,
-		connect.WithSchema(delegationServiceMethods.ByName("CreateSession")),
-		connect.WithHandlerOptions(opts...),
-	)
 	delegationServiceRedeemHandoffHandler := connect.NewUnaryHandler(
 		DelegationServiceRedeemHandoffProcedure,
 		svc.RedeemHandoff,
@@ -780,72 +418,14 @@ func NewDelegationServiceHandler(svc DelegationServiceHandler, opts ...connect.H
 		connect.WithSchema(delegationServiceMethods.ByName("ConfirmAuditResultBatch")),
 		connect.WithHandlerOptions(opts...),
 	)
-	delegationServiceListAuditLogsHandler := connect.NewUnaryHandler(
-		DelegationServiceListAuditLogsProcedure,
-		svc.ListAuditLogs,
-		connect.WithSchema(delegationServiceMethods.ByName("ListAuditLogs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	delegationServiceGetSessionSummaryHandler := connect.NewUnaryHandler(
 		DelegationServiceGetSessionSummaryProcedure,
 		svc.GetSessionSummary,
 		connect.WithSchema(delegationServiceMethods.ByName("GetSessionSummary")),
 		connect.WithHandlerOptions(opts...),
 	)
-	delegationServiceListSessionsHandler := connect.NewUnaryHandler(
-		DelegationServiceListSessionsProcedure,
-		svc.ListSessions,
-		connect.WithSchema(delegationServiceMethods.ByName("ListSessions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceListAllAuditLogsHandler := connect.NewUnaryHandler(
-		DelegationServiceListAllAuditLogsProcedure,
-		svc.ListAllAuditLogs,
-		connect.WithSchema(delegationServiceMethods.ByName("ListAllAuditLogs")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceListDelegationAuthorizationsHandler := connect.NewUnaryHandler(
-		DelegationServiceListDelegationAuthorizationsProcedure,
-		svc.ListDelegationAuthorizations,
-		connect.WithSchema(delegationServiceMethods.ByName("ListDelegationAuthorizations")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceGetDelegationAuthorizationHandler := connect.NewUnaryHandler(
-		DelegationServiceGetDelegationAuthorizationProcedure,
-		svc.GetDelegationAuthorization,
-		connect.WithSchema(delegationServiceMethods.ByName("GetDelegationAuthorization")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceGrantDelegationAuthorizationHandler := connect.NewUnaryHandler(
-		DelegationServiceGrantDelegationAuthorizationProcedure,
-		svc.GrantDelegationAuthorization,
-		connect.WithSchema(delegationServiceMethods.ByName("GrantDelegationAuthorization")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceUpdateDelegationAuthorizationHandler := connect.NewUnaryHandler(
-		DelegationServiceUpdateDelegationAuthorizationProcedure,
-		svc.UpdateDelegationAuthorization,
-		connect.WithSchema(delegationServiceMethods.ByName("UpdateDelegationAuthorization")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceRevokeDelegationAuthorizationHandler := connect.NewUnaryHandler(
-		DelegationServiceRevokeDelegationAuthorizationProcedure,
-		svc.RevokeDelegationAuthorization,
-		connect.WithSchema(delegationServiceMethods.ByName("RevokeDelegationAuthorization")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceListDelegationAuthorizationHistoryHandler := connect.NewUnaryHandler(
-		DelegationServiceListDelegationAuthorizationHistoryProcedure,
-		svc.ListDelegationAuthorizationHistory,
-		connect.WithSchema(delegationServiceMethods.ByName("ListDelegationAuthorizationHistory")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/hawkr.account.DelegationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case DelegationServicePreflightProcedure:
-			delegationServicePreflightHandler.ServeHTTP(w, r)
-		case DelegationServiceCreateSessionProcedure:
-			delegationServiceCreateSessionHandler.ServeHTTP(w, r)
 		case DelegationServiceRedeemHandoffProcedure:
 			delegationServiceRedeemHandoffHandler.ServeHTTP(w, r)
 		case DelegationServiceGetCurrentSessionProcedure:
@@ -864,26 +444,8 @@ func NewDelegationServiceHandler(svc DelegationServiceHandler, opts ...connect.H
 			delegationServiceRecordAuditIntentBatchHandler.ServeHTTP(w, r)
 		case DelegationServiceConfirmAuditResultBatchProcedure:
 			delegationServiceConfirmAuditResultBatchHandler.ServeHTTP(w, r)
-		case DelegationServiceListAuditLogsProcedure:
-			delegationServiceListAuditLogsHandler.ServeHTTP(w, r)
 		case DelegationServiceGetSessionSummaryProcedure:
 			delegationServiceGetSessionSummaryHandler.ServeHTTP(w, r)
-		case DelegationServiceListSessionsProcedure:
-			delegationServiceListSessionsHandler.ServeHTTP(w, r)
-		case DelegationServiceListAllAuditLogsProcedure:
-			delegationServiceListAllAuditLogsHandler.ServeHTTP(w, r)
-		case DelegationServiceListDelegationAuthorizationsProcedure:
-			delegationServiceListDelegationAuthorizationsHandler.ServeHTTP(w, r)
-		case DelegationServiceGetDelegationAuthorizationProcedure:
-			delegationServiceGetDelegationAuthorizationHandler.ServeHTTP(w, r)
-		case DelegationServiceGrantDelegationAuthorizationProcedure:
-			delegationServiceGrantDelegationAuthorizationHandler.ServeHTTP(w, r)
-		case DelegationServiceUpdateDelegationAuthorizationProcedure:
-			delegationServiceUpdateDelegationAuthorizationHandler.ServeHTTP(w, r)
-		case DelegationServiceRevokeDelegationAuthorizationProcedure:
-			delegationServiceRevokeDelegationAuthorizationHandler.ServeHTTP(w, r)
-		case DelegationServiceListDelegationAuthorizationHistoryProcedure:
-			delegationServiceListDelegationAuthorizationHistoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -892,14 +454,6 @@ func NewDelegationServiceHandler(svc DelegationServiceHandler, opts ...connect.H
 
 // UnimplementedDelegationServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedDelegationServiceHandler struct{}
-
-func (UnimplementedDelegationServiceHandler) Preflight(context.Context, *connect.Request[account.PreflightRequest]) (*connect.Response[account.PreflightResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.Preflight is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) CreateSession(context.Context, *connect.Request[account.CreateSessionRequest]) (*connect.Response[account.CreateSessionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.CreateSession is not implemented"))
-}
 
 func (UnimplementedDelegationServiceHandler) RedeemHandoff(context.Context, *connect.Request[account.RedeemHandoffRequest]) (*connect.Response[account.RedeemHandoffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.RedeemHandoff is not implemented"))
@@ -937,42 +491,6 @@ func (UnimplementedDelegationServiceHandler) ConfirmAuditResultBatch(context.Con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ConfirmAuditResultBatch is not implemented"))
 }
 
-func (UnimplementedDelegationServiceHandler) ListAuditLogs(context.Context, *connect.Request[account.ListAuditLogsRequest]) (*connect.Response[account.ListAuditLogsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ListAuditLogs is not implemented"))
-}
-
 func (UnimplementedDelegationServiceHandler) GetSessionSummary(context.Context, *connect.Request[account.GetSessionSummaryRequest]) (*connect.Response[account.GetSessionSummaryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.GetSessionSummary is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) ListSessions(context.Context, *connect.Request[account.ListSessionsRequest]) (*connect.Response[account.ListSessionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ListSessions is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) ListAllAuditLogs(context.Context, *connect.Request[account.ListAllAuditLogsRequest]) (*connect.Response[account.ListAllAuditLogsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ListAllAuditLogs is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) ListDelegationAuthorizations(context.Context, *connect.Request[account.ListDelegationAuthorizationsRequest]) (*connect.Response[account.ListDelegationAuthorizationsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ListDelegationAuthorizations is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) GetDelegationAuthorization(context.Context, *connect.Request[account.GetDelegationAuthorizationRequest]) (*connect.Response[account.GetDelegationAuthorizationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.GetDelegationAuthorization is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) GrantDelegationAuthorization(context.Context, *connect.Request[account.GrantDelegationAuthorizationRequest]) (*connect.Response[account.GrantDelegationAuthorizationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.GrantDelegationAuthorization is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) UpdateDelegationAuthorization(context.Context, *connect.Request[account.UpdateDelegationAuthorizationRequest]) (*connect.Response[account.UpdateDelegationAuthorizationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.UpdateDelegationAuthorization is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) RevokeDelegationAuthorization(context.Context, *connect.Request[account.RevokeDelegationAuthorizationRequest]) (*connect.Response[account.RevokeDelegationAuthorizationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.RevokeDelegationAuthorization is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) ListDelegationAuthorizationHistory(context.Context, *connect.Request[account.ListDelegationAuthorizationHistoryRequest]) (*connect.Response[account.ListDelegationAuthorizationHistoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ListDelegationAuthorizationHistory is not implemented"))
 }

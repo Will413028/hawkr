@@ -286,11 +286,9 @@ func TestDiff_UnknownCertificationSegmentSurvivesAlongsideKnownOnes(t *testing.T
 
 func TestDiff_EveryRegisteredEnumNameResolves(t *testing.T) {
 	probes := map[string]string{
-		"ProductStatus":         "4004",
-		"OrderStatus":           "10",
-		"DelegationAuditAction": "PRODUCT_UPDATE",
-		"DelegationReasonCode":  "seller_request",
-		"CertificationType":     "3701",
+		"ProductStatus":     "4004",
+		"OrderStatus":       "10",
+		"CertificationType": "3701",
 	}
 
 	seen := map[string]bool{}

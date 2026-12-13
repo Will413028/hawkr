@@ -18,7 +18,7 @@
 - `admin_eligibilities`：管理員代行資格，只存管理員 ID；沒有列即未開通。
 - `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限；credential、handoff code 只存雜湊。主鍵是 bigint IDENTITY（舊 gateway 與 admin 契約以數字 ID 指稱）。
 - `seller_delegation_authorizations`：每店終生一列的授權；全域列有定義但營運不建立。
-- `delegation_authorization_audit_logs`：授權治理歷史及冪等紀錄，只追加。
+- `delegation_authorization_audit_logs`：授權治理歷史，只追加。
 - `admin_operation_audit_logs`：先寫 PENDING intent、再以 CAS 確認一次；理由與案件編號按 `session_id` 從工作階段讀取，`resource_id` 原樣保存為 text。
 - `admin_operation_audit_log_items`：批次動作的逐項記錄，隨稽核列保存。
 
@@ -33,12 +33,13 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - `revision` 只在結束與撤銷時增加；輪詢、活動延長與代行讀寫不改它。session 列永不硬刪，只有 `admin_eligibilities` 會 `DELETE`。
 - 輪詢（`ResolveDelegation` 的 activity 為假）不延長閒置期限；代行資源的反查（activity 為真）才會延長。
 - 管理員同時只代行一家、店家同時只被一位管理員代行，由 partial unique index 與寫入檢查守住。
-- 建立只交付一次性 handoff code；handoff code 與 credential 都只存 SHA-256。兌換以一條 CAS 同時清掉 code 雜湊並寫入 credential 雜湊，credential 是兌換時以 CSPRNG 核發的 256 bit 隨機值。同一個 code 再兌換回 9282；已兌換 session 的同鍵重放只回摘要，不再發 code 或改寫雜湊。
+- 建立只交付一次性 handoff code；handoff code 與 credential 都只存 SHA-256。兌換以一條 CAS 同時清掉 code 雜湊並寫入 credential 雜湊，credential 是兌換時以 CSPRNG 核發的 256 bit 隨機值。同一個 code 再兌換回 9282；
 - handoff code 與 credential 不進 log。
-- 同一個冪等鍵併發建立共用一個 session；尚未兌換時的重放重簽 handoff code（新的雜湊與期限，不改 `revision`），已核發 credential 的列不重簽。
+- 模組不存開始代行的冪等鍵，也不重簽 handoff code：重送由 API 層 `platform/idempotency` 回放第一次的回應，要新的交接連結呼叫 `CreateDelegationHandoff`。
 - 建立時，同一個 transaction 先結束同一管理員與同一店家已到期（hard 或閒置）卻仍佔著 partial unique index 的列，再檢查衝突。
 - handoff code 有效 60 秒，前綴 `dhof_`；credential 前綴 `dops_`。
-- 能力是封閉的九項；Go 規則與 DB CHECK 都拒絕履約、退款與金流能力。
+- 能力是封閉的十一項；Go 規則與 DB CHECK 都拒絕履約、退款與金流能力。儲存碼與 proto enum 名去掉型別前綴後一致，一律 UPPER_SNAKE（`PRODUCTS_DELETE`、`MEDIA_UPLOAD`）；舊 gRPC 仍用小寫帶點的字串（`products.delete`），轉換只在 `internal/legacy/delegationservice/wire.go`。
+- 進行中的代行請求的有效能力是工作階段開始時的能力與「當下」授權能力的交集（D92，比照 AWS 在請求時評估權限）：`ResolveDelegation` 對每個請求重讀店家的授權（店家列優先於全域列），授權不存在、已撤回或已過期時有效能力為空。調降授權因此立刻讓進行中的工作階段失去被移除的能力，該能力的請求回 `PERMISSION_DENIED`（`CAPABILITY_DENIED`，稽核記 `FAILED`）；調高授權不會讓進行中的工作階段多出能力（只取交集，不取聯集）。工作階段的儲存值仍是開始時的能力，治理畫面顯示的是儲存值。
 - `display_code` 格式為 `OPS-` 加 13 碼 0-9A-Z，以 CSPRNG 產生，撞號重試。
 - 建立工作階段必須提供 `case_reference`；沿用既有格式，長度 4–200、不得有首尾空白或控制字元，且至少含一個 ASCII 數字。
 - 開始代行要有管理員角色的權限 `delegation.sessions.create`（`platform/adminperm`）：`StartDelegation` 在自己的 transaction 內以 identity 的 `AdminAllows`（`FOR SHARE`）檢查，沒有時回 `DenialAdminNotAllowlisted`（permission denied）。代行資格（`admin_eligibilities`）獨立於角色。
@@ -60,7 +61,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 授權寫入與治理歷史同 transaction；撤回同時撤銷該店進行中的工作階段。
 - 店家層級授權列一旦存在，即遮蔽全域列，無論它是否有效。
 - 治理需要已開通資格的管理員；授權的店家必須存在。
-- 授權的三處冪等鍵以唯一鍵與 `ON CONFLICT DO NOTHING` 守住；重放比對 action、resource 與 payload hash，不同 payload 回衝突。
+- 授權的開通、調整與撤回不存冪等鍵：重送由 API 層 `platform/idempotency` 回放；對已開通的店家再開通回 `AUTHORIZATION_ALREADY_ACTIVE`，對已撤回的授權再撤回回 `already_revoked` 而不寫新歷史。
 - `revision` 僅在結束或撤銷時增加；授權寫入以互斥 CAS 判定。
 
 ## 5. 店家狀態
@@ -75,7 +76,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 ## 6. 操作稽核
 
 - 舊 gateway 的兩階段流程：寫入前先記 PENDING intent；confirm 只從 PENDING 轉移一次。沒有逐筆賣家通知，操作理由與案件編號由 intent 的 `session_id` 對應工作階段讀取；稽核列永不硬刪。
-- 排程到點發布走單段稽核：delegation 訂閱 social 的 `PostPublished`（origin SCHEDULED、發起者種類 DELEGATION），在發布的同一個 transaction 寫一列 `SUCCEEDED`（`POST_PUBLISH`、`posts.publish`、`SCHEDULED`），冪等鍵 `schedule:<排程 ID>`，重送撞唯一鍵當成功；理由與案件編號由事件的工作階段 ID 讀取。四個取消觸發點的 session 以 social 的 `PendingSchedulerRefs`（目前有待發布代行排程的 session ID）與該管理員沒被撤銷的 session 求交集，不依 session 年齡截斷。
+- 排程到點發布走單段稽核：delegation 訂閱 social 的 `PostPublished`（origin SCHEDULED、發起者種類 DELEGATION），在發布的同一個 transaction 寫一列 `SUCCEEDED`（`POST_PUBLISH`、`POSTS_PUBLISH`、`SCHEDULED`），冪等鍵 `schedule:<排程 ID>`，重送撞唯一鍵當成功；理由與案件編號由事件的工作階段 ID 讀取。四個取消觸發點的 session 以 social 的 `PendingSchedulerRefs`（目前有待發布代行排程的 session ID）與該管理員沒被撤銷的 session 求交集，不依 session 年齡截斷。
 - 代行 Connect 的稽核（A7-D25；ADR `2026-12-08-delegation-module-consolidated`「代行 Connect」）：互動寫入由 social 在自己的 transaction 內發一般的貼文事件（A7-D26、A7-D27：代行者 `platform/delegatedactor` 是寫入方法的明確參數、事件的選用附帶資訊，delegation 不開外層 transaction），delegation 的訂閱者同 transaction 寫單段 `SUCCEEDED`（沒有冪等鍵，每次嘗試一列；重送由 API 層冪等紀錄回應，delegation 不查稽核表判重）；被拒絕的請求（能力不足、session 已失效、店家不可代行，含讀取）與寫入的業務失敗另開 transaction 寫 `FAILED`（沒有冪等鍵；`failure_reason` 是拒絕的代碼或業務失敗的 `ErrorReason` 值名、沒有原因是 `INTERNAL`，新路徑不寫數字 `biz_code`（它只留給 gateway 兩段式的過渡邊界）；讀取的 FAILED 用 `*_READ` 動作；憑證解析不到 session 不寫列、只記結構化安全 log；成功的讀取不稽核。gateway 的兩段式 intent／confirm 在 A10 統一到此模型後刪除。
 - `origin=scheduled` 是排程執行的 intent（gateway 的兩階段路徑，不動）：session 已到期仍可寫入，已撤銷仍拒絕；只支援貼文、必須帶 `resourceId`；理由由相同 session 提供，找不到有效工作階段回 9279。
 - 逐筆代行寫入不產生賣家通知；結束與撤銷也不發逐筆通知。session 結束摘要屬 B4-6b2f，不在本步實作。
@@ -108,8 +109,8 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 寫入（開始、開通、調整、撤回授權）帶 `request_id`（UUIDv4，必填），冪等走 API 層 `platform/idempotency`，鍵為（店家、方法加呼叫的管理員、`request_id`）：同一個 `request_id` 由同一位管理員重送回放第一次的回應，內容不同回 `INVALID_ARGUMENT`；不同管理員的同一個 `request_id` 互不相干。`request_id` 只寫進模組的 `request_id` 稽核欄，不寫 `idempotency_key`（該欄位到 6b2a4c 才刪）。`RevokeSession` 沒有 `request_id`（撤銷以狀態判定冪等）。
 - `StartDelegation` 只回工作階段（快取的回應裡沒有任何憑證）。交接連結由另一個不冪等的方法 `CreateDelegationHandoff(session_id)` 簽發（比照 Stripe Account Links）：它以 `delegation.sessions.create` 授權，記後台稽核，每次呼叫都重簽一個單次使用、60 秒有效的 handoff code（上一個隨即失效），回 `handoff_url`（後端以 `PUBLIC_WEB_ORIGIN` 組成 `/adm/enter?code=…`，code 為空絕不組網址）。只有自己的、進行中、尚未兌換且未到期或閒置逾時的工作階段可以簽發；別人的回 `NOT_FOUND`，其餘（已兌換、已結束、已撤銷、已到期）回 `FAILED_PRECONDITION`，原因 `DELEGATION_HANDOFF_UNAVAILABLE`。
 - 每個寫入方法（含 `CreateDelegationHandoff`）宣告為 `auditAudited`，在同一個 transaction 呼叫 `adminaudit.Record`（對象種類 `store` 或 `delegation_session`）；讀取方法是 `auditReadOnly`。新權限：`delegation.sessions.{preflight,list,get,revoke}`、`delegation.audit_logs.list`、`delegation.capabilities.list`、`delegation.authorizations.{list,get,create,update,revoke}`、`delegation.authorization_history.list`；開始沿用 `delegation.sessions.create`。
-- 能力與稽核動作是 delegation 擁有的 proto enum（`hawkr.delegation.v1alpha1.Capability`、`AuditAction`）。儲存值不變：能力是小寫帶點的 `products.delete`，稽核動作是大寫底線；proto 值與儲存值由 `httpapi/delegation` 的宣告表明列對應（`AuditActionDeclarations`、`CapabilityDeclarations`），不靠命名推導。
+- 能力與稽核動作是 delegation 擁有的 proto enum（`hawkr.delegation.v1alpha1.Capability`、`AuditAction`）。儲存值是去掉型別前綴的 enum 名（能力 `PRODUCTS_DELETE`、稽核動作 `PRODUCT_DELETE`）：能力直接用 enum 名轉換，沒有對照表；稽核動作由 `httpapi/delegation` 的宣告表（`AuditActionDeclarations`）明列對應。
 - 宣告表、proto enum、模組登錄表與資料庫 CHECK 必須一致：`CheckEnums` 比對前三者，`CheckStoredCodes` 另外讀 `pg_constraint` 比對 11 個 CHECK（動作、能力三處、資源種類、結果、風險、來源、理由、授權動作、稽核來源）。一致性只由 CI 測試守（`TestCheckStoredCodesAgainstTheRealConstraintsAndAfterTheyDrift` 對已 migrate 的 schema 跑、`TestEnumDeclarationsAgreeWithTheProtoAndTheModule`），不在啟動時讀資料庫；前提是 schema 與程式同一次部署。
-- 能力目錄的風險與相依由模組的 `Capability.RiskLevel()` 與 `DependsOn()` 提供（原本只在舊 gateway）：`storefront.write` 依 `storefront.read`；`products.write` 依 `products.read`；`products.publish` 依 `products.read`、`products.write`；`posts.write` 依 `posts.read`；`posts.publish` 依 `posts.read`、`posts.write`；`products.delete` 不依賴其他能力。模組的 `ValidateCapabilities` 在開始、開通與調整三個入口強制，缺相依回 `INVALID_ARGUMENT`，handler 不重複檢查。調整授權不會縮減進行中的工作階段：工作階段的能力在開始時定下，之後只有撤回授權會撤銷它。
+- 能力目錄的風險與相依由模組的 `Capability.RiskLevel()` 與 `DependsOn()` 提供（原本只在舊 gateway）：`storefront.write` 依 `storefront.read`；`products.write` 依 `products.read`；`products.publish` 依 `products.read`、`products.write`；`posts.write` 依 `posts.read`；`posts.publish` 依 `posts.read`、`posts.write`；`products.delete` 不依賴其他能力。模組的 `ValidateCapabilities` 在開始、開通與調整三個入口強制，缺相依回 `INVALID_ARGUMENT`，handler 不重複檢查。調整授權不改工作階段儲存的能力，但進行中的請求以開始時的能力與當下授權的交集判斷（D92，見 §3）：調降立即生效，撤回授權仍會撤銷工作階段。
 - 稽核回應不含 `idempotency_key`、`resource_image_key`、`biz_code`、`biz_code_label`、`action_label`；動作文字由 uitext 目錄（`AuditAction`）提供，失敗文字是開放字串 `failure_reason`；`changed_fields[].label` 是儲存的資料。
 - 預檢不允許時以 `PreflightDenial` enum 回原因（不再回 `denied_label` 文字），文字在 uitext 目錄；其餘拒絕沿用模組的錯誤文字。

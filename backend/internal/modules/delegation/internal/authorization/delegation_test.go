@@ -45,10 +45,10 @@ func TestValidateAuthorizationChange(t *testing.T) {
 		"沒有能力":   func(c *model.DelegationAuthorizationChange) { c.Capabilities = nil },
 		"不認得的能力": func(c *model.DelegationAuthorizationChange) { c.Capabilities = []model.Capability{"orders.refund"} },
 		"重複的能力": func(c *model.DelegationAuthorizationChange) {
-			c.Capabilities = []model.Capability{"posts.read", "posts.read"}
+			c.Capabilities = []model.Capability{"POSTS_READ", "POSTS_READ"}
 		},
 		"超過十個的能力數": func(c *model.DelegationAuthorizationChange) {
-			c.Capabilities = append(model.Capabilities(), "posts.read")
+			c.Capabilities = append(model.Capabilities(), "POSTS_READ")
 		},
 	}
 	for name, mut := range bad {

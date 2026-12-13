@@ -62,20 +62,6 @@ func withDelegationDeadline(ctx context.Context, deadlineMs int) (context.Contex
 	return context.WithTimeout(ctx, time.Duration(deadlineMs)*time.Millisecond)
 }
 
-func (c *AccountClient) DelegationPreflight(ctx context.Context, req *pb.PreflightRequest, deadlineMs int) (*pb.PreflightResponse, error) {
-	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
-	defer cancel()
-
-	return c.delegation.Preflight(ctx, req)
-}
-
-func (c *AccountClient) CreateDelegationSession(ctx context.Context, req *pb.CreateSessionRequest, deadlineMs int) (*pb.CreateSessionResponse, error) {
-	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
-	defer cancel()
-
-	return c.delegation.CreateSession(ctx, req)
-}
-
 func (c *AccountClient) EndDelegationSession(ctx context.Context, credential, requestID string, deadlineMs int) (*pb.EndSessionResponse, error) {
 	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
 	defer cancel()

@@ -80,10 +80,10 @@ func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *tes
 	}
 
 	for _, w := range []struct{ action, capability string }{
-		{"PRODUCT_DRAFT", "products.publish"},
-		{"PRODUCT_STOCK_ADJUST", "products.write"},
-		{"PRODUCT_STOCK_SET", "products.write"},
-		{"PRODUCT_DELETE", "products.delete"},
+		{"PRODUCT_DRAFT", "PRODUCTS_PUBLISH"},
+		{"PRODUCT_STOCK_ADJUST", "PRODUCTS_WRITE"},
+		{"PRODUCT_STOCK_SET", "PRODUCTS_WRITE"},
+		{"PRODUCT_DELETE", "PRODUCTS_DELETE"},
 	} {
 		result, capability, resourceID, after := f.productAuditRow(t, sid, w.action)
 		if result != "SUCCEEDED" || capability != w.capability || resourceID != p.ID.String() || after == nil || *after != cur.Version {

@@ -37,15 +37,6 @@
    "why": "the module stops enforcing capability dependencies at grant, update and start"
   },
   {
-   "id": "request-id-written-to-module-idempotency-key",
-   "stack": "go-integration",
-   "file": "backend/internal/httpapi/delegation/admin.go",
-   "old": "\t\t\t\t\tIdempotencyKey: freshKey(),\n",
-   "new": "\t\t\t\t\tIdempotencyKey: requestID.String(),\n",
-   "test": "internal/httpapi/delegation ^TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoHandoff$",
-   "why": "the request_id leaks into the module idempotency_key again"
-  },
-  {
    "id": "handoff-code-replayed",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/session/session.go",

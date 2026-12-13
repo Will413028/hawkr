@@ -305,11 +305,6 @@ func requireDelegated(cap authz.AdminCapability, deps delegationDeps) gin.Handle
 	}
 }
 
-func adminHandle(g *gin.RouterGroup, method, relPath string, h gin.HandlerFunc) {
-	middleware.RegisterDelegatedRoute(method, ginJoinPath(g.BasePath(), relPath))
-	g.Handle(method, relPath, h)
-}
-
 func credentialHandle(g *gin.RouterGroup, method, relPath string, h gin.HandlerFunc) {
 	full := ginJoinPath(g.BasePath(), relPath)
 	registerAdminNoAuth(method, full)

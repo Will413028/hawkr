@@ -118,7 +118,7 @@ func startInput(admin, storeID int64, key string, caps ...Capability) StartDeleg
 	}
 	return StartDelegationInput{
 		AdminID: admin, StoreID: storeID, Reason: model.ReasonSellerRequest,
-		CaseReference: "HK-2026-0927", Capabilities: caps, TTLSeconds: 1800, IdempotencyKey: key,
+		CaseReference: "HK-2026-0927", Capabilities: caps, TTLSeconds: 1800,
 		RequestID: "req-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
 	}
 }
@@ -319,7 +319,7 @@ func TestPreflightDenials(t *testing.T) {
 	const store3, store4 = testStore + 2, testStore + 3
 	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.seller_delegation_authorizations
 		(id, target_store_id, source, source_reference, granted_capabilities, effective_from, approved_by_admin_id, approved_at)
-		VALUES ($1, NULL, 'PLATFORM_POLICY', 'POLICY-2026-1', '{posts.read}', $2, $3, $2)`, uuid.NewV7(), f.now, admin); err != nil {
+		VALUES ($1, NULL, 'PLATFORM_POLICY', 'POLICY-2026-1', '{POSTS_READ}', $2, $3, $2)`, uuid.NewV7(), f.now, admin); err != nil {
 		t.Fatal(err)
 	}
 	if p := preflight(other, store3); !p.Allowed || !slices.Equal(p.Capabilities, []Capability{model.CapabilityPostsRead}) {
@@ -343,13 +343,12 @@ func TestStartDelegationValidatesAndReevaluatesTheGrant(t *testing.T) {
 
 	f.grant(t, admin, testStore, model.CapabilityProductsRead)
 	invalid := map[string]func(*StartDelegationInput){
-		"沒有冪等鍵":    func(in *StartDelegationInput) { in.IdempotencyKey = "" },
 		"不認得的理由":   func(in *StartDelegationInput) { in.Reason = "seller_request" },
 		"沒有案件編號":   func(in *StartDelegationInput) { in.CaseReference = "" },
 		"案件編號太短":   func(in *StartDelegationInput) { in.CaseReference = "HK1" },
 		"沒有能力":     func(in *StartDelegationInput) { in.Capabilities = nil },
 		"不認得的能力":   func(in *StartDelegationInput) { in.Capabilities = []Capability{"orders.refund"} },
-		"重複的能力":    func(in *StartDelegationInput) { in.Capabilities = []Capability{"products.read", "products.read"} },
+		"重複的能力":    func(in *StartDelegationInput) { in.Capabilities = []Capability{"PRODUCTS_READ", "PRODUCTS_READ"} },
 		"TTL 是零":   func(in *StartDelegationInput) { in.TTLSeconds = 0 },
 		"TTL 超過上限": func(in *StartDelegationInput) { in.TTLSeconds = 1801 },
 	}
@@ -383,66 +382,26 @@ func TestSessionCaseReferenceIsNotNullInSchema(t *testing.T) {
 	}
 }
 
-func TestStartDelegationReplay(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	in := startInput(admin, testStore, "ik-1")
-	first := f.create(t, in)
-
-	f.now = f.now.Add(5 * time.Second)
-	in.Capabilities = []Capability{CapabilityProductsWrite, model.CapabilityProductsRead}
-	again := f.create(t, in)
-	if again.Session.ID != first.Session.ID || again.HandoffCode == first.HandoffCode {
-		t.Fatalf("重放 = %+v", again)
-	}
-	_, err := f.m.RedeemDelegationHandoff(ctx, first.HandoffCode)
-	wantDenial(t, err, DenialHandoffInvalid)
-	redeemed, err := f.m.RedeemDelegationHandoff(ctx, again.HandoffCode)
-	if err != nil || !strings.HasPrefix(redeemed.Credential, "dops_") {
-		t.Fatalf("新的 handoff = %+v, %v", redeemed, err)
-	}
-	_, err = f.m.RedeemDelegationHandoff(ctx, again.HandoffCode)
-	wantDenial(t, err, DenialHandoffInvalid)
-	changed := startInput(admin, testStore, "ik-1")
-	changed.CaseReference = "HK-2026-0928"
-	_, err = f.m.StartDelegation(ctx, changed)
-	wantDenial(t, err, DenialIdempotencyKeyReused)
-	_, err = f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-2"))
-	wantDenial(t, err, DenialActorBusy)
-
-	replayed := f.create(t, startInput(admin, testStore, "ik-1"))
-	if replayed.Session.ID != first.Session.ID || replayed.HandoffCode != "" {
-		t.Fatalf("已兌換後重放 = %+v", replayed)
-	}
-	_, err = f.m.RedeemDelegationHandoff(ctx, replayed.HandoffCode)
-	wantDenial(t, err, DenialHandoffInvalid)
-	if n := f.count(t, `SELECT count(*) FROM delegation.delegated_operation_sessions WHERE id = $1 AND credential_hash = $2 AND handoff_code_hash IS NULL`, first.Session.ID, tokenHash(redeemed.Credential)); n != 1 {
-		t.Fatalf("重放後原憑證 hash 的列數 = %d", n)
-	}
-	if _, err := f.m.ResolveDelegation(ctx, redeemed.Credential, false); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestConcurrentStartsWithOneKeyShareASession(t *testing.T) {
+func TestConcurrentStartsForOneStoreCreateOneSession(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	const n = 5
 	var wg sync.WaitGroup
-	results := make([]StartedDelegation, n)
 	errs := make([]error, n)
 	for i := range n {
-		wg.Go(func() { results[i], errs[i] = f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-1")) })
+		wg.Go(func() { _, errs[i] = f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-1")) })
 	}
 	wg.Wait()
-	for i := range n {
-		if errs[i] != nil || results[i].Session.ID != results[0].Session.ID {
-			t.Fatalf("第 %d 個 = %+v, %v", i, results[i], errs[i])
+	succeeded := 0
+	for _, err := range errs {
+		if err == nil {
+			succeeded++
 		}
+	}
+	if succeeded != 1 {
+		t.Fatalf("%d 個成功，預期 1：%v", succeeded, errs)
 	}
 	if c := f.count(t, `SELECT count(*) FROM delegation.delegated_operation_sessions`); c != 1 {
 		t.Fatalf("%d 列，預期 1", c)
@@ -966,7 +925,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, confirmed_at, biz_code, failure_reason)
-			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'orders.read', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
+			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
 			        $7, CASE WHEN $6 = 'PENDING' THEN NULL ELSE $7::timestamptz END, CASE WHEN $6 = 'FAILED' THEN 9280 END, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err
@@ -1054,7 +1013,7 @@ func (f *fixture) history(t *testing.T, admin, storeID int64) AuthorizationHisto
 func change(admin, storeID int64, key string, caps ...Capability) DelegationAuthorizationChange {
 	return DelegationAuthorizationChange{
 		AdminID: admin, StoreID: storeID, Source: model.AuthorizationContract, SourceReference: "CT-2026-0927",
-		Capabilities: caps, OperationReason: "合約簽署", IdempotencyKey: key, RequestID: "req", CorrelationID: "corr",
+		Capabilities: caps, OperationReason: "合約簽署", RequestID: "req", CorrelationID: "corr",
 	}
 }
 
@@ -1073,7 +1032,7 @@ func TestGrantAndReinstateUseOneRow(t *testing.T) {
 	}
 
 	f.now = f.now.Add(time.Minute)
-	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "合約到期", IdempotencyKey: "r1"}); err != nil {
+	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "合約到期"}); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(time.Minute)
@@ -1116,55 +1075,35 @@ func TestMissingApproverDoesNotRollBackAuthorizationWrites(t *testing.T) {
 	}
 }
 
-func TestAuthorizationReplays(t *testing.T) {
+func TestRevokingAnAlreadyRevokedAuthorizationChangesNothing(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	in := change(admin, testStore, "g1", model.CapabilityProductsRead)
-	first, err := f.m.GrantDelegationAuthorization(ctx, in)
-	if err != nil {
+	if _, err := f.m.GrantDelegationAuthorization(ctx, change(admin, testStore, "", model.CapabilityProductsRead)); err != nil {
 		t.Fatal(err)
 	}
-	in.OperationReason = "換個說法重試"
-	if replay, err := f.m.GrantDelegationAuthorization(ctx, in); err != nil || replay.Outcome != model.GrantCreated || replay.Authorization.ID != first.Authorization.ID {
-		t.Fatalf("重放 = %+v, %v", replay, err)
-	}
-	_, err = f.m.GrantDelegationAuthorization(ctx, change(admin, testStore, "g1", model.CapabilityPostsRead))
-	wantDenial(t, err, DenialIdempotencyKeyReused)
-
 	f.now = f.now.Add(time.Minute)
-	upd := change(admin, testStore, "u1", model.CapabilityOrdersRead, model.CapabilityPostsRead)
+	upd := change(admin, testStore, "", model.CapabilityOrdersRead, model.CapabilityPostsRead)
 	updated, err := f.m.UpdateDelegationAuthorization(ctx, upd)
 	if err != nil || !sameCapabilitySet(updated.Capabilities, upd.Capabilities) {
 		t.Fatalf("調整 = %+v, %v", updated, err)
 	}
-	f.now = f.now.Add(time.Minute)
-	if replay, err := f.m.UpdateDelegationAuthorization(ctx, upd); err != nil || !replay.UpdatedAt.Equal(updated.UpdatedAt) {
-		t.Fatalf("調整的重放 = %+v, %v", replay, err)
-	}
-	_, err = f.m.UpdateDelegationAuthorization(ctx, change(admin, testStore, "g1", model.CapabilityOrdersRead))
-	wantDenial(t, err, DenialIdempotencyKeyReused)
-	if _, err := f.m.UpdateDelegationAuthorization(ctx, change(admin, testStore, "u2", model.CapabilityOrdersRead)); err != nil {
-		t.Fatal(err)
-	}
 	h := f.history(t, admin, testStore)
-	if h.Total != 3 || !sameCapabilitySet(h.Entries[0].CapabilitiesBefore, upd.Capabilities) ||
-		!slices.Equal(h.Entries[1].CapabilitiesBefore, []Capability{model.CapabilityProductsRead}) {
+	if h.Total != 2 || !sameCapabilitySet(h.Entries[0].CapabilitiesBefore, []Capability{model.CapabilityProductsRead}) {
 		t.Fatalf("歷史 = %+v", h)
 	}
-
 	f.now = f.now.Add(time.Minute)
-	r1, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "合約到期", IdempotencyKey: "r1"})
+	r1, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "合約到期"})
 	if err != nil || r1.AlreadyRevoked || r1.RevokedSessions == nil || len(r1.RevokedSessions) != 0 {
 		t.Fatalf("撤回 = %+v, %v", r1, err)
 	}
 	f.now = f.now.Add(time.Minute)
-	r2, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "另一個理由", IdempotencyKey: "r2"})
+	r2, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "另一個理由"})
 	if err != nil || !r2.AlreadyRevoked || !r2.Authorization.RevokedAt.Equal(*r1.Authorization.RevokedAt) || *r2.Authorization.RevokeReason != "合約到期" ||
 		*r2.Authorization.RevokedByDisplayName != "ops@hawkr.example" {
 		t.Fatalf("第二次撤回 = %+v, %v", r2, err)
 	}
-	if h := f.history(t, admin, testStore); h.Total != 4 {
+	if h := f.history(t, admin, testStore); h.Total != 3 {
 		t.Fatalf("歷史 %d 列", h.Total)
 	}
 }
@@ -1305,7 +1244,7 @@ func TestStatusFilterIsATotalPartition(t *testing.T) {
 	}
 	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.seller_delegation_authorizations
 		(id, target_store_id, source, source_reference, granted_capabilities, effective_from, approved_by_admin_id, approved_at)
-		VALUES ($1, $2, 'TICKET', 'TICKET-2026-1', '{posts.read}', $3, $4, $3)`, uuid.NewV7(), testStore+3, f.now.Add(24*time.Hour), admin); err != nil {
+		VALUES ($1, $2, 'TICKET', 'TICKET-2026-1', '{POSTS_READ}', $3, $4, $3)`, uuid.NewV7(), testStore+3, f.now.Add(24*time.Hour), admin); err != nil {
 		t.Fatal(err)
 	}
 	f.now = until
@@ -1443,7 +1382,7 @@ func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) 
 	}
 	wantInvalid := func(what string, err error) {
 		t.Helper()
-		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "products.read") {
+		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "PRODUCTS_READ") {
 			t.Fatalf("%s: err = %v", what, err)
 		}
 	}
@@ -1456,5 +1395,50 @@ func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) 
 	wantInvalid("start", err)
 	if _, err := f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-2", model.CapabilityProductsRead, CapabilityProductsWrite)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+	f.grant(t, admin, testStore, model.CapabilityProductsRead, CapabilityProductsWrite)
+	live := f.start(t, startInput(admin, testStore, "ik-d92"))
+
+	resolve := func() DelegationSession {
+		t.Helper()
+		s, err := f.m.ResolveDelegation(ctx, live.Credential, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	if s := resolve(); !sameCapabilitySet(s.Capabilities, []Capability{model.CapabilityProductsRead, CapabilityProductsWrite}) {
+		t.Fatalf("降級前的有效能力 = %v", s.Capabilities)
+	}
+	caller := func(c Capability) DelegatedCaller {
+		return DelegatedCaller{Session: resolve(), Method: DelegatedMethod{Capability: c, Action: AuditProductUpdate, Resource: ResourceProduct}}
+	}
+	if err := f.m.AuthorizeDelegated(ctx, caller(CapabilityProductsWrite)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.m.UpdateDelegationAuthorization(ctx, change(admin, testStore, "", model.CapabilityProductsRead)); err != nil {
+		t.Fatal(err)
+	}
+	s := resolve()
+	if s.Status != DelegationActive || !sameCapabilitySet(s.Capabilities, []Capability{model.CapabilityProductsRead}) {
+		t.Fatalf("降級後 = %v %v", s.Status, s.Capabilities)
+	}
+	wantDenial(t, f.m.AuthorizeDelegated(ctx, caller(CapabilityProductsWrite)), DenialCapabilityDenied)
+	if err := f.m.AuthorizeDelegated(ctx, caller(model.CapabilityProductsRead)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.m.UpdateDelegationAuthorization(ctx, change(admin, testStore, "", model.CapabilityProductsRead, CapabilityProductsWrite, model.CapabilityPostsRead)); err != nil {
+		t.Fatal(err)
+	}
+	if s := resolve(); !sameCapabilitySet(s.Capabilities, []Capability{model.CapabilityProductsRead, CapabilityProductsWrite}) {
+		t.Fatalf("調高授權不能讓進行中的工作階段多出能力：%v", s.Capabilities)
 	}
 }

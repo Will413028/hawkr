@@ -139,7 +139,6 @@ type DelegationAuthorizationChange struct {
 	EffectiveUntil *time.Time
 
 	OperationReason string
-	IdempotencyKey  string
 	RequestID       string
 	CorrelationID   string
 }
@@ -153,10 +152,9 @@ type DelegationAuthorizationRevocation struct {
 	AdminID int64
 	StoreID int64
 
-	Reason         string
-	IdempotencyKey string
-	RequestID      string
-	CorrelationID  string
+	Reason        string
+	RequestID     string
+	CorrelationID string
 }
 
 type RevokedAuthorization struct {

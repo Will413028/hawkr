@@ -7,7 +7,7 @@
   "check_a": [
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 16713,
+      "line_hint": 15009,
       "key": "acceptedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -15,7 +15,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 12537,
+      "line_hint": 11356,
       "key": "actorAccountId",
       "direction": "spec",
       "count": 2,
@@ -23,7 +23,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 1722,
+      "line_hint": 833,
       "key": "actor_account_id",
       "direction": "spec",
       "count": 1,
@@ -31,7 +31,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14902,
+      "line_hint": 13221,
       "key": "approvedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -39,7 +39,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 15876,
+      "line_hint": 14182,
       "key": "createdByAccountId",
       "direction": "spec",
       "count": 1,
@@ -47,7 +47,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 14919,
+      "line_hint": 13238,
       "key": "requestedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -55,7 +55,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 12504,
+      "line_hint": 11323,
       "key": "reviewedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -63,15 +63,15 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 13902,
+      "line_hint": 12629,
       "key": "sellerAccountId",
       "direction": "spec",
-      "count": 2,
+      "count": 1,
       "reason": "規格描述的是現有 wire，與 admin_delegated_audit.go、admin_delegation.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 12521,
+      "line_hint": 11340,
       "key": "submittedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -79,7 +79,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_delegated_audit.go",
-      "line_hint": 29,
+      "line_hint": 17,
       "key": "sellerAccountId",
       "direction": "outbound",
       "count": 1,
@@ -87,7 +87,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_delegation.go",
-      "line_hint": 43,
+      "line_hint": 28,
       "key": "sellerAccountId",
       "direction": "outbound",
       "count": 1,
@@ -95,7 +95,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 178,
+      "line_hint": 151,
       "key": "actorAccountId",
       "direction": "outbound",
       "count": 1,
@@ -103,7 +103,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 110,
+      "line_hint": 92,
       "key": "reviewedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -111,7 +111,7 @@
     },
     {
       "file": "gateway/internal/handler/admin_product_certification.go",
-      "line_hint": 98,
+      "line_hint": 81,
       "key": "submittedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -119,7 +119,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_admin.go",
-      "line_hint": 1446,
+      "line_hint": 1418,
       "key": "actor_account_id",
       "direction": "swagger",
       "count": 1,
@@ -127,7 +127,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 374,
+      "line_hint": 362,
       "key": "acceptedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -135,7 +135,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 92,
+      "line_hint": 91,
       "key": "actorAccountId",
       "direction": "outbound",
       "count": 1,
@@ -143,7 +143,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 283,
+      "line_hint": 277,
       "key": "approvedByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -151,7 +151,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 330,
+      "line_hint": 319,
       "key": "createdByAccountId",
       "direction": "outbound",
       "count": 1,
@@ -159,7 +159,7 @@
     },
     {
       "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 282,
+      "line_hint": 276,
       "key": "requestedByAccountId",
       "direction": "outbound",
       "count": 1,

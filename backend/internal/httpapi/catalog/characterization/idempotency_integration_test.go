@@ -153,7 +153,7 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store int64, caps ...
 	}
 	started, err := m.delegation.StartDelegation(ctx, delegation.StartDelegationInput{
 		AdminID: a.Principal.ID, StoreID: store, Reason: delegation.ReasonSellerRequest, CaseReference: "HK-2026-" + key,
-		Capabilities: caps, TTLSeconds: 1800, IdempotencyKey: "start-" + key, RequestID: "start-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
+		Capabilities: caps, TTLSeconds: 1800, RequestID: "start-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
 	})
 	if err != nil {
 		t.Fatal(err)

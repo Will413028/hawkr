@@ -203,7 +203,7 @@ func TestAuthorityLostByDirectDataChangeCancelsAtRun(t *testing.T) {
 			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET revoked_at = $2, revoked_by_admin_id = $3, revoke_reason = '直接改資料' WHERE target_store_id = $1`, sc.storeID, f.now, sc.admin)
 		}},
 		{"授權不再含 posts.publish", func(t *testing.T, f *fixture, sc scheduler) {
-			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET granted_capabilities = ARRAY['products.read'] WHERE target_store_id = $1`, sc.storeID)
+			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET granted_capabilities = ARRAY['PRODUCTS_READ'] WHERE target_store_id = $1`, sc.storeID)
 		}},
 		{"管理員資格被刪", func(t *testing.T, f *fixture, sc scheduler) {
 			f.exec(t, `DELETE FROM delegation.admin_eligibilities WHERE admin_id = $1`, sc.admin)

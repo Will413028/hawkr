@@ -322,16 +322,16 @@ func (r *delegatedRig) calls(t *testing.T) map[string]func() error {
 func TestEveryDelegatedMethodDeclaresItsCapabilityAndAuditAction(t *testing.T) {
 	t.Parallel()
 	want := map[string]moddelegation.DelegatedMethod{
-		catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Capability: "products.read", Action: "PRODUCT_READ", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Capability: "products.read", Action: "PRODUCT_READ", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Capability: "products.read", Action: "PRODUCT_READ", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Capability: "products.write", Action: "PRODUCT_CREATE", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Capability: "products.write", Action: "PRODUCT_UPDATE", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Capability: "products.publish", Action: "PRODUCT_PUBLISH", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Capability: "products.delete", Action: "PRODUCT_DELETE", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Capability: "products.write", Action: "PRODUCT_STOCK_ADJUST", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Capability: "products.write", Action: "PRODUCT_STOCK_SET", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Capability: "products.publish", Action: "PRODUCT_BATCH_UNPUBLISH", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_CREATE", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_UPDATE", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Capability: "PRODUCTS_PUBLISH", Action: "PRODUCT_PUBLISH", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Capability: "PRODUCTS_DELETE", Action: "PRODUCT_DELETE", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_STOCK_ADJUST", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_STOCK_SET", Resource: "PRODUCT"},
+		catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Capability: "PRODUCTS_PUBLISH", Action: "PRODUCT_BATCH_UNPUBLISH", Resource: "PRODUCT"},
 	}
 	if len(want) != len(DelegatedDeclaration.Methods) {
 		t.Fatalf("宣告 %d 個方法，預期 %d 個", len(DelegatedDeclaration.Methods), len(want))

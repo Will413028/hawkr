@@ -31,18 +31,18 @@ const (
 type Capability string
 
 const (
-	CapabilityStorefrontRead  Capability = "storefront.read"
-	CapabilityStorefrontWrite Capability = "storefront.write"
-	CapabilityProductsRead    Capability = "products.read"
-	CapabilityProductsWrite   Capability = "products.write"
-	CapabilityProductsPublish Capability = "products.publish"
-	CapabilityProductsDelete  Capability = "products.delete"
-	CapabilityPostsRead       Capability = "posts.read"
-	CapabilityPostsWrite      Capability = "posts.write"
-	CapabilityPostsPublish    Capability = "posts.publish"
-	CapabilityOrdersRead      Capability = "orders.read"
+	CapabilityStorefrontRead  Capability = "STOREFRONT_READ"
+	CapabilityStorefrontWrite Capability = "STOREFRONT_WRITE"
+	CapabilityProductsRead    Capability = "PRODUCTS_READ"
+	CapabilityProductsWrite   Capability = "PRODUCTS_WRITE"
+	CapabilityProductsPublish Capability = "PRODUCTS_PUBLISH"
+	CapabilityProductsDelete  Capability = "PRODUCTS_DELETE"
+	CapabilityPostsRead       Capability = "POSTS_READ"
+	CapabilityPostsWrite      Capability = "POSTS_WRITE"
+	CapabilityPostsPublish    Capability = "POSTS_PUBLISH"
+	CapabilityOrdersRead      Capability = "ORDERS_READ"
 
-	CapabilityMediaUpload Capability = "media.upload"
+	CapabilityMediaUpload Capability = "MEDIA_UPLOAD"
 )
 
 func Capabilities() []Capability {
@@ -56,6 +56,16 @@ func Capabilities() []Capability {
 
 func DefaultCapabilities() []Capability {
 	return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete })
+}
+
+func IntersectCapabilities(held, granted []Capability) []Capability {
+	out := make([]Capability, 0, len(held))
+	for _, c := range held {
+		if slices.Contains(granted, c) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func (c Capability) Valid() bool { return slices.Contains(Capabilities(), c) }

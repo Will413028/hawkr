@@ -226,10 +226,6 @@ func enumLabel(enumName, value string) string {
 		return codemeta.ProductStatusLabel(value)
 	case "OrderStatus":
 		return codemeta.OrderStatusLabel(value)
-	case "DelegationAuditAction":
-		return codemeta.DelegationAuditActionLabel(value)
-	case "DelegationReasonCode":
-		return codemeta.DelegationReasonCodeLabel(value)
 	case "CertificationType":
 		return codemeta.CertificationTypeLabel(value)
 	default:

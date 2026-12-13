@@ -5,7 +5,7 @@ INSERT INTO delegation.delegated_operation_sessions (
     actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
     reason_code, reason_label, case_reference, capabilities,
     issued_at, expires_at, last_active_at, status,
-    idempotency_key, create_request_id, create_correlation_id, create_user_agent,
+    create_request_id, create_correlation_id, create_user_agent,
     created_at, updated_at
 ) VALUES (
     sqlc.arg(display_code), sqlc.arg(handoff_code_hash),
@@ -14,7 +14,7 @@ INSERT INTO delegation.delegated_operation_sessions (
     sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     sqlc.arg(reason_code), sqlc.arg(reason_label), sqlc.arg(case_reference), sqlc.arg(capabilities)::text[],
     sqlc.arg(issued_at)::timestamptz, sqlc.arg(expires_at)::timestamptz, sqlc.arg(issued_at)::timestamptz, 'ACTIVE',
-    sqlc.arg(idempotency_key), sqlc.arg(request_id), sqlc.arg(correlation_id),
+    sqlc.arg(request_id), sqlc.arg(correlation_id),
     sqlc.narg(user_agent), sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz
 )
 ON CONFLICT DO NOTHING
@@ -22,10 +22,6 @@ RETURNING *;
 
 -- name: GetDelegationSession :one
 SELECT * FROM delegation.delegated_operation_sessions WHERE id = $1;
-
--- name: GetDelegationSessionByIdempotencyKey :one
-SELECT * FROM delegation.delegated_operation_sessions
-WHERE actor_admin_id = sqlc.arg(actor_admin_id) AND idempotency_key = sqlc.arg(idempotency_key);
 
 -- name: GetDelegationSessionByCredential :one
 SELECT * FROM delegation.delegated_operation_sessions WHERE credential_hash = $1;
@@ -118,12 +114,6 @@ WHERE id = sqlc.arg(id) AND actor_admin_id = sqlc.arg(actor_admin_id)
   AND status = 'ACTIVE' AND ended_at IS NULL
   AND sqlc.arg(now)::timestamptz < expires_at
   AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING *;
-
--- name: ReissueDelegationHandoff :one
-UPDATE delegation.delegated_operation_sessions
-SET handoff_code_hash = sqlc.arg(handoff_code_hash), handoff_expires_at = sqlc.arg(handoff_expires_at)::timestamptz
-WHERE id = sqlc.arg(id) AND credential_hash IS NULL
 RETURNING *;
 
 -- name: EndActiveDelegationsOfActor :many

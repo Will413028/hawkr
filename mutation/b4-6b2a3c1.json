@@ -64,24 +64,6 @@
       "why": "共用文案目錄接受 reasons 段，reason 句子可能出現在 client 的 TS 輸出"
     },
     {
-      "id": "gateway-audit-filter-drops-a-product-action",
-      "stack": "go:backend/gateway",
-      "file": "backend/gateway/internal/codemeta/codemeta.go",
-      "old": "\"PRODUCT_STOCK_SET\": {}, ",
-      "new": "",
-      "test": "internal/codemeta ^TestDelegationAuditActionFilterKnowsTheProductActionsAddedWithTheCatalogMigration$",
-      "why": "gateway 的稽核動作篩選集少了 PRODUCT_STOCK_SET，該動作的篩選被當成未知值拒絕"
-    },
-    {
-      "id": "gateway-audit-filter-drops-media-upload",
-      "stack": "go:backend/gateway",
-      "file": "backend/gateway/internal/codemeta/codemeta.go",
-      "old": "\"AUDIT_CORRECTION\": {}, \"MEDIA_UPLOAD\": {},",
-      "new": "\"AUDIT_CORRECTION\": {},",
-      "test": "internal/codemeta ^TestDelegationAuditActionFilterKnowsTheProductActionsAddedWithTheCatalogMigration$",
-      "why": "gateway 的稽核動作篩選集少了 MEDIA_UPLOAD，該動作的篩選被當成未知值拒絕"
-    },
-    {
       "id": "apperr-literals-reasoned-not-exempt",
       "stack": "go",
       "file": "backend/internal/arch/apperr_literals.go",

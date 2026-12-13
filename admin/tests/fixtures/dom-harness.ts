@@ -180,7 +180,7 @@ export async function settle(queryClient: QueryClient) {
 	};
 	const deadline = Date.now() + 20000;
 	while (!done()) {
-		assert.ok(Date.now() < deadline, "查詢在 5 秒內沒有完成");
+		assert.ok(Date.now() < deadline, "查詢在 20 秒內沒有完成");
 		await React.act(async () => {
 			await new Promise((resolve) => setTimeout(resolve, 1));
 		});

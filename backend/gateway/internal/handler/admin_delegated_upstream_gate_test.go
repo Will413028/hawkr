@@ -237,7 +237,7 @@ func TestDelegatedHandlers_UpstreamErrorBranchesRestoreBizCode(t *testing.T) {
 		}
 	}
 
-	const minSites = 23
+	const minSites = 14
 	if len(sites) < minSites {
 		t.Fatalf("只掃到 %d 個上游呼叫點（< %d）——比對器八成失準了，此時的綠燈是假的", len(sites), minSites)
 	}

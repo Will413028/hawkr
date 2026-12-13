@@ -13,7 +13,7 @@ import (
 
 const specPath = "../../../api/openapi/openapi.yaml"
 
-const maxRESTOperations = 173
+const maxRESTOperations = 161
 
 const (
 	notAnnotatedDelegated = "代行營運（delegatedHandle 註冊）的 handler 沒有 swag 註解"
@@ -24,8 +24,6 @@ const (
 )
 
 var routesNotInSpec = map[string]string{
-	"GET /api/v1/admin/delegated-operations/{}/audit-logs":                  notAnnotatedDelegated,
-	"GET /api/v1/admin/delegated-operations/{}/summary":                     notAnnotatedDelegated,
 	"GET /api/v1/admin/delegated-operations/current/summary":                notAnnotatedDelegated,
 	"GET /api/v1/admin/sellers/{}/orders/{}":                                notAnnotatedDelegated,
 	"GET /api/v1/admin/sellers/{}/orders/{}/recipient-contact":              notAnnotatedDelegated,

@@ -511,25 +511,6 @@
 
 ---
 
-## DelegationReasonCode
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No（ADM 以 opaque id 規則驗證並原字串回音比對，中文標籤由 preflight 下發 reason.label，前端不寫死）
-- **使用服務**: account, gateway
-- **DB 儲存欄位**: admin_operation_sessions.reason_code（VARCHAR(50)，存 Value）
-- **說明**: 管理員建立代行工作階段時必選的事由。Value 是小寫 snake_case（不同於多數 CodeMeta enum 的 UPPER_SNAKE）：ADM 以 opaque id 規則驗證並原字串回音比對，值一旦大寫化就 502。caseReferenceRequired 不是本 enum 的欄位，由 delegation 模組的純函式決定後隨 preflight 下發；CodeMeta enum 內禁止放業務輔助邏輯。Label 是後端唯一來源（preflight 的 reason.label 與 admin_operation_sessions.reason_label 都取自這裡），改這一格即全站生效。詳見 [56 §6.5.3](../detailed-design/56-delegated-operations-detailed-design.md)。
-- **歷史背景**: 2026-08 新建，隨 56 號代行營運上線。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| SELLER_REQUEST | SELLER_REQUEST | seller_request | 賣家請求（管理員記錄） | 需附案件參考。本平台沒有工單系統、賣家也沒有向平台提出請求並留痕的管道，這個事由是管理員的自我宣告，措辭不得暗示它是委託證據 |
-| PLATFORM_MAINTENANCE | PLATFORM_MAINTENANCE | platform_maintenance | 平台維護 | 需附案件參考（#2749 起）。原本是三者中唯一的豁免，而全 repo 找不到任何理由；同一份設計在授權層對 `platform_policy` 並不豁免（`source_reference` 為 NOT NULL） |
-| CONTENT_GOVERNANCE | CONTENT_GOVERNANCE | content_governance | 內容治理 | 需附案件參考 |
-
----
-
 ## ProcurementArtifactType
 
 - **類別**: 業務類型碼

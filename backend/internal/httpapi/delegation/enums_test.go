@@ -91,8 +91,8 @@ func TestCheckStoredCodesRejectsADisagreeingConstraint(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	c = exactConstraints()
-	c["delegated_operation_sessions_capabilities_check"] = append(c["delegated_operation_sessions_capabilities_check"], "orders.write")
-	if err := CheckStoredCodes(context.Background(), c); err == nil || !strings.Contains(err.Error(), "orders.write") {
+	c["delegated_operation_sessions_capabilities_check"] = append(c["delegated_operation_sessions_capabilities_check"], "ORDERS_WRITE")
+	if err := CheckStoredCodes(context.Background(), c); err == nil || !strings.Contains(err.Error(), "ORDERS_WRITE") {
 		t.Fatalf("err = %v", err)
 	}
 }

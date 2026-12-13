@@ -41,20 +41,6 @@ var AuditActionDeclarations = map[dpb.AuditAction]moddelegation.AuditAction{
 	dpb.AuditAction_AUDIT_ACTION_MEDIA_UPLOAD:            moddelegation.AuditMediaUpload,
 }
 
-var CapabilityDeclarations = map[dpb.Capability]moddelegation.Capability{
-	dpb.Capability_CAPABILITY_STOREFRONT_READ:  moddelegation.CapabilityStorefrontRead,
-	dpb.Capability_CAPABILITY_STOREFRONT_WRITE: moddelegation.CapabilityStorefrontWrite,
-	dpb.Capability_CAPABILITY_PRODUCTS_READ:    moddelegation.CapabilityProductsRead,
-	dpb.Capability_CAPABILITY_PRODUCTS_WRITE:   moddelegation.CapabilityProductsWrite,
-	dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH: moddelegation.CapabilityProductsPublish,
-	dpb.Capability_CAPABILITY_PRODUCTS_DELETE:  moddelegation.CapabilityProductsDelete,
-	dpb.Capability_CAPABILITY_POSTS_READ:       moddelegation.CapabilityPostsRead,
-	dpb.Capability_CAPABILITY_POSTS_WRITE:      moddelegation.CapabilityPostsWrite,
-	dpb.Capability_CAPABILITY_POSTS_PUBLISH:    moddelegation.CapabilityPostsPublish,
-	dpb.Capability_CAPABILITY_ORDERS_READ:      moddelegation.CapabilityOrdersRead,
-	dpb.Capability_CAPABILITY_MEDIA_UPLOAD:     moddelegation.CapabilityMediaUpload,
-}
-
 func auditActionToProto(a moddelegation.AuditAction) dpb.AuditAction {
 	for p, s := range AuditActionDeclarations {
 		if s == a {
@@ -69,16 +55,11 @@ func auditActionFromProto(a dpb.AuditAction) moddelegation.AuditAction {
 }
 
 func capabilityToProto(c moddelegation.Capability) dpb.Capability {
-	for p, s := range CapabilityDeclarations {
-		if s == c {
-			return p
-		}
-	}
-	return dpb.Capability_CAPABILITY_UNSPECIFIED
+	return rpc.EnumToProto[dpb.Capability](c)
 }
 
 func capabilityFromProto(c dpb.Capability) moddelegation.Capability {
-	return CapabilityDeclarations[c]
+	return rpc.EnumFromProto[moddelegation.Capability](c)
 }
 
 func capabilitiesToProto(cs []moddelegation.Capability) []dpb.Capability {
@@ -127,20 +108,11 @@ func actionCodes() []string {
 	return out
 }
 
-func capabilityCodes() []string {
-	out := make([]string, 0, len(CapabilityDeclarations))
-	for _, s := range CapabilityDeclarations {
-		out = append(out, string(s))
-	}
-	slices.Sort(out)
-	return out
-}
-
 var storedChecks = []storedCheck{
 	{"admin_operation_audit_logs_action_check", "AuditAction", actionCodes},
-	{"admin_operation_audit_logs_capability_check", "Capability", capabilityCodes},
-	{"delegated_operation_sessions_capabilities_check", "Capability", capabilityCodes},
-	{"seller_delegation_authorizations_capabilities_check", "Capability", capabilityCodes},
+	{"admin_operation_audit_logs_capability_check", "Capability", strs(moddelegation.Capabilities())},
+	{"delegated_operation_sessions_capabilities_check", "Capability", strs(moddelegation.Capabilities())},
+	{"seller_delegation_authorizations_capabilities_check", "Capability", strs(moddelegation.Capabilities())},
 	{"admin_operation_audit_logs_resource_type_check", "AuditResourceType", strs(moddelegation.AuditResourceTypes())},
 	{"admin_operation_audit_logs_result_check", "AuditResult", strs(moddelegation.AuditResults())},
 	{"admin_operation_audit_logs_risk_level_check", "RiskLevel", strs(moddelegation.RiskLevels())},
@@ -182,10 +154,7 @@ func CheckEnums() error {
 		s, ok := AuditActionDeclarations[dpb.AuditAction(n)]
 		return string(s), ok
 	}, func(name string) string { return name }, strs(moddelegation.AuditActions())())...)
-	problems = append(problems, declarationProblems("Capability", dpb.Capability(0).Descriptor(), len(CapabilityDeclarations), func(n int32) (string, bool) {
-		s, ok := CapabilityDeclarations[dpb.Capability(n)]
-		return string(s), ok
-	}, func(name string) string { return strings.Replace(strings.ToLower(name), "_", ".", 1) }, strs(moddelegation.Capabilities())())...)
+	problems = append(problems, rpc.EnumMismatches[dpb.Capability](moddelegation.Capabilities())...)
 	problems = append(problems, rpc.EnumMismatches[dpb.AuditResourceType](moddelegation.AuditResourceTypes())...)
 	problems = append(problems, rpc.EnumMismatches[dpb.AuditResult](moddelegation.AuditResults())...)
 	problems = append(problems, rpc.EnumMismatches[dpb.RiskLevel](moddelegation.RiskLevels())...)

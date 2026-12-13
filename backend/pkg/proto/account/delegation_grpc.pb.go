@@ -19,27 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DelegationService_Preflight_FullMethodName                          = "/hawkr.account.DelegationService/Preflight"
-	DelegationService_CreateSession_FullMethodName                      = "/hawkr.account.DelegationService/CreateSession"
-	DelegationService_RedeemHandoff_FullMethodName                      = "/hawkr.account.DelegationService/RedeemHandoff"
-	DelegationService_GetCurrentSession_FullMethodName                  = "/hawkr.account.DelegationService/GetCurrentSession"
-	DelegationService_EndSession_FullMethodName                         = "/hawkr.account.DelegationService/EndSession"
-	DelegationService_RevokeSession_FullMethodName                      = "/hawkr.account.DelegationService/RevokeSession"
-	DelegationService_RevokeSessionsByActor_FullMethodName              = "/hawkr.account.DelegationService/RevokeSessionsByActor"
-	DelegationService_RecordAuditIntent_FullMethodName                  = "/hawkr.account.DelegationService/RecordAuditIntent"
-	DelegationService_ConfirmAuditResult_FullMethodName                 = "/hawkr.account.DelegationService/ConfirmAuditResult"
-	DelegationService_RecordAuditIntentBatch_FullMethodName             = "/hawkr.account.DelegationService/RecordAuditIntentBatch"
-	DelegationService_ConfirmAuditResultBatch_FullMethodName            = "/hawkr.account.DelegationService/ConfirmAuditResultBatch"
-	DelegationService_ListAuditLogs_FullMethodName                      = "/hawkr.account.DelegationService/ListAuditLogs"
-	DelegationService_GetSessionSummary_FullMethodName                  = "/hawkr.account.DelegationService/GetSessionSummary"
-	DelegationService_ListSessions_FullMethodName                       = "/hawkr.account.DelegationService/ListSessions"
-	DelegationService_ListAllAuditLogs_FullMethodName                   = "/hawkr.account.DelegationService/ListAllAuditLogs"
-	DelegationService_ListDelegationAuthorizations_FullMethodName       = "/hawkr.account.DelegationService/ListDelegationAuthorizations"
-	DelegationService_GetDelegationAuthorization_FullMethodName         = "/hawkr.account.DelegationService/GetDelegationAuthorization"
-	DelegationService_GrantDelegationAuthorization_FullMethodName       = "/hawkr.account.DelegationService/GrantDelegationAuthorization"
-	DelegationService_UpdateDelegationAuthorization_FullMethodName      = "/hawkr.account.DelegationService/UpdateDelegationAuthorization"
-	DelegationService_RevokeDelegationAuthorization_FullMethodName      = "/hawkr.account.DelegationService/RevokeDelegationAuthorization"
-	DelegationService_ListDelegationAuthorizationHistory_FullMethodName = "/hawkr.account.DelegationService/ListDelegationAuthorizationHistory"
+	DelegationService_RedeemHandoff_FullMethodName           = "/hawkr.account.DelegationService/RedeemHandoff"
+	DelegationService_GetCurrentSession_FullMethodName       = "/hawkr.account.DelegationService/GetCurrentSession"
+	DelegationService_EndSession_FullMethodName              = "/hawkr.account.DelegationService/EndSession"
+	DelegationService_RevokeSession_FullMethodName           = "/hawkr.account.DelegationService/RevokeSession"
+	DelegationService_RevokeSessionsByActor_FullMethodName   = "/hawkr.account.DelegationService/RevokeSessionsByActor"
+	DelegationService_RecordAuditIntent_FullMethodName       = "/hawkr.account.DelegationService/RecordAuditIntent"
+	DelegationService_ConfirmAuditResult_FullMethodName      = "/hawkr.account.DelegationService/ConfirmAuditResult"
+	DelegationService_RecordAuditIntentBatch_FullMethodName  = "/hawkr.account.DelegationService/RecordAuditIntentBatch"
+	DelegationService_ConfirmAuditResultBatch_FullMethodName = "/hawkr.account.DelegationService/ConfirmAuditResultBatch"
+	DelegationService_GetSessionSummary_FullMethodName       = "/hawkr.account.DelegationService/GetSessionSummary"
 )
 
 // DelegationServiceClient is the client API for DelegationService service.
@@ -51,16 +40,6 @@ const (
 // 全部 RPC 皆為 **internal-only**：唯一合法呼叫方是 Gateway，
 // 不對前端暴露、不經任何 public/app namespace。
 type DelegationServiceClient interface {
-	// 判定某位管理員此刻能否對某店家開始代行，並回傳可用 scope / reason 選項 / TTL。
-	// **必須唯讀且可安全重複呼叫**（前端每 30 秒、focus 與每次 create 前都會呼叫）。
-	//
-	//	不得寫入任何資料、不得產生稽核列、不得消耗冪等額度。
-	Preflight(ctx context.Context, in *PreflightRequest, opts ...grpc.CallOption) (*PreflightResponse, error)
-	// 建立短效代行工作階段，回傳 handoff code 與安全摘要；credential 只在兌換時簽發。
-	// 冪等鍵為 (actor_admin_id, idempotency_key)；同 key 重放回同一個 session，
-	//
-	//	並改簽一把新的 handoff code、覆蓋舊 hash。
-	CreateSession(ctx context.Context, in *CreateSessionRequest, opts ...grpc.CallOption) (*CreateSessionResponse, error)
 	// 兌換一次性 handoff code，取回該工作階段的 operation credential
 	//
 	//	（A29／設計書 §4.5「憑證跨 host 傳遞」；Gateway 側是 S6）。
@@ -150,8 +129,6 @@ type DelegationServiceClient interface {
 	//	INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
 	//	重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
 	ConfirmAuditResultBatch(ctx context.Context, in *ConfirmAuditResultBatchRequest, opts ...grpc.CallOption) (*ConfirmAuditResultBatchResponse, error)
-	// 稽核時間線查詢（UI 的「代行紀錄」頁）。唯讀。
-	ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -160,123 +137,6 @@ type DelegationServiceClient interface {
 	//	GET .../current/summary      → operation credential 授權，session_id 由 Gateway 反查（只回自己那一個）
 	//	**不新增第二支 RPC**：兩者的回應形狀與計算規則完全相同，分開會讓「零出貨零財務」有兩個實作。
 	GetSessionSummary(ctx context.Context, in *GetSessionSummaryRequest, opts ...grpc.CallOption) (*GetSessionSummaryResponse, error)
-	// ==================== 跨工作階段治理查詢（§11.3 P1） ====================
-	// 兩支都是治理回看：ListSessions 答「這段期間誰代行了哪些店」，ListAllAuditLogs
-	//
-	//	答「這家店／這位操作者跨工作階段做過什麼」。唯讀。
-	//
-	// 兩者刻意**不帶 actor_admin_id**，與上面兩支查詢 RPC 一致：身分由 Gateway 的
-	//
-	//	requireAdmin 承擔，這一層不做第二道判定。加一個用不到的 actor 欄位會讓下一個
-	//	人以為它是授權閘門，而它不是——真正的閘門在 Gateway。
-	//
-	// 也刻意**不吃 admin_accounts.delegation_enabled**：那把尺管的是「誰可以發起代行」，
-	//
-	//	回看已經發生的事是稽核，兩者不同問題。綁在一起會讓稽核角色查不到東西。
-	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
-	ListAllAuditLogs(ctx context.Context, in *ListAllAuditLogsRequest, opts ...grpc.CallOption) (*ListAllAuditLogsResponse, error)
-	// 授權列表（治理總覽）。唯讀。
-	// status 只有 ""／effective／ineffective 三值。{active, revoked, expired} 那種分類
-	//
-	//	會漏掉 effective_from 落在未來的列（維運 SQL 仍可能建），那些列不屬於任何一類
-	//	⇒ 篩選時靜默消失。二分是全覆蓋的；畫面要說明「為什麼無效」時讀該列的
-	//	revoked_at／effective_until 自己判斷。
-	//
-	// effective 由伺服端以 now() 逐列評估後放進投影，**前端不得自行從三個時間欄推導**。
-	ListDelegationAuthorizations(ctx context.Context, in *ListDelegationAuthorizationsRequest, opts ...grpc.CallOption) (*ListDelegationAuthorizationsResponse, error)
-	// 單店授權詳情（商家詳情頁的「代行授權」面板）。唯讀。
-	// 查無授權列**不是錯誤**：回 code=0 ＋ data.exists=false（照 seller.proto 的
-	//
-	//	GetActiveSellerSuspensionForAdmin「查無即空投影」慣例）。用 9286 表示「尚未開通」
-	//	會讓「這家店還沒開通」與「上游掛了」在前端長得一模一樣。
-	//
-	// ⚠️ **只查 store 級那一列，不得回落全域列**：全域列存在時會遮蔽所有店，治理畫面
-	//
-	//	若把它當成「這家店的設定」顯示，管理員會對著一列不屬於該店的授權按下撤回。
-	//	delegation 模組側要用 store 級專用查詢，**不要沿用工作階段建立路徑那一支**
-	//	（那支「不過濾有效性、含全域回落」是刻意的，改它會動到 Preflight 的判定）。
-	GetDelegationAuthorization(ctx context.Context, in *GetDelegationAuthorizationRequest, opts ...grpc.CallOption) (*GetDelegationAuthorizationResponse, error)
-	// 開通或重新開通一家店的代行授權。
-	// ⚠️ **uq_sda_store 的述詞是 WHERE target_store_id IS NOT NULL，不含 revoked_at
-	//
-	//	⇒ 每店終生一列**。因此復權只能 UPDATE 同一列，**不得 INSERT 第二列**；本 RPC
-	//	同時承載「首建」與「復權」，兩者在維運語意上本來就同義（都是重設
-	//	effective_from／approved_at／approved_by_admin_id ＝ 一次全新的授權）。
-	//	實際走了哪一條由回應的 outcome 回報，**不由呼叫方以旗標指定**。
-	//
-	// CAS（單句，rows 數即判定）：
-	//
-	//	INSERT … ON CONFLICT (target_store_id) WHERE target_store_id IS NOT NULL
-	//	  DO UPDATE SET … WHERE seller_delegation_authorizations.revoked_at IS NOT NULL
-	//	  RETURNING *
-	//	rows = 0 ⇒ 已存在有效授權 → 9285（不是例外、不是重試訊號）。
-	//
-	// ⚠️ **禁止先 SELECT 再決定 INSERT 或 UPDATE** —— 那是兩個管理員同時開通同一家店時
-	//
-	//	一個靜默覆蓋另一個的形狀。
-	//
-	// ⚠️ **也禁止「讓 DB 拋唯一鍵錯再 catch」** —— PostgreSQL 交易內任一句 SQL 失敗即
-	//
-	//	整個交易 aborted（25P02），catch 得到例外，但後續任何一句 SELECT 都會炸成 500。
-	//
-	// 授權列的寫入與稽核列的 INSERT **必須同一個交易**：分開就會出現「授權變了但沒有人
-	//
-	//	知道是誰改的」，而那正是本組 RPC 存在的理由。
-	//
-	// 不接受 effective_from，一律 now()：未來生效會長出「已建立但尚未生效」的第三態，
-	//
-	//	preflight／告警／UI 全部要跟著長，而沒有任何營運需求要它（DB 仍保留該能力給維運 SQL）。
-	//
-	// target_store_id 必填，**不開放由本 RPC 建立全域列**（uq_sda_global 那一列營運上禁建，
-	//
-	//	Runbook 把它列為「查到就要追查來源」的異常）。
-	GrantDelegationAuthorization(ctx context.Context, in *GrantDelegationAuthorizationRequest, opts ...grpc.CallOption) (*GrantDelegationAuthorizationResponse, error)
-	// 調整既有有效授權的範圍／依據／期限。**全量取代，不是 partial update**：
-	//
-	//	granted_capabilities 送什麼就是什麼，未送的欄位不會沿用舊值。
-	//
-	// CAS：UPDATE … WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//
-	//	rows = 0 時再以一句唯讀 SELECT 分辨成因：該列不存在 → 9286；已撤回 → 9264。
-	//	**不得把兩者合併成同一個模糊錯誤**——前者要引導去「開通」，後者要引導去「復權」。
-	//
-	// ⚠️ **與 Grant 分開是刻意的，不要合成一支 upsert**：兩者的 CAS 述詞恰好相反
-	//
-	//	（revoked_at IS NOT NULL vs IS NULL）。合成之後，管理員對著一張過時分頁按下
-	//	「調整範圍」，會把一個因故撤回的店**靜默復權**，而且沒有任何錯誤訊號。分開之後
-	//	這條路徑在 SQL 層就不可能發生 —— 這也是本組 RPC 不需要 revision 樂觀鎖的理由。
-	UpdateDelegationAuthorization(ctx context.Context, in *UpdateDelegationAuthorizationRequest, opts ...grpc.CallOption) (*UpdateDelegationAuthorizationResponse, error)
-	// 撤回一家店的代行授權。
-	// CAS：UPDATE … SET revoked_at = now(), revoked_by_admin_id = $2, revoke_reason = $3
-	//
-	//	    WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//	rows = 0 且該列存在 ⇒ 早已撤回，回**成功**且 already_revoked = true（照
-	//	RevokeSession「對已終態者仍回成功」）；該列不存在才是 9286。
-	//
-	// ⚠️ **冪等成功不得補寫第二列稽核**：稽核列記的是「發生了什麼」，第二次撤回什麼都
-	//
-	//	沒發生。同理 revoked_at／revoked_by_admin_id／revoke_reason 一律保留第一次的值。
-	//
-	// **同一個交易內連帶撤銷該店所有進行中的工作階段**，被撤銷的 id 回在 revoked_session_ids。
-	//
-	//	理由：Runbook 明定「撤回授權不會中止進行中的工作階段，須另走人工撤銷，兩者都做
-	//	才是完整的撤回」——把一個已知會被忘記的人工第二步留到 API 時代，等於交付一個
-	//	半殘的治理動作。⚠️ 這一段**必須與授權列同交易**：分開就留下「授權已撤回但代行
-	//	還在跑」的窗口，而那正是本欄要消除的東西。
-	//	revoked_session_ids 恆為陣列（無工作階段時為空陣列，不是 null）。
-	RevokeDelegationAuthorization(ctx context.Context, in *RevokeDelegationAuthorizationRequest, opts ...grpc.CallOption) (*RevokeDelegationAuthorizationResponse, error)
-	// 單店的授權變更歷程（delegation_authorization_audit_logs）。唯讀。
-	// 這張表存在的理由：uq_sda_store 每店一列 ⇒ 復權會就地覆蓋前一次撤回的
-	//
-	//	revoked_at／revoked_by_admin_id／revoke_reason，「這家店曾經被撤回過」在授權列上
-	//	不留任何痕跡。手寫 SQL 時代靠「source_reference 指向的依據文件能追溯前一次撤回」
-	//	勉強撐住，那是**人的流程保證**；有了介面之後改授權變成一次點擊，該保證失效。
-	//
-	// ⚠️ append-only：本表沒有任何 UPDATE／DELETE 路徑（連 updated_at 都不設）。
-	// 從未開通過的店回 9286，**不是空清單** —— 「查無此店的授權」與「有授權但沒改過」是
-	//
-	//	兩件事，而後者不可能發生：開通本身就會留下第一列 GRANT。
-	ListDelegationAuthorizationHistory(ctx context.Context, in *ListDelegationAuthorizationHistoryRequest, opts ...grpc.CallOption) (*ListDelegationAuthorizationHistoryResponse, error)
 }
 
 type delegationServiceClient struct {
@@ -285,26 +145,6 @@ type delegationServiceClient struct {
 
 func NewDelegationServiceClient(cc grpc.ClientConnInterface) DelegationServiceClient {
 	return &delegationServiceClient{cc}
-}
-
-func (c *delegationServiceClient) Preflight(ctx context.Context, in *PreflightRequest, opts ...grpc.CallOption) (*PreflightResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PreflightResponse)
-	err := c.cc.Invoke(ctx, DelegationService_Preflight_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) CreateSession(ctx context.Context, in *CreateSessionRequest, opts ...grpc.CallOption) (*CreateSessionResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CreateSessionResponse)
-	err := c.cc.Invoke(ctx, DelegationService_CreateSession_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func (c *delegationServiceClient) RedeemHandoff(ctx context.Context, in *RedeemHandoffRequest, opts ...grpc.CallOption) (*RedeemHandoffResponse, error) {
@@ -397,100 +237,10 @@ func (c *delegationServiceClient) ConfirmAuditResultBatch(ctx context.Context, i
 	return out, nil
 }
 
-func (c *delegationServiceClient) ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListAuditLogsResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ListAuditLogs_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *delegationServiceClient) GetSessionSummary(ctx context.Context, in *GetSessionSummaryRequest, opts ...grpc.CallOption) (*GetSessionSummaryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetSessionSummaryResponse)
 	err := c.cc.Invoke(ctx, DelegationService_GetSessionSummary_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListSessionsResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ListSessions_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) ListAllAuditLogs(ctx context.Context, in *ListAllAuditLogsRequest, opts ...grpc.CallOption) (*ListAllAuditLogsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListAllAuditLogsResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ListAllAuditLogs_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) ListDelegationAuthorizations(ctx context.Context, in *ListDelegationAuthorizationsRequest, opts ...grpc.CallOption) (*ListDelegationAuthorizationsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListDelegationAuthorizationsResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ListDelegationAuthorizations_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) GetDelegationAuthorization(ctx context.Context, in *GetDelegationAuthorizationRequest, opts ...grpc.CallOption) (*GetDelegationAuthorizationResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetDelegationAuthorizationResponse)
-	err := c.cc.Invoke(ctx, DelegationService_GetDelegationAuthorization_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) GrantDelegationAuthorization(ctx context.Context, in *GrantDelegationAuthorizationRequest, opts ...grpc.CallOption) (*GrantDelegationAuthorizationResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GrantDelegationAuthorizationResponse)
-	err := c.cc.Invoke(ctx, DelegationService_GrantDelegationAuthorization_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) UpdateDelegationAuthorization(ctx context.Context, in *UpdateDelegationAuthorizationRequest, opts ...grpc.CallOption) (*UpdateDelegationAuthorizationResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(UpdateDelegationAuthorizationResponse)
-	err := c.cc.Invoke(ctx, DelegationService_UpdateDelegationAuthorization_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) RevokeDelegationAuthorization(ctx context.Context, in *RevokeDelegationAuthorizationRequest, opts ...grpc.CallOption) (*RevokeDelegationAuthorizationResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RevokeDelegationAuthorizationResponse)
-	err := c.cc.Invoke(ctx, DelegationService_RevokeDelegationAuthorization_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) ListDelegationAuthorizationHistory(ctx context.Context, in *ListDelegationAuthorizationHistoryRequest, opts ...grpc.CallOption) (*ListDelegationAuthorizationHistoryResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListDelegationAuthorizationHistoryResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ListDelegationAuthorizationHistory_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -506,16 +256,6 @@ func (c *delegationServiceClient) ListDelegationAuthorizationHistory(ctx context
 // 全部 RPC 皆為 **internal-only**：唯一合法呼叫方是 Gateway，
 // 不對前端暴露、不經任何 public/app namespace。
 type DelegationServiceServer interface {
-	// 判定某位管理員此刻能否對某店家開始代行，並回傳可用 scope / reason 選項 / TTL。
-	// **必須唯讀且可安全重複呼叫**（前端每 30 秒、focus 與每次 create 前都會呼叫）。
-	//
-	//	不得寫入任何資料、不得產生稽核列、不得消耗冪等額度。
-	Preflight(context.Context, *PreflightRequest) (*PreflightResponse, error)
-	// 建立短效代行工作階段，回傳 handoff code 與安全摘要；credential 只在兌換時簽發。
-	// 冪等鍵為 (actor_admin_id, idempotency_key)；同 key 重放回同一個 session，
-	//
-	//	並改簽一把新的 handoff code、覆蓋舊 hash。
-	CreateSession(context.Context, *CreateSessionRequest) (*CreateSessionResponse, error)
 	// 兌換一次性 handoff code，取回該工作階段的 operation credential
 	//
 	//	（A29／設計書 §4.5「憑證跨 host 傳遞」；Gateway 側是 S6）。
@@ -605,8 +345,6 @@ type DelegationServiceServer interface {
 	//	INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
 	//	重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
 	ConfirmAuditResultBatch(context.Context, *ConfirmAuditResultBatchRequest) (*ConfirmAuditResultBatchResponse, error)
-	// 稽核時間線查詢（UI 的「代行紀錄」頁）。唯讀。
-	ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -615,123 +353,6 @@ type DelegationServiceServer interface {
 	//	GET .../current/summary      → operation credential 授權，session_id 由 Gateway 反查（只回自己那一個）
 	//	**不新增第二支 RPC**：兩者的回應形狀與計算規則完全相同，分開會讓「零出貨零財務」有兩個實作。
 	GetSessionSummary(context.Context, *GetSessionSummaryRequest) (*GetSessionSummaryResponse, error)
-	// ==================== 跨工作階段治理查詢（§11.3 P1） ====================
-	// 兩支都是治理回看：ListSessions 答「這段期間誰代行了哪些店」，ListAllAuditLogs
-	//
-	//	答「這家店／這位操作者跨工作階段做過什麼」。唯讀。
-	//
-	// 兩者刻意**不帶 actor_admin_id**，與上面兩支查詢 RPC 一致：身分由 Gateway 的
-	//
-	//	requireAdmin 承擔，這一層不做第二道判定。加一個用不到的 actor 欄位會讓下一個
-	//	人以為它是授權閘門，而它不是——真正的閘門在 Gateway。
-	//
-	// 也刻意**不吃 admin_accounts.delegation_enabled**：那把尺管的是「誰可以發起代行」，
-	//
-	//	回看已經發生的事是稽核，兩者不同問題。綁在一起會讓稽核角色查不到東西。
-	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
-	ListAllAuditLogs(context.Context, *ListAllAuditLogsRequest) (*ListAllAuditLogsResponse, error)
-	// 授權列表（治理總覽）。唯讀。
-	// status 只有 ""／effective／ineffective 三值。{active, revoked, expired} 那種分類
-	//
-	//	會漏掉 effective_from 落在未來的列（維運 SQL 仍可能建），那些列不屬於任何一類
-	//	⇒ 篩選時靜默消失。二分是全覆蓋的；畫面要說明「為什麼無效」時讀該列的
-	//	revoked_at／effective_until 自己判斷。
-	//
-	// effective 由伺服端以 now() 逐列評估後放進投影，**前端不得自行從三個時間欄推導**。
-	ListDelegationAuthorizations(context.Context, *ListDelegationAuthorizationsRequest) (*ListDelegationAuthorizationsResponse, error)
-	// 單店授權詳情（商家詳情頁的「代行授權」面板）。唯讀。
-	// 查無授權列**不是錯誤**：回 code=0 ＋ data.exists=false（照 seller.proto 的
-	//
-	//	GetActiveSellerSuspensionForAdmin「查無即空投影」慣例）。用 9286 表示「尚未開通」
-	//	會讓「這家店還沒開通」與「上游掛了」在前端長得一模一樣。
-	//
-	// ⚠️ **只查 store 級那一列，不得回落全域列**：全域列存在時會遮蔽所有店，治理畫面
-	//
-	//	若把它當成「這家店的設定」顯示，管理員會對著一列不屬於該店的授權按下撤回。
-	//	delegation 模組側要用 store 級專用查詢，**不要沿用工作階段建立路徑那一支**
-	//	（那支「不過濾有效性、含全域回落」是刻意的，改它會動到 Preflight 的判定）。
-	GetDelegationAuthorization(context.Context, *GetDelegationAuthorizationRequest) (*GetDelegationAuthorizationResponse, error)
-	// 開通或重新開通一家店的代行授權。
-	// ⚠️ **uq_sda_store 的述詞是 WHERE target_store_id IS NOT NULL，不含 revoked_at
-	//
-	//	⇒ 每店終生一列**。因此復權只能 UPDATE 同一列，**不得 INSERT 第二列**；本 RPC
-	//	同時承載「首建」與「復權」，兩者在維運語意上本來就同義（都是重設
-	//	effective_from／approved_at／approved_by_admin_id ＝ 一次全新的授權）。
-	//	實際走了哪一條由回應的 outcome 回報，**不由呼叫方以旗標指定**。
-	//
-	// CAS（單句，rows 數即判定）：
-	//
-	//	INSERT … ON CONFLICT (target_store_id) WHERE target_store_id IS NOT NULL
-	//	  DO UPDATE SET … WHERE seller_delegation_authorizations.revoked_at IS NOT NULL
-	//	  RETURNING *
-	//	rows = 0 ⇒ 已存在有效授權 → 9285（不是例外、不是重試訊號）。
-	//
-	// ⚠️ **禁止先 SELECT 再決定 INSERT 或 UPDATE** —— 那是兩個管理員同時開通同一家店時
-	//
-	//	一個靜默覆蓋另一個的形狀。
-	//
-	// ⚠️ **也禁止「讓 DB 拋唯一鍵錯再 catch」** —— PostgreSQL 交易內任一句 SQL 失敗即
-	//
-	//	整個交易 aborted（25P02），catch 得到例外，但後續任何一句 SELECT 都會炸成 500。
-	//
-	// 授權列的寫入與稽核列的 INSERT **必須同一個交易**：分開就會出現「授權變了但沒有人
-	//
-	//	知道是誰改的」，而那正是本組 RPC 存在的理由。
-	//
-	// 不接受 effective_from，一律 now()：未來生效會長出「已建立但尚未生效」的第三態，
-	//
-	//	preflight／告警／UI 全部要跟著長，而沒有任何營運需求要它（DB 仍保留該能力給維運 SQL）。
-	//
-	// target_store_id 必填，**不開放由本 RPC 建立全域列**（uq_sda_global 那一列營運上禁建，
-	//
-	//	Runbook 把它列為「查到就要追查來源」的異常）。
-	GrantDelegationAuthorization(context.Context, *GrantDelegationAuthorizationRequest) (*GrantDelegationAuthorizationResponse, error)
-	// 調整既有有效授權的範圍／依據／期限。**全量取代，不是 partial update**：
-	//
-	//	granted_capabilities 送什麼就是什麼，未送的欄位不會沿用舊值。
-	//
-	// CAS：UPDATE … WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//
-	//	rows = 0 時再以一句唯讀 SELECT 分辨成因：該列不存在 → 9286；已撤回 → 9264。
-	//	**不得把兩者合併成同一個模糊錯誤**——前者要引導去「開通」，後者要引導去「復權」。
-	//
-	// ⚠️ **與 Grant 分開是刻意的，不要合成一支 upsert**：兩者的 CAS 述詞恰好相反
-	//
-	//	（revoked_at IS NOT NULL vs IS NULL）。合成之後，管理員對著一張過時分頁按下
-	//	「調整範圍」，會把一個因故撤回的店**靜默復權**，而且沒有任何錯誤訊號。分開之後
-	//	這條路徑在 SQL 層就不可能發生 —— 這也是本組 RPC 不需要 revision 樂觀鎖的理由。
-	UpdateDelegationAuthorization(context.Context, *UpdateDelegationAuthorizationRequest) (*UpdateDelegationAuthorizationResponse, error)
-	// 撤回一家店的代行授權。
-	// CAS：UPDATE … SET revoked_at = now(), revoked_by_admin_id = $2, revoke_reason = $3
-	//
-	//	    WHERE target_store_id = $1 AND revoked_at IS NULL RETURNING *
-	//	rows = 0 且該列存在 ⇒ 早已撤回，回**成功**且 already_revoked = true（照
-	//	RevokeSession「對已終態者仍回成功」）；該列不存在才是 9286。
-	//
-	// ⚠️ **冪等成功不得補寫第二列稽核**：稽核列記的是「發生了什麼」，第二次撤回什麼都
-	//
-	//	沒發生。同理 revoked_at／revoked_by_admin_id／revoke_reason 一律保留第一次的值。
-	//
-	// **同一個交易內連帶撤銷該店所有進行中的工作階段**，被撤銷的 id 回在 revoked_session_ids。
-	//
-	//	理由：Runbook 明定「撤回授權不會中止進行中的工作階段，須另走人工撤銷，兩者都做
-	//	才是完整的撤回」——把一個已知會被忘記的人工第二步留到 API 時代，等於交付一個
-	//	半殘的治理動作。⚠️ 這一段**必須與授權列同交易**：分開就留下「授權已撤回但代行
-	//	還在跑」的窗口，而那正是本欄要消除的東西。
-	//	revoked_session_ids 恆為陣列（無工作階段時為空陣列，不是 null）。
-	RevokeDelegationAuthorization(context.Context, *RevokeDelegationAuthorizationRequest) (*RevokeDelegationAuthorizationResponse, error)
-	// 單店的授權變更歷程（delegation_authorization_audit_logs）。唯讀。
-	// 這張表存在的理由：uq_sda_store 每店一列 ⇒ 復權會就地覆蓋前一次撤回的
-	//
-	//	revoked_at／revoked_by_admin_id／revoke_reason，「這家店曾經被撤回過」在授權列上
-	//	不留任何痕跡。手寫 SQL 時代靠「source_reference 指向的依據文件能追溯前一次撤回」
-	//	勉強撐住，那是**人的流程保證**；有了介面之後改授權變成一次點擊，該保證失效。
-	//
-	// ⚠️ append-only：本表沒有任何 UPDATE／DELETE 路徑（連 updated_at 都不設）。
-	// 從未開通過的店回 9286，**不是空清單** —— 「查無此店的授權」與「有授權但沒改過」是
-	//
-	//	兩件事，而後者不可能發生：開通本身就會留下第一列 GRANT。
-	ListDelegationAuthorizationHistory(context.Context, *ListDelegationAuthorizationHistoryRequest) (*ListDelegationAuthorizationHistoryResponse, error)
 	mustEmbedUnimplementedDelegationServiceServer()
 }
 
@@ -742,12 +363,6 @@ type DelegationServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedDelegationServiceServer struct{}
 
-func (UnimplementedDelegationServiceServer) Preflight(context.Context, *PreflightRequest) (*PreflightResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method Preflight not implemented")
-}
-func (UnimplementedDelegationServiceServer) CreateSession(context.Context, *CreateSessionRequest) (*CreateSessionResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method CreateSession not implemented")
-}
 func (UnimplementedDelegationServiceServer) RedeemHandoff(context.Context, *RedeemHandoffRequest) (*RedeemHandoffResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RedeemHandoff not implemented")
 }
@@ -775,35 +390,8 @@ func (UnimplementedDelegationServiceServer) RecordAuditIntentBatch(context.Conte
 func (UnimplementedDelegationServiceServer) ConfirmAuditResultBatch(context.Context, *ConfirmAuditResultBatchRequest) (*ConfirmAuditResultBatchResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfirmAuditResultBatch not implemented")
 }
-func (UnimplementedDelegationServiceServer) ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListAuditLogs not implemented")
-}
 func (UnimplementedDelegationServiceServer) GetSessionSummary(context.Context, *GetSessionSummaryRequest) (*GetSessionSummaryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSessionSummary not implemented")
-}
-func (UnimplementedDelegationServiceServer) ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListSessions not implemented")
-}
-func (UnimplementedDelegationServiceServer) ListAllAuditLogs(context.Context, *ListAllAuditLogsRequest) (*ListAllAuditLogsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListAllAuditLogs not implemented")
-}
-func (UnimplementedDelegationServiceServer) ListDelegationAuthorizations(context.Context, *ListDelegationAuthorizationsRequest) (*ListDelegationAuthorizationsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListDelegationAuthorizations not implemented")
-}
-func (UnimplementedDelegationServiceServer) GetDelegationAuthorization(context.Context, *GetDelegationAuthorizationRequest) (*GetDelegationAuthorizationResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetDelegationAuthorization not implemented")
-}
-func (UnimplementedDelegationServiceServer) GrantDelegationAuthorization(context.Context, *GrantDelegationAuthorizationRequest) (*GrantDelegationAuthorizationResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GrantDelegationAuthorization not implemented")
-}
-func (UnimplementedDelegationServiceServer) UpdateDelegationAuthorization(context.Context, *UpdateDelegationAuthorizationRequest) (*UpdateDelegationAuthorizationResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method UpdateDelegationAuthorization not implemented")
-}
-func (UnimplementedDelegationServiceServer) RevokeDelegationAuthorization(context.Context, *RevokeDelegationAuthorizationRequest) (*RevokeDelegationAuthorizationResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method RevokeDelegationAuthorization not implemented")
-}
-func (UnimplementedDelegationServiceServer) ListDelegationAuthorizationHistory(context.Context, *ListDelegationAuthorizationHistoryRequest) (*ListDelegationAuthorizationHistoryResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListDelegationAuthorizationHistory not implemented")
 }
 func (UnimplementedDelegationServiceServer) mustEmbedUnimplementedDelegationServiceServer() {}
 func (UnimplementedDelegationServiceServer) testEmbeddedByValue()                           {}
@@ -824,42 +412,6 @@ func RegisterDelegationServiceServer(s grpc.ServiceRegistrar, srv DelegationServ
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&DelegationService_ServiceDesc, srv)
-}
-
-func _DelegationService_Preflight_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PreflightRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).Preflight(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_Preflight_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).Preflight(ctx, req.(*PreflightRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_CreateSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateSessionRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).CreateSession(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_CreateSession_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).CreateSession(ctx, req.(*CreateSessionRequest))
-	}
-	return interceptor(ctx, in, info, handler)
 }
 
 func _DelegationService_RedeemHandoff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -1024,24 +576,6 @@ func _DelegationService_ConfirmAuditResultBatch_Handler(srv interface{}, ctx con
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DelegationService_ListAuditLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListAuditLogsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ListAuditLogs(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ListAuditLogs_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ListAuditLogs(ctx, req.(*ListAuditLogsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _DelegationService_GetSessionSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetSessionSummaryRequest)
 	if err := dec(in); err != nil {
@@ -1060,150 +594,6 @@ func _DelegationService_GetSessionSummary_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DelegationService_ListSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListSessionsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ListSessions(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ListSessions_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ListSessions(ctx, req.(*ListSessionsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_ListAllAuditLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListAllAuditLogsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ListAllAuditLogs(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ListAllAuditLogs_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ListAllAuditLogs(ctx, req.(*ListAllAuditLogsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_ListDelegationAuthorizations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListDelegationAuthorizationsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ListDelegationAuthorizations(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ListDelegationAuthorizations_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ListDelegationAuthorizations(ctx, req.(*ListDelegationAuthorizationsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_GetDelegationAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetDelegationAuthorizationRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).GetDelegationAuthorization(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_GetDelegationAuthorization_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).GetDelegationAuthorization(ctx, req.(*GetDelegationAuthorizationRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_GrantDelegationAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GrantDelegationAuthorizationRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).GrantDelegationAuthorization(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_GrantDelegationAuthorization_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).GrantDelegationAuthorization(ctx, req.(*GrantDelegationAuthorizationRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_UpdateDelegationAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UpdateDelegationAuthorizationRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).UpdateDelegationAuthorization(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_UpdateDelegationAuthorization_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).UpdateDelegationAuthorization(ctx, req.(*UpdateDelegationAuthorizationRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_RevokeDelegationAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RevokeDelegationAuthorizationRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).RevokeDelegationAuthorization(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_RevokeDelegationAuthorization_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).RevokeDelegationAuthorization(ctx, req.(*RevokeDelegationAuthorizationRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_ListDelegationAuthorizationHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListDelegationAuthorizationHistoryRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ListDelegationAuthorizationHistory(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ListDelegationAuthorizationHistory_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ListDelegationAuthorizationHistory(ctx, req.(*ListDelegationAuthorizationHistoryRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // DelegationService_ServiceDesc is the grpc.ServiceDesc for DelegationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1211,14 +601,6 @@ var DelegationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "hawkr.account.DelegationService",
 	HandlerType: (*DelegationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
-		{
-			MethodName: "Preflight",
-			Handler:    _DelegationService_Preflight_Handler,
-		},
-		{
-			MethodName: "CreateSession",
-			Handler:    _DelegationService_CreateSession_Handler,
-		},
 		{
 			MethodName: "RedeemHandoff",
 			Handler:    _DelegationService_RedeemHandoff_Handler,
@@ -1256,44 +638,8 @@ var DelegationService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DelegationService_ConfirmAuditResultBatch_Handler,
 		},
 		{
-			MethodName: "ListAuditLogs",
-			Handler:    _DelegationService_ListAuditLogs_Handler,
-		},
-		{
 			MethodName: "GetSessionSummary",
 			Handler:    _DelegationService_GetSessionSummary_Handler,
-		},
-		{
-			MethodName: "ListSessions",
-			Handler:    _DelegationService_ListSessions_Handler,
-		},
-		{
-			MethodName: "ListAllAuditLogs",
-			Handler:    _DelegationService_ListAllAuditLogs_Handler,
-		},
-		{
-			MethodName: "ListDelegationAuthorizations",
-			Handler:    _DelegationService_ListDelegationAuthorizations_Handler,
-		},
-		{
-			MethodName: "GetDelegationAuthorization",
-			Handler:    _DelegationService_GetDelegationAuthorization_Handler,
-		},
-		{
-			MethodName: "GrantDelegationAuthorization",
-			Handler:    _DelegationService_GrantDelegationAuthorization_Handler,
-		},
-		{
-			MethodName: "UpdateDelegationAuthorization",
-			Handler:    _DelegationService_UpdateDelegationAuthorization_Handler,
-		},
-		{
-			MethodName: "RevokeDelegationAuthorization",
-			Handler:    _DelegationService_RevokeDelegationAuthorization_Handler,
-		},
-		{
-			MethodName: "ListDelegationAuthorizationHistory",
-			Handler:    _DelegationService_ListDelegationAuthorizationHistory_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

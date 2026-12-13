@@ -242,11 +242,11 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		op                         uuid.UUID
 		result                     written
 	}{
-		{"POST_CREATE", "posts.write", "店家請我們代為建立", createOp, created},
-		{"POST_UPDATE", "posts.write", "修改錯字", updOp, updated},
-		{"POST_PUBLISH", "posts.publish", "店家要求上架", pubOp, published},
-		{"POST_UNPUBLISH", "posts.publish", "內容有爭議先下架", unOp, unpublished},
-		{"POST_SCHEDULE", "posts.publish", "改排在週末", schedOp, scheduled},
+		{"POST_CREATE", "POSTS_WRITE", "店家請我們代為建立", createOp, created},
+		{"POST_UPDATE", "POSTS_WRITE", "修改錯字", updOp, updated},
+		{"POST_PUBLISH", "POSTS_PUBLISH", "店家要求上架", pubOp, published},
+		{"POST_UNPUBLISH", "POSTS_PUBLISH", "內容有爭議先下架", unOp, unpublished},
+		{"POST_SCHEDULE", "POSTS_PUBLISH", "改排在週末", schedOp, scheduled},
 	}
 	for _, w := range want {
 		if n := f.auditRows(t, sid, w.action); n != 1 {
@@ -301,7 +301,7 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 		t.Fatalf("social 失敗後 SUCCEEDED %d 列，預期 0", n)
 	}
 	row := f.failedRow(t, sid, "POST_PUBLISH")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.requestID != op.String() || row.capability != "posts.publish" {
+	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.requestID != op.String() || row.capability != "POSTS_PUBLISH" {
 		t.Fatalf("FAILED 列 = %+v", row)
 	}
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
@@ -589,7 +589,7 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, confirmed_at, failure_reason)
-			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', 'posts.write', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
+			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', 'POSTS_WRITE', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
 			        $5, CASE WHEN $4 = 'PENDING' THEN NULL ELSE $5::timestamptz END, $6)`,
 			uuid.NewV7(), o.session.Session.ID, o.storeID, result, f.now, reason)
 		return err
@@ -661,7 +661,7 @@ func TestMediaUploadDenialLeavesAFailedRowAndSuccessLeavesNone(t *testing.T) {
 		t.Fatalf("缺 media.upload：%v，預期 DenialCapabilityDenied", d)
 	}
 	row := f.failedRow(t, no.session.Session.ID, "MEDIA_UPLOAD")
-	if row.n != 1 || row.capability != "media.upload" {
+	if row.n != 1 || row.capability != "MEDIA_UPLOAD" {
 		t.Fatalf("FAILED 列 = %+v", row)
 	}
 	wantFailureReason(t, "缺 media.upload", row.failureReason, "CAPABILITY_DENIED")

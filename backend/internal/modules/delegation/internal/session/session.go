@@ -109,30 +109,11 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 	}
 	now := m.d.Now()
 	q := m.q(ctx)
-	existing, err := q.GetDelegationSessionByIdempotencyKey(ctx, store.GetDelegationSessionByIdempotencyKeyParams{
-		ActorAdminID: in.AdminID, IdempotencyKey: in.IdempotencyKey,
-	})
-	if err == nil {
-		return m.replayDelegation(ctx, q, existing, in, now)
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return model.StartedDelegation{}, fmt.Errorf("delegation：讀取代行的冪等鍵：%w", err)
-	}
-
 	pre, err := m.preflight(ctx, q, model.DelegationPreflightInput{AdminID: in.AdminID, StoreID: in.StoreID}, now, false)
 	if err != nil {
 		return model.StartedDelegation{}, err
 	}
 	if !pre.Allowed {
-		existing, err := q.GetDelegationSessionByIdempotencyKey(ctx, store.GetDelegationSessionByIdempotencyKeyParams{
-			ActorAdminID: in.AdminID, IdempotencyKey: in.IdempotencyKey,
-		})
-		if err == nil {
-			return m.replayDelegation(ctx, q, existing, in, now)
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return model.StartedDelegation{}, fmt.Errorf("delegation：讀取代行的冪等鍵：%w", err)
-		}
 		return model.StartedDelegation{}, model.Deny(pre.Denial, "%s", pre.DeniedLabel)
 	}
 	for _, c := range in.Capabilities {
@@ -161,7 +142,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		Capabilities:          model.FromCapabilities(in.Capabilities),
 		IssuedAt:              issued,
 		ExpiresAt:             issued.Add(time.Duration(in.TTLSeconds) * time.Second),
-		IdempotencyKey:        in.IdempotencyKey,
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
 		UserAgent:             model.Optional(in.UserAgent),
@@ -197,16 +177,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("delegation：建立代行：%w", err)
 			}
-			existing, err := q.GetDelegationSessionByIdempotencyKey(ctx, store.GetDelegationSessionByIdempotencyKeyParams{
-				ActorAdminID: in.AdminID, IdempotencyKey: in.IdempotencyKey,
-			})
-			if err == nil {
-				out, err = m.replayDelegation(ctx, q, existing, in, now)
-				return err
-			}
-			if !errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("delegation：讀取代行的冪等鍵：%w", err)
-			}
 			if taken, err := q.DelegationActorSlotTaken(ctx, in.AdminID); err != nil {
 				return fmt.Errorf("delegation：查詢管理員進行中的代行：%w", err)
 			} else if taken {
@@ -227,8 +197,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 
 func validateStart(in model.StartDelegationInput) error {
 	switch {
-	case in.IdempotencyKey == "":
-		return model.Deny(model.DenialInvalidCommand, "缺少 Idempotency-Key")
 	case in.StoreID <= 0:
 		return model.Deny(model.DenialInvalidCommand, "storeId 不正確")
 	case in.Reason.Label() == "":
@@ -244,43 +212,6 @@ func validateStart(in model.StartDelegationInput) error {
 		return model.Deny(model.DenialInvalidCommand, "ttlSeconds 必須介於 1 與 %d 之間", int(model.DelegationTTL.Seconds()))
 	}
 	return nil
-}
-
-func (m *Module) replayDelegation(ctx context.Context, q *store.Queries, s store.DelegationDelegatedOperationSession, in model.StartDelegationInput, now time.Time) (model.StartedDelegation, error) {
-	if !sameStartPayload(s, in) {
-		return model.StartedDelegation{}, model.Deny(model.DenialIdempotencyKeyReused, "冪等鍵已用於不同的請求內容")
-	}
-	if len(s.CredentialHash) != 0 {
-		return model.StartedDelegation{Session: toDelegationSession(s, now)}, nil
-	}
-	handoff := model.NewHandoffCode()
-	row, err := q.ReissueDelegationHandoff(ctx, store.ReissueDelegationHandoffParams{
-		HandoffCodeHash: model.TokenHash(handoff), HandoffExpiresAt: now.Truncate(time.Second).Add(model.DelegationHandoffTTL), ID: s.ID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		row, err = q.GetDelegationSession(ctx, s.ID)
-		if err != nil {
-			return model.StartedDelegation{}, fmt.Errorf("delegation：讀取已兌換的代行：%w", err)
-		}
-		return model.StartedDelegation{Session: toDelegationSession(row, now)}, nil
-	}
-	if err != nil {
-		return model.StartedDelegation{}, fmt.Errorf("delegation：重簽 handoff code：%w", err)
-	}
-	return model.StartedDelegation{HandoffCode: handoff, Session: toDelegationSession(row, now)}, nil
-}
-
-func sameStartPayload(s store.DelegationDelegatedOperationSession, in model.StartDelegationInput) bool {
-	if s.TargetStoreID != in.StoreID || s.ReasonCode != string(in.Reason) {
-		return false
-	}
-	if s.CaseReference != in.CaseReference {
-		return false
-	}
-	if !model.SameCapabilitySet(model.ToCapabilities(s.Capabilities), in.Capabilities) {
-		return false
-	}
-	return s.ExpiresAt.Sub(s.IssuedAt) == time.Duration(in.TTLSeconds)*time.Second
 }
 
 func (m *Module) IssueDelegationHandoff(ctx context.Context, in model.IssueHandoffInput) (model.IssuedHandoff, error) {
@@ -354,7 +285,27 @@ func (m *Module) ResolveDelegation(ctx context.Context, credential string, activ
 	if err != nil {
 		return model.DelegationSession{}, fmt.Errorf("delegation：以 credential 讀取代行：%w", err)
 	}
-	return toDelegationSession(row, now), nil
+	out := toDelegationSession(row, now)
+	if out.Status == model.DelegationActive {
+		if out.Capabilities, err = m.effectiveCapabilities(ctx, q, out.Target.StoreID, out.Capabilities, now); err != nil {
+			return model.DelegationSession{}, err
+		}
+	}
+	return out, nil
+}
+
+func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
+	auth, err := q.GetDelegationAuthorizationForStore(ctx, storeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return []model.Capability{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("delegation：讀取代行授權：%w", err)
+	}
+	if !model.IsAuthorizationEffective(auth.RevokedAt, auth.EffectiveFrom, auth.EffectiveUntil, now) {
+		return []model.Capability{}, nil
+	}
+	return model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil
 }
 
 func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
