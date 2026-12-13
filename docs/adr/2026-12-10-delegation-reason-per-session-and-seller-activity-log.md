@@ -57,3 +57,7 @@
 - `docs/adr/2026-12-08-delegation-module-consolidated.md`「代行 Connect」冪等
 - 決策簡報：主 session scratchpad `b4-6b2-brief2.md`，未進版控；要點已摘於本檔
 - Google Access Transparency：https://cloud.google.com/assured-workloads/access-transparency/docs/overview
+
+## 補充（2026-12-13）
+
+結束摘要的觸發、結束原因與通知內容的細節見 `docs/adr/2026-12-13-delegation-session-end-state-machine.md`；活動頁維持顯示管理員真名。

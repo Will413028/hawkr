@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 151 份 ADR：現行有效 116 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 153 份 ADR：現行有效 118 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -43,6 +43,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-13 | [代行 session 的結束是單一狀態轉移：一個 finish、end_reason、到期由掃描工作落地，結束摘要由事件觸發](2026-12-13-delegation-session-end-state-machine.md) |  |
 | 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史）；「代行 Connect… |
 | 2026-12-06 | [身分驗證自建：Google、LINE 聯合登入、opaque session 與後端 OAuth（整合版）](2026-12-06-identity-self-hosted-federated-login-consolidated.md) | accepted（整合並取代 `2026-10-30-identity-self-hosted-federated-login.md` 的原決策與 4 則修訂；… |
 | 2026-11-22 | [停用身分的事實與守門只在擁有者](2026-11-22-deactivated-identity-guard-at-owner.md) |  |
@@ -92,6 +93,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-13 | [admin 商品頁改用 CatalogAdminService：只顯示識別、擁有者與狀態，別的領域資料以引用取得](2026-12-13-admin-product-pages-catalog-admin.md) |  |
 | 2026-12-09 | [公開商品的供貨狀態：有貨、暫時缺貨、已停售三值，由伺服器決定](2026-12-09-public-product-availability-states.md) |  |
 | 2026-11-24 | [catalog 模組從零設計：庫存、商品模型、分類與邊界](2026-11-24-catalog-from-scratch-design.md) |  |
 | 2026-11-22 | [media 上傳：公開圖片預簽直傳暫存區後非同步處理，機敏檔經單體串流加密，暫存憑證是不透明 token](2026-11-22-media-upload-channels.md) |  |
