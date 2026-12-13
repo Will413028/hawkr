@@ -7,7 +7,7 @@
   "check_a": [
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 11065,
+      "line_hint": 11063,
       "key": "acceptedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -15,7 +15,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 9599,
+      "line_hint": 9597,
       "key": "actorAccountId",
       "direction": "spec",
       "count": 1,
@@ -23,7 +23,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 555,
+      "line_hint": 553,
       "key": "actor_account_id",
       "direction": "spec",
       "count": 1,
@@ -31,7 +31,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 9934,
+      "line_hint": 9932,
       "key": "approvedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -39,7 +39,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 10523,
+      "line_hint": 10521,
       "key": "createdByAccountId",
       "direction": "spec",
       "count": 1,
@@ -47,7 +47,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 9951,
+      "line_hint": 9949,
       "key": "requestedByAccountId",
       "direction": "spec",
       "count": 1,
@@ -55,7 +55,7 @@
     },
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 9478,
+      "line_hint": 9476,
       "key": "sellerAccountId",
       "direction": "spec",
       "count": 1,

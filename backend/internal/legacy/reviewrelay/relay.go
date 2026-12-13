@@ -45,7 +45,6 @@ func OnReviewCreated(q jobs.Enqueuer) func(context.Context, review.ReviewCreated
 
 type Reviews interface {
 	ReviewForRelay(ctx context.Context, id uuid.UUID) (review.RelayReview, error)
-	ProductStats(ctx context.Context, productID uuid.UUID) (review.ProductStats, error)
 	StoreStats(ctx context.Context, storeID int64) (review.StoreStats, error)
 }
 
@@ -88,20 +87,17 @@ func base(eventID string, at time.Time, eventType string) baseEvent {
 
 type reviewCreated struct {
 	baseEvent
-	ReviewID           int64    `json:"review_id"`
-	OrderNo            string   `json:"order_no"`
-	OrderItemID        int64    `json:"order_item_id"`
-	StoreID            int64    `json:"store_id"`
-	BuyerID            int64    `json:"buyer_id"`
-	Rating             int32    `json:"rating"`
-	Content            string   `json:"content,omitempty"`
-	ImageKeys          []string `json:"image_keys,omitempty"`
-	CreatedAt          string   `json:"created_at,omitempty"`
-	AvgRating          float64  `json:"avg_rating"`
-	TotalCount         int64    `json:"total_count"`
-	ProductID          string   `json:"product_id"`
-	ProductAvgRating   float64  `json:"product_avg_rating"`
-	ProductReviewCount int64    `json:"product_review_count"`
+	ReviewID    int64    `json:"review_id"`
+	OrderNo     string   `json:"order_no"`
+	OrderItemID int64    `json:"order_item_id"`
+	StoreID     int64    `json:"store_id"`
+	BuyerID     int64    `json:"buyer_id"`
+	Rating      int32    `json:"rating"`
+	Content     string   `json:"content,omitempty"`
+	ImageKeys   []string `json:"image_keys,omitempty"`
+	CreatedAt   string   `json:"created_at,omitempty"`
+	AvgRating   float64  `json:"avg_rating"`
+	TotalCount  int64    `json:"total_count"`
 }
 
 func (w *Worker) enqueuePublish(ctx context.Context, eventID, exchange, key string, payload any) error {
@@ -110,18 +106,6 @@ func (w *Worker) enqueuePublish(ctx context.Context, eventID, exchange, key stri
 		return err
 	}
 	return w.Jobs.Enqueue(ctx, rabbitmq.PublishArgs{EventID: eventID, Exchange: exchange, RoutingKey: key, Body: body}, rabbitmq.InsertOpts())
-}
-
-func (w *Worker) statsForCreated(ctx context.Context, storeID int64, productID uuid.UUID) (review.StoreStats, review.ProductStats, error) {
-	st, err := w.Reviews.StoreStats(ctx, storeID)
-	if err != nil {
-		return review.StoreStats{}, review.ProductStats{}, err
-	}
-	pr, err := w.Reviews.ProductStats(ctx, productID)
-	if err != nil {
-		return review.StoreStats{}, review.ProductStats{}, err
-	}
-	return st, pr, nil
 }
 
 func (w *Worker) reviewCreated(ctx context.Context, a ReviewCreatedArgs) error {
@@ -139,7 +123,7 @@ func (w *Worker) reviewCreated(ctx context.Context, a ReviewCreatedArgs) error {
 	if !r.Public {
 		return nil
 	}
-	st, pr, err := w.statsForCreated(ctx, r.StoreID, r.ProductID)
+	st, err := w.Reviews.StoreStats(ctx, r.StoreID)
 	if err != nil {
 		return err
 	}
@@ -151,7 +135,6 @@ func (w *Worker) reviewCreated(ctx context.Context, a ReviewCreatedArgs) error {
 		baseEvent: base(a.EventID, a.Occurred, "REVIEW_CREATED"), OrderNo: r.OrderNo, OrderItemID: r.OrderItemID, StoreID: r.StoreID,
 		BuyerID: r.BuyerID, Rating: int32(r.Rating), //nolint:gosec // rating 由 reviews_rating_check 保證 1 到 5
 		Content: r.Content, ImageKeys: keys,
-		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339), AvgRating: st.Average, TotalCount: st.Count, ProductID: r.ProductID.String(),
-		ProductAvgRating: pr.Average, ProductReviewCount: pr.Count,
+		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339), AvgRating: st.Average, TotalCount: st.Count,
 	})
 }

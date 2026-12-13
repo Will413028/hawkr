@@ -97,10 +97,6 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 		want, got := oldFields(t, mqEvents, c.old), newFields(c.mine)
 		delete(want, "correlation_id")
 		delete(want, "metadata")
-		if f, ok := want["product_id"]; ok && f.typ == "int64" {
-			f.typ = "string"
-			want["product_id"] = f
-		}
 		if !reflect.DeepEqual(want, got) {
 			t.Errorf("%s: payload fields differ from %s\n old %v\n new %v", name, c.old, want, got)
 		}

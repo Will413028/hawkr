@@ -39,14 +39,7 @@ public final class MqConstants {
     public static final String ROUTING_KEY_PRODUCT_RESTOCK = "product.restock";
     public static final String ROUTING_KEY_PRODUCT_RESTOCK_TARGET = "product.restock.target";
 
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_VERIFY_REQUESTED =
-            "product.certification.verify.requested";
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_APPROVED = "product.certification.approved";
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_REJECTED = "product.certification.rejected";
-    public static final String ROUTING_KEY_PRODUCT_CERTIFICATION_REVOKED = "product.certification.revoked";
     public static final String ROUTING_KEY_ACCOUNT_DELETED = "account.deleted";
-
-    public static final String ROUTING_KEY_SELLER_DELETED = "seller.deleted";
 
     public static final String ROUTING_KEY_BUYER_DELETED = "buyer.deleted";
 

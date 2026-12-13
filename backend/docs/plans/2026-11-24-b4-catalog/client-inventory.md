@@ -8,20 +8,20 @@ product-service 對外有兩個 gRPC service：`ProductService`（`backend/api/p
 
 | # | 指令 | 命中 | 說明 |
 |---|---|---|---|
-| P1 | `rg -n '^\s*rpc ' backend/api/proto/product/product.proto backend/api/proto/category/category.proto` | 41＋7 | proto 的 rpc 清單 |
-| P2 | `rg -n 'h\.(Product\|Category)\.[A-Z]' backend/gateway/internal/handler --glob '!*_test.go'` | 60 行 | gateway handler 呼叫 product／category gRPC 的所有呼叫點（§1、§2 逐列） |
-| P3 | `rg -n 'c\.client\.[A-Z]' backend/gateway/internal/grpc/product_client.go backend/gateway/internal/grpc/category_client.go backend/gateway/internal/grpc/delegation_client.go` | — | gateway 包裝函式 → 實際 rpc 的對照（§1 的「rpc」欄依此） |
-| P4 | `rg -n 'GET\|POST\|PUT\|PATCH\|DELETE' backend/gateway/internal/router/routes_product.go` 加 `routes_search.go`、`routes_seller.go:21`、`routes_share.go:12` | 52 條 | 非代行的 product 路由（§1） |
-| P5 | `rg -n 'products' backend/gateway/internal/router/routes_delegated.go` | 7 條 | 代行 product 路由（§2，供 A10） |
-| P6 | `awk '/^  \/[^ ]*:$/{p=$1} /^    (get\|post\|put\|patch\|delete):/{m=$1} /operationId:/{print NR, m, p, $2}' backend/api/openapi/openapi.yaml \| rg -i 'product\|categor\|hashtag\|origins\|seller-cities\|shipping_quotes\|certific\|search\|share_url'` | 51 個 product 相關（另 5 個命中是非 product：`searchOrders`、2 個 procurement proxy、2 個 assistant proxy） | §3 |
-| P7 | `rg -n 'ambientShippingTemperature\|isAmbientOrUntyped' backend/gateway/internal/handler --glob '!*_test.go'` | 8 行（1 定義＋1 函式＋6 呼叫點） | §1b |
-| P8 | `rg -n 'productconnect\|categoryconnect\|productservice\.\|categoryservice\.' backend/internal backend/cmd --glob '*.go' --glob '!*_test.go' --glob '!**/gen/**'` | — | 單體端（§4） |
-| P9 | `rg -n 'ProductServiceGrpc\|CategoryServiceGrpc\|"product"' backend/services/java --glob '*.java' --glob '!**/target/**' --glob '!**/test/**'` | 2 個呼叫端服務（cart、order） | §5 |
-| P10 | `rg -il product backend/services/java/{aftersales,shipping,coupon}-service/src/main --glob '*.java'` | 有檔，但逐檔看過無 product gRPC | §5 |
-| P11 | `rg -n -o -U 'apiClient\.(public\|app\|admin)\.(get\|post\|put\|patch\|delete)\w*(<[^>]*>)?\(\s*[\x60"][^\x60"]*' website/lib website/features website/app website/components \| rg '(products\|categories\|hashtags\|sellers/)'` 加 `rg -n 'fetcher\|authedFetch' website/lib/products/seller-repo.ts website/lib/search/repo.ts` | 見 §6.1 | website |
-| P12 | `rg -n '/api/v1/(admin\|public\|app)/(products\|categories\|product_certification\|hashtags)' admin/src --glob '!*.test.*' \| rg -v 'router\.push\|href'` | 10 行（含 3 行註解） | admin |
-| P13 | `rg -n "['\"](/api/v1)?/?(public\|app)/(products\|categories\|hashtags\|search\|sellers/\|share_url\|shipping_quotes)" buyer-app/lib seller-app/lib --glob '!*.g.dart'` | buyer 18、seller 20（呼叫行） | §6.3、§6.4 |
-| P14 | `rg -n 'certification_applications\|certifications/verify\|/related\|/rating\|origins/summary\|seller-cities\|product_certification\|products/cache\|batch-change-category' website admin buyer-app/lib seller-app/lib --glob '!node_modules' --glob '!.next' --glob '!*.g.dart' --glob '!*.test.*' --glob '!**/tests/**' --glob '!*.md'` | **0 個呼叫** | 認證、相關商品、評分、產地／城市聚合、快取清除、批次改分類在四個 client 都沒有呼叫端 |
+| P1 | `rg -n '^\s*rpc ' backend/api/proto/product/product.proto backend/api/proto/category/category.proto` | 41＋7；6c6 重跑 0 個 category、`product.proto` 剩 3 支 rpc（DeductStock、RestoreStock、BatchGetProductForCheckout；order-service 與 `catalogserver` 仍用，D1） | proto 的 rpc 清單 |
+| P2 | `rg -n 'h\.(Product\|Category)\.[A-Z]' backend/gateway/internal/handler --glob '!*_test.go'` | 60 行；6c6 重跑 0（6c2 刪） | gateway handler 呼叫 product／category gRPC 的所有呼叫點（§1、§2 逐列） |
+| P3 | `rg -n 'c\.client\.[A-Z]' backend/gateway/internal/grpc/product_client.go backend/gateway/internal/grpc/category_client.go backend/gateway/internal/grpc/delegation_client.go` | —；6c6 重跑 1 行：`delegation_client.go` 的 `GetSeller`，非 product／category（`product_client.go`、`category_client.go` 已刪） | gateway 包裝函式 → 實際 rpc 的對照（§1 的「rpc」欄依此） |
+| P4 | `rg -n 'GET\|POST\|PUT\|PATCH\|DELETE' backend/gateway/internal/router/routes_product.go` 加 `routes_search.go`、`routes_seller.go:21`、`routes_share.go:12` | 52 條；6c6 重跑 0（三個 routes 檔已刪） | 非代行的 product 路由（§1） |
+| P5 | `rg -n 'products' backend/gateway/internal/router/routes_delegated.go` | 7 條；6c6 重跑 0（6c1 刪） | 代行 product 路由（§2，供 A10） |
+| P6 | `awk '/^  \/[^ ]*:$/{p=$1} /^    (get\|post\|put\|patch\|delete):/{m=$1} /operationId:/{print NR, m, p, $2}' backend/api/openapi/openapi.yaml \| rg -i 'product\|categor\|hashtag\|origins\|seller-cities\|shipping_quotes\|certific\|search\|share_url'` | 51 個 product 相關（另 5 個命中是非 product：`searchOrders`、2 個 procurement proxy、2 個 assistant proxy）；6c6 重跑 1 行，`searchOrders`（非 product）；51 個 product operation 為 0（6c3 刪） | §3 |
+| P7 | `rg -n 'ambientShippingTemperature\|isAmbientOrUntyped' backend/gateway/internal/handler --glob '!*_test.go'` | 8 行（1 定義＋1 函式＋6 呼叫點）；6c6 重跑 0（6c2 刪 `shipping_ambient.go`） | §1b |
+| P8 | `rg -n 'productconnect\|categoryconnect\|productservice\.\|categoryservice\.' backend/internal backend/cmd --glob '*.go' --glob '!*_test.go' --glob '!**/gen/**'` | —；6c6 重跑 5 行，全在 `internal/legacy/catalogserver` 與 `internal/app/app.go` 的 legacy listener 掛載：order-service 仍以 gRPC 呼叫單體扣庫存、歸還、結帳查詢（D1），剩餘合理 | 單體端（§4） |
+| P9 | `rg -n 'ProductServiceGrpc\|CategoryServiceGrpc\|"product"' backend/services/java --glob '*.java' --glob '!**/target/**' --glob '!**/test/**'` | 2 個呼叫端服務（cart、order）；6c6 重跑 3 行，全在 order-service `ProductGrpcClient`（指向單體 legacy listener，D1）；cart 已無；`product-service` 目錄已刪（6c4） | §5 |
+| P10 | `rg -il product backend/services/java/{aftersales,shipping,coupon}-service/src/main --glob '*.java'` | 有檔，但逐檔看過無 product gRPC；6c6 重跑 0（aftersales 無命中；shipping、coupon 服務已不在 repo） | §5 |
+| P11 | `rg -n -o -U 'apiClient\.(public\|app\|admin)\.(get\|post\|put\|patch\|delete)\w*(<[^>]*>)?\(\s*[\x60"][^\x60"]*' website/lib website/features website/app website/components \| rg '(products\|categories\|hashtags\|sellers/)'` 加 `rg -n 'fetcher\|authedFetch' website/lib/products/seller-repo.ts website/lib/search/repo.ts` | 見 §6.1；6c6 重跑 0 個真實呼叫；`delegated-runtime.unit.test.ts` 的任意路徑改為 `/ping` | website |
+| P12 | `rg -n '/api/v1/(admin\|public\|app)/(products\|categories\|product_certification\|hashtags)' admin/src --glob '!*.test.*' \| rg -v 'router\.push\|href'` | 10 行（含 3 行註解）；6c6 重跑 0 | admin |
+| P13 | `rg -n "['\"](/api/v1)?/?(public\|app)/(products\|categories\|hashtags\|search\|sellers/\|share_url\|shipping_quotes)" buyer-app/lib seller-app/lib --glob '!*.g.dart'` | buyer 18、seller 20（呼叫行）；6c6 不再適用（Flutter 已移除，D57） | §6.3、§6.4 |
+| P14 | `rg -n 'certification_applications\|certifications/verify\|/related\|/rating\|origins/summary\|seller-cities\|product_certification\|products/cache\|batch-change-category' website admin buyer-app/lib seller-app/lib --glob '!node_modules' --glob '!.next' --glob '!*.g.dart' --glob '!*.test.*' --glob '!**/tests/**' --glob '!*.md'` | **0 個呼叫**；6c6 重跑 0 個呼叫（只剩 `@/lib/products/rating` 的模組路徑被 `/rating` 命中，是 import 不是 API）；knip baseline 已清掉指向已刪檔案的 34 筆 | 認證、相關商品、評分、產地／城市聚合、快取清除、批次改分類在四個 client 都沒有呼叫端 |
 
 ## 1. gateway REST 路由（非代行）
 
@@ -82,7 +82,7 @@ product-service 對外有兩個 gRPC service：`ProductService`（`backend/api/p
 | `GET /public/search/products` | `routes_search.go:16` | `H/search.go:114`；`:124` | GetProductList（名稱叫 ViaES，實際打 product-service 列表） | 【量】 | 改寫：Public 搜尋（`pg_trgm`，D15，B4-3）；B4-1 特性測試覆蓋 |
 | `GET /public/search/suggest` | `routes_search.go:17` | `H/search.go:178`；`:192` | GetProductList | 【量】 | 改寫：Public 搜尋建議（D15，B4-3）；B4-1 特性測試覆蓋 |
 | `GET /public/sellers/:id/products` | `routes_seller.go:21` | `H/seller.go:29`；`:42` | GetProductList | 【量】 | 改寫：Public 列表以店家篩選（B4-3）；B4-1 特性測試覆蓋 |
-| `GET /app/share_url`（type=product 分支） | `routes_share.go:12` | `H/share.go:43` → `getProductShareURL` `:60`；`:61` | GetPublicProduct | 【量】 | 保留：share 路由不在 catalog；product 分支改讀 catalog 模組 API，隨 share 的搬遷計畫（B4-6 前確認 gateway 是否仍在服務） |
+| `GET /app/share_url`（type=product 分支） | `routes_share.go:12` | `H/share.go:43` → `getProductShareURL` `:60`；`:61` | GetPublicProduct | 【量】 | 6c2 刪：唯一消費端是已移除的 Flutter（D57）；原判：share 路由不在 catalog；product 分支改讀 catalog 模組 API，隨 share 的搬遷計畫（B4-6 前確認 gateway 是否仍在服務） |
 
 gateway 包裝函式只存在、沒有 handler 呼叫：`GetProductList`、`GetPublicSellerProducts`、`ListProducts`、`GetProductDetail`、`ListSellerProducts`（非 Hashtags 版）、`SearchAdminProducts`（非 Hashtags 版）【推】（P2 的 60 行裡沒有它們）。
 

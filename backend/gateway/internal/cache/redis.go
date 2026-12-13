@@ -14,7 +14,6 @@ import (
 var RedisClient *redis.Client
 
 var servicePatterns = map[string][]string{
-	"product":  {"prod:detail:*", "prod:list:*", "prod:origins:summary:*", "cat:all"},
 	"address":  {"addr:sug:*", "addr:val:*"},
 	"seller":   {"seller:violations:public:*"},
 	"favorite": {"fav:set:*"},
@@ -54,7 +53,7 @@ func FlushService(ctx context.Context, service string) (int64, error) {
 
 	patterns, ok := servicePatterns[service]
 	if !ok {
-		return 0, fmt.Errorf("無效的服務名稱，可用值：product, address, seller, favorite")
+		return 0, fmt.Errorf("無效的服務名稱，可用值：address, seller, favorite")
 	}
 
 	var total int64

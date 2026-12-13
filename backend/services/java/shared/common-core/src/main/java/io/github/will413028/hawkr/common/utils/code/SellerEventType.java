@@ -5,7 +5,6 @@ import java.util.stream.Collectors;
 
 public enum SellerEventType implements CodeMeta {
 
-    SELLER_DELETED("SELLER_DELETED", "SELLER_DELETED", "賣家帳號刪除", "Routing key `seller.deleted`；product-service consume 後批次下架該賣家 ACTIVE 商品為 INACTIVE"),
     SELLER_SUSPENDED("SELLER_SUSPENDED", "SELLER_SUSPENDED", "賣家帳號停權", "Routing key `seller.suspended`；product/order/notification/im consume 後分別下架 ACTIVE 商品（可逆快照）/ 批次取消未付款訂單（`OrderCancelReason.SELLER_SUSPENDED`）/ 通知賣買雙方 / 斷 WS（46 §5）"),
     SELLER_UNSUSPENDED("SELLER_UNSUSPENDED", "SELLER_UNSUSPENDED", "賣家帳號解除停權", "Routing key `seller.unsuspended`；下游 consumer 依可逆快照精準還原停權前狀態（46 §5）");
 

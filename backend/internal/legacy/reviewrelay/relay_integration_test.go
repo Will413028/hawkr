@@ -31,7 +31,7 @@ func TestRelayRetryEnqueuesOnePublishJobPerEvent(t *testing.T) {
 		if err := w.reviewCreated(ctx, createdArgs); err != nil {
 			t.Fatal(err)
 		}
-		reviews.product[product700] = review.ProductStats{Count: 31, Average: 4.5}
+		reviews.store[91] = review.StoreStats{Count: 121, Average: 4.5}
 	}
 
 	rows, err := d.Pool().Query(ctx, `SELECT args->>'event_id', args->>'routing_key' FROM river.river_job WHERE kind = 'legacy.rabbitmq_publish' ORDER BY id`)

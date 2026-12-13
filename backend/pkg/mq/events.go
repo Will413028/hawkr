@@ -27,7 +27,6 @@ const (
 
 	EventTypeAccountDeleted EventType = "ACCOUNT_DELETED"
 
-	EventTypeSellerDeleted     EventType = "SELLER_DELETED"
 	EventTypeSellerOnboarded   EventType = "SELLER_ONBOARDED"
 	EventTypeSellerSuspended   EventType = "SELLER_SUSPENDED"
 	EventTypeSellerUnsuspended EventType = "SELLER_UNSUSPENDED"
@@ -78,63 +77,33 @@ type OrderItem struct {
 
 type ReviewCreatedEvent struct {
 	BaseEvent
-	ReviewID           int64    `json:"review_id"`
-	OrderNo            string   `json:"order_no"`
-	OrderItemID        int64    `json:"order_item_id"`
-	StoreID            int64    `json:"store_id"`
-	BuyerID            int64    `json:"buyer_id"`
-	Rating             int32    `json:"rating"`
-	Content            string   `json:"content,omitempty"`
-	ImageKeys          []string `json:"image_keys,omitempty"`
-	CreatedAt          string   `json:"created_at,omitempty"`
-	AvgRating          float64  `json:"avg_rating"`
-	TotalCount         int64    `json:"total_count"`
-	ProductID          int64    `json:"product_id"`
-	ProductAvgRating   float64  `json:"product_avg_rating"`
-	ProductReviewCount int64    `json:"product_review_count"`
+	ReviewID    int64    `json:"review_id"`
+	OrderNo     string   `json:"order_no"`
+	OrderItemID int64    `json:"order_item_id"`
+	StoreID     int64    `json:"store_id"`
+	BuyerID     int64    `json:"buyer_id"`
+	Rating      int32    `json:"rating"`
+	Content     string   `json:"content,omitempty"`
+	ImageKeys   []string `json:"image_keys,omitempty"`
+	CreatedAt   string   `json:"created_at,omitempty"`
+	AvgRating   float64  `json:"avg_rating"`
+	TotalCount  int64    `json:"total_count"`
 }
 
-func NewReviewCreatedEvent(reviewID int64, orderNo string, orderItemID int64, storeID, buyerID int64, rating int32, content string, imageKeys []string, createdAt string, avgRating float64, totalCount int64, productID int64, productAvgRating float64, productReviewCount int64) *ReviewCreatedEvent {
+func NewReviewCreatedEvent(reviewID int64, orderNo string, orderItemID int64, storeID, buyerID int64, rating int32, content string, imageKeys []string, createdAt string, avgRating float64, totalCount int64) *ReviewCreatedEvent {
 	return &ReviewCreatedEvent{
-		BaseEvent:          NewBaseEvent(EventTypeReviewCreated, "review-service"),
-		ReviewID:           reviewID,
-		OrderNo:            orderNo,
-		OrderItemID:        orderItemID,
-		StoreID:            storeID,
-		BuyerID:            buyerID,
-		Rating:             rating,
-		Content:            content,
-		ImageKeys:          imageKeys,
-		CreatedAt:          createdAt,
-		AvgRating:          avgRating,
-		TotalCount:         totalCount,
-		ProductID:          productID,
-		ProductAvgRating:   productAvgRating,
-		ProductReviewCount: productReviewCount,
-	}
-}
-
-type ReviewHiddenEvent struct {
-	BaseEvent
-	ReviewID           int64   `json:"review_id"`
-	StoreID            int64   `json:"store_id"`
-	ProductID          int64   `json:"product_id"`
-	AvgRating          float64 `json:"avg_rating"`
-	TotalCount         int64   `json:"total_count"`
-	ProductAvgRating   float64 `json:"product_avg_rating"`
-	ProductReviewCount int64   `json:"product_review_count"`
-}
-
-func NewReviewHiddenEvent(reviewID, storeID, productID int64, avgRating float64, totalCount int64, productAvgRating float64, productReviewCount int64) *ReviewHiddenEvent {
-	return &ReviewHiddenEvent{
-		BaseEvent:          NewBaseEvent(EventTypeReviewHidden, "review-service"),
-		ReviewID:           reviewID,
-		StoreID:            storeID,
-		ProductID:          productID,
-		AvgRating:          avgRating,
-		TotalCount:         totalCount,
-		ProductAvgRating:   productAvgRating,
-		ProductReviewCount: productReviewCount,
+		BaseEvent:   NewBaseEvent(EventTypeReviewCreated, "review-service"),
+		ReviewID:    reviewID,
+		OrderNo:     orderNo,
+		OrderItemID: orderItemID,
+		StoreID:     storeID,
+		BuyerID:     buyerID,
+		Rating:      rating,
+		Content:     content,
+		ImageKeys:   imageKeys,
+		CreatedAt:   createdAt,
+		AvgRating:   avgRating,
+		TotalCount:  totalCount,
 	}
 }
 
@@ -166,12 +135,6 @@ func NewOrderCompletedEvent(buyerID, orderNo string) *OrderCompletedEvent {
 type AccountDeletedEvent struct {
 	BaseEvent
 	AccountID int64 `json:"accountId"`
-}
-
-type SellerDeletedEvent struct {
-	BaseEvent
-	AccountID int64 `json:"accountId"`
-	StoreID   int64 `json:"store_id"`
 }
 
 type BuyerDeletedEvent struct {

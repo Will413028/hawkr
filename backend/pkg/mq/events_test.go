@@ -7,27 +7,12 @@ import (
 )
 
 func TestSellerLifecycleEvents_JSONShape(t *testing.T) {
-	del := &SellerDeletedEvent{
-		BaseEvent: NewBaseEvent(EventTypeSellerDeleted, "seller-service"),
-		AccountID: 100,
-		StoreID:   999,
-	}
-	b, err := json.Marshal(del)
-	if err != nil {
-		t.Fatalf("marshal SellerDeletedEvent: %v", err)
-	}
-	for _, want := range []string{`"accountId":100`, `"store_id":999`} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("SellerDeletedEvent JSON = %s, missing %s", b, want)
-		}
-	}
-
 	onb := &SellerOnboardedEvent{
 		BaseEvent: NewBaseEvent(EventTypeSellerOnboarded, "seller-service"),
 		AccountID: 100,
 		StoreID:   999,
 	}
-	b, err = json.Marshal(onb)
+	b, err := json.Marshal(onb)
 	if err != nil {
 		t.Fatalf("marshal SellerOnboardedEvent: %v", err)
 	}

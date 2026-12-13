@@ -57,8 +57,6 @@ tags:
   description: 訂單：訂單建立、查詢、支付等
 - name: Product
   description: 商品：商品瀏覽、搜尋、評價等
-- name: ProductCertification
-  description: 商品認證審核
 - name: RestockSubscription
   description: 補貨通知
 - name: Search

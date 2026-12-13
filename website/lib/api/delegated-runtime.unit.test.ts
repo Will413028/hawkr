@@ -43,7 +43,7 @@ describe("delegated runtime transport guard", () => {
 		);
 		vi.stubGlobal("fetch", fetchSpy);
 		enter();
-		await apiClient.public.get("/products/1");
+		await apiClient.public.get("/ping");
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 	});
 
