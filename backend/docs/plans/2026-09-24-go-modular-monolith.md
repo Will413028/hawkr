@@ -325,6 +325,8 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - 代行改店面（gateway 店面四條路由目前固定回 503）：設計書 56 §6.1.7 與 §2.2 第 2 列附近仍描述 gateway 呼叫 seller-service `UpdateSeller`；A10 依 seller 模組的欄位與限制重新設計店面代行，並改寫這些段落（Will 2026-10-28）。
   - 代行營運有 24 條路由不在現有 API 清單裡（gateway 的 `routesNotInSpec`，另有 binary 代理 9 條等），搬遷時以路由表為準，不能只看 `openapi.yaml`。
   - website 的代行 client（`lib/api/delegated.ts`、`app/(delegated)/adm/api/_upstream.ts`）還送 `X-Requested-With`，理由是 gateway 的 CSRF guard；A2 之後 gateway 沒有這道檢查，入口的 CSRF 看 `Sec-Fetch-Site`／Origin。它在 56 號設計書的 header 允許清單裡，改 client 時一起改清單。
+  - 從 B4 搬回的項目（觸發：A10 開工與 gateway 代行工作區移除）：代行理由碼的 `caseReferenceRequired` 旗標與 admin `model.ts` 的可空 `caseReference`（恆為 true，隨舊 gateway 代行 REST 刪）；稽核表的 `idempotency_key` 與唯一索引、`ON CONFLICT` 去重；舊 proto 的 `RecordAuditIntent`、`ConfirmAuditResult`（含 Batch）、`RedeemHandoff`、`GetCurrentSession`、`EndSession`、`RevokeSession`、`RevokeSessionsByActor`、`GetSessionSummary`；gateway 的 `/delegated-operations/current`、`/current/summary`、`/handoff/redeem` 與 `orchestrator.go`、`batch.go`；`pkg/delegation` 剩餘型別；`schedule:<id>` 一次寫入的需求。
+  - 庫存稽核列沒記 SKU 與數量：2026-12-15 重判觸發已成立，改在 B4-7f 處理（catalog 庫存事件帶 SKU 與數量），不延到 A10。
 - [x] **A11 discovery**：從 seller 搬出推薦賣家排行。主體已在 A3 步驟 7d、8c 完成（2026-10-03，`internal/modules/discovery`、`DiscoveryPublicService.SuggestRecommendedSellers`）。
   - `Orders`、`Products` 兩個 port 仍由 legacy 接 Java。觸發：B4 catalog、B8 ordering 搬進單體時改接 Go 模組。
 
@@ -391,19 +393,17 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - seller 授權路徑：刪 KYC 測試後，沒有 integration 測試走資料庫推導的條件經 `ActingStore` 回 FailedPrecondition＋`missingRequirements`。觸發：下一次改 seller 授權路徑時補一條等待刪除店家的案例。
     - 物流 port 與真實 adapter：觸發是決定上線並簽物流合約（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 修訂 D3）。
     - B1 的託運單 `PutSecure` 接線：已作廢（見 B1 段）。
-- [ ] **B4 catalog**
-  - 計畫與進度見 `2026-11-24-b4-catalog.md`（本段以下的條目若與子計畫衝突，以子計畫為準）。
-  - 不建 `store_state` 讀取模型：catalog 的列表在 SQL 內 join `seller.pub_exposable_stores(at)`（時間用請求的 clock），取代停權快照（ADR 2026-09-24 修訂段，2026-10-18；簡報 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/d3-read-model-brief.md` §4.2）。
-    - 2026-10-19：`seller.pub_exposable_stores(at)` 已建（A′(i)）。B4 把 product 搬進單體、`rg -n "OnStoreExposureChanged" cmd` 歸零時一起刪除 `seller.store_exposures`、`StoreExposureChanged`、`seller.reconcile_exposure` 與 `make reannounce-exposures`，`ListPublicStores` 改以 `pub_exposable_stores($now)` 做 keyset，`first_exposed_at` 改由週期 job 讀 `pub_exposable_stores(now)` 寫入（seller `CARRYOVER.md`「A′(i)」）。
-  - 銷量、評分、收藏數歸 catalog，由事實發生的模組呼叫 API 更新。
-  - content 的 banner 點擊行為（`product`）改成經 catalog 的公開 API 確認商品存在，ID 格式同時換成 UUID：依賴表的 content 加上 catalog，並更新 ADR D2 的表（同上）。
-  - 賣家中心的低庫存徽章改由伺服器提供數量：website 現在只從前 100 筆商品算（`SellerCenterShell`），超過就少算（A3 計畫第 4C 刀的決定）。
-  - 商品限制措施（A3b `step10e-reports-brief.md` R6、`step10e-measure-brief.md` D7，Will 2026-10-18）：seller 的措施對象加商品（`measure_contents.content_kind` 加 PRODUCT），有理由、可以申覆、擋住重新上架；admin 的強制下架對話框改成建立這個措施；主管機關來函指名的商品頁資料依保存期限保存（R5，食安法修正草案第 43-1 條）。第一次部署前一定要有。
-  - 延後項（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29）：Java 的配送溫層、產銷履歷與有機標章、商品認證欄位（`product.proto` 的 `certification_types`、`ProductCertification*`，catalog 的認證申請與審核流程、通知模板 `product_certification_*`）改寫時不帶，契約上一起消失；client 已拿掉介面（步驟 7）。觸發：B4 catalog 改寫，以及 B3 fulfillment、B6 cart 改寫配送方式聚合。同時刪除：
-    - gateway 替賣家端承接的常溫處理（ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂的 D9）：`backend/gateway/internal/handler/shipping_ambient.go` 的常數、商品建立／更新／批次／代操作的 `temperature` 補值、超商開通 `goodsType` 補值，以及運費試算、物流開通與配送方式清單只回常溫列的過濾；程式註解寫明 B4 刪除。
-    - Java 組好的配送選項名稱含溫層字樣（例如「黑貓宅急便（常溫）」，ADR 計畫 D8）：伺服器端改成不帶；買家端 client 目前原樣顯示，不改寫。
-    - gateway 的商品認證路由與 handler（`routes_product.go`、`admin_product_certification.go`、`seller_product_certification.go` 與其測試、`router/constants.go`）和 OpenAPI operation：兩端的 client 呼叫已刪，Java 認證流程退場時一起刪。
-    - CodeMeta `ShippingTemperature`、`ProductCertification*` 值域與 design token 之外的生成物。
+- [x] **B4 catalog**（完成，B4-0 到 B4-7）
+  - 計畫與進度見 `backend/docs/plans/2026-11-24-b4-catalog.md`（B4-7d 的 design-review 與 CI 結果出來前保留，之後依 `backend/docs/plans/README.md` 刪除）；決定見 ADR `docs/adr/2026-11-24-catalog-from-scratch-design.md` 與該計畫的決定表；沿用盤點見 `backend/internal/modules/catalog/CARRYOVER.md`。
+  - 搬回主計畫的延後項（各帶觸發）：
+    - A10：代行理由碼的 `caseReferenceRequired` 旗標與 admin `model.ts` 的可空 `caseReference`（三個理由碼都必填，旗標已恆為 true）。觸發：A10 開工。已併入下方 A10 條。
+    - A10：6b2a3 延後的稽核 `idempotency_key`、舊 gRPC 代行 RPC 與 gateway `/delegated-operations/*` 路由。觸發：A10 移除 gateway 代行工作區。已併入下方 A10 條。
+    - B8：ordering 在結帳時登記自己的媒體引用。觸發：B8 開工。已併入 B8 條。
+    - Stage C：各模組 migration 壓成一個 baseline 的條目已含 catalog。
+    - 其餘延後項（沿自子計畫，觸發不變）：D5 未改寫的端點（有畫面需要）；admin 新增／刪除分類（有分類管理畫面）；`RELEVANCE` 排序成本（量測到搜尋延遲超預算或低選擇性關鍵字退化，改 GiST `<<->` 或搜尋引擎，D15）；搜尋列表與總數不在同一快照（搜尋效能量測，或使用者看到件數與列表不一致）；D35 DSA statement-of-reasons 大類對應（要出透明度報告或服務歐盟用戶）；D44 TERREG 下架令與 NCMEC 通報步驟（服務歐盟用戶）；D38 事件維護的 `buyer_visible` 旗標（引入獨立搜尋索引時重議）；social／im／review 快照路徑改造（下一個新內容種類加入措施時）；D48 跨賣家觸發（開放權利人通報）；D62 商品 sitemap（上線前 SEO 工作，前置是公開商品 keyset 路徑與規模驗證）；D96 庫存頁逐 SKU 週銷量分析（B8 提供逐 SKU 週銷量）；procurement migration 取消舊格式時未取消進行中的 `CLARIFICATION_RESUME` run（上線前任何需要保留 procurement 資料的 migration）。
+    - 補測缺口：review 評分佇列沒有 crash 後重新認領的測試。擁有者：下一次改 `internal/platform/workqueue`。
+    - 設計審查覆蓋缺口：2026-12-15 已補審 evidence、collection、screen 並對 Java 原始碼核對 CARRYOVER；發現由 B4-7f 處理。
+    - ShippingTemperature 與 `product.proto` 的 `temperature`：擁有者 B8，移除條件是 Java order-service 刪除（見 B8 條與 catalog CARRYOVER）。
 - [x] **B5 productimport**：不改寫，整個移除（Will 2026-11-15 範圍裁切，ADR `2026-10-27-general-ecommerce-scope-cut` 文末的 2026-11-15 修訂）。Java product-import-service、gateway 的 `/app/product_import_jobs` 端點、product 與 media 的匯入專用 RPC 與資料表、MQ 拓撲與 CodeMeta 值域一併刪除。
 - [x] **B6 cart**（完成，2026-12-11，B6-1 到 B6-6c，PR #608–#623）
   - 決定見 ADR `docs/adr/2026-12-08-cart-b6-design.md`（D0–D20，Will 2026-12-08 至 2026-12-11）。計畫已刪除，取回：`git show 3ff8f4b51:./backend/docs/plans/2026-12-08-b6-cart.md`（附件：`git show 3ff8f4b51:./backend/docs/plans/2026-12-08-b6-cart/<附件>`）：只有登入買家的極簡購物車，不存快照；每位買家一列 `cart.carts` 當鎖與修改時間，90 天未修改整台刪（D18、D20）；結帳扣住歸 B8；運費預覽用 seller 報價純函式。沿用盤點 `backend/internal/modules/cart/CARRYOVER.md`。
@@ -413,6 +413,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 跨裝置保存勾選狀態：觸發是出現這個需求（目前勾選由 client 帶在請求裡）。
 - [x] **B7 coupon**（完成，2026-12-05，B7-0 到 B7-6，PR #551 與 dev `d91172b2e`）：決定見 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`（D1–D18）；沿用盤點 `backend/internal/modules/coupon/CARRYOVER.md`。計畫已刪除，取回：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon.md`（附件：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon/<附件>`）。
 - [ ] **B8 ordering**
+  - 從 B4 搬來：結帳建立訂單時，訂單快照用到的商品圖片要登記訂單自己的媒體引用（ADR `docs/adr/2026-10-03-media-references-owner-side.md`）；catalog 只釋放自己的引用，不替訂單保留圖片（catalog `CARRYOVER.md`）。同時 Java order-service 刪除時，刪 CodeMeta `ShippingTemperature`、`api/proto/product/product.proto` 與 `services/java/shared/java-proto` 的 `temperature`，以及 `legacy/catalogserver`、`legacy/catalogconsumer` 與 `product.proto` 剩下的三支 RPC。
   - 出貨記錄、含出貨的訂單狀態機歸 ordering，不建 `fulfillment` 模組（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂 D1，B3 `premise-review.md` P1；Will 2026-11-24）。細節（表結構、狀態名、事件）在 B8 計畫決定，本條只列範圍：
     - 出貨記錄 0..N 筆（承運商、追蹤號碼、出貨時間），作品集先開放整單一筆；訂單的出貨狀態由出貨記錄推導。
     - 含出貨的訂單狀態機：賣家回填出貨；逾期未出貨取消（期限用賣家運費設定的處理天數）；逾期自動完成；買家確認收貨；買家回報「未收到」轉售後（B9）。
@@ -461,7 +462,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 - [ ] 刪除 `pkg/`（剩下的內容此時應已全部歸入 platform 或各模組）。若 `go.work` 只剩單體，也一併刪除。
 - [ ] CI：刪除 proto 生成檔比對、Java、以 module 為單位的 integration matrix；notification 模板契約測試改成每個通知型別的比對測試（ADR `2026-10-05-notification-module.md`）。
 - [ ] 對外 API 的 package 從 `v1alpha1` 一次改名成 `v1`（ADR `2026-09-26-external-contract-protobuf-connect.md` D2）：proto 的 package 與目錄、單體的 `connectServices`、四端的生成物與引用；改名之後 `buf breaking`（`WIRE_JSON`）才開始擋破壞性變更。必須在後端 CD（第 4 步）第一次部署之前完成：上線後改名本身就是破壞性變更，也會換掉 CDN 的快取鍵。
-- [ ] 各模組上線前累積的 migration 壓成一個 baseline（Will 2026-09-25 決定）：系統還沒上線，已套用的只有本機與測試的 database，壓掉沒有成本；第一次部署之後才開始累積。必須在後端 CD（第 4 步）第一次部署之前完成。
+- [ ] 各模組上線前累積的 migration 壓成一個 baseline（Will 2026-09-25 決定；B4 收尾時確認 catalog 也要在第一次部署之前壓成一個 baseline）：系統還沒上線，已套用的只有本機與測試的 database，壓掉沒有成本；第一次部署之後才開始累積。必須在後端 CD（第 4 步）第一次部署之前完成。
   - identity 的 `20260927071536_clerk_identity.sql` 為了既有列把 `accounts.clerk_user_id` 與 `admins.clerk_user_id`（之後改名為 `access_subject`）填成 `unlinked:<id>`：壓成 baseline 時這兩句一起消失，兩個欄位直接是 NOT NULL，沒有佔位值（A2 C9 的 design-review）。
 - [ ] CodeMeta 生成器（`backend/docs/codemeta/scripts/generate.sh`）的 Go 輸出改成先寫出、再交給 `gofmt`，不再自己計算對齊（Will 2026-09-25 決定）：自算對齊是為了在沒有 Go 的 runner 上重跑生成比對，monorepo 的 CI 跑生成器時都有 Go。
 - [ ] 刪除 CodeMeta：沒有任何值域的擁有者是 CodeMeta、也沒有舊的消費端時，刪除 `backend/docs/codemeta/`、生成器、`internal/platform/codemeta`、`pkg/codemeta`、`pkg/errors/bizcode`、gateway 的鏡像與各 client 的 CodeMeta 生成物（ADR `2026-09-25-codemeta-retirement.md` 過渡第 4 步）。

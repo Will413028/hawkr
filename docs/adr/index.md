@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 156 份 ADR：現行有效 121 份、已取代 35 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 156 份 ADR：現行有效 120 份、已取代 36 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -83,7 +83,6 @@
 | 2026-11-13 | [賣家平台審核、防詐身分比對、入駐同意、關店與個資保留（整合版）](2026-11-13-seller-platform-review-and-identity-matching.md) | accepted（整合並取代 `2026-10-19-seller-kyc-payuni-consolidated.md`；舊檔的核心決定一半被推翻（平台收身分… |
 | 2026-10-20 | [後台待辦：擁有者發布的 pub_* 組合，期限推導不另存](2026-10-20-admin-review-queue.md) |  |
 | 2026-10-09 | [店家頁的 SEO 由平台從可見資料生成，不留手寫欄位](2026-10-09-store-seo-platform-generated.md) |  |
-| 2026-10-05 | [店家可曝光以事件傳給 Java，legacy 的店家能力拆成上架與接單](2026-10-05-store-exposure-to-legacy.md) |  |
 | 2026-10-04 | [商家名單：聯絡方式是可編輯的清單，撞到聯絡鍵是比對訊號而不是唯一鍵](2026-10-04-prospect-contact-points-and-matching.md) |  |
 | 2026-10-03 | [推薦賣家排行：資格門檻、品質分數與定期重算](2026-10-03-recommended-sellers-scoring.md) |  |
 | 2026-10-03 | [公開店家的識別與可見性](2026-10-03-public-store-identity-and-visibility.md) |  |
@@ -194,6 +193,7 @@
 | 2026-10-19 | [單體裡的賣家 KYC 與 PayUni（整合版）：身分比對、非同步綁定、登記資料快照、入駐同意、個資保留](2026-10-19-seller-kyc-payuni-consolidated.md) | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合… |
 | 2026-10-18 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-10-18-seller-governance-consolidated.md) | superseded by `2026-12-06-seller-governance-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-10-17 | [多語系架構：買家與賣家介面 zh-TW／en，語系由各介面自己的來源決定，admin 只有 zh-TW](2026-10-17-multi-locale-architecture.md) | superseded by `2026-12-06-multi-locale-architecture-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
+| 2026-10-05 | [店家可曝光以事件傳給 Java，legacy 的店家能力拆成上架與接單](2026-10-05-store-exposure-to-legacy.md) | superseded by `2026-11-24-catalog-from-scratch-design.md`（B4 D7，2026-12-13 B4-6d 刪除… |
 | 2026-10-03 | [單體裡的 vendor portal：以邀請為單位的存取、可重複兌換的連結](2026-10-03-vendor-portal-invite-scoped-access.md) | superseded by `2026-11-19-ai-service-monolith-scope.md`（A9-D1：刪站外業者路線與供應商入口，Will 2026-11-19） |
 | 2026-10-02 | [單體裡的賣家 KYC 與 PayUni：身分比對、非同步綁定、個資保留](2026-10-02-seller-kyc-payuni-in-monolith.md) | superseded by 2026-10-19-seller-kyc-payuni-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
 | 2026-10-02 | [單體裡的商家治理：統一通報、違規與處分分離、通知走事件](2026-10-02-seller-governance-in-monolith.md) | superseded by 2026-10-18-seller-governance-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
