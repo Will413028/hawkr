@@ -157,6 +157,6 @@ async function route(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
 	matcher: [
-		"/((?!api/|adm/api/|_next/|(?:brand|placeholders|templates)/|(?:robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|icon\\.svg)$).*)",
+		"/((?!api/|adm/api/|_next/|(?:brand|placeholders)/|(?:robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|icon\\.svg)$).*)",
 	],
 };

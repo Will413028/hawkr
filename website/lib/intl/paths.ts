@@ -33,11 +33,7 @@ export function isNonLocalizedPath(pathname: string): boolean {
 	);
 }
 
-export const PUBLIC_DIRECTORIES = [
-	"brand",
-	"placeholders",
-	"templates",
-] as const;
+export const PUBLIC_DIRECTORIES = ["brand", "placeholders"] as const;
 
 export const GENERATED_ROOT_FILES = [
 	"/robots.txt",
