@@ -43,6 +43,8 @@ type Deps struct {
 	Now          func() time.Time
 }
 
+var errNoReviewOpened = errors.New("screen: assessment opened no review")
+
 type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
@@ -122,20 +124,27 @@ func (s *Service) Screen(ctx context.Context, productID uuid.UUID) error {
 	if !ok {
 		return nil
 	}
-	var evidence seller.EvidenceSnapshotRef
-	if err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		evidence, err = s.d.Freeze(ctx, p, byAsset, accountID)
-		return err
-	}); err != nil {
-		return err
-	}
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		_, err := s.d.Assess(ctx, seller.AssessRepostInput{
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		evidence, err := s.d.Freeze(ctx, p, byAsset, accountID)
+		if err != nil {
+			return err
+		}
+		result, err := s.d.Assess(ctx, seller.AssessRepostInput{
 			StoreID: p.StoreID, Content: seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}, EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		if result.Action == seller.AssessActionNone {
+			return errNoReviewOpened
+		}
+		return nil
 	})
+	if errors.Is(err, errNoReviewOpened) {
+		return nil
+	}
+	return err
 }
 
 func imageIDs(p model.Product) []uuid.UUID {

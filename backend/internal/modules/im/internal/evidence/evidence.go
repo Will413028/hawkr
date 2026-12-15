@@ -20,12 +20,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-)
-
-const (
-	batchSize = 100
 )
 
 type Media interface {
@@ -77,13 +73,11 @@ type Context struct {
 
 var ErrReportTargetNotFound = errors.New("im: report evidence target not found")
 
-type EvidenceImageUnavailableError struct {
-	ContentID uuid.UUID
-}
+type moduleName struct{}
 
-func (e *EvidenceImageUnavailableError) Error() string {
-	return fmt.Sprintf("im: evidence image unavailable for content %s", e.ContentID)
-}
+func (moduleName) EvidenceModule() string { return "im" }
+
+type EvidenceImageUnavailableError = pevidence.ImageUnavailableError[moduleName]
 
 type Excerpt struct {
 	SnapshotID uuid.UUID
@@ -107,15 +101,26 @@ type Snapshot struct {
 }
 
 type Service struct {
-	db    *db.DB
-	media Media
-	pres  *preservation.Registry
-	now   func() time.Time
-	newID func() uuid.UUID
+	db        *db.DB
+	media     Media
+	pres      *preservation.Registry
+	holds     pevidence.Holds
+	retention pevidence.Retention
+	now       func() time.Time
+	newID     func() uuid.UUID
 }
 
 func New(database *db.DB, media Media, now func() time.Time, newID func() uuid.UUID) *Service {
-	return &Service{db: database, media: media, pres: preservation.New(database, now), now: now, newID: newID}
+	pres := preservation.New(database, now)
+	s := &Service{db: database, media: media, pres: pres, now: now, newID: newID}
+	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerIM, Lock: func(ctx context.Context, id uuid.UUID) error {
+		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
+		return err
+	}}
+	s.retention = pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerIM, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
+	}}
+	return s
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
@@ -153,7 +158,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 			return nil, err
 		}
 		if exists {
-			if err := s.placeLocked(ctx, row.ID, in.Holder); err != nil {
+			if err := s.holds.PlaceLocked(ctx, row.ID, in.Holder); err != nil {
 				return nil, err
 			}
 			out = append(out, row)
@@ -244,7 +249,7 @@ func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported m
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.placeLocked(ctx, snapshot.ID, in.Holder)
+		return snapshot, s.holds.PlaceLocked(ctx, snapshot.ID, in.Holder)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
@@ -317,9 +322,9 @@ func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported m
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.placeLocked(ctx, snapshot.ID, in.Holder)
+		return snapshot, s.holds.PlaceLocked(ctx, snapshot.ID, in.Holder)
 	}
-	if err := s.placeLocked(ctx, rowID, in.Holder); err != nil {
+	if err := s.holds.PlaceLocked(ctx, rowID, in.Holder); err != nil {
 		return Snapshot{}, err
 	}
 	return Snapshot{ID: rowID, Kind: contentkind.ChatMessage, ContentID: reported.Message.ID, StoreID: reported.StoreID, AuthorKind: authorKind, AuthorID: authorID, CapturedAt: in.CapturedAt.UTC(), Content: content}, nil
@@ -440,21 +445,7 @@ func (s *Service) reuseSnapshot(ctx context.Context, row store.LockEvidenceSnaps
 }
 
 func (s *Service) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
-	return s.place(ctx, id, preservation.Holder{Kind: preservation.HolderKind(holderKind), ID: holderID})
-}
-
-func (s *Service) place(ctx context.Context, id uuid.UUID, holder preservation.Holder) error {
-	return s.pres.Place(ctx, preservation.OwnerIM, id, holder, func(ctx context.Context, id uuid.UUID) (bool, error) {
-		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
-		return err == nil, err
-	})
-}
-
-func (s *Service) placeLocked(ctx context.Context, id uuid.UUID, holder preservation.Holder) error {
-	return s.pres.Place(ctx, preservation.OwnerIM, id, holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderKind(holderKind), ID: holderID})
 }
 
 func (s *Service) Excerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]Excerpt, error) {
@@ -502,99 +493,26 @@ func (s *Service) SnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]Snapsh
 	return s.Snapshots(ctx, ids)
 }
 
-type claimed struct {
-	id      uuid.UUID
-	content []byte
-}
-
-func (s *Service) release(ctx context.Context, rows []claimed) error {
-	q := s.q(ctx)
-	for _, row := range rows {
-		ids, err := secureImageIDs(row.content)
-		if err != nil {
-			return err
-		}
-		if err := s.media.MarkDeleted(ctx, ids); err != nil {
-			return err
-		}
-		if err := q.DeleteEvidenceSnapshot(ctx, row.id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
-	var after uuid.UUID
-	return s.sweep(ctx, func(ctx context.Context, q *store.Queries, now time.Time) ([]claimed, error) {
-		rows, err := q.ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: batchSize})
-		if len(rows) > 0 {
-			after = rows[len(rows)-1].ID
-		}
-		out := make([]claimed, len(rows))
+	return s.retention.Sweep(ctx, func(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
+		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
+		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = claimed{id: r.ID, content: r.Content}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content}
 		}
 		return out, err
 	})
 }
 
 func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind, authorID int64) (int64, error) {
-	var after uuid.UUID
-	return s.sweep(ctx, func(ctx context.Context, q *store.Queries, now time.Time) ([]claimed, error) {
-		rows, err := q.ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{
-			AuthorKind: string(kind), AuthorID: authorID, AfterID: after, MaxRows: batchSize,
-		})
-		if len(rows) > 0 {
-			after = rows[len(rows)-1].ID
-		}
-		out := make([]claimed, len(rows))
+	return s.retention.Sweep(ctx, func(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
+		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{AuthorKind: string(kind), AuthorID: authorID, AfterID: after, MaxRows: limit})
+		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = claimed{id: r.ID, content: r.Content}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content}
 		}
 		return out, err
 	})
-}
-
-func (s *Service) sweep(ctx context.Context, claim func(context.Context, *store.Queries, time.Time) ([]claimed, error)) (int64, error) {
-	var total int64
-	for {
-		var n, scanned int
-		err := s.db.InTx(ctx, func(ctx context.Context) error {
-			rows, err := claim(ctx, s.q(ctx), s.now().UTC())
-			if err != nil {
-				return err
-			}
-			scanned = len(rows)
-			ids := make([]uuid.UUID, len(rows))
-			for i, row := range rows {
-				ids[i] = row.id
-			}
-			unheld, err := s.pres.Unheld(ctx, preservation.OwnerIM, ids, s.now().UTC())
-			if err != nil {
-				return err
-			}
-			set := make(map[uuid.UUID]struct{}, len(unheld))
-			for _, id := range unheld {
-				set[id] = struct{}{}
-			}
-			eligible := make([]claimed, 0, len(unheld))
-			for _, row := range rows {
-				if _, ok := set[row.id]; ok {
-					eligible = append(eligible, row)
-				}
-			}
-			n = len(eligible)
-			return s.release(ctx, eligible)
-		})
-		if err != nil {
-			return total, err
-		}
-		total += int64(n)
-		if scanned < batchSize {
-			return total, nil
-		}
-	}
 }
 
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
@@ -612,31 +530,13 @@ func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {
-	river.AddWorker(workers, &cleanupWorker{service: service})
+	river.AddWorker(workers, pevidence.CleanupWorker[CleanupArgs](service.Cleanup))
 }
 
-func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{river.NewPeriodicJob(
-		river.PeriodicInterval(24*time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) { return CleanupArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "im.cleanup_evidence_snapshots", RunOnStart: true},
-	)}
-}
+func PeriodicJobs() []*river.PeriodicJob { return pevidence.CleanupPeriodicJobs(CleanupArgs{}) }
 
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "im.cleanup_evidence_snapshots" }
 
-func (CleanupArgs) InsertOpts() river.InsertOpts { return jobs.SweepOpts(12 * time.Hour) }
-
-type cleanupWorker struct {
-	river.WorkerDefaults[CleanupArgs]
-	service *Service
-}
-
-func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
-	_, err := w.service.Cleanup(ctx)
-	return err
-}
-
-func (w *cleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration { return 30 * time.Minute }
+func (CleanupArgs) InsertOpts() river.InsertOpts { return pevidence.CleanupInsertOpts() }
