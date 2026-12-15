@@ -398,7 +398,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)
@@ -989,7 +989,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders}, log)

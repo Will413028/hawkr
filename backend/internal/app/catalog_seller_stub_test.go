@@ -37,6 +37,8 @@ func (noCatalogMatcher) Candidates(context.Context, db.DBTX, time.Time, int64, c
 	return nil, nil
 }
 
+func noLockStore(context.Context, int64) error { return nil }
+
 func noStoreAccount(context.Context, int64) (int64, error) { return 0, nil }
 
 func withScreenStubs(d catalog.Deps) catalog.Deps {
@@ -45,6 +47,9 @@ func withScreenStubs(d catalog.Deps) catalog.Deps {
 	}
 	if d.MatchCandidates == nil {
 		d.MatchCandidates = noCatalogMatcher{}
+	}
+	if d.LockStoreNotRetired == nil {
+		d.LockStoreNotRetired = func(context.Context, int64) error { return nil }
 	}
 	if d.StoreAccount == nil {
 		d.StoreAccount = noStoreAccount

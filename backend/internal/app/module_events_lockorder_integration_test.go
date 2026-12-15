@@ -99,7 +99,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID, storeLookup.lockNotRetired)
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true

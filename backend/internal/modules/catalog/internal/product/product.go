@@ -38,6 +38,7 @@ type Deps struct {
 	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
 	ShippingFeeSet   func(context.Context, int64) (bool, error)
 	Screen           func(context.Context, uuid.UUID, int64) error
+	LockStore        func(context.Context, int64) error
 
 	Restock *restock.Service
 }
@@ -63,6 +64,9 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 	var out model.Product
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		if err := s.d.LockStore(ctx, storeID); err != nil {
+			return err
+		}
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
