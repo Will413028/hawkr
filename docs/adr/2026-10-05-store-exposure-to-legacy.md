@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will 2026-10-05） |
+| 狀態 | superseded by `2026-11-24-catalog-from-scratch-design.md`（B4 D7，2026-12-13 B4-6d 刪除 `store_exposures` 與 `StoreExposureChanged`）：catalog 於讀取時依 `seller.pub_exposable_stores(at)` 判斷店家可曝光，不再把店家狀態以事件傳給 Java；Java product-service 已刪 |
 | 領域 | seller |
 | 日期 | 2026-10-05 |
 | 影響範圍 | `internal/modules/seller`（事件與對帳 job）、`internal/legacy`（SellerService 的 `BatchGetSellerMeta`、事件 relay）、`api/proto/seller`、Java product-service、order-service |
