@@ -21,12 +21,12 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 }, buyers *buyer.Module, jc jobs.Enqueuer, lookup catalogSeller, matcher interface {
 	catalog.ContentMatcher
 	catalog.MatchCandidates
-}, now func() time.Time, storeAccount func(context.Context, int64) (int64, error)) *catalog.Module {
+}, now func() time.Time, storeAccount func(context.Context, int64) (int64, error), lockStore func(context.Context, int64) error) *catalog.Module {
 	return catalog.New(catalog.Deps{
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
 		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, AssessRepost: lookup.assessRepost,
-		StoreAccount: storeAccount,
+		StoreAccount: storeAccount, LockStoreNotRetired: lockStore,
 	})
 }
 
@@ -91,6 +91,13 @@ func (l *sellerStoreAccountLookup) accountID(ctx context.Context, storeID int64)
 		return 0, err
 	}
 	return store.AccountID, nil
+}
+
+func (l *sellerStoreAccountLookup) lockNotRetired(ctx context.Context, storeID int64) error {
+	if l.module == nil {
+		return errors.New("catalog: seller store guard is not bound")
+	}
+	return l.module.LockNotRetired(ctx, storeID)
 }
 
 type restockBuyers interface {

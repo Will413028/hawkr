@@ -78,7 +78,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), jc, measureLookup, contentMatch, time.Now, storeLookup.accountID)
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, nil, log)
 	module := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(module)

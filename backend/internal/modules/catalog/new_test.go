@@ -47,10 +47,11 @@ func TestNewRequiresEveryScreenDependency(t *testing.T) {
 		return withScreenStubs(Deps{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	}
 	cases := map[string]func(*Deps){
-		"Fingerprints":    func(d *Deps) { d.Fingerprints = nil },
-		"MatchCandidates": func(d *Deps) { d.MatchCandidates = nil },
-		"StoreAccount":    func(d *Deps) { d.StoreAccount = nil },
-		"AssessRepost":    func(d *Deps) { d.AssessRepost = nil },
+		"Fingerprints":        func(d *Deps) { d.Fingerprints = nil },
+		"MatchCandidates":     func(d *Deps) { d.MatchCandidates = nil },
+		"StoreAccount":        func(d *Deps) { d.StoreAccount = nil },
+		"AssessRepost":        func(d *Deps) { d.AssessRepost = nil },
+		"LockStoreNotRetired": func(d *Deps) { d.LockStoreNotRetired = nil },
 	}
 	for name, clear := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -84,10 +84,8 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
-	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, queue, lookup, matcher, clock, func(ctx context.Context, storeID int64) (int64, error) {
-		store, err := f.seller.Store(ctx, storeID)
-		return store.AccountID, err
-	})
+	storeLookup := &sellerStoreAccountLookup{module: f.seller}
+	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, queue, lookup, matcher, clock, storeLookup.accountID, storeLookup.lockNotRetired)
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
 	subscribeContentMatchMeasures(bus, d, matcher)

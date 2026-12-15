@@ -342,7 +342,7 @@ func (r *repostScreen) racingCatalog(edit func(context.Context) error) *catalog.
 	return newCatalogWithContentMatch(r.d, r.bus, r.media, buyer.New(buyer.Deps{DB: r.d, Events: events.NewBus(), Now: now}), jc, lookup, contentmatch.New(r.d, now, uuid.NewV7), now, func(ctx context.Context, storeID int64) (int64, error) {
 		store, err := r.seller.Store(ctx, storeID)
 		return store.AccountID, err
-	})
+	}, noLockStore)
 }
 
 func TestScreenFreezesTheScoredContentEvenWhenEditedBeforeAssessment(t *testing.T) {

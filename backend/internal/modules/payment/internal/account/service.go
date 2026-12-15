@@ -592,7 +592,7 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 		return s.deleteRow(ctx, row, nil)
 	case purgeDefer:
 		if expired {
-			return s.blockPurge(ctx, storeID, blockProviderUnreachable+"：金流商沒有設定或與列的 provider 不同")
+			return s.blockPurge(ctx, row, blockProviderUnreachable+"：金流商沒有設定或與列的 provider 不同")
 		}
 		s.d.Logger.WarnContext(ctx, "payment：收款帳戶的 provider 與目前設定不同或沒有設定，沒有關閉外部帳戶也沒有刪除，等設定回來再清理", "store_id", storeID, "row_provider", row.Provider, "configured_provider", provider)
 		return nil
@@ -607,7 +607,7 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 		}
 		return s.storeThenClose(ctx, row, external, final, expired)
 	case purgeUnresolved:
-		return s.blockPurge(ctx, storeID, blockUnresolvedCreation+"：建立結果不明，超過 "+UnresolvedDeadline.String()+" 仍沒有取回外部 ID，不再重送")
+		return s.blockPurge(ctx, row, blockUnresolvedCreation+"：建立結果不明，超過 "+UnresolvedDeadline.String()+" 仍沒有取回外部 ID，不再重送")
 	}
 	return nil
 }
@@ -646,9 +646,9 @@ func (s *Service) purgeFailed(ctx context.Context, row store.PaymentAccount, ext
 	}
 	switch {
 	case permanent:
-		return s.blockPurge(ctx, row.StoreID, blockProviderRefused+"："+err.Error())
+		return s.blockPurge(ctx, row, blockProviderRefused+"："+err.Error())
 	case expired && ctx.Err() == nil:
-		return s.blockPurge(ctx, row.StoreID, blockDeadlineExceeded+"："+err.Error())
+		return s.blockPurge(ctx, row, blockDeadlineExceeded+"："+err.Error())
 	case !final:
 		return err
 	}
@@ -656,19 +656,35 @@ func (s *Service) purgeFailed(ctx context.Context, row store.PaymentAccount, ext
 	return nil
 }
 
-func (s *Service) blockPurge(ctx context.Context, storeID int64, reason string) error {
+func lockedRowMayBeBlocked(locked, planRow store.PaymentAccount) error {
+	sameExternal := (locked.ExternalAccountID == nil) == (planRow.ExternalAccountID == nil) &&
+		(locked.ExternalAccountID == nil || *locked.ExternalAccountID == *planRow.ExternalAccountID)
+	sameCall := (locked.CreateCalledAt == nil) == (planRow.CreateCalledAt == nil) &&
+		(locked.CreateCalledAt == nil || locked.CreateCalledAt.Equal(*planRow.CreateCalledAt))
+	if !sameExternal || !sameCall {
+		return errRowChanged
+	}
+	return nil
+}
+
+func (s *Service) blockPurge(ctx context.Context, row store.PaymentAccount, reason string) error {
+	storeID := row.StoreID
 	reason = clipReason(reason)
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if _, err := q.LockPaymentAccount(ctx, storeID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil
-			}
+		locked, err := q.LockPaymentAccount(ctx, storeID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
-		_, err := q.BlockPaymentAccountPurge(ctx, store.BlockPaymentAccountPurgeParams{StoreID: storeID, Now: s.d.Now().UTC(), Reason: reason})
+		if err := lockedRowMayBeBlocked(locked, row); err != nil {
+			return err
+		}
+		_, err = q.BlockPaymentAccountPurge(ctx, store.BlockPaymentAccountPurgeParams{StoreID: storeID, Now: s.d.Now().UTC(), Reason: reason})
 		return err
 	})
 	if err == nil {
@@ -777,7 +793,7 @@ func createWanted(row store.PaymentAccount) bool {
 	return row.CreateCompletedAt == nil && row.CreateFailedAt == nil && row.PurgePendingAt == nil
 }
 
-var errRowChanged = errors.New("payment：要直接刪的帳戶列已經變了，重新決定清理方式")
+var errRowChanged = errors.New("payment：清理決定之後帳戶列已經變了，重新決定清理方式")
 
 func lockedRowMayBeDeleted(locked, planRow store.PaymentAccount, planned *string) (bool, error) {
 	if planned == nil {
