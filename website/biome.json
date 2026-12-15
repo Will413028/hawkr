@@ -18,7 +18,8 @@
 			"!!scripts/card-playground.html",
 			"!!lib/codemeta/generated.ts",
 			"!!lib/media/image-presets.generated.ts",
-			"!!features/legal/documents/*.gen.ts"
+			"!!features/legal/documents/*.gen.ts",
+			"!!lib/seller/agreements.gen.ts"
 		]
 	},
 	"formatter": {

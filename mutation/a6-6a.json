@@ -429,7 +429,7 @@
    "file": "website/lib/reviews/reviewer-name.ts",
    "old": "return name?.trim() || ut(reviewReviewAuthorAnonymousName());",
    "new": "return name ?? ut(reviewReviewAuthorAnonymousName());",
-   "test": "lib/reviews/reviewer-name.unit.test.ts renders the fallback in one view-level function",
+   "test": "features/sellers/reviews/reviewer-name.unit.test.ts renders the fallback in one view-level function",
    "why": "空白名字不走匿名"
   },
   {
@@ -438,7 +438,7 @@
    "file": "website/features/product/deriveDetailLayoutProps.ts",
    "old": "author: rv.username,",
    "new": "author: rv.username ?? \"匿名\",",
-   "test": "lib/reviews/reviewer-name.unit.test.ts keeps the data layer free of display text",
+   "test": "features/sellers/reviews/reviewer-name.unit.test.ts keeps the data layer free of display text",
    "why": "資料層又寫死匿名文字"
   },
   {
@@ -447,7 +447,7 @@
    "file": "website/features/sellers/reviews/reviewItem.ts",
    "old": "author: review.username,",
    "new": "author: review.username ?? \"匿名\",",
-   "test": "lib/reviews/reviewer-name.unit.test.ts keeps the data layer free of display text",
+   "test": "features/sellers/reviews/reviewer-name.unit.test.ts keeps the data layer free of display text",
    "why": "店家評價項又寫死匿名文字"
   },
   {
@@ -609,7 +609,7 @@
    "file": "website/lib/reviews/reviewer-name.ts",
    "old": "name?.trim() || ut(reviewReviewAuthorAnonymousName())",
    "new": "name?.trim() || \"\"",
-   "test": "lib/reviews/reviewer-name.unit.test.ts renders the fallback",
+   "test": "features/sellers/reviews/reviewer-name.unit.test.ts renders the fallback",
    "why": "匿名評價者不再顯示目錄文字"
   },
   {
@@ -618,7 +618,7 @@
    "file": "website/lib/reviews/repo.ts",
    "old": "isMine: wire.isMine,",
    "new": "isMine: false,",
-   "test": "lib/reviews/reviewer-name.unit.test.ts carries is_mine",
+   "test": "features/sellers/reviews/reviewer-name.unit.test.ts carries is_mine",
    "why": "is_mine 沒有從 wire 帶進評價"
   },
   {

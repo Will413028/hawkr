@@ -2057,7 +2057,7 @@
 		"選取${}的全部商品": 1,
 		"項）": 1
 	},
-	"features/cart/couponAvailability.ts": {
+	"lib/coupons/availability.ts": {
 		"優惠券已逾期": 1,
 		"再購買 ${} 即可使用": 1,
 		"尚未到可使用時間": 1,

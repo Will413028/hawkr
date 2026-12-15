@@ -168,7 +168,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 
 **決策**：
 - 三份文件與時點：開店（`ApplyStore`）同意賣家契約 `SELLER_TERMS`；送出 KYC（`SubmitKYC`）確認已閱讀個資蒐集告知 `KYC_PRIVACY_NOTICE`、同意 PayUni 服務條款 `PAYUNI_TERMS`。每個操作要求的種類固定，多一種、少一種、重複都是 `invalid_argument`。
-- 條文與版本只有一個來源：`website/docs/legal/` 的正本（`seller-terms.md`、`seller-kyc-notice.md`，版本行寫生效日）加 manifest `seller-agreements.json`（每種文件的網址；沒有正本的 PAYUNI_TERMS 把版本寫在 manifest）。產生器 `website/scripts/generate-legal.ts`（`pnpm gen:legal`）輸出 web 的 TS 投影（`website/features/legal/documents/*.gen.ts`）與 Go 的 `model.CurrentAgreements`（`agreement_gen.go`）；CI `legal-generated-diff.yml` 重新生成後比對，有差異就失敗。不記內容雜湊：版本加 repo 的正本就能還原當時的條文。
+- 條文與版本只有一個來源：`website/docs/legal/` 的正本（`seller-terms.md`、`seller-kyc-notice.md`，版本行寫生效日）加 manifest `seller-agreements.json`（每種文件的網址；沒有正本的 PAYUNI_TERMS 把版本寫在 manifest）。產生器 `website/scripts/generate-legal.ts`（`pnpm gen:legal`）輸出 web 的 TS 投影（條文 `website/features/legal/documents/*.gen.ts`、版本表 `website/lib/seller/agreements.gen.ts`）與 Go 的 `model.CurrentAgreements`（`agreement_gen.go`）；CI `legal-generated-diff.yml` 重新生成後比對，有差異就失敗。不記內容雜湊：版本加 repo 的正本就能還原當時的條文。
 - 伺服器以版本核對：client 送回它顯示給賣家的版本，不同回 `failed_precondition`（`AGREEMENT_OUTDATED`）。web 送的是自己 bundle 裡的版本（也就是賣家實際看到的那一版）；部署有時間差時由 `AGREEMENT_OUTDATED` 擋下，web 取消勾選並請賣家重新整理頁面，不會記錯版本。App 讀 `GetSellerAgreements`（免登入）取得現行版本與網址。
 - 填入營運主體、聯絡信箱等佔位符就是條文改變，版本要遞增。
 - 每次同意事件一列（`seller.agreement_acceptances`，主鍵是 identity，沒有 `ON CONFLICT`）：開店那一份每家店一列（部分唯一索引）；KYC 的兩份每次送出各一列，以 `submission_review_id` 綁定那次送出的 SUBMIT 審核紀錄（CHECK 要求 KYC 的列一定帶、開店的列一定不帶）。被退回後換了申請主體（個人改公司、換統編）再送出，因此留下新的一組同意；Stripe 在稅籍變更時也要求重新同意。寫入與開店、送出在同一個 transaction。

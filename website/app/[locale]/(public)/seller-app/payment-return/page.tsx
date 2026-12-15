@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ReturnHeading } from "@/features/seller-app/PaymentReturnHeading";
 import { localeFromParam, noindexMetadata } from "@/lib/seo/metadata";
-import { ReturnHeading } from "./ReturnHeading";
 
 export const metadata: Metadata = noindexMetadata();
 

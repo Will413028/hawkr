@@ -7,6 +7,7 @@ on:
       - 'website/scripts/generate-legal.ts'
       - 'website/scripts/legal-markdown.ts'
       - 'website/features/legal/documents/**'
+      - 'website/lib/seller/agreements.gen.ts'
       - 'backend/internal/modules/seller/internal/model/agreement_gen.go'
       - '.github/workflows/legal-generated-diff.yml'
   push:
@@ -41,11 +42,12 @@ jobs:
           set -euo pipefail
           if ! git diff --exit-code -- \
             website/features/legal/documents \
+            website/lib/seller/agreements.gen.ts \
             backend/internal/modules/seller/internal/model/agreement_gen.go; then
             echo "::error::賣家入駐文件的生成物與正本不同步：在 website 執行 pnpm run gen:legal 後一併提交"
             exit 1
           fi
-          if [ -n "$(git ls-files --others --exclude-standard -- website/features/legal/documents backend/internal/modules/seller/internal/model)" ]; then
+          if [ -n "$(git ls-files --others --exclude-standard -- website/features/legal/documents website/lib/seller backend/internal/modules/seller/internal/model)" ]; then
             echo "::error::重新生成多出未提交的檔案：在 website 執行 pnpm run gen:legal 後一併提交"
             exit 1
           fi

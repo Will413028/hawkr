@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import SellerAppPaymentReturnPage from "../app/[locale]/(public)/seller-app/payment-return/page";
-import { returnStateOf } from "../app/[locale]/(public)/seller-app/payment-return/ReturnHeading";
+import { returnStateOf } from "../features/seller-app/PaymentReturnHeading";
 import { requiredAccessForPath } from "../lib/auth/redirect";
 import { surfaceOfPath } from "../lib/intl/paths";
 import { siteMiddleware } from "../middleware";

@@ -149,7 +149,7 @@ vi.mock("./PaymentAccountSection", () => ({
 vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => ({ replace: mocks.replace }),
 }));
-vi.mock("@/features/legal/documents/sellerAgreements.gen", () => ({
+vi.mock("@/lib/seller/agreements.gen", () => ({
 	SELLER_AGREEMENTS: {
 		SELLER_TERMS: { version: "2031-01-02", url: "/seller-terms" },
 		KYC_PRIVACY_NOTICE: SERVED.notice,

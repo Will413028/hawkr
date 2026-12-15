@@ -4,7 +4,7 @@ import "@/styles/features/cart-typography.css";
 
 import * as React from "react";
 import { Button, Dialog } from "@/components/ui";
-import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
+import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { CouponSelectionSkeleton } from "./CouponSelectionSkeleton";

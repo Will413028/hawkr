@@ -6,7 +6,7 @@ import {
 	VoucherStatus,
 } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import { describe, expect, it, vi } from "vitest";
-import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
+import { getCartCouponAvailability } from "@/lib/coupons/availability";
 
 const mocks = vi.hoisted(() => ({
 	claimCoupon: vi.fn(),
