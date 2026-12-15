@@ -3528,7 +3528,7 @@ func BizStatusData(c *gin.Context, code int32, message string, data interface{})
 代行營運的值域登記在 CodeMeta 的 `error-codes.md`（9260~9299）、`business-type-codes.md`（`DelegationReasonCode`）、`internal-technical-codes.md`（`DelegationAuditAction`、`DelegationAuthorizationAction`）與 `business-status-codes.md`（`PostPublishStatus`）。CodeMeta 凍結，不新增值域。稽核動作的 Value 到 Label 對照由 `pkg/codemeta/labels.go` 提供，gateway 與 delegation 模組都查它，不手寫第二份。
 
 
-**READ action 的唯一用途：`result = 'FAILED'` 的讀取拒絕列。** gateway 的代行只有 storefront／product／order 三個 READ action；貼文的代行由單體的 SocialDelegatedService 服務，`POST_READ` 由它產生。
+**READ action 的唯一用途：`result = 'FAILED'` 的讀取拒絕列。** gateway 的代行只有 storefront／product／order 三個 READ action；貼文的代行由單體的 SocialAppService 服務（帶代行 session），`POST_READ` 由它產生。
 
 | | 讀取**成功** | 讀取**被拒絕** |
 |---|---|---|

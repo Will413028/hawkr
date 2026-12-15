@@ -2,6 +2,9 @@ import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { describe, expect, it, vi } from "vitest";
 import { createOwnerPostApi, type OwnerPostClient } from "./owner";
 
+const V4 =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 function fakeClient() {
 	const rpc = {
 		createPost: vi.fn(async () => ({ post: { id: "p-new" } })),
@@ -42,9 +45,7 @@ describe("owner post calls", () => {
 			hashtagInputs: ["#a"],
 			publish: true,
 		});
-		expect(req.requestId).toMatch(
-			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-		);
+		expect(req.requestId).toMatch(V4);
 	});
 
 	it("update sends the etag the screen loaded, without re-reading, and masks only what changed", async () => {
@@ -56,6 +57,7 @@ describe("owner post calls", () => {
 		];
 		expect(req.post).toMatchObject({ etag: "loaded", body: "新內文" });
 		expect(req.updateMask.paths).toEqual(["body"]);
+		expect((req as unknown as { requestId: string }).requestId).toMatch(V4);
 	});
 
 	it("update with a new image and tags adds exactly those paths", async () => {
@@ -90,10 +92,12 @@ describe("owner post calls", () => {
 		expect(rpc.publishPost).toHaveBeenCalledExactlyOnceWith({
 			postId: "p-1",
 			etag: "loaded",
+			requestId: expect.stringMatching(V4),
 		});
 		expect(rpc.unpublishPost).toHaveBeenCalledExactlyOnceWith({
 			postId: "p-1",
 			etag: "given",
+			requestId: expect.stringMatching(V4),
 		});
 	});
 

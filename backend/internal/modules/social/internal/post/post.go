@@ -1,12 +1,10 @@
 package post
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 	"uuid"
 
@@ -121,8 +119,6 @@ func (s *Service) confirmImage(ctx context.Context, st seller.Store, token strin
 	return &a, nil
 }
 
-var errRequestTaken = errors.New("social：貼文的 request_id 已被另一個請求搶先寫入")
-
 func (s *Service) writeTags(ctx context.Context, q *store.Queries, postID uuid.UUID, tags []hashtag.Tag) error {
 	if err := q.DeletePostHashtags(ctx, postID); err != nil {
 		return fmt.Errorf("social：清除貼文標籤：%w", err)
@@ -192,9 +188,6 @@ func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) err
 }
 
 func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
-	if actor != nil && in.Publish {
-		return model.Post{}, errors.New("social：代行建立貼文不可同時發布（沒有 posts.publish 的稽核），請另呼叫發布")
-	}
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
@@ -211,23 +204,12 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 			return model.Post{}, err
 		}
 	}
-	var hash []byte
-	if in.RequestID != nil {
-		hash = model.RequestHash("post", body, in.ImageToken, optionalUUID(in.ProductID), tagsKey(tags), fmt.Sprint(in.Publish))
-		row, ok, err := s.replay(ctx, s.q(ctx), st.StoreID, in.RequestID, hash)
-		if err != nil {
-			return model.Post{}, err
-		}
-		if ok {
-			return s.Own(ctx, st.StoreID, row.ID)
-		}
-	}
 	if err := s.verifyProduct(ctx, in.ProductID, st.StoreID); err != nil {
 		return model.Post{}, err
 	}
 	id := s.d.NewID()
 	now := s.d.Now().UTC()
-	params := store.InsertPostParams{ID: id, StoreID: st.StoreID, Body: body, ProductID: in.ProductID, Status: string(model.StatusDraft), Now: now, RequestID: in.RequestID, RequestHash: hash}
+	params := store.InsertPostParams{ID: id, StoreID: st.StoreID, Body: body, ProductID: in.ProductID, Status: string(model.StatusDraft), Now: now}
 	if in.Publish {
 		params.Status, params.PublishedAt = string(model.StatusPublished), &now
 	}
@@ -242,9 +224,6 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 			params.ImageKey, params.ImageAssetID = &asset.ObjectKey, &asset.ID
 		}
 		row, err := q.InsertPost(ctx, params)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errRequestTaken
-		}
 		if err != nil {
 			return fmt.Errorf("social：新增貼文：%w", err)
 		}
@@ -252,7 +231,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 			return err
 		}
 		if in.Publish {
-			if err := s.publishedEvent(ctx, row, now, model.OriginDirect, store.SocialPostSchedule{}, nil); err != nil {
+			if err := s.publishedEvent(ctx, row, now, model.OriginDirect, store.SocialPostSchedule{}, actor.ForEvent("publish")); err != nil {
 				return err
 			}
 			if err := s.d.Screen(ctx, id); err != nil {
@@ -267,52 +246,10 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		}
 		return delegatedactor.Publish(ctx, s.d.Events, model.PostCreated{PostWritten: s.postWritten(out, actor)}, actor)
 	})
-	if err != nil && in.RequestID != nil && (errors.Is(err, errRequestTaken) || errors.Is(err, media.ErrUploadAlreadyConfirmed)) {
-		row, ok, rerr := s.replay(ctx, s.q(ctx), st.StoreID, in.RequestID, hash)
-		if rerr != nil {
-			return model.Post{}, rerr
-		}
-		if ok {
-			return s.Own(ctx, st.StoreID, row.ID)
-		}
-		return model.Post{}, err
-	}
 	if err != nil {
 		return model.Post{}, err
 	}
 	return out, nil
-}
-
-func optionalUUID(id *uuid.UUID) string {
-	if id == nil {
-		return ""
-	}
-	return id.String()
-}
-
-func tagsKey(tags []hashtag.Tag) string {
-	var b strings.Builder
-	for _, t := range tags {
-		fmt.Fprintf(&b, "%d:%s|%d:%s;", len(t.Name), t.Name, len(t.Display), t.Display)
-	}
-	return b.String()
-}
-
-func (s *Service) replay(ctx context.Context, q *store.Queries, storeID int64, requestID *uuid.UUID, hash []byte) (store.SocialPost, bool, error) {
-	if requestID == nil {
-		return store.SocialPost{}, false, nil
-	}
-	row, err := q.PostByRequest(ctx, store.PostByRequestParams{StoreID: storeID, RequestID: requestID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return store.SocialPost{}, false, nil
-	}
-	if err != nil {
-		return store.SocialPost{}, false, fmt.Errorf("social：讀取貼文的 request_id %s：%w", requestID, err)
-	}
-	if !bytes.Equal(row.RequestHash, hash) {
-		return store.SocialPost{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.RequestIdReused(uitext.LocaleFrom(ctx)))
-	}
-	return row, true, nil
 }
 
 func (s *Service) lockOwned(ctx context.Context, q *store.Queries, storeID int64, id uuid.UUID) (store.SocialPost, error) {

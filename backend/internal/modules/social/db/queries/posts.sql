@@ -1,15 +1,11 @@
 
 -- name: InsertPost :one
-INSERT INTO social.posts (id, store_id, body, image_key, image_asset_id, product_id, status, published_at, created_at, updated_at, request_id, request_hash)
+INSERT INTO social.posts (id, store_id, body, image_key, image_asset_id, product_id, status, published_at, created_at, updated_at)
 VALUES (
     sqlc.arg(id), sqlc.arg(store_id), sqlc.arg(body), sqlc.narg(image_key), sqlc.narg(image_asset_id), sqlc.narg(product_id),
-    sqlc.arg(status), sqlc.narg(published_at), sqlc.arg(now), sqlc.arg(now), sqlc.narg(request_id), sqlc.narg(request_hash)
+    sqlc.arg(status), sqlc.narg(published_at), sqlc.arg(now), sqlc.arg(now)
 )
-ON CONFLICT (store_id, request_id) DO NOTHING
 RETURNING *;
-
--- name: PostByRequest :one
-SELECT * FROM social.posts WHERE store_id = sqlc.arg(store_id) AND request_id = sqlc.arg(request_id);
 
 -- name: CountStorePostsByStatus :many
 SELECT status, count(*)::bigint AS posts FROM social.posts WHERE store_id = sqlc.arg(store_id) AND deleted_at IS NULL GROUP BY status;

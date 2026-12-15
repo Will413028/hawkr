@@ -56,7 +56,7 @@ func tierOf(procedure string) rateTier {
 	switch audience {
 	case rpc.AudiencePublic:
 		return tierPublic
-	case rpc.AudienceApp, rpc.AudienceAdmin, rpc.AudienceDelegated:
+	case rpc.AudienceApp, rpc.AudienceAdmin:
 	}
 	return tierDefault
 }

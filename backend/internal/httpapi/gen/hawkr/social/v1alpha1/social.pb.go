@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: hawkr/social/v1alpha1/social.proto
 
-// social 模組給前台的 API：店家貼文與留言的公開讀取（SocialPublicService），瀏覽打點（RecordPostView），以及登入者的互動寫入與店主的貼文管理（SocialAppService：分享、讚、留言、討論區；店主的貼文 CRUD、發布、排程、店家範圍的留言與動態數）。
+// social 模組給前台的 API：店家貼文與留言的公開讀取（SocialPublicService），瀏覽打點（RecordPostView），以及登入者的互動寫入與店主的貼文管理（SocialAppService：分享、讚、留言、討論區；店主與代行營運的貼文 CRUD、發布、排程、店家範圍的留言與動態數；代行以 X-HK-Operation-Session 標頭帶代行 session，能力 posts.read、posts.write、posts.publish 依方法宣告）。
 //
 // ID 是不透明的字串（貼文與留言是 UUID，店家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image，店家卡片是 hawkr.common.v1alpha1.StoreCard。
@@ -3333,8 +3333,7 @@ type CreatePostRequest struct {
 	// 標籤（使用者輸入的樣子，可帶開頭的 #）。
 	HashtagInputs []string `protobuf:"bytes,4,rep,name=hashtag_inputs,json=hashtagInputs,proto3" json:"hashtag_inputs,omitempty"`
 	// 為真時建立後立刻發布。
-	Publish bool `protobuf:"varint,5,opt,name=publish,proto3" json:"publish,omitempty"`
-	// 選填，UUIDv4（AIP-155）：同一家店以同一個 request_id 重送回這篇貼文目前的樣子；內容不同回 invalid_argument。
+	Publish       bool   `protobuf:"varint,5,opt,name=publish,proto3" json:"publish,omitempty"`
 	RequestId     string `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3665,6 +3664,7 @@ type UpdatePostRequest struct {
 	// （product_id 列進 update_mask 而沒設是清掉商品）。
 	Post          *Post                  `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
 	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3711,6 +3711,13 @@ func (x *UpdatePostRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
 		return x.UpdateMask
 	}
 	return nil
+}
+
+func (x *UpdatePostRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
 }
 
 // UpdatePostResponse 的貼文是修改後的完整資源（含新的 etag）。
@@ -3764,6 +3771,7 @@ type PublishPostRequest struct {
 	PostId string `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
 	// 讀取時拿到的 etag，必填。
 	Etag          string `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
+	RequestId     string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3808,6 +3816,13 @@ func (x *PublishPostRequest) GetPostId() string {
 func (x *PublishPostRequest) GetEtag() string {
 	if x != nil {
 		return x.Etag
+	}
+	return ""
+}
+
+func (x *PublishPostRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -3862,6 +3877,7 @@ type UnpublishPostRequest struct {
 	PostId string `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
 	// 讀取時拿到的 etag，必填。
 	Etag          string `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
+	RequestId     string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3906,6 +3922,13 @@ func (x *UnpublishPostRequest) GetPostId() string {
 func (x *UnpublishPostRequest) GetEtag() string {
 	if x != nil {
 		return x.Etag
+	}
+	return ""
+}
+
+func (x *UnpublishPostRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -4052,6 +4075,7 @@ type SchedulePostRequest struct {
 	Etag string `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
 	// 發布的時間點，距現在 5 分鐘到 90 天。
 	PublishTime   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=publish_time,json=publishTime,proto3" json:"publish_time,omitempty"`
+	RequestId     string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4105,6 +4129,13 @@ func (x *SchedulePostRequest) GetPublishTime() *timestamppb.Timestamp {
 		return x.PublishTime
 	}
 	return nil
+}
+
+func (x *SchedulePostRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
 }
 
 type SchedulePostResponse struct {
@@ -4524,96 +4555,6 @@ func (*GetStoreSocialSummaryRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{70}
 }
 
-// SocialDelegatedServiceGetStoreSocialSummaryRequest 沒有欄位：店家由代行 session 決定。
-type SocialDelegatedServiceGetStoreSocialSummaryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryRequest) Reset() {
-	*x = SocialDelegatedServiceGetStoreSocialSummaryRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[71]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SocialDelegatedServiceGetStoreSocialSummaryRequest) ProtoMessage() {}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[71]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SocialDelegatedServiceGetStoreSocialSummaryRequest.ProtoReflect.Descriptor instead.
-func (*SocialDelegatedServiceGetStoreSocialSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{71}
-}
-
-// SocialDelegatedServiceGetStoreSocialSummaryResponse 與 GetStoreSocialSummaryResponse 的欄位與意義相同（buf 要求每個 RPC 有自己的訊息）。
-type SocialDelegatedServiceGetStoreSocialSummaryResponse struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	PostCounts         []*PostStatusCount     `protobuf:"bytes,1,rep,name=post_counts,json=postCounts,proto3" json:"post_counts,omitempty"`
-	ScheduledPostCount int64                  `protobuf:"varint,2,opt,name=scheduled_post_count,json=scheduledPostCount,proto3" json:"scheduled_post_count,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryResponse) Reset() {
-	*x = SocialDelegatedServiceGetStoreSocialSummaryResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[72]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SocialDelegatedServiceGetStoreSocialSummaryResponse) ProtoMessage() {}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[72]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SocialDelegatedServiceGetStoreSocialSummaryResponse.ProtoReflect.Descriptor instead.
-func (*SocialDelegatedServiceGetStoreSocialSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{72}
-}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryResponse) GetPostCounts() []*PostStatusCount {
-	if x != nil {
-		return x.PostCounts
-	}
-	return nil
-}
-
-func (x *SocialDelegatedServiceGetStoreSocialSummaryResponse) GetScheduledPostCount() int64 {
-	if x != nil {
-		return x.ScheduledPostCount
-	}
-	return 0
-}
-
 type GetStoreSocialSummaryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 每個貼文狀態一項（DRAFT、PUBLISHED、UNPUBLISHED 都會有，沒有貼文時是 0），不含已刪除的貼文。
@@ -4626,7 +4567,7 @@ type GetStoreSocialSummaryResponse struct {
 
 func (x *GetStoreSocialSummaryResponse) Reset() {
 	*x = GetStoreSocialSummaryResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[73]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4638,7 +4579,7 @@ func (x *GetStoreSocialSummaryResponse) String() string {
 func (*GetStoreSocialSummaryResponse) ProtoMessage() {}
 
 func (x *GetStoreSocialSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[73]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4651,7 +4592,7 @@ func (x *GetStoreSocialSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoreSocialSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetStoreSocialSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{73}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *GetStoreSocialSummaryResponse) GetPostCounts() []*PostStatusCount {
@@ -4679,7 +4620,7 @@ type PostStatusCount struct {
 
 func (x *PostStatusCount) Reset() {
 	*x = PostStatusCount{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[74]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4691,7 +4632,7 @@ func (x *PostStatusCount) String() string {
 func (*PostStatusCount) ProtoMessage() {}
 
 func (x *PostStatusCount) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[74]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4704,7 +4645,7 @@ func (x *PostStatusCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostStatusCount.ProtoReflect.Descriptor instead.
 func (*PostStatusCount) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{74}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *PostStatusCount) GetStatus() PostStatus {
@@ -4721,816 +4662,6 @@ func (x *PostStatusCount) GetCount() int64 {
 	return 0
 }
 
-type ListStorePostsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 預設 20，上限 50。
-	PageSize  int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// 只列這個狀態的貼文；不設（UNSPECIFIED）是全部。page_token 只能用在同一個 status。
-	Status        PostStatus `protobuf:"varint,3,opt,name=status,proto3,enum=hawkr.social.v1alpha1.PostStatus" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListStorePostsRequest) Reset() {
-	*x = ListStorePostsRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[75]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListStorePostsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListStorePostsRequest) ProtoMessage() {}
-
-func (x *ListStorePostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[75]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListStorePostsRequest.ProtoReflect.Descriptor instead.
-func (*ListStorePostsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{75}
-}
-
-func (x *ListStorePostsRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListStorePostsRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-func (x *ListStorePostsRequest) GetStatus() PostStatus {
-	if x != nil {
-		return x.Status
-	}
-	return PostStatus_POST_STATUS_UNSPECIFIED
-}
-
-type ListStorePostsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Posts         []*Post                `protobuf:"bytes,1,rep,name=posts,proto3" json:"posts,omitempty"`
-	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListStorePostsResponse) Reset() {
-	*x = ListStorePostsResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[76]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListStorePostsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListStorePostsResponse) ProtoMessage() {}
-
-func (x *ListStorePostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[76]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListStorePostsResponse.ProtoReflect.Descriptor instead.
-func (*ListStorePostsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{76}
-}
-
-func (x *ListStorePostsResponse) GetPosts() []*Post {
-	if x != nil {
-		return x.Posts
-	}
-	return nil
-}
-
-func (x *ListStorePostsResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
-}
-
-type GetStorePostRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 貼文 ID。
-	PostId        string `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetStorePostRequest) Reset() {
-	*x = GetStorePostRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[77]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetStorePostRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetStorePostRequest) ProtoMessage() {}
-
-func (x *GetStorePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[77]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetStorePostRequest.ProtoReflect.Descriptor instead.
-func (*GetStorePostRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{77}
-}
-
-func (x *GetStorePostRequest) GetPostId() string {
-	if x != nil {
-		return x.PostId
-	}
-	return ""
-}
-
-type GetStorePostResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Post          *Post                  `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetStorePostResponse) Reset() {
-	*x = GetStorePostResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[78]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetStorePostResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetStorePostResponse) ProtoMessage() {}
-
-func (x *GetStorePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[78]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetStorePostResponse.ProtoReflect.Descriptor instead.
-func (*GetStorePostResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{78}
-}
-
-func (x *GetStorePostResponse) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-type CreateStorePostRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 內文，去除首尾空白後最多 2200 個字元；草稿可以是空的。
-	Body string `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	// 圖片的 staged token（media 上傳完成後拿到的）。
-	ImageStagedToken string `protobuf:"bytes,3,opt,name=image_staged_token,json=imageStagedToken,proto3" json:"image_staged_token,omitempty"`
-	// 貼文帶的商品 ID；商品要存在、上架中而且屬於這家店。
-	ProductId *string `protobuf:"bytes,4,opt,name=product_id,json=productId,proto3,oneof" json:"product_id,omitempty"`
-	// 標籤（使用者輸入的樣子，可帶開頭的 #）。
-	HashtagInputs []string `protobuf:"bytes,5,rep,name=hashtag_inputs,json=hashtagInputs,proto3" json:"hashtag_inputs,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateStorePostRequest) Reset() {
-	*x = CreateStorePostRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[79]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateStorePostRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateStorePostRequest) ProtoMessage() {}
-
-func (x *CreateStorePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[79]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateStorePostRequest.ProtoReflect.Descriptor instead.
-func (*CreateStorePostRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{79}
-}
-
-func (x *CreateStorePostRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *CreateStorePostRequest) GetBody() string {
-	if x != nil {
-		return x.Body
-	}
-	return ""
-}
-
-func (x *CreateStorePostRequest) GetImageStagedToken() string {
-	if x != nil {
-		return x.ImageStagedToken
-	}
-	return ""
-}
-
-func (x *CreateStorePostRequest) GetProductId() string {
-	if x != nil && x.ProductId != nil {
-		return *x.ProductId
-	}
-	return ""
-}
-
-func (x *CreateStorePostRequest) GetHashtagInputs() []string {
-	if x != nil {
-		return x.HashtagInputs
-	}
-	return nil
-}
-
-type CreateStorePostResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Post  *Post                  `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
-	// 這次寫入的稽核列 ID（重送時是第一次的）。
-	AuditLogId    string `protobuf:"bytes,2,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateStorePostResponse) Reset() {
-	*x = CreateStorePostResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[80]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateStorePostResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateStorePostResponse) ProtoMessage() {}
-
-func (x *CreateStorePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[80]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateStorePostResponse.ProtoReflect.Descriptor instead.
-func (*CreateStorePostResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{80}
-}
-
-func (x *CreateStorePostResponse) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-func (x *CreateStorePostResponse) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-type UpdateStorePostRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// id 與 etag 必填。可以修改的欄位是 body、image_staged_token、product_id、hashtag_inputs，update_mask 要列至少一個；沒列的欄位保留目前的值。
-	Post          *Post                  `protobuf:"bytes,2,opt,name=post,proto3" json:"post,omitempty"`
-	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,3,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateStorePostRequest) Reset() {
-	*x = UpdateStorePostRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[81]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateStorePostRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateStorePostRequest) ProtoMessage() {}
-
-func (x *UpdateStorePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[81]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateStorePostRequest.ProtoReflect.Descriptor instead.
-func (*UpdateStorePostRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{81}
-}
-
-func (x *UpdateStorePostRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *UpdateStorePostRequest) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-func (x *UpdateStorePostRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
-	if x != nil {
-		return x.UpdateMask
-	}
-	return nil
-}
-
-type UpdateStorePostResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Post          *Post                  `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
-	AuditLogId    string                 `protobuf:"bytes,2,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateStorePostResponse) Reset() {
-	*x = UpdateStorePostResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[82]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateStorePostResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateStorePostResponse) ProtoMessage() {}
-
-func (x *UpdateStorePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[82]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateStorePostResponse.ProtoReflect.Descriptor instead.
-func (*UpdateStorePostResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{82}
-}
-
-func (x *UpdateStorePostResponse) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-func (x *UpdateStorePostResponse) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-type PublishStorePostRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 貼文 ID。
-	PostId string `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
-	// 讀取時拿到的 etag，必填。
-	Etag          string `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PublishStorePostRequest) Reset() {
-	*x = PublishStorePostRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[83]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PublishStorePostRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PublishStorePostRequest) ProtoMessage() {}
-
-func (x *PublishStorePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[83]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PublishStorePostRequest.ProtoReflect.Descriptor instead.
-func (*PublishStorePostRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{83}
-}
-
-func (x *PublishStorePostRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *PublishStorePostRequest) GetPostId() string {
-	if x != nil {
-		return x.PostId
-	}
-	return ""
-}
-
-func (x *PublishStorePostRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type PublishStorePostResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Post          *Post                  `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
-	AuditLogId    string                 `protobuf:"bytes,2,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PublishStorePostResponse) Reset() {
-	*x = PublishStorePostResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[84]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PublishStorePostResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PublishStorePostResponse) ProtoMessage() {}
-
-func (x *PublishStorePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[84]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PublishStorePostResponse.ProtoReflect.Descriptor instead.
-func (*PublishStorePostResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{84}
-}
-
-func (x *PublishStorePostResponse) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-func (x *PublishStorePostResponse) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-type UnpublishStorePostRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 貼文 ID。
-	PostId string `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
-	// 讀取時拿到的 etag，必填。
-	Etag          string `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnpublishStorePostRequest) Reset() {
-	*x = UnpublishStorePostRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[85]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnpublishStorePostRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnpublishStorePostRequest) ProtoMessage() {}
-
-func (x *UnpublishStorePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[85]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnpublishStorePostRequest.ProtoReflect.Descriptor instead.
-func (*UnpublishStorePostRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{85}
-}
-
-func (x *UnpublishStorePostRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *UnpublishStorePostRequest) GetPostId() string {
-	if x != nil {
-		return x.PostId
-	}
-	return ""
-}
-
-func (x *UnpublishStorePostRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type UnpublishStorePostResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Post          *Post                  `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
-	AuditLogId    string                 `protobuf:"bytes,2,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnpublishStorePostResponse) Reset() {
-	*x = UnpublishStorePostResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[86]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnpublishStorePostResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnpublishStorePostResponse) ProtoMessage() {}
-
-func (x *UnpublishStorePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[86]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnpublishStorePostResponse.ProtoReflect.Descriptor instead.
-func (*UnpublishStorePostResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{86}
-}
-
-func (x *UnpublishStorePostResponse) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-func (x *UnpublishStorePostResponse) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-type ScheduleStorePostRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// 貼文 ID。
-	PostId string `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
-	// 讀取時拿到的 etag，必填。
-	Etag string `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
-	// 發布的時間點，距現在 5 分鐘到 90 天。
-	PublishTime   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=publish_time,json=publishTime,proto3" json:"publish_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ScheduleStorePostRequest) Reset() {
-	*x = ScheduleStorePostRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[87]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ScheduleStorePostRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ScheduleStorePostRequest) ProtoMessage() {}
-
-func (x *ScheduleStorePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[87]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ScheduleStorePostRequest.ProtoReflect.Descriptor instead.
-func (*ScheduleStorePostRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{87}
-}
-
-func (x *ScheduleStorePostRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *ScheduleStorePostRequest) GetPostId() string {
-	if x != nil {
-		return x.PostId
-	}
-	return ""
-}
-
-func (x *ScheduleStorePostRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-func (x *ScheduleStorePostRequest) GetPublishTime() *timestamppb.Timestamp {
-	if x != nil {
-		return x.PublishTime
-	}
-	return nil
-}
-
-type ScheduleStorePostResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 排程後的貼文（含新的 etag）。
-	Post *Post `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
-	// 排定的發布時間。
-	PublishTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=publish_time,json=publishTime,proto3" json:"publish_time,omitempty"`
-	AuditLogId    string                 `protobuf:"bytes,3,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ScheduleStorePostResponse) Reset() {
-	*x = ScheduleStorePostResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[88]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ScheduleStorePostResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ScheduleStorePostResponse) ProtoMessage() {}
-
-func (x *ScheduleStorePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[88]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ScheduleStorePostResponse.ProtoReflect.Descriptor instead.
-func (*ScheduleStorePostResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{88}
-}
-
-func (x *ScheduleStorePostResponse) GetPost() *Post {
-	if x != nil {
-		return x.Post
-	}
-	return nil
-}
-
-func (x *ScheduleStorePostResponse) GetPublishTime() *timestamppb.Timestamp {
-	if x != nil {
-		return x.PublishTime
-	}
-	return nil
-}
-
-func (x *ScheduleStorePostResponse) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
 type ListMySanctionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 預設 20，上限 50。
@@ -5542,7 +4673,7 @@ type ListMySanctionsRequest struct {
 
 func (x *ListMySanctionsRequest) Reset() {
 	*x = ListMySanctionsRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[89]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5554,7 +4685,7 @@ func (x *ListMySanctionsRequest) String() string {
 func (*ListMySanctionsRequest) ProtoMessage() {}
 
 func (x *ListMySanctionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[89]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5567,7 +4698,7 @@ func (x *ListMySanctionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMySanctionsRequest.ProtoReflect.Descriptor instead.
 func (*ListMySanctionsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{89}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListMySanctionsRequest) GetPageSize() int32 {
@@ -5594,7 +4725,7 @@ type ListMySanctionsResponse struct {
 
 func (x *ListMySanctionsResponse) Reset() {
 	*x = ListMySanctionsResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[90]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5606,7 +4737,7 @@ func (x *ListMySanctionsResponse) String() string {
 func (*ListMySanctionsResponse) ProtoMessage() {}
 
 func (x *ListMySanctionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[90]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5619,7 +4750,7 @@ func (x *ListMySanctionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMySanctionsResponse.ProtoReflect.Descriptor instead.
 func (*ListMySanctionsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{90}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListMySanctionsResponse) GetSanctions() []*Sanction {
@@ -5652,7 +4783,7 @@ type Sanction struct {
 
 func (x *Sanction) Reset() {
 	*x = Sanction{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[91]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5664,7 +4795,7 @@ func (x *Sanction) String() string {
 func (*Sanction) ProtoMessage() {}
 
 func (x *Sanction) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[91]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5677,7 +4808,7 @@ func (x *Sanction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Sanction.ProtoReflect.Descriptor instead.
 func (*Sanction) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{91}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *Sanction) GetId() string {
@@ -5726,7 +4857,7 @@ type ListMyHiddenContentRequest struct {
 
 func (x *ListMyHiddenContentRequest) Reset() {
 	*x = ListMyHiddenContentRequest{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[92]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5738,7 +4869,7 @@ func (x *ListMyHiddenContentRequest) String() string {
 func (*ListMyHiddenContentRequest) ProtoMessage() {}
 
 func (x *ListMyHiddenContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[92]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5751,7 +4882,7 @@ func (x *ListMyHiddenContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyHiddenContentRequest.ProtoReflect.Descriptor instead.
 func (*ListMyHiddenContentRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{92}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ListMyHiddenContentRequest) GetPageSize() int32 {
@@ -5778,7 +4909,7 @@ type ListMyHiddenContentResponse struct {
 
 func (x *ListMyHiddenContentResponse) Reset() {
 	*x = ListMyHiddenContentResponse{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[93]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5790,7 +4921,7 @@ func (x *ListMyHiddenContentResponse) String() string {
 func (*ListMyHiddenContentResponse) ProtoMessage() {}
 
 func (x *ListMyHiddenContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[93]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5803,7 +4934,7 @@ func (x *ListMyHiddenContentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyHiddenContentResponse.ProtoReflect.Descriptor instead.
 func (*ListMyHiddenContentResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{93}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ListMyHiddenContentResponse) GetHiddenContents() []*HiddenContent {
@@ -5845,7 +4976,7 @@ type HiddenContent struct {
 
 func (x *HiddenContent) Reset() {
 	*x = HiddenContent{}
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[94]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5857,7 +4988,7 @@ func (x *HiddenContent) String() string {
 func (*HiddenContent) ProtoMessage() {}
 
 func (x *HiddenContent) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[94]
+	mi := &file_hawkr_social_v1alpha1_social_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5870,7 +5001,7 @@ func (x *HiddenContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HiddenContent.ProtoReflect.Descriptor instead.
 func (*HiddenContent) Descriptor() ([]byte, []int) {
-	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{94}
+	return file_hawkr_social_v1alpha1_social_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *HiddenContent) GetId() string {
@@ -6192,16 +5323,16 @@ const file_hawkr_social_v1alpha1_social_proto_rawDesc = "" +
 	"\x17DeleteForumEntryRequest\x12\x1e\n" +
 	"\bentry_id\x18\x01 \x01(\tB\x03\xe0A\x02R\aentryId\x12\x12\n" +
 	"\x04etag\x18\x02 \x01(\tR\x04etag\"\x1a\n" +
-	"\x18DeleteForumEntryResponse\"\xf7\x01\n" +
+	"\x18DeleteForumEntryResponse\"\xfa\x01\n" +
 	"\x11CreatePostRequest\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x121\n" +
 	"\x12image_staged_token\x18\x02 \x01(\tB\x03\xe0A\x04R\x10imageStagedToken\x12\"\n" +
 	"\n" +
 	"product_id\x18\x03 \x01(\tH\x00R\tproductId\x88\x01\x01\x12%\n" +
 	"\x0ehashtag_inputs\x18\x04 \x03(\tR\rhashtagInputs\x12\x18\n" +
-	"\apublish\x18\x05 \x01(\bR\apublish\x12'\n" +
+	"\apublish\x18\x05 \x01(\bR\apublish\x12*\n" +
 	"\n" +
-	"request_id\x18\x06 \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestIdB\r\n" +
+	"request_id\x18\x06 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestIdB\r\n" +
 	"\v_product_id\"E\n" +
 	"\x12CreatePostResponse\x12/\n" +
 	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"0\n" +
@@ -6216,31 +5347,39 @@ const file_hawkr_social_v1alpha1_social_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\x0e2!.hawkr.social.v1alpha1.PostStatusR\x06status\"p\n" +
 	"\x13ListMyPostsResponse\x121\n" +
 	"\x05posts\x18\x01 \x03(\v2\x1b.hawkr.social.v1alpha1.PostR\x05posts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x86\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xb2\x01\n" +
 	"\x11UpdatePostRequest\x124\n" +
 	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostB\x03\xe0A\x02R\x04post\x12;\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask\"E\n" +
+	"updateMask\x12*\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"E\n" +
 	"\x12UpdatePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"K\n" +
+	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"w\n" +
 	"\x12PublishPostRequest\x12\x1c\n" +
 	"\apost_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x17\n" +
-	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\"F\n" +
+	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12*\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"F\n" +
 	"\x13PublishPostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"M\n" +
+	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"y\n" +
 	"\x14UnpublishPostRequest\x12\x1c\n" +
 	"\apost_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x17\n" +
-	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\"H\n" +
+	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12*\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"H\n" +
 	"\x15UnpublishPostResponse\x12/\n" +
 	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"E\n" +
 	"\x11DeletePostRequest\x12\x1c\n" +
 	"\apost_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x12\n" +
 	"\x04etag\x18\x02 \x01(\tR\x04etag\"\x14\n" +
-	"\x12DeletePostResponse\"\x90\x01\n" +
+	"\x12DeletePostResponse\"\xbc\x01\n" +
 	"\x13SchedulePostRequest\x12\x1c\n" +
 	"\apost_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x17\n" +
 	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12B\n" +
-	"\fpublish_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\vpublishTime\"\x86\x01\n" +
+	"\fpublish_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\vpublishTime\x12*\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"\x86\x01\n" +
 	"\x14SchedulePostResponse\x12/\n" +
 	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\x12=\n" +
 	"\fpublish_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishTime\"Y\n" +
@@ -6267,83 +5406,14 @@ const file_hawkr_social_v1alpha1_social_proto_rawDesc = "" +
 	"\x19ListStoreCommentsResponse\x12:\n" +
 	"\bcomments\x18\x01 \x03(\v2\x1e.hawkr.social.v1alpha1.CommentR\bcomments\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x1e\n" +
-	"\x1cGetStoreSocialSummaryRequest\"4\n" +
-	"2SocialDelegatedServiceGetStoreSocialSummaryRequest\"\xb0\x01\n" +
-	"3SocialDelegatedServiceGetStoreSocialSummaryResponse\x12G\n" +
-	"\vpost_counts\x18\x01 \x03(\v2&.hawkr.social.v1alpha1.PostStatusCountR\n" +
-	"postCounts\x120\n" +
-	"\x14scheduled_post_count\x18\x02 \x01(\x03R\x12scheduledPostCount\"\x9a\x01\n" +
+	"\x1cGetStoreSocialSummaryRequest\"\x9a\x01\n" +
 	"\x1dGetStoreSocialSummaryResponse\x12G\n" +
 	"\vpost_counts\x18\x01 \x03(\v2&.hawkr.social.v1alpha1.PostStatusCountR\n" +
 	"postCounts\x120\n" +
 	"\x14scheduled_post_count\x18\x02 \x01(\x03R\x12scheduledPostCount\"b\n" +
 	"\x0fPostStatusCount\x129\n" +
 	"\x06status\x18\x01 \x01(\x0e2!.hawkr.social.v1alpha1.PostStatusR\x06status\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x03R\x05count\"\x8e\x01\n" +
-	"\x15ListStorePostsRequest\x12\x1b\n" +
-	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
-	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\x129\n" +
-	"\x06status\x18\x03 \x01(\x0e2!.hawkr.social.v1alpha1.PostStatusR\x06status\"s\n" +
-	"\x16ListStorePostsResponse\x121\n" +
-	"\x05posts\x18\x01 \x03(\v2\x1b.hawkr.social.v1alpha1.PostR\x05posts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"3\n" +
-	"\x13GetStorePostRequest\x12\x1c\n" +
-	"\apost_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06postId\"G\n" +
-	"\x14GetStorePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\"\xe5\x01\n" +
-	"\x16CreateStorePostRequest\x12*\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\tR\x04body\x121\n" +
-	"\x12image_staged_token\x18\x03 \x01(\tB\x03\xe0A\x04R\x10imageStagedToken\x12\"\n" +
-	"\n" +
-	"product_id\x18\x04 \x01(\tH\x00R\tproductId\x88\x01\x01\x12%\n" +
-	"\x0ehashtag_inputs\x18\x05 \x03(\tR\rhashtagInputsB\r\n" +
-	"\v_product_id\"l\n" +
-	"\x17CreateStorePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\x12 \n" +
-	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"\xb7\x01\n" +
-	"\x16UpdateStorePostRequest\x12*\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x124\n" +
-	"\x04post\x18\x02 \x01(\v2\x1b.hawkr.social.v1alpha1.PostB\x03\xe0A\x02R\x04post\x12;\n" +
-	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask\"l\n" +
-	"\x17UpdateStorePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\x12 \n" +
-	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"|\n" +
-	"\x17PublishStorePostRequest\x12*\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1c\n" +
-	"\apost_id\x18\x02 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x17\n" +
-	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\"m\n" +
-	"\x18PublishStorePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\x12 \n" +
-	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"~\n" +
-	"\x19UnpublishStorePostRequest\x12*\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1c\n" +
-	"\apost_id\x18\x02 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x17\n" +
-	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\"o\n" +
-	"\x1aUnpublishStorePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\x12 \n" +
-	"\faudit_log_id\x18\x02 \x01(\tR\n" +
-	"auditLogId\"\xc1\x01\n" +
-	"\x18ScheduleStorePostRequest\x12*\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1c\n" +
-	"\apost_id\x18\x02 \x01(\tB\x03\xe0A\x02R\x06postId\x12\x17\n" +
-	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\x12B\n" +
-	"\fpublish_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\vpublishTime\"\xad\x01\n" +
-	"\x19ScheduleStorePostResponse\x12/\n" +
-	"\x04post\x18\x01 \x01(\v2\x1b.hawkr.social.v1alpha1.PostR\x04post\x12=\n" +
-	"\fpublish_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishTime\x12 \n" +
-	"\faudit_log_id\x18\x03 \x01(\tR\n" +
-	"auditLogId\"T\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\"T\n" +
 	"\x16ListMySanctionsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -6447,16 +5517,7 @@ const file_hawkr_social_v1alpha1_social_proto_rawDesc = "" +
 	"\x11ListStoreComments\x12/.hawkr.social.v1alpha1.ListStoreCommentsRequest\x1a0.hawkr.social.v1alpha1.ListStoreCommentsResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
 	"\x15GetStoreSocialSummary\x123.hawkr.social.v1alpha1.GetStoreSocialSummaryRequest\x1a4.hawkr.social.v1alpha1.GetStoreSocialSummaryResponse\"\x03\x90\x02\x01\x12u\n" +
 	"\x0fListMySanctions\x12-.hawkr.social.v1alpha1.ListMySanctionsRequest\x1a..hawkr.social.v1alpha1.ListMySanctionsResponse\"\x03\x90\x02\x01\x12\x81\x01\n" +
-	"\x13ListMyHiddenContent\x121.hawkr.social.v1alpha1.ListMyHiddenContentRequest\x1a2.hawkr.social.v1alpha1.ListMyHiddenContentResponse\"\x03\x90\x02\x012\x90\b\n" +
-	"\x16SocialDelegatedService\x12\xb3\x01\n" +
-	"\x15GetStoreSocialSummary\x12I.hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest\x1aJ.hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse\"\x03\x90\x02\x01\x12r\n" +
-	"\x0eListStorePosts\x12,.hawkr.social.v1alpha1.ListStorePostsRequest\x1a-.hawkr.social.v1alpha1.ListStorePostsResponse\"\x03\x90\x02\x01\x12l\n" +
-	"\fGetStorePost\x12*.hawkr.social.v1alpha1.GetStorePostRequest\x1a+.hawkr.social.v1alpha1.GetStorePostResponse\"\x03\x90\x02\x01\x12p\n" +
-	"\x0fCreateStorePost\x12-.hawkr.social.v1alpha1.CreateStorePostRequest\x1a..hawkr.social.v1alpha1.CreateStorePostResponse\x12u\n" +
-	"\x0fUpdateStorePost\x12-.hawkr.social.v1alpha1.UpdateStorePostRequest\x1a..hawkr.social.v1alpha1.UpdateStorePostResponse\"\x03\x90\x02\x02\x12x\n" +
-	"\x10PublishStorePost\x12..hawkr.social.v1alpha1.PublishStorePostRequest\x1a/.hawkr.social.v1alpha1.PublishStorePostResponse\"\x03\x90\x02\x02\x12~\n" +
-	"\x12UnpublishStorePost\x120.hawkr.social.v1alpha1.UnpublishStorePostRequest\x1a1.hawkr.social.v1alpha1.UnpublishStorePostResponse\"\x03\x90\x02\x02\x12{\n" +
-	"\x11ScheduleStorePost\x12/.hawkr.social.v1alpha1.ScheduleStorePostRequest\x1a0.hawkr.social.v1alpha1.ScheduleStorePostResponse\"\x03\x90\x02\x02B\xfd\x01\n" +
+	"\x13ListMyHiddenContent\x121.hawkr.social.v1alpha1.ListMyHiddenContentRequest\x1a2.hawkr.social.v1alpha1.ListMyHiddenContentResponse\"\x03\x90\x02\x01B\xfd\x01\n" +
 	"\x19com.hawkr.social.v1alpha1B\vSocialProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1;socialv1alpha1\xa2\x02\x03HSX\xaa\x02\x15Hawkr.Social.V1alpha1\xca\x02\x15Hawkr\\Social\\V1alpha1\xe2\x02!Hawkr\\Social\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Social::V1alpha1b\x06proto3"
 
 var (
@@ -6472,147 +5533,131 @@ func file_hawkr_social_v1alpha1_social_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_social_v1alpha1_social_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_hawkr_social_v1alpha1_social_proto_msgTypes = make([]protoimpl.MessageInfo, 95)
+var file_hawkr_social_v1alpha1_social_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
 var file_hawkr_social_v1alpha1_social_proto_goTypes = []any{
-	(ActorKind)(0),                                              // 0: hawkr.social.v1alpha1.ActorKind
-	(CommentState)(0),                                           // 1: hawkr.social.v1alpha1.CommentState
-	(PostStatus)(0),                                             // 2: hawkr.social.v1alpha1.PostStatus
-	(ScheduleKind)(0),                                           // 3: hawkr.social.v1alpha1.ScheduleKind
-	(SanctionKind)(0),                                           // 4: hawkr.social.v1alpha1.SanctionKind
-	(HiddenContentKind)(0),                                      // 5: hawkr.social.v1alpha1.HiddenContentKind
-	(*PostSchedule)(nil),                                        // 6: hawkr.social.v1alpha1.PostSchedule
-	(*Hashtag)(nil),                                             // 7: hawkr.social.v1alpha1.Hashtag
-	(*Post)(nil),                                                // 8: hawkr.social.v1alpha1.Post
-	(*PostProduct)(nil),                                         // 9: hawkr.social.v1alpha1.PostProduct
-	(*Actor)(nil),                                               // 10: hawkr.social.v1alpha1.Actor
-	(*Comment)(nil),                                             // 11: hawkr.social.v1alpha1.Comment
-	(*GetPostRequest)(nil),                                      // 12: hawkr.social.v1alpha1.GetPostRequest
-	(*GetPostResponse)(nil),                                     // 13: hawkr.social.v1alpha1.GetPostResponse
-	(*ListPostsRequest)(nil),                                    // 14: hawkr.social.v1alpha1.ListPostsRequest
-	(*ListPostsResponse)(nil),                                   // 15: hawkr.social.v1alpha1.ListPostsResponse
-	(*ListCommentsRequest)(nil),                                 // 16: hawkr.social.v1alpha1.ListCommentsRequest
-	(*ListCommentsResponse)(nil),                                // 17: hawkr.social.v1alpha1.ListCommentsResponse
-	(*SuggestTrendingPostsRequest)(nil),                         // 18: hawkr.social.v1alpha1.SuggestTrendingPostsRequest
-	(*SuggestTrendingPostsResponse)(nil),                        // 19: hawkr.social.v1alpha1.SuggestTrendingPostsResponse
-	(*SuggestTagsRequest)(nil),                                  // 20: hawkr.social.v1alpha1.SuggestTagsRequest
-	(*SuggestTagsResponse)(nil),                                 // 21: hawkr.social.v1alpha1.SuggestTagsResponse
-	(*SuggestTrendingTagsRequest)(nil),                          // 22: hawkr.social.v1alpha1.SuggestTrendingTagsRequest
-	(*SuggestTrendingTagsResponse)(nil),                         // 23: hawkr.social.v1alpha1.SuggestTrendingTagsResponse
-	(*TagCount)(nil),                                            // 24: hawkr.social.v1alpha1.TagCount
-	(*ForumEntry)(nil),                                          // 25: hawkr.social.v1alpha1.ForumEntry
-	(*ListForumEntriesRequest)(nil),                             // 26: hawkr.social.v1alpha1.ListForumEntriesRequest
-	(*ListForumEntriesResponse)(nil),                            // 27: hawkr.social.v1alpha1.ListForumEntriesResponse
-	(*GetForumThreadRequest)(nil),                               // 28: hawkr.social.v1alpha1.GetForumThreadRequest
-	(*GetForumThreadResponse)(nil),                              // 29: hawkr.social.v1alpha1.GetForumThreadResponse
-	(*RecordPostViewRequest)(nil),                               // 30: hawkr.social.v1alpha1.RecordPostViewRequest
-	(*RecordPostViewResponse)(nil),                              // 31: hawkr.social.v1alpha1.RecordPostViewResponse
-	(*SharePostRequest)(nil),                                    // 32: hawkr.social.v1alpha1.SharePostRequest
-	(*SharePostResponse)(nil),                                   // 33: hawkr.social.v1alpha1.SharePostResponse
-	(*LikePostRequest)(nil),                                     // 34: hawkr.social.v1alpha1.LikePostRequest
-	(*LikePostResponse)(nil),                                    // 35: hawkr.social.v1alpha1.LikePostResponse
-	(*UnlikePostRequest)(nil),                                   // 36: hawkr.social.v1alpha1.UnlikePostRequest
-	(*UnlikePostResponse)(nil),                                  // 37: hawkr.social.v1alpha1.UnlikePostResponse
-	(*LikeCommentRequest)(nil),                                  // 38: hawkr.social.v1alpha1.LikeCommentRequest
-	(*LikeCommentResponse)(nil),                                 // 39: hawkr.social.v1alpha1.LikeCommentResponse
-	(*UnlikeCommentRequest)(nil),                                // 40: hawkr.social.v1alpha1.UnlikeCommentRequest
-	(*UnlikeCommentResponse)(nil),                               // 41: hawkr.social.v1alpha1.UnlikeCommentResponse
-	(*CreateCommentRequest)(nil),                                // 42: hawkr.social.v1alpha1.CreateCommentRequest
-	(*CreateCommentResponse)(nil),                               // 43: hawkr.social.v1alpha1.CreateCommentResponse
-	(*UpdateCommentRequest)(nil),                                // 44: hawkr.social.v1alpha1.UpdateCommentRequest
-	(*UpdateCommentResponse)(nil),                               // 45: hawkr.social.v1alpha1.UpdateCommentResponse
-	(*DeleteCommentRequest)(nil),                                // 46: hawkr.social.v1alpha1.DeleteCommentRequest
-	(*DeleteCommentResponse)(nil),                               // 47: hawkr.social.v1alpha1.DeleteCommentResponse
-	(*CreateForumEntryRequest)(nil),                             // 48: hawkr.social.v1alpha1.CreateForumEntryRequest
-	(*CreateForumEntryResponse)(nil),                            // 49: hawkr.social.v1alpha1.CreateForumEntryResponse
-	(*UpdateForumEntryRequest)(nil),                             // 50: hawkr.social.v1alpha1.UpdateForumEntryRequest
-	(*UpdateForumEntryResponse)(nil),                            // 51: hawkr.social.v1alpha1.UpdateForumEntryResponse
-	(*DeleteForumEntryRequest)(nil),                             // 52: hawkr.social.v1alpha1.DeleteForumEntryRequest
-	(*DeleteForumEntryResponse)(nil),                            // 53: hawkr.social.v1alpha1.DeleteForumEntryResponse
-	(*CreatePostRequest)(nil),                                   // 54: hawkr.social.v1alpha1.CreatePostRequest
-	(*CreatePostResponse)(nil),                                  // 55: hawkr.social.v1alpha1.CreatePostResponse
-	(*GetMyPostRequest)(nil),                                    // 56: hawkr.social.v1alpha1.GetMyPostRequest
-	(*GetMyPostResponse)(nil),                                   // 57: hawkr.social.v1alpha1.GetMyPostResponse
-	(*ListMyPostsRequest)(nil),                                  // 58: hawkr.social.v1alpha1.ListMyPostsRequest
-	(*ListMyPostsResponse)(nil),                                 // 59: hawkr.social.v1alpha1.ListMyPostsResponse
-	(*UpdatePostRequest)(nil),                                   // 60: hawkr.social.v1alpha1.UpdatePostRequest
-	(*UpdatePostResponse)(nil),                                  // 61: hawkr.social.v1alpha1.UpdatePostResponse
-	(*PublishPostRequest)(nil),                                  // 62: hawkr.social.v1alpha1.PublishPostRequest
-	(*PublishPostResponse)(nil),                                 // 63: hawkr.social.v1alpha1.PublishPostResponse
-	(*UnpublishPostRequest)(nil),                                // 64: hawkr.social.v1alpha1.UnpublishPostRequest
-	(*UnpublishPostResponse)(nil),                               // 65: hawkr.social.v1alpha1.UnpublishPostResponse
-	(*DeletePostRequest)(nil),                                   // 66: hawkr.social.v1alpha1.DeletePostRequest
-	(*DeletePostResponse)(nil),                                  // 67: hawkr.social.v1alpha1.DeletePostResponse
-	(*SchedulePostRequest)(nil),                                 // 68: hawkr.social.v1alpha1.SchedulePostRequest
-	(*SchedulePostResponse)(nil),                                // 69: hawkr.social.v1alpha1.SchedulePostResponse
-	(*ListPendingSchedulesRequest)(nil),                         // 70: hawkr.social.v1alpha1.ListPendingSchedulesRequest
-	(*ListPendingSchedulesResponse)(nil),                        // 71: hawkr.social.v1alpha1.ListPendingSchedulesResponse
-	(*CancelPostScheduleRequest)(nil),                           // 72: hawkr.social.v1alpha1.CancelPostScheduleRequest
-	(*CancelPostScheduleResponse)(nil),                          // 73: hawkr.social.v1alpha1.CancelPostScheduleResponse
-	(*ListStoreCommentsRequest)(nil),                            // 74: hawkr.social.v1alpha1.ListStoreCommentsRequest
-	(*ListStoreCommentsResponse)(nil),                           // 75: hawkr.social.v1alpha1.ListStoreCommentsResponse
-	(*GetStoreSocialSummaryRequest)(nil),                        // 76: hawkr.social.v1alpha1.GetStoreSocialSummaryRequest
-	(*SocialDelegatedServiceGetStoreSocialSummaryRequest)(nil),  // 77: hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest
-	(*SocialDelegatedServiceGetStoreSocialSummaryResponse)(nil), // 78: hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse
-	(*GetStoreSocialSummaryResponse)(nil),                       // 79: hawkr.social.v1alpha1.GetStoreSocialSummaryResponse
-	(*PostStatusCount)(nil),                                     // 80: hawkr.social.v1alpha1.PostStatusCount
-	(*ListStorePostsRequest)(nil),                               // 81: hawkr.social.v1alpha1.ListStorePostsRequest
-	(*ListStorePostsResponse)(nil),                              // 82: hawkr.social.v1alpha1.ListStorePostsResponse
-	(*GetStorePostRequest)(nil),                                 // 83: hawkr.social.v1alpha1.GetStorePostRequest
-	(*GetStorePostResponse)(nil),                                // 84: hawkr.social.v1alpha1.GetStorePostResponse
-	(*CreateStorePostRequest)(nil),                              // 85: hawkr.social.v1alpha1.CreateStorePostRequest
-	(*CreateStorePostResponse)(nil),                             // 86: hawkr.social.v1alpha1.CreateStorePostResponse
-	(*UpdateStorePostRequest)(nil),                              // 87: hawkr.social.v1alpha1.UpdateStorePostRequest
-	(*UpdateStorePostResponse)(nil),                             // 88: hawkr.social.v1alpha1.UpdateStorePostResponse
-	(*PublishStorePostRequest)(nil),                             // 89: hawkr.social.v1alpha1.PublishStorePostRequest
-	(*PublishStorePostResponse)(nil),                            // 90: hawkr.social.v1alpha1.PublishStorePostResponse
-	(*UnpublishStorePostRequest)(nil),                           // 91: hawkr.social.v1alpha1.UnpublishStorePostRequest
-	(*UnpublishStorePostResponse)(nil),                          // 92: hawkr.social.v1alpha1.UnpublishStorePostResponse
-	(*ScheduleStorePostRequest)(nil),                            // 93: hawkr.social.v1alpha1.ScheduleStorePostRequest
-	(*ScheduleStorePostResponse)(nil),                           // 94: hawkr.social.v1alpha1.ScheduleStorePostResponse
-	(*ListMySanctionsRequest)(nil),                              // 95: hawkr.social.v1alpha1.ListMySanctionsRequest
-	(*ListMySanctionsResponse)(nil),                             // 96: hawkr.social.v1alpha1.ListMySanctionsResponse
-	(*Sanction)(nil),                                            // 97: hawkr.social.v1alpha1.Sanction
-	(*ListMyHiddenContentRequest)(nil),                          // 98: hawkr.social.v1alpha1.ListMyHiddenContentRequest
-	(*ListMyHiddenContentResponse)(nil),                         // 99: hawkr.social.v1alpha1.ListMyHiddenContentResponse
-	(*HiddenContent)(nil),                                       // 100: hawkr.social.v1alpha1.HiddenContent
-	(*timestamppb.Timestamp)(nil),                               // 101: google.protobuf.Timestamp
-	(*v1alpha1.StoreCard)(nil),                                  // 102: hawkr.common.v1alpha1.StoreCard
-	(*v1alpha1.Image)(nil),                                      // 103: hawkr.common.v1alpha1.Image
-	(*fieldmaskpb.FieldMask)(nil),                               // 104: google.protobuf.FieldMask
-	(v1alpha1.PolicyCategory)(0),                                // 105: hawkr.common.v1alpha1.PolicyCategory
+	(ActorKind)(0),                        // 0: hawkr.social.v1alpha1.ActorKind
+	(CommentState)(0),                     // 1: hawkr.social.v1alpha1.CommentState
+	(PostStatus)(0),                       // 2: hawkr.social.v1alpha1.PostStatus
+	(ScheduleKind)(0),                     // 3: hawkr.social.v1alpha1.ScheduleKind
+	(SanctionKind)(0),                     // 4: hawkr.social.v1alpha1.SanctionKind
+	(HiddenContentKind)(0),                // 5: hawkr.social.v1alpha1.HiddenContentKind
+	(*PostSchedule)(nil),                  // 6: hawkr.social.v1alpha1.PostSchedule
+	(*Hashtag)(nil),                       // 7: hawkr.social.v1alpha1.Hashtag
+	(*Post)(nil),                          // 8: hawkr.social.v1alpha1.Post
+	(*PostProduct)(nil),                   // 9: hawkr.social.v1alpha1.PostProduct
+	(*Actor)(nil),                         // 10: hawkr.social.v1alpha1.Actor
+	(*Comment)(nil),                       // 11: hawkr.social.v1alpha1.Comment
+	(*GetPostRequest)(nil),                // 12: hawkr.social.v1alpha1.GetPostRequest
+	(*GetPostResponse)(nil),               // 13: hawkr.social.v1alpha1.GetPostResponse
+	(*ListPostsRequest)(nil),              // 14: hawkr.social.v1alpha1.ListPostsRequest
+	(*ListPostsResponse)(nil),             // 15: hawkr.social.v1alpha1.ListPostsResponse
+	(*ListCommentsRequest)(nil),           // 16: hawkr.social.v1alpha1.ListCommentsRequest
+	(*ListCommentsResponse)(nil),          // 17: hawkr.social.v1alpha1.ListCommentsResponse
+	(*SuggestTrendingPostsRequest)(nil),   // 18: hawkr.social.v1alpha1.SuggestTrendingPostsRequest
+	(*SuggestTrendingPostsResponse)(nil),  // 19: hawkr.social.v1alpha1.SuggestTrendingPostsResponse
+	(*SuggestTagsRequest)(nil),            // 20: hawkr.social.v1alpha1.SuggestTagsRequest
+	(*SuggestTagsResponse)(nil),           // 21: hawkr.social.v1alpha1.SuggestTagsResponse
+	(*SuggestTrendingTagsRequest)(nil),    // 22: hawkr.social.v1alpha1.SuggestTrendingTagsRequest
+	(*SuggestTrendingTagsResponse)(nil),   // 23: hawkr.social.v1alpha1.SuggestTrendingTagsResponse
+	(*TagCount)(nil),                      // 24: hawkr.social.v1alpha1.TagCount
+	(*ForumEntry)(nil),                    // 25: hawkr.social.v1alpha1.ForumEntry
+	(*ListForumEntriesRequest)(nil),       // 26: hawkr.social.v1alpha1.ListForumEntriesRequest
+	(*ListForumEntriesResponse)(nil),      // 27: hawkr.social.v1alpha1.ListForumEntriesResponse
+	(*GetForumThreadRequest)(nil),         // 28: hawkr.social.v1alpha1.GetForumThreadRequest
+	(*GetForumThreadResponse)(nil),        // 29: hawkr.social.v1alpha1.GetForumThreadResponse
+	(*RecordPostViewRequest)(nil),         // 30: hawkr.social.v1alpha1.RecordPostViewRequest
+	(*RecordPostViewResponse)(nil),        // 31: hawkr.social.v1alpha1.RecordPostViewResponse
+	(*SharePostRequest)(nil),              // 32: hawkr.social.v1alpha1.SharePostRequest
+	(*SharePostResponse)(nil),             // 33: hawkr.social.v1alpha1.SharePostResponse
+	(*LikePostRequest)(nil),               // 34: hawkr.social.v1alpha1.LikePostRequest
+	(*LikePostResponse)(nil),              // 35: hawkr.social.v1alpha1.LikePostResponse
+	(*UnlikePostRequest)(nil),             // 36: hawkr.social.v1alpha1.UnlikePostRequest
+	(*UnlikePostResponse)(nil),            // 37: hawkr.social.v1alpha1.UnlikePostResponse
+	(*LikeCommentRequest)(nil),            // 38: hawkr.social.v1alpha1.LikeCommentRequest
+	(*LikeCommentResponse)(nil),           // 39: hawkr.social.v1alpha1.LikeCommentResponse
+	(*UnlikeCommentRequest)(nil),          // 40: hawkr.social.v1alpha1.UnlikeCommentRequest
+	(*UnlikeCommentResponse)(nil),         // 41: hawkr.social.v1alpha1.UnlikeCommentResponse
+	(*CreateCommentRequest)(nil),          // 42: hawkr.social.v1alpha1.CreateCommentRequest
+	(*CreateCommentResponse)(nil),         // 43: hawkr.social.v1alpha1.CreateCommentResponse
+	(*UpdateCommentRequest)(nil),          // 44: hawkr.social.v1alpha1.UpdateCommentRequest
+	(*UpdateCommentResponse)(nil),         // 45: hawkr.social.v1alpha1.UpdateCommentResponse
+	(*DeleteCommentRequest)(nil),          // 46: hawkr.social.v1alpha1.DeleteCommentRequest
+	(*DeleteCommentResponse)(nil),         // 47: hawkr.social.v1alpha1.DeleteCommentResponse
+	(*CreateForumEntryRequest)(nil),       // 48: hawkr.social.v1alpha1.CreateForumEntryRequest
+	(*CreateForumEntryResponse)(nil),      // 49: hawkr.social.v1alpha1.CreateForumEntryResponse
+	(*UpdateForumEntryRequest)(nil),       // 50: hawkr.social.v1alpha1.UpdateForumEntryRequest
+	(*UpdateForumEntryResponse)(nil),      // 51: hawkr.social.v1alpha1.UpdateForumEntryResponse
+	(*DeleteForumEntryRequest)(nil),       // 52: hawkr.social.v1alpha1.DeleteForumEntryRequest
+	(*DeleteForumEntryResponse)(nil),      // 53: hawkr.social.v1alpha1.DeleteForumEntryResponse
+	(*CreatePostRequest)(nil),             // 54: hawkr.social.v1alpha1.CreatePostRequest
+	(*CreatePostResponse)(nil),            // 55: hawkr.social.v1alpha1.CreatePostResponse
+	(*GetMyPostRequest)(nil),              // 56: hawkr.social.v1alpha1.GetMyPostRequest
+	(*GetMyPostResponse)(nil),             // 57: hawkr.social.v1alpha1.GetMyPostResponse
+	(*ListMyPostsRequest)(nil),            // 58: hawkr.social.v1alpha1.ListMyPostsRequest
+	(*ListMyPostsResponse)(nil),           // 59: hawkr.social.v1alpha1.ListMyPostsResponse
+	(*UpdatePostRequest)(nil),             // 60: hawkr.social.v1alpha1.UpdatePostRequest
+	(*UpdatePostResponse)(nil),            // 61: hawkr.social.v1alpha1.UpdatePostResponse
+	(*PublishPostRequest)(nil),            // 62: hawkr.social.v1alpha1.PublishPostRequest
+	(*PublishPostResponse)(nil),           // 63: hawkr.social.v1alpha1.PublishPostResponse
+	(*UnpublishPostRequest)(nil),          // 64: hawkr.social.v1alpha1.UnpublishPostRequest
+	(*UnpublishPostResponse)(nil),         // 65: hawkr.social.v1alpha1.UnpublishPostResponse
+	(*DeletePostRequest)(nil),             // 66: hawkr.social.v1alpha1.DeletePostRequest
+	(*DeletePostResponse)(nil),            // 67: hawkr.social.v1alpha1.DeletePostResponse
+	(*SchedulePostRequest)(nil),           // 68: hawkr.social.v1alpha1.SchedulePostRequest
+	(*SchedulePostResponse)(nil),          // 69: hawkr.social.v1alpha1.SchedulePostResponse
+	(*ListPendingSchedulesRequest)(nil),   // 70: hawkr.social.v1alpha1.ListPendingSchedulesRequest
+	(*ListPendingSchedulesResponse)(nil),  // 71: hawkr.social.v1alpha1.ListPendingSchedulesResponse
+	(*CancelPostScheduleRequest)(nil),     // 72: hawkr.social.v1alpha1.CancelPostScheduleRequest
+	(*CancelPostScheduleResponse)(nil),    // 73: hawkr.social.v1alpha1.CancelPostScheduleResponse
+	(*ListStoreCommentsRequest)(nil),      // 74: hawkr.social.v1alpha1.ListStoreCommentsRequest
+	(*ListStoreCommentsResponse)(nil),     // 75: hawkr.social.v1alpha1.ListStoreCommentsResponse
+	(*GetStoreSocialSummaryRequest)(nil),  // 76: hawkr.social.v1alpha1.GetStoreSocialSummaryRequest
+	(*GetStoreSocialSummaryResponse)(nil), // 77: hawkr.social.v1alpha1.GetStoreSocialSummaryResponse
+	(*PostStatusCount)(nil),               // 78: hawkr.social.v1alpha1.PostStatusCount
+	(*ListMySanctionsRequest)(nil),        // 79: hawkr.social.v1alpha1.ListMySanctionsRequest
+	(*ListMySanctionsResponse)(nil),       // 80: hawkr.social.v1alpha1.ListMySanctionsResponse
+	(*Sanction)(nil),                      // 81: hawkr.social.v1alpha1.Sanction
+	(*ListMyHiddenContentRequest)(nil),    // 82: hawkr.social.v1alpha1.ListMyHiddenContentRequest
+	(*ListMyHiddenContentResponse)(nil),   // 83: hawkr.social.v1alpha1.ListMyHiddenContentResponse
+	(*HiddenContent)(nil),                 // 84: hawkr.social.v1alpha1.HiddenContent
+	(*timestamppb.Timestamp)(nil),         // 85: google.protobuf.Timestamp
+	(*v1alpha1.StoreCard)(nil),            // 86: hawkr.common.v1alpha1.StoreCard
+	(*v1alpha1.Image)(nil),                // 87: hawkr.common.v1alpha1.Image
+	(*fieldmaskpb.FieldMask)(nil),         // 88: google.protobuf.FieldMask
+	(v1alpha1.PolicyCategory)(0),          // 89: hawkr.common.v1alpha1.PolicyCategory
 }
 var file_hawkr_social_v1alpha1_social_proto_depIdxs = []int32{
-	101, // 0: hawkr.social.v1alpha1.PostSchedule.publish_time:type_name -> google.protobuf.Timestamp
+	85,  // 0: hawkr.social.v1alpha1.PostSchedule.publish_time:type_name -> google.protobuf.Timestamp
 	3,   // 1: hawkr.social.v1alpha1.PostSchedule.scheduled_by:type_name -> hawkr.social.v1alpha1.ScheduleKind
-	101, // 2: hawkr.social.v1alpha1.PostSchedule.create_time:type_name -> google.protobuf.Timestamp
-	102, // 3: hawkr.social.v1alpha1.Post.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	103, // 4: hawkr.social.v1alpha1.Post.image:type_name -> hawkr.common.v1alpha1.Image
+	85,  // 2: hawkr.social.v1alpha1.PostSchedule.create_time:type_name -> google.protobuf.Timestamp
+	86,  // 3: hawkr.social.v1alpha1.Post.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	87,  // 4: hawkr.social.v1alpha1.Post.image:type_name -> hawkr.common.v1alpha1.Image
 	7,   // 5: hawkr.social.v1alpha1.Post.hashtags:type_name -> hawkr.social.v1alpha1.Hashtag
-	101, // 6: hawkr.social.v1alpha1.Post.publish_time:type_name -> google.protobuf.Timestamp
-	101, // 7: hawkr.social.v1alpha1.Post.update_time:type_name -> google.protobuf.Timestamp
+	85,  // 6: hawkr.social.v1alpha1.Post.publish_time:type_name -> google.protobuf.Timestamp
+	85,  // 7: hawkr.social.v1alpha1.Post.update_time:type_name -> google.protobuf.Timestamp
 	2,   // 8: hawkr.social.v1alpha1.Post.status:type_name -> hawkr.social.v1alpha1.PostStatus
-	101, // 9: hawkr.social.v1alpha1.Post.create_time:type_name -> google.protobuf.Timestamp
+	85,  // 9: hawkr.social.v1alpha1.Post.create_time:type_name -> google.protobuf.Timestamp
 	10,  // 10: hawkr.social.v1alpha1.Post.viewer_actor:type_name -> hawkr.social.v1alpha1.Actor
 	9,   // 11: hawkr.social.v1alpha1.Post.product:type_name -> hawkr.social.v1alpha1.PostProduct
-	103, // 12: hawkr.social.v1alpha1.PostProduct.image:type_name -> hawkr.common.v1alpha1.Image
+	87,  // 12: hawkr.social.v1alpha1.PostProduct.image:type_name -> hawkr.common.v1alpha1.Image
 	0,   // 13: hawkr.social.v1alpha1.Actor.kind:type_name -> hawkr.social.v1alpha1.ActorKind
-	103, // 14: hawkr.social.v1alpha1.Actor.avatar:type_name -> hawkr.common.v1alpha1.Image
+	87,  // 14: hawkr.social.v1alpha1.Actor.avatar:type_name -> hawkr.common.v1alpha1.Image
 	1,   // 15: hawkr.social.v1alpha1.Comment.state:type_name -> hawkr.social.v1alpha1.CommentState
 	10,  // 16: hawkr.social.v1alpha1.Comment.author:type_name -> hawkr.social.v1alpha1.Actor
-	101, // 17: hawkr.social.v1alpha1.Comment.create_time:type_name -> google.protobuf.Timestamp
-	101, // 18: hawkr.social.v1alpha1.Comment.update_time:type_name -> google.protobuf.Timestamp
+	85,  // 17: hawkr.social.v1alpha1.Comment.create_time:type_name -> google.protobuf.Timestamp
+	85,  // 18: hawkr.social.v1alpha1.Comment.update_time:type_name -> google.protobuf.Timestamp
 	8,   // 19: hawkr.social.v1alpha1.GetPostResponse.post:type_name -> hawkr.social.v1alpha1.Post
 	8,   // 20: hawkr.social.v1alpha1.ListPostsResponse.posts:type_name -> hawkr.social.v1alpha1.Post
 	11,  // 21: hawkr.social.v1alpha1.ListCommentsResponse.comments:type_name -> hawkr.social.v1alpha1.Comment
 	8,   // 22: hawkr.social.v1alpha1.SuggestTrendingPostsResponse.posts:type_name -> hawkr.social.v1alpha1.Post
 	24,  // 23: hawkr.social.v1alpha1.SuggestTagsResponse.tags:type_name -> hawkr.social.v1alpha1.TagCount
-	101, // 24: hawkr.social.v1alpha1.SuggestTrendingTagsRequest.start_time:type_name -> google.protobuf.Timestamp
-	101, // 25: hawkr.social.v1alpha1.SuggestTrendingTagsRequest.end_time:type_name -> google.protobuf.Timestamp
+	85,  // 24: hawkr.social.v1alpha1.SuggestTrendingTagsRequest.start_time:type_name -> google.protobuf.Timestamp
+	85,  // 25: hawkr.social.v1alpha1.SuggestTrendingTagsRequest.end_time:type_name -> google.protobuf.Timestamp
 	24,  // 26: hawkr.social.v1alpha1.SuggestTrendingTagsResponse.tags:type_name -> hawkr.social.v1alpha1.TagCount
 	1,   // 27: hawkr.social.v1alpha1.ForumEntry.state:type_name -> hawkr.social.v1alpha1.CommentState
 	10,  // 28: hawkr.social.v1alpha1.ForumEntry.author:type_name -> hawkr.social.v1alpha1.Actor
-	101, // 29: hawkr.social.v1alpha1.ForumEntry.create_time:type_name -> google.protobuf.Timestamp
-	101, // 30: hawkr.social.v1alpha1.ForumEntry.update_time:type_name -> google.protobuf.Timestamp
+	85,  // 29: hawkr.social.v1alpha1.ForumEntry.create_time:type_name -> google.protobuf.Timestamp
+	85,  // 30: hawkr.social.v1alpha1.ForumEntry.update_time:type_name -> google.protobuf.Timestamp
 	25,  // 31: hawkr.social.v1alpha1.ListForumEntriesResponse.entries:type_name -> hawkr.social.v1alpha1.ForumEntry
 	10,  // 32: hawkr.social.v1alpha1.ListForumEntriesResponse.viewer_actor:type_name -> hawkr.social.v1alpha1.Actor
 	25,  // 33: hawkr.social.v1alpha1.GetForumThreadResponse.entry:type_name -> hawkr.social.v1alpha1.ForumEntry
@@ -6620,139 +5665,110 @@ var file_hawkr_social_v1alpha1_social_proto_depIdxs = []int32{
 	10,  // 35: hawkr.social.v1alpha1.GetForumThreadResponse.viewer_actor:type_name -> hawkr.social.v1alpha1.Actor
 	11,  // 36: hawkr.social.v1alpha1.CreateCommentResponse.comment:type_name -> hawkr.social.v1alpha1.Comment
 	11,  // 37: hawkr.social.v1alpha1.UpdateCommentRequest.comment:type_name -> hawkr.social.v1alpha1.Comment
-	104, // 38: hawkr.social.v1alpha1.UpdateCommentRequest.update_mask:type_name -> google.protobuf.FieldMask
+	88,  // 38: hawkr.social.v1alpha1.UpdateCommentRequest.update_mask:type_name -> google.protobuf.FieldMask
 	11,  // 39: hawkr.social.v1alpha1.UpdateCommentResponse.comment:type_name -> hawkr.social.v1alpha1.Comment
 	25,  // 40: hawkr.social.v1alpha1.CreateForumEntryResponse.entry:type_name -> hawkr.social.v1alpha1.ForumEntry
 	25,  // 41: hawkr.social.v1alpha1.UpdateForumEntryRequest.entry:type_name -> hawkr.social.v1alpha1.ForumEntry
-	104, // 42: hawkr.social.v1alpha1.UpdateForumEntryRequest.update_mask:type_name -> google.protobuf.FieldMask
+	88,  // 42: hawkr.social.v1alpha1.UpdateForumEntryRequest.update_mask:type_name -> google.protobuf.FieldMask
 	25,  // 43: hawkr.social.v1alpha1.UpdateForumEntryResponse.entry:type_name -> hawkr.social.v1alpha1.ForumEntry
 	8,   // 44: hawkr.social.v1alpha1.CreatePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
 	8,   // 45: hawkr.social.v1alpha1.GetMyPostResponse.post:type_name -> hawkr.social.v1alpha1.Post
 	2,   // 46: hawkr.social.v1alpha1.ListMyPostsRequest.status:type_name -> hawkr.social.v1alpha1.PostStatus
 	8,   // 47: hawkr.social.v1alpha1.ListMyPostsResponse.posts:type_name -> hawkr.social.v1alpha1.Post
 	8,   // 48: hawkr.social.v1alpha1.UpdatePostRequest.post:type_name -> hawkr.social.v1alpha1.Post
-	104, // 49: hawkr.social.v1alpha1.UpdatePostRequest.update_mask:type_name -> google.protobuf.FieldMask
+	88,  // 49: hawkr.social.v1alpha1.UpdatePostRequest.update_mask:type_name -> google.protobuf.FieldMask
 	8,   // 50: hawkr.social.v1alpha1.UpdatePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
 	8,   // 51: hawkr.social.v1alpha1.PublishPostResponse.post:type_name -> hawkr.social.v1alpha1.Post
 	8,   // 52: hawkr.social.v1alpha1.UnpublishPostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	101, // 53: hawkr.social.v1alpha1.SchedulePostRequest.publish_time:type_name -> google.protobuf.Timestamp
+	85,  // 53: hawkr.social.v1alpha1.SchedulePostRequest.publish_time:type_name -> google.protobuf.Timestamp
 	8,   // 54: hawkr.social.v1alpha1.SchedulePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	101, // 55: hawkr.social.v1alpha1.SchedulePostResponse.publish_time:type_name -> google.protobuf.Timestamp
+	85,  // 55: hawkr.social.v1alpha1.SchedulePostResponse.publish_time:type_name -> google.protobuf.Timestamp
 	6,   // 56: hawkr.social.v1alpha1.ListPendingSchedulesResponse.schedules:type_name -> hawkr.social.v1alpha1.PostSchedule
 	11,  // 57: hawkr.social.v1alpha1.ListStoreCommentsResponse.comments:type_name -> hawkr.social.v1alpha1.Comment
-	80,  // 58: hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse.post_counts:type_name -> hawkr.social.v1alpha1.PostStatusCount
-	80,  // 59: hawkr.social.v1alpha1.GetStoreSocialSummaryResponse.post_counts:type_name -> hawkr.social.v1alpha1.PostStatusCount
-	2,   // 60: hawkr.social.v1alpha1.PostStatusCount.status:type_name -> hawkr.social.v1alpha1.PostStatus
-	2,   // 61: hawkr.social.v1alpha1.ListStorePostsRequest.status:type_name -> hawkr.social.v1alpha1.PostStatus
-	8,   // 62: hawkr.social.v1alpha1.ListStorePostsResponse.posts:type_name -> hawkr.social.v1alpha1.Post
-	8,   // 63: hawkr.social.v1alpha1.GetStorePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	8,   // 64: hawkr.social.v1alpha1.CreateStorePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	8,   // 65: hawkr.social.v1alpha1.UpdateStorePostRequest.post:type_name -> hawkr.social.v1alpha1.Post
-	104, // 66: hawkr.social.v1alpha1.UpdateStorePostRequest.update_mask:type_name -> google.protobuf.FieldMask
-	8,   // 67: hawkr.social.v1alpha1.UpdateStorePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	8,   // 68: hawkr.social.v1alpha1.PublishStorePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	8,   // 69: hawkr.social.v1alpha1.UnpublishStorePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	101, // 70: hawkr.social.v1alpha1.ScheduleStorePostRequest.publish_time:type_name -> google.protobuf.Timestamp
-	8,   // 71: hawkr.social.v1alpha1.ScheduleStorePostResponse.post:type_name -> hawkr.social.v1alpha1.Post
-	101, // 72: hawkr.social.v1alpha1.ScheduleStorePostResponse.publish_time:type_name -> google.protobuf.Timestamp
-	97,  // 73: hawkr.social.v1alpha1.ListMySanctionsResponse.sanctions:type_name -> hawkr.social.v1alpha1.Sanction
-	4,   // 74: hawkr.social.v1alpha1.Sanction.kind:type_name -> hawkr.social.v1alpha1.SanctionKind
-	105, // 75: hawkr.social.v1alpha1.Sanction.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	101, // 76: hawkr.social.v1alpha1.Sanction.create_time:type_name -> google.protobuf.Timestamp
-	100, // 77: hawkr.social.v1alpha1.ListMyHiddenContentResponse.hidden_contents:type_name -> hawkr.social.v1alpha1.HiddenContent
-	5,   // 78: hawkr.social.v1alpha1.HiddenContent.kind:type_name -> hawkr.social.v1alpha1.HiddenContentKind
-	101, // 79: hawkr.social.v1alpha1.HiddenContent.create_time:type_name -> google.protobuf.Timestamp
-	105, // 80: hawkr.social.v1alpha1.HiddenContent.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	101, // 81: hawkr.social.v1alpha1.HiddenContent.hide_time:type_name -> google.protobuf.Timestamp
-	12,  // 82: hawkr.social.v1alpha1.SocialPublicService.GetPost:input_type -> hawkr.social.v1alpha1.GetPostRequest
-	14,  // 83: hawkr.social.v1alpha1.SocialPublicService.ListPosts:input_type -> hawkr.social.v1alpha1.ListPostsRequest
-	16,  // 84: hawkr.social.v1alpha1.SocialPublicService.ListComments:input_type -> hawkr.social.v1alpha1.ListCommentsRequest
-	18,  // 85: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingPosts:input_type -> hawkr.social.v1alpha1.SuggestTrendingPostsRequest
-	20,  // 86: hawkr.social.v1alpha1.SocialPublicService.SuggestTags:input_type -> hawkr.social.v1alpha1.SuggestTagsRequest
-	22,  // 87: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingTags:input_type -> hawkr.social.v1alpha1.SuggestTrendingTagsRequest
-	26,  // 88: hawkr.social.v1alpha1.SocialPublicService.ListForumEntries:input_type -> hawkr.social.v1alpha1.ListForumEntriesRequest
-	28,  // 89: hawkr.social.v1alpha1.SocialPublicService.GetForumThread:input_type -> hawkr.social.v1alpha1.GetForumThreadRequest
-	30,  // 90: hawkr.social.v1alpha1.SocialPublicService.RecordPostView:input_type -> hawkr.social.v1alpha1.RecordPostViewRequest
-	32,  // 91: hawkr.social.v1alpha1.SocialAppService.SharePost:input_type -> hawkr.social.v1alpha1.SharePostRequest
-	34,  // 92: hawkr.social.v1alpha1.SocialAppService.LikePost:input_type -> hawkr.social.v1alpha1.LikePostRequest
-	36,  // 93: hawkr.social.v1alpha1.SocialAppService.UnlikePost:input_type -> hawkr.social.v1alpha1.UnlikePostRequest
-	38,  // 94: hawkr.social.v1alpha1.SocialAppService.LikeComment:input_type -> hawkr.social.v1alpha1.LikeCommentRequest
-	40,  // 95: hawkr.social.v1alpha1.SocialAppService.UnlikeComment:input_type -> hawkr.social.v1alpha1.UnlikeCommentRequest
-	42,  // 96: hawkr.social.v1alpha1.SocialAppService.CreateComment:input_type -> hawkr.social.v1alpha1.CreateCommentRequest
-	44,  // 97: hawkr.social.v1alpha1.SocialAppService.UpdateComment:input_type -> hawkr.social.v1alpha1.UpdateCommentRequest
-	46,  // 98: hawkr.social.v1alpha1.SocialAppService.DeleteComment:input_type -> hawkr.social.v1alpha1.DeleteCommentRequest
-	48,  // 99: hawkr.social.v1alpha1.SocialAppService.CreateForumEntry:input_type -> hawkr.social.v1alpha1.CreateForumEntryRequest
-	50,  // 100: hawkr.social.v1alpha1.SocialAppService.UpdateForumEntry:input_type -> hawkr.social.v1alpha1.UpdateForumEntryRequest
-	52,  // 101: hawkr.social.v1alpha1.SocialAppService.DeleteForumEntry:input_type -> hawkr.social.v1alpha1.DeleteForumEntryRequest
-	54,  // 102: hawkr.social.v1alpha1.SocialAppService.CreatePost:input_type -> hawkr.social.v1alpha1.CreatePostRequest
-	56,  // 103: hawkr.social.v1alpha1.SocialAppService.GetMyPost:input_type -> hawkr.social.v1alpha1.GetMyPostRequest
-	58,  // 104: hawkr.social.v1alpha1.SocialAppService.ListMyPosts:input_type -> hawkr.social.v1alpha1.ListMyPostsRequest
-	60,  // 105: hawkr.social.v1alpha1.SocialAppService.UpdatePost:input_type -> hawkr.social.v1alpha1.UpdatePostRequest
-	62,  // 106: hawkr.social.v1alpha1.SocialAppService.PublishPost:input_type -> hawkr.social.v1alpha1.PublishPostRequest
-	64,  // 107: hawkr.social.v1alpha1.SocialAppService.UnpublishPost:input_type -> hawkr.social.v1alpha1.UnpublishPostRequest
-	66,  // 108: hawkr.social.v1alpha1.SocialAppService.DeletePost:input_type -> hawkr.social.v1alpha1.DeletePostRequest
-	68,  // 109: hawkr.social.v1alpha1.SocialAppService.SchedulePost:input_type -> hawkr.social.v1alpha1.SchedulePostRequest
-	70,  // 110: hawkr.social.v1alpha1.SocialAppService.ListPendingSchedules:input_type -> hawkr.social.v1alpha1.ListPendingSchedulesRequest
-	72,  // 111: hawkr.social.v1alpha1.SocialAppService.CancelPostSchedule:input_type -> hawkr.social.v1alpha1.CancelPostScheduleRequest
-	74,  // 112: hawkr.social.v1alpha1.SocialAppService.ListStoreComments:input_type -> hawkr.social.v1alpha1.ListStoreCommentsRequest
-	76,  // 113: hawkr.social.v1alpha1.SocialAppService.GetStoreSocialSummary:input_type -> hawkr.social.v1alpha1.GetStoreSocialSummaryRequest
-	95,  // 114: hawkr.social.v1alpha1.SocialAppService.ListMySanctions:input_type -> hawkr.social.v1alpha1.ListMySanctionsRequest
-	98,  // 115: hawkr.social.v1alpha1.SocialAppService.ListMyHiddenContent:input_type -> hawkr.social.v1alpha1.ListMyHiddenContentRequest
-	77,  // 116: hawkr.social.v1alpha1.SocialDelegatedService.GetStoreSocialSummary:input_type -> hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest
-	81,  // 117: hawkr.social.v1alpha1.SocialDelegatedService.ListStorePosts:input_type -> hawkr.social.v1alpha1.ListStorePostsRequest
-	83,  // 118: hawkr.social.v1alpha1.SocialDelegatedService.GetStorePost:input_type -> hawkr.social.v1alpha1.GetStorePostRequest
-	85,  // 119: hawkr.social.v1alpha1.SocialDelegatedService.CreateStorePost:input_type -> hawkr.social.v1alpha1.CreateStorePostRequest
-	87,  // 120: hawkr.social.v1alpha1.SocialDelegatedService.UpdateStorePost:input_type -> hawkr.social.v1alpha1.UpdateStorePostRequest
-	89,  // 121: hawkr.social.v1alpha1.SocialDelegatedService.PublishStorePost:input_type -> hawkr.social.v1alpha1.PublishStorePostRequest
-	91,  // 122: hawkr.social.v1alpha1.SocialDelegatedService.UnpublishStorePost:input_type -> hawkr.social.v1alpha1.UnpublishStorePostRequest
-	93,  // 123: hawkr.social.v1alpha1.SocialDelegatedService.ScheduleStorePost:input_type -> hawkr.social.v1alpha1.ScheduleStorePostRequest
-	13,  // 124: hawkr.social.v1alpha1.SocialPublicService.GetPost:output_type -> hawkr.social.v1alpha1.GetPostResponse
-	15,  // 125: hawkr.social.v1alpha1.SocialPublicService.ListPosts:output_type -> hawkr.social.v1alpha1.ListPostsResponse
-	17,  // 126: hawkr.social.v1alpha1.SocialPublicService.ListComments:output_type -> hawkr.social.v1alpha1.ListCommentsResponse
-	19,  // 127: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingPosts:output_type -> hawkr.social.v1alpha1.SuggestTrendingPostsResponse
-	21,  // 128: hawkr.social.v1alpha1.SocialPublicService.SuggestTags:output_type -> hawkr.social.v1alpha1.SuggestTagsResponse
-	23,  // 129: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingTags:output_type -> hawkr.social.v1alpha1.SuggestTrendingTagsResponse
-	27,  // 130: hawkr.social.v1alpha1.SocialPublicService.ListForumEntries:output_type -> hawkr.social.v1alpha1.ListForumEntriesResponse
-	29,  // 131: hawkr.social.v1alpha1.SocialPublicService.GetForumThread:output_type -> hawkr.social.v1alpha1.GetForumThreadResponse
-	31,  // 132: hawkr.social.v1alpha1.SocialPublicService.RecordPostView:output_type -> hawkr.social.v1alpha1.RecordPostViewResponse
-	33,  // 133: hawkr.social.v1alpha1.SocialAppService.SharePost:output_type -> hawkr.social.v1alpha1.SharePostResponse
-	35,  // 134: hawkr.social.v1alpha1.SocialAppService.LikePost:output_type -> hawkr.social.v1alpha1.LikePostResponse
-	37,  // 135: hawkr.social.v1alpha1.SocialAppService.UnlikePost:output_type -> hawkr.social.v1alpha1.UnlikePostResponse
-	39,  // 136: hawkr.social.v1alpha1.SocialAppService.LikeComment:output_type -> hawkr.social.v1alpha1.LikeCommentResponse
-	41,  // 137: hawkr.social.v1alpha1.SocialAppService.UnlikeComment:output_type -> hawkr.social.v1alpha1.UnlikeCommentResponse
-	43,  // 138: hawkr.social.v1alpha1.SocialAppService.CreateComment:output_type -> hawkr.social.v1alpha1.CreateCommentResponse
-	45,  // 139: hawkr.social.v1alpha1.SocialAppService.UpdateComment:output_type -> hawkr.social.v1alpha1.UpdateCommentResponse
-	47,  // 140: hawkr.social.v1alpha1.SocialAppService.DeleteComment:output_type -> hawkr.social.v1alpha1.DeleteCommentResponse
-	49,  // 141: hawkr.social.v1alpha1.SocialAppService.CreateForumEntry:output_type -> hawkr.social.v1alpha1.CreateForumEntryResponse
-	51,  // 142: hawkr.social.v1alpha1.SocialAppService.UpdateForumEntry:output_type -> hawkr.social.v1alpha1.UpdateForumEntryResponse
-	53,  // 143: hawkr.social.v1alpha1.SocialAppService.DeleteForumEntry:output_type -> hawkr.social.v1alpha1.DeleteForumEntryResponse
-	55,  // 144: hawkr.social.v1alpha1.SocialAppService.CreatePost:output_type -> hawkr.social.v1alpha1.CreatePostResponse
-	57,  // 145: hawkr.social.v1alpha1.SocialAppService.GetMyPost:output_type -> hawkr.social.v1alpha1.GetMyPostResponse
-	59,  // 146: hawkr.social.v1alpha1.SocialAppService.ListMyPosts:output_type -> hawkr.social.v1alpha1.ListMyPostsResponse
-	61,  // 147: hawkr.social.v1alpha1.SocialAppService.UpdatePost:output_type -> hawkr.social.v1alpha1.UpdatePostResponse
-	63,  // 148: hawkr.social.v1alpha1.SocialAppService.PublishPost:output_type -> hawkr.social.v1alpha1.PublishPostResponse
-	65,  // 149: hawkr.social.v1alpha1.SocialAppService.UnpublishPost:output_type -> hawkr.social.v1alpha1.UnpublishPostResponse
-	67,  // 150: hawkr.social.v1alpha1.SocialAppService.DeletePost:output_type -> hawkr.social.v1alpha1.DeletePostResponse
-	69,  // 151: hawkr.social.v1alpha1.SocialAppService.SchedulePost:output_type -> hawkr.social.v1alpha1.SchedulePostResponse
-	71,  // 152: hawkr.social.v1alpha1.SocialAppService.ListPendingSchedules:output_type -> hawkr.social.v1alpha1.ListPendingSchedulesResponse
-	73,  // 153: hawkr.social.v1alpha1.SocialAppService.CancelPostSchedule:output_type -> hawkr.social.v1alpha1.CancelPostScheduleResponse
-	75,  // 154: hawkr.social.v1alpha1.SocialAppService.ListStoreComments:output_type -> hawkr.social.v1alpha1.ListStoreCommentsResponse
-	79,  // 155: hawkr.social.v1alpha1.SocialAppService.GetStoreSocialSummary:output_type -> hawkr.social.v1alpha1.GetStoreSocialSummaryResponse
-	96,  // 156: hawkr.social.v1alpha1.SocialAppService.ListMySanctions:output_type -> hawkr.social.v1alpha1.ListMySanctionsResponse
-	99,  // 157: hawkr.social.v1alpha1.SocialAppService.ListMyHiddenContent:output_type -> hawkr.social.v1alpha1.ListMyHiddenContentResponse
-	78,  // 158: hawkr.social.v1alpha1.SocialDelegatedService.GetStoreSocialSummary:output_type -> hawkr.social.v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse
-	82,  // 159: hawkr.social.v1alpha1.SocialDelegatedService.ListStorePosts:output_type -> hawkr.social.v1alpha1.ListStorePostsResponse
-	84,  // 160: hawkr.social.v1alpha1.SocialDelegatedService.GetStorePost:output_type -> hawkr.social.v1alpha1.GetStorePostResponse
-	86,  // 161: hawkr.social.v1alpha1.SocialDelegatedService.CreateStorePost:output_type -> hawkr.social.v1alpha1.CreateStorePostResponse
-	88,  // 162: hawkr.social.v1alpha1.SocialDelegatedService.UpdateStorePost:output_type -> hawkr.social.v1alpha1.UpdateStorePostResponse
-	90,  // 163: hawkr.social.v1alpha1.SocialDelegatedService.PublishStorePost:output_type -> hawkr.social.v1alpha1.PublishStorePostResponse
-	92,  // 164: hawkr.social.v1alpha1.SocialDelegatedService.UnpublishStorePost:output_type -> hawkr.social.v1alpha1.UnpublishStorePostResponse
-	94,  // 165: hawkr.social.v1alpha1.SocialDelegatedService.ScheduleStorePost:output_type -> hawkr.social.v1alpha1.ScheduleStorePostResponse
-	124, // [124:166] is the sub-list for method output_type
-	82,  // [82:124] is the sub-list for method input_type
-	82,  // [82:82] is the sub-list for extension type_name
-	82,  // [82:82] is the sub-list for extension extendee
-	0,   // [0:82] is the sub-list for field type_name
+	78,  // 58: hawkr.social.v1alpha1.GetStoreSocialSummaryResponse.post_counts:type_name -> hawkr.social.v1alpha1.PostStatusCount
+	2,   // 59: hawkr.social.v1alpha1.PostStatusCount.status:type_name -> hawkr.social.v1alpha1.PostStatus
+	81,  // 60: hawkr.social.v1alpha1.ListMySanctionsResponse.sanctions:type_name -> hawkr.social.v1alpha1.Sanction
+	4,   // 61: hawkr.social.v1alpha1.Sanction.kind:type_name -> hawkr.social.v1alpha1.SanctionKind
+	89,  // 62: hawkr.social.v1alpha1.Sanction.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	85,  // 63: hawkr.social.v1alpha1.Sanction.create_time:type_name -> google.protobuf.Timestamp
+	84,  // 64: hawkr.social.v1alpha1.ListMyHiddenContentResponse.hidden_contents:type_name -> hawkr.social.v1alpha1.HiddenContent
+	5,   // 65: hawkr.social.v1alpha1.HiddenContent.kind:type_name -> hawkr.social.v1alpha1.HiddenContentKind
+	85,  // 66: hawkr.social.v1alpha1.HiddenContent.create_time:type_name -> google.protobuf.Timestamp
+	89,  // 67: hawkr.social.v1alpha1.HiddenContent.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	85,  // 68: hawkr.social.v1alpha1.HiddenContent.hide_time:type_name -> google.protobuf.Timestamp
+	12,  // 69: hawkr.social.v1alpha1.SocialPublicService.GetPost:input_type -> hawkr.social.v1alpha1.GetPostRequest
+	14,  // 70: hawkr.social.v1alpha1.SocialPublicService.ListPosts:input_type -> hawkr.social.v1alpha1.ListPostsRequest
+	16,  // 71: hawkr.social.v1alpha1.SocialPublicService.ListComments:input_type -> hawkr.social.v1alpha1.ListCommentsRequest
+	18,  // 72: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingPosts:input_type -> hawkr.social.v1alpha1.SuggestTrendingPostsRequest
+	20,  // 73: hawkr.social.v1alpha1.SocialPublicService.SuggestTags:input_type -> hawkr.social.v1alpha1.SuggestTagsRequest
+	22,  // 74: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingTags:input_type -> hawkr.social.v1alpha1.SuggestTrendingTagsRequest
+	26,  // 75: hawkr.social.v1alpha1.SocialPublicService.ListForumEntries:input_type -> hawkr.social.v1alpha1.ListForumEntriesRequest
+	28,  // 76: hawkr.social.v1alpha1.SocialPublicService.GetForumThread:input_type -> hawkr.social.v1alpha1.GetForumThreadRequest
+	30,  // 77: hawkr.social.v1alpha1.SocialPublicService.RecordPostView:input_type -> hawkr.social.v1alpha1.RecordPostViewRequest
+	32,  // 78: hawkr.social.v1alpha1.SocialAppService.SharePost:input_type -> hawkr.social.v1alpha1.SharePostRequest
+	34,  // 79: hawkr.social.v1alpha1.SocialAppService.LikePost:input_type -> hawkr.social.v1alpha1.LikePostRequest
+	36,  // 80: hawkr.social.v1alpha1.SocialAppService.UnlikePost:input_type -> hawkr.social.v1alpha1.UnlikePostRequest
+	38,  // 81: hawkr.social.v1alpha1.SocialAppService.LikeComment:input_type -> hawkr.social.v1alpha1.LikeCommentRequest
+	40,  // 82: hawkr.social.v1alpha1.SocialAppService.UnlikeComment:input_type -> hawkr.social.v1alpha1.UnlikeCommentRequest
+	42,  // 83: hawkr.social.v1alpha1.SocialAppService.CreateComment:input_type -> hawkr.social.v1alpha1.CreateCommentRequest
+	44,  // 84: hawkr.social.v1alpha1.SocialAppService.UpdateComment:input_type -> hawkr.social.v1alpha1.UpdateCommentRequest
+	46,  // 85: hawkr.social.v1alpha1.SocialAppService.DeleteComment:input_type -> hawkr.social.v1alpha1.DeleteCommentRequest
+	48,  // 86: hawkr.social.v1alpha1.SocialAppService.CreateForumEntry:input_type -> hawkr.social.v1alpha1.CreateForumEntryRequest
+	50,  // 87: hawkr.social.v1alpha1.SocialAppService.UpdateForumEntry:input_type -> hawkr.social.v1alpha1.UpdateForumEntryRequest
+	52,  // 88: hawkr.social.v1alpha1.SocialAppService.DeleteForumEntry:input_type -> hawkr.social.v1alpha1.DeleteForumEntryRequest
+	54,  // 89: hawkr.social.v1alpha1.SocialAppService.CreatePost:input_type -> hawkr.social.v1alpha1.CreatePostRequest
+	56,  // 90: hawkr.social.v1alpha1.SocialAppService.GetMyPost:input_type -> hawkr.social.v1alpha1.GetMyPostRequest
+	58,  // 91: hawkr.social.v1alpha1.SocialAppService.ListMyPosts:input_type -> hawkr.social.v1alpha1.ListMyPostsRequest
+	60,  // 92: hawkr.social.v1alpha1.SocialAppService.UpdatePost:input_type -> hawkr.social.v1alpha1.UpdatePostRequest
+	62,  // 93: hawkr.social.v1alpha1.SocialAppService.PublishPost:input_type -> hawkr.social.v1alpha1.PublishPostRequest
+	64,  // 94: hawkr.social.v1alpha1.SocialAppService.UnpublishPost:input_type -> hawkr.social.v1alpha1.UnpublishPostRequest
+	66,  // 95: hawkr.social.v1alpha1.SocialAppService.DeletePost:input_type -> hawkr.social.v1alpha1.DeletePostRequest
+	68,  // 96: hawkr.social.v1alpha1.SocialAppService.SchedulePost:input_type -> hawkr.social.v1alpha1.SchedulePostRequest
+	70,  // 97: hawkr.social.v1alpha1.SocialAppService.ListPendingSchedules:input_type -> hawkr.social.v1alpha1.ListPendingSchedulesRequest
+	72,  // 98: hawkr.social.v1alpha1.SocialAppService.CancelPostSchedule:input_type -> hawkr.social.v1alpha1.CancelPostScheduleRequest
+	74,  // 99: hawkr.social.v1alpha1.SocialAppService.ListStoreComments:input_type -> hawkr.social.v1alpha1.ListStoreCommentsRequest
+	76,  // 100: hawkr.social.v1alpha1.SocialAppService.GetStoreSocialSummary:input_type -> hawkr.social.v1alpha1.GetStoreSocialSummaryRequest
+	79,  // 101: hawkr.social.v1alpha1.SocialAppService.ListMySanctions:input_type -> hawkr.social.v1alpha1.ListMySanctionsRequest
+	82,  // 102: hawkr.social.v1alpha1.SocialAppService.ListMyHiddenContent:input_type -> hawkr.social.v1alpha1.ListMyHiddenContentRequest
+	13,  // 103: hawkr.social.v1alpha1.SocialPublicService.GetPost:output_type -> hawkr.social.v1alpha1.GetPostResponse
+	15,  // 104: hawkr.social.v1alpha1.SocialPublicService.ListPosts:output_type -> hawkr.social.v1alpha1.ListPostsResponse
+	17,  // 105: hawkr.social.v1alpha1.SocialPublicService.ListComments:output_type -> hawkr.social.v1alpha1.ListCommentsResponse
+	19,  // 106: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingPosts:output_type -> hawkr.social.v1alpha1.SuggestTrendingPostsResponse
+	21,  // 107: hawkr.social.v1alpha1.SocialPublicService.SuggestTags:output_type -> hawkr.social.v1alpha1.SuggestTagsResponse
+	23,  // 108: hawkr.social.v1alpha1.SocialPublicService.SuggestTrendingTags:output_type -> hawkr.social.v1alpha1.SuggestTrendingTagsResponse
+	27,  // 109: hawkr.social.v1alpha1.SocialPublicService.ListForumEntries:output_type -> hawkr.social.v1alpha1.ListForumEntriesResponse
+	29,  // 110: hawkr.social.v1alpha1.SocialPublicService.GetForumThread:output_type -> hawkr.social.v1alpha1.GetForumThreadResponse
+	31,  // 111: hawkr.social.v1alpha1.SocialPublicService.RecordPostView:output_type -> hawkr.social.v1alpha1.RecordPostViewResponse
+	33,  // 112: hawkr.social.v1alpha1.SocialAppService.SharePost:output_type -> hawkr.social.v1alpha1.SharePostResponse
+	35,  // 113: hawkr.social.v1alpha1.SocialAppService.LikePost:output_type -> hawkr.social.v1alpha1.LikePostResponse
+	37,  // 114: hawkr.social.v1alpha1.SocialAppService.UnlikePost:output_type -> hawkr.social.v1alpha1.UnlikePostResponse
+	39,  // 115: hawkr.social.v1alpha1.SocialAppService.LikeComment:output_type -> hawkr.social.v1alpha1.LikeCommentResponse
+	41,  // 116: hawkr.social.v1alpha1.SocialAppService.UnlikeComment:output_type -> hawkr.social.v1alpha1.UnlikeCommentResponse
+	43,  // 117: hawkr.social.v1alpha1.SocialAppService.CreateComment:output_type -> hawkr.social.v1alpha1.CreateCommentResponse
+	45,  // 118: hawkr.social.v1alpha1.SocialAppService.UpdateComment:output_type -> hawkr.social.v1alpha1.UpdateCommentResponse
+	47,  // 119: hawkr.social.v1alpha1.SocialAppService.DeleteComment:output_type -> hawkr.social.v1alpha1.DeleteCommentResponse
+	49,  // 120: hawkr.social.v1alpha1.SocialAppService.CreateForumEntry:output_type -> hawkr.social.v1alpha1.CreateForumEntryResponse
+	51,  // 121: hawkr.social.v1alpha1.SocialAppService.UpdateForumEntry:output_type -> hawkr.social.v1alpha1.UpdateForumEntryResponse
+	53,  // 122: hawkr.social.v1alpha1.SocialAppService.DeleteForumEntry:output_type -> hawkr.social.v1alpha1.DeleteForumEntryResponse
+	55,  // 123: hawkr.social.v1alpha1.SocialAppService.CreatePost:output_type -> hawkr.social.v1alpha1.CreatePostResponse
+	57,  // 124: hawkr.social.v1alpha1.SocialAppService.GetMyPost:output_type -> hawkr.social.v1alpha1.GetMyPostResponse
+	59,  // 125: hawkr.social.v1alpha1.SocialAppService.ListMyPosts:output_type -> hawkr.social.v1alpha1.ListMyPostsResponse
+	61,  // 126: hawkr.social.v1alpha1.SocialAppService.UpdatePost:output_type -> hawkr.social.v1alpha1.UpdatePostResponse
+	63,  // 127: hawkr.social.v1alpha1.SocialAppService.PublishPost:output_type -> hawkr.social.v1alpha1.PublishPostResponse
+	65,  // 128: hawkr.social.v1alpha1.SocialAppService.UnpublishPost:output_type -> hawkr.social.v1alpha1.UnpublishPostResponse
+	67,  // 129: hawkr.social.v1alpha1.SocialAppService.DeletePost:output_type -> hawkr.social.v1alpha1.DeletePostResponse
+	69,  // 130: hawkr.social.v1alpha1.SocialAppService.SchedulePost:output_type -> hawkr.social.v1alpha1.SchedulePostResponse
+	71,  // 131: hawkr.social.v1alpha1.SocialAppService.ListPendingSchedules:output_type -> hawkr.social.v1alpha1.ListPendingSchedulesResponse
+	73,  // 132: hawkr.social.v1alpha1.SocialAppService.CancelPostSchedule:output_type -> hawkr.social.v1alpha1.CancelPostScheduleResponse
+	75,  // 133: hawkr.social.v1alpha1.SocialAppService.ListStoreComments:output_type -> hawkr.social.v1alpha1.ListStoreCommentsResponse
+	77,  // 134: hawkr.social.v1alpha1.SocialAppService.GetStoreSocialSummary:output_type -> hawkr.social.v1alpha1.GetStoreSocialSummaryResponse
+	80,  // 135: hawkr.social.v1alpha1.SocialAppService.ListMySanctions:output_type -> hawkr.social.v1alpha1.ListMySanctionsResponse
+	83,  // 136: hawkr.social.v1alpha1.SocialAppService.ListMyHiddenContent:output_type -> hawkr.social.v1alpha1.ListMyHiddenContentResponse
+	103, // [103:137] is the sub-list for method output_type
+	69,  // [69:103] is the sub-list for method input_type
+	69,  // [69:69] is the sub-list for extension type_name
+	69,  // [69:69] is the sub-list for extension extendee
+	0,   // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_social_v1alpha1_social_proto_init() }
@@ -6771,17 +5787,16 @@ func file_hawkr_social_v1alpha1_social_proto_init() {
 	file_hawkr_social_v1alpha1_social_proto_msgTypes[42].OneofWrappers = []any{}
 	file_hawkr_social_v1alpha1_social_proto_msgTypes[48].OneofWrappers = []any{}
 	file_hawkr_social_v1alpha1_social_proto_msgTypes[68].OneofWrappers = []any{}
-	file_hawkr_social_v1alpha1_social_proto_msgTypes[79].OneofWrappers = []any{}
-	file_hawkr_social_v1alpha1_social_proto_msgTypes[94].OneofWrappers = []any{}
+	file_hawkr_social_v1alpha1_social_proto_msgTypes[78].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_social_v1alpha1_social_proto_rawDesc), len(file_hawkr_social_v1alpha1_social_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   95,
+			NumMessages:   79,
 			NumExtensions: 0,
-			NumServices:   3,
+			NumServices:   2,
 		},
 		GoTypes:           file_hawkr_social_v1alpha1_social_proto_goTypes,
 		DependencyIndexes: file_hawkr_social_v1alpha1_social_proto_depIdxs,

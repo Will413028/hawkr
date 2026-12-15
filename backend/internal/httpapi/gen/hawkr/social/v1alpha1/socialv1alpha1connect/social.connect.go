@@ -2,7 +2,7 @@
 //
 // Source: hawkr/social/v1alpha1/social.proto
 
-// social 模組給前台的 API：店家貼文與留言的公開讀取（SocialPublicService），瀏覽打點（RecordPostView），以及登入者的互動寫入與店主的貼文管理（SocialAppService：分享、讚、留言、討論區；店主的貼文 CRUD、發布、排程、店家範圍的留言與動態數）。
+// social 模組給前台的 API：店家貼文與留言的公開讀取（SocialPublicService），瀏覽打點（RecordPostView），以及登入者的互動寫入與店主的貼文管理（SocialAppService：分享、讚、留言、討論區；店主與代行營運的貼文 CRUD、發布、排程、店家範圍的留言與動態數；代行以 X-HK-Operation-Session 標頭帶代行 session，能力 posts.read、posts.write、posts.publish 依方法宣告）。
 //
 // ID 是不透明的字串（貼文與留言是 UUID，店家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image，店家卡片是 hawkr.common.v1alpha1.StoreCard。
@@ -32,8 +32,6 @@ const (
 	SocialPublicServiceName = "hawkr.social.v1alpha1.SocialPublicService"
 	// SocialAppServiceName is the fully-qualified name of the SocialAppService service.
 	SocialAppServiceName = "hawkr.social.v1alpha1.SocialAppService"
-	// SocialDelegatedServiceName is the fully-qualified name of the SocialDelegatedService service.
-	SocialDelegatedServiceName = "hawkr.social.v1alpha1.SocialDelegatedService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -146,30 +144,6 @@ const (
 	// SocialAppServiceListMyHiddenContentProcedure is the fully-qualified name of the
 	// SocialAppService's ListMyHiddenContent RPC.
 	SocialAppServiceListMyHiddenContentProcedure = "/hawkr.social.v1alpha1.SocialAppService/ListMyHiddenContent"
-	// SocialDelegatedServiceGetStoreSocialSummaryProcedure is the fully-qualified name of the
-	// SocialDelegatedService's GetStoreSocialSummary RPC.
-	SocialDelegatedServiceGetStoreSocialSummaryProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/GetStoreSocialSummary"
-	// SocialDelegatedServiceListStorePostsProcedure is the fully-qualified name of the
-	// SocialDelegatedService's ListStorePosts RPC.
-	SocialDelegatedServiceListStorePostsProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/ListStorePosts"
-	// SocialDelegatedServiceGetStorePostProcedure is the fully-qualified name of the
-	// SocialDelegatedService's GetStorePost RPC.
-	SocialDelegatedServiceGetStorePostProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/GetStorePost"
-	// SocialDelegatedServiceCreateStorePostProcedure is the fully-qualified name of the
-	// SocialDelegatedService's CreateStorePost RPC.
-	SocialDelegatedServiceCreateStorePostProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/CreateStorePost"
-	// SocialDelegatedServiceUpdateStorePostProcedure is the fully-qualified name of the
-	// SocialDelegatedService's UpdateStorePost RPC.
-	SocialDelegatedServiceUpdateStorePostProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/UpdateStorePost"
-	// SocialDelegatedServicePublishStorePostProcedure is the fully-qualified name of the
-	// SocialDelegatedService's PublishStorePost RPC.
-	SocialDelegatedServicePublishStorePostProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/PublishStorePost"
-	// SocialDelegatedServiceUnpublishStorePostProcedure is the fully-qualified name of the
-	// SocialDelegatedService's UnpublishStorePost RPC.
-	SocialDelegatedServiceUnpublishStorePostProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/UnpublishStorePost"
-	// SocialDelegatedServiceScheduleStorePostProcedure is the fully-qualified name of the
-	// SocialDelegatedService's ScheduleStorePost RPC.
-	SocialDelegatedServiceScheduleStorePostProcedure = "/hawkr.social.v1alpha1.SocialDelegatedService/ScheduleStorePost"
 )
 
 // SocialPublicServiceClient is a client for the hawkr.social.v1alpha1.SocialPublicService service.
@@ -537,24 +511,24 @@ type SocialAppServiceClient interface {
 	UpdateForumEntry(context.Context, *connect.Request[v1alpha1.UpdateForumEntryRequest]) (*connect.Response[v1alpha1.UpdateForumEntryResponse], error)
 	// DeleteForumEntry 刪除討論區發言：作者，或該店家。已經刪除的也回成功；帶 etag 時與目前版本不符回 aborted 與 VERSION_CONFLICT。
 	DeleteForumEntry(context.Context, *connect.Request[v1alpha1.DeleteForumEntryRequest]) (*connect.Response[v1alpha1.DeleteForumEntryResponse], error)
-	// CreateStorePost 以呼叫者此刻的店建立貼文（店家由伺服器推導，請求不帶 store_id）。publish 為真時同一個動作發布，公開要件（恰好一張圖、內文必填）在轉為公開時驗證；
-	// 草稿可以不完整。帶 request_id 重送回第一次建立的貼文目前的樣子（狀態與計數是此刻的），不重複建立；內容不同回 invalid_argument。需要賣家能力 CAP_MARKETING。
+	// CreatePost 以呼叫者此刻的店建立貼文（店家由伺服器推導，請求不帶 store_id）。publish 為真時同一個動作發布，公開要件（恰好一張圖、內文必填）在轉為公開時驗證；
+	// 草稿可以不完整。request_id 必填，同一家店以同一個 request_id 重送回第一次的回應，不重複建立；內容不同回 invalid_argument（IDEMPOTENCY_KEY_REUSED）。需要賣家能力 CAP_MARKETING；publish 為真時另需能發布（代行為 posts.publish）。
 	CreatePost(context.Context, *connect.Request[v1alpha1.CreatePostRequest]) (*connect.Response[v1alpha1.CreatePostResponse], error)
 	// GetMyPost 讀呼叫者此刻的店自己的貼文：任何狀態（草稿、已發布、已下架），不含已刪除；別家的貼文與不存在一樣回 not_found。回應帶 status 與 etag。
 	// 賣家能力 CAP_CONTENT_CONTRACT（停權時仍可讀，才能下架與刪除）。
 	GetMyPost(context.Context, *connect.Request[v1alpha1.GetMyPostRequest]) (*connect.Response[v1alpha1.GetMyPostResponse], error)
 	// ListMyPosts 列出呼叫者此刻的店自己的貼文（含草稿與下架），依建立時間新到舊（同一時間以 ID 排序）；可依 status 篩選。賣家能力 CAP_CONTENT_CONTRACT。
 	ListMyPosts(context.Context, *connect.Request[v1alpha1.ListMyPostsRequest]) (*connect.Response[v1alpha1.ListMyPostsResponse], error)
-	// UpdateStorePost 修改自己的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與 VERSION_CONFLICT，不寫入。
+	// UpdatePost 修改自己的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與 VERSION_CONFLICT，不寫入。
 	// 已發布或有待發布排程的貼文被修改後仍要滿足公開要件。需要賣家能力 CAP_MARKETING。
 	UpdatePost(context.Context, *connect.Request[v1alpha1.UpdatePostRequest]) (*connect.Response[v1alpha1.UpdatePostResponse], error)
 	// PublishPost 發布草稿或下架的貼文；etag 必填。被內容下架的貼文一律回 failed_precondition，已經是已發布也一樣（授權、etag 必填與貼文歸屬的檢查先於下架檢查，下架檢查先於重複發布的冪等與 etag 比對，所以被下架的貼文帶過期的 etag 也是 failed_precondition）；沒被下架而已經是已發布時是冪等的 no-op（不檢查 etag、不改版本）。貼文沒有圖片或內文（不滿足公開要件）回 failed_precondition。需要賣家能力 CAP_MARKETING。
 	PublishPost(context.Context, *connect.Request[v1alpha1.PublishPostRequest]) (*connect.Response[v1alpha1.PublishPostResponse], error)
-	// UnpublishStorePost 下架已發布的貼文；etag 必填。已經下架的是冪等的 no-op；草稿沒有發布過，回 failed_precondition。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
+	// UnpublishPost 下架已發布的貼文；etag 必填。已經下架的是冪等的 no-op；草稿沒有發布過，回 failed_precondition。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
 	UnpublishPost(context.Context, *connect.Request[v1alpha1.UnpublishPostRequest]) (*connect.Response[v1alpha1.UnpublishPostResponse], error)
 	// DeletePost 刪除自己的貼文；已經刪除的也回成功；帶 etag 時與目前版本不符回 aborted 與 VERSION_CONFLICT。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
 	DeletePost(context.Context, *connect.Request[v1alpha1.DeletePostRequest]) (*connect.Response[v1alpha1.DeletePostResponse], error)
-	// ScheduleStorePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天，而且貼文要滿足公開要件（沒有圖片或內文回 failed_precondition）；貼文已有待發布的排程時，舊的被取代。etag 必填。
+	// SchedulePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天，而且貼文要滿足公開要件（沒有圖片或內文回 failed_precondition）；貼文已有待發布的排程時，舊的被取代。etag 必填。
 	// 需要賣家能力 CAP_MARKETING。排程的讀取與取消見 ListPendingSchedules、CancelPostSchedule。
 	SchedulePost(context.Context, *connect.Request[v1alpha1.SchedulePostRequest]) (*connect.Response[v1alpha1.SchedulePostResponse], error)
 	// ListPendingSchedules 列出呼叫者此刻的店待發布的排程（含店主自己排的與代行營運排的），發布時間早的在前（同一時間以 ID 排序）。店主看得到代行排的貼文並能取消（CancelPostSchedule）。
@@ -942,24 +916,24 @@ type SocialAppServiceHandler interface {
 	UpdateForumEntry(context.Context, *connect.Request[v1alpha1.UpdateForumEntryRequest]) (*connect.Response[v1alpha1.UpdateForumEntryResponse], error)
 	// DeleteForumEntry 刪除討論區發言：作者，或該店家。已經刪除的也回成功；帶 etag 時與目前版本不符回 aborted 與 VERSION_CONFLICT。
 	DeleteForumEntry(context.Context, *connect.Request[v1alpha1.DeleteForumEntryRequest]) (*connect.Response[v1alpha1.DeleteForumEntryResponse], error)
-	// CreateStorePost 以呼叫者此刻的店建立貼文（店家由伺服器推導，請求不帶 store_id）。publish 為真時同一個動作發布，公開要件（恰好一張圖、內文必填）在轉為公開時驗證；
-	// 草稿可以不完整。帶 request_id 重送回第一次建立的貼文目前的樣子（狀態與計數是此刻的），不重複建立；內容不同回 invalid_argument。需要賣家能力 CAP_MARKETING。
+	// CreatePost 以呼叫者此刻的店建立貼文（店家由伺服器推導，請求不帶 store_id）。publish 為真時同一個動作發布，公開要件（恰好一張圖、內文必填）在轉為公開時驗證；
+	// 草稿可以不完整。request_id 必填，同一家店以同一個 request_id 重送回第一次的回應，不重複建立；內容不同回 invalid_argument（IDEMPOTENCY_KEY_REUSED）。需要賣家能力 CAP_MARKETING；publish 為真時另需能發布（代行為 posts.publish）。
 	CreatePost(context.Context, *connect.Request[v1alpha1.CreatePostRequest]) (*connect.Response[v1alpha1.CreatePostResponse], error)
 	// GetMyPost 讀呼叫者此刻的店自己的貼文：任何狀態（草稿、已發布、已下架），不含已刪除；別家的貼文與不存在一樣回 not_found。回應帶 status 與 etag。
 	// 賣家能力 CAP_CONTENT_CONTRACT（停權時仍可讀，才能下架與刪除）。
 	GetMyPost(context.Context, *connect.Request[v1alpha1.GetMyPostRequest]) (*connect.Response[v1alpha1.GetMyPostResponse], error)
 	// ListMyPosts 列出呼叫者此刻的店自己的貼文（含草稿與下架），依建立時間新到舊（同一時間以 ID 排序）；可依 status 篩選。賣家能力 CAP_CONTENT_CONTRACT。
 	ListMyPosts(context.Context, *connect.Request[v1alpha1.ListMyPostsRequest]) (*connect.Response[v1alpha1.ListMyPostsResponse], error)
-	// UpdateStorePost 修改自己的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與 VERSION_CONFLICT，不寫入。
+	// UpdatePost 修改自己的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與 VERSION_CONFLICT，不寫入。
 	// 已發布或有待發布排程的貼文被修改後仍要滿足公開要件。需要賣家能力 CAP_MARKETING。
 	UpdatePost(context.Context, *connect.Request[v1alpha1.UpdatePostRequest]) (*connect.Response[v1alpha1.UpdatePostResponse], error)
 	// PublishPost 發布草稿或下架的貼文；etag 必填。被內容下架的貼文一律回 failed_precondition，已經是已發布也一樣（授權、etag 必填與貼文歸屬的檢查先於下架檢查，下架檢查先於重複發布的冪等與 etag 比對，所以被下架的貼文帶過期的 etag 也是 failed_precondition）；沒被下架而已經是已發布時是冪等的 no-op（不檢查 etag、不改版本）。貼文沒有圖片或內文（不滿足公開要件）回 failed_precondition。需要賣家能力 CAP_MARKETING。
 	PublishPost(context.Context, *connect.Request[v1alpha1.PublishPostRequest]) (*connect.Response[v1alpha1.PublishPostResponse], error)
-	// UnpublishStorePost 下架已發布的貼文；etag 必填。已經下架的是冪等的 no-op；草稿沒有發布過，回 failed_precondition。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
+	// UnpublishPost 下架已發布的貼文；etag 必填。已經下架的是冪等的 no-op；草稿沒有發布過，回 failed_precondition。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
 	UnpublishPost(context.Context, *connect.Request[v1alpha1.UnpublishPostRequest]) (*connect.Response[v1alpha1.UnpublishPostResponse], error)
 	// DeletePost 刪除自己的貼文；已經刪除的也回成功；帶 etag 時與目前版本不符回 aborted 與 VERSION_CONFLICT。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
 	DeletePost(context.Context, *connect.Request[v1alpha1.DeletePostRequest]) (*connect.Response[v1alpha1.DeletePostResponse], error)
-	// ScheduleStorePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天，而且貼文要滿足公開要件（沒有圖片或內文回 failed_precondition）；貼文已有待發布的排程時，舊的被取代。etag 必填。
+	// SchedulePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天，而且貼文要滿足公開要件（沒有圖片或內文回 failed_precondition）；貼文已有待發布的排程時，舊的被取代。etag 必填。
 	// 需要賣家能力 CAP_MARKETING。排程的讀取與取消見 ListPendingSchedules、CancelPostSchedule。
 	SchedulePost(context.Context, *connect.Request[v1alpha1.SchedulePostRequest]) (*connect.Response[v1alpha1.SchedulePostResponse], error)
 	// ListPendingSchedules 列出呼叫者此刻的店待發布的排程（含店主自己排的與代行營運排的），發布時間早的在前（同一時間以 ID 排序）。店主看得到代行排的貼文並能取消（CancelPostSchedule）。
@@ -1320,297 +1294,4 @@ func (UnimplementedSocialAppServiceHandler) ListMySanctions(context.Context, *co
 
 func (UnimplementedSocialAppServiceHandler) ListMyHiddenContent(context.Context, *connect.Request[v1alpha1.ListMyHiddenContentRequest]) (*connect.Response[v1alpha1.ListMyHiddenContentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialAppService.ListMyHiddenContent is not implemented"))
-}
-
-// SocialDelegatedServiceClient is a client for the hawkr.social.v1alpha1.SocialDelegatedService
-// service.
-type SocialDelegatedServiceClient interface {
-	// GetStoreSocialSummary 是代行工作區的動態數：代行店家的貼文依狀態的篇數（已刪除的不算），以及待發布排程的篇數；內容與 SocialAppService.GetStoreSocialSummary 相同，
-	// 目標店家是 session 綁定的那一家。需要能力 posts.read。
-	GetStoreSocialSummary(context.Context, *connect.Request[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest]) (*connect.Response[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse], error)
-	// ListStorePosts 列出代行店家自己的貼文（含草稿與下架，不含已刪除），依建立時間新到舊（同一時間以 ID 排序）；可依 status 篩選。需要能力 posts.read。
-	ListStorePosts(context.Context, *connect.Request[v1alpha1.ListStorePostsRequest]) (*connect.Response[v1alpha1.ListStorePostsResponse], error)
-	// GetStorePost 讀代行店家的一篇貼文（任何狀態，不含已刪除）；別家的貼文與不存在一樣回 not_found。回應帶 status 與 etag。需要能力 posts.read。
-	GetStorePost(context.Context, *connect.Request[v1alpha1.GetStorePostRequest]) (*connect.Response[v1alpha1.GetStorePostResponse], error)
-	// CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次寫入後的結果（第一次寫入時存下的貼文與排程時間，不讀貼文目前的樣子；貼文之後被改或刪也一樣），
-	// 不重複建立、不重複寫稽核；內容不同回 failed_precondition。需要能力 posts.write。
-	CreateStorePost(context.Context, *connect.Request[v1alpha1.CreateStorePostRequest]) (*connect.Response[v1alpha1.CreateStorePostResponse], error)
-	// UpdateStorePost 修改代行店家的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與
-	// VERSION_CONFLICT，不寫入也不留稽核。重送規則同 CreateStorePost。需要能力 posts.write。
-	UpdateStorePost(context.Context, *connect.Request[v1alpha1.UpdateStorePostRequest]) (*connect.Response[v1alpha1.UpdateStorePostResponse], error)
-	// PublishStorePost 立即發布草稿或下架的貼文；etag 必填。重送規則同 CreateStorePost。需要能力 posts.publish。
-	PublishStorePost(context.Context, *connect.Request[v1alpha1.PublishStorePostRequest]) (*connect.Response[v1alpha1.PublishStorePostResponse], error)
-	// UnpublishStorePost 下架已發布的貼文；etag 必填。重送規則同 CreateStorePost。需要能力 posts.publish。
-	UnpublishStorePost(context.Context, *connect.Request[v1alpha1.UnpublishStorePostRequest]) (*connect.Response[v1alpha1.UnpublishStorePostResponse], error)
-	// ScheduleStorePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天；貼文已有待發布的排程時，舊的被取代。排程屬於店家，session 結束後仍會
-	// 在到點時重驗授權並發布（授權已撤回則取消）。稽核寫 POST_SCHEDULE，到點發布時另寫一列 POST_PUBLISH。重送規則同 CreateStorePost。需要能力 posts.publish。
-	ScheduleStorePost(context.Context, *connect.Request[v1alpha1.ScheduleStorePostRequest]) (*connect.Response[v1alpha1.ScheduleStorePostResponse], error)
-}
-
-// NewSocialDelegatedServiceClient constructs a client for the
-// hawkr.social.v1alpha1.SocialDelegatedService service. By default, it uses the Connect protocol
-// with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To
-// use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb()
-// options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewSocialDelegatedServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) SocialDelegatedServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	socialDelegatedServiceMethods := v1alpha1.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialDelegatedService").Methods()
-	return &socialDelegatedServiceClient{
-		getStoreSocialSummary: connect.NewClient[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest, v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceGetStoreSocialSummaryProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("GetStoreSocialSummary")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		listStorePosts: connect.NewClient[v1alpha1.ListStorePostsRequest, v1alpha1.ListStorePostsResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceListStorePostsProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("ListStorePosts")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		getStorePost: connect.NewClient[v1alpha1.GetStorePostRequest, v1alpha1.GetStorePostResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceGetStorePostProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("GetStorePost")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		createStorePost: connect.NewClient[v1alpha1.CreateStorePostRequest, v1alpha1.CreateStorePostResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceCreateStorePostProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("CreateStorePost")),
-			connect.WithClientOptions(opts...),
-		),
-		updateStorePost: connect.NewClient[v1alpha1.UpdateStorePostRequest, v1alpha1.UpdateStorePostResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceUpdateStorePostProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("UpdateStorePost")),
-			connect.WithIdempotency(connect.IdempotencyIdempotent),
-			connect.WithClientOptions(opts...),
-		),
-		publishStorePost: connect.NewClient[v1alpha1.PublishStorePostRequest, v1alpha1.PublishStorePostResponse](
-			httpClient,
-			baseURL+SocialDelegatedServicePublishStorePostProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("PublishStorePost")),
-			connect.WithIdempotency(connect.IdempotencyIdempotent),
-			connect.WithClientOptions(opts...),
-		),
-		unpublishStorePost: connect.NewClient[v1alpha1.UnpublishStorePostRequest, v1alpha1.UnpublishStorePostResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceUnpublishStorePostProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("UnpublishStorePost")),
-			connect.WithIdempotency(connect.IdempotencyIdempotent),
-			connect.WithClientOptions(opts...),
-		),
-		scheduleStorePost: connect.NewClient[v1alpha1.ScheduleStorePostRequest, v1alpha1.ScheduleStorePostResponse](
-			httpClient,
-			baseURL+SocialDelegatedServiceScheduleStorePostProcedure,
-			connect.WithSchema(socialDelegatedServiceMethods.ByName("ScheduleStorePost")),
-			connect.WithIdempotency(connect.IdempotencyIdempotent),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// socialDelegatedServiceClient implements SocialDelegatedServiceClient.
-type socialDelegatedServiceClient struct {
-	getStoreSocialSummary *connect.Client[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest, v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse]
-	listStorePosts        *connect.Client[v1alpha1.ListStorePostsRequest, v1alpha1.ListStorePostsResponse]
-	getStorePost          *connect.Client[v1alpha1.GetStorePostRequest, v1alpha1.GetStorePostResponse]
-	createStorePost       *connect.Client[v1alpha1.CreateStorePostRequest, v1alpha1.CreateStorePostResponse]
-	updateStorePost       *connect.Client[v1alpha1.UpdateStorePostRequest, v1alpha1.UpdateStorePostResponse]
-	publishStorePost      *connect.Client[v1alpha1.PublishStorePostRequest, v1alpha1.PublishStorePostResponse]
-	unpublishStorePost    *connect.Client[v1alpha1.UnpublishStorePostRequest, v1alpha1.UnpublishStorePostResponse]
-	scheduleStorePost     *connect.Client[v1alpha1.ScheduleStorePostRequest, v1alpha1.ScheduleStorePostResponse]
-}
-
-// GetStoreSocialSummary calls hawkr.social.v1alpha1.SocialDelegatedService.GetStoreSocialSummary.
-func (c *socialDelegatedServiceClient) GetStoreSocialSummary(ctx context.Context, req *connect.Request[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest]) (*connect.Response[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse], error) {
-	return c.getStoreSocialSummary.CallUnary(ctx, req)
-}
-
-// ListStorePosts calls hawkr.social.v1alpha1.SocialDelegatedService.ListStorePosts.
-func (c *socialDelegatedServiceClient) ListStorePosts(ctx context.Context, req *connect.Request[v1alpha1.ListStorePostsRequest]) (*connect.Response[v1alpha1.ListStorePostsResponse], error) {
-	return c.listStorePosts.CallUnary(ctx, req)
-}
-
-// GetStorePost calls hawkr.social.v1alpha1.SocialDelegatedService.GetStorePost.
-func (c *socialDelegatedServiceClient) GetStorePost(ctx context.Context, req *connect.Request[v1alpha1.GetStorePostRequest]) (*connect.Response[v1alpha1.GetStorePostResponse], error) {
-	return c.getStorePost.CallUnary(ctx, req)
-}
-
-// CreateStorePost calls hawkr.social.v1alpha1.SocialDelegatedService.CreateStorePost.
-func (c *socialDelegatedServiceClient) CreateStorePost(ctx context.Context, req *connect.Request[v1alpha1.CreateStorePostRequest]) (*connect.Response[v1alpha1.CreateStorePostResponse], error) {
-	return c.createStorePost.CallUnary(ctx, req)
-}
-
-// UpdateStorePost calls hawkr.social.v1alpha1.SocialDelegatedService.UpdateStorePost.
-func (c *socialDelegatedServiceClient) UpdateStorePost(ctx context.Context, req *connect.Request[v1alpha1.UpdateStorePostRequest]) (*connect.Response[v1alpha1.UpdateStorePostResponse], error) {
-	return c.updateStorePost.CallUnary(ctx, req)
-}
-
-// PublishStorePost calls hawkr.social.v1alpha1.SocialDelegatedService.PublishStorePost.
-func (c *socialDelegatedServiceClient) PublishStorePost(ctx context.Context, req *connect.Request[v1alpha1.PublishStorePostRequest]) (*connect.Response[v1alpha1.PublishStorePostResponse], error) {
-	return c.publishStorePost.CallUnary(ctx, req)
-}
-
-// UnpublishStorePost calls hawkr.social.v1alpha1.SocialDelegatedService.UnpublishStorePost.
-func (c *socialDelegatedServiceClient) UnpublishStorePost(ctx context.Context, req *connect.Request[v1alpha1.UnpublishStorePostRequest]) (*connect.Response[v1alpha1.UnpublishStorePostResponse], error) {
-	return c.unpublishStorePost.CallUnary(ctx, req)
-}
-
-// ScheduleStorePost calls hawkr.social.v1alpha1.SocialDelegatedService.ScheduleStorePost.
-func (c *socialDelegatedServiceClient) ScheduleStorePost(ctx context.Context, req *connect.Request[v1alpha1.ScheduleStorePostRequest]) (*connect.Response[v1alpha1.ScheduleStorePostResponse], error) {
-	return c.scheduleStorePost.CallUnary(ctx, req)
-}
-
-// SocialDelegatedServiceHandler is an implementation of the
-// hawkr.social.v1alpha1.SocialDelegatedService service.
-type SocialDelegatedServiceHandler interface {
-	// GetStoreSocialSummary 是代行工作區的動態數：代行店家的貼文依狀態的篇數（已刪除的不算），以及待發布排程的篇數；內容與 SocialAppService.GetStoreSocialSummary 相同，
-	// 目標店家是 session 綁定的那一家。需要能力 posts.read。
-	GetStoreSocialSummary(context.Context, *connect.Request[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest]) (*connect.Response[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse], error)
-	// ListStorePosts 列出代行店家自己的貼文（含草稿與下架，不含已刪除），依建立時間新到舊（同一時間以 ID 排序）；可依 status 篩選。需要能力 posts.read。
-	ListStorePosts(context.Context, *connect.Request[v1alpha1.ListStorePostsRequest]) (*connect.Response[v1alpha1.ListStorePostsResponse], error)
-	// GetStorePost 讀代行店家的一篇貼文（任何狀態，不含已刪除）；別家的貼文與不存在一樣回 not_found。回應帶 status 與 etag。需要能力 posts.read。
-	GetStorePost(context.Context, *connect.Request[v1alpha1.GetStorePostRequest]) (*connect.Response[v1alpha1.GetStorePostResponse], error)
-	// CreateStorePost 以代行店家建立草稿貼文（建立一律是草稿；要發布再呼叫 PublishStorePost）。同一個 session 以同一個 request_id 重送回第一次寫入後的結果（第一次寫入時存下的貼文與排程時間，不讀貼文目前的樣子；貼文之後被改或刪也一樣），
-	// 不重複建立、不重複寫稽核；內容不同回 failed_precondition。需要能力 posts.write。
-	CreateStorePost(context.Context, *connect.Request[v1alpha1.CreateStorePostRequest]) (*connect.Response[v1alpha1.CreateStorePostResponse], error)
-	// UpdateStorePost 修改代行店家的貼文（update_mask 列 body、image_staged_token、product_id、hashtag_inputs 的子集）；etag 必填，與目前版本不符回 aborted 與
-	// VERSION_CONFLICT，不寫入也不留稽核。重送規則同 CreateStorePost。需要能力 posts.write。
-	UpdateStorePost(context.Context, *connect.Request[v1alpha1.UpdateStorePostRequest]) (*connect.Response[v1alpha1.UpdateStorePostResponse], error)
-	// PublishStorePost 立即發布草稿或下架的貼文；etag 必填。重送規則同 CreateStorePost。需要能力 posts.publish。
-	PublishStorePost(context.Context, *connect.Request[v1alpha1.PublishStorePostRequest]) (*connect.Response[v1alpha1.PublishStorePostResponse], error)
-	// UnpublishStorePost 下架已發布的貼文；etag 必填。重送規則同 CreateStorePost。需要能力 posts.publish。
-	UnpublishStorePost(context.Context, *connect.Request[v1alpha1.UnpublishStorePostRequest]) (*connect.Response[v1alpha1.UnpublishStorePostResponse], error)
-	// ScheduleStorePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天；貼文已有待發布的排程時，舊的被取代。排程屬於店家，session 結束後仍會
-	// 在到點時重驗授權並發布（授權已撤回則取消）。稽核寫 POST_SCHEDULE，到點發布時另寫一列 POST_PUBLISH。重送規則同 CreateStorePost。需要能力 posts.publish。
-	ScheduleStorePost(context.Context, *connect.Request[v1alpha1.ScheduleStorePostRequest]) (*connect.Response[v1alpha1.ScheduleStorePostResponse], error)
-}
-
-// NewSocialDelegatedServiceHandler builds an HTTP handler from the service implementation. It
-// returns the path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewSocialDelegatedServiceHandler(svc SocialDelegatedServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	socialDelegatedServiceMethods := v1alpha1.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialDelegatedService").Methods()
-	socialDelegatedServiceGetStoreSocialSummaryHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceGetStoreSocialSummaryProcedure,
-		svc.GetStoreSocialSummary,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("GetStoreSocialSummary")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServiceListStorePostsHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceListStorePostsProcedure,
-		svc.ListStorePosts,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("ListStorePosts")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServiceGetStorePostHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceGetStorePostProcedure,
-		svc.GetStorePost,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("GetStorePost")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServiceCreateStorePostHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceCreateStorePostProcedure,
-		svc.CreateStorePost,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("CreateStorePost")),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServiceUpdateStorePostHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceUpdateStorePostProcedure,
-		svc.UpdateStorePost,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("UpdateStorePost")),
-		connect.WithIdempotency(connect.IdempotencyIdempotent),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServicePublishStorePostHandler := connect.NewUnaryHandler(
-		SocialDelegatedServicePublishStorePostProcedure,
-		svc.PublishStorePost,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("PublishStorePost")),
-		connect.WithIdempotency(connect.IdempotencyIdempotent),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServiceUnpublishStorePostHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceUnpublishStorePostProcedure,
-		svc.UnpublishStorePost,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("UnpublishStorePost")),
-		connect.WithIdempotency(connect.IdempotencyIdempotent),
-		connect.WithHandlerOptions(opts...),
-	)
-	socialDelegatedServiceScheduleStorePostHandler := connect.NewUnaryHandler(
-		SocialDelegatedServiceScheduleStorePostProcedure,
-		svc.ScheduleStorePost,
-		connect.WithSchema(socialDelegatedServiceMethods.ByName("ScheduleStorePost")),
-		connect.WithIdempotency(connect.IdempotencyIdempotent),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/hawkr.social.v1alpha1.SocialDelegatedService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case SocialDelegatedServiceGetStoreSocialSummaryProcedure:
-			socialDelegatedServiceGetStoreSocialSummaryHandler.ServeHTTP(w, r)
-		case SocialDelegatedServiceListStorePostsProcedure:
-			socialDelegatedServiceListStorePostsHandler.ServeHTTP(w, r)
-		case SocialDelegatedServiceGetStorePostProcedure:
-			socialDelegatedServiceGetStorePostHandler.ServeHTTP(w, r)
-		case SocialDelegatedServiceCreateStorePostProcedure:
-			socialDelegatedServiceCreateStorePostHandler.ServeHTTP(w, r)
-		case SocialDelegatedServiceUpdateStorePostProcedure:
-			socialDelegatedServiceUpdateStorePostHandler.ServeHTTP(w, r)
-		case SocialDelegatedServicePublishStorePostProcedure:
-			socialDelegatedServicePublishStorePostHandler.ServeHTTP(w, r)
-		case SocialDelegatedServiceUnpublishStorePostProcedure:
-			socialDelegatedServiceUnpublishStorePostHandler.ServeHTTP(w, r)
-		case SocialDelegatedServiceScheduleStorePostProcedure:
-			socialDelegatedServiceScheduleStorePostHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
-}
-
-// UnimplementedSocialDelegatedServiceHandler returns CodeUnimplemented from all methods.
-type UnimplementedSocialDelegatedServiceHandler struct{}
-
-func (UnimplementedSocialDelegatedServiceHandler) GetStoreSocialSummary(context.Context, *connect.Request[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryRequest]) (*connect.Response[v1alpha1.SocialDelegatedServiceGetStoreSocialSummaryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.GetStoreSocialSummary is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) ListStorePosts(context.Context, *connect.Request[v1alpha1.ListStorePostsRequest]) (*connect.Response[v1alpha1.ListStorePostsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.ListStorePosts is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) GetStorePost(context.Context, *connect.Request[v1alpha1.GetStorePostRequest]) (*connect.Response[v1alpha1.GetStorePostResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.GetStorePost is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) CreateStorePost(context.Context, *connect.Request[v1alpha1.CreateStorePostRequest]) (*connect.Response[v1alpha1.CreateStorePostResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.CreateStorePost is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) UpdateStorePost(context.Context, *connect.Request[v1alpha1.UpdateStorePostRequest]) (*connect.Response[v1alpha1.UpdateStorePostResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.UpdateStorePost is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) PublishStorePost(context.Context, *connect.Request[v1alpha1.PublishStorePostRequest]) (*connect.Response[v1alpha1.PublishStorePostResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.PublishStorePost is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) UnpublishStorePost(context.Context, *connect.Request[v1alpha1.UnpublishStorePostRequest]) (*connect.Response[v1alpha1.UnpublishStorePostResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.UnpublishStorePost is not implemented"))
-}
-
-func (UnimplementedSocialDelegatedServiceHandler) ScheduleStorePost(context.Context, *connect.Request[v1alpha1.ScheduleStorePostRequest]) (*connect.Response[v1alpha1.ScheduleStorePostResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.social.v1alpha1.SocialDelegatedService.ScheduleStorePost is not implemented"))
 }

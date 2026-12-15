@@ -29,6 +29,12 @@
 
   推導的唯一定義是 `GetAssetView` 加 `model.DeriveAssetState`；讀取、確認重入與測試 helper（`media.AssetStateOf`）都經它。
 
+## 2a. 店主與代行共用的 `MediaAppService`（B4-7c，D74）
+
+- 一般上傳與機敏上傳的四個方法（`BeginUpload`、`CompleteUpload`、`GetUpload`、`BeginSecureUpload`）同時服務登入的買家賣家與代行營運；沒有 `MediaDelegatedService`。請求帶 `X-HK-Operation-Session` 就是代行，宣告在 `internal/httpapi/media/app.go` 的 `DelegatedDeclaration`，四個方法都要代行能力 `media.upload`、稽核動作 `MEDIA_UPLOAD`（上傳只產生會過期的暫存，成功不寫稽核，被拒絕的請求寫一列 `FAILED`）。
+- 代行的上傳者是 session 的管理員並綁定被代行的店（`Uploader{ID: 管理員, Admin: true, Store: 店家}`）；staged token 只有同一家店的有效代行 session 能續用。機敏檔的段走 `/api/files/delegated/secure_uploads`。
+- 上傳方法沒有 `request_id`：每次呼叫本來就建立一筆新的暫存，沒有「重送回第一次的結果」的語意，冪等層（鍵含被操作的店家）也不適用沒有店家的買家上傳；`CompleteUpload` 本身可重送。
+
 ## 3. 刪除
 
 - 擁有者在自己的 transaction 內以 `MarkDeleted(ctx, assetIDs)` 請求刪除不再被指著的資產（換圖、終態）：只 INSERT `media.asset_deletion_requests`（B1-D25），不更新既有列、不在 transaction 內排 job；冪等，未確認、不存在的 ID 忽略。同 transaction 內 `Confirm` 後 `MarkDeleted`，推導狀態立刻是 `DELETING`（再 Confirm 回 `MediaAssetUnavailable`）。

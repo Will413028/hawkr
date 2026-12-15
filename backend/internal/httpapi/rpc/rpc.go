@@ -22,8 +22,6 @@ const (
 	AudienceApp
 
 	AudienceAdmin
-
-	AudienceDelegated
 )
 
 func (a Audience) String() string {
@@ -34,8 +32,6 @@ func (a Audience) String() string {
 		return "app"
 	case AudienceAdmin:
 		return "admin"
-	case AudienceDelegated:
-		return "delegated"
 	}
 	return "unknown"
 }
@@ -50,8 +46,6 @@ func AudienceOf(procedure string) (Audience, bool) {
 		return 0, false
 	case strings.HasSuffix(svc, "AppService"):
 		return AudienceApp, true
-	case strings.HasSuffix(svc, "DelegatedService"):
-		return AudienceDelegated, true
 	case strings.HasSuffix(svc, "PublicService"):
 		return AudiencePublic, true
 	}
@@ -85,7 +79,7 @@ func authorize(ctx context.Context, procedure string) error {
 	if !ok {
 		return Error(connect.CodePermissionDenied, "%s", "這個方法不對外開放")
 	}
-	if audience == AudiencePublic || audience == AudienceDelegated {
+	if audience == AudiencePublic {
 		return nil
 	}
 	p, ok := PrincipalFrom(ctx)
@@ -101,7 +95,7 @@ func authorize(ctx context.Context, procedure string) error {
 		if p.Kind != identity.PrincipalAccount {
 			return userError(connect.CodePermissionDenied, CommonText(ctx, connect.CodePermissionDenied))
 		}
-	case AudiencePublic, AudienceDelegated:
+	case AudiencePublic:
 	}
 	return nil
 }

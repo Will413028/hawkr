@@ -132,7 +132,7 @@ test("Connect 轉送：只放行白名單 service 與它的方法", async () => 
 	const stub = stubFetch();
 	try {
 		for (const [service, method] of [
-			["hawkr.social.v1alpha1.SocialDelegatedService", "ListStorePosts"],
+			["hawkr.social.v1alpha1.SocialAppService", "ListMyPosts"],
 			[SERVICE, "NoSuchMethod"],
 			["hawkr.admin.seller.v1alpha1.AdminSellerGovernanceService", "X"],
 		]) {

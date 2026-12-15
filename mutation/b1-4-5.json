@@ -462,17 +462,17 @@
     {
       "id": "deleg-pub-uploader-not-admin",
       "stack": "go",
-      "file": "backend/internal/httpapi/media/delegated.go",
-      "old": "return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID})",
-      "new": "return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true})",
+      "file": "backend/internal/httpapi/media/app.go",
+      "old": "return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, h.uploads)",
+      "new": "return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true}, h.uploads)",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore$",
       "why": "uploader 不綁被代行的店"
     },
     {
       "id": "deleg-pub-complete-skips-module",
       "stack": "go",
-      "file": "backend/internal/httpapi/media/delegated.go",
-      "old": "return h.uploads.CompleteUpload(ctx, u, req.Msg.GetStagedToken())",
+      "file": "backend/internal/httpapi/media/app.go",
+      "old": "return uploads.CompleteUpload(ctx, u, req.Msg.GetStagedToken())",
       "new": "return nil",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore$",
       "why": "CompleteUpload 不呼叫模組"
@@ -480,7 +480,7 @@
     {
       "id": "deleg-pub-getupload-drops-reject-reason",
       "stack": "go",
-      "file": "backend/internal/httpapi/media/delegated.go",
+      "file": "backend/internal/httpapi/media/app.go",
       "old": "\tif st.RejectReason != \"\" {\n\t\tr := rpc.EnumToProto[pb.RejectReason](st.RejectReason)\n\t\tout.RejectReason = &r\n\t}\n\treturn connect.NewResponse(out), nil\n}\n",
       "new": "\treturn connect.NewResponse(out), nil\n}\n",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore$",
@@ -489,8 +489,8 @@
     {
       "id": "deleg-pub-begin-declaration-missing",
       "stack": "go",
-      "file": "backend/internal/httpapi/media/delegated.go",
-      "old": "mediav1alpha1connect.MediaDelegatedServiceBeginUploadProcedure:       mediaUploadMethod,\n",
+      "file": "backend/internal/httpapi/media/app.go",
+      "old": "\t\tmediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       mediaUploadMethod,\n",
       "new": "",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore$",
       "why": "BeginUpload 少了代行宣告（interceptor 建立失敗或放行）"
@@ -498,7 +498,7 @@
     {
       "id": "deleg-pub-capability-wrong",
       "stack": "go",
-      "file": "backend/internal/httpapi/media/delegated.go",
+      "file": "backend/internal/httpapi/media/app.go",
       "old": "Capability: moddelegation.CapabilityMediaUpload,\n\tAction:     moddelegation.AuditMediaUpload,\n\tResource:   moddelegation.ResourceMedia,\n}\n\nvar DelegatedDeclaration",
       "new": "Capability: moddelegation.CapabilityPostsWrite,\n\tAction:     moddelegation.AuditMediaUpload,\n\tResource:   moddelegation.ResourceMedia,\n}\n\nvar DelegatedDeclaration",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadWithoutTheCapabilityIsDenied$",
@@ -602,15 +602,6 @@
       "new": "return d.AssetID.String() == ref.AssetID && refID == refID })",
       "test": "internal/modules/seller ^TestKYCDocumentsAreReplacedAsState$",
       "why": "文件參照改回字串比對，大寫 UUID 被拒"
-    },
-    {
-      "id": "social-post-no-replay-after-confirm-race",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/social/internal/post/post.go",
-      "old": "if err != nil && in.RequestID != nil && (errors.Is(err, errRequestTaken) || errors.Is(err, media.ErrUploadAlreadyConfirmed)) {",
-      "new": "if false {",
-      "test": "internal/modules/social ^TestPostRequestIDConcurrentRetriesWithImageCreateOnePost$",
-      "why": "並行重送輸家的 Confirm 回已確認，不再 replay 就回錯誤"
     },
     {
       "id": "confirm-fields-drops-already-confirmed-marker",

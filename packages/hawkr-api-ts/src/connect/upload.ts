@@ -2,7 +2,6 @@ import type { Client } from "@connectrpc/connect";
 import { createMD5 } from "hash-wasm";
 import {
 	type MediaAppService,
-	type MediaDelegatedService,
 	RejectReason,
 	UploadState,
 } from "../gen/hawkr/media/v1alpha1/media_pb";
@@ -85,16 +84,6 @@ export type SecureUploadClient = Pick<
 	Client<typeof MediaAppService>,
 	"beginSecureUpload"
 >;
-export type DelegatedSecureUploadClient = Pick<
-	Client<typeof MediaDelegatedService>,
-	"beginSecureUpload"
->;
-
-export type DelegatedPublicUploadClient = Pick<
-	Client<typeof MediaDelegatedService>,
-	"beginUpload" | "completeUpload" | "getUpload"
->;
-
 interface PublicUploadOps {
 	begin(
 		req: { size: bigint; contentType: string; md5: string },
@@ -152,7 +141,7 @@ export function uploadPublicFile(
 }
 
 export function uploadDelegatedPublicFile(
-	client: DelegatedPublicUploadClient,
+	client: PublicUploadClient,
 	file: Blob,
 	opts: UploadOptions = {},
 ): Promise<UploadOutcome> {
@@ -251,7 +240,7 @@ export function uploadSecureFile(
 }
 
 export function uploadDelegatedSecureFile(
-	client: DelegatedSecureUploadClient,
+	client: SecureUploadClient,
 	file: Blob,
 	opts: SecureUploadOptions = {},
 ): Promise<SecureUploadOutcome> {

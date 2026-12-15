@@ -25,12 +25,32 @@ type Sessions interface {
 }
 
 type Declaration struct {
-	Service protoreflect.ServiceDescriptor
-	Methods map[string]moddelegation.DelegatedMethod
+	Service      protoreflect.ServiceDescriptor
+	Methods      map[string]moddelegation.DelegatedMethod
+	NotDelegable map[string]string
+}
+
+type declared struct {
+	method moddelegation.DelegatedMethod
+	reason string
 }
 
 func (d Declaration) check() error {
-	return rpc.CheckDeclarations("httpapi/delegation", d.Methods, []protoreflect.ServiceDescriptor{d.Service}, func(m moddelegation.DelegatedMethod) string {
+	table := make(map[string]declared, len(d.Methods)+len(d.NotDelegable))
+	for p, m := range d.Methods {
+		table[p] = declared{method: m}
+	}
+	for p, reason := range d.NotDelegable {
+		if _, both := table[p]; both {
+			return fmt.Errorf("httpapi/delegation：%s 同時宣告了代行能力與不可代行", p)
+		}
+		table[p] = declared{reason: reason}
+	}
+	return rpc.CheckDeclarations("httpapi/delegation", table, []protoreflect.ServiceDescriptor{d.Service}, func(e declared) string {
+		if e.reason != "" {
+			return ""
+		}
+		m := e.method
 		switch {
 		case !m.Capability.Valid():
 			return "宣告了不存在的能力 " + string(m.Capability)
@@ -47,7 +67,7 @@ type Caller = moddelegation.DelegatedCaller
 
 type callerKey struct{}
 
-var errNoCaller = errors.New("httpapi/delegation：ctx 裡沒有代行 session，DelegatedService 的 handler 沒有掛 interceptor")
+var errNoCaller = errors.New("httpapi/delegation：ctx 裡沒有代行 session，代行的 handler 沒有掛 interceptor")
 
 func CallerFrom(ctx context.Context) (Caller, error) {
 	c, ok := ctx.Value(callerKey{}).(Caller)

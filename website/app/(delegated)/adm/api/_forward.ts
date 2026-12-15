@@ -1,7 +1,7 @@
 import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import type { SocialDelegatedService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import type { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	getDelegatedCookieName,
 	isSafeOperationCredential,
@@ -198,15 +198,13 @@ export interface DelegatedConnectInput {
 	requestId: string | null;
 }
 
-type DelegatedConnectCall<
-	S extends DescService = typeof SocialDelegatedService,
-> = (
+type DelegatedConnectCall<S extends DescService = typeof SocialAppService> = (
 	client: Client<S>,
 	options: { headers: Headers; timeoutMs: number },
 ) => Promise<unknown>;
 
 export interface DelegatedConnectSpec<
-	S extends DescService = typeof SocialDelegatedService,
+	S extends DescService = typeof SocialAppService,
 > {
 	service?: S;
 	method: "GET" | "POST" | "PATCH";
@@ -235,7 +233,7 @@ function requestIdFromIdempotencyKey(key: string | null): string | null {
 }
 
 export async function forwardDelegatedConnect<
-	S extends DescService = typeof SocialDelegatedService,
+	S extends DescService = typeof SocialAppService,
 >(
 	request: Request,
 	source: DelegatedConnectSpec<S> | (() => DelegatedConnectSpec<S>),

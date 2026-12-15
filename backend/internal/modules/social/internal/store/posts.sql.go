@@ -16,7 +16,7 @@ const bumpPostVersion = `-- name: BumpPostVersion :one
 UPDATE social.posts
 SET version = version + 1, updated_at = $1
 WHERE id = $2 AND deleted_at IS NULL AND version = $3
-RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash
+RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at
 `
 
 type BumpPostVersionParams struct {
@@ -41,8 +41,6 @@ func (q *Queries) BumpPostVersion(ctx context.Context, arg BumpPostVersionParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
-		&i.RequestID,
-		&i.RequestHash,
 	)
 	return i, err
 }
@@ -102,7 +100,7 @@ func (q *Queries) DeletePostHashtags(ctx context.Context, postID uuid.UUID) erro
 }
 
 const getPost = `-- name: GetPost :one
-SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, p.request_id, p.request_hash, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
+SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
 FROM social.posts p
 JOIN social.post_stats s ON s.post_id = p.id
 WHERE p.id = $1 AND p.deleted_at IS NULL
@@ -129,8 +127,6 @@ func (q *Queries) GetPost(ctx context.Context, id uuid.UUID) (GetPostRow, error)
 		&i.SocialPost.CreatedAt,
 		&i.SocialPost.UpdatedAt,
 		&i.SocialPost.DeletedAt,
-		&i.SocialPost.RequestID,
-		&i.SocialPost.RequestHash,
 		&i.SocialPostStat.PostID,
 		&i.SocialPostStat.LikeCount,
 		&i.SocialPostStat.CommentCount,
@@ -141,13 +137,12 @@ func (q *Queries) GetPost(ctx context.Context, id uuid.UUID) (GetPostRow, error)
 }
 
 const insertPost = `-- name: InsertPost :one
-INSERT INTO social.posts (id, store_id, body, image_key, image_asset_id, product_id, status, published_at, created_at, updated_at, request_id, request_hash)
+INSERT INTO social.posts (id, store_id, body, image_key, image_asset_id, product_id, status, published_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $9, $10, $11
+    $7, $8, $9, $9
 )
-ON CONFLICT (store_id, request_id) DO NOTHING
-RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash
+RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at
 `
 
 type InsertPostParams struct {
@@ -160,8 +155,6 @@ type InsertPostParams struct {
 	Status       string
 	PublishedAt  *time.Time
 	Now          time.Time
-	RequestID    *uuid.UUID
-	RequestHash  []byte
 }
 
 func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (SocialPost, error) {
@@ -175,8 +168,6 @@ func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (SocialP
 		arg.Status,
 		arg.PublishedAt,
 		arg.Now,
-		arg.RequestID,
-		arg.RequestHash,
 	)
 	var i SocialPost
 	err := row.Scan(
@@ -192,8 +183,6 @@ func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (SocialP
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
-		&i.RequestID,
-		&i.RequestHash,
 	)
 	return i, err
 }
@@ -221,7 +210,7 @@ func (q *Queries) InsertPostHashtag(ctx context.Context, arg InsertPostHashtagPa
 }
 
 const listAdminPosts = `-- name: ListAdminPosts :many
-SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, p.request_id, p.request_hash, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
+SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
 FROM social.posts p
 JOIN social.post_stats s ON s.post_id = p.id
 WHERE p.deleted_at IS NULL AND p.status <> 'DRAFT'
@@ -270,8 +259,6 @@ func (q *Queries) ListAdminPosts(ctx context.Context, arg ListAdminPostsParams) 
 			&i.SocialPost.CreatedAt,
 			&i.SocialPost.UpdatedAt,
 			&i.SocialPost.DeletedAt,
-			&i.SocialPost.RequestID,
-			&i.SocialPost.RequestHash,
 			&i.SocialPostStat.PostID,
 			&i.SocialPostStat.LikeCount,
 			&i.SocialPostStat.CommentCount,
@@ -328,7 +315,7 @@ func (q *Queries) ListHashtagsOfPosts(ctx context.Context, postIds []uuid.UUID) 
 }
 
 const listOwnPosts = `-- name: ListOwnPosts :many
-SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, p.request_id, p.request_hash, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
+SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
 FROM social.posts p
 JOIN social.post_stats s ON s.post_id = p.id
 WHERE p.store_id = $1 AND p.deleted_at IS NULL
@@ -379,8 +366,6 @@ func (q *Queries) ListOwnPosts(ctx context.Context, arg ListOwnPostsParams) ([]L
 			&i.SocialPost.CreatedAt,
 			&i.SocialPost.UpdatedAt,
 			&i.SocialPost.DeletedAt,
-			&i.SocialPost.RequestID,
-			&i.SocialPost.RequestHash,
 			&i.SocialPostStat.PostID,
 			&i.SocialPostStat.LikeCount,
 			&i.SocialPostStat.CommentCount,
@@ -398,7 +383,7 @@ func (q *Queries) ListOwnPosts(ctx context.Context, arg ListOwnPostsParams) ([]L
 }
 
 const lockPost = `-- name: LockPost :one
-SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash FROM social.posts WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
+SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at FROM social.posts WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockPost(ctx context.Context, id uuid.UUID) (SocialPost, error) {
@@ -417,39 +402,6 @@ func (q *Queries) LockPost(ctx context.Context, id uuid.UUID) (SocialPost, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
-		&i.RequestID,
-		&i.RequestHash,
-	)
-	return i, err
-}
-
-const postByRequest = `-- name: PostByRequest :one
-SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash FROM social.posts WHERE store_id = $1 AND request_id = $2
-`
-
-type PostByRequestParams struct {
-	StoreID   int64
-	RequestID *uuid.UUID
-}
-
-func (q *Queries) PostByRequest(ctx context.Context, arg PostByRequestParams) (SocialPost, error) {
-	row := q.db.QueryRow(ctx, postByRequest, arg.StoreID, arg.RequestID)
-	var i SocialPost
-	err := row.Scan(
-		&i.ID,
-		&i.StoreID,
-		&i.Body,
-		&i.ImageKey,
-		&i.ImageAssetID,
-		&i.ProductID,
-		&i.Status,
-		&i.PublishedAt,
-		&i.Version,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
-		&i.RequestID,
-		&i.RequestHash,
 	)
 	return i, err
 }
@@ -461,7 +413,7 @@ SET status = $1,
     version = version + 1,
     updated_at = $2
 WHERE id = $3 AND deleted_at IS NULL AND version = $4
-RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash
+RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at
 `
 
 type SetPostStatusParams struct {
@@ -492,8 +444,6 @@ func (q *Queries) SetPostStatus(ctx context.Context, arg SetPostStatusParams) (S
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
-		&i.RequestID,
-		&i.RequestHash,
 	)
 	return i, err
 }
@@ -527,7 +477,7 @@ SET body = $1,
     version = version + 1,
     updated_at = $6
 WHERE id = $7 AND deleted_at IS NULL AND version = $8
-RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at, request_id, request_hash
+RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at
 `
 
 type UpdatePostParams struct {
@@ -566,8 +516,6 @@ func (q *Queries) UpdatePost(ctx context.Context, arg UpdatePostParams) (SocialP
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
-		&i.RequestID,
-		&i.RequestHash,
 	)
 	return i, err
 }

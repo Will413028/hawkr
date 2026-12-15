@@ -16,10 +16,6 @@ CREATE TABLE social.posts (
     created_at     TIMESTAMPTZ NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL,
     deleted_at     TIMESTAMPTZ,
-    request_id     UUID,
-    request_hash   BYTEA,
-    CONSTRAINT posts_request_key UNIQUE (store_id, request_id),
-    CONSTRAINT posts_request_check CHECK ((request_id IS NULL) = (request_hash IS NULL)),
     CONSTRAINT posts_store_check CHECK (store_id > 0),
     CONSTRAINT posts_body_check CHECK (char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT posts_image_check CHECK ((image_key IS NULL) = (image_asset_id IS NULL)),
@@ -36,8 +32,6 @@ CREATE INDEX posts_admin_list ON social.posts (created_at DESC, id DESC) WHERE d
 COMMENT ON COLUMN social.posts.status IS '貼文狀態：DRAFT、PUBLISHED、UNPUBLISHED（儲存的代碼是 UPPER_SNAKE，舊的 publish_status 4401、4402、4403 依序對應）';
 COMMENT ON COLUMN social.posts.published_at IS '第一次發布的時間，之後不變（下架不清、再發布沿用）；DRAFT 沒有，發布過的一定有';
 COMMENT ON COLUMN social.posts.version IS '樂觀鎖的版本，對外是 etag；每次修改加一';
-COMMENT ON COLUMN social.posts.request_id IS '建立時 client 帶的 request_id（AIP-155，選填）；範圍是 (店家, request_id)，同一家店重送回這一列；貼文刪除後它仍占著，重送回原本那一列（刪除的貼文讀不到，回 not_found）';
-COMMENT ON COLUMN social.posts.request_hash IS '建立輸入（內文、圖片 token、商品、標籤、是否發布）的 SHA-256；同一個 request_id 重送時比對內容是否相同，與 request_id 同時有或同時沒有';
 
 CREATE TABLE social.post_schedules (
     id                UUID        PRIMARY KEY,

@@ -116,6 +116,7 @@ export function createOwnerPostApi(client: OwnerPostClient) {
 					hashtagInputs: body.tags ?? [],
 				}),
 				updateMask: fieldMask(PostSchema, paths),
+				requestId: crypto.randomUUID(),
 			});
 		},
 
@@ -125,8 +126,9 @@ export function createOwnerPostApi(client: OwnerPostClient) {
 			etag: string | undefined,
 		): Promise<void> {
 			const version = requireEtag(etag);
-			if (published) await client.publishPost({ postId: id, etag: version });
-			else await client.unpublishPost({ postId: id, etag: version });
+			const req = { postId: id, etag: version, requestId: crypto.randomUUID() };
+			if (published) await client.publishPost(req);
+			else await client.unpublishPost(req);
 		},
 
 		async remove(id: string, etag?: string): Promise<void> {

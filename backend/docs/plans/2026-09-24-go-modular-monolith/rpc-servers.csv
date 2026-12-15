@@ -355,7 +355,7 @@ LogisticsFinanceService,ListProviderStatementsForAdmin,payment-service,removed: 
 LogisticsFinanceService,GetProviderStatementForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
 LogisticsFinanceService,ListFulfillmentExceptionCasesForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
 LogisticsFinanceService,GetFulfillmentExceptionCaseForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
-MediaService,CreateUploadSession,media-service,api: Connect `hawkr.media.v1alpha1.MediaAppService.BeginUpload`（公開，回預簽 PUT）與 `BeginSecureUpload`（機敏），代行版在 `MediaDelegatedService`；模組方法 `media.Module.BeginUpload`／`BeginSecureUpload`（B1-2）
+MediaService,CreateUploadSession,media-service,api: Connect `hawkr.media.v1alpha1.MediaAppService.BeginUpload`（公開，回預簽 PUT）與 `BeginSecureUpload`（機敏），代行以 X-HK-Operation-Session 呼叫同一支 MediaAppService；模組方法 `media.Module.BeginUpload`／`BeginSecureUpload`（B1-2）
 MediaService,CompleteUploadSession,media-service,api: Connect `MediaAppService.CompleteUpload`（機敏檔改走 `PUT /api/files/secure_uploads/{token}/chunks/{index}`）；模組方法 `media.Module.CompleteUpload`、`PutSecureChunk`（B1-2）
 MediaService,FinalizeImages,media-service,api: `media.Module.Confirm`，擁有者在自己的 transaction 內呼叫，只新增認領列（B1-D1、B1-D25）
 MediaService,LinkImages,media-service,removed: 引用只在擁有者表，不再有 asset_reference（ADR 2026-10-03 的 2026-11-22 修訂；B1-5）
@@ -694,11 +694,11 @@ ShippingService,GetSellerUberDelivery,shipping-service,removed: Uber 即時配�
 ShippingService,ListUberDeliveriesForAdmin,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
 ShippingService,GetUberDeliveryForAdmin,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
 SocialService,GetPostList,social-service,http: SocialPublicService.ListPosts（可帶店家篩選）
-SocialService,GetPostDetail,social-service,http: SocialPublicService.GetPost 與 SocialAppService.GetMyPost；代行讀取走 SocialDelegatedService.GetStorePost
-SocialService,CreatePost,social-service,http: SocialAppService.CreatePost；代行走 SocialDelegatedService.CreateStorePost
-SocialService,UpdatePost,social-service,http: SocialAppService.UpdatePost；代行走 SocialDelegatedService.UpdateStorePost
+SocialService,GetPostDetail,social-service,http: SocialPublicService.GetPost 與 SocialAppService.GetMyPost；代行讀取走 SocialAppService.GetMyPost 帶 X-HK-Operation-Session
+SocialService,CreatePost,social-service,http: SocialAppService.CreatePost；代行走 SocialAppService.CreatePost 帶 X-HK-Operation-Session
+SocialService,UpdatePost,social-service,http: SocialAppService.UpdatePost；代行走 SocialAppService.UpdatePost 帶 X-HK-Operation-Session
 SocialService,DeletePost,social-service,http: SocialAppService.DeletePost
-SocialService,UpdateSellerPostStatus,social-service,http: SocialAppService.PublishPost 與 UnpublishPost（兩個動作能力類別不同）；代行走 SocialDelegatedService.PublishStorePost 與 UnpublishStorePost
+SocialService,UpdateSellerPostStatus,social-service,http: SocialAppService.PublishPost 與 UnpublishPost（兩個動作能力類別不同）；代行走 SocialAppService.PublishPost 與 UnpublishPost 帶 X-HK-Operation-Session
 SocialService,TogglePostLike,social-service,http: SocialAppService.LikePost 與 UnlikePost（toggle 改成冪等的 set／unset）
 SocialService,SharePost,social-service,http: SocialAppService.SharePost
 SocialService,ReportPost,social-service,removed: 與 SubmitReport 重複，併入 ModerationAppService.SubmitReport（target=POST，interface-inventory #9）

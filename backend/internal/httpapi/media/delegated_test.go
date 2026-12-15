@@ -127,7 +127,7 @@ type delegatedEnv struct {
 	sessions *fakeSessions
 	runner   *fakeRunner
 	begin    *fakeBegin
-	client   mediav1alpha1connect.MediaDelegatedServiceClient
+	client   mediav1alpha1connect.MediaAppServiceClient
 }
 
 func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedEnv {
@@ -141,17 +141,17 @@ func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedE
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NewDelegated(r, b, nil)
-	path, handler := mediav1alpha1connect.NewMediaDelegatedServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), in))
+	h := newApp(b, r, nil)
+	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1alpha1connect.NewMediaDelegatedServiceClient(srv.Client(), srv.URL)}
+	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func begin(e *delegatedEnv, cred string, size int64) (*connect.Response[pb.MediaDelegatedServiceBeginSecureUploadResponse], error) {
-	req := connect.NewRequest(&pb.MediaDelegatedServiceBeginSecureUploadRequest{Size: size})
+func begin(e *delegatedEnv, cred string, size int64) (*connect.Response[pb.BeginSecureUploadResponse], error) {
+	req := connect.NewRequest(&pb.BeginSecureUploadRequest{Size: size})
 	if cred != "" {
 		req.Header().Set(httpdelegation.OperationSessionHeader, cred)
 	}
@@ -224,14 +224,14 @@ func TestDelegatedBeginSecureUploadWithoutModuleIsUnavailable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := mediav1alpha1connect.NewMediaDelegatedServiceHandler(NewDelegated(&fakeRunner{}, nil, nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), in))
+	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(newApp(nil, &fakeRunner{}, nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	req := connect.NewRequest(&pb.MediaDelegatedServiceBeginSecureUploadRequest{Size: 1})
+	req := connect.NewRequest(&pb.BeginSecureUploadRequest{Size: 1})
 	req.Header().Set(httpdelegation.OperationSessionHeader, "cred")
-	_, err = mediav1alpha1connect.NewMediaDelegatedServiceClient(srv.Client(), srv.URL).BeginSecureUpload(context.Background(), req)
+	_, err = mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL).BeginSecureUpload(context.Background(), req)
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("err = %v，預期 unavailable", err)
 	}
@@ -247,7 +247,7 @@ func TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore(t *testing.T) {
 	want := media.Uploader{ID: delegatedAdminID, Admin: true, Store: delegatedStoreID}
 	ctx := context.Background()
 
-	bres, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceBeginUploadRequest{Size: 10, ContentType: "image/png", Md5: "AAAAAAAAAAAAAAAAAAAAAA=="})))
+	bres, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.BeginUploadRequest{Size: 10, ContentType: "image/png", Md5: "AAAAAAAAAAAAAAAAAAAAAA=="})))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore(t *testing.T) {
 	}
 
 	e.begin.who = media.Uploader{}
-	if _, err := e.client.CompleteUpload(ctx, withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceCompleteUploadRequest{StagedToken: "t1"}))); err != nil {
+	if _, err := e.client.CompleteUpload(ctx, withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "t1"}))); err != nil {
 		t.Fatal(err)
 	}
 	if e.begin.who != want || e.begin.token != "t1" {
@@ -268,7 +268,7 @@ func TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore(t *testing.T) {
 
 	e.begin.who = media.Uploader{}
 	e.begin.state = media.UploadStatus{State: "REJECTED", RejectReason: "SIZE_MISMATCH", ExpiresAt: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)}
-	gres, err := e.client.GetUpload(ctx, withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceGetUploadRequest{StagedToken: "t2"})))
+	gres, err := e.client.GetUpload(ctx, withCred(nil, connect.NewRequest(&pb.GetUploadRequest{StagedToken: "t2"})))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,15 +288,15 @@ func TestDelegatedPublicUploadWithoutTheCapabilityIsDenied(t *testing.T) {
 	ctx := context.Background()
 	calls := map[string]func() error{
 		"BeginUpload": func() error {
-			_, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceBeginUploadRequest{Size: 1})))
+			_, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.BeginUploadRequest{Size: 1})))
 			return err
 		},
 		"CompleteUpload": func() error {
-			_, err := e.client.CompleteUpload(ctx, withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceCompleteUploadRequest{StagedToken: "t"})))
+			_, err := e.client.CompleteUpload(ctx, withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "t"})))
 			return err
 		},
 		"GetUpload": func() error {
-			_, err := e.client.GetUpload(ctx, withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceGetUploadRequest{StagedToken: "t"})))
+			_, err := e.client.GetUpload(ctx, withCred(nil, connect.NewRequest(&pb.GetUploadRequest{StagedToken: "t"})))
 			return err
 		},
 	}
@@ -312,7 +312,7 @@ func TestDelegatedPublicUploadWithoutTheCapabilityIsDenied(t *testing.T) {
 
 func TestDelegatedPublicUploadWithoutCredentialIsUnauthenticated(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
-	_, err := e.client.GetUpload(context.Background(), connect.NewRequest(&pb.MediaDelegatedServiceGetUploadRequest{StagedToken: "t"}))
+	_, err := e.client.GetUpload(context.Background(), connect.NewRequest(&pb.GetUploadRequest{StagedToken: "t"}))
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("err = %v", err)
 	}
@@ -321,7 +321,7 @@ func TestDelegatedPublicUploadWithoutCredentialIsUnauthenticated(t *testing.T) {
 func TestDelegatedPublicUploadModuleErrorsPassThrough(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
 	e.begin.err = apperr.NotFound("暫存不存在")
-	_, err := e.client.CompleteUpload(context.Background(), withCred(nil, connect.NewRequest(&pb.MediaDelegatedServiceCompleteUploadRequest{StagedToken: "x"})))
+	_, err := e.client.CompleteUpload(context.Background(), withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "x"})))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v", err)
 	}

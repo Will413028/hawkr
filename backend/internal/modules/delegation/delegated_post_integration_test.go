@@ -710,3 +710,41 @@ func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing
 		t.Fatalf("結束摘要要算到 1 次讀取：%+v", *seen)
 	}
 }
+
+func TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "create-publish", CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish)
+	sid := o.session.Session.ID
+	op := f.op("店家請我們代為建立並上架")
+	method := DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostCreate, Resource: ResourcePost}
+	token := fmt.Sprintf("tok-%d", f.next())
+	r, err := f.writePost(f.caller(t, o, method), DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, "建立並發布", token, true)},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
+			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: "建立並發布", ImageToken: token, Publish: true}, actor)
+			return p, nil, err
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Post.Status != social.StatusPublished {
+		t.Fatalf("post = %+v", r.Post)
+	}
+	if n := f.succeededRowsOfRequest(t, sid, op.String()); n != 2 {
+		t.Fatalf("SUCCEEDED 稽核列 %d 列，預期 POST_CREATE 與 POST_PUBLISH 兩列", n)
+	}
+	for action, capability := range map[string]string{string(AuditPostCreate): string(CapabilityPostsWrite), string(AuditPostPublish): string(CapabilityPostsPublish)} {
+		var n int
+		if err := f.db.Pool().QueryRow(ctx, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED' AND action = $3 AND capability = $4 AND actor_admin_id = $5 AND resource_id = $6`,
+			sid, op.String(), action, capability, o.admin, r.Post.ID.String()).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Errorf("%s（%s）歸屬代行者的列 %d 列，預期 1", action, capability, n)
+		}
+	}
+	var id string
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id::text FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND action = $3`, sid, op.String(), string(AuditPostCreate)).Scan(&id); err != nil || id != r.Res.AuditLogID.String() {
+		t.Fatalf("回給呼叫者的稽核 ID = %s，建立列 = %s（%v）", r.Res.AuditLogID, id, err)
+	}
+}

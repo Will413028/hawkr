@@ -5,6 +5,7 @@ package characterization
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -22,7 +23,7 @@ import (
 
 type delegatedPostSession struct {
 	id     int64
-	client socialv1alpha1connect.SocialDelegatedServiceClient
+	client socialv1alpha1connect.SocialAppServiceClient
 }
 
 func (m *monolith) delegatedStore(t *testing.T) int64 {
@@ -40,13 +41,17 @@ func (m *monolith) delegatedStore(t *testing.T) int64 {
 
 func (m *monolith) delegatePosts(t *testing.T, key string, store int64) delegatedPostSession {
 	t.Helper()
+	return m.delegatePostsWith(t, key, store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite)
+}
+
+func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps ...delegation.Capability) delegatedPostSession {
+	t.Helper()
 	ctx := t.Context()
 	a, err := m.identity.Authenticate(ctx, m.adminToken)
 	if err != nil {
 		t.Fatal(err)
 	}
 	admin := a.Principal.ID
-	caps := []delegation.Capability{delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite}
 	if err := m.delegation.SetAdminEligibility(ctx, delegation.AdminEligibilityChange{AdminID: admin, OperatorAdminID: admin, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +82,7 @@ func (m *monolith) delegatePosts(t *testing.T, key string, store int64) delegate
 			return next(ctx, req)
 		}
 	})
-	return delegatedPostSession{id: s.ID, client: socialv1alpha1connect.NewSocialDelegatedServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
+	return delegatedPostSession{id: s.ID, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
 }
 
 func (m *monolith) count(t *testing.T, query string, args ...any) int {
@@ -128,12 +133,12 @@ func TestDelegatedPostRetryReturnsTheFirstResponse(t *testing.T) {
 	s := m.delegatePosts(t, "post-idem", store)
 
 	rid := uuid.NewV4().String()
-	req := &pb.CreateStorePostRequest{RequestId: rid, Body: "代行重送 " + rid, ImageStagedToken: image()}
-	first, err := s.client.CreateStorePost(ctx, connect.NewRequest(req))
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行重送 " + rid, ImageStagedToken: image()}
+	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := s.client.CreateStorePost(ctx, connect.NewRequest(req))
+	again, err := s.client.CreatePost(ctx, connect.NewRequest(req))
 	if err != nil || !proto.Equal(again.Msg, first.Msg) {
 		t.Fatalf("同鍵重送 = %v，預期第一次的回應", err)
 	}
@@ -143,9 +148,9 @@ func TestDelegatedPostRetryReturnsTheFirstResponse(t *testing.T) {
 	if n := m.count(t, `SELECT count(*) FROM idempotency.store_requests WHERE request_id = $1`, rid); n != 1 {
 		t.Fatalf("冪等紀錄 = %d，預期 1", n)
 	}
-	changed := proto.Clone(req).(*pb.CreateStorePostRequest)
+	changed := proto.Clone(req).(*pb.CreatePostRequest)
 	changed.Body = "換了內容"
-	_, err = s.client.CreateStorePost(ctx, connect.NewRequest(changed))
+	_, err = s.client.CreatePost(ctx, connect.NewRequest(changed))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || reasonOf(err) != "IDEMPOTENCY_KEY_REUSED" {
 		t.Fatalf("同鍵不同內容 = %v（reason %q），預期 INVALID_ARGUMENT 與 IDEMPOTENCY_KEY_REUSED", err, reasonOf(err))
 	}
@@ -155,5 +160,57 @@ func TestDelegatedPostRetryReturnsTheFirstResponse(t *testing.T) {
 	}
 	if n := m.count(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, store); n != 1 {
 		t.Fatalf("KEY_REUSED 後貼文數 = %d，預期仍是 1", n)
+	}
+}
+
+func TestDelegatedCreateWithPublishAuditsBothActionsOnceAndAReplayAddsNone(t *testing.T) {
+	m := startMonolith(t)
+	ctx := t.Context()
+	store := m.delegatedStore(t)
+	s := m.delegatePostsWith(t, "post-create-publish", store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite, delegation.CapabilityPostsPublish)
+
+	rid := uuid.NewV4().String()
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並發布 " + rid, ImageStagedToken: image(), Publish: true}
+	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Msg.GetPost().GetStatus() != pb.PostStatus_POST_STATUS_PUBLISHED {
+		t.Fatalf("post = %v，預期已發布", first.Msg.GetPost())
+	}
+	rows := func() map[string]int {
+		r, err := m.db.Pool().Query(ctx, `SELECT action || ':' || capability || ':' || result FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`, s.id, rid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		got := map[string]int{}
+		for r.Next() {
+			var k string
+			if err := r.Scan(&k); err != nil {
+				t.Fatal(err)
+			}
+			got[k]++
+		}
+		return got
+	}
+	if got := rows(); got["POST_CREATE:POSTS_WRITE:SUCCEEDED"] != 1 || got["POST_PUBLISH:POSTS_PUBLISH:SUCCEEDED"] != 1 || len(got) != 2 {
+		t.Fatalf("稽核 = %v，預期建立與發布各一列 SUCCEEDED", got)
+	}
+	again, err := s.client.CreatePost(ctx, connect.NewRequest(req))
+	if err != nil || !proto.Equal(again.Msg, first.Msg) {
+		t.Fatalf("同鍵重送 = %v，預期第一次的回應", err)
+	}
+	succeeded := 0
+	for k, n := range rows() {
+		if strings.HasSuffix(k, ":SUCCEEDED") {
+			succeeded += n
+		}
+	}
+	if succeeded != 2 {
+		t.Fatalf("重送後 SUCCEEDED 列 %d，預期仍是 2", succeeded)
+	}
+	if n := m.count(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, store); n != 1 {
+		t.Fatalf("貼文數 = %d，預期 1", n)
 	}
 }

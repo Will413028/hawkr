@@ -4,18 +4,24 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Owner interface {
@@ -34,9 +40,7 @@ type Owner interface {
 }
 
 var (
-	createPostPaths = rpc.FieldPaths{
-		"Body": "body", "ImageToken": "image_staged_token", "ProductID": "product_id", "RequestID": "request_id",
-	}
+	createPostPaths = rpc.FieldPaths{"Body": "body", "ImageToken": "image_staged_token", "ProductID": "product_id"}
 	updatePostPaths = rpc.FieldPaths{
 		"Body": "post.body", "ImageToken": "post.image_staged_token", "ClearImage": "post.image_staged_token", "ProductID": "post.product_id",
 	}
@@ -147,32 +151,114 @@ func updatePostInput(msg *pb.Post, mask *fieldmaskpb.FieldMask, id uuid.UUID, ve
 	return in, nil
 }
 
+type DelegationRunner = httpdelegation.Runner
+
+type writtenPost struct {
+	post      social.Post
+	store     seller.Store
+	publishAt *time.Time
+}
+
+type writeCall struct {
+	procedure string
+	method    *moddelegation.DelegatedMethod
+	audit     moddelegation.DelegatedWrite
+	request   proto.Message
+}
+
+func postPreview(body string) string {
+	b := strings.TrimSpace(body)
+	if r := []rune(b); len(r) > 60 {
+		return string(r[:60])
+	}
+	return b
+}
+
+func delegatedCaller(ctx context.Context) (moddelegation.DelegatedCaller, bool) {
+	c, err := httpdelegation.CallerFrom(ctx)
+	return c, err == nil
+}
+
+func (h *App) read(ctx context.Context, resourceID string, fn func(ctx context.Context, st seller.Store) error) error {
+	if c, ok := delegatedCaller(ctx); ok {
+		return h.runner.DelegatedRead(ctx, c, resourceID, fn)
+	}
+	st, err := h.store(ctx)
+	if err != nil {
+		return err
+	}
+	return fn(ctx, st)
+}
+
+func idempotentPostWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCall, newResp func() Resp,
+	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error),
+	respond func(ctx context.Context, v writtenPost) (Resp, error)) (Resp, error) {
+	if c, ok := delegatedCaller(ctx); ok {
+		if wc.method != nil {
+			c.Method = *wc.method
+		}
+		return httpdelegation.IdempotentWrite(ctx, h.runner, h.idem, h.log, c,
+			httpdelegation.Write[Resp]{Procedure: wc.procedure, Request: wc.request, Audit: wc.audit, New: newResp},
+			do,
+			func(ctx context.Context, v writtenPost, _ moddelegation.DelegatedWriteResult) (Resp, error) {
+				return respond(ctx, v)
+			})
+	}
+	var zero Resp
+	hash, err := rpc.RequestHash(wc.request)
+	if err != nil {
+		return zero, err
+	}
+	st, err := h.store(ctx)
+	if err != nil {
+		return zero, err
+	}
+	key := idempotency.Key{StoreID: st.StoreID, Method: wc.procedure, RequestID: wc.audit.RequestID}
+	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newResp, func(ctx context.Context) (Resp, error) {
+		v, err := do(ctx, st, nil)
+		if err != nil {
+			return zero, err
+		}
+		return respond(ctx, v)
+	})
+	return out, err
+}
+
 func (h *App) CreatePost(ctx context.Context, req *connect.Request[pb.CreatePostRequest]) (*connect.Response[pb.CreatePostResponse], error) {
 	msg := req.Msg
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
 	productID, err := optionalProductID("product_id", msg.ProductId)
 	if err != nil {
 		return nil, err
 	}
-	reqID, err := rpc.ParseRequestID(msg.GetRequestId())
+	var method *moddelegation.DelegatedMethod
+	if msg.GetPublish() {
+		method = &createAndPublish
+	}
+	out, err := idempotentPostWrite(ctx, h, writeCall{
+		procedure: socialv1alpha1connect.SocialAppServiceCreatePostProcedure, method: method, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: requestID, ResourceName: postPreview(msg.GetBody()),
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostCreate, msg.GetBody(), msg.GetImageStagedToken(), productID, msg.GetHashtagInputs(), msg.GetPublish()),
+		},
+	}, func() *pb.CreatePostResponse { return &pb.CreatePostResponse{} },
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
+			p, err := h.owner.CreatePost(ctx, st, social.CreatePostInput{
+				Body: msg.GetBody(), ImageToken: msg.GetImageStagedToken(), ProductID: productID, Hashtags: msg.GetHashtagInputs(), Publish: msg.GetPublish(),
+			}, actor)
+			return writtenPost{post: p, store: st}, rpc.WithFieldPaths(err, createPostPaths)
+		},
+		func(ctx context.Context, v writtenPost) (*pb.CreatePostResponse, error) {
+			post, err := h.ownPost(ctx, v.store, v.post)
+			return &pb.CreatePostResponse{Post: post}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.store(ctx)
-	if err != nil {
-		return nil, err
-	}
-	created, err := h.owner.CreatePost(ctx, st, social.CreatePostInput{
-		Body: msg.GetBody(), ImageToken: msg.GetImageStagedToken(), ProductID: productID, Hashtags: msg.GetHashtagInputs(),
-		Publish: msg.GetPublish(), RequestID: reqID,
-	}, nil)
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, createPostPaths)
-	}
-	post, err := h.ownPost(ctx, st, created)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.CreatePostResponse{Post: post}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) GetMyPost(ctx context.Context, req *connect.Request[pb.GetMyPostRequest]) (*connect.Response[pb.GetMyPostResponse], error) {
@@ -180,19 +266,19 @@ func (h *App) GetMyPost(ctx context.Context, req *connect.Request[pb.GetMyPostRe
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.store(ctx)
+	out := &pb.GetMyPostResponse{}
+	err = h.read(ctx, id.String(), func(ctx context.Context, st seller.Store) error {
+		p, err := h.owner.MyPost(ctx, st, id)
+		if err != nil {
+			return err
+		}
+		out.Post, err = h.ownPost(ctx, st, p)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.owner.MyPost(ctx, st, id)
-	if err != nil {
-		return nil, err
-	}
-	post, err := h.ownPost(ctx, st, p)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.GetMyPostResponse{Post: post}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) ListMyPosts(ctx context.Context, req *connect.Request[pb.ListMyPostsRequest]) (*connect.Response[pb.ListMyPostsResponse], error) {
@@ -201,35 +287,40 @@ func (h *App) ListMyPosts(ctx context.Context, req *connect.Request[pb.ListMyPos
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.store(ctx)
+	out := &pb.ListMyPostsResponse{}
+	err = h.read(ctx, "", func(ctx context.Context, st seller.Store) error {
+		scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListMyPostsProcedure, strconv.FormatInt(st.StoreID, 10), string(status))
+		after, err := rpc.ValidCursor[createdPostCursor](scope, msg.GetPageToken())
+		if err != nil {
+			return err
+		}
+		var cur *social.CreatedPostCursor
+		if after != nil {
+			cur = &social.CreatedPostCursor{CreatedAt: after.CreatedAt, ID: after.ID}
+		}
+		page, err := h.owner.ListMyPosts(ctx, st, status, cur, msg.GetPageSize())
+		if err != nil {
+			return err
+		}
+		if out.Posts, err = h.ownPosts(ctx, st, page.Posts); err != nil {
+			return err
+		}
+		if page.Next != nil {
+			out.NextPageToken = rpc.TokenFor(scope, createdPostCursor{CreatedAt: page.Next.CreatedAt, ID: page.Next.ID})
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListMyPostsProcedure, strconv.FormatInt(st.StoreID, 10), string(status))
-	after, err := rpc.ValidCursor[createdPostCursor](scope, msg.GetPageToken())
-	if err != nil {
-		return nil, err
-	}
-	var cur *social.CreatedPostCursor
-	if after != nil {
-		cur = &social.CreatedPostCursor{CreatedAt: after.CreatedAt, ID: after.ID}
-	}
-	page, err := h.owner.ListMyPosts(ctx, st, status, cur, msg.GetPageSize())
-	if err != nil {
-		return nil, err
-	}
-	posts, err := h.ownPosts(ctx, st, page.Posts)
-	if err != nil {
-		return nil, err
-	}
-	out := &pb.ListMyPostsResponse{Posts: posts}
-	if page.Next != nil {
-		out.NextPageToken = rpc.TokenFor(scope, createdPostCursor{CreatedAt: page.Next.CreatedAt, ID: page.Next.ID})
 	}
 	return connect.NewResponse(out), nil
 }
 
 func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePostRequest]) (*connect.Response[pb.UpdatePostResponse], error) {
+	requestID, err := httpdelegation.ParseRequestID(req.Msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
 	msg := req.Msg.GetPost()
 	if !msg.ProtoReflect().IsValid() {
 		return nil, rpc.RequiredField("post", "post 必填")
@@ -246,55 +337,79 @@ func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePost
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.store(ctx)
+	out, err := idempotentPostWrite(ctx, h, writeCall{
+		procedure: socialv1alpha1connect.SocialAppServiceUpdatePostProcedure, request: req.Msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: requestID, ResourceID: id.String(), Version: &version,
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostUpdate, in.PostID, in.Version, in.Body, in.ImageToken, in.ClearImage, in.SetProduct, in.ProductID, in.Hashtags),
+		},
+	}, func() *pb.UpdatePostResponse { return &pb.UpdatePostResponse{} },
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
+			p, err := h.owner.UpdatePost(ctx, st, in, actor)
+			return writtenPost{post: p, store: st}, rpc.WithFieldPaths(err, updatePostPaths)
+		},
+		func(ctx context.Context, v writtenPost) (*pb.UpdatePostResponse, error) {
+			post, err := h.ownPost(ctx, v.store, v.post)
+			return &pb.UpdatePostResponse{Post: post}, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	updated, err := h.owner.UpdatePost(ctx, st, in, nil)
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, updatePostPaths)
-	}
-	post, err := h.ownPost(ctx, st, updated)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.UpdatePostResponse{Post: post}), nil
+	return connect.NewResponse(out), nil
 }
 
-func (h *App) transition(ctx context.Context, postID, etag string, do func(context.Context, seller.Store, uuid.UUID, int64, *delegatedactor.Actor) (social.Post, error)) (*pb.Post, error) {
+func transition[Resp proto.Message](ctx context.Context, h *App, procedure string, req proto.Message, requestID, postID, etag string, action moddelegation.AuditAction, newResp func() Resp,
+	do func(context.Context, seller.Store, uuid.UUID, int64, *delegatedactor.Actor) (social.Post, error), respond func(post *pb.Post) Resp) (Resp, error) {
+	var zero Resp
+	idRequest, err := httpdelegation.ParseRequestID(requestID)
+	if err != nil {
+		return zero, err
+	}
 	id, err := rpc.ParseUUID("post_id", postID)
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	version, err := rpc.RequiredVersionField(etag, "etag")
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
-	st, err := h.store(ctx)
-	if err != nil {
-		return nil, err
-	}
-	p, err := do(ctx, st, id, version, nil)
-	if err != nil {
-		return nil, err
-	}
-	return h.ownPost(ctx, st, p)
+	return idempotentPostWrite(ctx, h, writeCall{
+		procedure: procedure, request: req,
+		audit: moddelegation.DelegatedWrite{RequestID: idRequest, ResourceID: id.String(), Version: &version, PayloadHash: moddelegation.DelegatedPayloadHash(action, id, version)},
+	}, newResp,
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
+			p, err := do(ctx, st, id, version, actor)
+			return writtenPost{post: p, store: st}, err
+		},
+		func(ctx context.Context, v writtenPost) (Resp, error) {
+			post, err := h.ownPost(ctx, v.store, v.post)
+			if err != nil {
+				return zero, err
+			}
+			return respond(post), nil
+		})
 }
 
 func (h *App) PublishPost(ctx context.Context, req *connect.Request[pb.PublishPostRequest]) (*connect.Response[pb.PublishPostResponse], error) {
-	post, err := h.transition(ctx, req.Msg.GetPostId(), req.Msg.GetEtag(), h.owner.PublishPost)
+	m := req.Msg
+	out, err := transition(ctx, h, socialv1alpha1connect.SocialAppServicePublishPostProcedure, m, m.GetRequestId(), m.GetPostId(), m.GetEtag(), moddelegation.AuditPostPublish,
+		func() *pb.PublishPostResponse { return &pb.PublishPostResponse{} }, h.owner.PublishPost,
+		func(post *pb.Post) *pb.PublishPostResponse { return &pb.PublishPostResponse{Post: post} })
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.PublishPostResponse{Post: post}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) UnpublishPost(ctx context.Context, req *connect.Request[pb.UnpublishPostRequest]) (*connect.Response[pb.UnpublishPostResponse], error) {
-	post, err := h.transition(ctx, req.Msg.GetPostId(), req.Msg.GetEtag(), h.owner.UnpublishPost)
+	m := req.Msg
+	out, err := transition(ctx, h, socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure, m, m.GetRequestId(), m.GetPostId(), m.GetEtag(), moddelegation.AuditPostUnpublish,
+		func() *pb.UnpublishPostResponse { return &pb.UnpublishPostResponse{} }, h.owner.UnpublishPost,
+		func(post *pb.Post) *pb.UnpublishPostResponse { return &pb.UnpublishPostResponse{Post: post} })
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.UnpublishPostResponse{Post: post}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) DeletePost(ctx context.Context, req *connect.Request[pb.DeletePostRequest]) (*connect.Response[pb.DeletePostResponse], error) {
@@ -318,6 +433,10 @@ func (h *App) DeletePost(ctx context.Context, req *connect.Request[pb.DeletePost
 
 func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.SchedulePostRequest]) (*connect.Response[pb.SchedulePostResponse], error) {
 	msg := req.Msg
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
 	id, err := rpc.ParseUUID("post_id", msg.GetPostId())
 	if err != nil {
 		return nil, err
@@ -329,21 +448,35 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 	if msg.GetPublishTime() == nil || msg.GetPublishTime().CheckValid() != nil {
 		return nil, rpc.RequiredField("publish_time", "publish_time 必填，而且必須是有效的時間")
 	}
-	st, err := h.store(ctx)
+	publishAt := msg.GetPublishTime().AsTime()
+	by := social.ScheduledBy{Kind: social.ScheduleByOwner}
+	if c, ok := delegatedCaller(ctx); ok {
+		by = social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: strconv.FormatInt(c.Session.ID, 10)}
+	}
+	out, err := idempotentPostWrite(ctx, h, writeCall{
+		procedure: socialv1alpha1connect.SocialAppServiceSchedulePostProcedure, request: msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: requestID, ResourceID: id.String(), Version: &version,
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostSchedule, id, version, publishAt.UTC()),
+		},
+	}, func() *pb.SchedulePostResponse { return &pb.SchedulePostResponse{} },
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
+			s, err := h.owner.SchedulePost(ctx, st, social.SchedulePostInput{PostID: id, Version: version, PublishAt: publishAt, By: by}, actor)
+			sat := s.Schedule.PublishAt
+			return writtenPost{post: s.Post, store: st, publishAt: &sat}, rpc.WithFieldPaths(err, schedulePostPaths)
+		},
+		func(ctx context.Context, v writtenPost) (*pb.SchedulePostResponse, error) {
+			post, err := h.ownPost(ctx, v.store, v.post)
+			resp := &pb.SchedulePostResponse{Post: post}
+			if v.publishAt != nil {
+				resp.PublishTime = timestamppb.New(*v.publishAt)
+			}
+			return resp, err
+		})
 	if err != nil {
 		return nil, err
 	}
-	scheduled, err := h.owner.SchedulePost(ctx, st, social.SchedulePostInput{
-		PostID: id, Version: version, PublishAt: msg.GetPublishTime().AsTime(), By: social.ScheduledBy{Kind: social.ScheduleByOwner},
-	}, nil)
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, schedulePostPaths)
-	}
-	post, err := h.ownPost(ctx, st, scheduled.Post)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.SchedulePostResponse{Post: post, PublishTime: timestamppb.New(scheduled.Schedule.PublishAt)}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *App) ListStoreComments(ctx context.Context, req *connect.Request[pb.ListStoreCommentsRequest]) (*connect.Response[pb.ListStoreCommentsResponse], error) {
@@ -392,15 +525,20 @@ func boolKey(b bool) string {
 }
 
 func (h *App) GetStoreSocialSummary(ctx context.Context, _ *connect.Request[pb.GetStoreSocialSummaryRequest]) (*connect.Response[pb.GetStoreSocialSummaryResponse], error) {
-	st, err := h.store(ctx)
+	out := &pb.GetStoreSocialSummaryResponse{}
+	err := h.read(ctx, "", func(ctx context.Context, st seller.Store) error {
+		s, err := h.owner.StoreSocialSummary(ctx, st)
+		if err != nil {
+			return err
+		}
+		out.ScheduledPostCount = s.Scheduled
+		out.PostCounts = postStatusCounts(s)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	s, err := h.owner.StoreSocialSummary(ctx, st)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.GetStoreSocialSummaryResponse{ScheduledPostCount: s.Scheduled, PostCounts: postStatusCounts(s)}), nil
+	return connect.NewResponse(out), nil
 }
 
 func postStatusCounts(s social.StoreSummary) []*pb.PostStatusCount {

@@ -8,10 +8,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -22,44 +25,74 @@ type Uploads interface {
 	BeginSecureUpload(ctx context.Context, uploader media.Uploader, size int64) (media.SecureBeginResult, error)
 }
 
+var mediaUploadMethod = moddelegation.DelegatedMethod{
+	Capability: moddelegation.CapabilityMediaUpload,
+	Action:     moddelegation.AuditMediaUpload,
+	Resource:   moddelegation.ResourceMedia,
+}
+
+var DelegatedDeclaration = httpdelegation.Declaration{
+	Service: pb.File_hawkr_media_v1alpha1_media_proto.Services().ByName("MediaAppService"),
+	Methods: map[string]moddelegation.DelegatedMethod{
+		mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: mediaUploadMethod,
+		mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       mediaUploadMethod,
+		mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure:    mediaUploadMethod,
+		mediav1alpha1connect.MediaAppServiceGetUploadProcedure:         mediaUploadMethod,
+	},
+}
+
+type DelegationReader interface {
+	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error
+}
+
 type App struct {
 	uploads Uploads
+	runner  DelegationReader
 	log     *slog.Logger
 }
 
 var _ mediav1alpha1connect.MediaAppServiceHandler = (*App)(nil)
 
-func NewApp(m *media.Module, log *slog.Logger) *App {
+func NewApp(m *media.Module, runner DelegationReader, log *slog.Logger) *App {
 	if m == nil {
-		return newApp(nil, log)
+		return newApp(nil, runner, log)
 	}
-	return newApp(m, log)
+	return newApp(m, runner, log)
 }
 
-func newApp(uploads Uploads, log *slog.Logger) *App {
+func newApp(uploads Uploads, runner DelegationReader, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{uploads: uploads, log: log}
+	return &App{uploads: uploads, runner: runner, log: log}
 }
 
-func (h *App) uploader(ctx context.Context) (media.Uploader, Uploads, error) {
+func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u media.Uploader, uploads Uploads) error) error {
+	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
+		return h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
+			if h.uploads == nil {
+				return rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
+			}
+			return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, h.uploads)
+		})
+	}
 	p, err := rpc.RequireAccount(ctx)
 	if err != nil {
-		return media.Uploader{}, nil, err
+		return err
 	}
 	if h.uploads == nil {
-		return media.Uploader{}, nil, rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
+		return rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
 	}
-	return media.Uploader{ID: p.ID}, h.uploads, nil
+	return fn(ctx, media.Uploader{ID: p.ID}, h.uploads)
 }
 
 func (h *App) BeginUpload(ctx context.Context, req *connect.Request[pb.BeginUploadRequest]) (*connect.Response[pb.BeginUploadResponse], error) {
-	u, uploads, err := h.uploader(ctx)
-	if err != nil {
-		return nil, err
-	}
-	res, err := uploads.BeginUpload(ctx, u, media.BeginInput{Size: req.Msg.GetSize(), ContentType: req.Msg.GetContentType(), MD5: req.Msg.GetMd5()})
+	var res media.BeginResult
+	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader, uploads Uploads) error {
+		var err error
+		res, err = uploads.BeginUpload(ctx, u, media.BeginInput{Size: req.Msg.GetSize(), ContentType: req.Msg.GetContentType(), MD5: req.Msg.GetMd5()})
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -72,22 +105,22 @@ func (h *App) BeginUpload(ctx context.Context, req *connect.Request[pb.BeginUplo
 }
 
 func (h *App) CompleteUpload(ctx context.Context, req *connect.Request[pb.CompleteUploadRequest]) (*connect.Response[pb.CompleteUploadResponse], error) {
-	u, uploads, err := h.uploader(ctx)
+	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader, uploads Uploads) error {
+		return uploads.CompleteUpload(ctx, u, req.Msg.GetStagedToken())
+	})
 	if err != nil {
-		return nil, err
-	}
-	if err := uploads.CompleteUpload(ctx, u, req.Msg.GetStagedToken()); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.CompleteUploadResponse{}), nil
 }
 
 func (h *App) GetUpload(ctx context.Context, req *connect.Request[pb.GetUploadRequest]) (*connect.Response[pb.GetUploadResponse], error) {
-	u, uploads, err := h.uploader(ctx)
-	if err != nil {
-		return nil, err
-	}
-	st, err := uploads.GetUpload(ctx, u, req.Msg.GetStagedToken())
+	var st media.UploadStatus
+	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader, uploads Uploads) error {
+		var err error
+		st, err = uploads.GetUpload(ctx, u, req.Msg.GetStagedToken())
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -100,11 +133,12 @@ func (h *App) GetUpload(ctx context.Context, req *connect.Request[pb.GetUploadRe
 }
 
 func (h *App) BeginSecureUpload(ctx context.Context, req *connect.Request[pb.BeginSecureUploadRequest]) (*connect.Response[pb.BeginSecureUploadResponse], error) {
-	u, uploads, err := h.uploader(ctx)
-	if err != nil {
-		return nil, err
-	}
-	res, err := uploads.BeginSecureUpload(ctx, u, req.Msg.GetSize())
+	var res media.SecureBeginResult
+	err := h.withUploader(ctx, func(ctx context.Context, u media.Uploader, uploads Uploads) error {
+		var err error
+		res, err = uploads.BeginSecureUpload(ctx, u, req.Msg.GetSize())
+		return err
+	})
 	if errors.Is(err, media.ErrNoKeyring) {
 		h.log.ErrorContext(ctx, "media：機敏上傳需要 KEK 但模組沒有設定", "error", err)
 		return nil, apperr.Unavailable("服務暫時無法使用")

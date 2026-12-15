@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type fakeOwner struct {
@@ -149,8 +150,11 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal("CreatePost", err)
 	}
-	if in := f.create; in.Body != "新品" || in.ImageToken != "tok" || in.ProductID == nil || *in.ProductID != (uuid.UUID{15: 88}) || len(in.Hashtags) != 2 || !in.Publish || in.RequestID == nil || in.RequestID.String() != rid {
+	if in := f.create; in.Body != "新品" || in.ImageToken != "tok" || in.ProductID == nil || *in.ProductID != (uuid.UUID{15: 88}) || len(in.Hashtags) != 2 || !in.Publish {
 		t.Errorf("CreatePost 的輸入 = %+v", in)
+	}
+	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != 5 || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServiceCreatePostProcedure || e.idem.keys[0].RequestID.String() != rid {
+		t.Errorf("冪等的鍵 = %+v，預期（店家 5、CreatePost、%s）", e.idem.keys, rid)
 	}
 	got := cp.Msg.GetPost()
 	if got.GetStatus() != pb.PostStatus_POST_STATUS_DRAFT || got.GetEtag() != "4" || got.GetCreateTime() == nil || got.GetProductId() != pid || got.GetUrl() == "" || !got.GetViewerCanComment() {
@@ -184,11 +188,11 @@ func TestOwnerSuccessPaths(t *testing.T) {
 		t.Errorf("換了 status 還用舊的 page_token：%v", err)
 	}
 
-	pb2, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{PostId: id.String(), Etag: "4"}))
+	pb2, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id.String(), Etag: "4"}))
 	if err != nil || f.version != 4 || pb2.Msg.GetPost().GetEtag() != "5" {
 		t.Fatal("PublishPost", err, f.version)
 	}
-	if _, err := e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{PostId: id.String(), Etag: "5"})); err != nil || f.version != 5 {
+	if _, err := e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id.String(), Etag: "5"})); err != nil || f.version != 5 {
 		t.Fatal("UnpublishPost", err, f.version)
 	}
 	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{PostId: id.String()})); err != nil || f.version != 0 {
@@ -198,7 +202,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 		t.Fatal("DeletePost", err, f.version)
 	}
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	sp, err := e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{PostId: id.String(), Etag: "4", PublishTime: timestamppb.New(at)}))
+	sp, err := e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id.String(), Etag: "4", PublishTime: timestamppb.New(at)}))
 	if err != nil || f.scheduled.By.Kind != social.ScheduleByOwner || !f.scheduled.PublishAt.Equal(at) || f.scheduled.Version != 4 || !sp.Msg.GetPublishTime().AsTime().Equal(at) || sp.Msg.GetPost().GetId() != id.String() {
 		t.Fatal("SchedulePost", err, f.scheduled)
 	}
@@ -218,7 +222,7 @@ func TestOwnerUpdatePostMergesOnlyTheMaskedFields(t *testing.T) {
 	ctx := t.Context()
 	id := uuid.New().String()
 	up := func(p *pb.Post, paths ...string) error {
-		_, err := e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{Post: p, UpdateMask: mask(paths...)}))
+		_, err := e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: p, UpdateMask: mask(paths...)}))
 		return err
 	}
 	if err := up(&pb.Post{Id: id, Etag: "4"}, "product_id"); err != nil {
@@ -265,7 +269,7 @@ func TestOwnerUpdatePostMergesOnlyTheMaskedFields(t *testing.T) {
 			t.Errorf("%s：格式錯誤不該到模組", name)
 		}
 	}
-	if _, err := e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{UpdateMask: mask("body")})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{RequestId: v4(), UpdateMask: mask("body")})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("沒帶資源：%v", err)
 	}
 }
@@ -345,14 +349,14 @@ func TestOwnerMethodsRequireAStore(t *testing.T) {
 	ctx := t.Context()
 	id := uuid.New().String()
 	cases := map[string]error{}
-	_, cases["CreatePost"] = e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{Body: "x"}))
+	_, cases["CreatePost"] = e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))
 	_, cases["GetMyPost"] = e.client.GetMyPost(ctx, signedIn(&pb.GetMyPostRequest{PostId: id}))
 	_, cases["ListMyPosts"] = e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{}))
-	_, cases["UpdatePost"] = e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
-	_, cases["PublishPost"] = e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{PostId: id, Etag: "1"}))
-	_, cases["UnpublishPost"] = e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{PostId: id, Etag: "1"}))
+	_, cases["UpdatePost"] = e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
+	_, cases["PublishPost"] = e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
+	_, cases["UnpublishPost"] = e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 	_, cases["DeletePost"] = e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{PostId: id}))
-	_, cases["SchedulePost"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{PostId: id, Etag: "1", PublishTime: timestamppb.Now()}))
+	_, cases["SchedulePost"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, Etag: "1", PublishTime: timestamppb.Now()}))
 	_, cases["ListStoreComments"] = e.client.ListStoreComments(ctx, signedIn(&pb.ListStoreCommentsRequest{}))
 	_, cases["GetStoreSocialSummary"] = e.client.GetStoreSocialSummary(ctx, signedIn(&pb.GetStoreSocialSummaryRequest{}))
 	for name, err := range cases {
@@ -374,12 +378,12 @@ func TestOwnerRejectsMalformedInput(t *testing.T) {
 	notV4 = notV4[:14] + "7" + notV4[15:]
 	cases := map[string]error{}
 	_, cases["request_id"] = e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{Body: "x", RequestId: notV4}))
-	_, cases["product_id"] = e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{Body: "x", ProductId: proto.String("abc")}))
+	_, cases["product_id"] = e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x", ProductId: proto.String("abc")}))
 	_, cases["post_id"] = e.client.GetMyPost(ctx, signedIn(&pb.GetMyPostRequest{PostId: "x"}))
-	_, cases["publish etag 缺"] = e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{PostId: id}))
-	_, cases["unpublish etag 缺"] = e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{PostId: id}))
-	_, cases["schedule etag 缺"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{PostId: id, PublishTime: timestamppb.Now()}))
-	_, cases["schedule 沒有時間"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{PostId: id, Etag: "1"}))
+	_, cases["publish etag 缺"] = e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id}))
+	_, cases["unpublish etag 缺"] = e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id}))
+	_, cases["schedule etag 缺"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, PublishTime: timestamppb.Now()}))
+	_, cases["schedule 沒有時間"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 	_, cases["page_token"] = e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{PageToken: "x"}))
 	for name, err := range cases {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -398,11 +402,11 @@ func TestOwnerPropagatesModuleRefusals(t *testing.T) {
 	f := &fakeOwner{err: apperr.VersionConflict("stale")}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	id := uuid.New().String()
-	if _, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{PostId: id, Etag: "1"})); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("版本衝突：%v", err)
 	}
 	f.err = apperr.PermissionDenied("seller suspended").WithReason(apperr.ReasonSellerSuspended)
-	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{Body: "x"})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("缺能力建立：%v", err)
 	}
 }
@@ -412,7 +416,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	if err := checkDeclarations(declarations, svc); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewApp(&fakeWrites{}, &fakeWrites{}, &fakeOwner{}, fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
+	if _, err := NewApp(&fakeWrites{}, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 	for procedure := range declarations {
@@ -567,19 +571,19 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 	}
 	calls := map[string]call{
 		socialv1alpha1connect.SocialAppServiceCreatePostProcedure: {"CreatePost", func(e *appEnv) error {
-			_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{Body: "x"}))
+			_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceUpdatePostProcedure: {"UpdatePost", func(e *appEnv) error {
-			_, err := e.client.UpdatePost(t.Context(), signedIn(&pb.UpdatePostRequest{Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
+			_, err := e.client.UpdatePost(t.Context(), signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServicePublishPostProcedure: {"PublishPost", func(e *appEnv) error {
-			_, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{PostId: id, Etag: "1"}))
+			_, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure: {"UnpublishPost", func(e *appEnv) error {
-			_, err := e.client.UnpublishPost(t.Context(), signedIn(&pb.UnpublishPostRequest{PostId: id, Etag: "1"}))
+			_, err := e.client.UnpublishPost(t.Context(), signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceDeletePostProcedure: {"DeletePost", func(e *appEnv) error {
@@ -587,7 +591,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceSchedulePostProcedure: {"SchedulePost", func(e *appEnv) error {
-			_, err := e.client.SchedulePost(t.Context(), signedIn(&pb.SchedulePostRequest{PostId: id, Etag: "1", PublishTime: future}))
+			_, err := e.client.SchedulePost(t.Context(), signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, Etag: "1", PublishTime: future}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure: {"CancelPostSchedule", func(e *appEnv) error {
@@ -660,7 +664,7 @@ func TestCreatePostWithoutMarketingCapabilityIsDenied(t *testing.T) {
 	})
 	st := storeIn(5, true, false)
 	e := newAppEnvWith(t, &fakeWrites{}, &reaching{m: module, reached: map[string]bool{}}, &fakeStores{own: &st})
-	_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{Body: "x"}))
+	_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v，預期 permission_denied", err)
 	}
@@ -765,7 +769,7 @@ func TestOwnerSchedulePostRespondsFromTheScheduleResultWithoutAnotherRead(t *tes
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	id := uuid.New()
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	resp, err := e.client.SchedulePost(t.Context(), signedIn(&pb.SchedulePostRequest{PostId: id.String(), Etag: "4", PublishTime: timestamppb.New(at)}))
+	resp, err := e.client.SchedulePost(t.Context(), signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id.String(), Etag: "4", PublishTime: timestamppb.New(at)}))
 	if err != nil || resp.Msg.GetPost().GetEtag() != "5" {
 		t.Fatal(err, resp)
 	}
@@ -779,11 +783,11 @@ func TestOwnerPublishabilityFailuresAreFailedPreconditionWithoutUnmappedFields(t
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	ctx := t.Context()
 	id := uuid.New().String()
-	_, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{PostId: id, Etag: "4"}))
+	_, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "4"}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("PublishPost：%v", err)
 	}
-	_, err = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{PostId: id, Etag: "4", PublishTime: timestamppb.New(time.Now().Add(time.Hour))}))
+	_, err = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, Etag: "4", PublishTime: timestamppb.New(time.Now().Add(time.Hour))}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("SchedulePost：%v", err)
 	}
@@ -803,10 +807,10 @@ func TestNewAppRejectsADeclarationTableMissingARow(t *testing.T) {
 		short[k] = v
 	}
 	delete(short, socialv1alpha1connect.SocialAppServiceUpdatePostProcedure)
-	if _, err := newApp(short, &fakeWrites{}, &fakeWrites{}, &fakeOwner{}, fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(short, &fakeWrites{}, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("缺一列的宣告表要不能啟動")
 	}
-	if _, err := newApp(declarations, &fakeWrites{}, &fakeWrites{}, &fakeOwner{}, fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err != nil {
+	if _, err := newApp(declarations, &fakeWrites{}, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -871,5 +875,69 @@ func TestOwnerCancelPostScheduleReturnsTheNextEtagAndRequiresOne(t *testing.T) {
 	}
 	if len(f.calls) != 0 {
 		t.Fatalf("請求不合法不該到模組：%v", f.calls)
+	}
+}
+
+func TestOwnerWritesRequireARequestID(t *testing.T) {
+	f := &fakeOwner{}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	ctx := t.Context()
+	id := uuid.New().String()
+	notV4 := uuid.New().String()
+	notV4 = notV4[:14] + "7" + notV4[15:]
+	for _, rid := range []string{"", notV4} {
+		cases := map[string]error{}
+		_, cases["CreatePost"] = e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{Body: "x", RequestId: rid}))
+		_, cases["UpdatePost"] = e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{RequestId: rid, Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
+		_, cases["PublishPost"] = e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: rid, PostId: id, Etag: "1"}))
+		_, cases["UnpublishPost"] = e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{RequestId: rid, PostId: id, Etag: "1"}))
+		_, cases["SchedulePost"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: rid, PostId: id, Etag: "1", PublishTime: timestamppb.New(time.Now().Add(time.Hour))}))
+		for name, err := range cases {
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Errorf("%s request_id=%q：%v，預期 invalid_argument", name, rid, err)
+			}
+		}
+	}
+	if len(f.calls) != 0 || len(e.idem.keys) != 0 {
+		t.Fatalf("缺少或不合法的 request_id 不該到模組或冪等元件：%v %v", f.calls, e.idem.keys)
+	}
+}
+
+func TestOwnerUpdatePostRequiresAnEtag(t *testing.T) {
+	f := &fakeOwner{}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	_, err := e.client.UpdatePost(t.Context(), signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: &pb.Post{Id: uuid.New().String(), Body: "x"}, UpdateMask: mask("body")}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("沒有 etag：%v，預期 invalid_argument", err)
+	}
+	if len(f.calls) != 0 || len(e.idem.keys) != 0 {
+		t.Fatalf("沒有 etag 不該到模組或冪等元件：%v %v", f.calls, e.idem.keys)
+	}
+}
+
+func TestOwnerWritesAreKeyedByStoreMethodAndRequestID(t *testing.T) {
+	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	ctx := t.Context()
+	id := uuid.New().String()
+	rid := v4()
+	if _, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: rid, PostId: id, Etag: "4"})); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != 5 || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServicePublishPostProcedure || e.idem.keys[0].RequestID.String() != rid {
+		t.Fatalf("冪等的鍵 = %+v", e.idem.keys)
+	}
+	stored, err := proto.Marshal(&pb.PublishPostResponse{Post: &pb.Post{Id: id, Body: "第一次的結果"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
+	f.calls = nil
+	resp, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: rid, PostId: id, Etag: "4"}))
+	if err != nil || resp.Msg.GetPost().GetBody() != "第一次的結果" {
+		t.Fatalf("重送 = %v %v，預期冪等紀錄存下的回應", resp, err)
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("重送不得再呼叫 social 的寫入：%v", f.calls)
 	}
 }

@@ -32,7 +32,7 @@ export async function GET(
 					status: statusFilter(query),
 				};
 				return async (client, options) => {
-					const message = await client.listStorePosts(request, options);
+					const message = await client.listMyPosts(request, options);
 					return listDto(message.posts, message.nextPageToken);
 				};
 			},
@@ -56,11 +56,11 @@ export async function POST(
 				const requestId = requestIdOf(input);
 				const fields = createFields(body);
 				return async (client, options) => {
-					const message = await client.createStorePost(
+					const message = await client.createPost(
 						{ requestId, ...fields },
 						options,
 					);
-					return mutationDto(message.post, message.auditLogId);
+					return mutationDto(message.post);
 				};
 			},
 		};
