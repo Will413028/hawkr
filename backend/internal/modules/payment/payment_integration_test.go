@@ -1991,6 +1991,54 @@ func TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverRepla
 	}
 }
 
+func TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	s, id := f.calledRow(t)
+	f.now = f.now.Add(UnresolvedDeadline).Add(time.Hour)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET purge_pending_at = $2 WHERE store_id = $1", s, f.now); err != nil {
+		t.Fatal(err)
+	}
+	purged := make(chan error, 1)
+	must(t, f.db.InTx(ctx, func(txCtx context.Context) error {
+		conn := f.db.Conn(txCtx)
+		if _, err := conn.Exec(txCtx, "SELECT 1 FROM payment.accounts WHERE store_id = $1 FOR UPDATE", s); err != nil {
+			return err
+		}
+		go func() { purged <- f.module.PurgeAccount(ctx, s, false) }()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			var waiting int
+			if err := conn.QueryRow(txCtx, "SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))").Scan(&waiting); err != nil {
+				return err
+			}
+			if waiting > 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Error("清理沒有在等列鎖")
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		_, err := conn.Exec(txCtx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id)
+		return err
+	}))
+	if err := <-purged; err == nil {
+		t.Fatal("鎖外判成結果不明、鎖內發現已有外部 ID 的清理沒有回錯誤讓 job 重試")
+	}
+	var blocked bool
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT purge_blocked_at IS NOT NULL FROM payment.accounts WHERE store_id = $1", s).Scan(&blocked))
+	if blocked {
+		t.Fatal("剛取回外部 ID 的列被封鎖成 unresolved_creation")
+	}
+	must(t, f.module.PurgeAccount(ctx, s, false))
+	if got := f.fake.Closes(); !slices.Equal(got, []string{id}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 0 {
+		t.Fatalf("重試後 closes=%v，預期關閉 %s 並刪列", got, id)
+	}
+}
+
 func TestRetryCreateWithinTheKeyRetentionReplaysTheSameKeyWithoutAcknowledgement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

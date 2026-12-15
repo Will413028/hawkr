@@ -218,6 +218,27 @@ func TestDeleteRowRecheckAfterLockRefusesARowThatChanged(t *testing.T) {
 	}
 }
 
+func TestBlockPurgeRecheckAfterLockRefusesARowThatChanged(t *testing.T) {
+	a, b := "acct_a", "acct_b"
+	t0 := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
+	t1 := t0.Add(time.Hour)
+	for name, tc := range map[string]struct {
+		locked, plan store.PaymentAccount
+		wantFail     bool
+	}{
+		"沒有外部 ID、列沒變":     {store.PaymentAccount{CreateCalledAt: &t0}, store.PaymentAccount{CreateCalledAt: &t0}, false},
+		"沒有外部 ID、並行取回 ID": {store.PaymentAccount{CreateCalledAt: &t0, ExternalAccountID: &a}, store.PaymentAccount{CreateCalledAt: &t0}, true},
+		"有外部 ID、列沒變":      {store.PaymentAccount{CreateCalledAt: &t0, ExternalAccountID: &a}, store.PaymentAccount{CreateCalledAt: &t0, ExternalAccountID: &a}, false},
+		"有外部 ID、換了一個":     {store.PaymentAccount{CreateCalledAt: &t0, ExternalAccountID: &b}, store.PaymentAccount{CreateCalledAt: &t0, ExternalAccountID: &a}, true},
+		"有外部 ID、不見了":      {store.PaymentAccount{CreateCalledAt: &t0}, store.PaymentAccount{CreateCalledAt: &t0, ExternalAccountID: &a}, true},
+		"已呼叫的時刻換了":        {store.PaymentAccount{CreateCalledAt: &t1}, store.PaymentAccount{CreateCalledAt: &t0}, true},
+	} {
+		if err := lockedRowMayBeBlocked(tc.locked, tc.plan); (err != nil) != tc.wantFail {
+			t.Errorf("%s：err=%v，want fail=%v", name, err, tc.wantFail)
+		}
+	}
+}
+
 func TestCreateIsWantedUntilTheSecondStepSucceeds(t *testing.T) {
 	a := "acct_a"
 	now := time.Now()
