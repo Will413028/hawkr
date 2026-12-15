@@ -253,7 +253,7 @@
 
 A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主鍵照 ID 策略的過渡規則暫用 `bigint GENERATED ALWAYS AS IDENTITY`，不用 TSID；最後一個 Java 消費者改寫後，以一個 migration 換成 uuid。
 - [x] **A4 pricebook**：取消，不搬。pricebook 整個刪除（ADR `2026-10-27-general-ecommerce-scope-cut.md` D1），執行計畫 `2026-10-27-ecommerce-scope-cut`（已刪除，見該 ADR 文末修訂）步驟 5、6；完成時勾掉這一項。
-- [ ] **A5 invoice**：先不接手發票快照，等 B8 的 ordering。刪除 `internal/legacy/bizcalendarrelay` 時，一併刪 `platform/bizcalendar` 的 `CalendarImported` 事件型別與 `worker` 的 invoice client 接線。
+- [x] **A5 invoice**：取消，不搬（Will 2026-12-16，ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D1、D2）：不做台灣電子發票，invoice-service 整個退場，排在 B8 之前的獨立步驟；以下子項只留作歷史，不再執行。原文：先不接手發票快照，等 B8 的 ordering。刪除 `internal/legacy/bizcalendarrelay` 時，一併刪 `platform/bizcalendar` 的 `CalendarImported` 事件型別與 `worker` 的 invoice client 接線。
   - 工作日行事曆（A3 計畫 10f-4，Will 2026-11-22）：invoice 搬進單體時刪掉 `services/invoice-service/internal/domain/bizday.go` 與 `invoice_business_day_mirror`，申訴 SLA 改用 `internal/platform` 的行事曆與假日資料。同時刪掉 10f-4b 為鏡像加的東西：單體的推送與它的 legacy client、推送用的環境變數、invoice-service 的 `ReplaceBusinessDayMirror` RPC 與涵蓋區間的表、相關告警規則。invoice 自己的曆制把補班的週六算成休息日（既有缺陷，10f-4a 記錄），改用 platform 的行事曆後消失，搬遷時加一個補班日的測試。
   - 機敏檔的後台讀取（A3 計畫 8f-1 留下的終點）：稅籍佐證與發票 PDF 改由 invoice 模組的 `/api/files/admin/invoice/...` 端點提供，網址由擁有者的 Connect 方法回傳，讀取經 `media.Media.ReadSecure`，存取紀錄進 invoice 模組（先寫再讀，寫不進去就不送），admin 的檢視不帶 asset ID。舊 invoice-service 的 admin 發票 PDF 下載目前不記讀取者，搬遷時一併補上。
   - 發票申訴的違規累計交給 seller（Will 2026-10-28，ADR `2026-09-18-invoice-service-architecture.md` 文末修訂）：invoice 搬進單體時刪掉 `seller_tax_profiles` 的 `violation_window_days`、`violation_threshold`、`suspension_days` 三欄與 `recommendation`、`suggestedSuspendDays`（含 proto、openapi、gateway DTO，以及 admin 申訴頁與建立處分對話框對它們的使用）；admin 改為顯示去重後的已確認申訴作為依據，由管理員經 seller 的 `CreateMeasure` 建立認定；決定發票是否新增認定類別（58A X-a、X3）。
@@ -413,7 +413,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 訪客購物車：觸發是產品決定開放未登入加入購物車（之後加 `CartPublicService` 與合併，v1alpha1 可加）。
     - 跨裝置保存勾選狀態：觸發是出現這個需求（目前勾選由 client 帶在請求裡）。
 - [x] **B7 coupon**（完成，2026-12-05，B7-0 到 B7-6，PR #551 與 dev `d91172b2e`）：決定見 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`（D1–D18）；沿用盤點 `backend/internal/modules/coupon/CARRYOVER.md`。計畫已刪除，取回：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon.md`（附件：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon/<附件>`）。
-- [ ] **B8 ordering**
+- [ ] **B8 ordering**（含原 B9 售後主線，分 B8a 結帳到完成、B8b 取消與退貨退款；不寫 legacy orderserver 轉接；B8a 同時刪 Java order-service 與 aftersales-service，ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D3–D5；子計畫 `backend/docs/plans/2026-12-16-b8-ordering.md`）
   - 從 B4 搬來：結帳建立訂單時，訂單快照用到的商品圖片要登記訂單自己的媒體引用（ADR `docs/adr/2026-10-03-media-references-owner-side.md`）；catalog 只釋放自己的引用，不替訂單保留圖片（catalog `CARRYOVER.md`）。同時 Java order-service 刪除時，刪 CodeMeta `ShippingTemperature`、`api/proto/product/product.proto` 與 `services/java/shared/java-proto` 的 `temperature`，以及 `legacy/catalogserver`、`legacy/catalogconsumer` 與 `product.proto` 剩下的三支 RPC。
   - 出貨記錄、含出貨的訂單狀態機歸 ordering，不建 `fulfillment` 模組（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂 D1，B3 `premise-review.md` P1；Will 2026-11-24）。細節（表結構、狀態名、事件）在 B8 計畫決定，本條只列範圍：
     - 出貨記錄 0..N 筆（承運商、追蹤號碼、出貨時間），作品集先開放整單一筆；訂單的出貨狀態由出貨記錄推導。
@@ -423,7 +423,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - seller 的 `QuoteShippingFee`／`QuoteStoreShippingFee` 在 B3 交付時沒有呼叫者：開工時依結帳快照需求（多店、要不要快照規則版本）重審簽章，再接線（B3 收尾設計審查）。
     - 承運商清單（賣家回填時選用）。
     - client 的賣家出貨畫面與買家收貨畫面（UI 流程改動先取得同意）。
-    - 下游由 ordering 呼叫，不反向讀出貨狀態：ordering→invoice 的開票呼叫、ordering→payment 的轉帳觸發。
+    - 下游由 ordering 呼叫，不反向讀出貨狀態：ordering→payment 的轉帳觸發（發票已退場，ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D1）。
   - B2 留給 B8 的付款項（ADR `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`）：多店一次結帳（拿掉 Java `DIFFERENT_SELLER` 的等價限制，前提 B6、B3），`CreatePayment` 傳 N 張訂單；平台券依比例分攤到各店訂單、coupon 改鎖結帳群組（D14）；結帳頁內嵌付款（Stripe deferred intent，付款頁只留重試入口）；`CloseForOrder` 在 N>1 時只關那一張訂單。
     - 結帳呼叫 seller 的報價純函式（B3 交付），把運費快照進訂單；契約不帶配送方式。
     - 開工前先補出貨的特性測試：B3 沒有保留任何 Java 出貨或運費端點的語意，這份責任在本步（B3 計畫「驗收基線」）。
@@ -431,14 +431,13 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 訂單依結帳請求帶的買家確認內容 `(sku, 件數, 預期單價)` 建立，不重讀購物車；任一列的現價與預期單價不符就整筆拒絕（「價格已變動」，經 `ErrorReason`），client 重新整理結帳頁。驗收：價格變動拒絕的 integration，mutation 拿掉比對要變紅。
     - 購物車只經 `cart.RemovePurchased(buyerID, [(sku, 件數)])` 扣件數（在本 transaction 內、扣完 catalog 庫存之後，依 `lockorder`）；購物車不是要買什麼的依據，請求裡不在購物車的規格照樣可以結帳。
     - 開工時決定建單與付款確認的先後：若要先確認付款再建單（例如 Stripe deferred intent 先確認），改成伺服器端的結帳紀錄（列、單價、總額、版本，進入結帳頁時建立），本條的請求內容就是它的雛形。
-  - 發票快照移交給 invoice。
   - 訂單上的物流投影欄與付款副本刪除。
   - 新 schema 從零設計，不沿用 Java `orders`（B3 premise-review 選項 A，Will 2026-12-05；Java 過渡期不寫 Flyway V15）：不建 `fulfillment_mode` 單值欄，V14 其餘三個政策快照常數欄重審；不繼承新訂單恆寫 NULL 的舊配送欄位（`shipping_method` 等）及其跨服務讀者（gateway、invoice、aftersales、assistant 一併清）；不照搬 `VARCHAR(50/255)` 欄寬與 `ColumnWidth`，收件人姓名與明細用 `TEXT` + `CHECK (char_length(...) <= N)`；收件地址採結構化 twaddr 代碼＋明細，不搬 `InputValidator.requireAddress`（只收繁中、必含「號」的 PayUni 規則）。
   - 訂單的付款經 payment port（收款開通 ADR `2026-11-13-payment-onboarding-provider-port-stripe.md`）；`order.proto` 的 `shipping_status` 不再是 PayUni 狀態碼字串。
   - 訂單號重新設計，不照搬 `OrderNoGenerator`：`"O" + TSID % 10^9` 加上 `UNIQUE(order_no)`，約 3.7 萬筆訂單就有一半機率撞號（生日界）。訂單號是給人看的編號，另開 `UNIQUE` 欄，不由 ID 截斷或取模（PostgreSQL 設計規範 §二）。
   - agent 的「接受報價 → 建單」改在同一個 transaction 內完成，並標記 RFQ ADR 為 superseded。
   - B7 延後項（B7-6 收尾搬回，見 B7 ADR 的 D1、D3、D17）：刪除 `internal/legacy/couponserver` 的 order 部分（Validate／Reserve／Consume／Release，呼叫方都在 Java order-service），結帳在同一個 transaction 內呼叫 coupon 的 `Lock`／`Redeem`／`Release` 並改傳 voucher id；Java 的 `coupon_consumption_tasks` 隨 order-service 刪除；MEMBER 投影改成同 transaction 事件並 backfill，刪除 `internal/legacy/couponconsumer`；投影同時接收退款事件，全額退款的訂單不算數，買家在該店沒有其他有效完成訂單就移出會員（D17）。
-- [ ] **B9 aftersales**
+- [ ] **B9 aftersales**：併入 B8（B8b），不建 `aftersales` 模組（ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D3）；以下範圍由 B8 子計畫承接。
   - 作品集範圍（Will 2026-11-23）：只做主線——買家取消（未出貨）→ 退款；買家申請退貨 → 賣家同意或拒絕 → 買家自寄並回填追蹤號碼 → 賣家確認收貨 → 退款；逾期由伺服器狀態機推進（賣家不回應、買家逾期未寄）。不做：平台介入裁決（`AfterSaleResolutionService`）與只為它存在的流程；部分退款只保留「指定金額，不超過可退上限」一種，不照搬各種變形。
   - 不改寫、直接刪（Will 2026-11-23）：平台建退貨物流單的 `ShipmentLabelConsumer`、`AfterSaleLabelRetryService`、`ShipmentCreationFailedConsumer`、`ReturnShipmentStatusConsumer`、`StorePickupTimeoutScheduler`，與 PayUni 特有的 `UnknownRefundFallbackConsumer`，以及只發營運告警的 `ReturnStuckAlertScheduler`（作品集沒有人值班接告警）；退貨改成買家自寄、回填追蹤號碼。退貨物流是買家自寄：買家填承運商與追蹤號碼，賣家確認收貨，不經物流商（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 2026-11-24 修訂；B3 不做，B9 開工時做）。
   - 取消、退款任務、優惠券補償在同一個 transaction 內完成。
@@ -493,7 +492,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 | 階段 | 狀態 | 備註 |
 |---|---|---|
 | 0 地基 | 進行中 | 已完成：0.1；0.2 的核心機制；0.3 的依賴方向、migration 與 query 隔離檢查；0.4 的 migration 套用器與 Atlas 開發設定；0.6 的 OpenAPI 規格與生成工具（2026-09-26 由 Connect 取代，規格改為現有 API 清單）；0.7 的 D9 gate；0.8 的盤點 gate；0.9 的本機環境；0.10 的指令檔；0.11 的 `backend-monolith` workflow（含 integration 測試）；0.5 的模組模板與 scaffold（2026-09-27，從 content 抽出）。單體統一使用 Postgres 18。前置修正：CodeMeta 的 Go 輸出從 `docs/` 移到 `internal/platform/codemeta`，因為中文目錄名不是合法的 import path，會讓根 module 無法建置 |
-| A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，決定見 ADR `2026-11-23-buyer-seller-a3-execution-decisions.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7 完成（2026-11-19：social、moderation 進單體、social-service 與 40 條社群 REST、6 條代行貼文路由刪除，四端改 Connect；決定見 ADR `2026-11-19-social-moderation-a7-execution-decisions.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，決定見 ADR `2026-11-23-review-im-crm-a6-execution-decisions.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。其餘 A5、A10 未開始（A9、A11 見各段）|
-| B Java 改寫 | 未開始 | |
+| A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，決定見 ADR `2026-11-23-buyer-seller-a3-execution-decisions.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7 完成（2026-11-19：social、moderation 進單體、social-service 與 40 條社群 REST、6 條代行貼文路由刪除，四端改 Connect；決定見 ADR `2026-11-19-social-moderation-a7-execution-decisions.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，決定見 ADR `2026-11-23-review-im-crm-a6-execution-decisions.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。A5 取消（2026-12-16，發票退場）；A10 未開始（A9、A11 見各段）|
+| B Java 改寫 | 進行中 | B1、B2、B3、B4、B6、B7 完成；B5、B10 取消；B8（含 B9 售後主線）規劃中（2026-12-16） |
 | C 收尾 | 未開始 | |
 | D 前端 client | 取消（2026-09-26） | 併進模組完成的定義，收尾在階段 C |

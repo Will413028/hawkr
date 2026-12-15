@@ -80,3 +80,7 @@
 - 主計畫：B5 標為已移除；模組表的 `productimport` 列取消（見 `2026-09-24-go-modular-monolith` 的對應修訂）。
 
 物流商已依 `2026-11-15-fulfillment-seller-managed-shipping.md` 退場（Java shipping、`payuni-webhook-service` 與 Uber 程式於 B3 刪除）；本檔提到的物流商只作歷史脈絡。
+
+## 修訂：電子發票移出範圍（2026-12-16，Will 決定）
+
+脈絡：B8 盤點時，訂單對舊 invoice-service 的依賴要決定處理方式。決策：不做台灣電子發票，invoice-service 與其路由、畫面、權限值整個退場，主計畫 A5 取消；細節與時機見 `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`。原決策段保留歷史。

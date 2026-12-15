@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 162 份 ADR：現行有效 126 份、已取代 36 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 163 份 ADR：現行有效 126 份、已取代 37 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-16 | [發票整個退場、售後主線併入 ordering：B8 前退場 invoice-service，B8／B9 合成一個階段](2026-12-16-invoice-retirement-and-aftersales-in-ordering.md) |  |
 | 2026-12-14 | [資料表佇列的共用政策放 `platform/workqueue`，嘗試次數模型對齊 River](2026-12-14-platform-workqueue-shared-queue-policy.md) |  |
 | 2026-12-14 | [證據快照由擁有內容的模組凍結，保全集中在 `platform/preservation`，保存期限依理由查表](2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md) |  |
 | 2026-12-06 | [後端改為 Go modular monolith：架構決策集（整合版）](2026-12-06-go-modular-monolith-consolidated.md) | accepted（整合並取代 `2026-09-24-go-modular-monolith.md` 的原決策與 11 則修訂；原檔保留歷史） |
@@ -125,7 +126,6 @@
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
 | 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) |  |
 | 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) |  |
-| 2026-09-18 | [電子發票服務（invoice-service）架構決策](2026-09-18-invoice-service-architecture.md) | accepted；ADR-01 superseded by `2026-09-24-go-modular-monolith.md`（獨立服務改為獨立模組，憑證邊… |
 | 2026-09-18 | [節假日資料的快取位置與覆蓋度監測方式](2026-09-18-holiday-cache-and-coverage-monitoring.md) |  |
 | 2026-09-12 | [逆向 leg 的分類器收回 canonical：`ReturnShippingRules` 取代 `PAYUNI_RETURN_*`](2026-09-12-return-leg-classifier-canonical.md) |  |
 | 2026-09-12 | [`InboundCapability` 的簽章改為 `InboundPayload`：raw bytes 必須到得了 adapter](2026-09-12-inbound-payload-raw-bytes.md) |  |
@@ -214,6 +214,7 @@
 | 2026-09-18 | [`payload_hash` 的 preimage 要涵蓋賣家實際看到的內容](2026-09-18-rfq-snapshot-hash-preimage.md) | superseded by `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`（原則「原像涵蓋賣家實際看到的內容」保留；載體由確認快… |
 | 2026-09-18 | [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 |
 | 2026-09-18 | [社群計數器走非同步 MQ delta，並保留一支收斂 reconciler](2026-09-18-mq-social-counter-async-delta.md) | superseded by 2026-10-23-social-counts-in-stats-tables.md（social 搬進單體，計數改存 stats 表、trigger 同 transac… |
+| 2026-09-18 | [電子發票服務（invoice-service）架構決策](2026-09-18-invoice-service-architecture.md) | superseded by `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（Will 2026-12-16… |
 | 2026-09-18 | [IM 即時通訊：投遞策略與連線架構](2026-09-18-im-websocket-delivery-architecture.md) | superseded by 2026-11-22-im-realtime-delivery-connect-streaming.md |
 | 2026-09-18 | [成交溫度計 v1 的 outcome 定義與色帶依據](2026-09-18-deal-temperature-outcome-definition.md) | superseded by `2026-10-27-general-ecommerce-scope-cut.md`（D2：報價只看供應商報的價，成交溫度計與 pricebook 行情一併刪除） |
 | 2026-09-18 | [結帳：免運判定基準與運費服務降級策略](2026-09-18-checkout-free-shipping-and-degradation.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |

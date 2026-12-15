@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted；ADR-01 superseded by `2026-09-24-go-modular-monolith.md`（獨立服務改為獨立模組，憑證邊界列為接受的代價）。遷移計畫 A5 落地前，現行程式仍依本檔運作 |
+| 狀態 | superseded by `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（Will 2026-12-16：不做台灣電子發票，invoice-service 整個退場，不改寫成模組）；原決策段保留歷史 |
 | 領域 | fulfillment |
 | 日期 | 2026-09-18 |
 | 影響範圍 | `services/invoice-service`、`api/proto/invoice`、order／payment／aftersales／shipping／notification 的介接面 |
