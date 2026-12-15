@@ -54,7 +54,7 @@ B8 要把 Java order-service 改寫成 Go `ordering` 模組。開工盤點（dev
 
 - B8 前的退場步驟完成後，`rg -l -i invoice backend/internal backend/services website admin` 只剩 legacy invoice proto 與其生成物；B8a 完成後為零。
 - `backend/internal/arch` 的模組表沒有 `invoice`、`aftersales`、`finance`。
-- B8b 完成後，取消、退貨、退款在 `ordering` 單一狀態機內，退款經 payment `RequestRefund`，券補償同 transaction 呼叫 coupon。
+- B8b 完成後，取消、退貨、退款在 `ordering` 單一狀態機內，退款經 payment `CreatePaymentRefund`（`RequestKey` 冪等），券補償同 transaction 呼叫 coupon。
 
 ## 撤銷條件
 
