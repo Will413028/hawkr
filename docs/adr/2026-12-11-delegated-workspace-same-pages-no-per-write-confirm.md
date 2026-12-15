@@ -6,7 +6,7 @@
 | 領域 | frontend |
 | 日期 | 2026-12-11 |
 | 影響範圍 | website `features/delegated-operations`（`OperationConfirmDrawer`、`OperationEndDialog`、`DelegatedSellerDataProvider`）、`lib/seller-data/scope.tsx`、`features/seller-center/**`、`features/seller/**` |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D77；`2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`；`2026-12-10-delegated-access-same-resource-service.md` |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D77；`2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`；`2026-12-10-delegated-access-same-resource-service.md` |
 
 ## 脈絡
 

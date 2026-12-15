@@ -394,13 +394,14 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 物流 port 與真實 adapter：觸發是決定上線並簽物流合約（ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 修訂 D3）。
     - B1 的託運單 `PutSecure` 接線：已作廢（見 B1 段）。
 - [x] **B4 catalog**（完成，B4-0 到 B4-7）
-  - 計畫與進度見 `backend/docs/plans/2026-11-24-b4-catalog.md`（B4-7d 的 design-review 與 CI 結果出來前保留，之後依 `backend/docs/plans/README.md` 刪除）；決定見 ADR `docs/adr/2026-11-24-catalog-from-scratch-design.md` 與該計畫的決定表；沿用盤點見 `backend/internal/modules/catalog/CARRYOVER.md`。
+  - B4-0 到 B4-7 全部完成（2026-12-15，B4-7 為 PR #636–#641）。B4 計畫與附件已依 `backend/docs/plans/README.md` 刪除：決定在 ADR `docs/adr/2026-11-24-catalog-from-scratch-design.md`（D1–D20）、`docs/adr/2026-12-14-platform-workqueue-shared-queue-policy.md`、`docs/adr/2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md`、`docs/adr/2026-12-14-product-restriction-measures-visibility-and-categories.md`、`docs/adr/2026-12-14-content-match-repost-detection.md`、`docs/adr/2026-12-15-catalog-write-model-and-connect-contract-decisions.md`、`docs/adr/2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md`，以及代行、冪等、錯誤句子、後台商品頁等同期 ADR（索引 `docs/adr/index.md`）；現行行為在 `backend/docs/modules/catalog.md` 等模組規格；沿用盤點見 `backend/internal/modules/catalog/CARRYOVER.md`。計畫全文、決定表與進度紀錄經 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md` 查歷史，附件在同一 commit 的 `./backend/docs/plans/2026-11-24-b4-catalog/`。
   - 搬回主計畫的延後項（各帶觸發）：
     - A10：代行理由碼的 `caseReferenceRequired` 旗標與 admin `model.ts` 的可空 `caseReference`（三個理由碼都必填，旗標已恆為 true）。觸發：A10 開工。已併入下方 A10 條。
     - A10：6b2a3 延後的稽核 `idempotency_key`、舊 gRPC 代行 RPC 與 gateway `/delegated-operations/*` 路由。觸發：A10 移除 gateway 代行工作區。已併入下方 A10 條。
     - B8：ordering 在結帳時登記自己的媒體引用。觸發：B8 開工。已併入 B8 條。
     - Stage C：各模組 migration 壓成一個 baseline 的條目已含 catalog。
     - 其餘延後項（沿自子計畫，觸發不變）：D5 未改寫的端點（有畫面需要）；admin 新增／刪除分類（有分類管理畫面）；`RELEVANCE` 排序成本（量測到搜尋延遲超預算或低選擇性關鍵字退化，改 GiST `<<->` 或搜尋引擎，D15）；搜尋列表與總數不在同一快照（搜尋效能量測，或使用者看到件數與列表不一致）；D35 DSA statement-of-reasons 大類對應（要出透明度報告或服務歐盟用戶）；D44 TERREG 下架令與 NCMEC 通報步驟（服務歐盟用戶）；D38 事件維護的 `buyer_visible` 旗標（引入獨立搜尋索引時重議）；social／im／review 快照路徑改造（下一個新內容種類加入措施時）；D48 跨賣家觸發（開放權利人通報）；D62 商品 sitemap（上線前 SEO 工作，前置是公開商品 keyset 路徑與規模驗證）；D96 庫存頁逐 SKU 週銷量分析（B8 提供逐 SKU 週銷量）；procurement migration 取消舊格式時未取消進行中的 `CLARIFICATION_RESUME` run（上線前任何需要保留 procurement 資料的 migration）。
+    - website `pnpm architecture:check`：B4 收尾已修掉過期的 `components/ui/Badge.tsx`（從未存在），檢查可以跑完，但回報 8 個既有的分層違規（`lib/` 往 `features/` 的向上 import 5 處、`app/` 路由內的相對 import 1 處、測試 import `app/` 2 處），不在 CI。觸發：把這個檢查接進 CI 時一併整理（需搬 `couponAvailability`、`sellerAgreements.gen` 等）。
     - 補測缺口：review 評分佇列沒有 crash 後重新認領的測試。擁有者：下一次改 `internal/platform/workqueue`。
     - 設計審查覆蓋缺口：2026-12-15 已補審 evidence、collection、screen 並對 Java 原始碼核對 CARRYOVER；發現由 B4-7f 處理。
     - ShippingTemperature 與 `product.proto` 的 `temperature`：擁有者 B8，移除條件是 Java order-service 刪除（見 B8 條與 catalog CARRYOVER）。

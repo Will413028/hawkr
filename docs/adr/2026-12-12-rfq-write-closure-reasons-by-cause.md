@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-12 |
 | 影響範圍 | `api/hawkr/common/v1alpha1/error_reason.proto`、`api/hawkr/procurement/v1alpha1/procurement.proto`、procurement 的 `sellerside`、`quote`、`reply`、`httpapi/sellerprocurement`、`httpapi/buyerprocurement`、website 採購助理 |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D84、B4-6b2a3c2；ADR `2026-12-12-error-sentence-belongs-to-reason.md` |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D84、B4-6b2a3c2；ADR `2026-12-12-error-sentence-belongs-to-reason.md` |
 
 ## 脈絡
 
@@ -58,7 +58,7 @@ A 是業界基線，偏離它的約束都是 self-imposed。未上線時拆 reas
 
 ## 修訂（2026-12-12，Will）
 
-同一原則套用到 c2 batch 4（計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D88、D89）：
+同一原則套用到 c2 batch 4（原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D88、D89）：
 
 - D88：`CRM_TAG_LIMIT` 原本同時代表店家標籤上限與單一客戶標籤上限，兩者上限值與 client 的處置不同（刪店家標籤，或移除這位客戶的標籤）。拆成 `CRM_STORE_TAG_LIMIT`、`CRM_CUSTOMER_TAG_LIMIT`，舊值 reserved。不選：維持一個 reason 配不帶數字的中性句（client 無法分辨要清哪一邊）。
 - D89：`REVIEW_NOT_REPLYABLE` 拆分，見 `2026-11-23-review-im-crm-a6-execution-decisions.md` 的修訂段。

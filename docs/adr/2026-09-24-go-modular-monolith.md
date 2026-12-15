@@ -424,7 +424,7 @@
 
 物流商已依 `2026-11-15-fulfillment-seller-managed-shipping.md` 退場（Java shipping、`payuni-webhook-service` 與 Uber 程式於 B3 刪除）；本檔提到的物流商只作歷史脈絡。
 
-## 修訂：content 依賴 catalog、catalog 不依賴 fulfillment（2026-11-27，Will；計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-4b）
+## 修訂：content 依賴 catalog、catalog 不依賴 fulfillment（2026-11-27，Will；原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） B4-4b）
 
 - `content` 的依賴加 `catalog`：banner 的商品目標在建立與換掉時經 catalog 的 `PublicProduct` 確認公開可見，目標是 UUID；方向與貼文目標相同（content 依賴被指向的模組，catalog 不得依賴 content）。
 - `catalog` 的依賴拿掉 `fulfillment`：配送方式與運費不在 catalog（B4 計畫 D10），單體沒有 `fulfillment` 模組（`2026-11-15-fulfillment-seller-managed-shipping.md`），catalog 也沒有 import 它。

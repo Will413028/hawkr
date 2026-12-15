@@ -166,7 +166,6 @@ describe("localizeHref", () => {
 			"/icon.svg",
 			"/placeholders/avatar.svg",
 			"/brand/wordmark.svg",
-			"/templates/hawkr_import_template.csv",
 			"/_next/static/chunks/main.js",
 		]) {
 			expect(localizeHref(href, "en"), href).toBe(href);

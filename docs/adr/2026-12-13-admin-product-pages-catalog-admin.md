@@ -6,7 +6,7 @@
 | 領域 | catalog |
 | 日期 | 2026-12-13 |
 | 影響範圍 | `api/hawkr/admin/catalog/v1alpha1/catalog.proto`、`api/hawkr/admin/seller/v1alpha1/seller.proto`、`backend/internal/modules/catalog`、`backend/internal/modules/seller`、`admin/src/app/admin/products`、merchants 詳情頁、首頁 KPI |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D93、B4-6b4 |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D93、B4-6b4 |
 
 ## 脈絡
 
@@ -58,7 +58,7 @@ B4-6b4 把 admin 商品頁從舊 REST 改走 `CatalogAdminService`。舊頁欄�
 
 ## 相關
 
-- 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D10、D17、D63、D93
+- 原 B4 計畫 D93（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`）；ADR `2026-11-24-catalog-from-scratch-design.md` D10、D17、`2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md` D63
 - `docs/conventions/api-design-guidelines-connect.md`
 - 決策簡報：簡報未進版控；要點已摘於本檔
 - Google AIP-231 BatchGet：https://google.aip.dev/231

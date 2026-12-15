@@ -75,7 +75,7 @@ River 排程，每 15 分鐘一次、啟動即跑、單次嘗試上限 10 分鐘
 
 discovery 根套件只回傳依 `position` 排序的版面資料，不讀取商品。`ListHomeBlocks` 的 HTTP 傳輸層以最多 `MaxHomeBlocks` 個並行讀取，逐段呼叫 `httpapi/catalog.Public.CollectionFirstPage`，傳入集合 UUID 與固定第一頁大小 20；這沿用 catalog 的 clock、`Presenter.Summaries`、集合游標編碼與公開可見性規則（D38）。回傳的 `next_page_token` 可直接交給 catalog `ListProducts` 搭配同一 `collection_id` 繼續讀取。集合已不存在或第一頁沒有商品時，略過該段且不標記 `partial`；其他集合讀取錯誤會記錄 warning、略過該段並設 `partial=true`。若所有集合區塊都因非 not-found 錯誤讀取失敗，整個 RPC 回 `Unavailable`。網站不得快取 `partial=true` 的回應。`RECOMMENDED_SELLERS` 與 `POSTS` 只回種類、標題與介紹，資料由既有 RPC 讀取。`ListHomeBlocks` 依 `Accept-Language` 回傳對應標題與介紹，遵循多語系 ADR 的既有本地化內容方式。
 
-初版九段 seed 的順序與文字依 `backend/docs/plans/2026-11-24-b4-catalog/b4-6b1c2-home-shelves-brief.md`「初版首頁區塊」；第 4 段是推薦店家、第 9 段是貼文。
+初版九段 seed 的順序與文字依 migration `backend/internal/modules/discovery/db/migrations/20261209180000_home_blocks_seed.sql`；第 4 段是推薦店家、第 9 段是貼文。
 
 ## 8. 已知限制
 

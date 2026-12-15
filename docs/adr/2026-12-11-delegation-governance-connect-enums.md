@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-11 |
 | 影響範圍 | `backend/internal/modules/delegation`（`AuditAction`、`Capability`、CHECK）、`backend/internal/httpapi/delegation` 與各模組代行宣告表、新的 `api/hawkr/admin/delegation/v1alpha1`、gateway `/delegated-operations/**` 治理路由、`backend/api/proto/account/delegation.proto` 治理 RPC、`internal/legacy/delegationservice`、`backend/pkg/delegation`、CodeMeta `DelegationAuditAction`／能力段、Java `DelegationAuditAction.java`、admin `features/delegated-operations` 與 `lib/codemeta/generated.ts`、website `features/delegated-operations/labels.ts` |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D78、B4-6b2a4；ADR `2026-12-10-delegated-access-same-resource-service.md`（D74、D75） |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D78、B4-6b2a4；ADR `2026-12-10-delegated-access-same-resource-service.md`（D74、D75） |
 
 ## 脈絡
 
@@ -50,7 +50,7 @@ D74 讓代行走店主的資源 service，要新增稽核動作 `PRODUCT_DELETE`
 
 ## 後續
 
-- 已移至計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6b2a4（拆子步驟：契約與後端、admin 改接、刪舊路徑與副本）。
+- 已完成於 B4-6b2a4（拆子步驟：契約與後端、admin 改接、刪舊路徑與副本）。
 - 主計畫 A10 的「session 與稽核資料留在 identity」改寫、治理部分標為已由 B4-6b2a4 承接：同上計畫。
 
 ## 撤銷條件

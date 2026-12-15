@@ -6,6 +6,8 @@
 
 product-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模組完成的定義」）：ID 方案、extension、套件、共用 helper、舊的檢查邏輯、schema 慣例、CodeMeta 的值域與錯誤碼。從零設計會不同的，完成前提出來決定。對外 API（舊 gateway 的 handler）的機制在下一節。
 
+表內 CD1–CD11 是 B4 計畫附件 `defects.md` 的缺陷編號（附件已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/defects.md`）；每個缺陷的處置都已落在對應列與 `backend/docs/modules/catalog.md`。
+
 <!-- 空的那一列要換成真正的內容：TestEveryMovedModuleHasACarryOverAudit 在任何一格空白時失敗。 -->
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |

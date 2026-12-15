@@ -70,5 +70,5 @@
 
 - `docs/adr/2026-09-27-delegation-module.md`（原決策與修訂全文）
 - `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md`（A7-D22、A7-D25、A7-D26、A7-D27）
-- `backend/docs/plans/2026-11-24-b4-catalog.md`（B4-6a2）
+- `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`（B4-6a2；計畫已刪除）
 - `backend/docs/modules/delegation.md`

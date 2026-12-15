@@ -6,7 +6,7 @@
 | 領域 | frontend |
 | 日期 | 2026-12-13 |
 | 影響範圍 | `website/features/seller-center/inventory/`、`backend/internal/httpapi/catalog/errors.go`、`backend/internal/modules/catalog`（`SuggestedSafetyStock`、`internal/text`）、`backend/docs/modules/catalog.md` |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D96、B4-6b3；ADR `2026-09-25-optimistic-concurrency-etag.md`、`2026-12-06-multi-locale-architecture-consolidated.md` |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D96、B4-6b3；ADR `2026-09-25-optimistic-concurrency-etag.md`、`2026-12-06-multi-locale-architecture-consolidated.md` |
 
 ## 脈絡
 

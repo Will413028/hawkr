@@ -2,12 +2,14 @@
 
 # ADR 索引
 
-共 156 份 ADR：現行有效 120 份、已取代 36 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 162 份 ADR：現行有效 126 份、已取代 36 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-14 | [資料表佇列的共用政策放 `platform/workqueue`，嘗試次數模型對齊 River](2026-12-14-platform-workqueue-shared-queue-policy.md) |  |
+| 2026-12-14 | [證據快照由擁有內容的模組凍結，保全集中在 `platform/preservation`，保存期限依理由查表](2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md) |  |
 | 2026-12-06 | [後端改為 Go modular monolith：架構決策集（整合版）](2026-12-06-go-modular-monolith-consolidated.md) | accepted（整合並取代 `2026-09-24-go-modular-monolith.md` 的原決策與 11 則修訂；原檔保留歷史） |
 | 2026-11-15 | [跨專案文件放根目錄 `docs/`，文件裡的路徑一律從 repo 根目錄起算](2026-11-15-root-docs-and-repo-root-paths.md) |  |
 | 2026-11-14 | [後台動作的紀錄放在平台層：每個後台寫入在領域變更的同一個 transaction 內留一筆](2026-11-14-platform-admin-audit-log.md) |  |
@@ -93,6 +95,8 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-15 | [catalog 的寫入規則與 Connect 契約：內容上限、狀態切換、庫存調整、批次下架、Postgres 擴充清單](2026-12-15-catalog-write-model-and-connect-contract-decisions.md) |  |
+| 2026-12-14 | [商品限制措施：買家可見性是內嵌的單一標準條件，政策類別用單一適用表，措施只收申覆](2026-12-14-product-restriction-measures-visibility-and-categories.md) |  |
 | 2026-12-13 | [admin 商品頁改用 CatalogAdminService：只顯示識別、擁有者與狀態，別的領域資料以引用取得](2026-12-13-admin-product-pages-catalog-admin.md) |  |
 | 2026-12-09 | [公開商品的供貨狀態：有貨、暫時缺貨、已停售三值，由伺服器決定](2026-12-09-public-product-availability-states.md) |  |
 | 2026-11-24 | [catalog 模組從零設計：庫存、商品模型、分類與邊界](2026-11-24-catalog-from-scratch-design.md) |  |
@@ -134,6 +138,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-14 | [重新上架偵測：平台共用指紋庫、兩級命中、非同步比對加統一可見性閘門](2026-12-14-content-match-repost-detection.md) |  |
 | 2026-11-19 | [social、moderation 遷移 A7 的執行決定：不寫往舊服務的橋、封鎖依觀看者、公開讀取依憑證不快取、措施帶內容快照](2026-11-19-social-moderation-a7-execution-decisions.md) |  |
 | 2026-10-23 | [社群計數存在獨立的 stats 表，由 trigger 在同一個 transaction 維護，外部事實改變時重算，每日對帳](2026-10-23-social-counts-in-stats-tables.md) |  |
 | 2026-10-17 | [社群互動者的身分：記成 (kind, id)，店家身分只用在回應自己的內容，由伺服器依資源推導](2026-10-17-social-actor-identity.md) |  |
@@ -175,6 +180,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-15 | [買家端商品列表：載入更多翻頁、有上限的搜尋總數、卡片欄位、首頁由伺服器區塊組成](2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md) |  |
 | 2026-12-13 | [賣家商品列表：完整編輯只有一個編輯頁，列上的快速動作各走單一欄位的 API，列表不顯示 hashtag](2026-12-13-seller-product-list-field-scoped-quick-actions.md) |  |
 | 2026-12-13 | [賣家庫存頁只做查看與調整，庫存比對失敗回 VERSION_CONFLICT 並附目前數量](2026-12-13-inventory-page-operational-stock-conflict-reason.md) |  |
 | 2026-12-11 | [代行工作區：與店主同一套頁面，不逐筆確認，差異只用權限表達](2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md) |  |

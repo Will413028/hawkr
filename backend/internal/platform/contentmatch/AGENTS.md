@@ -29,4 +29,4 @@ schema `contentmatch`。`bank_entries` 保存每個受處分內容圖片的 PDQ�
 
 ## 決策紀錄
 
-D47–D53 與 B4-5g1a 規格見 `backend/docs/plans/2026-11-24-b4-catalog.md`、`backend/docs/plans/2026-11-24-b4-catalog/b4-5g-brief.md`。
+決策見 ADR `docs/adr/2026-12-14-content-match-repost-detection.md`，行為規格見 `backend/docs/modules/contentmatch.md`。
