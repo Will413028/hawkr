@@ -62,6 +62,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
       - run: pnpm run lint
+      - name: 分層依賴方向
+        run: pnpm run architecture:check
       - name: 三端 design token 與契約一致
         run: pnpm run design:check
       - name: 色彩對比（contrast.py）
