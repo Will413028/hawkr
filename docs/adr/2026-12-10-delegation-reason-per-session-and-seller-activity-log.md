@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-10 |
 | 影響範圍 | `api/hawkr/common/v1alpha1/delegated_operation.proto`、social 與 catalog 的代行寫入、`backend/internal/modules/delegation`（session、稽核列、冪等雜湊）、`backend/internal/modules/notification`（`delegationOperationCompleted`）、admin 建立代行 session 的表單、website `OperationConfirmDrawer` 與賣家中心 |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D76；`2026-12-10-delegated-access-same-resource-service.md` |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D76；`2026-12-10-delegated-access-same-resource-service.md` |
 
 ## 脈絡
 
@@ -44,7 +44,7 @@
 ## 後續
 
 - social 的 `SocialDelegatedService` 仍是獨立 service（請求只剩 `request_id`），收斂成店主 service 列在計畫「延後」。
-- 已移至計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6b2a1（理由移到 session、刪逐筆欄位）與 B4-6b2f（賣家活動頁與結束摘要）。
+- 已完成於 B4-6b2a1（理由移到 session、刪逐筆欄位）與 B4-6b2f（賣家活動頁與結束摘要）。
 
 ## 撤銷條件
 

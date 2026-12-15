@@ -65,7 +65,7 @@ review、im、crm 三個舊服務（34 支 RPC、7 張表、14 列事件、33 �
 
 ## 修訂（2026-12-12，Will）
 
-5b 原寫「店主遇隱藏得 `REVIEW_NOT_REPLYABLE`」，實作把評價被隱藏、作者已停用、店家回覆被下架三種原因都回這一個 reason，違反「一個 reason 一個原因」（`docs/adr/2026-12-12-rfq-write-closure-reasons-by-cause.md` 的原則，計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D89）。改為：
+5b 原寫「店主遇隱藏得 `REVIEW_NOT_REPLYABLE`」，實作把評價被隱藏、作者已停用、店家回覆被下架三種原因都回這一個 reason，違反「一個 reason 一個原因」（`docs/adr/2026-12-12-rfq-write-closure-reasons-by-cause.md` 的原則，原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D89）。改為：
 
 - 作者已停用：店主得 not_found（店家讀取本來就排除停用買家，評價列會被清除，不洩漏也沒有可處理的事）。
 - 評價被平台隱藏：`REVIEW_HIDDEN`。

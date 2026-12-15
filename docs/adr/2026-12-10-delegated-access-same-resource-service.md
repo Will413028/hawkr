@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-10 |
 | 影響範圍 | `api/hawkr/catalog/v1alpha1/catalog.proto`（`SellerCatalogAppService`、`CatalogDelegatedService`）、`backend/internal/httpapi/catalog`、`backend/internal/httpapi/delegation`、`backend/internal/modules/delegation`（能力）、`docs/conventions/api-design-guidelines-connect.md` §二、website 的代行商品頁與 `/adm/api/products/**` |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D74、D75（推翻 D9 的服務形狀、API 規範的依角色分 service） |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D74、D75（推翻 D9 的服務形狀、API 規範的依角色分 service） |
 
 ## 脈絡
 
@@ -44,7 +44,7 @@ B。先做 catalog（B4-6b2 之前插入的契約步驟）：
 
 ## 後續
 
-- 已移至計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` B4-6b2 子步驟：契約、interceptor、能力與 API 規範 §二的改寫。
+- 已完成於 B4-6b2：契約、interceptor、能力與 API 規範 §二的改寫。
 - social、media、seller 的收斂：觸發條件為下次改到該模組的代行功能。
 
 ## 撤銷條件

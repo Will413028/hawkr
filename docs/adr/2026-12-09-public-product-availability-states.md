@@ -6,7 +6,7 @@
 | 領域 | catalog |
 | 日期 | 2026-12-09 |
 | 影響範圍 | `api/hawkr/catalog/v1alpha1/catalog.proto`（`ProductAvailability`）、`api/hawkr/buyer/v1alpha1/buyer.proto`（收藏卡片、`SubscribeRestock`）、`backend/internal/httpapi/catalog`、`backend/internal/modules/buyer`、`backend/internal/platform/uitext/catalog`、website 商品頁、卡片與 JSON-LD |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D70、B4-6b1c4；D24 Q10（下架商品頁保留）、Q14（公開訊息不帶賣家狀態） |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D70、B4-6b1c4；D24 Q10（下架商品頁保留）、Q14（公開訊息不帶賣家狀態） |
 
 ## 脈絡
 

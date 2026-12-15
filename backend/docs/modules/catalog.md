@@ -1,6 +1,6 @@
 # catalog 模組行為規格
 
-本文是單體 `catalog` 模組行為的唯一來源：商品、規格（選項軸與 SKU）、庫存與平台分類樹。步驟與決策在 `backend/docs/plans/2026-11-24-b4-catalog.md`（D1–D20），Java product-service 的盤點在同名目錄。實作隨 B4 各子步驟增加；本文只寫已實作的部分，其餘標明步驟。
+本文是單體 `catalog` 模組行為的唯一來源：商品、規格（選項軸與 SKU）、庫存與平台分類樹。決策在 ADR `docs/adr/2026-11-24-catalog-from-scratch-design.md` 與 `docs/adr/2026-12-15-catalog-write-model-and-connect-contract-decisions.md`，沿用盤點在 `backend/internal/modules/catalog/CARRYOVER.md`。實作隨 B4 各子步驟增加；本文只寫已實作的部分，其餘標明步驟。
 
 ## 1. 範圍與公開介面
 
@@ -39,7 +39,7 @@
 
 ## 4. 分類
 
-- 種子在 migration `catalog_taxonomy_seed`：10 個頂層分組、52 個葉節點，來源與對照見 `backend/docs/plans/2026-11-24-b4-catalog/taxonomy-draft.md`。ID 由 Shopify ID 決定（頂層由 `top:<zh-TW 名稱>`），各環境相同。
+- 種子在 migration `catalog_taxonomy_seed`：10 個頂層分組、52 個葉節點，每個葉節點對照的 Shopify 分類 ID 在該 migration。ID 由 Shopify ID 決定（頂層由 `top:<zh-TW 名稱>`），各環境相同。
 - 沒有執行期寫入與管理畫面；要改分類就加 migration。新增子層或受管制品類前先做資格審核（ADR general-ecommerce-scope-cut）。
 - `IsLeafCategory`：分類存在、有上層、沒有子節點。商品只能掛葉節點。
 

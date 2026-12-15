@@ -6,7 +6,7 @@
 | 領域 | frontend |
 | 日期 | 2026-12-13 |
 | 影響範圍 | `website/features/seller-center/products/`、`website/features/seller-center/inventory/InventoryPage.tsx`、`website/features/product-editor/` |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D95、B4-6b2d、B4-6b3；ADR `2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md` |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D95、B4-6b2d、B4-6b3；ADR `2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md` |
 
 ## 脈絡
 

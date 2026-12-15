@@ -133,7 +133,6 @@ for (const path of codeFiles) {
 
 const tailwindConvertedUi = [
 	"components/ui/Button.tsx",
-	"components/ui/Badge.tsx",
 	"components/ui/Chip.tsx",
 	"components/ui/Card.tsx",
 ];

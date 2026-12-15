@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-11 |
 | 影響範圍 | 新的共用冪等元件（`backend/internal/platform` 或 `httpapi` 層）、`backend/internal/httpapi/catalog`、`backend/internal/modules/catalog`（`products.request_id`、`stock_operations` 的店家鍵、`ErrCreateReplayed`、`ErrStockReplayed`）、`backend/internal/modules/delegation`（`operation_replays`、稽核列的冪等鍵）、之後併入店主 service 的 social、media |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D79、B4-6b2a3b；ADR `2026-12-10-delegated-access-same-resource-service.md`（D74） |
+| 相關 | 原 B4 計畫 D79–D81、D86、D101（計畫已刪除，內容併入本 ADR）；ADR `2026-12-10-delegated-access-same-resource-service.md`（D74） |
 
 ## 脈絡
 
@@ -62,6 +62,13 @@ D74 讓代行走店主的 `SellerCatalogAppService` 後（B4-6b2a3），同一�
 
 D86：重播的稽核列用獨立的結果值 `REPLAYED`，不再記 `SUCCEEDED`。原因：重播沒有執行寫入，記成 `SUCCEEDED` 會讓稽核的成功列數與實際寫入數不符，也分不出哪些列是重送；重播存下的業務錯誤也記 `REPLAYED`，不是 `FAILED`（`FAILED` 只留給實際發生的拒絕與失敗）。`REPLAYED` 列照舊複製同店同 `request_id` 最早一列 `SUCCEEDED` 的資源、名稱、版本與批次品項，第一次是失敗、沒有 `SUCCEEDED` 列時不複製。不選：維持 `SUCCEEDED`（無法區分執行與重播）；重播不記列（稽核要求每次嘗試都記錄）。
 
+## 修訂（2026-12-11 至 2026-12-15，Will）
+
+- D80（2026-12-11）：social 代行貼文寫入也改走這個元件，同步刪除 delegation 的舊重播路徑；social 模組自己的 `request_id` 留到併入店主 service 時處理。不選：舊重播路徑留到 social 併入（新舊兩套並存）。
+- D81（2026-12-11）：「同 key 仍在處理中」回 `ABORTED`，附新的 `ErrorReason` `REQUEST_IN_PROGRESS` 與 `RetryInfo`；`@hawkr/api` 的 `connect/retry` 遇到它退避後以同一個 `request_id` 重送（IETF idempotency-key 草案對處理中請求回 409 並稍後重試、Stripe 409 可重試同形）。不選：只加 reason 不重試；不帶 reason。
+- D101（2026-12-15）：social 與 media 併入店主 service 後，social 寫入的 `request_id` 必填，模組層的冪等（`request_id`、`request_hash`）移除，只留這個 API 層元件；media 建立上傳 session 維持非冪等（比照 S3 CreateMultipartUpload：每次呼叫得到新的 upload），重複建立留下的未完成 session 由 reclaim job 清理。不選：social 模組層冪等留下（回到兩層，本 ADR 的原問題）。
+- 原決策段保留歷史。
+
 ## 撤銷條件
 
 - 出現代行與店主必須隔離冪等範圍的法遵或安全要求。
@@ -69,5 +76,5 @@ D86：重播的稽核列用獨立的結果值 `REPLAYED`，不再記 `SUCCEEDED`
 
 ## 相關
 
-- 計畫：`backend/docs/plans/2026-11-24-b4-catalog.md` D79、B4-6b2a3b
+- 原 B4 計畫 D79–D81、D86、D101、B4-6b2a3b、B4-7c（計畫已刪除，經 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md` 查歷史）
 - ADR：`2026-12-12-error-sentence-belongs-to-reason.md`（重播的業務錯誤依當次語系重組）、`2026-12-10-delegated-access-same-resource-service.md`、`2026-12-08-delegation-module-consolidated.md`（代行 Connect 的冪等與鎖順序段由本 ADR 取代冪等部分）

@@ -6,7 +6,7 @@
 | 領域 | catalog |
 | 日期 | 2026-11-24（Will 決定，全部照建議） |
 | 影響範圍 | 單體 `catalog`（新）、`seller`、`buyer`、`review`、`content`、`social`、`discovery`、`procurement`；`internal/legacy`；gateway 商品路由；website、admin、buyer-app、seller-app 的商品畫面 |
-| 執行計畫 | `backend/docs/plans/2026-11-24-b4-catalog.md`；選項全文與業界來源在 `backend/docs/plans/2026-11-24-b4-catalog/decision-brief.md`（D1–D20） |
+| 執行計畫 | 原 B4 計畫（已刪除）；選項全文與業界來源在已刪除的 `decision-brief.md`（D1–D20）；兩者經 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md` 與 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/decision-brief.md` 查歷史 |
 
 ## 脈絡
 
@@ -26,10 +26,10 @@ Java product-service 改寫成單體的 catalog 模組。每個沿用的機制�
 | D2 | 庫存在 SKU；每次變動寫 `catalog.stock_movements`（呼叫方冪等鍵 UNIQUE），同 transaction 先插帳本再條件扣減；歸還只帶冪等鍵、累計不超過原扣減；下單即扣、逾時歸還由 ordering 觸發。基準：Shopify inventory adjustments、Square inventory changes、蝦皮下單扣庫存 | 保留模型（on_hand／committed／available，Shopify、Amazon）：單倉自寄沒有可靠的出貨扣減點，多一個狀態沒有使用者價值。照 Java 先查再扣：併發雙扣（CD1）、歸還信任呼叫方（CD2） |
 | D3 | 銷量、收藏數、評分反正規化在商品上，由事實擁有者在同 transaction 更新：buyer 收藏經 in-process 事件，事件帶 buyer 重算後的絕對值（計數是快取，真值在擁有者，DDIA 第 11 章的衍生資料做法）；review 呼叫 `SetRating` 傳重算後的絕對值；銷量 B8 前由 `catalogconsumer` 以 `order_no` 冪等 | 讀取時跨 schema 聚合：無法建排序索引。±1 MQ＋去重表：亂序與下限截斷造成漂移（CD3–CD5） |
 | D4 | Connect 依角色分公開、買家、賣家、後台、代行 service；店家由憑證推導；寫入以 `request_id` 冪等；並發用 etag | 單一 service：違反 API 規範。沿用 `store_id` 參數與 `version`：CD9 與兩套並發機制 |
-| D5 | 四端都沒有呼叫的端點與 RPC（`client-inventory.md` §6.5）不改寫，隨 Java 刪 | 照搬：為沒有消費者的端點寫契約與測試 |
+| D5 | 四端都沒有呼叫的端點與 RPC（已刪除的附件 `client-inventory.md` §6.5，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/client-inventory.md`）不改寫，隨 Java 刪 | 照搬：為沒有消費者的端點寫契約與測試 |
 | D6 | 商品、SKU、分類用 UUIDv7；content banner 的商品動作同時改 UUID | 沿用 TSID＋BIGSERIAL：同聚合兩種方案（CD10） |
 | D7 | 商品可見性＝賣家狀態 ∧ 無有效 seller 措施 ∧ 店家可曝光（`seller.pub_exposable_stores`）；措施不寫進商品；`seller_deleted_at` 與停權快照不帶 | 把他模組狀態複製進商品欄：雙寫與漂移 |
-| D8 | 平台擁有固定分類法：我們自己的兩層使用者分組（初版 10 個頂層、52 個葉節點，`backend/docs/plans/2026-11-24-b4-catalog/taxonomy-draft.md`），每個葉節點對照一個 Shopify Standard Product Taxonomy 節點（`shopify_taxonomy_id` 字串；Shopify 各分類深度不一，無法直接照搬結構）；以版本化種子資料定義；內部 UUIDv7；名稱 `LocalizedText`（多語 ADR）；商品掛葉節點；不做即時 CRUD 與審核頁；初版不放受管制品類（食品、彩妝保養、保健醫療、菸酒，範圍裁切 ADR 的重評條件）。基準：蝦皮、momo 前台類目自訂並對照 Google 類目；Amazon gated categories | 照搬 CRUD＋審核：沒有營運人員，且現有審核頁送錯路徑（CD11）。照 Shopify 結構：深度 2–4 層不一，使用者分組不一致。自編不對照：沒有對外穩定 ID |
+| D8 | 平台擁有固定分類法：我們自己的兩層使用者分組（初版 10 個頂層、52 個葉節點，migration `backend/internal/modules/catalog/db/migrations/20261124173043_catalog_taxonomy_seed.sql`），每個葉節點對照一個 Shopify Standard Product Taxonomy 節點（`shopify_taxonomy_id` 字串；Shopify 各分類深度不一，無法直接照搬結構）；以版本化種子資料定義；內部 UUIDv7；名稱 `LocalizedText`（多語 ADR）；商品掛葉節點；不做即時 CRUD 與審核頁；初版不放受管制品類（食品、彩妝保養、保健醫療、菸酒，範圍裁切 ADR 的重評條件）。基準：蝦皮、momo 前台類目自訂並對照 Google 類目；Amazon gated categories | 照搬 CRUD＋審核：沒有營運人員，且現有審核頁送錯路徑（CD11）。照 Shopify 結構：深度 2–4 層不一，使用者分組不一致。自編不對照：沒有對外穩定 ID |
 | D9 | 代行商品路由在 B4 以 catalog 的 `CatalogDelegatedService` 實作，A10 只剩訂單 | 等 A10：B4 無法收尾。gateway 改打轉接：A10 就丟 |
 | D10 | catalog 不存配送方式、不依賴運費設定；SKU 的 `shipping_method` JSONB（`freeThreshold`、`feePayer`）與重量、長寬高不帶；`CalculateShippingOptions` 不搬（B3 刪）。同日修訂：原為「存啟用的配送方式代碼、經 fulfillment 驗證」，B3 前提重審改成出貨歸 ordering、運費設定每賣家一份歸 seller、不建 fulfillment（ADR `2026-11-15-fulfillment-seller-managed-shipping` 2026-11-24 修訂），只剩賣家自寄，代碼集合沒有內容。基準：Etsy、Shopify 的 shipping profile 屬於商店 | catalog 存配送代碼或運費規則：沒有內容、兩處擁有。保留重量尺寸：運費不依重量，沒有使用者 |
 | D11 | 溫層從值域來源刪除，`shipping_ambient.go` 整檔由 B4 刪；動 shipping 部分前與 B3 對齊 | gateway 繼續過濾：補丁留在錯的層 |
@@ -42,7 +42,7 @@ Java product-service 改寫成單體的 catalog 模組。每個沿用的機制�
 | D19 | SKU 有售價與可選原價（CHECK 原價大於售價），新台幣元整數；商品只留 `min_price`、`max_price`，同 transaction 重算；限時特價屬促銷。基準：Shopify `price`／`compareAtPrice` | Java 6 個區間欄：反正規化維護點多 |
 | D20 | catalog 提供結帳用商品快照（名稱、規格名、單價、主圖 key、店家、etag），訂單自存，以 etag 偵測下單時價格已變；商品上的分類名稱快照刪除。基準：Shopify order line item 快照 | 商品版本化：每次編輯留版本，只為訂單顯示 |
 
-D13 併入 D8。D8、D14、D17 依追加簡報 `backend/docs/plans/2026-11-24-b4-catalog/followup-brief.md`（Will 2026-11-24）。
+D13 併入 D8。D8、D14、D17 依追加簡報（Will 2026-11-24；已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/followup-brief.md`）。
 
 ## 理由
 
@@ -53,6 +53,13 @@ D13 併入 D8。D8、D14、D17 依追加簡報 `backend/docs/plans/2026-11-24-b4
 - catalog 的庫存在同一冪等鍵併發下只扣一次；歸還不超過原扣減（B4-2 integration 測試）。
 - 計數不再有去重表，B8 後全部同 transaction。
 - Java product-service、gateway 商品路由與 `shipping_ambient.go` 刪除（B4-6）。
+
+## 修訂（2026-12-15 補記 2026-11-27、2026-11-28 的 Will 決定）
+
+- D3（2026-11-27 修訂）：上層模組鎖了自己的列之後，不再同步呼叫下層模組的計數方法；評分改由 review 的待重算 outbox 與 worker 寫絕對值，補貨通知改佇列。細節見 `2026-12-14-platform-workqueue-shared-queue-policy.md`。收藏維持同 transaction。
+- D15（2026-11-28 修訂）：公開排序鍵依排序拆成各自的 query 與對應索引，這是 B4-5a 的 EXPLAIN 驗收量測出的需求；搜尋仍用 `pg_trgm`。
+- D27、D28（2026-11-27）：Java cart、order 的商品與 SKU ID，以及 review 的 `reviews.product_id`、事件與通知參數，隨 D6 改成字串 UUID（DTO、表、MQ payload），不在 catalog 留數字舊 ID 對照；上線前不受相容性約束。不選：保留舊數字 ID 與對照表。
+- 原決策段保留歷史。
 
 ## 撤銷條件
 
@@ -70,5 +77,6 @@ D13 併入 D8。D8、D14、D17 依追加簡報 `backend/docs/plans/2026-11-24-b4
 
 ## 相關
 
-- 計畫與簡報：`backend/docs/plans/2026-11-24-b4-catalog.md`、`backend/docs/plans/2026-11-24-b4-catalog/decision-brief.md`（commit `371ea99d6`）
+- 計畫與簡報（已刪除）：`git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`、`git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/decision-brief.md`；`371ea99d6` 是撰寫當時的私人封存 commit
+- 本文的 CD1–CD11 是計畫附件 `defects.md` 的缺陷編號，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/defects.md`
 - 主計畫：`backend/docs/plans/2026-09-24-go-modular-monolith.md` B4 段

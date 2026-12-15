@@ -4,7 +4,7 @@
 
 ## 職責
 
-商品、規格（選項軸與 SKU）、庫存、平台分類樹與商品措施證據快照；行為規格唯一來源 `backend/docs/modules/catalog.md`，決策 `backend/docs/plans/2026-11-24-b4-catalog.md` 的 D1–D34。
+商品、規格（選項軸與 SKU）、庫存、平台分類樹與商品措施證據快照；行為規格唯一來源 `backend/docs/modules/catalog.md`，決策見 ADR 索引 `docs/adr/index.md` 的 catalog 領域。
 
 ## 擁有的資料
 
@@ -49,4 +49,4 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 
 ## 決策紀錄
 
-舊機制沿用盤點見同目錄 `CARRYOVER.md`；改動前先讀相關列。Plan 決策：`backend/docs/plans/2026-11-24-b4-catalog.md` D2、D6、D8、D14、D16–D26。
+舊機制沿用盤點見同目錄 `CARRYOVER.md`；改動前先讀相關列。決策：ADR `docs/adr/2026-11-24-catalog-from-scratch-design.md`。

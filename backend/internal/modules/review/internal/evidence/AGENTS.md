@@ -1,6 +1,6 @@
 # review/internal/evidence
 
-評價（REVIEW，含評分、本文、圖片與店家回覆）和店家的評價回覆（REVIEW_REPLY）的證據快照 `evidence_snapshots`；設計與法源在 `backend/docs/plans/2026-11-24-b4-catalog/b4-5f1-retention.md`。
+評價（REVIEW，含評分、本文、圖片與店家回覆）和店家的評價回覆（REVIEW_REPLY）的證據快照 `evidence_snapshots`；決策與法源見 ADR `docs/adr/2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md`，保存期限表在 `backend/internal/platform/retention`。
 
 ## 不變量
 

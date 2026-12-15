@@ -12,7 +12,7 @@
 API 規範以 proto 註解取代舊的 Swagger 文件，同時 `backend/docs/modules/` 的模組規格與 ADR 也描述同一批對外行為，兩份要一起改（例：`PublicStore.update_time` 的語意改變時，proto 註解、`backend/docs/modules/seller/lifecycle.md` 與沿用盤點三處同步）。2026-12-09 量測：`api/hawkr` 有約 3855 行註解，buf lint 的 COMMENTS 規則會報 2726 處沒寫。
 
 約束：
-- 外部：對外 API 的使用方只有同一個 repo 的 website 與 admin，沒有第三方或獨立團隊（根目錄 `AGENTS.md` 地圖；`backend/docs/plans/2026-11-24-b4-catalog.md` 的 D57：Flutter App 已移除）。
+- 外部：對外 API 的使用方只有同一個 repo 的 website 與 admin，沒有第三方或獨立團隊（根目錄 `AGENTS.md` 地圖；ADR `docs/adr/2026-12-06-ios-only-swift-single-app.md`：Flutter App 已移除）。
 
 ## 考慮過的方案
 

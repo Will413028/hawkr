@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-12 |
 | 影響範圍 | `backend/internal/platform/apperr`、`backend/internal/httpapi/rpc`（`errors.go`、`idempotent.go`、`internal/text`）、`backend/cmd/uitext-gen`、帶 reason 的呼叫點（2026-12-12 約 40 處）、website 採購助理的錯誤對照 |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D82（本 ADR 修訂）、D83、B4-6b2a3c；ADR `2026-12-06-multi-locale-architecture-consolidated.md`、`2026-12-11-single-store-scoped-idempotency-layer.md` |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D82（本 ADR 修訂）、D83、B4-6b2a3c；ADR `2026-12-06-multi-locale-architecture-consolidated.md`、`2026-12-11-single-store-scoped-idempotency-layer.md` |
 
 ## 脈絡
 
@@ -72,9 +72,9 @@
 
 ## 修訂（2026-12-12，Will）
 
-原寫法把只由一個模組丟出的 reason 句子放該模組 `internal/text`。開工前讀碼發現 Go `internal/` 可見性讓 `rpc` 讀不到模組的文字集，模組也不能 import `rpc`（`backend/internal/arch`），這個位置只能靠執行期登錄綁句子。改為全部放 `rpc` 的伺服器句子集（業界基線：Spring `MessageSource`、go-i18n、AIP-193 都在邊界查伺服器端單一訊息目錄）。不選：共用文案目錄（生成器一律出 TS，且 platform 不能依賴 proto 生成碼，要修訂多語系 ADR D2／D3）、reason 宣告搬到擁有模組（名字與 proto 兩份來源）、模組 init 時登錄（漏綁到執行期才抓）。代價：模組的錯誤句子不在模組目錄。撤銷條件另加：某 reason 需要依模組情境寫本質不同的句子，metadata `select` 表達不了。簡報：`backend/docs/plans/2026-11-24-b4-catalog/2026-12-12-reason-sentence-binding-brief.md`。
+原寫法把只由一個模組丟出的 reason 句子放該模組 `internal/text`。開工前讀碼發現 Go `internal/` 可見性讓 `rpc` 讀不到模組的文字集，模組也不能 import `rpc`（`backend/internal/arch`），這個位置只能靠執行期登錄綁句子。改為全部放 `rpc` 的伺服器句子集（業界基線：Spring `MessageSource`、go-i18n、AIP-193 都在邊界查伺服器端單一訊息目錄）。不選：共用文案目錄（生成器一律出 TS，且 platform 不能依賴 proto 生成碼，要修訂多語系 ADR D2／D3）、reason 宣告搬到擁有模組（名字與 proto 兩份來源）、模組 init 時登錄（漏綁到執行期才抓）。代價：模組的錯誤句子不在模組目錄。撤銷條件另加：某 reason 需要依模組情境寫本質不同的句子，metadata `select` 表達不了。簡報隨 B4 計畫刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md` 同一 commit 的同名附件目錄。
 
 ## 相關
 
-- 計畫：`backend/docs/plans/2026-11-24-b4-catalog.md` D82、D83、B4-6b2a3c
+- 原 B4 計畫 D82、D83、B4-6b2a3c（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`）
 - ADR：`2026-12-06-multi-locale-architecture-consolidated.md`（D2、D3）、`2026-12-11-single-store-scoped-idempotency-layer.md`（重播語系由本 ADR 補充）

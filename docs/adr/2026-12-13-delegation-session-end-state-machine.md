@@ -6,7 +6,7 @@
 | 領域 | identity |
 | 日期 | 2026-12-13 |
 | 影響範圍 | `backend/internal/modules/delegation`（session、schema、River 週期工作）、`backend/internal/modules/notification`（結束摘要）、賣家代行活動頁 |
-| 相關 | 計畫 `backend/docs/plans/2026-11-24-b4-catalog.md` D94、B4-6b2f；`docs/adr/2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`（D76） |
+| 相關 | 原 B4 計畫（已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md`） D94、B4-6b2f；`docs/adr/2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`（D76） |
 
 ## 脈絡
 
@@ -63,3 +63,7 @@ D76 要求每個 session 結束時發一則摘要。現況 session 狀態只存 
 ## 補充（2026-12-13）
 
 成功讀取的稽核列一律附被讀資源的 ID（單體 `DelegatedRead` 與 gateway 一致），賣家活動頁可看到讀了哪一筆；比照 Google Access Transparency、AWS CloudTrail 記到被存取資源。不選：讀取列都不帶 ID（改動小，但賣家只看得到次數，削弱 D76 的透明度目的）。Will 2026-12-13（照建議）。
+
+## 補充（D92，2026-12-13）
+
+授權調降時進行中的代行 session 跟著縮減：每次請求以 session 開始時的能力與「當下」授權能力的交集判斷，比照 AWS 在請求時評估權限；授權不存在、已撤回或已過期時有效能力為空，被移除的能力的請求被拒。不選：保留 session 開始時的能力直到撤回或過期（調降後仍可用已被收回的能力，賣家調降授權的意圖不即時生效）。Will 2026-12-13（照建議）。行為規格見 `backend/docs/modules/delegation.md`。
