@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "evidence-place-skips-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "err := h.Lock(ctx, id)",
+   "new": "var err error",
+   "test": "internal/platform/evidence ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
+   "why": "Place 不再取快照列鎖，PlaceLocked 移除後沒有任何路徑保證持有鎖"
+  },
+  {
+   "id": "evidence-sweepintx-opens-own-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "return r.sweep(ctx, claim, func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) })",
+   "new": "return r.sweep(ctx, claim, r.DB.InTx)",
+   "test": "internal/platform/evidence ^TestSweepInTxRequiresTheCallersTransactionAndRollsBackWithIt$",
+   "why": "SweepInTx 自己開 transaction，不再要求也不再隨呼叫者回滾"
+  },
+  {
+   "id": "catalog-screen-fingerprints-optional",
+   "stack": "go",
+   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+   "old": "case d.Fingerprints == nil:",
+   "new": "case false:",
+   "test": "internal/modules/catalog ^TestNewRequiresEveryScreenDependency$",
+   "why": "篩選缺少指紋讀取時建構不失敗，要等 job 執行才出錯"
+  },
+  {
+   "id": "catalog-stock-adjust-before-wrong",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/stock/stock.go",
+   "old": "QuantityBefore: after - delta",
+   "new": "QuantityBefore: after + delta",
+   "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+   "why": "調整庫存的稽核記錯調整前數量"
+  },
+  {
+   "id": "catalog-stock-set-swaps-quantities",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/stock/stock.go",
+   "old": "QuantityBefore: expected, QuantityAfter: quantity",
+   "new": "QuantityBefore: quantity, QuantityAfter: expected",
+   "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+   "why": "設定庫存的稽核前後數量對調"
+  },
+  {
+   "id": "delegation-outcome-drops-changed-fields",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+   "old": "changed, err := encodeChangedFields(outcome.ChangedFields)",
+   "new": "changed, err := encodeChangedFields(nil)",
+   "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
+   "why": "稽核列不寫 SKU 與數量"
+  },
+  {
+   "id": "delegation-replay-drops-changed-fields",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/audit/operation.go",
+   "old": "VersionAfter: deref(first.ResourceVersionAfter), ChangedFields: decodeChangedFields(first.ChangedFields)}",
+   "new": "VersionAfter: deref(first.ResourceVersionAfter)}",
+   "test": "internal/modules/delegation ^TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems$",
+   "why": "重送的稽核列沒有帶第一次的 SKU 與數量"
+  },
+  {
+   "id": "catalog-screen-version-not-in-key",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+   "old": "Version   int64     `json:\"version\" river:\"unique\"`",
+   "new": "Version   int64     `json:\"version\"`",
+   "test": "internal/modules/catalog ^TestScreenJobsAreUniqueByProductAndVersion$",
+   "why": "版本不在唯一鍵內，執行中的篩選期間的編輯被丟棄"
+  },
+  {
+   "id": "catalog-screen-not-unique",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+   "old": "func (Args) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(0) }",
+   "new": "func (Args) InsertOpts() river.InsertOpts { return river.InsertOpts{} }",
+   "test": "internal/modules/catalog ^TestScreenJobsAreUniqueByProductAndVersion$",
+   "why": "篩選 job 不依參數唯一，同版本重複排入"
+  },
+  {
+   "id": "catalog-screen-trigger-not-in-key",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+   "old": "Trigger   string    `json:\"trigger,omitempty\" river:\"unique\"`",
+   "new": "Trigger   string    `json:\"trigger,omitempty\"`",
+   "test": "internal/modules/catalog ^TestScreenJobsAreUniqueByProductAndVersion$",
+   "why": "結案或撤銷觸發的重篩與執行中的同版本 job 同鍵而被丟棄，變動的內容不再重篩"
+  }
+ ]
+}

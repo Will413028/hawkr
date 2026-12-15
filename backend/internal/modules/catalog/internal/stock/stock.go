@@ -33,7 +33,7 @@ type Deps struct {
 	Now   func() time.Time
 
 	Restock *restock.Service
-	Written func(ctx context.Context, storeID int64, productID uuid.UUID, set bool, actor *delegatedactor.Actor) error
+	Written func(ctx context.Context, storeID int64, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
 }
 
 type Service struct{ d Deps }
@@ -106,7 +106,9 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, skuID uuid.UUID, de
 		if err := s.d.Restock.StockIncreased(ctx, skuID, delta); err != nil {
 			return err
 		}
-		return s.written(ctx, q, storeID, skuID, false, actor)
+		return s.written(ctx, q, storeID, skuID, false, func(after int32) model.StockChange {
+			return model.StockChange{SkuID: skuID, QuantityBefore: after - delta, QuantityAfter: after}
+		}, actor)
 	})
 }
 
@@ -145,11 +147,13 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, skuID uuid.UUI
 				return err
 			}
 		}
-		return s.written(ctx, q, storeID, skuID, true, actor)
+		return s.written(ctx, q, storeID, skuID, true, func(int32) model.StockChange {
+			return model.StockChange{SkuID: skuID, QuantityBefore: expected, QuantityAfter: quantity}
+		}, actor)
 	})
 }
 
-func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, skuID uuid.UUID, set bool, actor *delegatedactor.Actor) error {
+func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, skuID uuid.UUID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
 	if actor == nil {
 		return nil
 	}
@@ -157,7 +161,7 @@ func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, 
 	if err != nil {
 		return err
 	}
-	return s.d.Written(ctx, storeID, sku.ProductID, set, actor)
+	return s.d.Written(ctx, storeID, sku.ProductID, set, change(sku.StockQty), actor)
 }
 
 func (s *Service) Restore(ctx context.Context, key, deductKey string, items []model.StockItem) error {

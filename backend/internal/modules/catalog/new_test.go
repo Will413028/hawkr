@@ -39,7 +39,31 @@ func TestNewRequiresHasActiveMeasure(t *testing.T) {
 }
 
 func TestNewAcceptsRestockAndEvents(t *testing.T) {
-	New(Deps{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	New(withScreenStubs(Deps{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+}
+
+func TestNewRequiresEveryScreenDependency(t *testing.T) {
+	complete := func() Deps {
+		return withScreenStubs(Deps{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	}
+	cases := map[string]func(*Deps){
+		"Fingerprints":    func(d *Deps) { d.Fingerprints = nil },
+		"MatchCandidates": func(d *Deps) { d.MatchCandidates = nil },
+		"StoreAccount":    func(d *Deps) { d.StoreAccount = nil },
+		"AssessRepost":    func(d *Deps) { d.AssessRepost = nil },
+	}
+	for name, clear := range cases {
+		t.Run(name, func(t *testing.T) {
+			d := complete()
+			clear(&d)
+			defer func() {
+				if recover() == nil {
+					t.Errorf("without %s: should panic", name)
+				}
+			}()
+			New(d)
+		})
+	}
 }
 
 type stubNotifier struct{}

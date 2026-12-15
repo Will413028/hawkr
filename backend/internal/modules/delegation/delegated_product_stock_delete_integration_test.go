@@ -4,7 +4,10 @@ package delegation
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
 	"testing"
 	"uuid"
 
@@ -45,6 +48,25 @@ func (f *fixture) productAuditRow(t *testing.T, sid int64, action string) (resul
 	return result, capability, resourceID, after
 }
 
+func (f *fixture) requireStockFields(t *testing.T, sid int64, action string, sku uuid.UUID, before, after int32) {
+	t.Helper()
+	var raw []byte
+	if err := f.db.Pool().QueryRow(context.Background(), `SELECT changed_fields FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, action).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf(`[{"field":"sku_id","label":"規格","before":%q,"after":%q},{"field":"stock_quantity","label":"庫存","before":"%d","after":"%d"}]`, sku, sku, before, after)
+	var got, exp any
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("%s 的 changed_fields = %q：%v", action, raw, err)
+	}
+	if err := json.Unmarshal([]byte(want), &exp); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, exp) {
+		t.Fatalf("%s 的 changed_fields = %s，預期 %s", action, raw, want)
+	}
+}
+
 func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -65,11 +87,14 @@ func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
+	afterAdjust := cur.Skus[0].StockQty
 	if _, err := f.delegatedDo(f.caller(t, o, methodProductStockSet), f.op("盤點"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.SetStock(ctx, st.StoreID, sku, 2, cur.Skus[0].StockQty, actor)
 	}); err != nil {
 		t.Fatal(err)
 	}
+	f.requireStockFields(t, sid, "PRODUCT_STOCK_ADJUST", sku, afterAdjust-5, afterAdjust)
+	f.requireStockFields(t, sid, "PRODUCT_STOCK_SET", sku, afterAdjust, 2)
 	if _, err := f.delegatedDo(f.caller(t, o, methodProductDelete), f.op("刪除"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.DeleteProduct(ctx, st.StoreID, p.ID, cur.Version, actor)
 	}); err != nil {
@@ -197,6 +222,14 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*), min(resource_id), min(resource_name), min(resource_version_after) FROM delegation.admin_operation_audit_logs
 		WHERE session_id = $1 AND request_id = $2 AND result IN ('SUCCEEDED', 'REPLAYED') AND resource_id = $3`, sid, adjustOp.String(), a.ID.String()).Scan(&rows, &resourceID, &name, &after); err != nil {
 		t.Fatal(err)
+	}
+	var distinct, withFields int
+	if err := f.db.Pool().QueryRow(ctx, `SELECT count(DISTINCT changed_fields::text), count(changed_fields) FROM delegation.admin_operation_audit_logs
+		WHERE session_id = $1 AND request_id = $2 AND result IN ('SUCCEEDED', 'REPLAYED')`, sid, adjustOp.String()).Scan(&distinct, &withFields); err != nil {
+		t.Fatal(err)
+	}
+	if distinct != 1 || withFields != 2 {
+		t.Fatalf("庫存重送的 changed_fields：不同內容 %d、有值的列 %d，預期重送列帶第一次的內容（1、2）", distinct, withFields)
 	}
 	if rows != 2 || name != "甲" || after == nil || f.succeededRowsOfRequest(t, sid, adjustOp.String()) != 1 {
 		t.Fatalf("庫存重送的稽核：帶資源 ID 的列 %d、名稱 %q、版本 %v，預期第一次與重送各一列、都指向商品 甲", rows, name, after)

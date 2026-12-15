@@ -408,8 +408,8 @@
     {
       "id": "b4-6b2a2-stock-set-audited-as-adjust",
       "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten)",
-      "new": "return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten)",
+      "old": "return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten, stockChangedFields(e.StockChange)...)",
+      "new": "return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten, stockChangedFields(e.StockChange)...)",
       "stack": "go-integration",
       "test": "internal/modules/delegation ^TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction$",
       "why": "設定庫存記成調整庫存，兩種動作在稽核裡無法區分。"

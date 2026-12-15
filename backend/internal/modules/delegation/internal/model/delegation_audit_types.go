@@ -269,8 +269,9 @@ type OperationOutcome struct {
 	ResourceID   string
 	ResourceName string
 
-	VersionAfter int64
-	Items        []AuditItem
+	VersionAfter  int64
+	Items         []AuditItem
+	ChangedFields []ChangedField
 }
 
 type AuditItem struct {

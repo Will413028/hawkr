@@ -130,7 +130,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 			return nil, err
 		}
 		if exists {
-			if err := s.holds.PlaceLocked(ctx, row.ID, in.Holder); err != nil {
+			if err := s.holds.Place(ctx, row.ID, in.Holder); err != nil {
 				return nil, err
 			}
 			out = append(out, row)

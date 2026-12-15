@@ -68,7 +68,7 @@ func newProductFixture(t *testing.T) *productFixture {
 }
 
 func (f *productFixture) deps(d *db.DB, m Media) Deps {
-	return Deps{DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured}
+	return withScreenStubs(Deps{DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {

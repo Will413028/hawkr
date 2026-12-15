@@ -40,8 +40,8 @@
    "id": "evidence-sweep-stops-after-first-batch",
    "stack": "go-integration",
    "file": "backend/internal/platform/evidence/evidence.go",
-   "old": "\t\ttotal += int64(deleted)\n\t\tif scanned < BatchSize {\n\t\t\treturn total, nil\n\t\t}\n\t}\n}\n\nfunc (r Retention) SweepInTx",
-   "new": "\t\ttotal += int64(deleted)\n\t\tif scanned < BatchSize || scanned >= 0 {\n\t\t\treturn total, nil\n\t\t}\n\t}\n}\n\nfunc (r Retention) SweepInTx",
+   "old": "\t\ttotal += int64(deleted)\n\t\tif scanned < BatchSize {\n\t\t\treturn total, nil\n\t\t}\n\t}\n}\n\nfunc (r Retention) batch",
+   "new": "\t\ttotal += int64(deleted)\n\t\tif scanned < BatchSize || scanned >= 0 {\n\t\t\treturn total, nil\n\t\t}\n\t}\n}\n\nfunc (r Retention) batch",
    "test": "internal/platform/evidence ^TestSweepContinuesPastTheFirstBatchAndSkipsHeldRowsInEveryBatch$",
    "why": "清理只處理第一批"
   },
@@ -60,7 +60,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "err := h.Lock(ctx, id)",
    "new": "var err error",
-   "test": "internal/platform/evidence ^TestHoldsPlaceRequiresTheSnapshotAndPlaceLockedDoesNot$",
+   "test": "internal/platform/evidence ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
    "why": "掛 hold 時不鎖也不確認快照存在"
   },
   {
@@ -121,7 +121,7 @@
    "id": "catalog-match-review-hold-missing",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "return s.holds.PlaceLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
+   "old": "return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
    "new": "_ = row\n\treturn nil",
    "test": "internal/app ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
    "why": "開待審時快照沒有掛 MATCH_REVIEW hold，清理會刪掉待審的證據"

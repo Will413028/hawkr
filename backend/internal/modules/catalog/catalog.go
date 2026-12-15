@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"time"
@@ -130,6 +131,7 @@ type (
 	ProductDrafted            = model.ProductDrafted
 	ProductDraftRepeated      = model.ProductDraftRepeated
 	ProductDeleted            = model.ProductDeleted
+	StockChange               = model.StockChange
 	ProductStockAdjusted      = model.ProductStockAdjusted
 	ProductStockSet           = model.ProductStockSet
 	UnpublishedItem           = model.UnpublishedItem
@@ -289,6 +291,7 @@ type Module struct {
 	restock    *restock.Service
 	evidence   *evidence.Service
 	screen     *screen.Service
+	screenJobs *screen.Enqueuer
 	jobs       jobs.Enqueuer
 }
 
@@ -315,10 +318,10 @@ func New(d Deps) *Module {
 		panic("catalog：ShippingFeeConfigured 是必要的")
 	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
-	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Now: d.Now})
-	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: sc.Enqueue})
+	screenJobs := screen.NewEnqueuer(d.Jobs)
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: screenJobs.Enqueue})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
-	sc.Bind(products, ev.FreezeScreened)
+	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
@@ -329,6 +332,7 @@ func New(d Deps) *Module {
 		restock:    rs,
 		evidence:   ev,
 		screen:     sc,
+		screenJobs: screenJobs,
 		jobs:       d.Jobs,
 	}
 }
@@ -357,9 +361,6 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
 func (m *Module) AddScreenWorkers(workers *river.Workers) {
-	if err := m.screen.Ready(); err != nil {
-		panic(err.Error())
-	}
 	screen.AddWorkers(workers, m.screen)
 }
 
@@ -371,7 +372,7 @@ func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchRevi
 	if event.Content.Kind != seller.ContentProduct || (event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided) {
 		return nil
 	}
-	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef)
+	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef, event.ReviewID)
 }
 
 func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
@@ -383,19 +384,26 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevok
 		if snapshot, ok := event.EvidenceSnapshots[ref]; ok {
 			evidence = &snapshot
 		}
-		if err := m.rescreenIfChanged(ctx, ref.ID, evidence); err != nil {
+		if err := m.rescreenIfChanged(ctx, ref.ID, evidence, event.MeasureID); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (m *Module) rescreenIfChanged(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef) error {
+func (m *Module) rescreenIfChanged(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef, trigger uuid.UUID) error {
 	changed, err := m.evidence.ChangedSince(ctx, productID, evidence)
 	if err != nil || !changed {
 		return err
 	}
-	return m.screen.Enqueue(ctx, productID)
+	current, err := m.product.GetAdmin(ctx, productID)
+	if errors.Is(err, ErrProductNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return m.screenJobs.Rescreen(ctx, productID, current.Version, trigger)
 }
 
 func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {

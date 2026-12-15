@@ -1,0 +1,38 @@
+//go:build integration
+
+package catalogserver
+
+import (
+	"context"
+	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+)
+
+type noScreenCandidates struct{}
+
+func (noScreenCandidates) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
+	return nil, nil
+}
+
+func withScreenStubs(d catalog.Deps) catalog.Deps {
+	if fr, ok := d.Media.(catalog.FingerprintReader); ok && d.Fingerprints == nil {
+		d.Fingerprints = fr
+	}
+	if d.MatchCandidates == nil {
+		d.MatchCandidates = noScreenCandidates{}
+	}
+	if d.StoreAccount == nil {
+		d.StoreAccount = func(context.Context, int64) (int64, error) { return 0, nil }
+	}
+	if d.AssessRepost == nil {
+		d.AssessRepost = func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
+			return seller.AssessRepostResult{}, nil
+		}
+	}
+	return d
+}

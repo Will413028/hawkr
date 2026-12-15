@@ -31,15 +31,16 @@ type CandidateSource interface {
 	Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
 }
 
+type Freezer func(context.Context, model.Product, map[uuid.UUID]media.ImageFingerprint, int64) (seller.EvidenceSnapshotRef, error)
+
 type Deps struct {
 	Products     Products
 	DB           *db.DB
-	Jobs         jobs.Enqueuer
 	Fingerprints FingerprintReader
 	Candidates   CandidateSource
 	StoreAccount func(context.Context, int64) (int64, error)
 	Assess       func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
-	Freeze       func(context.Context, model.Product, map[uuid.UUID]media.ImageFingerprint, int64) (seller.EvidenceSnapshotRef, error)
+	Freeze       Freezer
 	Now          func() time.Time
 }
 
@@ -47,42 +48,66 @@ var errNoReviewOpened = errors.New("screen: assessment opened no review")
 
 type Service struct{ d Deps }
 
-func New(d Deps) *Service { return &Service{d: d} }
-
-func (s *Service) Bind(products Products, freeze func(context.Context, model.Product, map[uuid.UUID]media.ImageFingerprint, int64) (seller.EvidenceSnapshotRef, error)) {
-	s.d.Products = products
-	s.d.Freeze = freeze
+func New(d Deps) *Service {
+	switch {
+	case d.Products == nil:
+		panic("catalog screen: Products is required")
+	case d.DB == nil:
+		panic("catalog screen: DB is required")
+	case d.Fingerprints == nil:
+		panic("catalog screen: Fingerprints is required")
+	case d.Candidates == nil:
+		panic("catalog screen: Candidates is required")
+	case d.StoreAccount == nil:
+		panic("catalog screen: StoreAccount is required")
+	case d.Assess == nil:
+		panic("catalog screen: Assess is required")
+	case d.Freeze == nil:
+		panic("catalog screen: Freeze is required")
+	case d.Now == nil:
+		panic("catalog screen: Now is required")
+	}
+	return &Service{d: d}
 }
 
 type Args struct {
-	ProductID uuid.UUID `json:"product_id"`
+	ProductID uuid.UUID `json:"product_id" river:"unique"`
+	Version   int64     `json:"version" river:"unique"`
+	Trigger   string    `json:"trigger,omitempty" river:"unique"`
 }
 
 func (Args) Kind() string { return "catalog.screen_product" }
 
-func (s *Service) Enqueue(ctx context.Context, productID uuid.UUID) error {
+func (Args) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(0) }
+
+type Enqueuer struct{ jobs jobs.Enqueuer }
+
+func NewEnqueuer(j jobs.Enqueuer) *Enqueuer {
+	if j == nil {
+		panic("catalog screen: job enqueuer is required")
+	}
+	return &Enqueuer{jobs: j}
+}
+
+func (e *Enqueuer) Enqueue(ctx context.Context, productID uuid.UUID, version int64) error {
+	return e.enqueue(ctx, Args{ProductID: productID, Version: version})
+}
+
+func (e *Enqueuer) Rescreen(ctx context.Context, productID uuid.UUID, version int64, trigger uuid.UUID) error {
+	return e.enqueue(ctx, Args{ProductID: productID, Version: version, Trigger: trigger.String()})
+}
+
+func (e *Enqueuer) enqueue(ctx context.Context, args Args) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: screen job must be enqueued in the product write transaction")
 	}
-	if s.d.Jobs == nil {
-		return errors.New("catalog: screen job enqueuer is not configured")
-	}
-	return s.d.Jobs.Enqueue(ctx, Args{ProductID: productID}, nil)
-}
-
-func (s *Service) Ready() error {
-	if s.d.Products == nil || s.d.Fingerprints == nil || s.d.Candidates == nil || s.d.StoreAccount == nil || s.d.Assess == nil || s.d.Freeze == nil {
-		return errors.New("catalog: screen dependencies are not configured")
-	}
-	return nil
+	opts := Args{}.InsertOpts()
+	return e.jobs.Enqueue(ctx, args, &opts)
 }
 
 func (s *Service) Screen(ctx context.Context, productID uuid.UUID) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errors.New("catalog: screen must run outside a transaction")
-	}
-	if err := s.Ready(); err != nil {
-		return err
 	}
 	p, err := s.d.Products.GetAdmin(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {

@@ -36,9 +36,21 @@ type ProductDraftRepeated struct{ ProductWritten }
 
 type ProductDeleted struct{ ProductWritten }
 
-type ProductStockAdjusted struct{ ProductWritten }
+type StockChange struct {
+	SkuID          uuid.UUID
+	QuantityBefore int32
+	QuantityAfter  int32
+}
 
-type ProductStockSet struct{ ProductWritten }
+type ProductStockAdjusted struct {
+	ProductWritten
+	StockChange
+}
+
+type ProductStockSet struct {
+	ProductWritten
+	StockChange
+}
 
 type ProductsUnpublished struct {
 	EventID    uuid.UUID
