@@ -103,9 +103,9 @@ describe("generate-legal 的輸出", () => {
 	it("已提交的生成物與重新產生的結果相同", () => {
 		expect([...outputs.keys()].sort()).toEqual([
 			"backend/internal/modules/seller/internal/model/agreement_gen.go",
-			"website/features/legal/documents/sellerAgreements.gen.ts",
 			"website/features/legal/documents/sellerKycNotice.gen.ts",
 			"website/features/legal/documents/sellerTerms.gen.ts",
+			"website/lib/seller/agreements.gen.ts",
 		]);
 		for (const [rel, content] of outputs) {
 			expect(readFileSync(resolve(ROOT, rel), "utf8"), rel).toBe(content);
@@ -139,9 +139,7 @@ describe("generate-legal 的輸出", () => {
 	});
 
 	it("manifest 的網址原樣進到兩邊的生成物", () => {
-		const ts = outputs.get(
-			"website/features/legal/documents/sellerAgreements.gen.ts",
-		) as string;
+		const ts = outputs.get("website/lib/seller/agreements.gen.ts") as string;
 		const go = outputs.get(
 			"backend/internal/modules/seller/internal/model/agreement_gen.go",
 		) as string;

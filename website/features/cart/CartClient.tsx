@@ -23,7 +23,6 @@ import {
 } from "@/features/cart/components/CartProductTile";
 import { CouponSelectionSheet } from "@/features/cart/components/CouponSelectionSheet";
 import { SellerGroupCard } from "@/features/cart/components/SellerGroupCard";
-import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
 import { addressText } from "@/lib/addresses/repo";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/analytics/events";
 import { useAuth } from "@/lib/auth/context";
@@ -37,6 +36,7 @@ import {
 import { resolveDeliveryTemp } from "@/lib/checkout/delivery-temp";
 import { writeCheckoutDraft } from "@/lib/checkout/draft";
 import { checkoutValidationBlock } from "@/lib/checkout/validation-block";
+import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useAddresses } from "@/lib/hooks/useAddresses";
 import { useCart } from "@/lib/hooks/useCart";

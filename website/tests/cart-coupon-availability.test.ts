@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getCartCouponAvailability } from "../features/cart/couponAvailability";
+import { getCartCouponAvailability } from "../lib/coupons/availability";
 import type { CartAvailableCoupon } from "../lib/coupons/repo";
 
 function coupon(

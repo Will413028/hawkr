@@ -4,6 +4,7 @@
 - **啟動開發伺服器**: `pnpm dev`
 - **正式環境編譯**: `pnpm build`
 - **Lint 與類型檢查**: `pnpm lint`（tsc、biome 與各檢查腳本）
+- **分層**: `pnpm architecture:check`（`scripts/check-architecture.ts`，website CI 跑）：`lib/` 不 runtime import `features/`、`components/`、`app/`；非測試檔不 import `@/app/`；`app/` 的 `.tsx` 不用相對路徑引用同目錄實作，實作放 `features/`。
 - **測試**: `pnpm test`（Vitest）、`pnpm test:unit`（`tests/*.test.ts`，node:test）；E2E `pnpm test:e2e`。單元測試不得連真的主機（`tests/setup/hermetic.mjs` 擋非 loopback；沒有 handler 的 msw 請求會失敗）；子程序用 `hermeticEnv()`。`pnpm run test:build-output`（`tests/build-output/`：靜態外殼、404、預渲染模式，CI 會跑）檢查 `pnpm build` 的產物；改根 layout 在 `<Suspense>` 外的元件後必跑 `pnpm build`，本機兩個 API base 設成 loopback。
 - **共用文案目錄**: 在共用套件 `@hawkr/ui-text`（`packages/hawkr-ui-text-ts`），import 自 `@hawkr/ui-text/keys` 與 `@hawkr/ui-text/format`。元件用 `useUiText()`、RSC 與測試用 `uiTextFor(locale)`（`lib/i18n/ui-text.ts`；`getTranslations()`／`getLocale()` 會讓 ISR 的頁變動態）；回傳字串的純函式第一個參數收 `ut: UiText`。名詞對 UNSPECIFIED 與不認得的值回 undefined：要文字用 `optionalText(ut, m)`，要「未知」用 `commonUnknown()`；錯誤文字用 `@hawkr/api/connect/errors` 的 `errorText`。enum 文字規則見根目錄 `AGENTS.md`，`pnpm lint` 的 `check-enum-text` 擋。
 - **佔位圖**: `pnpm gen:placeholders` 依 `scripts/gen-placeholders.ts` 與 `design-system/cross-platform-tokens.json` 的 `brand.*` 產生 `public/placeholders/*.svg`；`tests/placeholders.test.ts` 比對

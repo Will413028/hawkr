@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { mapLiveReviews } from "@/features/product/deriveDetailLayoutProps";
 import { sellerReviewItem } from "@/features/sellers/reviews/reviewItem";
 import { uiTextFor } from "@/lib/i18n/ui-text";
-import { type Review, reviewFromWire } from "./repo";
-import { reviewerName } from "./reviewer-name";
+import { type Review, reviewFromWire } from "@/lib/reviews/repo";
+import { reviewerName } from "@/lib/reviews/reviewer-name";
 
 const review = (username?: string) =>
 	({

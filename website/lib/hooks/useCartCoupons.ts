@@ -3,9 +3,9 @@
 import { errorText } from "@hawkr/api/connect/errors";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
+import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import {
 	type CartAvailableCoupon,
 	fetchAvailableCoupons,

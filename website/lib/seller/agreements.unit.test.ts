@@ -13,7 +13,7 @@ import {
 	type SubmitKYCRequest,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
-import { SELLER_AGREEMENTS } from "@/features/legal/documents/sellerAgreements.gen";
+import { SELLER_AGREEMENTS } from "@/lib/seller/agreements.gen";
 import { acceptancesOf, agreementUrl, isAgreementOutdated } from "./agreements";
 import { submitKyc } from "./kyc";
 
