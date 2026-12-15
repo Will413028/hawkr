@@ -387,7 +387,7 @@ func TestReleasedHighConfidenceReviewDoesNotRescreenUnchangedContent(t *testing.
 	}
 }
 
-func TestUnheldScreenSnapshotSurvivesCleanupUntilGraceEnds(t *testing.T) {
+func TestScreenThatOpensNoReviewLeavesNoSnapshot(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
@@ -398,23 +398,46 @@ func TestUnheldScreenSnapshotSurvivesCleanupUntilGraceEnds(t *testing.T) {
 	if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_id = $1`, p.ID); got != 1 {
 		t.Fatalf("已有待審時篩選又開了待審：%d", got)
 	}
-	orphans := func() int {
-		return r.count(`SELECT count(*) FROM catalog.evidence_snapshots s WHERE s.product_id = $1 AND NOT EXISTS (SELECT 1 FROM preservation.holds h WHERE h.snapshot_id = s.id)`, p.ID)
+	if got := r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE product_id = $1`, p.ID); got != 0 {
+		t.Fatalf("不採取動作的篩選留下 %d 份快照，預期 0", got)
 	}
-	if got := orphans(); got != 1 {
-		t.Fatalf("不採取動作的篩選留下 %d 份未保全快照，預期 1", got)
+}
+
+func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	p := r.repost(r.near(24))
+	r.screen(p.ID)
+	reviewID, _, snapshotID := r.openReview(p.ID)
+	if snapshotID == nil {
+		t.Fatal("待審沒有帶快照")
 	}
+	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
+		t.Fatalf("待審快照沒有在同一個交易帶著自己的 MATCH_REVIEW 保全：%d", got)
+	}
+	r.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '48 hours' WHERE product_id = $1`, p.ID)
 	if _, err := r.catalog.RunEvidenceCleanup(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := orphans(); got != 1 {
-		t.Fatalf("寬限期內清掉了未保全快照：剩 %d", got)
+	if got := r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE id = $1`, *snapshotID); got != 1 {
+		t.Fatalf("有 MATCH_REVIEW 保全的快照被清掉：剩 %d", got)
 	}
-	r.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '2 hours' WHERE product_id = $1`, p.ID)
+	frozen, err := r.catalog.GetEvidenceSnapshot(context.Background(), *snapshotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frozen.Content.Gallery) == 0 {
+		t.Fatal("快照沒有圖片")
+	}
+	secureID := frozen.Content.Gallery[0].SecureAssetID
+	r.exec(`DELETE FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1`, *snapshotID)
 	if _, err := r.catalog.RunEvidenceCleanup(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := orphans(); got != 0 {
-		t.Fatalf("寬限期後未保全快照沒被清掉：剩 %d", got)
+	if got := r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE id = $1`, *snapshotID); got != 0 {
+		t.Fatalf("保全放掉後快照沒被清掉：剩 %d", got)
+	}
+	if status, err := r.media.CopyStatus(context.Background(), secureID); err != nil || status != media.CopyFailed {
+		t.Fatalf("清掉快照時沒有對 SECURE 副本呼叫 MarkDeleted：status=%v err=%v", status, err)
 	}
 }

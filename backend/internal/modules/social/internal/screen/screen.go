@@ -40,9 +40,10 @@ type Deps struct {
 	Assess       func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	Freeze       Freeze
 	Unchanged    func(context.Context, store.SocialPost, seller.EvidenceSnapshotRef) (bool, error)
-	OpenReview   func(context.Context, uuid.UUID) (bool, error)
 	Now          func() time.Time
 }
+
+var errNoReviewOpened = errors.New("screen: assessment opened no review")
 
 type Service struct{ d Deps }
 
@@ -70,7 +71,7 @@ func (s *Service) EnqueueSince(ctx context.Context, postID uuid.UUID, since *sel
 }
 
 func (s *Service) Ready() error {
-	if s.d.DB == nil || s.d.Fingerprints == nil || s.d.Candidates == nil || s.d.StoreAccount == nil || s.d.Assess == nil || s.d.Freeze == nil || s.d.Unchanged == nil || s.d.OpenReview == nil || s.d.Now == nil {
+	if s.d.DB == nil || s.d.Fingerprints == nil || s.d.Candidates == nil || s.d.StoreAccount == nil || s.d.Assess == nil || s.d.Freeze == nil || s.d.Unchanged == nil || s.d.Now == nil {
 		return errors.New("social: screen dependencies are not configured")
 	}
 	return nil
@@ -121,26 +122,27 @@ func (s *Service) Screen(ctx context.Context, postID uuid.UUID, since *seller.Ev
 	if !ok {
 		return nil
 	}
-	if open, err := s.d.OpenReview(ctx, p.ID); err != nil || open {
-		return err
-	}
-	if down, err := store.New(conn).PostIsTakenDown(ctx, &p.ID); err != nil || down {
-		return err
-	}
-	var evidence seller.EvidenceSnapshotRef
-	if err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		evidence, err = s.d.Freeze(ctx, p, byAsset, accountID)
-		return err
-	}); err != nil {
-		return err
-	}
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		_, err := s.d.Assess(ctx, seller.AssessRepostInput{
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		evidence, err := s.d.Freeze(ctx, p, byAsset, accountID)
+		if err != nil {
+			return err
+		}
+		result, err := s.d.Assess(ctx, seller.AssessRepostInput{
 			StoreID: p.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: p.ID}, EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		if result.Action == seller.AssessActionNone {
+			return errNoReviewOpened
+		}
+		return nil
 	})
+	if errors.Is(err, errNoReviewOpened) {
+		return nil
+	}
+	return err
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {

@@ -22,13 +22,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-)
-
-const (
-	cleanupBatchSize = 100
-	UnheldGrace      = time.Hour
 )
 
 var (
@@ -44,13 +39,11 @@ func (e *TakedownContentError) Error() string {
 	return fmt.Sprintf("catalog：商品下架措施的對象不存在或不屬於該店家：%s %s", e.Kind, e.ID)
 }
 
-type EvidenceImageUnavailableError struct {
-	ContentID uuid.UUID
-}
+type moduleName struct{}
 
-func (e *EvidenceImageUnavailableError) Error() string {
-	return fmt.Sprintf("catalog: evidence image unavailable for content %s", e.ContentID)
-}
+func (moduleName) EvidenceModule() string { return "catalog" }
+
+type EvidenceImageUnavailableError = pevidence.ImageUnavailableError[moduleName]
 
 type Media interface {
 	CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error)
@@ -137,6 +130,8 @@ type Service struct {
 	contentmatch ContentMatcher
 	linkedIDs    func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	pres         *preservation.Registry
+	holds        pevidence.Holds
+	retention    pevidence.Retention
 	now          func() time.Time
 	newID        func() uuid.UUID
 	products     productLocker
@@ -144,7 +139,16 @@ type Service struct {
 }
 
 func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error)) *Service {
-	return &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: preservation.New(database, now), now: now, newID: newID, products: products, storeAccount: storeAccount}
+	pres := preservation.New(database, now)
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
+	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
+		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
+		return err
+	}}
+	s.retention = pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerCatalog, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
+	}}
+	return s
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
@@ -215,7 +219,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		q := s.q(ctx)
 		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.MeasureID, ProductID: p.ID, ContentSha256: contentHash[:]})
 		if err == nil {
-			if err := s.placeLocked(ctx, existing.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
+			if err := s.holds.PlaceLocked(ctx, existing.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 				return err
 			}
 			event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: existing.ID}
@@ -251,7 +255,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		if inserted == 0 {
 			return errors.New("catalog: evidence snapshot was concurrently created despite product lock")
 		}
-		if err := s.placeLocked(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
+		if err := s.holds.PlaceLocked(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 			return err
 		}
 		event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: rowID}
@@ -348,7 +352,7 @@ func (s *Service) reuseSnapshot(ctx context.Context, event seller.MeasureCreated
 	if err := s.registerSnapshot(ctx, event, productID, content); err != nil {
 		return err
 	}
-	return s.placeLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
+	return s.holds.PlaceLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
 }
 
 func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCreated, productID uuid.UUID, content SnapshotContent) error {
@@ -451,7 +455,7 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchRev
 	if err != nil {
 		return err
 	}
-	return s.placeLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+	return s.holds.PlaceLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 }
 
 func (s *Service) FreezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
@@ -553,7 +557,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 		q := s.q(ctx)
 		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.OrderID, ProductID: p.ID, ContentSha256: contentHash[:]})
 		if err == nil {
-			if err := s.placeLocked(ctx, existing.ID, holder); err != nil {
+			if err := s.holds.PlaceLocked(ctx, existing.ID, holder); err != nil {
 				return err
 			}
 			continue
@@ -588,7 +592,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 		if inserted == 0 {
 			return errors.New("catalog: authority evidence snapshot was concurrently created despite product lock")
 		}
-		if err := s.placeLocked(ctx, snapshotID, holder); err != nil {
+		if err := s.holds.PlaceLocked(ctx, snapshotID, holder); err != nil {
 			return err
 		}
 	}
@@ -607,10 +611,6 @@ func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, event seller.Auth
 		return errors.New("catalog: AuthorityOrderRevoked requires the seller transaction")
 	}
 	return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})
-}
-
-func (s *Service) placeLocked(ctx context.Context, id uuid.UUID, holder preservation.Holder) error {
-	return s.pres.Place(ctx, preservation.OwnerCatalog, id, holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil })
 }
 
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Snapshot, error) {
@@ -632,60 +632,14 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Snapshot, error) {
 }
 
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
-	var total int64
-	after := uuid.Nil()
-	for {
-		var scanned, deleted int
-		err := s.db.InTx(ctx, func(ctx context.Context) error {
-			now := s.now().UTC()
-			q := s.q(ctx)
-			rows, err := q.ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now.Add(-UnheldGrace), AfterID: after, MaxRows: cleanupBatchSize})
-			if err != nil {
-				return err
-			}
-			scanned = len(rows)
-			if scanned == 0 {
-				return nil
-			}
-			after = rows[len(rows)-1].ID
-			ids := make([]uuid.UUID, len(rows))
-			for i, row := range rows {
-				ids[i] = row.ID
-			}
-			unheld, err := s.pres.Unheld(ctx, preservation.OwnerCatalog, ids, now)
-			if err != nil {
-				return err
-			}
-			set := make(map[uuid.UUID]struct{}, len(unheld))
-			for _, id := range unheld {
-				set[id] = struct{}{}
-			}
-			for _, row := range rows {
-				if _, ok := set[row.ID]; !ok {
-					continue
-				}
-				assets, err := secureImageIDs(row.Content)
-				if err != nil {
-					return err
-				}
-				if err := s.media.MarkDeleted(ctx, assets); err != nil {
-					return err
-				}
-				if err := q.DeleteEvidenceSnapshot(ctx, row.ID); err != nil {
-					return err
-				}
-				deleted++
-			}
-			return nil
-		})
-		if err != nil {
-			return total, err
+	return s.retention.Sweep(ctx, func(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
+		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
+		out := make([]pevidence.Row, len(rows))
+		for i, r := range rows {
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content}
 		}
-		total += int64(deleted)
-		if scanned < cleanupBatchSize {
-			return total, nil
-		}
-	}
+		return out, err
+	})
 }
 
 func imageIDs(p model.Product) []uuid.UUID {
@@ -783,31 +737,13 @@ func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {
-	river.AddWorker(workers, &cleanupWorker{service: service})
+	river.AddWorker(workers, pevidence.CleanupWorker[CleanupArgs](service.Cleanup))
 }
 
-func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{river.NewPeriodicJob(
-		river.PeriodicInterval(24*time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) { return CleanupArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "catalog.cleanup_evidence_snapshots", RunOnStart: true},
-	)}
-}
+func PeriodicJobs() []*river.PeriodicJob { return pevidence.CleanupPeriodicJobs(CleanupArgs{}) }
 
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "catalog.cleanup_evidence_snapshots" }
 
-func (CleanupArgs) InsertOpts() river.InsertOpts { return jobs.SweepOpts(12 * time.Hour) }
-
-type cleanupWorker struct {
-	river.WorkerDefaults[CleanupArgs]
-	service *Service
-}
-
-func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
-	_, err := w.service.Cleanup(ctx)
-	return err
-}
-
-func (w *cleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration { return 30 * time.Minute }
+func (CleanupArgs) InsertOpts() river.InsertOpts { return pevidence.CleanupInsertOpts() }

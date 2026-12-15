@@ -392,31 +392,55 @@ func TestRevokedTakedownEnqueuesScreenSinceItsSnapshot(t *testing.T) {
 	}
 }
 
-func TestUnheldScreenSnapshotSurvivesCleanupUntilGraceEnds(t *testing.T) {
+func TestScreenThatOpensNoReviewLeavesNoSnapshotAndNoSecureCopy(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(24))
 	w.exec(t, `UPDATE contentmatch.bank_entries SET measure_id = uuidv7(), root_measure_id = uuidv7() WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = $1)`, w.storeID)
+	secureBefore := w.scalar(t, `SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`)
+	requestsBefore := w.scalar(t, `SELECT count(*) FROM media.asset_copy_requests`)
 	w.screen(p.ID)
 	if got := w.reviews(p.ID); got != 0 {
 		t.Fatalf("條目的措施已不存在時篩選開了待審：%d", got)
 	}
-	orphans := func() int64 {
-		return w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots s WHERE s.content_id = $1 AND NOT EXISTS (SELECT 1 FROM preservation.holds h WHERE h.owner_module = 'social' AND h.snapshot_id = s.id)`, p.ID)
+	if got := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); got != 0 {
+		t.Fatalf("不採取動作的篩選留下 %d 份快照，預期 0", got)
 	}
-	if got := orphans(); got != 1 {
-		t.Fatalf("不採取動作的篩選留下 %d 份未保全快照，預期 1", got)
+	if got := w.scalar(t, `SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`); got != secureBefore {
+		t.Fatalf("不採取動作的篩選留下 %d 份 SECURE 副本", got-secureBefore)
 	}
+	if got := w.scalar(t, `SELECT count(*) FROM media.asset_copy_requests`); got != requestsBefore {
+		t.Fatalf("不採取動作的篩選留下 %d 筆副本請求", got-requestsBefore)
+	}
+}
+
+func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	p := w.repost(w.near(24))
+	w.screen(p.ID)
+	reviewID, _, snapshotID := w.openReview(p.ID)
+	if snapshotID == nil {
+		t.Fatal("待審沒有帶快照")
+	}
+	if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
+		t.Fatalf("待審快照沒有在同一個交易帶著自己的 MATCH_REVIEW 保全：%d", got)
+	}
+	w.exec(t, `UPDATE social.evidence_snapshots SET created_at = created_at - interval '48 hours' WHERE content_id = $1`, p.ID)
 	_, err := w.module.CleanupEvidence(context.Background())
 	must(t, err)
-	if got := orphans(); got != 1 {
-		t.Fatalf("寬限期內清掉了未保全快照：剩 %d", got)
+	if got := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE id = $1`, *snapshotID); got != 1 {
+		t.Fatalf("有 MATCH_REVIEW 保全的快照被清掉：剩 %d", got)
 	}
-	w.exec(t, `UPDATE social.evidence_snapshots SET created_at = created_at - interval '2 hours' WHERE content_id = $1`, p.ID)
+	requestsBefore := w.scalar(t, `SELECT count(*) FROM media.asset_deletion_requests`)
+	w.exec(t, `DELETE FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1`, *snapshotID)
 	_, err = w.module.CleanupEvidence(context.Background())
 	must(t, err)
-	if got := orphans(); got != 0 {
-		t.Fatalf("寬限期後未保全快照沒被清掉：剩 %d", got)
+	if got := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE id = $1`, *snapshotID); got != 0 {
+		t.Fatalf("保全放掉後快照沒被清掉：剩 %d", got)
+	}
+	if got := w.scalar(t, `SELECT count(*) FROM media.asset_deletion_requests`); got <= requestsBefore {
+		t.Fatalf("清掉快照時沒有對 SECURE 副本請求刪除：%d → %d", requestsBefore, got)
 	}
 }
 
