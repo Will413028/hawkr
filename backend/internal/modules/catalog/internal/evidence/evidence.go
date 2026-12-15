@@ -219,7 +219,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		q := s.q(ctx)
 		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.MeasureID, ProductID: p.ID, ContentSha256: contentHash[:]})
 		if err == nil {
-			if err := s.holds.PlaceLocked(ctx, existing.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
+			if err := s.holds.Place(ctx, existing.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 				return err
 			}
 			event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: existing.ID}
@@ -255,7 +255,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		if inserted == 0 {
 			return errors.New("catalog: evidence snapshot was concurrently created despite product lock")
 		}
-		if err := s.holds.PlaceLocked(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
+		if err := s.holds.Place(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 			return err
 		}
 		event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: rowID}
@@ -352,7 +352,7 @@ func (s *Service) reuseSnapshot(ctx context.Context, event seller.MeasureCreated
 	if err := s.registerSnapshot(ctx, event, productID, content); err != nil {
 		return err
 	}
-	return s.holds.PlaceLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
+	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
 }
 
 func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCreated, productID uuid.UUID, content SnapshotContent) error {
@@ -455,7 +455,7 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchRev
 	if err != nil {
 		return err
 	}
-	return s.holds.PlaceLocked(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
+	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 }
 
 func (s *Service) FreezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
@@ -557,7 +557,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 		q := s.q(ctx)
 		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.OrderID, ProductID: p.ID, ContentSha256: contentHash[:]})
 		if err == nil {
-			if err := s.holds.PlaceLocked(ctx, existing.ID, holder); err != nil {
+			if err := s.holds.Place(ctx, existing.ID, holder); err != nil {
 				return err
 			}
 			continue
@@ -592,7 +592,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 		if inserted == 0 {
 			return errors.New("catalog: authority evidence snapshot was concurrently created despite product lock")
 		}
-		if err := s.holds.PlaceLocked(ctx, snapshotID, holder); err != nil {
+		if err := s.holds.Place(ctx, snapshotID, holder); err != nil {
 			return err
 		}
 	}

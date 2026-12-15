@@ -131,7 +131,7 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.PlaceLocked(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
+		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
@@ -176,9 +176,9 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.PlaceLocked(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
+		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
 	}
-	if err := s.holds.PlaceLocked(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID}); err != nil {
+	if err := s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID}); err != nil {
 		return Snapshot{}, err
 	}
 	return Snapshot{ID: id, BuyerID: in.BuyerID, CapturedAt: in.CapturedAt.UTC(), Content: content}, nil

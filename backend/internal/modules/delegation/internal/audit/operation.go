@@ -70,7 +70,12 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 	if outcome.VersionAfter != 0 {
 		after = &outcome.VersionAfter
 	}
+	changed, err := encodeChangedFields(outcome.ChangedFields)
+	if err != nil {
+		return fmt.Errorf("delegation：編碼變更的欄位：%w", err)
+	}
 	row, err = q.SetAuditLogOutcome(ctx, store.SetAuditLogOutcomeParams{
+		ChangedFields:        changed,
 		ID:                   row.ID,
 		ResourceID:           model.Optional(outcome.ResourceID),
 		ResourceName:         model.Optional(truncateRunes(outcome.ResourceName, model.ResourceNameMaxRunes)),
@@ -113,7 +118,7 @@ func (m *Module) RecordReplay(ctx context.Context, in model.OperationAuditInput)
 		if err != nil {
 			return fmt.Errorf("delegation：讀取重送的第一次稽核列：%w", err)
 		}
-		outcome := model.OperationOutcome{ResourceID: deref(first.ResourceID), ResourceName: deref(first.ResourceName), VersionAfter: deref(first.ResourceVersionAfter)}
+		outcome := model.OperationOutcome{ResourceID: deref(first.ResourceID), ResourceName: deref(first.ResourceName), VersionAfter: deref(first.ResourceVersionAfter), ChangedFields: decodeChangedFields(first.ChangedFields)}
 		if in.Action == model.AuditProductBatchUnpublish {
 			items, err := m.q(ctx).ListDelegationAuditLogItems(ctx, first.ID)
 			if err != nil {

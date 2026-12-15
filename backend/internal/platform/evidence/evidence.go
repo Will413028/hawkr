@@ -46,10 +46,6 @@ func (h Holds) Place(ctx context.Context, id uuid.UUID, holder preservation.Hold
 	})
 }
 
-func (h Holds) PlaceLocked(ctx context.Context, id uuid.UUID, holder preservation.Holder) error {
-	return h.Registry.Place(ctx, h.Owner, id, holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil })
-}
-
 type Retention struct {
 	DB        *db.DB
 	Registry  *preservation.Registry
@@ -61,30 +57,23 @@ type Retention struct {
 }
 
 func (r Retention) Sweep(ctx context.Context, claim Claim) (int64, error) {
+	return r.sweep(ctx, claim, r.DB.InTx)
+}
+
+func (r Retention) SweepInTx(ctx context.Context, claim Claim) (int64, error) {
+	return r.sweep(ctx, claim, func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) })
+}
+
+func (r Retention) sweep(ctx context.Context, claim Claim, run func(context.Context, func(context.Context) error) error) (int64, error) {
 	var total int64
 	var after uuid.UUID
 	for {
 		var scanned, deleted int
-		err := r.DB.InTx(ctx, func(ctx context.Context) error {
+		err := run(ctx, func(ctx context.Context) error {
 			var err error
 			scanned, deleted, err = r.batch(ctx, claim, &after)
 			return err
 		})
-		if err != nil {
-			return total, err
-		}
-		total += int64(deleted)
-		if scanned < BatchSize {
-			return total, nil
-		}
-	}
-}
-
-func (r Retention) SweepInTx(ctx context.Context, claim Claim) (int64, error) {
-	var total int64
-	var after uuid.UUID
-	for {
-		scanned, deleted, err := r.batch(ctx, claim, &after)
 		if err != nil {
 			return total, err
 		}

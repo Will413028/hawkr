@@ -158,7 +158,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 			return nil, err
 		}
 		if exists {
-			if err := s.holds.PlaceLocked(ctx, row.ID, in.Holder); err != nil {
+			if err := s.holds.Place(ctx, row.ID, in.Holder); err != nil {
 				return nil, err
 			}
 			out = append(out, row)
@@ -249,7 +249,7 @@ func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported m
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.PlaceLocked(ctx, snapshot.ID, in.Holder)
+		return snapshot, s.holds.Place(ctx, snapshot.ID, in.Holder)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
@@ -322,9 +322,9 @@ func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported m
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.PlaceLocked(ctx, snapshot.ID, in.Holder)
+		return snapshot, s.holds.Place(ctx, snapshot.ID, in.Holder)
 	}
-	if err := s.holds.PlaceLocked(ctx, rowID, in.Holder); err != nil {
+	if err := s.holds.Place(ctx, rowID, in.Holder); err != nil {
 		return Snapshot{}, err
 	}
 	return Snapshot{ID: rowID, Kind: contentkind.ChatMessage, ContentID: reported.Message.ID, StoreID: reported.StoreID, AuthorKind: authorKind, AuthorID: authorID, CapturedAt: in.CapturedAt.UTC(), Content: content}, nil

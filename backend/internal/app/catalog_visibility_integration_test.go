@@ -909,10 +909,10 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	if got := mediaPhysicalState(t, f, copyID); got != "STAGED" {
 		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
 	}
-	cleanup := catalog.New(catalog.Deps{
+	cleanup := catalog.New(withScreenStubs(catalog.Deps{
 		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
 		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
-	})
+	}))
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {
 		t.Fatalf("snapshot 有 active preservation hold 時 cleanup = %d, %v，預期保留", n, err)
 	}

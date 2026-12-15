@@ -63,7 +63,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.catalog = newCatalogWithContentMatch(d, bus, media.NewFake(), f.buyers, jc, noCatalogSeller{}, nil, now)
+	f.catalog = newCatalogWithContentMatch(d, bus, media.NewFake(), f.buyers, jc, noCatalogSeller{}, noCatalogMatcher{}, now, noStoreAccount)
 	guard.bind(f.catalog)
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()

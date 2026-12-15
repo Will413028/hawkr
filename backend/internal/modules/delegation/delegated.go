@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -334,14 +335,21 @@ func (m *Module) OnProductDeleted(ctx context.Context, e catalog.ProductDeleted)
 }
 
 func (m *Module) OnProductStockAdjusted(ctx context.Context, e catalog.ProductStockAdjusted) error {
-	return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten)
+	return m.recordProductWrite(ctx, productStockAdjustWrite, e.ProductWritten, stockChangedFields(e.StockChange)...)
 }
 
 func (m *Module) OnProductStockSet(ctx context.Context, e catalog.ProductStockSet) error {
-	return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten)
+	return m.recordProductWrite(ctx, productStockSetWrite, e.ProductWritten, stockChangedFields(e.StockChange)...)
 }
 
-func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.ProductWritten) error {
+func stockChangedFields(c catalog.StockChange) []ChangedField {
+	return []ChangedField{
+		{Field: "sku_id", Label: "規格", Before: c.SkuID.String(), After: c.SkuID.String()},
+		{Field: "stock_quantity", Label: "庫存", Before: strconv.FormatInt(int64(c.QuantityBefore), 10), After: strconv.FormatInt(int64(c.QuantityAfter), 10)},
+	}
+}
+
+func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.ProductWritten, changed ...ChangedField) error {
 	a := e.Actor
 	if a == nil {
 		return nil
@@ -351,7 +359,7 @@ func (m *Module) recordProductWrite(ctx context.Context, w postWrite, e catalog.
 	}
 	name := AuditName(e.Title)
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(w, ResourceProduct, a, e.ProductID.String(), name),
-		model.OperationOutcome{ResourceID: e.ProductID.String(), ResourceName: name, VersionAfter: e.Version})
+		model.OperationOutcome{ResourceID: e.ProductID.String(), ResourceName: name, VersionAfter: e.Version, ChangedFields: changed})
 }
 
 func (m *Module) OnProductsUnpublished(ctx context.Context, e catalog.ProductsUnpublished) error {

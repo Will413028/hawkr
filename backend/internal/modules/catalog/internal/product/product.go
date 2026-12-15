@@ -37,7 +37,7 @@ type Deps struct {
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
 	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
 	ShippingFeeSet   func(context.Context, int64) (bool, error)
-	Screen           func(context.Context, uuid.UUID) error
+	Screen           func(context.Context, uuid.UUID, int64) error
 
 	Restock *restock.Service
 }
@@ -182,7 +182,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 			return err
 		}
 		if model.ProductStatus(cur.Status) != model.StatusDraft && (cur.Title != p.title || !sameAssets(existing, p)) {
-			if err := s.d.Screen(ctx, productID); err != nil {
+			if err := s.d.Screen(ctx, productID, out.Version); err != nil {
 				return err
 			}
 		}
@@ -294,7 +294,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		if err := s.d.Restock.ProductActivated(ctx, productID); err != nil {
 			return model.Product{}, err
 		}
-		if err := s.d.Screen(ctx, productID); err != nil {
+		if err := s.d.Screen(ctx, productID, out.Version); err != nil {
 			return model.Product{}, err
 		}
 		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished{ProductWritten: w}, actor)
@@ -624,14 +624,14 @@ func sameAssets(existing []store.CatalogProductImage, p prepared) bool {
 	return slices.Equal(slices.Compact(before), slices.Compact(after))
 }
 
-func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uuid.UUID, set bool, actor *delegatedactor.Actor) error {
+func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error {
 	out, err := s.load(ctx, s.q(ctx), productID, storeID, nil)
 	if err != nil {
 		return err
 	}
 	w := s.written(out, actor)
 	if set {
-		return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockSet{ProductWritten: w}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockSet{ProductWritten: w, StockChange: change}, actor)
 	}
-	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w}, actor)
+	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w, StockChange: change}, actor)
 }

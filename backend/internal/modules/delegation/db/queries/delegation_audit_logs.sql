@@ -82,7 +82,8 @@ RETURNING *;
 UPDATE delegation.admin_operation_audit_logs
 SET resource_id = COALESCE(resource_id, sqlc.narg(resource_id)::text),
     resource_name = COALESCE(sqlc.narg(resource_name), resource_name),
-    resource_version_after = sqlc.narg(resource_version_after)
+    resource_version_after = sqlc.narg(resource_version_after),
+    changed_fields = COALESCE(sqlc.narg(changed_fields)::jsonb, changed_fields)
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

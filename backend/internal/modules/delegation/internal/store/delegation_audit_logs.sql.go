@@ -1006,8 +1006,9 @@ const setAuditLogOutcome = `-- name: SetAuditLogOutcome :one
 UPDATE delegation.admin_operation_audit_logs
 SET resource_id = COALESCE(resource_id, $1::text),
     resource_name = COALESCE($2, resource_name),
-    resource_version_after = $3
-WHERE id = $4
+    resource_version_after = $3,
+    changed_fields = COALESCE($4::jsonb, changed_fields)
+WHERE id = $5
 RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, origin, capability, action, resource_type, resource_id, resource_name, result, biz_code, failure_reason, request_id, correlation_id, idempotency_key, payload_hash, before_snapshot, after_snapshot, changed_fields, resource_version_before, resource_version_after, user_agent, risk_level, created_at, confirmed_at
 `
 
@@ -1015,6 +1016,7 @@ type SetAuditLogOutcomeParams struct {
 	ResourceID           *string
 	ResourceName         *string
 	ResourceVersionAfter *int64
+	ChangedFields        []byte
 	ID                   uuid.UUID
 }
 
@@ -1023,6 +1025,7 @@ func (q *Queries) SetAuditLogOutcome(ctx context.Context, arg SetAuditLogOutcome
 		arg.ResourceID,
 		arg.ResourceName,
 		arg.ResourceVersionAfter,
+		arg.ChangedFields,
 		arg.ID,
 	)
 	var i DelegationAdminOperationAuditLog

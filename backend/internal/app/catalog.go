@@ -21,16 +21,13 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 }, buyers *buyer.Module, jc jobs.Enqueuer, lookup catalogSeller, matcher interface {
 	catalog.ContentMatcher
 	catalog.MatchCandidates
-}, now func() time.Time, storeAccount ...func(context.Context, int64) (int64, error)) *catalog.Module {
-	deps := catalog.Deps{
+}, now func() time.Time, storeAccount func(context.Context, int64) (int64, error)) *catalog.Module {
+	return catalog.New(catalog.Deps{
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
 		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, AssessRepost: lookup.assessRepost,
-	}
-	if len(storeAccount) > 0 {
-		deps.StoreAccount = storeAccount[0]
-	}
-	return catalog.New(deps)
+		StoreAccount: storeAccount,
+	})
 }
 
 type catalogSeller interface {

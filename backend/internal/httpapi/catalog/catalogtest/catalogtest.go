@@ -16,6 +16,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -55,10 +57,34 @@ func New(t *testing.T, pg *testdb.Server) *World {
 	return NewWithDB(t, d)
 }
 
+type noCandidates struct{}
+
+func (noCandidates) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
+	return nil, nil
+}
+
+func WithScreenStubs(d catalog.Deps) catalog.Deps {
+	if fr, ok := d.Media.(catalog.FingerprintReader); ok && d.Fingerprints == nil {
+		d.Fingerprints = fr
+	}
+	if d.MatchCandidates == nil {
+		d.MatchCandidates = noCandidates{}
+	}
+	if d.StoreAccount == nil {
+		d.StoreAccount = func(context.Context, int64) (int64, error) { return 0, nil }
+	}
+	if d.AssessRepost == nil {
+		d.AssessRepost = func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
+			return seller.AssessRepostResult{}, nil
+		}
+	}
+	return d
+}
+
 func NewWithDB(t *testing.T, d *db.DB) *World {
 	t.Helper()
 	w := &World{T: t, DB: d, Media: media.NewFake(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
-	w.Module = catalog.New(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	w.Module = catalog.New(WithScreenStubs(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	w.Idem = idempotency.NewStore(idempotency.Deps{DB: d, Now: w.Now})
 	return w
 }

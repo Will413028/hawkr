@@ -305,7 +305,7 @@ func TestSweepInTxRequiresTheCallersTransactionAndRollsBackWithIt(t *testing.T) 
 	}
 }
 
-func TestHoldsPlaceRequiresTheSnapshotAndPlaceLockedDoesNot(t *testing.T) {
+func TestHoldsPlaceLocksAndRequiresTheSnapshot(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	locked := 0
@@ -326,8 +326,11 @@ func TestHoldsPlaceRequiresTheSnapshotAndPlaceLockedDoesNot(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := preservation.Holder{Kind: preservation.HolderReportCase, ID: uuid.NewV7()}
-	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return holds.PlaceLocked(ctx, id, other) }); err != nil {
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return holds.Place(ctx, id, other) }); err != nil {
 		t.Fatal(err)
+	}
+	if locked != 3 {
+		t.Fatalf("locked = %d, want every Place to take the snapshot lock", locked)
 	}
 	var n int
 	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1`, id).Scan(&n); err != nil || n != 2 {
