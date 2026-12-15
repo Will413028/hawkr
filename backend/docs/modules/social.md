@@ -23,6 +23,14 @@
 - 熱門標籤的窗口最長 `model.MaxTrendingWindow`（30 天），超過是 InvalidInput；預設窗口是 `model.DefaultTrendingWindow`。
 - 軟刪保留內容與圖片引用，直到隱私權政策訂出保留期；買家刪帳的清除 job 是例外（見 §6）。
 
+## 2a. 店主與代行共用的 `SocialAppService`（B4-7c，D74）
+
+- 貼文的店主管理與代行營運呼叫同一支 `SocialAppService`（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）；沒有 `SocialDelegatedService`。請求帶 `X-HK-Operation-Session` 就是代行：目標店家只來自 session，以 session 的代行能力授權；沒帶就是店主，以帳號的賣家能力授權。
+- 可代行的方法與代行能力在 `internal/httpapi/social/declaration.go`：`GetStoreSocialSummary`、`ListMyPosts`、`GetMyPost` 是 `posts.read`；`CreatePost`、`UpdatePost` 是 `posts.write`；`PublishPost`、`UnpublishPost`、`SchedulePost` 是 `posts.publish`。`CreatePost` 帶 `publish=true` 時代行另需 `posts.publish`（稽核動作仍是 `POST_CREATE`），缺能力回 `permission_denied` 並記一列失敗稽核。其餘方法（`DeletePost`、`CancelPostSchedule`、`ListPendingSchedules`、`ListStoreComments`、買家互動）不可代行：帶代行憑證回 `permission_denied`。
+- 所有寫入必填 `request_id`（UUIDv4，AIP-155）：`CreatePost`、`UpdatePost`、`PublishPost`、`UnpublishPost`、`SchedulePost`；`UpdatePost` 另必填 `post.etag`、`PublishPost`／`UnpublishPost`／`SchedulePost` 必填 `etag`（AIP-154），缺少回 `INVALID_ARGUMENT`。API 層冪等鍵是（被操作的店家、Connect 方法全名、`request_id`），店主與代行共用，存第一次的回應並重播，語意同 catalog 規格 §9a；同鍵內容不同回 `INVALID_ARGUMENT`＋`IDEMPOTENCY_KEY_REUSED`。
+- 代行寫入的回應不帶稽核編號；稽核列照舊在同一個 transaction 內寫入。
+- 這是貼文寫入唯一的冪等層：模組的貼文表沒有 `request_id`、`request_hash`，`CreatePostInput` 沒有 `RequestID`，也沒有重送分支（留言與討論區的 `request_id` 範圍是發文者，不經 API 層，另行保留）。代行的 `CreatePost` 可帶 `publish`：建立事件與發布事件都帶代行者，寫兩列 `SUCCEEDED` 稽核（`POST_CREATE`／`posts.write`、`POST_PUBLISH`／`posts.publish`）；發布列的稽核 ID 由建立列的 ID 確定性推導（`delegatedactor.Actor.ForEvent`），不需要新欄位，重送由 API 層冪等回第一次的結果、不再執行也不新增列。
+
 ## 3. 留言、討論區與互動
 
 - 留言與店家討論區都是兩層。互動者 (kind, id) 由伺服器依資源歸屬推導；店家身分只用在自己的貼文與自己的討論區。

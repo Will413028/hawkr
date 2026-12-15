@@ -22,7 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-type writeCall struct {
+type recordedWrite struct {
 	op     string
 	caller social.Caller
 	buyer  int64
@@ -37,7 +37,7 @@ type writeCall struct {
 type fakeWrites struct {
 	readability
 	post     social.Post
-	calls    []writeCall
+	calls    []recordedWrite
 	err      error
 	sanction social.SanctionPage
 	hidden   social.HiddenPage
@@ -57,30 +57,30 @@ func (f *fakeWrites) MyHiddenContent(_ context.Context, b int64, after *social.H
 	return f.hidden, f.err
 }
 
-func (f *fakeWrites) rec(c writeCall) error { f.calls = append(f.calls, c); return f.err }
+func (f *fakeWrites) rec(c recordedWrite) error { f.calls = append(f.calls, c); return f.err }
 
 func (f *fakeWrites) RecordShare(_ context.Context, b int64, id uuid.UUID) (bool, error) {
-	return true, f.rec(writeCall{op: "share", buyer: b, id: id})
+	return true, f.rec(recordedWrite{op: "share", buyer: b, id: id})
 }
 
 func (f *fakeWrites) LikePost(_ context.Context, b int64, id uuid.UUID) (bool, error) {
-	return true, f.rec(writeCall{op: "likePost", buyer: b, id: id})
+	return true, f.rec(recordedWrite{op: "likePost", buyer: b, id: id})
 }
 
 func (f *fakeWrites) UnlikePost(_ context.Context, b int64, id uuid.UUID) (bool, error) {
-	return true, f.rec(writeCall{op: "unlikePost", buyer: b, id: id})
+	return true, f.rec(recordedWrite{op: "unlikePost", buyer: b, id: id})
 }
 
 func (f *fakeWrites) LikeComment(_ context.Context, c social.Caller, id uuid.UUID) (bool, error) {
-	return true, f.rec(writeCall{op: "likeComment", caller: c, id: id})
+	return true, f.rec(recordedWrite{op: "likeComment", caller: c, id: id})
 }
 
 func (f *fakeWrites) UnlikeComment(_ context.Context, c social.Caller, id uuid.UUID) (bool, error) {
-	return true, f.rec(writeCall{op: "unlikeComment", caller: c, id: id})
+	return true, f.rec(recordedWrite{op: "unlikeComment", caller: c, id: id})
 }
 
 func (f *fakeWrites) CreateComment(_ context.Context, c social.Caller, in social.CommentInput) (social.Comment, error) {
-	if err := f.rec(writeCall{op: "createComment", caller: c, cin: in}); err != nil {
+	if err := f.rec(recordedWrite{op: "createComment", caller: c, cin: in}); err != nil {
 		return social.Comment{}, err
 	}
 	at := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
@@ -91,7 +91,7 @@ func (f *fakeWrites) CreateComment(_ context.Context, c social.Caller, in social
 }
 
 func (f *fakeWrites) UpdateComment(_ context.Context, c social.Caller, id uuid.UUID, version int64, body string) (social.Comment, error) {
-	err := f.rec(writeCall{op: "updateComment", caller: c, id: id, ver: version, body: body})
+	err := f.rec(recordedWrite{op: "updateComment", caller: c, id: id, ver: version, body: body})
 	at := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	return f.comment(social.Comment{
 		ID: id, PostID: f.post.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID},
@@ -100,11 +100,11 @@ func (f *fakeWrites) UpdateComment(_ context.Context, c social.Caller, id uuid.U
 }
 
 func (f *fakeWrites) DeleteComment(_ context.Context, c social.Caller, id uuid.UUID, version int64) error {
-	return f.rec(writeCall{op: "deleteComment", caller: c, id: id, delVer: version})
+	return f.rec(recordedWrite{op: "deleteComment", caller: c, id: id, delVer: version})
 }
 
 func (f *fakeWrites) CreateForumEntry(_ context.Context, c social.Caller, in social.ForumInput) (social.ForumEntry, error) {
-	if err := f.rec(writeCall{op: "createForum", caller: c, fin: in}); err != nil {
+	if err := f.rec(recordedWrite{op: "createForum", caller: c, fin: in}); err != nil {
 		return social.ForumEntry{}, err
 	}
 	at := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
@@ -115,7 +115,7 @@ func (f *fakeWrites) CreateForumEntry(_ context.Context, c social.Caller, in soc
 }
 
 func (f *fakeWrites) UpdateForumEntry(_ context.Context, c social.Caller, id uuid.UUID, version int64, body string) (social.ForumEntry, error) {
-	err := f.rec(writeCall{op: "updateForum", caller: c, id: id, ver: version, body: body})
+	err := f.rec(recordedWrite{op: "updateForum", caller: c, id: id, ver: version, body: body})
 	at := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	return f.entry(social.ForumEntry{
 		ID: id, StoreID: 5, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID},
@@ -124,12 +124,13 @@ func (f *fakeWrites) UpdateForumEntry(_ context.Context, c social.Caller, id uui
 }
 
 func (f *fakeWrites) DeleteForumEntry(_ context.Context, c social.Caller, id uuid.UUID, version int64) error {
-	return f.rec(writeCall{op: "deleteForum", caller: c, id: id, delVer: version})
+	return f.rec(recordedWrite{op: "deleteForum", caller: c, id: id, delVer: version})
 }
 
 type appEnv struct {
 	w      *fakeWrites
 	stores *fakeStores
+	idem   *fakeIdem
 	client socialv1alpha1connect.SocialAppServiceClient
 	url    string
 }
@@ -149,7 +150,8 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(w, w, owner, fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	idem := &fakeIdem{}
+	h, err := NewApp(w, w, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +165,7 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &appEnv{w: w, stores: s, url: srv.URL, client: socialv1alpha1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
+	return &appEnv{w: w, stores: s, idem: idem, url: srv.URL, client: socialv1alpha1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func mask(paths ...string) *fieldmaskpb.FieldMask { return &fieldmaskpb.FieldMask{Paths: paths} }
@@ -373,7 +375,7 @@ func TestForumWriteResponsesDoNotLookUpTheViewerIdentity(t *testing.T) {
 	var displayIDs [][]int64
 	stores := &fakeStores{}
 	w := &fakeWrites{}
-	h, err := NewApp(w, w, &fakeOwner{}, fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

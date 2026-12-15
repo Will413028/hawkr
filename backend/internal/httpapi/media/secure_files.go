@@ -137,7 +137,7 @@ func (h *SecureUploads) delegatedUploader(w http.ResponseWriter, r *http.Request
 	return media.Uploader{}, nil, false
 }
 
-var delegatedUploadMethod = DelegatedDeclaration.Methods[mediav1alpha1connect.MediaDelegatedServiceBeginSecureUploadProcedure]
+var delegatedUploadMethod = DelegatedDeclaration.Methods[mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure]
 
 func (h *SecureUploads) chunk(w http.ResponseWriter, r *http.Request, who authenticate) {
 	u, touch, ok := who(w, r)

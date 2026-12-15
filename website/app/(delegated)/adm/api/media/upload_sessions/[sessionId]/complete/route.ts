@@ -1,4 +1,4 @@
-import { MediaDelegatedService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import {
 	forwardDelegatedConnect,
 	stagedTokenSegment,
@@ -14,7 +14,7 @@ export async function POST(
 	return forwardDelegatedConnect(request, () => {
 		const stagedToken = stagedTokenSegment(sessionId);
 		return {
-			service: MediaDelegatedService,
+			service: MediaAppService,
 			method: "POST",
 			timeout: "mutation",
 			build: () => async (client, options) => {

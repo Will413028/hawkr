@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -102,5 +103,37 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 	}
 	if got[0].w.Preview != "代行建立" || got[5].w.Version != s.Post.Version {
 		t.Fatalf("預覽 %q、排程後版本 %d（預期 %d）", got[0].w.Preview, got[5].w.Version, s.Post.Version)
+	}
+}
+
+func TestDelegatedCreateWithPublishWritesAnAuditedCreateAndAnAuditedPublishWithDistinctAuditIDs(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	st := f.store(t, storeID)
+	actor := &delegatedactor.Actor{SessionID: 7, StoreID: storeID, RequestID: "r-2", AuditID: uuid.New()}
+	ctx := context.Background()
+
+	var created []social.PostWritten
+	var published []social.PostPublished
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e social.PostCreated) error {
+		created = append(created, e.PostWritten)
+		return nil
+	})
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e social.PostPublished) error { published = append(published, e); return nil })
+
+	p, err := f.module.CreatePost(ctx, st, social.CreatePostInput{Body: "代行建立並發布", ImageToken: fmt.Sprintf("tok-%d", f.next()), Publish: true}, actor)
+	must(t, err)
+	if p.Status != social.StatusPublished {
+		t.Fatalf("狀態 %s，預期 PUBLISHED", p.Status)
+	}
+	if len(created) != 1 || created[0].Actor == nil || created[0].Actor.SessionID != 7 {
+		t.Fatalf("created 事件 %+v，預期一個帶代行者的事件", created)
+	}
+	if len(published) != 1 || published[0].Actor == nil || published[0].Actor.SessionID != 7 {
+		t.Fatalf("published 事件 %+v，預期一個帶代行者的事件", published)
+	}
+	if created[0].Actor.AuditID == published[0].Actor.AuditID || published[0].Actor.AuditID != actor.ForEvent("publish").AuditID {
+		t.Fatalf("稽核 ID：created %s、published %s，預期不同且由 ForEvent 確定性推導", created[0].Actor.AuditID, published[0].Actor.AuditID)
 	}
 }

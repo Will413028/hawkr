@@ -29,11 +29,11 @@ export async function POST(
 				const requestId = requestIdOf(input);
 				const etag = etagOf(body);
 				return async (client, options) => {
-					const message = await client.unpublishStorePost(
+					const message = await client.unpublishPost(
 						{ requestId, postId: pathPostId, etag },
 						options,
 					);
-					return mutationDto(message.post, message.auditLogId);
+					return mutationDto(message.post);
 				};
 			},
 		};

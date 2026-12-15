@@ -4,7 +4,7 @@ import { getDelegatedCookieName } from "../features/delegated-operations/server/
 
 const CREDENTIAL = "dops_test_credential_0123456789abcdef";
 const LOCAL_ORIGIN = "http://localhost:3000";
-const SERVICE = "hawkr.media.v1alpha1.MediaDelegatedService";
+const SERVICE = "hawkr.media.v1alpha1.MediaAppService";
 const TOKEN = "eyJhbGciOiJIUzI1NiJ9.payload.sig";
 
 type Handler = (
@@ -84,7 +84,7 @@ async function get(): Promise<Handler> {
 
 const ctx = (sessionId: string) => ({ params: Promise.resolve({ sessionId }) });
 
-test("BeginUpload：打 MediaDelegatedService，憑證在標頭，回 stagedToken、uploadUrl、uploadHeaders，不讀 session 綁定店", async () => {
+test("BeginUpload：打 MediaAppService，憑證在標頭，回 stagedToken、uploadUrl、uploadHeaders，不讀 session 綁定店", async () => {
 	const stub = stubFetch(() =>
 		Response.json({
 			stagedToken: TOKEN,

@@ -5,7 +5,7 @@ import {
 	ConnectError,
 	createClient,
 } from "@connectrpc/connect";
-import { SocialDelegatedService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { getEnv } from "@/lib/config/env";
 import {
 	connectBaseUrl,
@@ -290,7 +290,7 @@ export function targetStoreIdOf(data: unknown): string | null {
 }
 
 export async function callDelegatedConnect<
-	S extends DescService = typeof SocialDelegatedService,
+	S extends DescService = typeof SocialAppService,
 >(request: {
 	service?: S;
 
@@ -313,7 +313,7 @@ export async function callDelegatedConnect<
 		if (mismatch) return mismatch;
 	}
 	const client = createClient(
-		(request.service ?? SocialDelegatedService) as S,
+		(request.service ?? SocialAppService) as S,
 		publicTransport({
 			locale: "zh-TW",
 			visitorIp: request.visitorIp ?? undefined,

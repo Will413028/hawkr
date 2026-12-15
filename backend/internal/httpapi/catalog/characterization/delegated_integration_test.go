@@ -13,8 +13,8 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
-	mediapb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	socialpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -261,8 +261,8 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 			return next(ctx, req)
 		}
 	})
-	media := mediav1alpha1connect.NewMediaAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))
-	_, err := media.GetUpload(ctx, connect.NewRequest(&mediapb.GetUploadRequest{StagedToken: "x"}))
+	social := socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))
+	_, err := social.LikePost(ctx, connect.NewRequest(&socialpb.LikePostRequest{PostId: uuid.NewV4().String()}))
 	wantCode(t, err, connect.CodePermissionDenied)
 }
 

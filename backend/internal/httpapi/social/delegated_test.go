@@ -3,7 +3,6 @@ package social
 import (
 	"bytes"
 	"context"
-	"errors"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
@@ -95,7 +93,12 @@ type fakeRunner struct {
 	replays  []string
 }
 
-func (f *fakeRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error { return nil }
+func (f *fakeRunner) CheckDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
+	if !slices.Contains(c.Session.Capabilities, c.Method.Capability) {
+		return apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+	}
+	return nil
+}
 
 func (f *fakeRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {
 	f.failures = append(f.failures, cause)
@@ -106,9 +109,13 @@ func (f *fakeRunner) RecordDelegatedReplay(_ context.Context, _ moddelegation.De
 	return nil
 }
 
-type fakeIdem struct{ replay *idempotency.Result }
+type fakeIdem struct {
+	replay *idempotency.Result
+	keys   []idempotency.Key
+}
 
-func (f *fakeIdem) Run(ctx context.Context, _ idempotency.Key, _ []byte, _ idempotency.ErrorCodec, do func(ctx context.Context) ([]byte, error)) (idempotency.Result, error) {
+func (f *fakeIdem) Run(ctx context.Context, key idempotency.Key, _ []byte, _ idempotency.ErrorCodec, do func(ctx context.Context) ([]byte, error)) (idempotency.Result, error) {
+	f.keys = append(f.keys, key)
 	if f.replay != nil {
 		return *f.replay, nil
 	}
@@ -243,7 +250,7 @@ type delegatedEnv struct {
 	runner   *fakeRunner
 	idem     *fakeIdem
 	posts    *fakePosts
-	client   socialv1alpha1connect.SocialDelegatedServiceClient
+	client   socialv1alpha1connect.SocialAppServiceClient
 	logs     *bytes.Buffer
 }
 
@@ -263,7 +270,7 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	idem := &fakeIdem{}
-	h, err := NewDelegated(r, idem, p, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
+	h, err := NewApp(&fakeWrites{}, &fakeWrites{}, p, r, idem, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,12 +278,12 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := socialv1alpha1connect.NewSocialDelegatedServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), in))
+	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &delegatedEnv{sessions: s, runner: r, idem: idem, posts: p, logs: logs, client: socialv1alpha1connect.NewSocialDelegatedServiceClient(srv.Client(), srv.URL)}
+	return &delegatedEnv{sessions: s, runner: r, idem: idem, posts: p, logs: logs, client: socialv1alpha1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func withCredential[T any](msg *T, c string) *connect.Request[T] {
@@ -306,36 +313,36 @@ func delegatedCalls(t *testing.T, e *delegatedEnv, cred string) map[string]func(
 	ctx := t.Context()
 	future := timestamppb.New(time.Now().Add(24 * time.Hour))
 	return map[string]func() error{
-		socialv1alpha1connect.SocialDelegatedServiceGetStoreSocialSummaryProcedure: func() error {
-			_, err := e.client.GetStoreSocialSummary(ctx, withCredential(&pb.SocialDelegatedServiceGetStoreSocialSummaryRequest{}, cred))
+		socialv1alpha1connect.SocialAppServiceGetStoreSocialSummaryProcedure: func() error {
+			_, err := e.client.GetStoreSocialSummary(ctx, withCredential(&pb.GetStoreSocialSummaryRequest{}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServiceListStorePostsProcedure: func() error {
-			_, err := e.client.ListStorePosts(ctx, withCredential(&pb.ListStorePostsRequest{}, cred))
+		socialv1alpha1connect.SocialAppServiceListMyPostsProcedure: func() error {
+			_, err := e.client.ListMyPosts(ctx, withCredential(&pb.ListMyPostsRequest{}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServiceGetStorePostProcedure: func() error {
-			_, err := e.client.GetStorePost(ctx, withCredential(&pb.GetStorePostRequest{PostId: id}, cred))
+		socialv1alpha1connect.SocialAppServiceGetMyPostProcedure: func() error {
+			_, err := e.client.GetMyPost(ctx, withCredential(&pb.GetMyPostRequest{PostId: id}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure: func() error {
-			_, err := e.client.CreateStorePost(ctx, withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, cred))
+		socialv1alpha1connect.SocialAppServiceCreatePostProcedure: func() error {
+			_, err := e.client.CreatePost(ctx, withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServiceUpdateStorePostProcedure: func() error {
-			_, err := e.client.UpdateStorePost(ctx, withCredential(&pb.UpdateStorePostRequest{RequestId: delegatedOp(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}}, cred))
+		socialv1alpha1connect.SocialAppServiceUpdatePostProcedure: func() error {
+			_, err := e.client.UpdatePost(ctx, withCredential(&pb.UpdatePostRequest{RequestId: delegatedOp(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServicePublishStorePostProcedure: func() error {
-			_, err := e.client.PublishStorePost(ctx, withCredential(&pb.PublishStorePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
+		socialv1alpha1connect.SocialAppServicePublishPostProcedure: func() error {
+			_, err := e.client.PublishPost(ctx, withCredential(&pb.PublishPostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServiceUnpublishStorePostProcedure: func() error {
-			_, err := e.client.UnpublishStorePost(ctx, withCredential(&pb.UnpublishStorePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
+		socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure: func() error {
+			_, err := e.client.UnpublishPost(ctx, withCredential(&pb.UnpublishPostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialDelegatedServiceScheduleStorePostProcedure: func() error {
-			_, err := e.client.ScheduleStorePost(ctx, withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1", PublishTime: future}, cred))
+		socialv1alpha1connect.SocialAppServiceSchedulePostProcedure: func() error {
+			_, err := e.client.SchedulePost(ctx, withCredential(&pb.SchedulePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1", PublishTime: future}, cred))
 			return err
 		},
 	}
@@ -375,24 +382,34 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 	}
 }
 
-func TestMissingOrInvalidCredentialIsUnauthenticatedAndOnlyLogged(t *testing.T) {
-	for name, cred := range map[string]string{"沒有標頭": "", "不認得的憑證": "secret-credential-value"} {
-		e := newDelegatedEnv(t, goodSessions())
-		for proc, do := range delegatedCalls(t, e, cred) {
-			if err := do(); connect.CodeOf(err) != connect.CodeUnauthenticated {
-				t.Errorf("%s %s：%v，預期 unauthenticated", name, proc, err)
-			}
+func TestInvalidCredentialIsUnauthenticatedAndOnlyLogged(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	for proc, do := range delegatedCalls(t, e, "secret-credential-value") {
+		if err := do(); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("%s：%v，預期 unauthenticated", proc, err)
 		}
-		if len(e.runner.calls) != 0 || len(e.sessions.denied) != 0 {
-			t.Fatalf("%s：不該到元件或授權：%v %v", name, e.runner.calls, e.sessions.denied)
+	}
+	if len(e.runner.calls) != 0 || len(e.sessions.denied) != 0 {
+		t.Fatalf("不該到元件或授權：%v %v", e.runner.calls, e.sessions.denied)
+	}
+	logs := e.logs.String()
+	if n := strings.Count(logs, "delegation_credential_unresolved"); n != len(DelegatedDeclaration.Methods) {
+		t.Fatalf("安全 log %d 筆，預期每個請求一筆（%d）：%s", n, len(DelegatedDeclaration.Methods), logs)
+	}
+	if !strings.Contains(logs, socialv1alpha1connect.SocialAppServiceCreatePostProcedure) || strings.Contains(logs, "secret-credential-value") {
+		t.Fatalf("log 要有 procedure、不得有憑證的值：%s", logs)
+	}
+}
+
+func TestWithoutAnyCredentialTheDelegatedPathIsNotEntered(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	for proc, do := range delegatedCalls(t, e, "") {
+		if err := do(); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("%s：%v，預期 unauthenticated（沒有登入也沒有代行憑證）", proc, err)
 		}
-		logs := e.logs.String()
-		if n := strings.Count(logs, "delegation_credential_unresolved"); n != len(DelegatedDeclaration.Methods) {
-			t.Fatalf("%s：安全 log %d 筆，預期每個請求一筆（%d）：%s", name, n, len(DelegatedDeclaration.Methods), logs)
-		}
-		if !strings.Contains(logs, socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure) || strings.Contains(logs, "secret-credential-value") {
-			t.Fatalf("%s：log 要有 procedure、不得有憑證的值：%s", name, logs)
-		}
+	}
+	if len(e.runner.calls) != 0 || len(e.sessions.resolved) != 0 {
+		t.Fatalf("不該到元件或解析代行憑證：%v %v", e.runner.calls, e.sessions.resolved)
 	}
 }
 
@@ -441,18 +458,22 @@ func TestMissingCapabilityIsRejected(t *testing.T) {
 func TestCapabilitiesAndActionsAreDeclaredPerMethod(t *testing.T) {
 	want := map[string]moddelegation.DelegatedMethod{
 		"GetStoreSocialSummary": postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead),
-		"ListStorePosts":        postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead),
-		"GetStorePost":          postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead),
-		"CreateStorePost":       postMethod(moddelegation.CapabilityPostsWrite, moddelegation.AuditPostCreate),
-		"UpdateStorePost":       postMethod(moddelegation.CapabilityPostsWrite, moddelegation.AuditPostUpdate),
-		"PublishStorePost":      postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostPublish),
-		"UnpublishStorePost":    postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostUnpublish),
-		"ScheduleStorePost":     postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostSchedule),
+		"ListMyPosts":           postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead),
+		"GetMyPost":             postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead),
+		"CreatePost":            postMethod(moddelegation.CapabilityPostsWrite, moddelegation.AuditPostCreate),
+		"UpdatePost":            postMethod(moddelegation.CapabilityPostsWrite, moddelegation.AuditPostUpdate),
+		"PublishPost":           postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostPublish),
+		"UnpublishPost":         postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostUnpublish),
+		"SchedulePost":          postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostSchedule),
 	}
 	methods := DelegatedDeclaration.Service.Methods()
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		got := DelegatedDeclaration.Methods["/hawkr.social.v1alpha1.SocialDelegatedService/"+name]
+		got, ok := DelegatedDeclaration.Methods["/hawkr.social.v1alpha1.SocialAppService/"+name]
+		if _, expected := want[name]; ok != expected {
+			t.Errorf("%s：代行宣告 = %v，預期 %v", name, ok, expected)
+			continue
+		}
 		if got != want[name] {
 			t.Errorf("%s：宣告 %+v，預期 %+v", name, got, want[name])
 		}
@@ -464,25 +485,26 @@ func TestStartupRejectsMissingOrExtraDeclarations(t *testing.T) {
 	clone := func() httpdelegation.Declaration {
 		d := DelegatedDeclaration
 		d.Methods = maps.Clone(DelegatedDeclaration.Methods)
+		d.NotDelegable = maps.Clone(DelegatedDeclaration.NotDelegable)
 		return d
 	}
 	missing := clone()
-	delete(missing.Methods, socialv1alpha1connect.SocialDelegatedServiceScheduleStorePostProcedure)
+	delete(missing.Methods, socialv1alpha1connect.SocialAppServiceSchedulePostProcedure)
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, missing); err == nil {
 		t.Error("少一列宣告應該不能啟動")
 	}
 	extra := clone()
-	extra.Methods["/hawkr.social.v1alpha1.SocialDelegatedService/Gone"] = postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead)
+	extra.Methods["/hawkr.social.v1alpha1.SocialAppService/Gone"] = postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead)
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, extra); err == nil {
 		t.Error("多一列宣告應該不能啟動")
 	}
 	bad := clone()
-	bad.Methods[socialv1alpha1connect.SocialDelegatedServiceGetStorePostProcedure] = postMethod("posts.fly", moddelegation.AuditPostRead)
+	bad.Methods[socialv1alpha1connect.SocialAppServiceGetMyPostProcedure] = postMethod("posts.fly", moddelegation.AuditPostRead)
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, bad); err == nil {
 		t.Error("不存在的能力應該不能啟動")
 	}
 	noAction := clone()
-	noAction.Methods[socialv1alpha1connect.SocialDelegatedServiceGetStorePostProcedure] = moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityPostsRead}
+	noAction.Methods[socialv1alpha1connect.SocialAppServiceGetMyPostProcedure] = moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityPostsRead}
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, noAction); err == nil {
 		t.Error("沒有稽核動作的宣告應該不能啟動")
 	}
@@ -495,11 +517,14 @@ func TestStartupRejectsMissingOrExtraDeclarations(t *testing.T) {
 }
 
 func TestOnlyReadsAreNoSideEffects(t *testing.T) {
-	reads := []string{"ListStorePosts", "GetStorePost", "GetStoreSocialSummary"}
+	reads := []string{"ListMyPosts", "GetMyPost", "GetStoreSocialSummary"}
 	methods := DelegatedDeclaration.Service.Methods()
 	seen := 0
 	for i := range methods.Len() {
 		m := methods.Get(i)
+		if _, delegated := DelegatedDeclaration.Methods["/"+string(DelegatedDeclaration.Service.FullName())+"/"+string(m.Name())]; !delegated {
+			continue
+		}
 		opts, _ := m.Options().(*descriptorpb.MethodOptions)
 		no := opts.GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS
 		if slices.Contains(reads, string(m.Name())) {
@@ -524,7 +549,7 @@ func TestWritesRequireAUUIDv4RequestID(t *testing.T) {
 		"不是 UUIDv4":     uuid.New().String()[:14] + "1" + uuid.New().String()[15:],
 	}
 	for name, requestID := range bad {
-		_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{RequestId: requestID, PostId: id, Etag: "1"}, goodSession))
+		_, err := e.client.PublishPost(t.Context(), withCredential(&pb.PublishPostRequest{RequestId: requestID, PostId: id, Etag: "1"}, goodSession))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：%v，預期 invalid_argument", name, err)
 		}
@@ -536,7 +561,7 @@ func TestWritesRequireAUUIDv4RequestID(t *testing.T) {
 func TestCreatePassesTheRequestIDAndTheSessionToTheComponent(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	requestID := delegatedOp()
-	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: requestID, Body: "新貼文", HashtagInputs: []string{"#a"}, ImageStagedToken: "tok"}, goodSession))
+	resp, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: requestID, Body: "新貼文", HashtagInputs: []string{"#a"}, ImageStagedToken: "tok"}, goodSession))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,11 +575,11 @@ func TestCreatePassesTheRequestIDAndTheSessionToTheComponent(t *testing.T) {
 	if e.runner.caller.Session.ID != delegatedSessID || e.posts.store.StoreID != delegatedStore {
 		t.Fatalf("caller = %+v、店家 %+v", e.runner.caller, e.posts.store)
 	}
-	if resp.Msg.GetAuditLogId() != e.runner.audit.String() || resp.Msg.GetPost().GetBody() != e.posts.post.Body {
+	if resp.Msg.GetPost().GetBody() != e.posts.post.Body {
 		t.Fatalf("response = %v", resp.Msg)
 	}
 	first := e.runner.write.PayloadHash
-	if _, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: requestID, Body: "另一篇"}, goodSession)); err != nil {
+	if _, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: requestID, Body: "另一篇"}, goodSession)); err != nil {
 		t.Fatal(err)
 	}
 	if e.runner.write.PayloadHash == first {
@@ -564,7 +589,7 @@ func TestCreatePassesTheRequestIDAndTheSessionToTheComponent(t *testing.T) {
 func TestUpdateMergesOnlyTheMaskedFields(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	id := uuid.New()
-	_, err := e.client.UpdateStorePost(t.Context(), withCredential(&pb.UpdateStorePostRequest{
+	_, err := e.client.UpdatePost(t.Context(), withCredential(&pb.UpdatePostRequest{
 		RequestId: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "7", Body: "新內文", HashtagInputs: []string{"x"}}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}},
 	}, goodSession))
 	if err != nil {
@@ -577,13 +602,13 @@ func TestUpdateMergesOnlyTheMaskedFields(t *testing.T) {
 	if e.runner.write.ResourceID != id.String() || e.runner.write.Version == nil || *e.runner.write.Version != 7 {
 		t.Fatalf("稽核的資源與版本 = %+v", e.runner.write)
 	}
-	for name, req := range map[string]*pb.UpdateStorePostRequest{
+	for name, req := range map[string]*pb.UpdatePostRequest{
 		"沒有 mask": {RequestId: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "1"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"etag"}}},
 		"不能改的欄位":  {RequestId: delegatedOp(), Post: &pb.Post{Id: id.String(), Etag: "1"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"like_count"}}},
 		"沒有 etag": {RequestId: delegatedOp(), Post: &pb.Post{Id: id.String()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}},
 	} {
 		e.runner.calls = nil
-		if _, err := e.client.UpdateStorePost(t.Context(), withCredential(req, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument || len(e.runner.calls) != 0 {
+		if _, err := e.client.UpdatePost(t.Context(), withCredential(req, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument || len(e.runner.calls) != 0 {
 			t.Errorf("%s：%v，呼叫 %v", name, err, e.runner.calls)
 		}
 	}
@@ -594,7 +619,7 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	e.posts.publish = at
 	id := uuid.New()
-	resp, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2", PublishTime: timestamppb.New(at)}, goodSession))
+	resp, err := e.client.SchedulePost(t.Context(), withCredential(&pb.SchedulePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2", PublishTime: timestamppb.New(at)}, goodSession))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -605,7 +630,7 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	if s.By.Kind != social.ScheduleByDelegation || s.By.Ref != "9" {
 		t.Fatalf("排程的發起者 = %+v，預期 DELEGATION 與 session ID", s.By)
 	}
-	if _, err := e.client.ScheduleStorePost(t.Context(), withCredential(&pb.ScheduleStorePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2"}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.SchedulePost(t.Context(), withCredential(&pb.SchedulePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2"}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("沒有 publish_time：%v", err)
 	}
 }
@@ -613,16 +638,15 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingSocialAndAuditsTheAttempt(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	first := e.posts.post.ID.String()
-	firstAudit := uuid.New().String()
-	stored, err := proto.Marshal(&pb.CreateStorePostResponse{Post: &pb.Post{Id: first, Body: "第一次的結果"}, AuditLogId: firstAudit})
+	stored, err := proto.Marshal(&pb.CreatePostResponse{Post: &pb.Post{Id: first, Body: "第一次的結果"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.posts.err = apperr.NotFound("貼文已刪除")
 	e.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
 	op := delegatedOp()
-	resp, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: op, Body: "x"}, goodSession))
-	if err != nil || resp.Msg.GetPost().GetId() != first || resp.Msg.GetPost().GetBody() != "第一次的結果" || resp.Msg.GetAuditLogId() != firstAudit {
+	resp, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: op, Body: "x"}, goodSession))
+	if err != nil || resp.Msg.GetPost().GetId() != first || resp.Msg.GetPost().GetBody() != "第一次的結果" {
 		t.Fatalf("重送 = %v %v，預期冪等紀錄存下的回應", resp, err)
 	}
 	if e.posts.create.Body != "" || slices.Contains(e.runner.calls, "write:"+string(moddelegation.AuditPostCreate)) {
@@ -641,7 +665,7 @@ func TestReplayOfAStoredBusinessErrorIsAuditedAsAReplayNotAFailure(t *testing.T)
 	}
 	e.idem.replay = &idempotency.Result{Replayed: true, Error: stored, ErrorKind: apperr.KindNotFound.String()}
 	op := delegatedOp()
-	_, err = e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: op, Body: "x"}, goodSession))
+	_, err = e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: op, Body: "x"}, goodSession))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("重送 = %v，預期回存下的 NOT_FOUND", err)
 	}
@@ -654,7 +678,7 @@ func TestListPassesStatusAndCursorAndPages(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	last := social.Post{ID: uuid.New(), StoreID: delegatedStore, Version: 1, Status: social.StatusPublished, CreatedAt: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)}
 	e.posts.page = social.CreatedPostPage{Posts: []social.Post{e.posts.post, last}, Next: &social.CreatedPostCursor{CreatedAt: last.CreatedAt, ID: last.ID}}
-	resp, err := e.client.ListStorePosts(t.Context(), withCredential(&pb.ListStorePostsRequest{Status: pb.PostStatus_POST_STATUS_DRAFT}, goodSession))
+	resp, err := e.client.ListMyPosts(t.Context(), withCredential(&pb.ListMyPostsRequest{Status: pb.PostStatus_POST_STATUS_DRAFT}, goodSession))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -662,16 +686,16 @@ func TestListPassesStatusAndCursorAndPages(t *testing.T) {
 		t.Fatalf("status %q after %v 回應 %v", e.posts.status, e.posts.after, resp.Msg)
 	}
 	e.posts.page.Next = nil
-	if _, err := e.client.ListStorePosts(t.Context(), withCredential(&pb.ListStorePostsRequest{Status: pb.PostStatus_POST_STATUS_DRAFT, PageToken: resp.Msg.GetNextPageToken()}, goodSession)); err != nil {
+	if _, err := e.client.ListMyPosts(t.Context(), withCredential(&pb.ListMyPostsRequest{Status: pb.PostStatus_POST_STATUS_DRAFT, PageToken: resp.Msg.GetNextPageToken()}, goodSession)); err != nil {
 		t.Fatal(err)
 	}
 	if e.posts.after == nil || e.posts.after.ID != last.ID {
 		t.Fatalf("游標 = %v", e.posts.after)
 	}
-	if _, err := e.client.ListStorePosts(t.Context(), withCredential(&pb.ListStorePostsRequest{PageToken: resp.Msg.GetNextPageToken()}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.ListMyPosts(t.Context(), withCredential(&pb.ListMyPostsRequest{PageToken: resp.Msg.GetNextPageToken()}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("換 status 的 token：%v", err)
 	}
-	if _, err := e.client.ListStorePosts(t.Context(), withCredential(&pb.ListStorePostsRequest{Status: pb.PostStatus(99)}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.ListMyPosts(t.Context(), withCredential(&pb.ListMyPostsRequest{Status: pb.PostStatus(99)}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("未知的 status：%v", err)
 	}
 }
@@ -679,7 +703,7 @@ func TestListPassesStatusAndCursorAndPages(t *testing.T) {
 func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	e.runner.err = apperr.FailedPrecondition("request_id 已用於不同的請求內容")
-	_, err := e.client.PublishStorePost(t.Context(), withCredential(&pb.PublishStorePostRequest{RequestId: delegatedOp(), PostId: uuid.New().String(), Etag: "1"}, goodSession))
+	_, err := e.client.PublishPost(t.Context(), withCredential(&pb.PublishPostRequest{RequestId: delegatedOp(), PostId: uuid.New().String(), Etag: "1"}, goodSession))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("request_id 用在不同內容：%v，預期 failed_precondition", err)
 	}
@@ -688,45 +712,22 @@ func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	}
 	e.runner.err = nil
 	e.posts.err = apperr.NotFound("貼文不存在")
-	_, err = e.client.GetStorePost(t.Context(), withCredential(&pb.GetStorePostRequest{PostId: uuid.New().String()}, goodSession))
+	_, err = e.client.GetMyPost(t.Context(), withCredential(&pb.GetMyPostRequest{PostId: uuid.New().String()}, goodSession))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("social 的 not_found：%v", err)
 	}
 }
 
-func TestDelegatedCreateMapsRequestIDToTheRequest(t *testing.T) {
-	e := newDelegatedEnv(t, goodSessions())
-	e.posts.err = apperr.InvalidInputOn([]string{"RequestID"}, "%s", "reused")
-	_, err := e.client.CreateStorePost(t.Context(), withCredential(&pb.CreateStorePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession))
-	var ce *connect.Error
-	if !errors.As(err, &ce) {
-		t.Fatal(err)
-	}
-	var fields []string
-	for _, d := range ce.Details() {
-		if v, derr := d.Value(); derr == nil {
-			if br, ok := v.(*errdetails.BadRequest); ok {
-				for _, fv := range br.GetFieldViolations() {
-					fields = append(fields, fv.GetField())
-				}
-			}
-		}
-	}
-	if !slices.Equal(fields, []string{"request_id"}) {
-		t.Fatalf("欄位 = %v，預期 request_id", fields)
-	}
-}
-
 func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 	emits := map[string][]any{
-		"CreateStorePost":    {social.PostCreated{}},
-		"UpdateStorePost":    {social.PostUpdated{}},
-		"PublishStorePost":   {social.PostPublished{}, social.PostPublishRepeated{}},
-		"UnpublishStorePost": {social.PostUnpublished{}, social.PostUnpublishRepeated{}},
-		"ScheduleStorePost":  {social.PostScheduled{}},
+		"CreatePost":    {social.PostCreated{}},
+		"UpdatePost":    {social.PostUpdated{}},
+		"PublishPost":   {social.PostPublished{}, social.PostPublishRepeated{}},
+		"UnpublishPost": {social.PostUnpublished{}, social.PostUnpublishRepeated{}},
+		"SchedulePost":  {social.PostScheduled{}},
 	}
 	for name, events := range emits {
-		decl := DelegatedDeclaration.Methods["/hawkr.social.v1alpha1.SocialDelegatedService/"+name]
+		decl := DelegatedDeclaration.Methods["/hawkr.social.v1alpha1.SocialAppService/"+name]
 		for _, e := range events {
 			w, ok := moddelegation.PostWriteFor(e)
 			if !ok || decl.Capability != w.Capability || decl.Action != w.Action {
@@ -739,18 +740,55 @@ func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 	}
 }
 
-func TestDelegatedCreateCannotPublish(t *testing.T) {
-	fields := (&pb.CreateStorePostRequest{}).ProtoReflect().Descriptor().Fields()
-	for i := range fields.Len() {
-		if n := string(fields.Get(i).Name()); strings.Contains(n, "publish") {
-			t.Errorf("CreateStorePostRequest 有欄位 %q：建立可以發布時，PostPublished 要帶代行者並要求 posts.publish", n)
+func TestDelegatedCreateWithPublishNeedsThePublishCapability(t *testing.T) {
+	writeOnly := map[string]moddelegation.DelegationSession{goodSession: delegatedSession(moddelegation.DelegationActive, moddelegation.CapabilityPostsRead, moddelegation.CapabilityPostsWrite)}
+	e := newDelegatedEnv(t, writeOnly)
+	if _, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x"}, goodSession)); err != nil {
+		t.Fatalf("不發布的建立只需要 posts.write：%v", err)
+	}
+	e.runner.calls = nil
+	e.posts.create = social.CreatePostInput{}
+	_, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Publish: true}, goodSession))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("缺 posts.publish 的建立並發布：%v，預期 permission_denied", err)
+	}
+	if len(e.runner.calls) != 0 || e.posts.create.Body != "" || len(e.runner.failures) != 1 {
+		t.Fatalf("被拒絕的建立並發布不得到 social：calls=%v create=%+v failures=%v，且要記一列失敗", e.runner.calls, e.posts.create, e.runner.failures)
+	}
+
+	ok := newDelegatedEnv(t, goodSessions())
+	if _, err := ok.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Publish: true}, goodSession)); err != nil {
+		t.Fatal(err)
+	}
+	if !ok.posts.create.Publish || ok.runner.caller.Method.Capability != moddelegation.CapabilityPostsPublish || ok.runner.caller.Method.Action != moddelegation.AuditPostCreate {
+		t.Fatalf("create = %+v、交給元件的宣告 %+v，預期 publish 與 (posts.publish, POST_CREATE)", ok.posts.create, ok.runner.caller.Method)
+	}
+}
+
+func TestDelegatedMethodsOfTheSameServiceAreNotDelegableWhenUndeclared(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	for _, call := range []func() error{
+		func() error {
+			_, err := e.client.DeletePost(t.Context(), withCredential(&pb.DeletePostRequest{PostId: uuid.New().String()}, goodSession))
+			return err
+		},
+		func() error {
+			_, err := e.client.LikePost(t.Context(), withCredential(&pb.LikePostRequest{PostId: uuid.New().String()}, goodSession))
+			return err
+		},
+	} {
+		if connect.CodeOf(call()) != connect.CodePermissionDenied {
+			t.Error("沒有代行宣告的方法帶代行憑證要 permission_denied")
 		}
+	}
+	if len(e.runner.calls) != 0 {
+		t.Fatalf("不得到元件：%v", e.runner.calls)
 	}
 }
 
 func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	resp, err := e.client.GetStoreSocialSummary(t.Context(), withCredential(&pb.SocialDelegatedServiceGetStoreSocialSummaryRequest{}, goodSession))
+	resp, err := e.client.GetStoreSocialSummary(t.Context(), withCredential(&pb.GetStoreSocialSummaryRequest{}, goodSession))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -769,7 +807,7 @@ func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T)
 	}
 
 	noRead := newDelegatedEnv(t, map[string]moddelegation.DelegationSession{goodSession: delegatedSession(moddelegation.DelegationActive, moddelegation.CapabilityPostsWrite)})
-	_, err = noRead.client.GetStoreSocialSummary(t.Context(), withCredential(&pb.SocialDelegatedServiceGetStoreSocialSummaryRequest{}, goodSession))
+	_, err = noRead.client.GetStoreSocialSummary(t.Context(), withCredential(&pb.GetStoreSocialSummaryRequest{}, goodSession))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(noRead.runner.calls) != 0 {
 		t.Fatalf("缺 posts.read：%v calls=%v，預期 permission_denied 且不到元件", err, noRead.runner.calls)
 	}
@@ -778,13 +816,13 @@ func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T)
 func TestSingleReadPassesThePostIDAndListsPassNone(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	id := uuid.New().String()
-	if _, err := e.client.GetStorePost(t.Context(), withCredential(&pb.GetStorePostRequest{PostId: id}, goodSession)); err != nil {
+	if _, err := e.client.GetMyPost(t.Context(), withCredential(&pb.GetMyPostRequest{PostId: id}, goodSession)); err != nil {
 		t.Fatal(err)
 	}
 	if e.runner.readID != id {
 		t.Fatalf("單筆讀取的資源 ID = %q，預期 %q", e.runner.readID, id)
 	}
-	if _, err := e.client.ListStorePosts(t.Context(), withCredential(&pb.ListStorePostsRequest{}, goodSession)); err != nil {
+	if _, err := e.client.ListMyPosts(t.Context(), withCredential(&pb.ListMyPostsRequest{}, goodSession)); err != nil {
 		t.Fatal(err)
 	}
 	if e.runner.readID != "" {

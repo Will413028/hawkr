@@ -26,11 +26,6 @@ import {
 	CompleteUploadResponseSchema,
 	GetUploadResponseSchema,
 	MediaAppService,
-	MediaDelegatedService,
-	MediaDelegatedServiceBeginSecureUploadResponseSchema,
-	MediaDelegatedServiceBeginUploadResponseSchema,
-	MediaDelegatedServiceCompleteUploadResponseSchema,
-	MediaDelegatedServiceGetUploadResponseSchema,
 	UploadState,
 } from "../src/gen/hawkr/media/v1alpha1/media_pb";
 
@@ -248,20 +243,9 @@ function secureClient(chunkSize: number, chunkCount: number) {
 				});
 			},
 		});
-		router.service(MediaDelegatedService, {
-			beginSecureUpload(req) {
-				sizes.push(req.size);
-				return create(MediaDelegatedServiceBeginSecureUploadResponseSchema, {
-					stagedToken: "d1",
-					chunkSize,
-					chunkCount,
-				});
-			},
-		});
 	});
 	return {
 		app: createClient(MediaAppService, transport),
-		del: createClient(MediaDelegatedService, transport),
 		sizes,
 	};
 }
@@ -276,10 +260,10 @@ describe("uploadDelegatedPublicFile", () => {
 		const tokens: string[] = [];
 		let polls = 0;
 		const transport = createRouterTransport((router) =>
-			router.service(MediaDelegatedService, {
+			router.service(MediaAppService, {
 				beginUpload(req) {
 					calls.push("begin");
-					return create(MediaDelegatedServiceBeginUploadResponseSchema, {
+					return create(BeginUploadResponseSchema, {
 						stagedToken: "dtok",
 						uploadUrl: "https://oss.example/dput",
 						uploadHeaders: { "Content-MD5": req.md5 },
@@ -288,7 +272,7 @@ describe("uploadDelegatedPublicFile", () => {
 				completeUpload(req) {
 					calls.push("complete");
 					tokens.push(req.stagedToken);
-					return create(MediaDelegatedServiceCompleteUploadResponseSchema, {});
+					return create(CompleteUploadResponseSchema, {});
 				},
 				getUpload(req) {
 					calls.push("get");
@@ -296,7 +280,7 @@ describe("uploadDelegatedPublicFile", () => {
 					const s = states[
 						Math.min(polls++, states.length - 1)
 					] as (typeof states)[number];
-					return create(MediaDelegatedServiceGetUploadResponseSchema, {
+					return create(GetUploadResponseSchema, {
 						state: s.state,
 						rejectReason: s.reason,
 					});
@@ -304,7 +288,7 @@ describe("uploadDelegatedPublicFile", () => {
 			}),
 		);
 		return {
-			client: createClient(MediaDelegatedService, transport),
+			client: createClient(MediaAppService, transport),
 			calls,
 			tokens,
 		};
@@ -470,18 +454,18 @@ describe("uploadSecureFile", () => {
 	});
 
 	it("uses the delegated endpoint and forwards credential headers", async () => {
-		const { del } = secureClient(10, 1);
+		const { app } = secureClient(10, 1);
 		const seen: PutRequest[] = [];
-		const out = await uploadDelegatedSecureFile(del, file, {
+		const out = await uploadDelegatedSecureFile(app, file, {
 			headers: { "X-HK-Operation-Session": "cred" },
 			put: async (r) => {
 				seen.push(r);
 				return ok(204);
 			},
 		});
-		expect(out).toEqual({ stagedToken: "d1" });
+		expect(out).toEqual({ stagedToken: "s/t" });
 		expect(seen[0]?.url).toBe(
-			"/api/files/delegated/secure_uploads/d1/chunks/0",
+			"/api/files/delegated/secure_uploads/s%2Ft/chunks/0",
 		);
 		expect(seen[0]?.headers["X-HK-Operation-Session"]).toBe("cred");
 	});

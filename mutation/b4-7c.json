@@ -1,0 +1,112 @@
+{
+  "mutants": [
+    {
+      "id": "media-begin-secure-upload-not-delegable",
+      "stack": "go",
+      "file": "backend/internal/httpapi/media/app.go",
+      "old": "\t\tmediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: mediaUploadMethod,\n",
+      "new": "",
+      "test": "internal/httpapi/media ^TestDelegatedBeginSecureUploadUploaderIsTheAdmin$",
+      "why": "BeginSecureUpload 沒有代行宣告，代行 session 開不了機敏上傳會話"
+    },
+    {
+      "id": "media-delegated-secure-skips-capability",
+      "stack": "go",
+      "file": "backend/internal/httpapi/media/app.go",
+      "old": "\tCapability: moddelegation.CapabilityMediaUpload,\n",
+      "new": "\tCapability: moddelegation.CapabilityPostsWrite,\n",
+      "test": "internal/httpapi/media ^TestDelegatedBeginSecureUploadWithoutTheCapabilityIsDenied$",
+      "why": "代行的機敏上傳不要求 media.upload 能力"
+    },
+    {
+      "id": "social-delegated-write-request-id-optional",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\tidRequest, err := httpdelegation.ParseRequestID(requestID)\n\tif err != nil {\n\t\treturn zero, err\n\t}\n",
+      "new": "\tidRequest, _ := httpdelegation.ParseRequestID(requestID)\n",
+      "test": "internal/httpapi/social ^TestWritesRequireAUUIDv4RequestID$",
+      "why": "代行的發布不再要求 request_id"
+    },
+    {
+      "id": "social-owner-write-request-id-optional",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\trequestID, err := httpdelegation.ParseRequestID(req.Msg.GetRequestId())\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tmsg := req.Msg.GetPost()\n",
+      "new": "\trequestID, _ := httpdelegation.ParseRequestID(req.Msg.GetRequestId())\n\tmsg := req.Msg.GetPost()\n",
+      "test": "internal/httpapi/social ^TestOwnerWritesRequireARequestID$",
+      "why": "店主的 UpdatePost 不再要求 request_id"
+    },
+    {
+      "id": "social-create-request-id-optional",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\trequestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tproductID, err := optionalProductID(\"product_id\", msg.ProductId)",
+      "new": "\trequestID, _ := httpdelegation.ParseRequestID(msg.GetRequestId())\n\tproductID, err := optionalProductID(\"product_id\", msg.ProductId)",
+      "test": "internal/httpapi/social ^TestOwnerWritesRequireARequestID$",
+      "why": "CreatePost 不再要求 request_id"
+    },
+    {
+      "id": "social-create-publish-capability-not-checked",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\tif msg.GetPublish() {\n\t\tmethod = &createAndPublish\n\t}\n",
+      "new": "",
+      "test": "internal/httpapi/social ^TestDelegatedCreateWithPublishNeedsThePublishCapability$",
+      "why": "代行建立並發布只要 posts.write，不檢查 posts.publish"
+    },
+    {
+      "id": "social-update-etag-optional",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\tversion, err := rpc.RequiredVersionField(msg.GetEtag(), \"post.etag\")",
+      "new": "\tversion, err := rpc.VersionFromEtag(msg.GetEtag())",
+      "test": "internal/httpapi/social ^TestOwnerUpdatePostRequiresAnEtag$",
+      "why": "UpdatePost 不帶 etag 也放行"
+    },
+    {
+      "id": "social-schedule-declared-as-write",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/declaration.go",
+      "old": "delegable(seller.CapMarketing, writeMethod(social.PostScheduled{}))",
+      "new": "delegable(seller.CapMarketing, writeMethod(social.PostCreated{}))",
+      "test": "internal/httpapi/social ^TestCapabilitiesAndActionsAreDeclaredPerMethod$",
+      "why": "排程只宣告 posts.write，代行者不需要 posts.publish"
+    },
+    {
+      "id": "social-owner-idempotency-key-without-method",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "idempotency.Key{StoreID: st.StoreID, Method: wc.procedure, RequestID: wc.audit.RequestID}",
+      "new": "idempotency.Key{StoreID: st.StoreID, RequestID: wc.audit.RequestID}",
+      "test": "internal/httpapi/social ^TestOwnerWritesAreKeyedByStoreMethodAndRequestID$",
+      "why": "冪等鍵不含方法，不同方法共用同一個 request_id 會互相重播"
+    },
+    {
+      "id": "social-undeclared-method-delegable",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/declaration.go",
+      "old": "\t\texcluded[p] = notDelegableReason\n",
+      "new": "\t\tmethods[p] = postRead\n",
+      "test": "internal/httpapi/social ^TestDelegatedMethodsOfTheSameServiceAreNotDelegableWhenUndeclared$",
+      "why": "沒有代行宣告的方法變成可代行"
+    },
+    {
+      "id": "social-create-publish-event-drops-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "store.SocialPostSchedule{}, actor.ForEvent(\"publish\"))",
+      "new": "store.SocialPostSchedule{}, nil)",
+      "test": "internal/modules/delegation ^TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate$",
+      "why": "代行建立並發布時發布事件不帶代行者：沒有 POST_PUBLISH 稽核列，公開貼文看起來像店主自己發布"
+    },
+    {
+      "id": "social-create-publish-audit-id-shared",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "actor.ForEvent(\"publish\")",
+      "new": "actor",
+      "test": "internal/modules/delegation ^TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate$",
+      "why": "發布事件與建立事件共用同一個稽核 ID：第二列主鍵衝突，寫入失敗"
+    }
+  ]
+}

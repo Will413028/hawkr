@@ -151,7 +151,6 @@ type CreatePostInput struct {
 	ProductID  *uuid.UUID
 	Hashtags   []string
 	Publish    bool
-	RequestID  *uuid.UUID
 }
 
 type UpdatePostInput struct {

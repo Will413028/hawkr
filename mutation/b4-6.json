@@ -516,9 +516,9 @@
     {
       "id": "b4-6b2a3b1-social-delegated-post-key-never-repeats",
       "stack": "go-integration",
-      "file": "backend/internal/httpapi/social/delegated.go",
-      "old": "socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure, msg, moddelegation.DelegatedWrite{",
-      "new": "socialv1alpha1connect.SocialDelegatedServiceCreateStorePostProcedure+uuid.NewV4().String(), msg, moddelegation.DelegatedWrite{",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "procedure: socialv1alpha1connect.SocialAppServiceCreatePostProcedure, method: method, request: msg,",
+      "new": "procedure: socialv1alpha1connect.SocialAppServiceCreatePostProcedure + uuid.NewV4().String(), method: method, request: msg,",
       "test": "internal/httpapi/social/characterization ^TestDelegatedPostRetryReturnsTheFirstResponse$",
       "why": "代行建立貼文每次用不同的冪等鍵，等於沒走 rpc.Idempotent：重送再寫一篇貼文、不回第一次的回應。"
     },

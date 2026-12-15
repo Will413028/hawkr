@@ -237,7 +237,7 @@ func (d *connectDriver) etagOf(id string) (string, error) {
 }
 
 func (d *connectDriver) CreatePost(ctx context.Context, c ch.Caller, in PostInput) (Post, error) {
-	res, err := d.of(c).app.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{
+	res, err := d.of(c).app.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(),
 		Body: in.Content, ImageStagedToken: in.Image, HashtagInputs: in.Tags, Publish: true,
 	}))
 	if err != nil {
@@ -259,6 +259,7 @@ func (d *connectDriver) UpdatePost(ctx context.Context, c ch.Caller, id string, 
 		paths = append(paths, "image_staged_token")
 	}
 	res, err := d.of(c).app.UpdatePost(ctx, connect.NewRequest(&pb.UpdatePostRequest{
+		RequestId:  uuid.NewV4().String(),
 		Post:       &pb.Post{Id: id, Etag: etag, Body: in.Content, HashtagInputs: in.Tags, ImageStagedToken: in.Image},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: paths},
 	}))
@@ -273,7 +274,7 @@ func (d *connectDriver) PublishPost(ctx context.Context, c ch.Caller, id string)
 	if err != nil {
 		return err
 	}
-	res, err := d.of(c).app.PublishPost(ctx, connect.NewRequest(&pb.PublishPostRequest{PostId: id, Etag: etag}))
+	res, err := d.of(c).app.PublishPost(ctx, connect.NewRequest(&pb.PublishPostRequest{RequestId: uuid.NewV4().String(), PostId: id, Etag: etag}))
 	if err != nil {
 		return ch.ConnectKind(err)
 	}
@@ -286,7 +287,7 @@ func (d *connectDriver) UnpublishPost(ctx context.Context, c ch.Caller, id strin
 	if err != nil {
 		return err
 	}
-	res, err := d.of(c).app.UnpublishPost(ctx, connect.NewRequest(&pb.UnpublishPostRequest{PostId: id, Etag: etag}))
+	res, err := d.of(c).app.UnpublishPost(ctx, connect.NewRequest(&pb.UnpublishPostRequest{RequestId: uuid.NewV4().String(), PostId: id, Etag: etag}))
 	if err != nil {
 		return ch.ConnectKind(err)
 	}

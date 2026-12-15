@@ -82,7 +82,7 @@ func suspendedAccess(r *http.Request, delegable rpc.Delegable) suspendedAccessKi
 		return accessDenied
 	}
 	switch audience {
-	case rpc.AudiencePublic, rpc.AudienceDelegated:
+	case rpc.AudiencePublic:
 		return accessGuest
 	case rpc.AudienceApp:
 		if delegable.Delegated(r) {

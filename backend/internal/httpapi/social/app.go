@@ -36,25 +36,30 @@ type App struct {
 	writes   Writes
 	authored Authored
 	owner    Owner
+	runner   DelegationRunner
+	idem     rpc.IdempotencyStore
 }
 
 var _ socialv1alpha1connect.SocialAppServiceHandler = (*App)(nil)
 
-func NewApp(writes Writes, authored Authored, owner Owner, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
-	return newApp(declarations, writes, authored, owner, buyers, stores, products, images, webOrigin, log)
+func NewApp(writes Writes, authored Authored, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
+	return newApp(declarations, writes, authored, owner, runner, idem, buyers, stores, products, images, webOrigin, log)
 }
 
-func newApp(table map[string]declaration, writes Writes, authored Authored, owner Owner, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, writes Writes, authored Authored, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
 	}
 	if webOrigin.IsZero() {
 		return nil, fmt.Errorf("httpapi/social：貼文的單篇網址需要 WebOrigin")
 	}
+	if runner == nil || idem == nil {
+		return nil, fmt.Errorf("httpapi/social：貼文寫入需要 delegation 與冪等元件")
+	}
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{presenter: &presenter{buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, authored: authored, owner: owner}, nil
+	return &App{runner: runner, idem: idem, presenter: &presenter{buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, authored: authored, owner: owner}, nil
 }
 
 func noViewerLikes(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error) {

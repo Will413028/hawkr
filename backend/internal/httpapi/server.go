@@ -271,15 +271,8 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	return assemble(deps, services, fileRoutes(deps)...)
 }
 
-func mediaUploads(m *media.Module) httpmedia.DelegatedUploads {
-	if m == nil {
-		return nil
-	}
-	return m
-}
-
 func delegableProcedures() []string {
-	return httpcatalog.DelegatedDeclaration.Procedures()
+	return slices.Concat(httpcatalog.DelegatedDeclaration.Procedures(), httpsocial.DelegatedDeclaration.Procedures(), httpmedia.DelegatedDeclaration.Procedures())
 }
 
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
@@ -434,12 +427,20 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(socialv1alpha1connect.NewSocialPublicServiceHandler(socialPublic, opts...))
-	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
+	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Social, deps.Delegation, deps.Idempotency, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(socialv1alpha1connect.NewSocialAppServiceHandler(socialApp, opts...))
-	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, deps.Logger), opts...))
+	socialDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpsocial.DelegatedDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	add(socialv1alpha1connect.NewSocialAppServiceHandler(socialApp, append(slices.Clone(opts), connect.WithInterceptors(socialDelegated))...))
+	mediaDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpmedia.DelegatedDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
 	reviewPublic, err := httpreview.NewPublic(deps.Review, deps.Buyer, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -590,20 +591,6 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(procurementv1alpha1connect.NewSellerProcurementAppServiceHandler(sellerProcurementApp, opts...))
 	add(imageaiv1alpha1connect.NewImageAiAppServiceHandler(httpimageai.NewApp(deps.ImageAI, deps.Seller, deps.Images, deps.Logger), append(slices.Clone(opts), connect.WithReadMaxBytes(imageAIMaxRequestBytes))...))
 	add(adminimageaiconnect.NewImageAiAdminServiceHandler(httpimageai.NewAdmin(deps.ImageAI, deps.Images), opts...))
-	socialDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpsocial.DelegatedDeclaration)
-	if err != nil {
-		return nil, err
-	}
-	delegatedSocial, err := httpsocial.NewDelegated(deps.Delegation, deps.Idempotency, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
-	if err != nil {
-		return nil, err
-	}
-	add(socialv1alpha1connect.NewSocialDelegatedServiceHandler(delegatedSocial, append(slices.Clone(opts), connect.WithInterceptors(socialDelegated))...))
-	mediaDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpmedia.DelegatedDeclaration)
-	if err != nil {
-		return nil, err
-	}
-	add(mediav1alpha1connect.NewMediaDelegatedServiceHandler(httpmedia.NewDelegated(deps.Delegation, mediaUploads(deps.Media), deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
 	if err := checkAdminDeclarations(out); err != nil {
 		return nil, err
 	}
@@ -651,7 +638,7 @@ func checkAdminDeclarations(services []service) error {
 func mount(mux *http.ServeMux, path string, h http.Handler) {
 	audience, ok := rpc.AudienceOf(path)
 	if !ok {
-		panic(fmt.Sprintf("httpapi：%s 不符合 service 的命名規則（<模組>PublicService、<模組>AppService、<模組>DelegatedService、hawkr.admin.* 的 <模組>AdminService）", path))
+		panic(fmt.Sprintf("httpapi：%s 不符合 service 的命名規則（<模組>PublicService、<模組>AppService、hawkr.admin.* 的 <模組>AdminService）", path))
 	}
 	mux.Handle(path, cachePolicy(audience, isViewerDependent, h))
 }

@@ -155,10 +155,9 @@ export function postDto(post: Post): Wire {
 	};
 }
 
-export function mutationDto(post: Post | undefined, auditLogId: string): Wire {
+export function mutationDto(post: Post | undefined): Wire {
 	const resource = post ? postDto(post) : {};
 	return {
-		auditLogId,
 		version: post?.etag ?? "",
 		resource,
 	};

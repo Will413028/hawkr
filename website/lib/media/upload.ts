@@ -1,6 +1,5 @@
 import { createClient } from "@connectrpc/connect";
 import {
-	type DelegatedPublicUploadClient,
 	type PublicUploadClient,
 	type PutTransport,
 	uploadDelegatedPublicFile,
@@ -99,7 +98,7 @@ interface GetWire {
 function delegatedUploadClient(
 	fetcher: RepoFetcher,
 	root: string,
-): DelegatedPublicUploadClient {
+): PublicUploadClient {
 	const token = (stagedToken: string) => encodeURIComponent(stagedToken);
 	const client = {
 		beginUpload: async (req: {
@@ -135,7 +134,7 @@ function delegatedUploadClient(
 			};
 		},
 	};
-	return client as unknown as DelegatedPublicUploadClient;
+	return client as unknown as PublicUploadClient;
 }
 
 const xhrPut: PutTransport = (req) =>

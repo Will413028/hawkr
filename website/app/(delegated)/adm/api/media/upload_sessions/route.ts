@@ -1,4 +1,4 @@
-import { MediaDelegatedService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { DelegatedRequestRejectedError } from "../../_csrf";
 import { forwardDelegatedConnect } from "../../_forward";
 
@@ -10,7 +10,7 @@ interface BeginBody {
 
 export async function POST(request: Request): Promise<Response> {
 	return forwardDelegatedConnect(request, {
-		service: MediaDelegatedService,
+		service: MediaAppService,
 		method: "POST",
 		timeout: "mutation",
 		build: ({ json }) => {

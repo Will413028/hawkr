@@ -45,10 +45,12 @@ describe("seller post repo carries the etag the UI loaded", () => {
 		expect(rpc.publishPost).toHaveBeenCalledWith({
 			postId: "p",
 			etag: "row-1",
+			requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
 		});
 		expect(rpc.unpublishPost).toHaveBeenCalledWith({
 			postId: "p",
 			etag: "row-2",
+			requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
 		});
 	});
 });

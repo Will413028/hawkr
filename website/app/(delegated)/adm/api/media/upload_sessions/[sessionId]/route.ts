@@ -1,4 +1,4 @@
-import { MediaDelegatedService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { forwardDelegatedConnect, stagedTokenSegment } from "../../../_forward";
 
 type RouteContext = { params: Promise<{ sessionId: string }> };
@@ -11,7 +11,7 @@ export async function GET(
 	return forwardDelegatedConnect(request, () => {
 		const stagedToken = stagedTokenSegment(sessionId);
 		return {
-			service: MediaDelegatedService,
+			service: MediaAppService,
 			method: "GET",
 			timeout: "mutation",
 			build: () => async (client, options) => {

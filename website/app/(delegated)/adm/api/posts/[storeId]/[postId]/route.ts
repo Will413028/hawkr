@@ -27,7 +27,7 @@ export async function GET(
 			method: "GET",
 			timeout: "mutation",
 			build: () => async (client, options) => {
-				const message = await client.getStorePost({ postId: id }, options);
+				const message = await client.getMyPost({ postId: id }, options);
 				return message.post ? postDto(message.post) : null;
 			},
 		};
@@ -51,11 +51,11 @@ export async function PATCH(
 				const requestId = requestIdOf(input);
 				const { post, updateMask } = updateFields(id, etagOf(body), body);
 				return async (client, options) => {
-					const message = await client.updateStorePost(
+					const message = await client.updatePost(
 						{ requestId, post, updateMask },
 						options,
 					);
-					return mutationDto(message.post, message.auditLogId);
+					return mutationDto(message.post);
 				};
 			},
 		};

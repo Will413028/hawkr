@@ -32,19 +32,19 @@ export async function POST(
 				const publishTime = scheduleOf(body);
 				if (publishTime !== undefined) {
 					return async (client, options) => {
-						const message = await client.scheduleStorePost(
+						const message = await client.schedulePost(
 							{ requestId, postId: pathPostId, etag, publishTime },
 							options,
 						);
-						return mutationDto(message.post, message.auditLogId);
+						return mutationDto(message.post);
 					};
 				}
 				return async (client, options) => {
-					const message = await client.publishStorePost(
+					const message = await client.publishPost(
 						{ requestId, postId: pathPostId, etag },
 						options,
 					);
-					return mutationDto(message.post, message.auditLogId);
+					return mutationDto(message.post);
 				};
 			},
 		};

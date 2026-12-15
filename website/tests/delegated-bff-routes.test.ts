@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fromJson } from "@bufbuild/protobuf";
-import { UpdateStorePostRequestSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { UpdatePostRequestSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { getDelegatedCookieName } from "../features/delegated-operations/server/session";
 
 const CREDENTIAL = "dops_test_credential_0123456789abcdef";
@@ -562,7 +562,7 @@ test("session/end：target 相符 → DELETE，且只有拿到終止證明才清
 	}
 });
 
-const SERVICE = "hawkr.social.v1alpha1.SocialDelegatedService";
+const SERVICE = "hawkr.social.v1alpha1.SocialAppService";
 const POST_ID = "5f0c9a52-7a4e-4f0b-8d2e-3b7c2a1d9e11";
 
 const KEY_HEX = "0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d";
@@ -582,7 +582,6 @@ interface ConnectCase {
 
 const POST_REPLY = {
 	post: { id: POST_ID, etag: "7", body: "內文", status: "POST_STATUS_DRAFT" },
-	auditLogId: "audit-1",
 };
 
 const CONNECT_POST_ROUTES: ConnectCase[] = [
@@ -593,7 +592,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "GET",
 		params: { storeId: "4" },
 		bff: "/adm/api/posts/4?page_size=20",
-		procedure: "ListStorePosts",
+		procedure: "ListMyPosts",
 		reply: { posts: [], nextPageToken: "" },
 	},
 	{
@@ -613,7 +612,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "POST",
 		params: { storeId: "4" },
 		bff: "/adm/api/posts/4",
-		procedure: "CreateStorePost",
+		procedure: "CreatePost",
 		body: { content: "內文" },
 		reply: POST_REPLY,
 	},
@@ -624,7 +623,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "GET",
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}`,
-		procedure: "GetStorePost",
+		procedure: "GetMyPost",
 		reply: POST_REPLY,
 	},
 	{
@@ -634,7 +633,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "PATCH",
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}`,
-		procedure: "UpdateStorePost",
+		procedure: "UpdatePost",
 		body: { expectedVersion: "7", content: "新" },
 		reply: POST_REPLY,
 	},
@@ -645,7 +644,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "POST",
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}/publish`,
-		procedure: "PublishStorePost",
+		procedure: "PublishPost",
 		body: { expectedVersion: "7" },
 		reply: POST_REPLY,
 	},
@@ -656,7 +655,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "POST",
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}/publish`,
-		procedure: "ScheduleStorePost",
+		procedure: "SchedulePost",
 		body: {
 			expectedVersion: "7",
 			publishMode: "scheduled",
@@ -671,7 +670,7 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 		handler: "POST",
 		params: { storeId: "4", postId: POST_ID },
 		bff: `/adm/api/posts/4/${POST_ID}/unpublish`,
-		procedure: "UnpublishStorePost",
+		procedure: "UnpublishPost",
 		body: { expectedVersion: "7" },
 		reply: POST_REPLY,
 	},
@@ -736,7 +735,7 @@ function connectReply(call: FetchCall, route: ConnectCase): Response {
 	return Response.json(route.reply);
 }
 
-test("代行貼文的 BFF 打的是 SocialDelegatedService 的 Connect 方法，憑證放 X-HK-Operation-Session", async () => {
+test("代行貼文的 BFF 打的是 SocialAppService 的 Connect 方法，憑證放 X-HK-Operation-Session", async () => {
 	assert.equal(CONNECT_POST_ROUTES.length, 8);
 	for (const route of CONNECT_POST_ROUTES) {
 		const handler = await loadConnectHandler(route);
@@ -784,10 +783,7 @@ test("代行貼文寫入：Idempotency-Key 轉成 request_id，etag 進 Connect 
 		const raw = stub.calls[1].init.body;
 		const text =
 			raw instanceof Uint8Array ? new TextDecoder().decode(raw) : String(raw);
-		const sent = fromJson(
-			UpdateStorePostRequestSchema,
-			JSON.parse(text) as never,
-		);
+		const sent = fromJson(UpdatePostRequestSchema, JSON.parse(text) as never);
 		assert.equal(sent.requestId, REQUEST_ID);
 		assert.equal("operation" in sent, false);
 		assert.equal(sent.post?.id, POST_ID);

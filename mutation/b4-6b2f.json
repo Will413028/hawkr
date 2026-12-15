@@ -183,9 +183,9 @@
   {
    "id": "monolith-single-read-drops-the-resource-id-social",
    "stack": "go",
-   "file": "backend/internal/httpapi/social/delegated.go",
-   "old": "DelegatedRead(ctx, c, id.String(), func",
-   "new": "DelegatedRead(ctx, c, \"\", func",
+   "file": "backend/internal/httpapi/social/owner.go",
+   "old": "h.read(ctx, id.String(), func",
+   "new": "h.read(ctx, \"\", func",
    "test": "internal/httpapi/social ^TestSingleReadPassesThePostIDAndListsPassNone$",
    "why": "a delegated post detail read is audited without the post id"
   },

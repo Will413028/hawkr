@@ -46,7 +46,7 @@ func newTakedownFixture(t *testing.T, m *monolith) *takedownFixture {
 		buyer:      socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL, bearer(m.newCustomer(t, false))),
 		governance: adminsellerconnect.NewSellerGovernanceAdminServiceClient(hc, m.srv.URL, bearer(m.adminToken)),
 	}
-	res, err := f.owner.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{Body: "下架測試 " + uuid.NewV4().String(), ImageStagedToken: image(), Publish: true}))
+	res, err := f.owner.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(), Body: "下架測試 " + uuid.NewV4().String(), ImageStagedToken: image(), Publish: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +111,7 @@ func TestContentTakedownThroughConnect(t *testing.T) {
 		f.takedown(t)
 		mine := f.mine(t)
 		_, err := f.owner.UpdatePost(t.Context(), connect.NewRequest(&pb.UpdatePostRequest{
+			RequestId:  uuid.NewV4().String(),
 			Post:       &pb.Post{Id: mine.GetId(), Etag: mine.GetEtag(), Body: "下架後的編輯"},
 			UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}},
 		}))
@@ -124,13 +125,13 @@ func TestContentTakedownThroughConnect(t *testing.T) {
 		f := newTakedownFixture(t, m)
 		f.takedown(t)
 		mine := f.mine(t)
-		_, err := f.owner.PublishPost(t.Context(), connect.NewRequest(&pb.PublishPostRequest{PostId: mine.GetId(), Etag: mine.GetEtag()}))
+		_, err := f.owner.PublishPost(t.Context(), connect.NewRequest(&pb.PublishPostRequest{RequestId: uuid.NewV4().String(), PostId: mine.GetId(), Etag: mine.GetEtag()}))
 		wantCode(t, "下架後的發布", err, connect.CodeFailedPrecondition)
-		un, err := f.owner.UnpublishPost(t.Context(), connect.NewRequest(&pb.UnpublishPostRequest{PostId: mine.GetId(), Etag: mine.GetEtag()}))
+		un, err := f.owner.UnpublishPost(t.Context(), connect.NewRequest(&pb.UnpublishPostRequest{RequestId: uuid.NewV4().String(), PostId: mine.GetId(), Etag: mine.GetEtag()}))
 		if err != nil {
 			t.Fatalf("下架後取消發布要照常：%v", err)
 		}
-		_, err = f.owner.PublishPost(t.Context(), connect.NewRequest(&pb.PublishPostRequest{PostId: mine.GetId(), Etag: un.Msg.GetPost().GetEtag()}))
+		_, err = f.owner.PublishPost(t.Context(), connect.NewRequest(&pb.PublishPostRequest{RequestId: uuid.NewV4().String(), PostId: mine.GetId(), Etag: un.Msg.GetPost().GetEtag()}))
 		wantCode(t, "取消發布後再發布", err, connect.CodeFailedPrecondition)
 	})
 
@@ -190,7 +191,7 @@ func TestContentTakedownThroughConnect(t *testing.T) {
 		f := newTakedownFixture(t, m)
 		f.takedown(t)
 		mine := f.mine(t)
-		if _, err := f.owner.UnpublishPost(t.Context(), connect.NewRequest(&pb.UnpublishPostRequest{PostId: mine.GetId(), Etag: mine.GetEtag()})); err != nil {
+		if _, err := f.owner.UnpublishPost(t.Context(), connect.NewRequest(&pb.UnpublishPostRequest{RequestId: uuid.NewV4().String(), PostId: mine.GetId(), Etag: mine.GetEtag()})); err != nil {
 			t.Fatalf("下架後取消發布：%v", err)
 		}
 		if _, err := f.owner.DeletePost(t.Context(), connect.NewRequest(&pb.DeletePostRequest{PostId: mine.GetId()})); err != nil {
