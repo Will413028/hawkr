@@ -24,20 +24,24 @@ SET is_default = false
 WHERE buyer_id = $1 AND is_default AND address_id <> $2;
 
 -- name: AddAddress :one
-INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, town_code, address_detail, is_default, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
 RETURNING *;
 
 -- name: UpdateAddress :one
 UPDATE buyer.shipping_addresses
 SET receiver_name = $3,
     receiver_phone = $4,
-    town_code = $5,
-    address_detail = $6,
-    is_default = $7,
-    updated_at = $8,
+    region_code = $5,
+    postal_code = $6,
+    administrative_area = $7,
+    locality = $8,
+    address_line1 = $9,
+    address_line2 = $10,
+    is_default = $11,
+    updated_at = $12,
     version = version + 1
-WHERE buyer_id = $1 AND address_id = $2 AND version = $9
+WHERE buyer_id = $1 AND address_id = $2 AND version = $13
 RETURNING *;
 
 -- name: DeleteAddress :one

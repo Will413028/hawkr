@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -33,7 +34,7 @@ func (f *fixture) loadedStore(t *testing.T, company bool) (int64, Store) {
 	accountID, s := f.open(t)
 	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("自家種的蔬果"), ContactPhone: ptr("0229010572"),
-		TownCode: ptr("63000050"), AddressDetail: ptr("光復路一段 1 號"), Prize: ptr("優良農民"), WebsiteURL: ptr("https://farm.example.invalid"),
+		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"光復路一段 1 號", "三樓"}}, Prize: ptr("優良農民"), WebsiteURL: ptr("https://farm.example.invalid"),
 	})
 	must(t, err)
 	draft := kycDraft(accountID)
@@ -41,7 +42,7 @@ func (f *fixture) loadedStore(t *testing.T, company bool) (int64, Store) {
 	if company {
 		draft = companyDraft(accountID, taxIDOne)
 		draft.WebsiteURL = ptr("https://farm.example.invalid")
-		draft.CompanyPhone, draft.CompanyTownCode, draft.CompanyAddressDetail = ptr("0229010572"), ptr("63000050"), ptr("中山路 2 號")
+		draft.CompanyPhone, draft.CompanyAddress = ptr("0229010572"), &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路 2 號", "五樓"}}
 		draft.CompanyRegisterDate = ptr("2015-03-04")
 		tokens, _ := f.stageDocs(t, accountID, 1)
 		draft.CompanyDocuments = &[]KYCDocumentRef{{StagedToken: tokens[0]}}
@@ -111,7 +112,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	}
 	for _, st := range stints {
 		store := f.row(t, "stores", "store_id", st.store.StoreID)
-		for _, c := range []string{"store_name", "description", "contact_phone", "contact_name", "contact_mobile", "support_email", "town_code", "address_detail", "prize", "website_url"} {
+		for _, c := range []string{"store_name", "description", "contact_phone", "contact_name", "contact_mobile", "support_email", "region_code", "postal_code", "administrative_area", "locality", "address_line1", "address_line2", "prize", "website_url"} {
 			if store[c] == nil {
 				t.Fatalf("測試沒有填 stores.%s", c)
 			}
@@ -160,7 +161,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	}
 	got, err := f.module.Store(ctx, stints[0].store.StoreID)
 	must(t, err)
-	if got.Status != Closed || got.StoreName != "" || got.Description != nil || got.ContactPhone != nil || got.AddressDetail != nil {
+	if got.Status != Closed || got.StoreName != "" || got.Description != nil || got.ContactPhone != nil || got.Address != nil {
 		t.Fatalf("store=%+v", got)
 	}
 }
@@ -207,8 +208,8 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 		}
 	}
 	for name, q := range map[string]string{
-		"營業中":     fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, town_code=NULL, address_detail=NULL, prize=NULL, website_url=NULL WHERE store_id=%d", openStore.StoreID),
-		"沒有清聯絡資料": fmt.Sprintf("UPDATE seller.stores SET status='CLOSED', pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, town_code=NULL, address_detail=NULL, prize=NULL, website_url=NULL WHERE store_id=%d", recentStore.StoreID),
+		"營業中":     fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL, prize=NULL, website_url=NULL WHERE store_id=%d", openStore.StoreID),
+		"沒有清聯絡資料": fmt.Sprintf("UPDATE seller.stores SET status='CLOSED', pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL, prize=NULL, website_url=NULL WHERE store_id=%d", recentStore.StoreID),
 		"沒有清欄位":   fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL WHERE store_id=%d", recentStore.StoreID),
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, q, f.now); err == nil {

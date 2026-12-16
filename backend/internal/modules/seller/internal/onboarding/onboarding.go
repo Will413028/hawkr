@@ -61,12 +61,11 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		return model.Store{}, err
 	}
 	profile := model.Profile{
-		StoreName:     in.StoreName,
-		Description:   model.Text(in.Description),
-		ContactPhone:  model.Text(in.ContactPhone),
-		TownCode:      model.Text(in.TownCode),
-		AddressDetail: model.Text(in.AddressDetail),
-		Prize:         model.Text(in.Prize),
+		StoreName:    in.StoreName,
+		Description:  model.Text(in.Description),
+		ContactPhone: model.Text(in.ContactPhone),
+		Address:      in.Address,
+		Prize:        model.Text(in.Prize),
 	}
 	if err := model.Normalize(&profile); err != nil {
 		return model.Store{}, err
@@ -150,9 +149,12 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64,
 		if err != nil {
 			return store.SellerStore{}, err
 		}
+		c := model.ColumnsOf(p.Address)
 		row, err := q.CreateStore(ctx, store.CreateStoreParams{
 			StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Description: p.Description,
-			ContactPhone: p.ContactPhone, TownCode: p.TownCode, AddressDetail: p.AddressDetail,
+			ContactPhone: p.ContactPhone,
+			RegionCode:   c.RegionCode, PostalCode: c.PostalCode, AdministrativeArea: c.AdministrativeArea, Locality: c.Locality,
+			AddressLine1: c.AddressLine1, AddressLine2: c.AddressLine2,
 			Prize: p.Prize, Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {

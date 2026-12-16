@@ -74,16 +74,20 @@ type BuyerSellerSubscription struct {
 }
 
 type BuyerShippingAddress struct {
-	AddressID     int64
-	BuyerID       int64
-	ReceiverName  string
-	ReceiverPhone string
-	TownCode      string
-	AddressDetail string
-	IsDefault     bool
-	Version       int64
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	AddressID          int64
+	BuyerID            int64
+	ReceiverName       string
+	ReceiverPhone      string
+	RegionCode         string
+	PostalCode         string
+	AdministrativeArea string
+	Locality           string
+	AddressLine1       string
+	AddressLine2       *string
+	IsDefault          bool
+	Version            int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type BuyerVisitHistory struct {

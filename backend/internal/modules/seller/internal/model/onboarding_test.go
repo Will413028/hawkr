@@ -12,7 +12,7 @@ import (
 var errRead = errors.New("來源讀取失敗")
 
 func conds(kyc, transfers, profile bool) Conditions {
-	return Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: kyc, TransfersActive: transfers, StoreName: profile, Logo: profile, TownCode: profile}
+	return Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: kyc, TransfersActive: transfers, StoreName: profile, Logo: profile, Address: profile}
 }
 
 func storeWith(c Conditions) Store {
@@ -252,7 +252,7 @@ func TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage(t *testing
 		clear, ok := map[Requirement]func(*Conditions){
 			RequirementStoreName: func(c *Conditions) { c.StoreName = false },
 			RequirementLogo:      func(c *Conditions) { c.Logo = false },
-			RequirementTownCode:  func(c *Conditions) { c.TownCode = false },
+			RequirementAddress:   func(c *Conditions) { c.Address = false },
 		}[r]
 		if !ok {
 			t.Fatalf("商店資料任務的條件 %s 沒有對應的測試輸入", r)
@@ -287,7 +287,7 @@ func TestOnboardingProfileMissingNamesTheMissingItems(t *testing.T) {
 	if want := "還缺少：店名、logo、所在地。"; got != want {
 		t.Errorf("zh-TW 商店資料缺項句=%q，要 %q", got, want)
 	}
-	c.Logo, c.StoreName, c.TownCode = true, true, false
+	c.Logo, c.StoreName, c.Address = true, true, false
 	partial := taskOf(t, OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: storeWith(c)}), OnboardingProfile).Status.Text
 	if strings.Contains(partial, "店名") || strings.Contains(partial, "logo") || !strings.Contains(partial, "所在地") {
 		t.Errorf("只缺所在地時的句子=%q", partial)

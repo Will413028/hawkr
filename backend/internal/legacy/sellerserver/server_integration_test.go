@@ -16,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
@@ -154,7 +155,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	}
 	open := func(name string) (int64, seller.Store) {
 		accountID := account()
-		s, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: name, ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路一號"})
+		s, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: name, ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
 		must(err)
 		contact := func(v string) *string { return &v }
 		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{
@@ -223,7 +224,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		t.Fatal(err)
 	}
 	_, err := m.Apply(ctx, seller.ApplyInput{
-		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: inheritedAccount, StoreName: "新店", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路二號",
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: inheritedAccount, StoreName: "新店", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路二號"}},
 	})
 	var openingErr *apperr.Error
 	if !errors.As(err, &openingErr) || openingErr.Kind() != apperr.KindFailedPrecondition || openingErr.Reason != apperr.ReasonStoreOpeningSuspended {
@@ -234,7 +235,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		t.Fatal(err)
 	}
 	inherited, err := m.Apply(ctx, seller.ApplyInput{
-		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: inheritedAccount, StoreName: "新店", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路二號",
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: inheritedAccount, StoreName: "新店", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路二號"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +253,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	if _, err := m.CloseCurrent(ctx, closedAccount); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: closedAccount, StoreName: "重新入駐", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路二號"})
+	reopened, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: closedAccount, StoreName: "重新入駐", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路二號"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
-	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -153,12 +153,13 @@ type KYCApplication struct {
 	Version            int64
 	SellerType         KYCSellerType
 
-	StoreName                                           *string
-	ProductType                                         *string
-	WebsiteURL                                          *string
-	CompanyName, TaxID                                  *string
-	CompanyRegisterDate                                 *string
-	CompanyTownCode, CompanyAddressDetail, CompanyPhone *string
+	StoreName           *string
+	ProductType         *string
+	WebsiteURL          *string
+	CompanyName, TaxID  *string
+	CompanyRegisterDate *string
+	CompanyAddress      *postaladdr.Address
+	CompanyPhone        *string
 
 	MissingFields []string
 
@@ -258,12 +259,13 @@ type FileContent struct {
 var ErrFileMissing = errors.New("seller：機敏檔在 media 找不到")
 
 type KYCDraftInput struct {
-	AccountID, ExpectedVersion                          int64
-	SellerType                                          *KYCSellerType
-	ProductType                                         *string
-	WebsiteURL                                          *string
-	CompanyName, TaxID, CompanyRegisterDate             *string
-	CompanyTownCode, CompanyAddressDetail, CompanyPhone *string
+	AccountID, ExpectedVersion              int64
+	SellerType                              *KYCSellerType
+	ProductType                             *string
+	WebsiteURL                              *string
+	CompanyName, TaxID, CompanyRegisterDate *string
+	CompanyAddress                          *postaladdr.Address
+	CompanyPhone                            *string
 
 	CompanyDocuments *[]KYCDocumentRef
 }
@@ -408,11 +410,6 @@ func FieldAppliesTo(field string, t KYCSellerType) bool {
 		return t == KYCCompany
 	}
 	return true
-}
-
-func ValidCompanyTownCode(code string) bool {
-	_, ok := twaddr.TownByCode(code)
-	return ok
 }
 
 func ErrIdentityNotEligible() error {

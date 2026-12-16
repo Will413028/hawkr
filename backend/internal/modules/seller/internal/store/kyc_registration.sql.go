@@ -19,7 +19,8 @@ SELECT c.check_id, c.application_id, c.outcome, c.deadline_at, c.submission_seq 
            SELECT 1 FROM seller.kyc_registration_checks newer
            WHERE newer.application_id = c.application_id AND newer.submission_seq = c.submission_seq AND newer.seq > c.seq
        ) AS superseded,
-       a.seller_type, a.tax_id, a.company_name, a.company_town_code, a.company_address_detail,
+       a.seller_type, a.tax_id, a.company_name, a.company_region_code, a.company_postal_code, a.company_administrative_area, a.company_locality,
+       a.company_address_line1, a.company_address_line2,
        a.company_register_date
 FROM seller.kyc_registration_checks c
 JOIN seller.kyc_applications a ON a.application_id = c.application_id
@@ -28,20 +29,24 @@ FOR UPDATE OF c
 `
 
 type ClaimKYCRegistrationCheckRow struct {
-	CheckID                  uuid.UUID
-	ApplicationID            uuid.UUID
-	Outcome                  string
-	DeadlineAt               time.Time
-	CheckSubmissionSeq       int64
-	ApplicationStatus        string
-	ApplicationSubmissionSeq int64
-	Superseded               bool
-	SellerType               string
-	TaxID                    *string
-	CompanyName              *string
-	CompanyTownCode          *string
-	CompanyAddressDetail     *string
-	CompanyRegisterDate      *time.Time
+	CheckID                   uuid.UUID
+	ApplicationID             uuid.UUID
+	Outcome                   string
+	DeadlineAt                time.Time
+	CheckSubmissionSeq        int64
+	ApplicationStatus         string
+	ApplicationSubmissionSeq  int64
+	Superseded                bool
+	SellerType                string
+	TaxID                     *string
+	CompanyName               *string
+	CompanyRegionCode         *string
+	CompanyPostalCode         *string
+	CompanyAdministrativeArea *string
+	CompanyLocality           *string
+	CompanyAddressLine1       *string
+	CompanyAddressLine2       *string
+	CompanyRegisterDate       *time.Time
 }
 
 func (q *Queries) ClaimKYCRegistrationCheck(ctx context.Context, checkID uuid.UUID) (ClaimKYCRegistrationCheckRow, error) {
@@ -59,8 +64,12 @@ func (q *Queries) ClaimKYCRegistrationCheck(ctx context.Context, checkID uuid.UU
 		&i.SellerType,
 		&i.TaxID,
 		&i.CompanyName,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyRegisterDate,
 	)
 	return i, err
@@ -73,18 +82,22 @@ SET outcome = $1,
     tax_id = $3,
     name = $4,
     address_text = $5,
-    town_code = $6,
-    address_detail = $7,
-    setup_date = $8,
-    organization_type = $9,
-    status = $10,
-    status_text = $11,
-    suspended_from = $12,
-    suspended_until = $13,
-    mismatched_fields = $14::text[],
-    unverifiable_fields = $15::text[]
-WHERE check_id = $16 AND outcome = 'PENDING'
-RETURNING check_id, application_id, seq, request_kind, requested_by_admin_id, requested_at, deadline_at, submission_seq, outcome, queried_at, tax_id, name, address_text, town_code, address_detail, setup_date, organization_type, status, status_text, suspended_from, suspended_until, mismatched_fields, unverifiable_fields
+    region_code = $6,
+    postal_code = $7,
+    administrative_area = $8,
+    locality = $9,
+    address_line1 = $10,
+    address_line2 = $11,
+    setup_date = $12,
+    organization_type = $13,
+    status = $14,
+    status_text = $15,
+    suspended_from = $16,
+    suspended_until = $17,
+    mismatched_fields = $18::text[],
+    unverifiable_fields = $19::text[]
+WHERE check_id = $20 AND outcome = 'PENDING'
+RETURNING check_id, application_id, seq, request_kind, requested_by_admin_id, requested_at, deadline_at, submission_seq, outcome, queried_at, tax_id, name, address_text, region_code, postal_code, administrative_area, locality, address_line1, address_line2, setup_date, organization_type, status, status_text, suspended_from, suspended_until, mismatched_fields, unverifiable_fields
 `
 
 type CompleteKYCRegistrationCheckParams struct {
@@ -93,8 +106,12 @@ type CompleteKYCRegistrationCheckParams struct {
 	TaxID              *string
 	Name               *string
 	AddressText        *string
-	TownCode           *string
-	AddressDetail      *string
+	RegionCode         *string
+	PostalCode         *string
+	AdministrativeArea *string
+	Locality           *string
+	AddressLine1       *string
+	AddressLine2       *string
 	SetupDate          *time.Time
 	OrganizationType   *string
 	Status             *string
@@ -113,8 +130,12 @@ func (q *Queries) CompleteKYCRegistrationCheck(ctx context.Context, arg Complete
 		arg.TaxID,
 		arg.Name,
 		arg.AddressText,
-		arg.TownCode,
-		arg.AddressDetail,
+		arg.RegionCode,
+		arg.PostalCode,
+		arg.AdministrativeArea,
+		arg.Locality,
+		arg.AddressLine1,
+		arg.AddressLine2,
 		arg.SetupDate,
 		arg.OrganizationType,
 		arg.Status,
@@ -140,8 +161,12 @@ func (q *Queries) CompleteKYCRegistrationCheck(ctx context.Context, arg Complete
 		&i.TaxID,
 		&i.Name,
 		&i.AddressText,
-		&i.TownCode,
-		&i.AddressDetail,
+		&i.RegionCode,
+		&i.PostalCode,
+		&i.AdministrativeArea,
+		&i.Locality,
+		&i.AddressLine1,
+		&i.AddressLine2,
 		&i.SetupDate,
 		&i.OrganizationType,
 		&i.Status,
@@ -190,7 +215,7 @@ VALUES (
     $3, $4, $5, $6,
     (SELECT submission_seq FROM seller.kyc_applications WHERE application_id = $2)
 )
-RETURNING check_id, application_id, seq, request_kind, requested_by_admin_id, requested_at, deadline_at, submission_seq, outcome, queried_at, tax_id, name, address_text, town_code, address_detail, setup_date, organization_type, status, status_text, suspended_from, suspended_until, mismatched_fields, unverifiable_fields
+RETURNING check_id, application_id, seq, request_kind, requested_by_admin_id, requested_at, deadline_at, submission_seq, outcome, queried_at, tax_id, name, address_text, region_code, postal_code, administrative_area, locality, address_line1, address_line2, setup_date, organization_type, status, status_text, suspended_from, suspended_until, mismatched_fields, unverifiable_fields
 `
 
 type InsertKYCRegistrationCheckParams struct {
@@ -226,8 +251,12 @@ func (q *Queries) InsertKYCRegistrationCheck(ctx context.Context, arg InsertKYCR
 		&i.TaxID,
 		&i.Name,
 		&i.AddressText,
-		&i.TownCode,
-		&i.AddressDetail,
+		&i.RegionCode,
+		&i.PostalCode,
+		&i.AdministrativeArea,
+		&i.Locality,
+		&i.AddressLine1,
+		&i.AddressLine2,
 		&i.SetupDate,
 		&i.OrganizationType,
 		&i.Status,
@@ -313,7 +342,7 @@ func (q *Queries) KYCReviewRegistrationChecks(ctx context.Context, applicationID
 }
 
 const latestCompletedKYCRegistrationCheck = `-- name: LatestCompletedKYCRegistrationCheck :one
-SELECT c.check_id, c.application_id, c.seq, c.request_kind, c.requested_by_admin_id, c.requested_at, c.deadline_at, c.submission_seq, c.outcome, c.queried_at, c.tax_id, c.name, c.address_text, c.town_code, c.address_detail, c.setup_date, c.organization_type, c.status, c.status_text, c.suspended_from, c.suspended_until, c.mismatched_fields, c.unverifiable_fields
+SELECT c.check_id, c.application_id, c.seq, c.request_kind, c.requested_by_admin_id, c.requested_at, c.deadline_at, c.submission_seq, c.outcome, c.queried_at, c.tax_id, c.name, c.address_text, c.region_code, c.postal_code, c.administrative_area, c.locality, c.address_line1, c.address_line2, c.setup_date, c.organization_type, c.status, c.status_text, c.suspended_from, c.suspended_until, c.mismatched_fields, c.unverifiable_fields
 FROM seller.kyc_registration_checks c
 JOIN seller.kyc_applications a ON a.application_id = c.application_id
 WHERE c.application_id = $1
@@ -341,8 +370,12 @@ func (q *Queries) LatestCompletedKYCRegistrationCheck(ctx context.Context, appli
 		&i.TaxID,
 		&i.Name,
 		&i.AddressText,
-		&i.TownCode,
-		&i.AddressDetail,
+		&i.RegionCode,
+		&i.PostalCode,
+		&i.AdministrativeArea,
+		&i.Locality,
+		&i.AddressLine1,
+		&i.AddressLine2,
 		&i.SetupDate,
 		&i.OrganizationType,
 		&i.Status,
@@ -356,7 +389,7 @@ func (q *Queries) LatestCompletedKYCRegistrationCheck(ctx context.Context, appli
 }
 
 const listKYCRegistrationChecks = `-- name: ListKYCRegistrationChecks :many
-SELECT check_id, application_id, seq, request_kind, requested_by_admin_id, requested_at, deadline_at, submission_seq, outcome, queried_at, tax_id, name, address_text, town_code, address_detail, setup_date, organization_type, status, status_text, suspended_from, suspended_until, mismatched_fields, unverifiable_fields
+SELECT check_id, application_id, seq, request_kind, requested_by_admin_id, requested_at, deadline_at, submission_seq, outcome, queried_at, tax_id, name, address_text, region_code, postal_code, administrative_area, locality, address_line1, address_line2, setup_date, organization_type, status, status_text, suspended_from, suspended_until, mismatched_fields, unverifiable_fields
 FROM seller.kyc_registration_checks
 WHERE application_id = $1
 ORDER BY seq
@@ -385,8 +418,12 @@ func (q *Queries) ListKYCRegistrationChecks(ctx context.Context, applicationID u
 			&i.TaxID,
 			&i.Name,
 			&i.AddressText,
-			&i.TownCode,
-			&i.AddressDetail,
+			&i.RegionCode,
+			&i.PostalCode,
+			&i.AdministrativeArea,
+			&i.Locality,
+			&i.AddressLine1,
+			&i.AddressLine2,
 			&i.SetupDate,
 			&i.OrganizationType,
 			&i.Status,
@@ -407,7 +444,7 @@ func (q *Queries) ListKYCRegistrationChecks(ctx context.Context, applicationID u
 }
 
 const pendingKYCRegistrationCheck = `-- name: PendingKYCRegistrationCheck :one
-SELECT c.check_id, c.application_id, c.seq, c.request_kind, c.requested_by_admin_id, c.requested_at, c.deadline_at, c.submission_seq, c.outcome, c.queried_at, c.tax_id, c.name, c.address_text, c.town_code, c.address_detail, c.setup_date, c.organization_type, c.status, c.status_text, c.suspended_from, c.suspended_until, c.mismatched_fields, c.unverifiable_fields
+SELECT c.check_id, c.application_id, c.seq, c.request_kind, c.requested_by_admin_id, c.requested_at, c.deadline_at, c.submission_seq, c.outcome, c.queried_at, c.tax_id, c.name, c.address_text, c.region_code, c.postal_code, c.administrative_area, c.locality, c.address_line1, c.address_line2, c.setup_date, c.organization_type, c.status, c.status_text, c.suspended_from, c.suspended_until, c.mismatched_fields, c.unverifiable_fields
 FROM seller.kyc_registration_checks c
 JOIN seller.kyc_applications a ON a.application_id = c.application_id
 WHERE c.application_id = $1 AND a.status = 'SUBMITTED' AND c.outcome = 'PENDING' AND c.submission_seq = a.submission_seq
@@ -432,8 +469,12 @@ func (q *Queries) PendingKYCRegistrationCheck(ctx context.Context, applicationID
 		&i.TaxID,
 		&i.Name,
 		&i.AddressText,
-		&i.TownCode,
-		&i.AddressDetail,
+		&i.RegionCode,
+		&i.PostalCode,
+		&i.AdministrativeArea,
+		&i.Locality,
+		&i.AddressLine1,
+		&i.AddressLine2,
 		&i.SetupDate,
 		&i.OrganizationType,
 		&i.Status,

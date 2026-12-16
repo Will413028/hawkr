@@ -106,7 +106,7 @@ func storeIn(status seller.Status, effective ...seller.EffectiveMeasure) seller.
 	st.StoreID, st.Status, st.Sanctions = 82, status, seller.SanctionedBy(effective...)
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.PendingDeletion, KYCApproved: true, TransfersActive: true,
-		StoreName: true, Logo: true, TownCode: true,
+		StoreName: true, Logo: true, Address: true,
 	}
 	return st
 }

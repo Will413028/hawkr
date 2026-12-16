@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/devseed"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -177,7 +178,7 @@ func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stores := []devseed.Store{{StoreID: seedStore, StoreCode: 1, AccountID: 100, Name: "店", TownCode: "x", LogoKey: "k", LogoAssetID: uuid.NewV7()}}
+	stores := []devseed.Store{{StoreID: seedStore, StoreCode: 1, AccountID: 100, Name: "店", Address: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}, LogoKey: "k", LogoAssetID: uuid.NewV7()}}
 	err = devseed.CheckForTest(ctx, d.Pool(), stores, []int64{100}, now)
 	if err == nil {
 		t.Fatal("混合的來函必須讓前提檢查拒絕")

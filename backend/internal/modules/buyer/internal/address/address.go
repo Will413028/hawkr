@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
-	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type Deps struct {
@@ -38,14 +39,39 @@ func Validate(input *model.AddressInput) error {
 	if !phone.Valid(input.ReceiverPhone) {
 		return apperr.InvalidInputOn([]string{"ReceiverPhone"}, "收件人電話不合法")
 	}
-	if _, ok := twaddr.TownByCode(input.TownCode); !ok {
-		return apperr.InvalidInputOn([]string{"TownCode"}, "鄉鎮市區代碼不合法")
+	postal, err := postaladdr.Normalize(input.Postal, postaladdr.ForShipping(), "address.postal_address")
+	if err != nil {
+		return err
 	}
-	input.AddressDetail = strings.TrimSpace(input.AddressDetail)
-	if n := utf8.RuneCountInString(input.AddressDetail); n < 1 || n > 255 {
-		return apperr.InvalidInputOn([]string{"AddressDetail"}, "地址必填且不可超過 255 字")
-	}
+	input.Postal = postal
 	return nil
+}
+
+func postalOf(row store.BuyerShippingAddress) postaladdr.Address {
+	lines := []string{row.AddressLine1}
+	if row.AddressLine2 != nil {
+		lines = append(lines, *row.AddressLine2)
+	}
+	return postaladdr.Address{
+		RegionCode:         row.RegionCode,
+		PostalCode:         row.PostalCode,
+		AdministrativeArea: row.AdministrativeArea,
+		Locality:           row.Locality,
+		Lines:              lines,
+	}
+}
+
+func samePostal(a, b postaladdr.Address) bool {
+	return a.RegionCode == b.RegionCode && a.PostalCode == b.PostalCode &&
+		a.AdministrativeArea == b.AdministrativeArea && a.Locality == b.Locality &&
+		slices.Equal(a.Lines, b.Lines)
+}
+
+func lineTwo(lines []string) *string {
+	if len(lines) < 2 {
+		return nil
+	}
+	return &lines[1]
 }
 
 func toAddress(addressRow store.BuyerShippingAddress) model.Address {
@@ -55,8 +81,7 @@ func toAddress(addressRow store.BuyerShippingAddress) model.Address {
 		Version:       addressRow.Version,
 		ReceiverName:  addressRow.ReceiverName,
 		ReceiverPhone: addressRow.ReceiverPhone,
-		TownCode:      addressRow.TownCode,
-		AddressDetail: addressRow.AddressDetail,
+		Postal:        postalOf(addressRow),
 		IsDefault:     addressRow.IsDefault,
 		CreatedAt:     addressRow.CreatedAt,
 		UpdatedAt:     addressRow.UpdatedAt,
@@ -146,13 +171,17 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 			}
 		}
 		result, err = queries.AddAddress(ctx, store.AddAddressParams{
-			BuyerID:       input.BuyerID,
-			ReceiverName:  input.ReceiverName,
-			ReceiverPhone: input.ReceiverPhone,
-			TownCode:      input.TownCode,
-			AddressDetail: input.AddressDetail,
-			IsDefault:     def,
-			CreatedAt:     service.deps.Now().UTC(),
+			BuyerID:            input.BuyerID,
+			ReceiverName:       input.ReceiverName,
+			ReceiverPhone:      input.ReceiverPhone,
+			RegionCode:         input.Postal.RegionCode,
+			PostalCode:         input.Postal.PostalCode,
+			AdministrativeArea: input.Postal.AdministrativeArea,
+			Locality:           input.Postal.Locality,
+			AddressLine1:       input.Postal.Lines[0],
+			AddressLine2:       lineTwo(input.Postal.Lines),
+			IsDefault:          def,
+			CreatedAt:          service.deps.Now().UTC(),
 		})
 		return err
 	})
@@ -188,8 +217,7 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 		def := input.IsDefault || old.IsDefault
 		changed := old.ReceiverName != input.ReceiverName ||
 			old.ReceiverPhone != input.ReceiverPhone ||
-			old.TownCode != input.TownCode ||
-			old.AddressDetail != input.AddressDetail ||
+			!samePostal(postalOf(old), input.Postal) ||
 			old.IsDefault != def
 		if !changed {
 			result = old
@@ -201,15 +229,19 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 			}
 		}
 		result, err = queries.UpdateAddress(ctx, store.UpdateAddressParams{
-			BuyerID:       input.BuyerID,
-			AddressID:     input.AddressID,
-			ReceiverName:  input.ReceiverName,
-			ReceiverPhone: input.ReceiverPhone,
-			TownCode:      input.TownCode,
-			AddressDetail: input.AddressDetail,
-			IsDefault:     def,
-			UpdatedAt:     service.deps.Now().UTC(),
-			Version:       input.ExpectedVersion,
+			BuyerID:            input.BuyerID,
+			AddressID:          input.AddressID,
+			ReceiverName:       input.ReceiverName,
+			ReceiverPhone:      input.ReceiverPhone,
+			RegionCode:         input.Postal.RegionCode,
+			PostalCode:         input.Postal.PostalCode,
+			AdministrativeArea: input.Postal.AdministrativeArea,
+			Locality:           input.Postal.Locality,
+			AddressLine1:       input.Postal.Lines[0],
+			AddressLine2:       lineTwo(input.Postal.Lines),
+			IsDefault:          def,
+			UpdatedAt:          service.deps.Now().UTC(),
+			Version:            input.ExpectedVersion,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.VersionConflict("the address was modified")

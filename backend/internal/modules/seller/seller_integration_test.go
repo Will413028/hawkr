@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
@@ -264,8 +265,15 @@ func (f *fixture) isSeller(t *testing.T, accountID int64) bool {
 func validApply(accountID int64) ApplyInput {
 	return ApplyInput{
 		AccountID: accountID, StoreName: " 範例小農 ", ContactPhone: "+886 912-345-678",
-		TownCode: "63000050", AddressDetail: "測試路一號", AcceptedAgreements: CurrentApplyAcceptances(),
+		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, AcceptedAgreements: CurrentApplyAcceptances(),
 	}
+}
+
+func withAddress(in *ApplyInput, edit func(*postaladdr.Address)) *postaladdr.Address {
+	a := *in.Address
+	a.Lines = slices.Clone(a.Lines)
+	edit(&a)
+	return &a
 }
 
 func (f *fixture) open(t *testing.T) (int64, Store) {
@@ -312,8 +320,8 @@ func TestApplyCreatesStoreGrantsSellerAndPublishes(t *testing.T) {
 		return nil
 	})
 	accountID, s := f.open(t)
-	if s.StoreName != "範例小農" || *s.ContactPhone != "0912345678" || *s.TownCode != "63000050" ||
-		*s.AddressDetail != "測試路一號" || s.Version != 1 || s.Status != Active || s.Suspended() {
+	if s.StoreName != "範例小農" || *s.ContactPhone != "0912345678" || s.Address == nil || s.Address.RegionCode != "TW" || s.Address.PostalCode != "100" || s.Address.Locality != "63000050" ||
+		!slices.Equal(s.Address.Lines, []string{"測試路一號"}) || s.Version != 1 || s.Status != Active || s.Suspended() {
 		t.Fatalf("store=%+v", s)
 	}
 	if s.StoreID == accountID {
@@ -340,9 +348,23 @@ func TestApplyValidatesEverythingBeforeWriting(t *testing.T) {
 	f := setup(t)
 	accountID := f.account(t)
 	for name, mutate := range map[string]func(*ApplyInput){
-		"bad town code":             func(in *ApplyInput) { in.TownCode = "99999999" },
-		"county code as town":       func(in *ApplyInput) { in.TownCode = "63000" },
-		"address without town":      func(in *ApplyInput) { in.TownCode = "" },
+		"bad locality": func(in *ApplyInput) {
+			in.Address = withAddress(in, func(a *postaladdr.Address) { a.Locality = "99999999" })
+		},
+		"county code as locality": func(in *ApplyInput) {
+			in.Address = withAddress(in, func(a *postaladdr.Address) { a.Locality = "63000" })
+		},
+		"lines without locality": func(in *ApplyInput) { in.Address = withAddress(in, func(a *postaladdr.Address) { a.Locality = "" }) },
+		"locality outside county": func(in *ApplyInput) {
+			in.Address = withAddress(in, func(a *postaladdr.Address) { a.AdministrativeArea = "65000" })
+		},
+		"lines without region": func(in *ApplyInput) { in.Address = &postaladdr.Address{Lines: []string{"路"}} },
+		"foreign seller": func(in *ApplyInput) {
+			in.Address = &postaladdr.Address{RegionCode: "JP", AdministrativeArea: "Tokyo", Locality: "Chiyoda", Lines: []string{"1-1"}}
+		},
+		"three lines": func(in *ApplyInput) {
+			in.Address = withAddress(in, func(a *postaladdr.Address) { a.Lines = []string{"a", "b", "c"} })
+		},
 		"bad phone":                 func(in *ApplyInput) { in.ContactPhone = "12345" },
 		"blank store name":          func(in *ApplyInput) { in.StoreName = "  " },
 		"store name over 100 runes": func(in *ApplyInput) { in.StoreName = string(make([]rune, 101)) },
@@ -369,9 +391,9 @@ func TestApplyKeepsDistrictAndAddressWithoutOtherFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountID := f.account(t)
-	s, err := f.module.Apply(context.Background(), ApplyInput{AcceptedAgreements: CurrentApplyAcceptances(), AccountID: accountID, StoreName: "小店", TownCode: "64000120", AddressDetail: "光復路"})
+	s, err := f.module.Apply(context.Background(), ApplyInput{AcceptedAgreements: CurrentApplyAcceptances(), AccountID: accountID, StoreName: "小店", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "64000", Locality: "64000120", Lines: []string{"光復路"}}})
 	must(t, err)
-	if s.TownCode == nil || *s.TownCode != "64000120" || s.AddressDetail == nil || *s.AddressDetail != "光復路" || s.ContactPhone != nil || s.Description != nil {
+	if s.Address == nil || s.Address.Locality != "64000120" || !slices.Equal(s.Address.Lines, []string{"光復路"}) || s.ContactPhone != nil || s.Description != nil {
 		t.Fatalf("store=%+v", s)
 	}
 }
@@ -433,7 +455,7 @@ func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	_, s := f.open(t)
 	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("新鮮蔬果")})
 	must(t, err)
-	if updated.ContactPhone == nil || *updated.ContactPhone != "0912345678" || *updated.TownCode != "63000050" || *updated.Description != "新鮮蔬果" || updated.Version != s.Version+1 {
+	if updated.ContactPhone == nil || *updated.ContactPhone != "0912345678" || updated.Address == nil || updated.Address.Locality != "63000050" || *updated.Description != "新鮮蔬果" || updated.Version != s.Version+1 {
 		t.Fatalf("updated=%+v", updated)
 	}
 	updated, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, ContactPhone: ptr("")})
@@ -441,19 +463,19 @@ func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	if updated.ContactPhone != nil {
 		t.Fatalf("explicit empty phone must clear: %+v", updated)
 	}
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, TownCode: ptr("")})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, Address: &postaladdr.Address{Lines: []string{"路"}}})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("address left without a town: %v", err)
 	}
 	updated, err = f.module.UpdateProfile(ctx, UpdateProfileInput{
-		StoreID: s.StoreID, ExpectedVersion: updated.Version, TownCode: ptr("67000320"), AddressDetail: ptr(""),
+		StoreID: s.StoreID, ExpectedVersion: updated.Version, Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "67000", Locality: "67000320"},
 		WebsiteURL: ptr("HTTPS://Example.COM/Shop"),
 	})
 	must(t, err)
 	if *updated.WebsiteURL != "https://example.com/Shop" {
 		t.Fatalf("website url not normalized: %s", *updated.WebsiteURL)
 	}
-	if *updated.TownCode != "67000320" || updated.AddressDetail != nil {
+	if updated.Address == nil || updated.Address.Locality != "67000320" || len(updated.Address.Lines) != 0 {
 		t.Fatalf("updated=%+v", updated)
 	}
 	for name, in := range map[string]UpdateProfileInput{
@@ -506,7 +528,7 @@ func TestCompleteOnboardingDoesNotRevalidateStoredFields(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET town_code = '99999999', version = version + 1 WHERE store_id = $1", s.StoreID)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET administrative_area = '99999', locality = '99999999', version = version + 1 WHERE store_id = $1", s.StoreID)
 	must(t, err)
 	cur, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
@@ -518,7 +540,7 @@ func TestCompleteOnboardingDoesNotRevalidateStoredFields(t *testing.T) {
 	}
 	done, err := f.module.CompleteOnboarding(ctx, s.StoreID, cur.Version)
 	must(t, err)
-	if !done.OnboardingCompleted || done.Version != cur.Version+1 || *done.TownCode != "99999999" || done.StoreName != cur.StoreName {
+	if !done.OnboardingCompleted || done.Version != cur.Version+1 || done.Address == nil || done.Address.Locality != "99999999" || done.StoreName != cur.StoreName {
 		t.Fatalf("done=%+v", done)
 	}
 	again, err := f.module.CompleteOnboarding(ctx, s.StoreID, done.Version)
@@ -825,8 +847,14 @@ func TestSchemaConstraints(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.open(t)
 	for _, sql := range []string{
-		"UPDATE seller.stores SET town_code='6300005' WHERE store_id=$1",
-		"UPDATE seller.stores SET town_code=NULL WHERE store_id=$1",
+		"UPDATE seller.stores SET locality='6300005' WHERE store_id=$1",
+		"UPDATE seller.stores SET locality=NULL WHERE store_id=$1",
+		"UPDATE seller.stores SET region_code='JP' WHERE store_id=$1",
+		"UPDATE seller.stores SET region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL WHERE store_id=$1",
+		"UPDATE seller.stores SET administrative_area='65000' WHERE store_id=$1",
+		"UPDATE seller.stores SET postal_code='10' WHERE store_id=$1",
+		"UPDATE seller.stores SET address_line1='' WHERE store_id=$1",
+		"UPDATE seller.stores SET address_line1=NULL, address_line2='二樓' WHERE store_id=$1",
 		"UPDATE seller.stores SET logo_key='k' WHERE store_id=$1",
 		"UPDATE seller.stores SET store_name=' 空白 ' WHERE store_id=$1",
 		"UPDATE seller.stores SET contact_phone='' WHERE store_id=$1",
@@ -1045,7 +1073,7 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.open(t)
 	base := f.jobs.count(revalidate.Args{}.Kind())
-	for _, in := range []UpdateProfileInput{{}, {StoreName: ptr(s.StoreName), TownCode: ptr("63000050")}} {
+	for _, in := range []UpdateProfileInput{{}, {StoreName: ptr(s.StoreName), Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}}} {
 		in.StoreID, in.ExpectedVersion = s.StoreID, s.Version
 		same, err := f.module.UpdateProfile(ctx, in)
 		must(t, err)

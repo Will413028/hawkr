@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -44,7 +45,7 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := b.AddAddress(ctx, buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", TownCode: "63000050", AddressDetail: "忠孝東路一段 1 號"})
+	a, err := b.AddAddress(ctx, buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", Postal: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"忠孝東路一段 1 號"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

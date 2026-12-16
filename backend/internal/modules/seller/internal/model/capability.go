@@ -58,7 +58,7 @@ var needs = map[Capability][]Requirement{
 	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
 	CapPublicListing: {
 		RequirementActive, RequirementNotSuspended, RequirementOnboardingComplete, RequirementStoreName, RequirementLogo,
-		RequirementTownCode, RequirementNotPendingDeletion,
+		RequirementAddress, RequirementNotPendingDeletion,
 	},
 }
 

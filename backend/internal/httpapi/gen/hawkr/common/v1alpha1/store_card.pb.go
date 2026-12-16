@@ -22,7 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// StoreCardStatus 是店家卡片上的營運狀態。
 type StoreCardStatus int32
 
 const (
@@ -79,33 +78,21 @@ func (StoreCardStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_common_v1alpha1_store_card_proto_rawDescGZIP(), []int{0}
 }
 
-// StoreCard 是各處（訂單、聊天、收藏、追蹤、會員卡、推薦排行、BatchGetStores）顯示一家店的同一張卡片
-// （ADR 2026-10-03-public-store-identity-and-visibility）。
-//
-// 可見性：只有「曾經公開過」（曾經可以公開曝光）的店家有卡片；從沒公開過與不存在的店家沒有，持有卡片的訊息以 store 欄位不設
-// 表示「這家店不顯示」，client 不區分兩者（store_id 在過渡期連號、可列舉，沒公開過的店名不能被讀出）。
-//
-// 評分（review_count、rating_average）由伺服器批次組裝，每個回應只讀一次評價來源；讀不到時兩欄都不設，不讓整張卡片或呼叫它的 RPC 失敗。
 type StoreCard struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 店家網址的路徑段；只有營業中（OPEN）的店家有公開的店面頁。
-	StoreCode string `protobuf:"bytes,2,opt,name=store_code,json=storeCode,proto3" json:"store_code,omitempty"`
-	// 個資清除之後（店家關閉滿保留期，6 個月）不設，client 顯示「已關閉的店家」。
-	Name *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	// 沒有設定時不設；已關閉的店家沒有。
-	Logo *Image `protobuf:"bytes,4,opt,name=logo,proto3" json:"logo,omitempty"`
-	// 沒有設定時不設；已關閉的店家沒有。
-	CoverImage *Image          `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
-	Status     StoreCardStatus `protobuf:"varint,6,opt,name=status,proto3,enum=hawkr.common.v1alpha1.StoreCardStatus" json:"status,omitempty"`
-	// 內政部的 8 碼鄉鎮市區代碼（縣市是前 5 碼）；空字串表示不設（沒有填，或個資清除之後）。
-	TownCode string `protobuf:"bytes,7,opt,name=town_code,json=townCode,proto3" json:"town_code,omitempty"`
-	// 評價數；0 是確實沒有評價，讀取失敗時不設。
-	ReviewCount *int32 `protobuf:"varint,8,opt,name=review_count,json=reviewCount,proto3,oneof" json:"review_count,omitempty"`
-	// 平均評分，1 到 5；沒有評價或讀取失敗時不設。
-	RatingAverage *float32 `protobuf:"fixed32,9,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	StoreCode          string                 `protobuf:"bytes,2,opt,name=store_code,json=storeCode,proto3" json:"store_code,omitempty"`
+	Name               *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Logo               *Image                 `protobuf:"bytes,4,opt,name=logo,proto3" json:"logo,omitempty"`
+	CoverImage         *Image                 `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
+	Status             StoreCardStatus        `protobuf:"varint,6,opt,name=status,proto3,enum=hawkr.common.v1alpha1.StoreCardStatus" json:"status,omitempty"`
+	RegionCode         string                 `protobuf:"bytes,7,opt,name=region_code,json=regionCode,proto3" json:"region_code,omitempty"`
+	AdministrativeArea string                 `protobuf:"bytes,8,opt,name=administrative_area,json=administrativeArea,proto3" json:"administrative_area,omitempty"`
+	Locality           string                 `protobuf:"bytes,9,opt,name=locality,proto3" json:"locality,omitempty"`
+	ReviewCount        *int32                 `protobuf:"varint,10,opt,name=review_count,json=reviewCount,proto3,oneof" json:"review_count,omitempty"`
+	RatingAverage      *float32               `protobuf:"fixed32,11,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *StoreCard) Reset() {
@@ -180,9 +167,23 @@ func (x *StoreCard) GetStatus() StoreCardStatus {
 	return StoreCardStatus_STORE_CARD_STATUS_UNSPECIFIED
 }
 
-func (x *StoreCard) GetTownCode() string {
+func (x *StoreCard) GetRegionCode() string {
 	if x != nil {
-		return x.TownCode
+		return x.RegionCode
+	}
+	return ""
+}
+
+func (x *StoreCard) GetAdministrativeArea() string {
+	if x != nil {
+		return x.AdministrativeArea
+	}
+	return ""
+}
+
+func (x *StoreCard) GetLocality() string {
+	if x != nil {
+		return x.Locality
 	}
 	return ""
 }
@@ -205,7 +206,7 @@ var File_hawkr_common_v1alpha1_store_card_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_store_card_proto_rawDesc = "" +
 	"\n" +
-	"&hawkr/common/v1alpha1/store_card.proto\x12\x15hawkr.common.v1alpha1\x1a!hawkr/common/v1alpha1/image.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xac\x03\n" +
+	"&hawkr/common/v1alpha1/store_card.proto\x12\x15hawkr.common.v1alpha1\x1a!hawkr/common/v1alpha1/image.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xfd\x03\n" +
 	"\tStoreCard\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\"\n" +
 	"\n" +
@@ -214,10 +215,14 @@ const file_hawkr_common_v1alpha1_store_card_proto_rawDesc = "" +
 	"\x04logo\x18\x04 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\x04logo\x12=\n" +
 	"\vcover_image\x18\x05 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\n" +
 	"coverImage\x12>\n" +
-	"\x06status\x18\x06 \x01(\x0e2&.hawkr.common.v1alpha1.StoreCardStatusR\x06status\x12\x1b\n" +
-	"\ttown_code\x18\a \x01(\tR\btownCode\x12&\n" +
-	"\freview_count\x18\b \x01(\x05H\x01R\vreviewCount\x88\x01\x01\x12*\n" +
-	"\x0erating_average\x18\t \x01(\x02H\x02R\rratingAverage\x88\x01\x01B\a\n" +
+	"\x06status\x18\x06 \x01(\x0e2&.hawkr.common.v1alpha1.StoreCardStatusR\x06status\x12\x1f\n" +
+	"\vregion_code\x18\a \x01(\tR\n" +
+	"regionCode\x12/\n" +
+	"\x13administrative_area\x18\b \x01(\tR\x12administrativeArea\x12\x1a\n" +
+	"\blocality\x18\t \x01(\tR\blocality\x12&\n" +
+	"\freview_count\x18\n" +
+	" \x01(\x05H\x01R\vreviewCount\x88\x01\x01\x12*\n" +
+	"\x0erating_average\x18\v \x01(\x02H\x02R\rratingAverage\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0f\n" +
 	"\r_review_countB\x11\n" +
 	"\x0f_rating_average*\x8c\x01\n" +

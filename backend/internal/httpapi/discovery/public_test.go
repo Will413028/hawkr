@@ -144,13 +144,13 @@ func (f *fakeRatings) StoreRatingStats(_ context.Context, ids []int64) (map[int6
 
 func rankedFixture() (*fakeRanking, *fakeCards) {
 	computed := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
-	name, logo, town := "範例小農", "stores/logo", "63000010"
+	name, logo, region, area, town := "範例小農", "stores/logo", "TW", "63000", "63000010"
 	return &fakeRanking{rec: discovery.Recommendation{ComputedAt: &computed, Sellers: []discovery.RankedSeller{
 		{StoreID: 5, RecentOrders: 9},
 		{StoreID: 3},
 	}}}, &fakeCards{cards: []seller.StoreCard{
-		{StoreID: 3, StoreCode: 2600000003, Name: &name, TownCode: &town, Status: seller.CardOpen},
-		{StoreID: 5, StoreCode: 2600000005, Name: &name, LogoKey: &logo, TownCode: &town, Status: seller.CardOpen},
+		{StoreID: 3, StoreCode: 2600000003, Name: &name, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Status: seller.CardOpen},
+		{StoreID: 5, StoreCode: 2600000005, Name: &name, LogoKey: &logo, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Status: seller.CardOpen},
 	}}
 }
 
@@ -224,8 +224,9 @@ func TestCardsCarryTownAndRatingsFromOneBatchRead(t *testing.T) {
 		t.Fatalf("評價讀了 %v，預期一次批次讀取兩家", ratings.calls)
 	}
 	first, second := got.GetSellers()[0], got.GetSellers()[1]
-	if first.GetStore().GetTownCode() != "63000010" || second.GetStore().GetTownCode() != "63000010" {
-		t.Fatalf("卡片要帶 town_code：%v %v", first, second)
+	if first.GetStore().GetLocality() != "63000010" || second.GetStore().GetLocality() != "63000010" ||
+		first.GetStore().GetRegionCode() != "TW" || second.GetStore().GetAdministrativeArea() != "63000" {
+		t.Fatalf("卡片要帶 region_code、administrative_area、locality：%v %v", first, second)
 	}
 	if first.GetStore().GetReviewCount() != 12 || first.GetStore().RatingAverage == nil || *first.GetStore().RatingAverage != 4.5 || first.GetStore().GetName() != "範例小農" ||
 		first.GetStore().GetStoreCode() != "2600000005" || first.GetStore().GetLogo().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/logo" ||

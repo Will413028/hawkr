@@ -1849,6 +1849,10 @@
       "message": "交易風險",
       "description": "交易風險。"
     },
+    "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": {
+      "message": "所在地",
+      "description": "有地址。"
+    },
     "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO": {
       "message": "logo",
       "description": "有 logo。"
@@ -1872,10 +1876,6 @@
     "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME": {
       "message": "店名",
       "description": "有店名。"
-    },
-    "seller.SellerRequirement.SELLER_REQUIREMENT_TOWN_CODE": {
-      "message": "所在地",
-      "description": "有鄉鎮市區。"
     },
     "seller.StoreField.STORE_FIELD_ADDRESS": {
       "message": "店家地址",

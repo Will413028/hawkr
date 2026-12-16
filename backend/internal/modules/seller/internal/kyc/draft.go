@@ -61,7 +61,8 @@ func setDate(dst **time.Time, v *string, now time.Time, field, msg string) error
 
 func clearCompany(r *store.SellerKycApplication) {
 	r.CompanyName, r.TaxID = nil, nil
-	r.CompanyRegisterDate, r.CompanyTownCode, r.CompanyAddressDetail, r.CompanyPhone = nil, nil, nil, nil
+	r.CompanyRegisterDate, r.CompanyPhone = nil, nil
+	setCompanyAddress(r, nil)
 }
 
 func applyDraft(base store.SellerKycApplication, in model.KYCDraftInput, create bool, now time.Time) (store.SellerKycApplication, draftDiff, error) {
@@ -91,7 +92,7 @@ func mergeDraft(base store.SellerKycApplication, in model.KYCDraftInput, create 
 	}
 	individual := next.SellerType == string(model.KYCIndividual)
 	if individual && (in.CompanyName != nil || in.TaxID != nil || in.CompanyRegisterDate != nil ||
-		in.CompanyTownCode != nil || in.CompanyAddressDetail != nil || in.CompanyPhone != nil) {
+		in.CompanyAddress != nil || in.CompanyPhone != nil) {
 		return next, apperr.InvalidInputOn([]string{"SellerType"}, "個人賣家不填公司資料")
 	}
 	for _, step := range []func() error{
@@ -111,11 +112,15 @@ func mergeDraft(base store.SellerKycApplication, in model.KYCDraftInput, create 
 			return setDate(&next.CompanyRegisterDate, in.CompanyRegisterDate, now, "CompanyRegisterDate", "公司登記日期不是有效的日期（YYYY-MM-DD，不可晚於今天）")
 		},
 		func() error {
-			return setNormalized(&next.CompanyTownCode, in.CompanyTownCode, "CompanyTownCode", "鄉鎮市區代碼不合法",
-				func(s string) (string, bool) { s = strings.TrimSpace(s); return s, model.ValidCompanyTownCode(s) })
-		},
-		func() error {
-			return setText(&next.CompanyAddressDetail, in.CompanyAddressDetail, 255, "CompanyAddressDetail", "公司地址不可超過 255 字")
+			if in.CompanyAddress == nil {
+				return nil
+			}
+			address, err := model.NormalizeAddress(in.CompanyAddress, "company_address")
+			if err != nil {
+				return err
+			}
+			setCompanyAddress(&next, address)
+			return nil
 		},
 		func() error {
 			return setNormalized(&next.CompanyPhone, in.CompanyPhone, "CompanyPhone", "公司電話格式不符，需為市話", model.NormalizeLandline)
@@ -124,9 +129,6 @@ func mergeDraft(base store.SellerKycApplication, in model.KYCDraftInput, create 
 		if err := step(); err != nil {
 			return next, err
 		}
-	}
-	if next.CompanyAddressDetail != nil && next.CompanyTownCode == nil {
-		return next, apperr.InvalidInputOn([]string{"CompanyAddressDetail"}, "填寫公司地址前要先選鄉鎮市區")
 	}
 	return next, nil
 }

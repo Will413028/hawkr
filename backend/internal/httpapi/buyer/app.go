@@ -14,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -97,13 +97,10 @@ func (h *App) toProfile(p model.Profile) *pb.Profile {
 
 func (h *App) toAddress(a model.Address) *pb.Address {
 	return &pb.Address{
-		Id:            rpc.FormatID(a.AddressID),
-		ReceiverName:  a.ReceiverName,
-		ReceiverPhone: a.ReceiverPhone,
-		PostalAddress: &commonpb.PostalAddress{
-			TownCode:      a.TownCode,
-			AddressDetail: a.AddressDetail,
-		},
+		Id:             rpc.FormatID(a.AddressID),
+		ReceiverName:   a.ReceiverName,
+		ReceiverPhone:  a.ReceiverPhone,
+		PostalAddress:  postal.ToProto(a.Postal),
 		DefaultAddress: a.IsDefault,
 		CreateTime:     timestamppb.New(a.CreatedAt),
 		UpdateTime:     timestamppb.New(a.UpdatedAt),
@@ -149,19 +146,13 @@ func genderModel(g pb.Gender) (model.Gender, error) {
 }
 
 func addressInput(buyerID, addressID, expected int64, a *pb.Address) model.AddressInput {
-	var townCode, addressDetail string
-	if pa := a.GetPostalAddress(); pa != nil {
-		townCode = pa.GetTownCode()
-		addressDetail = pa.GetAddressDetail()
-	}
 	return model.AddressInput{
 		BuyerID:         buyerID,
 		AddressID:       addressID,
 		ExpectedVersion: expected,
 		ReceiverName:    a.GetReceiverName(),
 		ReceiverPhone:   a.GetReceiverPhone(),
-		TownCode:        townCode,
-		AddressDetail:   addressDetail,
+		Postal:          postal.FromProto(a.GetPostalAddress()),
 		IsDefault:       a.GetDefaultAddress(),
 	}
 }
@@ -175,12 +166,10 @@ var profilePaths = rpc.FieldPaths{
 	"Job":               "profile.job",
 	"AvatarStagedToken": "profile.avatar_staged_token",
 }
-var addressPaths = rpc.FieldPaths{
+var addressPaths = postal.Merge(rpc.FieldPaths{
 	"ReceiverName":  "address.receiver_name",
 	"ReceiverPhone": "address.receiver_phone",
-	"TownCode":      "address.postal_address.town_code",
-	"AddressDetail": "address.postal_address.address_detail",
-}
+}, postal.Paths("address.postal_address", "address.postal_address"))
 
 func (h *App) GetProfile(ctx context.Context, _ *connect.Request[pb.GetProfileRequest]) (*connect.Response[pb.GetProfileResponse], error) {
 	profile, err := h.callerProfile(ctx)

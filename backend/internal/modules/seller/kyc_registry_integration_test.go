@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -85,7 +87,7 @@ func (f *fixture) companySubmission(t *testing.T, mutate func(*KYCDraftInput)) (
 	t.Helper()
 	accountID, s := f.open(t)
 	in := companyDraft(accountID, taxIDOne)
-	in.CompanyRegisterDate, in.CompanyTownCode, in.CompanyAddressDetail = ptr("2015-03-04"), ptr("63000050"), ptr("中山路 2 號")
+	in.CompanyRegisterDate, in.CompanyAddress = ptr("2015-03-04"), &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路 2 號"}}
 	if mutate != nil {
 		mutate(&in)
 	}
@@ -182,7 +184,7 @@ func TestRegistryCheckFoundStoresTheSnapshotAndComparesField(t *testing.T) {
 		t.Fatalf("check=%+v pending=%v", c, (view.PendingRegistrationCheck != nil))
 	}
 	r := c.Registration
-	if r == nil || r.TaxID != taxIDOne || r.Address != "臺北市中正區中山路２號" || r.TownCode != "63000050" || r.AddressDetail != "中山路２號" ||
+	if r == nil || r.TaxID != taxIDOne || r.Address != "臺北市中正區中山路２號" || !reflect.DeepEqual(r.Postal, &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路２號"}}) ||
 		r.Status != RegistrationStatusActive || r.StatusText != "核准設立" || r.OrganizationType != "有限公司" ||
 		!r.SetupDate.Equal(reg.SetupDate) || !r.SuspendedFrom.Equal(reg.SuspendedFrom) || !r.SuspendedUntil.Equal(reg.SuspendedUntil) {
 		t.Fatalf("registration=%+v", r)
@@ -201,7 +203,7 @@ func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	_, _, sub := f.companySubmission(t, func(in *KYCDraftInput) {
 		in.CompanyName = ptr("範例農產有限公司")
 		in.CompanyRegisterDate = ptr("2015-03-05")
-		in.CompanyTownCode = ptr("63000040")
+		in.CompanyAddress = &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000040", Lines: []string{"中山路 2 號"}}
 	})
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, f.checkIDs(t, sub.ID)[0])
@@ -227,11 +229,11 @@ func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	if c == nil || len(c.MismatchedFields) != 0 || len(c.UnverifiableFields) != 2 {
 		t.Fatalf("check=%+v", c)
 	}
-	if c.Registration.TownCode != "" || c.Registration.AddressDetail != "" || c.Registration.Address != "新竹科學園區新竹市力行六路8號" {
+	if c.Registration.Postal != nil || c.Registration.Address != "新竹科學園區新竹市力行六路8號" {
 		t.Fatalf("拆不開時只有原文：%+v", c.Registration)
 	}
 	_, _, sub3 := f.companySubmission(t, func(in *KYCDraftInput) {
-		in.CompanyRegisterDate, in.CompanyTownCode, in.CompanyAddressDetail = nil, nil, nil
+		in.CompanyRegisterDate, in.CompanyAddress = nil, nil
 	})
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, f.checkIDs(t, sub3.ID)[0])
@@ -732,7 +734,11 @@ func TestRegistryCheckSchemaConstraints(t *testing.T) {
 		"unknown outcome":                              "UPDATE seller.kyc_registration_checks SET outcome='DONE', queried_at=now()",
 		"unknown field":                                "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', mismatched_fields='{business.tax_id}'",
 		"overlapping fields":                           "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', mismatched_fields='{business.company_name}', unverifiable_fields='{business.company_name}'",
-		"town without a detail":                        "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', town_code='63000050'",
+		"region without a locality":                    "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', region_code='TW', postal_code='100'",
+		"locality outside the county":                  "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', region_code='TW', postal_code='100', administrative_area='65000', locality='63000050'",
+		"foreign registration":                         "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', region_code='JP', postal_code='', administrative_area='Tokyo', locality='Chiyoda'",
+		"lines without a region":                       "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', address_line1='路'",
+		"second line without a first":                  "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', region_code='TW', postal_code='100', administrative_area='63000', locality='63000050', address_line2='二樓'",
 		"suspension ending before it began":            "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', suspended_from='2020-02-01', suspended_until='2020-01-01'",
 		"admin kind without an admin":                  "UPDATE seller.kyc_registration_checks SET request_kind='ADMIN_REQUERY'",
 		"submit kind with an admin":                    "UPDATE seller.kyc_registration_checks SET requested_by_admin_id=1",
@@ -920,7 +926,7 @@ func TestLookupBusinessRegistrationThroughTheModule(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("found=%v err=%v", found, err)
 	}
-	if got.Status != RegistrationStatusOrderedToDissolve || got.StatusText != "核准設立，但已命令解散" || got.TownCode != "63000050" || got.AddressDetail != "中山路２號" ||
+	if got.Status != RegistrationStatusOrderedToDissolve || got.StatusText != "核准設立，但已命令解散" || !reflect.DeepEqual(got.Postal, &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路２號"}}) ||
 		!got.SuspendedFrom.IsZero() || !got.SuspendedUntil.IsZero() {
 		t.Fatalf("registration=%+v", got)
 	}

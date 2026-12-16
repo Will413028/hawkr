@@ -231,7 +231,11 @@ func (s *Service) claimRegistryCheck(ctx context.Context, checkID uuid.UUID) (ou
 			return err
 		}
 		out = registryClaim{check: row, subject: model.RegistrationSubject{
-			CompanyName: row.CompanyName, TownCode: row.CompanyTownCode, AddressDetail: row.CompanyAddressDetail,
+			CompanyName: row.CompanyName,
+			Address: model.AddressColumns{
+				RegionCode: row.CompanyRegionCode, PostalCode: row.CompanyPostalCode, AdministrativeArea: row.CompanyAdministrativeArea,
+				Locality: row.CompanyLocality, AddressLine1: row.CompanyAddressLine1, AddressLine2: row.CompanyAddressLine2,
+			}.Address(),
 			RegisterDate: row.CompanyRegisterDate,
 		}}
 		ok = true
@@ -249,9 +253,9 @@ func (s *Service) writeRegistryResult(ctx context.Context, claim registryClaim, 
 	}
 	if outcome == model.RegistrationFound {
 		params.TaxID, params.Name, params.AddressText = &reg.TaxID, &reg.Name, &reg.Address
-		if reg.TownCode != "" {
-			params.TownCode, params.AddressDetail = &reg.TownCode, &reg.AddressDetail
-		}
+		c := model.ColumnsOf(reg.Postal)
+		params.RegionCode, params.PostalCode, params.AdministrativeArea = c.RegionCode, c.PostalCode, c.AdministrativeArea
+		params.Locality, params.AddressLine1, params.AddressLine2 = c.Locality, c.AddressLine1, c.AddressLine2
 		params.SetupDate = dateOrNil(reg.SetupDate)
 		if reg.OrganizationType != "" {
 			params.OrganizationType = &reg.OrganizationType
@@ -306,7 +310,10 @@ func toRegistrationCheck(row store.SellerKycRegistrationCheck) model.Registratio
 	reg := &model.Registration{
 		TaxID: deref(row.TaxID), Name: deref(row.Name), Address: deref(row.AddressText),
 		OrganizationType: deref(row.OrganizationType), Status: model.RegistrationStatus(deref(row.Status)), StatusText: deref(row.StatusText),
-		TownCode: deref(row.TownCode), AddressDetail: deref(row.AddressDetail),
+		Postal: model.AddressColumns{
+			RegionCode: row.RegionCode, PostalCode: row.PostalCode, AdministrativeArea: row.AdministrativeArea,
+			Locality: row.Locality, AddressLine1: row.AddressLine1, AddressLine2: row.AddressLine2,
+		}.Address(),
 	}
 	if row.SetupDate != nil {
 		reg.SetupDate = *row.SetupDate

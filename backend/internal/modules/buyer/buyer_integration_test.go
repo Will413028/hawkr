@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"io"
 	"log/slog"
+	"reflect"
 	"regexp"
 	"slices"
 	"sync"
@@ -29,8 +30,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
 var pg *testdb.Server
@@ -172,8 +175,7 @@ func addressInput(buyerID int64) AddressInput {
 		BuyerID:       buyerID,
 		ReceiverName:  "測試收件人",
 		ReceiverPhone: "+886912345678",
-		TownCode:      "63000050",
-		AddressDetail: "測試路一號",
+		Postal:        postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
 	}
 }
 
@@ -334,6 +336,85 @@ func TestAddressCap(t *testing.T) {
 	}
 	must(t, fixture.module.DeleteAddress(ctx, buyer.BuyerID, last.AddressID, last.Version))
 	_, err = fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
+	must(t, err)
+}
+
+func TestAddAddressStoresTheNormalizedPostalAddress(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	buyer := profile(t, fixture, 1)
+	input := addressInput(buyer.BuyerID)
+	input.Postal.PostalCode = "999"
+	input.Postal.Lines = []string{" 測試路一號 ", "五樓"}
+	added, err := fixture.module.AddAddress(ctx, input)
+	must(t, err)
+	town, ok := twaddr.TownByCode("63000050")
+	if !ok {
+		t.Fatal("fixture town missing")
+	}
+	want := postaladdr.Address{RegionCode: "TW", PostalCode: town.PostalCode, AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號", "五樓"}}
+	got, err := fixture.module.GetAddress(ctx, buyer.BuyerID, added.AddressID)
+	must(t, err)
+	if !reflect.DeepEqual(got.Postal, want) || !reflect.DeepEqual(added.Postal, want) {
+		t.Fatalf("stored %+v, returned %+v, want %+v", got.Postal, added.Postal, want)
+	}
+	var postalCode string
+	var line2 *string
+	row := fixture.database.Conn(ctx).QueryRow(ctx, "SELECT postal_code, address_line2 FROM buyer.shipping_addresses WHERE address_id=$1", added.AddressID)
+	must(t, row.Scan(&postalCode, &line2))
+	if postalCode != town.PostalCode || line2 == nil || *line2 != "五樓" {
+		t.Fatalf("columns postal_code=%q address_line2=%v", postalCode, line2)
+	}
+}
+
+func TestAddAddressRejectsInvalidPostalAddressesWithoutWriting(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	buyer := profile(t, fixture, 1)
+	for name, mutate := range map[string]func(*postaladdr.Address){
+		"no locality":    func(a *postaladdr.Address) { a.Locality = "" },
+		"no lines":       func(a *postaladdr.Address) { a.Lines = nil },
+		"three lines":    func(a *postaladdr.Address) { a.Lines = []string{"a", "b", "c"} },
+		"other region":   func(a *postaladdr.Address) { a.RegionCode = "JP" },
+		"county differs": func(a *postaladdr.Address) { a.AdministrativeArea = "65000" },
+	} {
+		input := addressInput(buyer.BuyerID)
+		mutate(&input.Postal)
+		if _, err := fixture.module.AddAddress(ctx, input); apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("%s: err=%v", name, err)
+		}
+	}
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.shipping_addresses WHERE buyer_id=$1", buyer.BuyerID); n != 0 {
+		t.Fatalf("addresses=%d", n)
+	}
+}
+
+func TestShippingAddressTableChecksTheTaiwanShape(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	buyer := profile(t, fixture, 1)
+	const insert = `INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
+		VALUES ($1, 'n', '0912345678', $2, $3, $4, $5, $6, $7, false, now(), now())`
+	for name, args := range map[string][]any{
+		"locality outside the county":  {"TW", "110", "65000", "63000050", "路", nil},
+		"postal code not three digits": {"TW", "11", "63000", "63000050", "路", nil},
+		"county not five digits":       {"TW", "110", "6300", "63000050", "路", nil},
+		"locality not eight digits":    {"TW", "110", "63000", "6300005", "路", nil},
+		"lowercase region":             {"tw", "110", "63000", "63000050", "路", nil},
+		"empty line":                   {"TW", "110", "63000", "63000050", "", nil},
+		"empty second line":            {"TW", "110", "63000", "63000050", "路", ""},
+	} {
+		_, err := fixture.database.Conn(ctx).Exec(ctx, insert, append([]any{buyer.BuyerID}, args...)...)
+		if err == nil {
+			t.Errorf("%s: inserted", name)
+		}
+	}
+	_, err := fixture.database.Conn(ctx).Exec(ctx, insert, buyer.BuyerID, "TW", "110", "63000", "63000050", "路", nil)
+	must(t, err)
+	_, err = fixture.database.Conn(ctx).Exec(ctx, insert, buyer.BuyerID, "JP", "", "Tokyo", "Chiyoda", "1-1", "2F")
 	must(t, err)
 }
 

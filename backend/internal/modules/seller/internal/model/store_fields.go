@@ -1,10 +1,6 @@
 package model
 
-import (
-	"slices"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
-)
+import "slices"
 
 const (
 	StoreFieldAddress       = "address"
@@ -20,7 +16,7 @@ func StoreFieldNames() []string {
 
 func MissingStoreFields(p Profile) []string {
 	out := []string{}
-	if _, ok := twaddr.TownByCode(Deref(p.TownCode)); !ok || Deref(p.AddressDetail) == "" {
+	if p.Address == nil || len(p.Address.Lines) == 0 {
 		out = append(out, StoreFieldAddress)
 	}
 	if Deref(p.SupportEmail) == "" {

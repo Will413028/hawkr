@@ -40,7 +40,7 @@ func (q *Queries) AccountsWithMeasureSnapshots(ctx context.Context) ([]int64, er
 }
 
 const adminKYCApplications = `-- name: AdminKYCApplications :many
-SELECT a.application_id, a.store_id, a.status, a.version, a.seller_type, a.product_type, a.website_url, a.company_name, a.tax_id, a.company_register_date, a.company_town_code, a.company_address_detail, a.company_phone, a.submitted_at, a.submission_seq, a.decided_at, a.created_at, a.updated_at, a.pii_purged_at, s.account_id, s.store_name
+SELECT a.application_id, a.store_id, a.status, a.version, a.seller_type, a.product_type, a.website_url, a.company_name, a.tax_id, a.company_register_date, a.company_region_code, a.company_postal_code, a.company_administrative_area, a.company_locality, a.company_address_line1, a.company_address_line2, a.company_phone, a.submitted_at, a.submission_seq, a.decided_at, a.created_at, a.updated_at, a.pii_purged_at, s.account_id, s.store_name
 FROM seller.kyc_applications a
 JOIN seller.stores s ON s.store_id = a.store_id
 WHERE a.status <> 'DRAFT' AND a.submitted_at IS NOT NULL
@@ -99,8 +99,12 @@ func (q *Queries) AdminKYCApplications(ctx context.Context, arg AdminKYCApplicat
 			&i.SellerKycApplication.CompanyName,
 			&i.SellerKycApplication.TaxID,
 			&i.SellerKycApplication.CompanyRegisterDate,
-			&i.SellerKycApplication.CompanyTownCode,
-			&i.SellerKycApplication.CompanyAddressDetail,
+			&i.SellerKycApplication.CompanyRegionCode,
+			&i.SellerKycApplication.CompanyPostalCode,
+			&i.SellerKycApplication.CompanyAdministrativeArea,
+			&i.SellerKycApplication.CompanyLocality,
+			&i.SellerKycApplication.CompanyAddressLine1,
+			&i.SellerKycApplication.CompanyAddressLine2,
 			&i.SellerKycApplication.CompanyPhone,
 			&i.SellerKycApplication.SubmittedAt,
 			&i.SellerKycApplication.SubmissionSeq,
@@ -122,7 +126,7 @@ func (q *Queries) AdminKYCApplications(ctx context.Context, arg AdminKYCApplicat
 }
 
 const adminKYCApplicationsOldestFirst = `-- name: AdminKYCApplicationsOldestFirst :many
-SELECT a.application_id, a.store_id, a.status, a.version, a.seller_type, a.product_type, a.website_url, a.company_name, a.tax_id, a.company_register_date, a.company_town_code, a.company_address_detail, a.company_phone, a.submitted_at, a.submission_seq, a.decided_at, a.created_at, a.updated_at, a.pii_purged_at, s.account_id, s.store_name
+SELECT a.application_id, a.store_id, a.status, a.version, a.seller_type, a.product_type, a.website_url, a.company_name, a.tax_id, a.company_register_date, a.company_region_code, a.company_postal_code, a.company_administrative_area, a.company_locality, a.company_address_line1, a.company_address_line2, a.company_phone, a.submitted_at, a.submission_seq, a.decided_at, a.created_at, a.updated_at, a.pii_purged_at, s.account_id, s.store_name
 FROM seller.kyc_applications a
 JOIN seller.stores s ON s.store_id = a.store_id
 WHERE a.status <> 'DRAFT' AND a.submitted_at IS NOT NULL
@@ -181,8 +185,12 @@ func (q *Queries) AdminKYCApplicationsOldestFirst(ctx context.Context, arg Admin
 			&i.SellerKycApplication.CompanyName,
 			&i.SellerKycApplication.TaxID,
 			&i.SellerKycApplication.CompanyRegisterDate,
-			&i.SellerKycApplication.CompanyTownCode,
-			&i.SellerKycApplication.CompanyAddressDetail,
+			&i.SellerKycApplication.CompanyRegionCode,
+			&i.SellerKycApplication.CompanyPostalCode,
+			&i.SellerKycApplication.CompanyAdministrativeArea,
+			&i.SellerKycApplication.CompanyLocality,
+			&i.SellerKycApplication.CompanyAddressLine1,
+			&i.SellerKycApplication.CompanyAddressLine2,
 			&i.SellerKycApplication.CompanyPhone,
 			&i.SellerKycApplication.SubmittedAt,
 			&i.SellerKycApplication.SubmissionSeq,
@@ -228,7 +236,7 @@ func (q *Queries) BankFingerprintHitExists(ctx context.Context, arg BankFingerpr
 }
 
 const currentKYCApplication = `-- name: CurrentKYCApplication :one
-SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_town_code, company_address_detail, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
+SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 FROM seller.kyc_applications
 WHERE store_id = $1 AND status <> 'CANCELLED'
 `
@@ -247,8 +255,12 @@ func (q *Queries) CurrentKYCApplication(ctx context.Context, storeID int64) (Sel
 		&i.CompanyName,
 		&i.TaxID,
 		&i.CompanyRegisterDate,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyPhone,
 		&i.SubmittedAt,
 		&i.SubmissionSeq,
@@ -349,7 +361,8 @@ INSERT INTO seller.kyc_applications (
     application_id, store_id, seller_type,
     product_type, website_url,
     company_name, tax_id, company_register_date,
-    company_town_code, company_address_detail, company_phone,
+    company_region_code, company_postal_code, company_administrative_area, company_locality,
+    company_address_line1, company_address_line2, company_phone,
     created_at, updated_at
 )
 VALUES (
@@ -357,24 +370,29 @@ VALUES (
     $4, $5,
     $6, $7, $8,
     $9, $10, $11,
-    $12, $12
+    $12, $13, $14, $15,
+    $16, $16
 )
-RETURNING application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_town_code, company_address_detail, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
+RETURNING application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 `
 
 type InsertKYCApplicationParams struct {
-	ApplicationID        uuid.UUID
-	StoreID              int64
-	SellerType           string
-	ProductType          *string
-	WebsiteUrl           *string
-	CompanyName          *string
-	TaxID                *string
-	CompanyRegisterDate  *time.Time
-	CompanyTownCode      *string
-	CompanyAddressDetail *string
-	CompanyPhone         *string
-	Now                  time.Time
+	ApplicationID             uuid.UUID
+	StoreID                   int64
+	SellerType                string
+	ProductType               *string
+	WebsiteUrl                *string
+	CompanyName               *string
+	TaxID                     *string
+	CompanyRegisterDate       *time.Time
+	CompanyRegionCode         *string
+	CompanyPostalCode         *string
+	CompanyAdministrativeArea *string
+	CompanyLocality           *string
+	CompanyAddressLine1       *string
+	CompanyAddressLine2       *string
+	CompanyPhone              *string
+	Now                       time.Time
 }
 
 func (q *Queries) InsertKYCApplication(ctx context.Context, arg InsertKYCApplicationParams) (SellerKycApplication, error) {
@@ -387,8 +405,12 @@ func (q *Queries) InsertKYCApplication(ctx context.Context, arg InsertKYCApplica
 		arg.CompanyName,
 		arg.TaxID,
 		arg.CompanyRegisterDate,
-		arg.CompanyTownCode,
-		arg.CompanyAddressDetail,
+		arg.CompanyRegionCode,
+		arg.CompanyPostalCode,
+		arg.CompanyAdministrativeArea,
+		arg.CompanyLocality,
+		arg.CompanyAddressLine1,
+		arg.CompanyAddressLine2,
 		arg.CompanyPhone,
 		arg.Now,
 	)
@@ -404,8 +426,12 @@ func (q *Queries) InsertKYCApplication(ctx context.Context, arg InsertKYCApplica
 		&i.CompanyName,
 		&i.TaxID,
 		&i.CompanyRegisterDate,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyPhone,
 		&i.SubmittedAt,
 		&i.SubmissionSeq,
@@ -547,7 +573,7 @@ func (q *Queries) InsertKYCReviewIssue(ctx context.Context, arg InsertKYCReviewI
 }
 
 const kYCApplicationByID = `-- name: KYCApplicationByID :one
-SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_town_code, company_address_detail, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
+SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 FROM seller.kyc_applications
 WHERE application_id = $1
 `
@@ -566,8 +592,12 @@ func (q *Queries) KYCApplicationByID(ctx context.Context, applicationID uuid.UUI
 		&i.CompanyName,
 		&i.TaxID,
 		&i.CompanyRegisterDate,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyPhone,
 		&i.SubmittedAt,
 		&i.SubmissionSeq,
@@ -580,7 +610,7 @@ func (q *Queries) KYCApplicationByID(ctx context.Context, applicationID uuid.UUI
 }
 
 const kYCApplicationsMissingHashKey = `-- name: KYCApplicationsMissingHashKey :many
-SELECT a.application_id, a.store_id, a.status, a.version, a.seller_type, a.product_type, a.website_url, a.company_name, a.tax_id, a.company_register_date, a.company_town_code, a.company_address_detail, a.company_phone, a.submitted_at, a.submission_seq, a.decided_at, a.created_at, a.updated_at, a.pii_purged_at
+SELECT a.application_id, a.store_id, a.status, a.version, a.seller_type, a.product_type, a.website_url, a.company_name, a.tax_id, a.company_register_date, a.company_region_code, a.company_postal_code, a.company_administrative_area, a.company_locality, a.company_address_line1, a.company_address_line2, a.company_phone, a.submitted_at, a.submission_seq, a.decided_at, a.created_at, a.updated_at, a.pii_purged_at
 FROM seller.kyc_applications a
 WHERE a.pii_purged_at IS NULL
   AND a.tax_id IS NOT NULL
@@ -625,8 +655,12 @@ func (q *Queries) KYCApplicationsMissingHashKey(ctx context.Context, arg KYCAppl
 			&i.CompanyName,
 			&i.TaxID,
 			&i.CompanyRegisterDate,
-			&i.CompanyTownCode,
-			&i.CompanyAddressDetail,
+			&i.CompanyRegionCode,
+			&i.CompanyPostalCode,
+			&i.CompanyAdministrativeArea,
+			&i.CompanyLocality,
+			&i.CompanyAddressLine1,
+			&i.CompanyAddressLine2,
 			&i.CompanyPhone,
 			&i.SubmittedAt,
 			&i.SubmissionSeq,
@@ -855,7 +889,7 @@ func (q *Queries) ListKYCDocumentAccesses(ctx context.Context, arg ListKYCDocume
 }
 
 const lockKYCApplication = `-- name: LockKYCApplication :one
-SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_town_code, company_address_detail, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
+SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 FROM seller.kyc_applications
 WHERE application_id = $1
 FOR UPDATE
@@ -875,8 +909,12 @@ func (q *Queries) LockKYCApplication(ctx context.Context, applicationID uuid.UUI
 		&i.CompanyName,
 		&i.TaxID,
 		&i.CompanyRegisterDate,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyPhone,
 		&i.SubmittedAt,
 		&i.SubmissionSeq,
@@ -1219,7 +1257,7 @@ SET status = $1,
     updated_at = $4,
     version = version + 1
 WHERE application_id = $5 AND version = $6 AND status = $7
-RETURNING application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_town_code, company_address_detail, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
+RETURNING application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 `
 
 type TransitionKYCApplicationParams struct {
@@ -1254,8 +1292,12 @@ func (q *Queries) TransitionKYCApplication(ctx context.Context, arg TransitionKY
 		&i.CompanyName,
 		&i.TaxID,
 		&i.CompanyRegisterDate,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyPhone,
 		&i.SubmittedAt,
 		&i.SubmissionSeq,
@@ -1310,28 +1352,36 @@ SET status = 'DRAFT',
     company_name = $4,
     tax_id = $5,
     company_register_date = $6,
-    company_town_code = $7,
-    company_address_detail = $8,
-    company_phone = $9,
-    updated_at = $10,
+    company_region_code = $7,
+    company_postal_code = $8,
+    company_administrative_area = $9,
+    company_locality = $10,
+    company_address_line1 = $11,
+    company_address_line2 = $12,
+    company_phone = $13,
+    updated_at = $14,
     version = version + 1
-WHERE application_id = $11 AND version = $12 AND status IN ('DRAFT', 'REJECTED')
-RETURNING application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_town_code, company_address_detail, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
+WHERE application_id = $15 AND version = $16 AND status IN ('DRAFT', 'REJECTED')
+RETURNING application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 `
 
 type UpdateKYCDraftParams struct {
-	SellerType           string
-	ProductType          *string
-	WebsiteUrl           *string
-	CompanyName          *string
-	TaxID                *string
-	CompanyRegisterDate  *time.Time
-	CompanyTownCode      *string
-	CompanyAddressDetail *string
-	CompanyPhone         *string
-	Now                  time.Time
-	ApplicationID        uuid.UUID
-	ExpectedVersion      int64
+	SellerType                string
+	ProductType               *string
+	WebsiteUrl                *string
+	CompanyName               *string
+	TaxID                     *string
+	CompanyRegisterDate       *time.Time
+	CompanyRegionCode         *string
+	CompanyPostalCode         *string
+	CompanyAdministrativeArea *string
+	CompanyLocality           *string
+	CompanyAddressLine1       *string
+	CompanyAddressLine2       *string
+	CompanyPhone              *string
+	Now                       time.Time
+	ApplicationID             uuid.UUID
+	ExpectedVersion           int64
 }
 
 func (q *Queries) UpdateKYCDraft(ctx context.Context, arg UpdateKYCDraftParams) (SellerKycApplication, error) {
@@ -1342,8 +1392,12 @@ func (q *Queries) UpdateKYCDraft(ctx context.Context, arg UpdateKYCDraftParams) 
 		arg.CompanyName,
 		arg.TaxID,
 		arg.CompanyRegisterDate,
-		arg.CompanyTownCode,
-		arg.CompanyAddressDetail,
+		arg.CompanyRegionCode,
+		arg.CompanyPostalCode,
+		arg.CompanyAdministrativeArea,
+		arg.CompanyLocality,
+		arg.CompanyAddressLine1,
+		arg.CompanyAddressLine2,
 		arg.CompanyPhone,
 		arg.Now,
 		arg.ApplicationID,
@@ -1361,8 +1415,12 @@ func (q *Queries) UpdateKYCDraft(ctx context.Context, arg UpdateKYCDraftParams) 
 		&i.CompanyName,
 		&i.TaxID,
 		&i.CompanyRegisterDate,
-		&i.CompanyTownCode,
-		&i.CompanyAddressDetail,
+		&i.CompanyRegionCode,
+		&i.CompanyPostalCode,
+		&i.CompanyAdministrativeArea,
+		&i.CompanyLocality,
+		&i.CompanyAddressLine1,
+		&i.CompanyAddressLine2,
 		&i.CompanyPhone,
 		&i.SubmittedAt,
 		&i.SubmissionSeq,

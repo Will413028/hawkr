@@ -6,8 +6,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -27,8 +27,8 @@ func (h *App) LookupBusinessRegistration(ctx context.Context, req *connect.Reque
 	out := &pb.BusinessRegistration{
 		TaxId: reg.TaxID, Name: reg.Name, Address: reg.Address, OrganizationType: reg.OrganizationType,
 	}
-	if reg.TownCode != "" {
-		out.PostalAddress = &commonpb.PostalAddress{TownCode: reg.TownCode, AddressDetail: reg.AddressDetail}
+	if reg.Postal != nil {
+		out.PostalAddress = postal.ToProto(*reg.Postal)
 	}
 	if !reg.SetupDate.IsZero() {
 		out.SetupDate = &date.Date{Year: int32(reg.SetupDate.Year()), Month: int32(reg.SetupDate.Month()), Day: int32(reg.SetupDate.Day())} //nolint:gosec // time.Time 的日曆欄位在 Date 的範圍內

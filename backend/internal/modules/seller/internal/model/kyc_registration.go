@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -84,7 +85,7 @@ type Registration struct {
 
 	SuspendedFrom, SuspendedUntil time.Time
 
-	TownCode, AddressDetail string
+	Postal *postaladdr.Address
 }
 
 type RegistrationCheck struct {
@@ -115,8 +116,9 @@ func (r Registration) SuspendedAt(asOf time.Time) bool {
 }
 
 type RegistrationSubject struct {
-	CompanyName, TownCode, AddressDetail *string
-	RegisterDate                         *time.Time
+	CompanyName  *string
+	Address      *postaladdr.Address
+	RegisterDate *time.Time
 }
 
 func NormalizeRegistrationText(s string) string {
@@ -161,12 +163,13 @@ func CompareRegistration(subject RegistrationSubject, reg Registration) (mismatc
 		}
 	}
 	switch {
-	case reg.TownCode == "" || subject.TownCode == nil || *subject.TownCode == "":
+	case reg.Postal == nil || subject.Address == nil || subject.Address.Locality == "":
 		record(FieldCompanyAddress, cmpUnverifiable)
-	case *subject.TownCode != reg.TownCode:
+	case subject.Address.RegionCode != reg.Postal.RegionCode || subject.Address.Locality != reg.Postal.Locality:
 		record(FieldCompanyAddress, cmpMismatch)
 	default:
-		record(FieldCompanyAddress, text(subject.AddressDetail, reg.AddressDetail))
+		detail := strings.Join(subject.Address.Lines, "")
+		record(FieldCompanyAddress, text(&detail, strings.Join(reg.Postal.Lines, "")))
 	}
 	return mismatched, unverifiable
 }
@@ -215,10 +218,28 @@ func NewRegistration(src gcis.Registration) Registration {
 	if !reg.SuspendedFrom.IsZero() && !reg.SuspendedUntil.IsZero() && reg.SuspendedUntil.Before(reg.SuspendedFrom) {
 		reg.SuspendedFrom, reg.SuspendedUntil = time.Time{}, time.Time{}
 	}
-	if code, detail, ok := twaddr.Split(src.Address); ok {
-		reg.TownCode, reg.AddressDetail = code, detail
-	}
+	reg.Postal = splitRegistrationAddress(src.Address)
 	return reg
+}
+
+func splitRegistrationAddress(raw string) *postaladdr.Address {
+	code, detail, ok := twaddr.Split(raw)
+	if !ok {
+		return nil
+	}
+	candidate := postaladdr.Address{RegionCode: "TW", AdministrativeArea: code[:5], Locality: code}
+	if detail != "" {
+		candidate.Lines = []string{detail}
+	}
+	normalized, err := postaladdr.Normalize(candidate, postaladdr.ForSeller(), "registration")
+	if err != nil {
+		candidate.Lines = nil
+		normalized, err = postaladdr.Normalize(candidate, postaladdr.ForSeller(), "registration")
+		if err != nil {
+			return nil
+		}
+	}
+	return &normalized
 }
 
 func ValidRegistrationField(field string) bool {

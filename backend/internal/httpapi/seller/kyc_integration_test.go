@@ -308,7 +308,7 @@ func TestLookupBusinessRegistration(t *testing.T) {
 		SetupDate: time.Date(1987, 2, 21, 0, 0, 0, 0, time.UTC),
 	}
 	resp, err := lookup()
-	if err != nil || resp.GetRegistration().GetName() != "某某有限公司" || resp.GetRegistration().GetPostalAddress().GetTownCode() != "63000050" || resp.GetRegistration().GetSetupDate().GetYear() != 1987 {
+	if err != nil || resp.GetRegistration().GetName() != "某某有限公司" || resp.GetRegistration().GetPostalAddress().GetLocality() != "63000050" || resp.GetRegistration().GetSetupDate().GetYear() != 1987 {
 		t.Fatalf("resp=%v err=%v", resp, err)
 	}
 	f.registry.found = false

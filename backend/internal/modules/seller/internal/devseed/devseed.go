@@ -18,15 +18,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type Store struct {
-	StoreID, StoreCode, AccountID                            int64
-	Name, Description, ContactPhone, TownCode, AddressDetail string
-	ContactName, ContactMobile, SupportEmail                 string
-	LogoKey                                                  string
-	LogoAssetID                                              uuid.UUID
-	KYC                                                      model.KYCDraftInput
+	StoreID, StoreCode, AccountID            int64
+	Name, Description, ContactPhone          string
+	Address                                  postaladdr.Address
+	ContactName, ContactMobile, SupportEmail string
+	LogoKey                                  string
+	LogoAssetID                              uuid.UUID
+	KYC                                      model.KYCDraftInput
 }
 
 type Deps struct {
@@ -93,7 +95,7 @@ var clearChildrenSQL = []string{
 
 const insertShippingFeeSQL = `INSERT INTO seller.shipping_fee_settings (store_id, flat_fee, free_shipping_threshold, handling_days, created_at, updated_at) VALUES ($1, 60, 1000, 3, $2, $2)`
 
-const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.logo_key, s.logo_asset_id,
+const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.region_code, s.postal_code, s.administrative_area, s.locality, s.address_line1, s.address_line2, s.logo_key, s.logo_asset_id,
     s.prize, s.website_url, s.onboarding_completed)::text`
 
 const lockStoresSQL = `SELECT s.store_id, ` + profileExpr + ` FROM seller.stores s WHERE s.store_id = ANY($1) ORDER BY s.store_id FOR UPDATE`
@@ -109,23 +111,25 @@ WHERE d.application_id IN (SELECT application_id FROM seller.kyc_applications WH
 
 const upsertStoreSQL = `
 INSERT INTO seller.stores (
-    store_id, store_code, account_id, store_name, description, contact_phone, town_code, address_detail,
+    store_id, store_code, account_id, store_name, description, contact_phone,
+    region_code, postal_code, administrative_area, locality, address_line1, address_line2,
     logo_key, logo_asset_id, onboarding_completed, created_at, updated_at, contact_name, contact_mobile, support_email
 ) OVERRIDING SYSTEM VALUE
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, $11, $12, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true, $15, $15, $16, $17, $18)
 ON CONFLICT (store_id) DO UPDATE SET
     store_code = EXCLUDED.store_code, account_id = EXCLUDED.account_id,
     version = seller.stores.version + 1,
     store_name = EXCLUDED.store_name, description = EXCLUDED.description, contact_phone = EXCLUDED.contact_phone,
     contact_name = EXCLUDED.contact_name, contact_mobile = EXCLUDED.contact_mobile, support_email = EXCLUDED.support_email,
-    town_code = EXCLUDED.town_code, address_detail = EXCLUDED.address_detail,
+    region_code = EXCLUDED.region_code, postal_code = EXCLUDED.postal_code, administrative_area = EXCLUDED.administrative_area,
+    locality = EXCLUDED.locality, address_line1 = EXCLUDED.address_line1, address_line2 = EXCLUDED.address_line2,
     logo_key = COALESCE(seller.stores.logo_key, EXCLUDED.logo_key), logo_asset_id = COALESCE(seller.stores.logo_asset_id, EXCLUDED.logo_asset_id),
     prize = NULL, website_url = NULL,
     onboarding_completed = true,
     updated_at = EXCLUDED.updated_at,
     public_updated_at = CASE
-        WHEN (seller.stores.store_name, seller.stores.description, seller.stores.town_code, seller.stores.prize, seller.stores.website_url, seller.stores.logo_key)
-            IS DISTINCT FROM (EXCLUDED.store_name, EXCLUDED.description, EXCLUDED.town_code, NULL::text, NULL::text, COALESCE(seller.stores.logo_key, EXCLUDED.logo_key))
+        WHEN (seller.stores.store_name, seller.stores.description, seller.stores.region_code, seller.stores.administrative_area, seller.stores.locality, seller.stores.prize, seller.stores.website_url, seller.stores.logo_key)
+            IS DISTINCT FROM (EXCLUDED.store_name, EXCLUDED.description, EXCLUDED.region_code, EXCLUDED.administrative_area, EXCLUDED.locality, NULL::text, NULL::text, COALESCE(seller.stores.logo_key, EXCLUDED.logo_key))
         THEN EXCLUDED.updated_at ELSE seller.stores.public_updated_at END
 WHERE seller.stores.status = 'ACTIVE' AND seller.stores.pii_purged_at IS NULL`
 
@@ -436,9 +440,17 @@ func (s *Service) revalidateChangedProfiles(ctx context.Context, conn db.DBTX, q
 	return nil
 }
 
+func lineAt(lines []string, i int) *string {
+	if len(lines) <= i {
+		return nil
+	}
+	return &lines[i]
+}
+
 func validate(stores []Store) error {
 	var ids, codes, accounts []int64
-	for _, st := range stores {
+	for i := range stores {
+		st := &stores[i]
 		if st.StoreID <= 0 || st.StoreCode <= 0 || st.AccountID <= 0 {
 			return fmt.Errorf("seller：種子店家的 store_id、store_code、account_id 必須是正整數：%+v", st.StoreID)
 		}
@@ -446,8 +458,13 @@ func validate(stores []Store) error {
 			return fmt.Errorf("seller：種子店家 %d 的 store_id、store_code 或 account_id 重複", st.StoreID)
 		}
 		ids, codes, accounts = append(ids, st.StoreID), append(codes, st.StoreCode), append(accounts, st.AccountID)
-		if st.Name == "" || st.TownCode == "" || st.LogoKey == "" || st.LogoAssetID == uuid.Nil() {
-			return fmt.Errorf("seller：種子店家 %d 缺少店名、鄉鎮市區代碼或 logo（可曝光的條件）", st.StoreID)
+		address, err := postaladdr.Normalize(st.Address, postaladdr.ForSeller(), "address")
+		if err != nil {
+			return fmt.Errorf("seller：種子店家 %d 的地址不合法：%w", st.StoreID, err)
+		}
+		st.Address = address
+		if st.Name == "" || st.Address.Locality == "" || st.LogoKey == "" || st.LogoAssetID == uuid.Nil() {
+			return fmt.Errorf("seller：種子店家 %d 缺少店名、鄉鎮市區或 logo（可曝光的條件）", st.StoreID)
 		}
 	}
 	return nil
@@ -456,7 +473,8 @@ func validate(stores []Store) error {
 func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now time.Time) error {
 	conn := s.d.DB.Conn(ctx)
 	tag, err := conn.Exec(ctx, upsertStoreSQL, st.StoreID, st.StoreCode, st.AccountID, st.Name, st.Description, st.ContactPhone,
-		st.TownCode, st.AddressDetail, st.LogoKey, st.LogoAssetID, now,
+		st.Address.RegionCode, st.Address.PostalCode, st.Address.AdministrativeArea, st.Address.Locality,
+		lineAt(st.Address.Lines, 0), lineAt(st.Address.Lines, 1), st.LogoKey, st.LogoAssetID, now,
 		nullable(st.ContactName), nullable(st.ContactMobile), nullable(st.SupportEmail))
 	if err != nil {
 		return err

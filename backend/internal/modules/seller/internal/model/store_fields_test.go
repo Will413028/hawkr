@@ -4,11 +4,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 func completeStoreProfile() Profile {
 	return Profile{
-		TownCode: ptrTo("63000050"), AddressDetail: ptrTo("測試路一號"),
+		Address:     &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
 		ContactName: ptrTo("王小明"), ContactMobile: ptrTo("0912345678"), SupportEmail: ptrTo("a@example.com"), ContactPhone: ptrTo("0229010572"),
 	}
 }
@@ -21,9 +23,8 @@ func TestMissingStoreFieldsOnlyRequiresAddressAndSupportEmail(t *testing.T) {
 		edit func(*Profile)
 		want []string
 	}{
-		"沒有地址":       {func(p *Profile) { p.TownCode, p.AddressDetail = nil, nil }, []string{StoreFieldAddress}},
-		"只有鄉鎮市區":     {func(p *Profile) { p.AddressDetail = nil }, []string{StoreFieldAddress}},
-		"退役的鄉鎮市區代碼":  {func(p *Profile) { p.TownCode = ptrTo("99999999") }, []string{StoreFieldAddress}},
+		"沒有地址":       {func(p *Profile) { p.Address = nil }, []string{StoreFieldAddress}},
+		"只有鄉鎮市區":     {func(p *Profile) { p.Address.Lines = nil }, []string{StoreFieldAddress}},
 		"沒有客服信箱":     {func(p *Profile) { p.SupportEmail = nil }, []string{StoreFieldSupportEmail}},
 		"聯絡人姓名是選填":   {func(p *Profile) { p.ContactName = nil }, []string{}},
 		"聯絡人手機是選填":   {func(p *Profile) { p.ContactMobile = nil }, []string{}},
@@ -41,7 +42,7 @@ func TestMissingStoreFieldsOnlyRequiresAddressAndSupportEmail(t *testing.T) {
 
 func TestNewlyMissingOnlyCountsRequiredFieldsClearedNow(t *testing.T) {
 	cleared := completeStoreProfile()
-	cleared.SupportEmail, cleared.TownCode = nil, nil
+	cleared.SupportEmail, cleared.Address = nil, nil
 	if got := NewlyMissing(completeStoreProfile(), cleared); !slices.Equal(got, []string{StoreFieldAddress, StoreFieldSupportEmail}) {
 		t.Errorf("got %v", got)
 	}
@@ -60,7 +61,7 @@ func TestNewlyMissingOnlyCountsRequiredFieldsClearedNow(t *testing.T) {
 
 func TestClearedLockedFieldsDependsOnApplicationStatus(t *testing.T) {
 	clearedAll := completeStoreProfile()
-	clearedAll.TownCode, clearedAll.AddressDetail, clearedAll.SupportEmail = nil, nil, nil
+	clearedAll.Address, clearedAll.SupportEmail = nil, nil
 	clearedAll.ContactName, clearedAll.ContactMobile = nil, nil
 	locked := []string{StoreFieldAddress, StoreFieldSupportEmail}
 	cases := []struct {

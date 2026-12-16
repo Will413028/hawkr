@@ -12,8 +12,8 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -22,8 +22,7 @@ var kycFields = map[string]string{
 	"SellerType": "individual", "ProductType": "product_type",
 	"WebsiteURL":  "website_url",
 	"CompanyName": "business.company_name",
-	"TaxID":       "business.tax_id", "CompanyRegisterDate": "business.company_register_date", "CompanyTownCode": "business.company_address.town_code",
-	"CompanyAddressDetail": "business.company_address.address_detail", "CompanyPhone": "business.company_phone",
+	"TaxID":       "business.tax_id", "CompanyRegisterDate": "business.company_register_date", "CompanyAddress": "business.company_address", "CompanyPhone": "business.company_phone",
 	"CompanyDocuments[]": "business.company_documents[]",
 }
 
@@ -32,7 +31,7 @@ func kycDraftPaths() rpc.FieldPaths {
 	for field, path := range kycFields {
 		out[field] = "application." + path
 	}
-	return out
+	return postal.Merge(out, postal.Paths("company_address", "application.business.company_address"))
 }
 
 func kycSubmitPaths() rpc.FieldPaths {
@@ -131,16 +130,8 @@ func kycDraftInput(app *pb.KYCApplication, mask *fieldmaskpb.FieldMask, create b
 	text("business.tax_id", &in.TaxID, business.GetTaxId())
 	day("business.company_register_date", &in.CompanyRegisterDate, business.GetCompanyRegisterDate())
 	if has("business.company_address") {
-		if addr := business.GetCompanyAddress(); addr != nil {
-			townCode := addr.GetTownCode()
-			addressDetail := addr.GetAddressDetail()
-			in.CompanyTownCode = &townCode
-			in.CompanyAddressDetail = &addressDetail
-		} else {
-			empty := ""
-			in.CompanyTownCode = &empty
-			in.CompanyAddressDetail = &empty
-		}
+		address := postal.FromProto(business.GetCompanyAddress())
+		in.CompanyAddress = &address
 	}
 	text("business.company_phone", &in.CompanyPhone, business.GetCompanyPhone())
 	if has("business.company_documents") {
@@ -220,11 +211,8 @@ func toKYC(ctx context.Context, a model.KYCApplication) *pb.KYCApplication {
 			CompanyName: deref(a.CompanyName), TaxId: deref(a.TaxID),
 			CompanyRegisterDate: toDate(a.CompanyRegisterDate), CompanyPhone: deref(a.CompanyPhone),
 		}
-		if a.CompanyTownCode != nil {
-			b.CompanyAddress = &commonpb.PostalAddress{
-				TownCode:      *a.CompanyTownCode,
-				AddressDetail: deref(a.CompanyAddressDetail),
-			}
+		if a.CompanyAddress != nil {
+			b.CompanyAddress = postal.ToProto(*a.CompanyAddress)
 		}
 		out.Subject = &pb.KYCApplication_Business{Business: b}
 	}

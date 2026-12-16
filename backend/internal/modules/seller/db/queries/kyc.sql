@@ -19,14 +19,16 @@ INSERT INTO seller.kyc_applications (
     application_id, store_id, seller_type,
     product_type, website_url,
     company_name, tax_id, company_register_date,
-    company_town_code, company_address_detail, company_phone,
+    company_region_code, company_postal_code, company_administrative_area, company_locality,
+    company_address_line1, company_address_line2, company_phone,
     created_at, updated_at
 )
 VALUES (
     sqlc.arg(application_id), sqlc.arg(store_id), sqlc.arg(seller_type),
     sqlc.narg(product_type), sqlc.narg(website_url),
     sqlc.narg(company_name), sqlc.narg(tax_id), sqlc.narg(company_register_date),
-    sqlc.narg(company_town_code), sqlc.narg(company_address_detail), sqlc.narg(company_phone),
+    sqlc.narg(company_region_code), sqlc.narg(company_postal_code), sqlc.narg(company_administrative_area),
+    sqlc.narg(company_locality), sqlc.narg(company_address_line1), sqlc.narg(company_address_line2), sqlc.narg(company_phone),
     sqlc.arg(now), sqlc.arg(now)
 )
 RETURNING *;
@@ -41,8 +43,12 @@ SET status = 'DRAFT',
     company_name = sqlc.narg(company_name),
     tax_id = sqlc.narg(tax_id),
     company_register_date = sqlc.narg(company_register_date),
-    company_town_code = sqlc.narg(company_town_code),
-    company_address_detail = sqlc.narg(company_address_detail),
+    company_region_code = sqlc.narg(company_region_code),
+    company_postal_code = sqlc.narg(company_postal_code),
+    company_administrative_area = sqlc.narg(company_administrative_area),
+    company_locality = sqlc.narg(company_locality),
+    company_address_line1 = sqlc.narg(company_address_line1),
+    company_address_line2 = sqlc.narg(company_address_line2),
     company_phone = sqlc.narg(company_phone),
     updated_at = sqlc.arg(now),
     version = version + 1

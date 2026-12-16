@@ -356,8 +356,8 @@ enum SellerRequirement {
   SELLER_REQUIREMENT_STORE_NAME = 4;
   // 有 logo。
   SELLER_REQUIREMENT_LOGO = 5;
-  // 有鄉鎮市區。
-  SELLER_REQUIREMENT_TOWN_CODE = 6;
+  // 有地址。
+  SELLER_REQUIREMENT_ADDRESS = 6;
   // 店家沒有正在隨帳號刪除。
   SELLER_REQUIREMENT_NOT_PENDING_DELETION = 7;
 }
@@ -387,8 +387,6 @@ message Store {
   string description = 4;
   // 商店電話，台灣的手機或市話；空字串表示沒有填。
   string contact_phone = 5;
-  // 店家地址；不設表示沒有填。送出 KYC 之前要填，申請審核中或已核准時不能清掉。可以只填鄉鎮市區（address_detail 是空字串），有明細就一定有鄉鎮市區代碼。
-  // update_mask 列 address 時整個換成請求的地址，請求沒有 address 就是清掉。
   hawkr.common.v1alpha1.PostalAddress address = 6;
   // 聯絡人姓名，最多 50 字；空字串表示沒有填。選填，任何時候都能清掉。
   string contact_name = 7;
@@ -436,7 +434,6 @@ message ApplyStoreRequest {
   string contact_phone = 3;
   // 得獎紀錄，最多 255 字。
   string prize = 4;
-  // 店家地址；不設表示沒有填。可以只填鄉鎮市區（address_detail 是空字串）。
   hawkr.common.v1alpha1.PostalAddress address = 5;
   // 賣家同意的文件，剛好是 SELLER_TERMS 一份。缺種類、多出不屬於這個操作的種類、同一種重複或 UNSPECIFIED 回
   // invalid_argument（field violation 指向 accepted_agreements）；版本不是現行版本回 failed_precondition，
@@ -850,7 +847,6 @@ message BusinessKYC {
   string company_phone = 4;
   // 公司文件，最多 10 張，順序就是位置；列進 update_mask 時整個換成請求的清單。
   repeated KYCDocument company_documents = 5;
-  // 公司地址；列進 update_mask 時整個換成請求的地址，請求沒有 address 就是清掉。可以只填鄉鎮市區。
   hawkr.common.v1alpha1.PostalAddress company_address = 6;
 }
 
@@ -1008,7 +1004,6 @@ message BusinessRegistration {
   google.type.Date setup_date = 4;
   // 組織型態（股份有限公司、有限公司、獨資、合夥……）；判斷不出時是空字串。
   string organization_type = 5;
-  // 登記的地址開頭是現行的縣市與鄉鎮市區時，拆出來的鄉鎮市區代碼與其後的地址；拆不出來時不設，client 讓使用者自己選。
   hawkr.common.v1alpha1.PostalAddress postal_address = 6;
 }
 
@@ -1507,27 +1502,20 @@ message ReplyToInquiryResponse {
   Inquiry inquiry = 1;
 }
 
-// PublicStore 是店面頁上的店家資料。逐欄列出前台需要的欄位：沒有聯絡電話、詳細地址與任何版本欄位。
 message PublicStore {
 
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
-  // 店家網址的路徑段。
   string store_code = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string store_name = 3;
-  // 空字串表示沒有填。
   string description = 4;
-  // 內政部的 8 碼鄉鎮市區代碼（縣市是前 5 碼）；空字串表示沒有填。
-  string town_code = 5;
-  // 得獎紀錄；空字串表示沒有填。
-  string prize = 6;
-  // 官網；空字串表示沒有填。
-  string website_url = 7;
-  // 沒有設定時不設。
-  hawkr.common.v1alpha1.Image logo = 8;
-  // 沒有設定時不設。
-  hawkr.common.v1alpha1.Image cover_image = 9;
-  // 公開內容（店名、介紹、鄉鎮市區、得獎、官網、logo、封面）最後一次改變的時間；從沒改過時是開店時間。
-  google.protobuf.Timestamp update_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string region_code = 5;
+  string administrative_area = 6;
+  string locality = 7;
+  string prize = 8;
+  string website_url = 9;
+  hawkr.common.v1alpha1.Image logo = 10;
+  hawkr.common.v1alpha1.Image cover_image = 11;
+  google.protobuf.Timestamp update_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // StoreStats 是店面頁的統計。每個欄位都只在讀得到時才設：粉絲與評價各自來自別的模組，讀取失敗不是零。

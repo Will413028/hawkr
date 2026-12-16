@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -73,9 +74,9 @@ func profile(p buyer.Profile) *pb.BuyerInfo {
 	return info
 }
 func (s *Server) address(ctx context.Context, a buyer.Address) (*pb.AddressInfo, error) {
-	town, ok := twaddr.TownByCode(a.TownCode)
-	if !ok {
-		s.logger().ErrorContext(ctx, "buyerserver：未知鄉鎮市區代碼", "town_code", a.TownCode, "address_id", a.AddressID)
+	town, ok := twaddr.TownByCode(a.Postal.Locality)
+	if !ok || a.Postal.RegionCode != "TW" {
+		s.logger().ErrorContext(ctx, "buyerserver：舊契約只能表達台灣的鄉鎮市區", "region_code", a.Postal.RegionCode, "locality", a.Postal.Locality, "address_id", a.AddressID)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("未知鄉鎮市區代碼"))
 	}
 	return &pb.AddressInfo{
@@ -85,7 +86,7 @@ func (s *Server) address(ctx context.Context, a buyer.Address) (*pb.AddressInfo,
 		ReceiverPhone: a.ReceiverPhone,
 		City:          town.CountyName,
 		District:      town.Name,
-		DetailAddress: a.AddressDetail,
+		DetailAddress: strings.Join(a.Postal.Lines, " "),
 		IsDefault:     a.IsDefault,
 	}, nil
 }

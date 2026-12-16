@@ -23,6 +23,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -1180,7 +1181,7 @@ func TestSubmitKYCRequiresTheStoreContactData(t *testing.T) {
 	if len(d.MissingStoreFields) != 0 {
 		t.Fatalf("店家資料齊全：%v", d.MissingStoreFields)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET contact_name = NULL, contact_mobile = NULL, support_email = NULL, town_code = NULL, address_detail = NULL WHERE store_id = $1", s.StoreID); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET contact_name = NULL, contact_mobile = NULL, support_email = NULL, region_code = NULL, postal_code = NULL, administrative_area = NULL, locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1", s.StoreID); err != nil {
 		t.Fatal(err)
 	}
 	mine, err := f.module.MyKYC(ctx, accountID)
@@ -1210,7 +1211,7 @@ func TestSubmitKYCRequiresTheStoreContactData(t *testing.T) {
 	}
 	fixed, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: s.Version, SupportEmail: ptr("owner@example.com"),
-		TownCode: ptr("63000050"), AddressDetail: ptr("測試路一號"),
+		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
 	})
 	must(t, err)
 	if fixed.Version != s.Version+1 {
@@ -1681,7 +1682,7 @@ func TestRequiredStoreFieldsCannotBeClearedWhileTheApplicationIsSubmittedOrAppro
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	restore := UpdateProfileInput{SupportEmail: ptr("owner@example.com"), TownCode: ptr("63000050"), AddressDetail: ptr("測試路一號")}
+	restore := UpdateProfileInput{SupportEmail: ptr("owner@example.com"), Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}}
 	clearRequired := func(label string) {
 		t.Helper()
 		for name, tc := range map[string]struct {
@@ -1689,8 +1690,8 @@ func TestRequiredStoreFieldsCannotBeClearedWhileTheApplicationIsSubmittedOrAppro
 			field string
 		}{
 			"客服信箱": {UpdateProfileInput{SupportEmail: ptr("")}, "SupportEmail"},
-			"整個地址": {UpdateProfileInput{TownCode: ptr(""), AddressDetail: ptr("")}, "TownCode"},
-			"地址明細": {UpdateProfileInput{AddressDetail: ptr("")}, "AddressDetail"},
+			"整個地址": {UpdateProfileInput{Address: &postaladdr.Address{}}, "address"},
+			"地址明細": {UpdateProfileInput{Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}}, "address"},
 		} {
 			_, err := editStore(f, t, s.StoreID, tc.in)
 			var ae *apperr.Error
@@ -1700,7 +1701,7 @@ func TestRequiredStoreFieldsCannotBeClearedWhileTheApplicationIsSubmittedOrAppro
 		}
 		cur, err := f.module.Store(ctx, s.StoreID)
 		must(t, err)
-		if deref(cur.SupportEmail) != "owner@example.com" || cur.AddressDetail == nil {
+		if deref(cur.SupportEmail) != "owner@example.com" || cur.Address == nil || len(cur.Address.Lines) == 0 {
 			t.Fatalf("%s：被拒絕的修改不該寫入：%+v", label, cur)
 		}
 	}
@@ -1714,7 +1715,7 @@ func TestRequiredStoreFieldsCannotBeClearedWhileTheApplicationIsSubmittedOrAppro
 		}
 	}
 	clearOptional("沒有申請")
-	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{SupportEmail: ptr(""), TownCode: ptr(""), AddressDetail: ptr("")}); err != nil {
+	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{SupportEmail: ptr(""), Address: &postaladdr.Address{}}); err != nil {
 		t.Fatalf("沒有申請時應該可以清：%v", err)
 	}
 	if _, err := editStore(f, t, s.StoreID, restore); err != nil {
@@ -1765,7 +1766,7 @@ func TestStoreContactLimitsAndRejectedApplicationAreEnforcedByTheDatabase(t *tes
 			t.Errorf("%s 應該被拒絕：%v", name, err)
 		}
 	}
-	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{TownCode: ptr("63000050"), AddressDetail: ptr("測試路一號")}); err != nil {
+	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}}); err != nil {
 		t.Fatal(err)
 	}
 	d := f.savedDraft(t, kycDraft(accountID))
@@ -1777,12 +1778,12 @@ func TestStoreContactLimitsAndRejectedApplicationAreEnforcedByTheDatabase(t *tes
 	if _, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "請確認"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{SupportEmail: ptr(""), TownCode: ptr(""), AddressDetail: ptr("")}); err != nil {
+	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{SupportEmail: ptr(""), Address: &postaladdr.Address{}}); err != nil {
 		t.Fatalf("已退回時應該可以清地址與客服信箱：%v", err)
 	}
 	cur, err = f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if cur.SupportEmail != nil || cur.AddressDetail != nil {
+	if cur.SupportEmail != nil || cur.Address != nil {
 		t.Fatalf("清除後仍有值：%+v", cur)
 	}
 }
@@ -1889,5 +1890,34 @@ func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing
 	in.CompanyDocuments = &[]KYCDocumentRef{{StagedToken: "secure-doc"}}
 	if d, err := m.SaveKYCDraft(context.Background(), in); err != nil || len(d.Documents) != 1 {
 		t.Fatalf("機敏 token：%+v %v", d, err)
+	}
+}
+
+func TestAddressWithoutAreaOrLinesIsStoredAsNotFilled(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	accountID, s := f.open(t)
+	var version int64
+	for name, a := range map[string]*postaladdr.Address{
+		"region only":       {RegionCode: "TW"},
+		"region and postal": {RegionCode: "TW", PostalCode: "100"},
+		"blank lines":       {RegionCode: "TW", Lines: []string{"", "  "}},
+		"empty value":       {},
+	} {
+		updated, err := editStore(f, t, s.StoreID, UpdateProfileInput{Address: a})
+		if err != nil || updated.Address != nil {
+			t.Fatalf("store %s: address=%+v err=%v", name, updated.Address, err)
+		}
+		draft := companyDraft(accountID, taxIDOne)
+		draft.CompanyAddress = a
+		draft.ExpectedVersion = version
+		saved := f.savedDraft(t, draft)
+		version = saved.Version
+		if saved.CompanyAddress != nil {
+			t.Fatalf("draft %s: company address=%+v", name, saved.CompanyAddress)
+		}
+	}
+	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{Address: &postaladdr.Address{RegionCode: "TW", Lines: []string{"路"}}}); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("lines without locality: %v", err)
 	}
 }

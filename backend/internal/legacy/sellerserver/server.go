@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerreason"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
@@ -106,15 +107,22 @@ func lifecycleStatus(s seller.Store) (string, error) {
 	return "", fmt.Errorf("sellerserver：不認得的店家狀態 status=%q class=%d", s.Status, class)
 }
 
-func location(town *string) (cityName, district, postal string) {
-	if town == nil {
+func location(a *postaladdr.Address) (cityName, district, postal string) {
+	if a == nil || a.RegionCode != "TW" {
 		return "", "", ""
 	}
-	t, ok := twaddr.TownByCode(*town)
+	t, ok := twaddr.TownByCode(a.Locality)
 	if !ok {
 		return "", "", ""
 	}
 	return strings.ReplaceAll(t.CountyName, "臺", "台"), t.Name, t.PostalCode
+}
+
+func addressDetail(a *postaladdr.Address) string {
+	if a == nil {
+		return ""
+	}
+	return strings.Join(a.Lines, " ")
 }
 
 func sellerInfo(s seller.Store, rating float64) (*pb.SellerInfo, error) {
@@ -122,7 +130,7 @@ func sellerInfo(s seller.Store, rating float64) (*pb.SellerInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	cityName, district, postal := location(s.TownCode)
+	cityName, district, postal := location(s.Address)
 	return &pb.SellerInfo{
 		AccountId:           s.AccountID,
 		Name:                s.StoreName,
@@ -134,7 +142,7 @@ func sellerInfo(s seller.Store, rating float64) (*pb.SellerInfo, error) {
 		Prize:               deref(s.Prize),
 		City:                cityName,
 		District:            district,
-		AddressDetail:       deref(s.AddressDetail),
+		AddressDetail:       addressDetail(s.Address),
 		PostalCode:          postal,
 		OnboardingCompleted: s.OnboardingCompleted,
 		Nickname:            s.StoreName,
@@ -149,7 +157,7 @@ func sellerInfo(s seller.Store, rating float64) (*pb.SellerInfo, error) {
 
 func sellerMeta(e seller.StoreExposure) *pb.SellerMeta {
 	s := e.Store
-	cityName, district, postal := location(s.TownCode)
+	cityName, district, postal := location(s.Address)
 	return &pb.SellerMeta{
 		AccountId:         s.AccountID,
 		SellerName:        s.StoreName,

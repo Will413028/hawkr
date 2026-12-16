@@ -64,6 +64,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -288,7 +289,7 @@ func wantCode(t *testing.T, err error, code connect.Code, reason string) string 
 func address(name string) *pb.Address {
 	return &pb.Address{
 		ReceiverName: name, ReceiverPhone: "0912345678",
-		PostalAddress: &commonpb.PostalAddress{TownCode: "63000050", AddressDetail: "一號"},
+		PostalAddress: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", AddressLines: []string{"一號"}},
 	}
 }
 
@@ -487,11 +488,11 @@ func TestConnectPartialUpdatesAndRequiredClears(t *testing.T) {
 	updated, err := f.app.UpdateAddress(ctx, connect.NewRequest(&pb.UpdateAddressRequest{
 		Address: &pb.Address{
 			Id: a.GetId(), Etag: a.GetEtag(),
-			PostalAddress: &commonpb.PostalAddress{TownCode: "65000010", AddressDetail: "二號"},
+			PostalAddress: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "65000", Locality: "65000010", AddressLines: []string{"二號"}},
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"postal_address"}},
 	}))
-	if err != nil || updated.Msg.GetAddress().GetPostalAddress().GetTownCode() != "65000010" || updated.Msg.GetAddress().GetReceiverName() != a.GetReceiverName() {
+	if err != nil || updated.Msg.GetAddress().GetPostalAddress().GetLocality() != "65000010" || updated.Msg.GetAddress().GetReceiverName() != a.GetReceiverName() {
 		t.Fatalf("partial address=%v err=%v", updated, err)
 	}
 	a = updated.Msg.GetAddress()
@@ -798,7 +799,7 @@ func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := f.seller.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: owner.Principal.ID, StoreName: "還沒通過認證", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路一號"})
+	opened, err := f.seller.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: owner.Principal.ID, StoreName: "還沒通過認證", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

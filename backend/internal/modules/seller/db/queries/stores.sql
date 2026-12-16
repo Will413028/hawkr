@@ -46,12 +46,14 @@ FOR KEY SHARE;
 
 -- name: CreateStore :one
 INSERT INTO seller.stores (
-    store_code, account_id, store_name, description, contact_phone, town_code, address_detail, prize,
+    store_code, account_id, store_name, description, contact_phone, region_code, postal_code, administrative_area, locality,
+    address_line1, address_line2, prize,
     created_at, updated_at
 )
 VALUES (
     sqlc.arg(store_code), sqlc.arg(account_id), sqlc.arg(store_name)::text, sqlc.narg(description), sqlc.narg(contact_phone),
-    sqlc.narg(town_code), sqlc.narg(address_detail), sqlc.narg(prize), sqlc.arg(now), sqlc.arg(now)
+    sqlc.narg(region_code), sqlc.narg(postal_code), sqlc.narg(administrative_area), sqlc.narg(locality),
+    sqlc.narg(address_line1), sqlc.narg(address_line2), sqlc.narg(prize), sqlc.arg(now), sqlc.arg(now)
 )
 ON CONFLICT (store_code) DO NOTHING
 RETURNING *;
@@ -64,15 +66,19 @@ SET store_name = sqlc.arg(store_name)::text,
     contact_name = sqlc.narg(contact_name),
     contact_mobile = sqlc.narg(contact_mobile),
     support_email = sqlc.narg(support_email),
-    town_code = sqlc.narg(town_code),
-    address_detail = sqlc.narg(address_detail),
+    region_code = sqlc.narg(region_code),
+    postal_code = sqlc.narg(postal_code),
+    administrative_area = sqlc.narg(administrative_area),
+    locality = sqlc.narg(locality),
+    address_line1 = sqlc.narg(address_line1),
+    address_line2 = sqlc.narg(address_line2),
     prize = sqlc.narg(prize),
     website_url = sqlc.narg(website_url),
     onboarding_completed = sqlc.arg(onboarding_completed),
     updated_at = sqlc.arg(now),
     public_updated_at = CASE
-        WHEN (store_name, description, town_code, prize, website_url)
-            IS DISTINCT FROM (sqlc.arg(store_name)::text, sqlc.narg(description), sqlc.narg(town_code), sqlc.narg(prize), sqlc.narg(website_url))
+        WHEN (store_name, description, region_code, administrative_area, locality, prize, website_url)
+            IS DISTINCT FROM (sqlc.arg(store_name)::text, sqlc.narg(description), sqlc.narg(region_code), sqlc.narg(administrative_area), sqlc.narg(locality), sqlc.narg(prize), sqlc.narg(website_url))
         THEN sqlc.arg(now) ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = sqlc.arg(store_id) AND version = sqlc.arg(expected_version) AND status <> 'CLOSED'

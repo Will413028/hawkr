@@ -54,14 +54,20 @@ CREATE TABLE buyer.shipping_addresses (
     buyer_id       BIGINT NOT NULL REFERENCES buyer.buyers (buyer_id),
     receiver_name  TEXT NOT NULL,
     receiver_phone TEXT NOT NULL,
-    town_code      TEXT NOT NULL,
-    address_detail TEXT NOT NULL,
+    region_code         TEXT NOT NULL,
+    postal_code         TEXT NOT NULL,
+    administrative_area TEXT NOT NULL,
+    locality            TEXT NOT NULL,
+    address_line1       TEXT NOT NULL,
+    address_line2       TEXT,
     is_default     BOOLEAN NOT NULL,
     version        BIGINT NOT NULL DEFAULT 1,
     created_at     TIMESTAMPTZ NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL,
-    CONSTRAINT shipping_addresses_town_code_check CHECK (town_code ~ '^[0-9]{8}$'),
-    CONSTRAINT shipping_addresses_address_detail_check CHECK (char_length(address_detail) BETWEEN 1 AND 255)
+    CONSTRAINT shipping_addresses_region_code_check CHECK (region_code ~ '^[A-Z]{2}$'),
+    CONSTRAINT shipping_addresses_tw_check CHECK (region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND left(locality, 5) = administrative_area AND postal_code ~ '^[0-9]{3}$')),
+    CONSTRAINT shipping_addresses_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
+    CONSTRAINT shipping_addresses_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) BETWEEN 1 AND 255))
 );
 CREATE UNIQUE INDEX addresses_default ON buyer.shipping_addresses (buyer_id) WHERE is_default;
 

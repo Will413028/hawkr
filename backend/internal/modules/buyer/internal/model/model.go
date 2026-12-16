@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type Status string
@@ -70,18 +71,20 @@ type AccountRef struct{ BuyerID, AccountID int64 }
 const MaxLiveAccountsPage = 1000
 
 type Address struct {
-	AddressID, BuyerID                                   int64
-	Version                                              int64
-	ReceiverName, ReceiverPhone, TownCode, AddressDetail string
-	IsDefault                                            bool
-	CreatedAt, UpdatedAt                                 time.Time
+	AddressID, BuyerID          int64
+	Version                     int64
+	ReceiverName, ReceiverPhone string
+	Postal                      postaladdr.Address
+	IsDefault                   bool
+	CreatedAt, UpdatedAt        time.Time
 }
 
 type AddressInput struct {
-	BuyerID, AddressID                                   int64
-	ExpectedVersion                                      int64
-	ReceiverName, ReceiverPhone, TownCode, AddressDetail string
-	IsDefault                                            bool
+	BuyerID, AddressID          int64
+	ExpectedVersion             int64
+	ReceiverName, ReceiverPhone string
+	Postal                      postaladdr.Address
+	IsDefault                   bool
 }
 
 type Cursor struct {

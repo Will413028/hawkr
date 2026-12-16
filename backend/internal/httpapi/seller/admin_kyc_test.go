@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type adminKYCModule struct {
@@ -525,7 +526,7 @@ func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 	m.got.RegistrationCheck = &model.RegistrationCheck{
 		Seq: 2, Outcome: model.RegistrationFound, QueriedAt: &queried,
 		Registration: &model.Registration{
-			TaxID: "33330333", Name: "某某有限公司", Address: "臺北市中正區某路1號", TownCode: "63000050", AddressDetail: "某路1號",
+			TaxID: "33330333", Name: "某某有限公司", Address: "臺北市中正區某路1號", Postal: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"某路1號"}},
 			SetupDate: time.Date(2015, 3, 4, 0, 0, 0, 0, time.UTC), OrganizationType: "有限公司", Status: model.RegistrationStatusTerminated, StatusText: "廢止",
 			SuspendedFrom: time.Date(1993, 11, 1, 0, 0, 0, 0, time.UTC), SuspendedUntil: time.Date(1994, 3, 31, 0, 0, 0, 0, time.UTC),
 		},
@@ -549,7 +550,8 @@ func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 	}
 	if c.GetSeq() != 2 || c.GetOutcome() != adminpb.KYCRegistrationOutcome_KYC_REGISTRATION_OUTCOME_FOUND ||
 		!c.GetQueryTime().AsTime().Equal(queried) || r.GetTaxId() != "33330333" || r.GetName() != "某某有限公司" || r.GetAddress() != "臺北市中正區某路1號" ||
-		r.GetPostalAddress().GetTownCode() != "63000050" || r.GetPostalAddress().GetAddressDetail() != "某路1號" ||
+		r.GetPostalAddress().GetRegionCode() != "TW" || r.GetPostalAddress().GetPostalCode() != "100" || r.GetPostalAddress().GetAdministrativeArea() != "63000" ||
+		r.GetPostalAddress().GetLocality() != "63000050" || !slices.Equal(r.GetPostalAddress().GetAddressLines(), []string{"某路1號"}) ||
 		r.GetSetupDate().GetYear() != 2015 || r.GetSetupDate().GetMonth() != 3 || r.GetSetupDate().GetDay() != 4 ||
 		r.GetOrganizationType() != "有限公司" || r.GetStatus() != adminpb.KYCRegistrationStatus_KYC_REGISTRATION_STATUS_TERMINATED || r.GetStatusText() != "廢止" ||
 		r.GetSuspendStartDate().GetYear() != 1993 || r.GetSuspendEndDate().GetDay() != 31 {
@@ -563,7 +565,7 @@ func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 		a.GetReviews()[1].GetRegistrationCheckSeq() != 0 || a.GetReviews()[1].GetRegistrationCheckQueryTime() != nil {
 		t.Fatalf("reviews=%+v", a.GetReviews())
 	}
-	m.got.RegistrationCheck.Registration.TownCode, m.got.RegistrationCheck.Registration.AddressDetail = "", ""
+	m.got.RegistrationCheck.Registration.Postal = nil
 	resp, err = newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if err != nil {
 		t.Fatal(err)

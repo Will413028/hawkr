@@ -29,7 +29,7 @@ func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 		RequirementOnboardingComplete: func(s *Store) { s.Conditions.TransfersActive = false },
 		RequirementStoreName:          func(s *Store) { s.Conditions.StoreName = false },
 		RequirementLogo:               func(s *Store) { s.Conditions.Logo = false },
-		RequirementTownCode:           func(s *Store) { s.Conditions.TownCode = false },
+		RequirementAddress:            func(s *Store) { s.Conditions.Address = false },
 	}
 	if len(cases) != len(Requirements()) {
 		t.Fatalf("cases cover %d of %d requirements", len(cases), len(Requirements()))

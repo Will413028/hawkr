@@ -243,7 +243,8 @@ func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.S
 
 func storeCard(row store.SellerStore, exposable bool) model.StoreCard {
 	card := model.StoreCard{
-		StoreID: row.StoreID, StoreCode: row.StoreCode, LogoKey: row.LogoKey, CoverKey: row.CoverKey, TownCode: row.TownCode,
+		StoreID: row.StoreID, StoreCode: row.StoreCode, LogoKey: row.LogoKey, CoverKey: row.CoverKey,
+		RegionCode: row.RegionCode, AdministrativeArea: row.AdministrativeArea, Locality: row.Locality,
 		Status: model.CardStatusOf(model.Status(row.Status), exposable),
 	}
 	if card.Status == model.CardClosed {
@@ -375,10 +376,7 @@ func checkRequiredNotCleared(ctx context.Context, q *store.Queries, before model
 	}
 	field := "SupportEmail"
 	if cleared[0] == model.StoreFieldAddress {
-		field = "AddressDetail"
-		if merged.TownCode == nil {
-			field = "TownCode"
-		}
+		field = "address"
 	}
 	return apperr.InvalidInputOn([]string{field}, "%s", requiredFieldMessages[cleared[0]])
 }
@@ -413,11 +411,13 @@ func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput,
 		}
 		row, version := current, in.ExpectedVersion
 		if textChanged {
+			c := model.ColumnsOf(merged.Address)
 			row, err = q.UpdateProfile(ctx, store.UpdateProfileParams{
 				StoreID: in.StoreID, ExpectedVersion: version,
 				StoreName: merged.StoreName, Description: merged.Description, ContactPhone: merged.ContactPhone,
 				ContactName: merged.ContactName, ContactMobile: merged.ContactMobile, SupportEmail: merged.SupportEmail,
-				TownCode: merged.TownCode, AddressDetail: merged.AddressDetail, Prize: merged.Prize,
+				RegionCode: c.RegionCode, PostalCode: c.PostalCode, AdministrativeArea: c.AdministrativeArea, Locality: c.Locality,
+				AddressLine1: c.AddressLine1, AddressLine2: c.AddressLine2, Prize: merged.Prize,
 				WebsiteUrl:          merged.WebsiteURL,
 				OnboardingCompleted: merged.OnboardingCompleted, Now: now,
 			})
@@ -468,14 +468,17 @@ func merge(p model.Profile, in model.UpdateProfileInput) model.Profile {
 		p.StoreName = *in.StoreName
 	}
 	for _, f := range []struct{ from, to **string }{
-		{&in.Description, &p.Description}, {&in.ContactPhone, &p.ContactPhone}, {&in.TownCode, &p.TownCode},
+		{&in.Description, &p.Description}, {&in.ContactPhone, &p.ContactPhone},
 		{&in.ContactName, &p.ContactName}, {&in.ContactMobile, &p.ContactMobile}, {&in.SupportEmail, &p.SupportEmail},
-		{&in.AddressDetail, &p.AddressDetail}, {&in.Prize, &p.Prize},
+		{&in.Prize, &p.Prize},
 		{&in.WebsiteURL, &p.WebsiteURL},
 	} {
 		if *f.from != nil {
 			*f.to = model.Text(**f.from)
 		}
+	}
+	if in.Address != nil {
+		p.Address = model.AddressOrNil(in.Address)
 	}
 	return p
 }
@@ -531,11 +534,13 @@ func (s *Service) CompleteOnboarding(ctx context.Context, storeID, expectedVersi
 			return nil
 		}
 		p := before.Profile
+		c := model.ColumnsOf(p.Address)
 		row, err := q.UpdateProfile(ctx, store.UpdateProfileParams{
 			StoreID: storeID, ExpectedVersion: expectedVersion,
 			StoreName: p.StoreName, Description: p.Description, ContactPhone: p.ContactPhone,
 			ContactName: p.ContactName, ContactMobile: p.ContactMobile, SupportEmail: p.SupportEmail,
-			TownCode: p.TownCode, AddressDetail: p.AddressDetail, Prize: p.Prize,
+			RegionCode: c.RegionCode, PostalCode: c.PostalCode, AdministrativeArea: c.AdministrativeArea, Locality: c.Locality,
+			AddressLine1: c.AddressLine1, AddressLine2: c.AddressLine2, Prize: p.Prize,
 			WebsiteUrl:          p.WebsiteURL,
 			OnboardingCompleted: true, Now: now,
 		})

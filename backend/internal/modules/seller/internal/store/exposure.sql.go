@@ -44,10 +44,11 @@ func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsPa
 }
 
 const exposableStoresByCounty = `-- name: ExposableStoresByCounty :many
-SELECT s.store_id, left(s.town_code, 5)::text AS county_code
+SELECT s.store_id, s.administrative_area::text AS county_code
 FROM seller.stores s
 WHERE s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)
-  AND left(s.town_code, 5) = ANY($2::text[])
+  AND s.region_code = 'TW'
+  AND s.administrative_area = ANY($2::text[])
 ORDER BY s.store_id
 `
 
@@ -177,7 +178,7 @@ func (q *Queries) StampFirstExposedIfExposableByStore(ctx context.Context, arg S
 }
 
 const storeRequirementFlags = `-- name: StoreRequirementFlags :many
-SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_town_code
+SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
 FROM seller.store_requirement_flags f
 WHERE f.store_id = ANY($1::bigint[])
 `
@@ -190,7 +191,7 @@ type StoreRequirementFlagsRow struct {
 	TransfersActive    bool
 	HasStoreName       bool
 	HasLogo            bool
-	HasTownCode        bool
+	HasAddress         bool
 }
 
 func (q *Queries) StoreRequirementFlags(ctx context.Context, storeIds []int64) ([]StoreRequirementFlagsRow, error) {
@@ -210,7 +211,7 @@ func (q *Queries) StoreRequirementFlags(ctx context.Context, storeIds []int64) (
 			&i.TransfersActive,
 			&i.HasStoreName,
 			&i.HasLogo,
-			&i.HasTownCode,
+			&i.HasAddress,
 		); err != nil {
 			return nil, err
 		}

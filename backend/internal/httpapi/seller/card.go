@@ -9,7 +9,8 @@ import (
 func ToStoreCard(images rpc.Images, c model.StoreCard) (*commonpb.StoreCard, error) {
 	out := &commonpb.StoreCard{
 		Id: rpc.FormatID(c.StoreID), StoreCode: rpc.FormatID(c.StoreCode), Name: c.Name,
-		Status: rpc.EnumToProto[commonpb.StoreCardStatus](c.Status), TownCode: deref(c.TownCode),
+		Status: rpc.EnumToProto[commonpb.StoreCardStatus](c.Status), RegionCode: deref(c.RegionCode),
+		AdministrativeArea: deref(c.AdministrativeArea), Locality: deref(c.Locality),
 	}
 	for _, image := range []struct {
 		key *string

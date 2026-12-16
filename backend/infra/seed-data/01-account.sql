@@ -24,13 +24,14 @@ INSERT INTO seed_buyers (buyer_id, account_id, display_name, phone, gender, city
 
 CREATE TEMP TABLE seed_addresses (
   address_id BIGINT PRIMARY KEY, buyer_id BIGINT NOT NULL, receiver_name TEXT NOT NULL, receiver_phone TEXT NOT NULL,
-  town_code TEXT NOT NULL, address_detail TEXT NOT NULL, is_default BOOLEAN NOT NULL
+  region_code TEXT NOT NULL, postal_code TEXT NOT NULL, administrative_area TEXT NOT NULL, locality TEXT NOT NULL,
+  address_line1 TEXT NOT NULL, is_default BOOLEAN NOT NULL
 ) ON COMMIT DROP;
-INSERT INTO seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, town_code, address_detail, is_default) VALUES
-  (5200101, 52001, '王小明', '0933111222', '63000020', '松仁路100號12樓',      true),
-  (5200102, 52001, '王小明', '0933111222', '63000040', '南京東路三段50號8樓', false),
-  (5200201, 52002, '林美玲', '0933333444', '65000010', '文化路一段200號5樓',  true),
-  (5300101, 53001, '陳大偉', '0933555666', '66000060', '台灣大道四段300號',   true);
+INSERT INTO seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default) VALUES
+  (5200101, 52001, '王小明', '0933111222', 'TW', '110', '63000', '63000020', '松仁路100號12樓',      true),
+  (5200102, 52001, '王小明', '0933111222', 'TW', '104', '63000', '63000040', '南京東路三段50號8樓', false),
+  (5200201, 52002, '林美玲', '0933333444', 'TW', '220', '65000', '65000010', '文化路一段200號5樓',  true),
+  (5300101, 53001, '陳大偉', '0933555666', 'TW', '407', '66000', '66000060', '台灣大道四段300號',   true);
 
 SELECT 1 FROM identity.accounts WHERE id IN (SELECT id FROM seed_accounts) ORDER BY id FOR UPDATE;
 SELECT 1 FROM buyer.buyers WHERE buyer_id IN (SELECT buyer_id FROM seed_buyers) OR account_id IN (SELECT id FROM seed_accounts) ORDER BY buyer_id FOR UPDATE;
@@ -126,14 +127,18 @@ SET is_default = false, version = d.version + 1, updated_at = now()
 FROM seed_addresses a
 WHERE a.address_id = d.address_id AND d.is_default AND NOT a.is_default;
 
-INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, town_code, address_detail, is_default, created_at, updated_at) OVERRIDING SYSTEM VALUE
-SELECT address_id, buyer_id, receiver_name, receiver_phone, town_code, address_detail, is_default, now(), now() FROM seed_addresses
+INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) OVERRIDING SYSTEM VALUE
+SELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, now(), now() FROM seed_addresses
 ON CONFLICT (address_id) DO UPDATE
-SET receiver_name = EXCLUDED.receiver_name, receiver_phone = EXCLUDED.receiver_phone, town_code = EXCLUDED.town_code,
-    address_detail = EXCLUDED.address_detail, is_default = EXCLUDED.is_default, version = buyer.shipping_addresses.version + 1, updated_at = now()
-WHERE (buyer.shipping_addresses.receiver_name, buyer.shipping_addresses.receiver_phone, buyer.shipping_addresses.town_code,
-       buyer.shipping_addresses.address_detail, buyer.shipping_addresses.is_default)
-      IS DISTINCT FROM (EXCLUDED.receiver_name, EXCLUDED.receiver_phone, EXCLUDED.town_code, EXCLUDED.address_detail, EXCLUDED.is_default);
+SET receiver_name = EXCLUDED.receiver_name, receiver_phone = EXCLUDED.receiver_phone, region_code = EXCLUDED.region_code,
+    postal_code = EXCLUDED.postal_code, administrative_area = EXCLUDED.administrative_area, locality = EXCLUDED.locality,
+    address_line1 = EXCLUDED.address_line1, address_line2 = NULL, is_default = EXCLUDED.is_default,
+    version = buyer.shipping_addresses.version + 1, updated_at = now()
+WHERE (buyer.shipping_addresses.receiver_name, buyer.shipping_addresses.receiver_phone, buyer.shipping_addresses.region_code,
+       buyer.shipping_addresses.postal_code, buyer.shipping_addresses.administrative_area, buyer.shipping_addresses.locality,
+       buyer.shipping_addresses.address_line1, buyer.shipping_addresses.address_line2, buyer.shipping_addresses.is_default)
+      IS DISTINCT FROM (EXCLUDED.receiver_name, EXCLUDED.receiver_phone, EXCLUDED.region_code, EXCLUDED.postal_code,
+                        EXCLUDED.administrative_area, EXCLUDED.locality, EXCLUDED.address_line1, NULL::text, EXCLUDED.is_default);
 
 SELECT setval(seq, GREATEST(COALESCE(pg_sequence_last_value(seq::regclass), 0),
   COALESCE((SELECT max(id) FROM identity.accounts), 0), 9999))

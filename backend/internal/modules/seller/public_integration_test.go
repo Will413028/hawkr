@@ -189,8 +189,9 @@ func TestStoreCardsReturnEveryEverExposedStoreWithItsStatus(t *testing.T) {
 		"closed": {closed, CardClosed}, "payment account rejected later": {rejected, CardPaused},
 	} {
 		got := f.card(t, c.store.StoreID)
-		if got.TownCode == nil || c.store.TownCode == nil || *got.TownCode != *c.store.TownCode {
-			t.Errorf("%s: card.TownCode=%v, want the store's %v", name, got.TownCode, c.store.TownCode)
+		if c.store.Address == nil || got.RegionCode == nil || got.AdministrativeArea == nil || got.Locality == nil ||
+			*got.RegionCode != c.store.Address.RegionCode || *got.AdministrativeArea != c.store.Address.AdministrativeArea || *got.Locality != c.store.Address.Locality {
+			t.Errorf("%s: card location=%v %v %v, want the store's %+v", name, got.RegionCode, got.AdministrativeArea, got.Locality, c.store.Address)
 		}
 		if got.Status != c.status || got.StoreCode != c.store.StoreCode || got.Name == nil || *got.Name != c.store.StoreName {
 			t.Errorf("%s: card=%+v, want status %s with the store's name and code", name, got, c.status)
@@ -210,7 +211,7 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	f := setup(t)
 	closer, s := f.exposable(t)
 	f.stampFirstExposed(t)
-	if before := f.card(t, s.StoreID); before.TownCode == nil || before.Name == nil {
+	if before := f.card(t, s.StoreID); before.Locality == nil || before.Name == nil {
 		t.Fatalf("清除之前卡片有所在地與店名：%+v", before)
 	}
 	_, err := f.module.CloseCurrent(ctx, closer)
@@ -222,7 +223,7 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 		t.Fatalf("purged=%d", n)
 	}
 	got := f.card(t, s.StoreID)
-	if got.TownCode != nil || got.Name != nil || got.Status != CardClosed {
+	if got.RegionCode != nil || got.AdministrativeArea != nil || got.Locality != nil || got.Name != nil || got.Status != CardClosed {
 		t.Fatalf("清除之後的卡片：%+v", got)
 	}
 }

@@ -23,6 +23,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type kycModule struct {
@@ -183,7 +184,7 @@ func TestSaveKYCDraftClearsSelectedEmptyFieldsAndIgnoresOutputOnlyOnes(t *testin
 	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: businessOf(&pb.BusinessKYC{})}, "business.company_address"); err != nil {
 		t.Fatal(err)
 	}
-	if in = m.draft; in.CompanyTownCode == nil || *in.CompanyTownCode != "" || in.CompanyAddressDetail == nil || *in.CompanyAddressDetail != "" {
+	if in = m.draft; in.CompanyAddress == nil || !reflect.DeepEqual(*in.CompanyAddress, postaladdr.Address{}) {
 		t.Fatalf("clearing company_address failed: %+v", in)
 	}
 
@@ -191,12 +192,12 @@ func TestSaveKYCDraftClearsSelectedEmptyFieldsAndIgnoresOutputOnlyOnes(t *testin
 	if _, err := saveKYC(t, m, &pb.KYCApplication{
 		Etag: "1",
 		Subject: businessOf(&pb.BusinessKYC{
-			CompanyAddress: &commonpb.PostalAddress{TownCode: "63000050"},
+			CompanyAddress: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"},
 		}),
 	}, "business.company_address"); err != nil {
 		t.Fatal(err)
 	}
-	if in = m.draft; in.CompanyTownCode == nil || *in.CompanyTownCode != "63000050" || in.CompanyAddressDetail == nil || *in.CompanyAddressDetail != "" {
+	if in = m.draft; in.CompanyAddress == nil || !reflect.DeepEqual(*in.CompanyAddress, postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}) {
 		t.Fatalf("town only company_address failed: %+v", in)
 	}
 }
@@ -529,18 +530,18 @@ func TestLookupBusinessRegistrationDistinguishesNotFoundFromUnavailable(t *testi
 func TestLookupBusinessRegistrationMapsTheRegistrationAndValidatesTheTaxID(t *testing.T) {
 	m := &lookupModule{found: true, reg: model.Registration{
 		TaxID: "33330333", Name: "某某有限公司", Address: "臺北市中正區台北路一號", OrganizationType: "有限公司",
-		SetupDate: time.Date(1987, 2, 21, 0, 0, 0, 0, time.UTC), TownCode: "63000050", AddressDetail: "台北路一號",
+		SetupDate: time.Date(1987, 2, 21, 0, 0, 0, 0, time.UTC), Postal: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"台北路一號"}},
 	}}
 	resp, err := lookup(t, m, " 3333 0333 ")
 	if err != nil || !slices.Equal(m.called, []string{"33330333"}) {
 		t.Fatalf("err=%v called=%v", err, m.called)
 	}
 	got := resp.GetRegistration()
-	if got.GetName() != "某某有限公司" || got.GetPostalAddress().GetTownCode() != "63000050" || got.GetPostalAddress().GetAddressDetail() != "台北路一號" || got.GetOrganizationType() != "有限公司" ||
+	if got.GetName() != "某某有限公司" || got.GetPostalAddress().GetLocality() != "63000050" || !slices.Equal(got.GetPostalAddress().GetAddressLines(), []string{"台北路一號"}) || got.GetOrganizationType() != "有限公司" ||
 		got.GetSetupDate().GetYear() != 1987 || got.GetSetupDate().GetMonth() != 2 || got.GetSetupDate().GetDay() != 21 {
 		t.Fatalf("registration=%v", got)
 	}
-	m.reg.TownCode, m.reg.AddressDetail = "", ""
+	m.reg.Postal = nil
 	resp, err = lookup(t, m, "33330333")
 	if err != nil || resp.GetRegistration().GetPostalAddress() != nil || resp.GetRegistration().GetAddress() == "" {
 		t.Fatalf("resp=%v err=%v", resp, err)

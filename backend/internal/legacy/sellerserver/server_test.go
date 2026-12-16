@@ -7,6 +7,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
@@ -48,14 +49,18 @@ func TestLifecycleStatus(t *testing.T) {
 	}
 }
 
-func TestLocationDerivesFromTheTownCode(t *testing.T) {
-	if city, district, postal := location(text("63000050")); city != "台北市" || district != "中正區" || postal != "100" {
+func twAddress(locality string) *postaladdr.Address {
+	return &postaladdr.Address{RegionCode: "TW", AdministrativeArea: locality[:5], Locality: locality}
+}
+
+func TestLocationDerivesFromTheLocality(t *testing.T) {
+	if city, district, postal := location(twAddress("63000050")); city != "台北市" || district != "中正區" || postal != "100" {
 		t.Errorf("%q %q %q", city, district, postal)
 	}
-	if city, district, postal := location(text("10014010")); city != "台東縣" || district == "" || postal == "" {
+	if city, district, postal := location(twAddress("10014010")); city != "台東縣" || district == "" || postal == "" {
 		t.Errorf("%q %q %q", city, district, postal)
 	}
-	for _, town := range []*string{nil, text(""), text("00000000")} {
+	for _, town := range []*postaladdr.Address{nil, {}, twAddress("00000000"), {RegionCode: "JP", Locality: "63000050"}} {
 		if city, district, postal := location(town); city != "" || district != "" || postal != "" {
 			t.Errorf("沒有或未知的代碼不得有地址：%q %q %q", city, district, postal)
 		}
@@ -65,8 +70,8 @@ func TestLocationDerivesFromTheTownCode(t *testing.T) {
 func TestSellerMetaTruthTable(t *testing.T) {
 	active := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 2600000001, AccountID: 3, LogoKey: text("logo")}
 	active.StoreName = "範例小農"
-	active.TownCode = text("63000050")
-	active.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, TownCode: true}
+	active.Address = twAddress("63000050")
+	active.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	ground := seller.RiskFraud
 	with := func(f func(s *seller.Store)) seller.Store { s := active; f(&s); return s }
 	for _, tc := range []struct {
@@ -118,12 +123,12 @@ func TestPayUniMerchantIDIsEmpty(t *testing.T) {
 
 func TestSellerInfoRoundsTheRatingAndFillsTheLocation(t *testing.T) {
 	s := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 11, AccountID: 3, Version: 4, LogoKey: text("l"), CoverKey: text("c")}
-	s.StoreName, s.TownCode, s.AddressDetail = "店", text("63000050"), text("路一號")
+	s.StoreName, s.Address = "店", &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"路一號", "二樓"}}
 	info, err := sellerInfo(s, 4.7727272727)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.GetRating() != 4.77 || info.GetCity() != "台北市" || info.GetPostalCode() != "100" || info.GetAddressDetail() != "路一號" || info.GetVersion() != "4" ||
+	if info.GetRating() != 4.77 || info.GetCity() != "台北市" || info.GetPostalCode() != "100" || info.GetAddressDetail() != "路一號 二樓" || info.GetVersion() != "4" ||
 		info.GetNickname() != "店" || info.GetLifecycleStatus() != "active" || info.GetCoverKey() != "c" {
 		t.Fatalf("%v", info)
 	}

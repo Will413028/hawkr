@@ -464,7 +464,7 @@ return "生效中";
 	"seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE": () => "平台審核與收款帳戶都完成",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME": () => "店名",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_LOGO": () => "logo",
-	"seller.SellerRequirement.SELLER_REQUIREMENT_TOWN_CODE": () => "所在地",
+	"seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": () => "所在地",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION": () => "店家未在刪除中",
 	"seller.StoreField.STORE_FIELD_ADDRESS": () => "店家地址",
 	"seller.StoreField.STORE_FIELD_CONTACT_NAME": () => "聯絡人姓名",

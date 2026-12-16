@@ -2,6 +2,7 @@ package model
 
 import (
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"slices"
 	"testing"
@@ -17,14 +18,16 @@ func day(y int, m time.Month, d int) *time.Time {
 
 func matchingSubject() RegistrationSubject {
 	return RegistrationSubject{
-		CompanyName: str("範例小農有限公司"), TownCode: str("63000050"), AddressDetail: str("中山路 2 號"),
+		CompanyName:  str("範例小農有限公司"),
+		Address:      &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路 2 號"}},
 		RegisterDate: day(2015, 3, 4),
 	}
 }
 
 func matchingRegistrationRecord() Registration {
 	return Registration{
-		Name: "範例小農有限公司", OrganizationType: "有限公司", SetupDate: *day(2015, 3, 4), TownCode: "63000050", AddressDetail: "中山路２號",
+		Name: "範例小農有限公司", OrganizationType: "有限公司", SetupDate: *day(2015, 3, 4),
+		Postal: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路２號"}},
 	}
 }
 
@@ -52,9 +55,11 @@ func TestCompareRegistration(t *testing.T) {
 		"全部一致（寫法不同）": {},
 		"台與臺視為相同": {
 			subject: func(s *RegistrationSubject) {
-				s.CompanyName, s.AddressDetail = str("台灣小農有限公司"), str("台北路 1 號")
+				s.CompanyName, s.Address.Lines = str("台灣小農有限公司"), []string{"台北路 1 號"}
 			},
-			reg: func(r *Registration) { r.Name, r.AddressDetail = "臺灣小農有限公司", "臺北路１號" },
+			reg: func(r *Registration) {
+				r.Name, r.Postal.Lines = "臺灣小農有限公司", []string{"臺北路１號"}
+			},
 		},
 		"名稱不同": {
 			subject:      func(s *RegistrationSubject) { s.CompanyName = str("範例農產有限公司") },
@@ -77,11 +82,11 @@ func TestCompareRegistration(t *testing.T) {
 			},
 		},
 		"鄉鎮市區不同": {
-			subject:      func(s *RegistrationSubject) { s.TownCode = str("63000040") },
+			subject:      func(s *RegistrationSubject) { s.Address.Locality = "63000040" },
 			wantMismatch: []string{FieldCompanyAddress},
 		},
 		"明細不同": {
-			subject:      func(s *RegistrationSubject) { s.AddressDetail = str("中山路 3 號") },
+			subject:      func(s *RegistrationSubject) { s.Address.Lines = []string{"中山路 3 號"} },
 			wantMismatch: []string{FieldCompanyAddress},
 		},
 		"來源缺設立日期": {
@@ -93,11 +98,11 @@ func TestCompareRegistration(t *testing.T) {
 			wantUnknown: []string{FieldCompanyRegisterDate},
 		},
 		"地址拆不開": {
-			reg:         func(r *Registration) { r.TownCode, r.AddressDetail = "", "" },
+			reg:         func(r *Registration) { r.Postal = nil },
 			wantUnknown: []string{FieldCompanyAddress},
 		},
 		"申請沒有地址": {
-			subject:     func(s *RegistrationSubject) { s.TownCode, s.AddressDetail = nil, nil },
+			subject:     func(s *RegistrationSubject) { s.Address = nil },
 			wantUnknown: []string{FieldCompanyAddress},
 		},
 		"同時有不一致與無法比對": {
@@ -147,10 +152,11 @@ func TestOrganizationTypeIsNotAnApplicationOrComparedField(t *testing.T) {
 }
 
 func TestNewRegistrationSplitsTheAddress(t *testing.T) {
-	if r := NewRegistration(gcis.Registration{Address: "臺北市中正區重慶南路一段1號"}); r.TownCode != "63000050" || r.AddressDetail != "重慶南路一段1號" {
+	want := &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"重慶南路一段1號"}}
+	if r := NewRegistration(gcis.Registration{Address: "臺北市中正區重慶南路一段1號"}); !SameAddress(r.Postal, want) {
 		t.Fatalf("registration=%+v", r)
 	}
-	if r := NewRegistration(gcis.Registration{Address: "新竹科學園區新竹市力行六路8號"}); r.TownCode != "" || r.AddressDetail != "" || r.Address == "" {
+	if r := NewRegistration(gcis.Registration{Address: "新竹科學園區新竹市力行六路8號"}); r.Postal != nil || r.Address == "" {
 		t.Fatalf("registration=%+v", r)
 	}
 }

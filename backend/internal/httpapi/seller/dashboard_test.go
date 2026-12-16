@@ -310,7 +310,7 @@ func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *te
 	} {
 		store := model.Store{Status: tc.status, Sanctions: sanctionsOf(tc.suspended), Conditions: model.Conditions{
 			Derived: true, Active: tc.status != model.Closed, NotPendingDeletion: tc.status != model.PendingDeletion, KYCApproved: true, TransfersActive: true,
-			StoreName: true, Logo: true, TownCode: true,
+			StoreName: true, Logo: true, Address: true,
 		}}
 		if got := slices.Contains(model.ActiveCapabilities(model.CapabilitiesOf(store)), d.capability); got != tc.want {
 			t.Errorf("%s：有 %s = %v，應為 %v", name, d.capability, got, tc.want)

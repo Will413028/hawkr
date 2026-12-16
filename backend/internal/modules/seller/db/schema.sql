@@ -19,8 +19,12 @@ CREATE TABLE seller.stores (
     contact_name         TEXT,
     contact_mobile       TEXT,
     support_email        TEXT,
-    town_code            TEXT,
-    address_detail       TEXT,
+    region_code           TEXT,
+    postal_code           TEXT,
+    administrative_area   TEXT,
+    locality              TEXT,
+    address_line1         TEXT,
+    address_line2         TEXT,
     prize                TEXT,
     website_url          TEXT,
     onboarding_completed BOOLEAN NOT NULL DEFAULT false,
@@ -40,7 +44,8 @@ CREATE TABLE seller.stores (
         (pii_purged_at IS NULL AND store_name IS NOT NULL) OR
         (pii_purged_at IS NOT NULL AND retired_at IS NOT NULL AND status = 'CLOSED' AND
          store_name IS NULL AND contact_phone IS NULL AND contact_name IS NULL AND contact_mobile IS NULL AND
-         support_email IS NULL AND town_code IS NULL AND address_detail IS NULL)
+         support_email IS NULL AND region_code IS NULL AND postal_code IS NULL AND administrative_area IS NULL AND
+         locality IS NULL AND address_line1 IS NULL AND address_line2 IS NULL)
     ),
     CONSTRAINT stores_current_closure_check CHECK ((status = 'CLOSED') = (current_closed_at IS NOT NULL)),
     CONSTRAINT stores_version_check CHECK (version >= 1),
@@ -58,10 +63,17 @@ CREATE TABLE seller.stores (
     CONSTRAINT stores_support_email_check CHECK (
         char_length(support_email) <= 254 AND support_email = lower(support_email) AND support_email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
     ),
-    CONSTRAINT stores_town_code_check CHECK (town_code ~ '^[0-9]{8}$'),
-    CONSTRAINT stores_address_detail_check CHECK (
-        address_detail IS NULL OR (town_code IS NOT NULL AND char_length(address_detail) BETWEEN 1 AND 255)
+    CONSTRAINT stores_address_group_check CHECK (
+        (region_code IS NULL) = (postal_code IS NULL) AND (region_code IS NULL) = (administrative_area IS NULL) AND
+        (region_code IS NULL) = (locality IS NULL) AND (region_code IS NOT NULL OR address_line1 IS NULL)
     ),
+    CONSTRAINT stores_region_code_check CHECK (region_code = 'TW'),
+    CONSTRAINT stores_tw_check CHECK (
+        region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND
+                                left(locality, 5) = administrative_area AND postal_code ~ '^[0-9]{3}$')
+    ),
+    CONSTRAINT stores_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
+    CONSTRAINT stores_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) >= 1 AND char_length(address_line2) <= 255 AND address_line1 IS NOT NULL)),
     CONSTRAINT stores_prize_check CHECK (char_length(prize) BETWEEN 1 AND 255),
     CONSTRAINT stores_website_url_check CHECK (website_url ~ '^https?://[^/?#]+' AND char_length(website_url) <= 500)
 );
@@ -819,8 +831,12 @@ CREATE TABLE seller.kyc_applications (
     company_name            TEXT,
     tax_id                  TEXT,
     company_register_date   DATE,
-    company_town_code       TEXT,
-    company_address_detail  TEXT,
+    company_region_code      TEXT,
+    company_postal_code      TEXT,
+    company_administrative_area TEXT,
+    company_locality         TEXT,
+    company_address_line1    TEXT,
+    company_address_line2    TEXT,
     company_phone           TEXT,
     submitted_at            TIMESTAMPTZ,
     submission_seq          BIGINT NOT NULL DEFAULT 0,
@@ -837,15 +853,23 @@ CREATE TABLE seller.kyc_applications (
     CONSTRAINT kyc_applications_company_name_check CHECK (char_length(company_name) BETWEEN 1 AND 200),
     CONSTRAINT kyc_applications_tax_id_check CHECK (tax_id ~ '^[0-9]{8}$'),
     CONSTRAINT kyc_applications_company_register_date_check CHECK (company_register_date >= DATE '1900-01-01'),
-    CONSTRAINT kyc_applications_company_town_check CHECK (company_town_code ~ '^[0-9]{8}$'),
-    CONSTRAINT kyc_applications_company_address_check CHECK (
-        company_address_detail IS NULL OR (company_town_code IS NOT NULL AND char_length(company_address_detail) BETWEEN 1 AND 255)
+    CONSTRAINT kyc_applications_company_address_group_check CHECK (
+        (company_region_code IS NULL) = (company_postal_code IS NULL) AND (company_region_code IS NULL) = (company_administrative_area IS NULL) AND
+        (company_region_code IS NULL) = (company_locality IS NULL) AND (company_region_code IS NOT NULL OR company_address_line1 IS NULL)
     ),
+    CONSTRAINT kyc_applications_company_region_code_check CHECK (company_region_code = 'TW'),
+    CONSTRAINT kyc_applications_company_tw_check CHECK (
+        company_region_code <> 'TW' OR (company_administrative_area ~ '^[0-9]{5}$' AND company_locality ~ '^[0-9]{8}$' AND
+                                left(company_locality, 5) = company_administrative_area AND company_postal_code ~ '^[0-9]{3}$')
+    ),
+    CONSTRAINT kyc_applications_company_address_line1_check CHECK (char_length(company_address_line1) BETWEEN 1 AND 255),
+    CONSTRAINT kyc_applications_company_address_line2_check CHECK (company_address_line2 IS NULL OR (char_length(company_address_line2) >= 1 AND char_length(company_address_line2) <= 255 AND company_address_line1 IS NOT NULL)),
     CONSTRAINT kyc_applications_company_phone_check CHECK (company_phone ~ '^0[0-9]{8,9}$'),
     CONSTRAINT kyc_applications_type_fields_check CHECK (
         seller_type = 'COMPANY' OR
-        (company_name IS NULL AND tax_id IS NULL AND company_register_date IS NULL AND company_town_code IS NULL AND
-         company_address_detail IS NULL AND company_phone IS NULL)
+        (company_name IS NULL AND tax_id IS NULL AND company_register_date IS NULL AND company_region_code IS NULL AND
+         company_postal_code IS NULL AND company_administrative_area IS NULL AND company_locality IS NULL AND
+         company_address_line1 IS NULL AND company_address_line2 IS NULL AND company_phone IS NULL)
     ),
     CONSTRAINT kyc_applications_complete_check CHECK (
         status NOT IN ('SUBMITTED', 'APPROVED', 'REJECTED') OR (
@@ -858,7 +882,9 @@ CREATE TABLE seller.kyc_applications (
     CONSTRAINT kyc_applications_purged_check CHECK (
         pii_purged_at IS NULL OR (
             website_url IS NULL AND company_name IS NULL AND tax_id IS NULL AND
-            company_register_date IS NULL AND company_town_code IS NULL AND company_address_detail IS NULL AND company_phone IS NULL
+            company_register_date IS NULL AND company_region_code IS NULL AND company_postal_code IS NULL AND
+            company_administrative_area IS NULL AND company_locality IS NULL AND company_address_line1 IS NULL AND
+            company_address_line2 IS NULL AND company_phone IS NULL
         )
     ),
     CONSTRAINT kyc_applications_decided_check CHECK ((status IN ('APPROVED', 'REJECTED')) = (decided_at IS NOT NULL))
@@ -909,8 +935,12 @@ CREATE TABLE seller.kyc_registration_checks (
     tax_id                 TEXT,
     name                   TEXT,
     address_text           TEXT,
-    town_code              TEXT,
-    address_detail         TEXT,
+    region_code             TEXT,
+    postal_code             TEXT,
+    administrative_area     TEXT,
+    locality                TEXT,
+    address_line1           TEXT,
+    address_line2           TEXT,
     setup_date             DATE,
     organization_type      TEXT,
     status                 TEXT,
@@ -932,14 +962,23 @@ CREATE TABLE seller.kyc_registration_checks (
     CONSTRAINT kyc_registration_checks_found_check CHECK (
         (outcome = 'FOUND' AND tax_id IS NOT NULL AND tax_id ~ '^[0-9]{8}$' AND name IS NOT NULL AND char_length(name) >= 1
             AND address_text IS NOT NULL AND status IS NOT NULL AND status IN ('ACTIVE', 'ORDERED_TO_DISSOLVE', 'TERMINATED', 'UNKNOWN') AND status_text IS NOT NULL) OR
-        (outcome <> 'FOUND' AND tax_id IS NULL AND name IS NULL AND address_text IS NULL AND town_code IS NULL
-            AND address_detail IS NULL AND setup_date IS NULL AND organization_type IS NULL AND status IS NULL
+        (outcome <> 'FOUND' AND tax_id IS NULL AND name IS NULL AND address_text IS NULL AND region_code IS NULL
+            AND postal_code IS NULL AND administrative_area IS NULL AND locality IS NULL AND address_line1 IS NULL
+            AND address_line2 IS NULL AND setup_date IS NULL AND organization_type IS NULL AND status IS NULL
             AND status_text IS NULL AND suspended_from IS NULL AND suspended_until IS NULL
             AND mismatched_fields = '{}' AND unverifiable_fields = '{}')
     ),
-    CONSTRAINT kyc_registration_checks_town_check CHECK (
-        (town_code IS NULL) = (address_detail IS NULL) AND (town_code IS NULL OR town_code ~ '^[0-9]{8}$')
+    CONSTRAINT kyc_registration_checks_address_group_check CHECK (
+        (region_code IS NULL) = (postal_code IS NULL) AND (region_code IS NULL) = (administrative_area IS NULL) AND
+        (region_code IS NULL) = (locality IS NULL) AND (region_code IS NOT NULL OR address_line1 IS NULL)
     ),
+    CONSTRAINT kyc_registration_checks_region_code_check CHECK (region_code = 'TW'),
+    CONSTRAINT kyc_registration_checks_tw_check CHECK (
+        region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND
+                                left(locality, 5) = administrative_area AND postal_code ~ '^[0-9]{3}$')
+    ),
+    CONSTRAINT kyc_registration_checks_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
+    CONSTRAINT kyc_registration_checks_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) >= 1 AND char_length(address_line2) <= 255 AND address_line1 IS NOT NULL)),
     CONSTRAINT kyc_registration_checks_suspension_check CHECK (suspended_from IS NULL OR suspended_until IS NULL OR suspended_until >= suspended_from),
     CONSTRAINT kyc_registration_checks_fields_check CHECK (
         mismatched_fields <@ ARRAY['business.company_name', 'business.company_address', 'business.company_register_date']::text[] AND

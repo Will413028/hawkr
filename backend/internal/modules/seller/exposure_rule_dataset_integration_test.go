@@ -75,17 +75,17 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	_, err = f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	exec(`UPDATE seller.stores SET retired_at = $2, pii_purged_at = $2, store_name = NULL, description = NULL, contact_phone = NULL, contact_name = NULL,
-		contact_mobile = NULL, support_email = NULL, town_code = NULL, address_detail = NULL, prize = NULL, website_url = NULL,
+		contact_mobile = NULL, support_email = NULL, region_code = NULL, postal_code = NULL, administrative_area = NULL, locality = NULL, address_line1 = NULL, address_line2 = NULL, prize = NULL, website_url = NULL,
 		logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL WHERE store_id = $1`, id, base)
-	add("已關閉且個資已清理", id, []Requirement{RequirementActive, RequirementStoreName, RequirementLogo, RequirementTownCode}, nil)
+	add("已關閉且個資已清理", id, []Requirement{RequirementActive, RequirementStoreName, RequirementLogo, RequirementAddress}, nil)
 
 	_, id = exposable()
 	exec("UPDATE seller.stores SET logo_key = NULL, logo_asset_id = NULL WHERE store_id = $1", id)
 	add("沒有 logo", id, []Requirement{RequirementLogo}, nil)
 
 	_, id = exposable()
-	exec("UPDATE seller.stores SET town_code = NULL, address_detail = NULL WHERE store_id = $1", id)
-	add("沒有鄉鎮市區代碼", id, []Requirement{RequirementTownCode}, nil)
+	exec("UPDATE seller.stores SET region_code = NULL, postal_code = NULL, administrative_area = NULL, locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1", id)
+	add("沒有鄉鎮市區代碼", id, []Requirement{RequirementAddress}, nil)
 
 	for _, st := range []struct{ name, set string }{
 		{"KYC 申請改回草稿", "status = 'DRAFT', decided_at = NULL"},

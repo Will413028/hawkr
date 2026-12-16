@@ -38,8 +38,8 @@ func (f *batchRatings) StoreRatingStats(_ context.Context, ids []int64) (map[int
 
 func cardFixture() []model.StoreCard {
 	return []model.StoreCard{
-		{StoreID: 5, StoreCode: 2600000005, Name: ptr("範例小農"), TownCode: ptr("63000050"), Status: model.CardOpen},
-		{StoreID: 6, StoreCode: 2600000006, Name: ptr("無評價"), TownCode: ptr("63000060"), Status: model.CardOpen},
+		{StoreID: 5, StoreCode: 2600000005, Name: ptr("範例小農"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000050"), Status: model.CardOpen},
+		{StoreID: 6, StoreCode: 2600000006, Name: ptr("無評價"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000060"), Status: model.CardOpen},
 		{StoreID: 7, StoreCode: 2600000007, Status: model.CardClosed},
 	}
 }
@@ -93,13 +93,13 @@ func TestBatchGetStoresCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 		t.Fatalf("評價讀了 %v，預期一次批次讀取三家", ratings.calls)
 	}
 	a, b, c := got.GetStores()[0], got.GetStores()[1], got.GetStores()[2]
-	if a.GetTownCode() != "63000050" || a.GetReviewCount() != 12 || a.RatingAverage == nil || *a.RatingAverage != 4.5 {
+	if a.GetRegionCode() != "TW" || a.GetAdministrativeArea() != "63000" || a.GetLocality() != "63000050" || a.GetReviewCount() != 12 || a.RatingAverage == nil || *a.RatingAverage != 4.5 {
 		t.Fatalf("a=%v", a)
 	}
-	if b.GetTownCode() != "63000060" || b.ReviewCount == nil || *b.ReviewCount != 0 || b.RatingAverage != nil {
+	if b.GetLocality() != "63000060" || b.ReviewCount == nil || *b.ReviewCount != 0 || b.RatingAverage != nil {
 		t.Fatalf("b=%v", b)
 	}
-	if c.GetTownCode() != "" || c.Name != nil {
+	if c.GetRegionCode() != "" || c.GetAdministrativeArea() != "" || c.GetLocality() != "" || c.Name != nil {
 		t.Fatalf("c=%v", c)
 	}
 }

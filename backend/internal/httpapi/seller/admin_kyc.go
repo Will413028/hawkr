@@ -13,8 +13,8 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -224,11 +224,8 @@ func toAdminKYC(a model.KYCAdminApplication) *adminpb.KYCApplication {
 			CompanyName: deref(a.CompanyName), TaxId: deref(a.TaxID),
 			CompanyRegisterDate: toDate(a.CompanyRegisterDate), CompanyPhone: deref(a.CompanyPhone),
 		}
-		if a.CompanyTownCode != nil {
-			b.CompanyAddress = &commonpb.PostalAddress{
-				TownCode:      *a.CompanyTownCode,
-				AddressDetail: deref(a.CompanyAddressDetail),
-			}
+		if a.CompanyAddress != nil {
+			b.CompanyAddress = postal.ToProto(*a.CompanyAddress)
 		}
 		out.Subject = &adminpb.KYCApplication_Business{Business: b}
 	}
@@ -303,8 +300,8 @@ func toRegistrationCheck(c model.RegistrationCheck) *adminpb.KYCRegistrationChec
 	if c.QueriedAt != nil {
 		reg.SuspendedAtQuery = r.SuspendedAt(*c.QueriedAt)
 	}
-	if r.TownCode != "" {
-		reg.PostalAddress = &commonpb.PostalAddress{TownCode: r.TownCode, AddressDetail: r.AddressDetail}
+	if r.Postal != nil {
+		reg.PostalAddress = postal.ToProto(*r.Postal)
 	}
 	out.Registration = reg
 	return out

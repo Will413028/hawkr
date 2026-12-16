@@ -42,7 +42,7 @@ func storeIn(status seller.Status) seller.Store {
 	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = 5, 12, "梨山盛花園", status, seller.NoSanctions()
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.PendingDeletion, KYCApproved: true, TransfersActive: true,
-		StoreName: true, Logo: true, TownCode: true,
+		StoreName: true, Logo: true, Address: true,
 	}
 	return st
 }

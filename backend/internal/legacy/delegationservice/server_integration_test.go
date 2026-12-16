@@ -43,7 +43,7 @@ func newStore(id int64) seller.Store {
 	s.StoreID, s.AccountID, s.StoreName, s.Status, s.Sanctions = id, id+7, "梨山盛花園", seller.Active, seller.NoSanctions()
 	s.Conditions = seller.Conditions{
 		Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true,
-		StoreName: true, Logo: true, TownCode: true,
+		StoreName: true, Logo: true, Address: true,
 	}
 	return s
 }

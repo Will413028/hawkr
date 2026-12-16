@@ -4,12 +4,14 @@ package buyer_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 func TestProfileVersionCAS(t *testing.T) {
@@ -40,7 +42,7 @@ func TestAddressVersionCASAndDefaultBumps(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	p := profile(t, f, 1)
-	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", TownCode: "63000050", AddressDetail: "忠孝東路一號"}
+	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", Postal: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"忠孝東路一號"}}}
 	first, err := f.module.AddAddress(ctx, input)
 	must(t, err)
 	second, err := f.module.AddAddress(ctx, input)
@@ -54,7 +56,7 @@ func TestAddressVersionCASAndDefaultBumps(t *testing.T) {
 		t.Fatalf("default versions: first=%+v second=%+v", changedFirst, second)
 	}
 	input.ExpectedVersion = second.Version - 1
-	input.AddressDetail = "過期地址"
+	input.Postal.Lines = []string{"過期地址"}
 	_, err = f.module.UpdateAddress(ctx, input)
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale address error=%v", err)
@@ -65,7 +67,7 @@ func TestAddressVersionCASAndDefaultBumps(t *testing.T) {
 	}
 	actual, err := f.module.GetAddress(ctx, p.BuyerID, second.AddressID)
 	must(t, err)
-	if actual.AddressDetail == input.AddressDetail || actual.Version != second.Version {
+	if slices.Equal(actual.Postal.Lines, input.Postal.Lines) || actual.Version != second.Version {
 		t.Fatalf("stale address write applied: %+v", actual)
 	}
 	must(t, f.module.DeleteAddress(ctx, p.BuyerID, second.AddressID, second.Version))
@@ -81,7 +83,7 @@ func TestAddressKeysetPaging(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	p := profile(t, f, 1)
-	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", TownCode: "63000050", AddressDetail: "忠孝東路一號"}
+	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", Postal: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"忠孝東路一號"}}}
 	for range buyer.MaxAddresses {
 		_, err := f.module.AddAddress(ctx, input)
 		must(t, err)
@@ -159,8 +161,7 @@ func TestNoOpUpdateDoesNotBumpVersion(t *testing.T) {
 		BuyerID:       p.BuyerID,
 		ReceiverName:  "測試人",
 		ReceiverPhone: "0912345678",
-		TownCode:      "63000050",
-		AddressDetail: "測試街 1 號",
+		Postal:        postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試街 1 號"}},
 	})
 	must(t, err)
 	sameAddr, err := f.module.UpdateAddress(ctx, buyer.AddressInput{
@@ -169,8 +170,7 @@ func TestNoOpUpdateDoesNotBumpVersion(t *testing.T) {
 		ExpectedVersion: addr.Version,
 		ReceiverName:    addr.ReceiverName,
 		ReceiverPhone:   addr.ReceiverPhone,
-		TownCode:        addr.TownCode,
-		AddressDetail:   addr.AddressDetail,
+		Postal:          addr.Postal,
 		IsDefault:       addr.IsDefault,
 	})
 	must(t, err)

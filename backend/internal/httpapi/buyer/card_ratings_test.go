@@ -66,9 +66,9 @@ func (f followModule) FollowCount(context.Context, int64) (int64, error) {
 }
 
 func followsFixture(t *testing.T, ratings *countedRatings) (*App, context.Context) {
-	town := "63000050"
+	region, area, town := "TW", "63000", "63000050"
 	cards := []seller.StoreCard{openStoreCard(1, "a", "stores/a"), openStoreCard(2, "b", "stores/b")}
-	cards[0].TownCode = &town
+	cards[0].RegionCode, cards[0].AdministrativeArea, cards[0].Locality = &region, &area, &town
 	m := followModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1}}, items: []model.Item{{ID: 1, Time: time.Unix(1, 0)}, {ID: 2, Time: time.Unix(2, 0)}}}
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	stats := testStats(ratings)
@@ -86,10 +86,10 @@ func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 		t.Fatalf("評價讀了 %v，預期一次批次讀取兩家", ratings.calls)
 	}
 	a, b := resp.Msg.GetFollows()[0].GetStore(), resp.Msg.GetFollows()[1].GetStore()
-	if a.GetTownCode() != "63000050" || a.GetReviewCount() != 8 || a.RatingAverage == nil || *a.RatingAverage != 4.25 {
+	if a.GetRegionCode() != "TW" || a.GetAdministrativeArea() != "63000" || a.GetLocality() != "63000050" || a.GetReviewCount() != 8 || a.RatingAverage == nil || *a.RatingAverage != 4.25 {
 		t.Fatalf("a=%v", a)
 	}
-	if b.GetTownCode() != "" || b.ReviewCount == nil || *b.ReviewCount != 0 || b.RatingAverage != nil {
+	if b.GetRegionCode() != "" || b.GetAdministrativeArea() != "" || b.GetLocality() != "" || b.ReviewCount == nil || *b.ReviewCount != 0 || b.RatingAverage != nil {
 		t.Fatalf("b=%v", b)
 	}
 }

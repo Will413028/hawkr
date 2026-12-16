@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -30,7 +31,7 @@ type Profile struct {
 	StoreName                                string
 	Description, ContactPhone                *string
 	ContactName, ContactMobile, SupportEmail *string
-	TownCode, AddressDetail                  *string
+	Address                                  *postaladdr.Address
 	Prize, WebsiteURL                        *string
 	OnboardingCompleted                      bool
 }
@@ -168,7 +169,7 @@ type Conditions struct {
 	TransfersActive bool
 	StoreName       bool
 	Logo            bool
-	TownCode        bool
+	Address         bool
 }
 
 func (c Conditions) OnboardingComplete() bool { return c.KYCApproved && c.TransfersActive }
@@ -255,7 +256,7 @@ type ApplyInput struct {
 	AccountID                                   int64
 	StoreName, Description, ContactPhone, Prize string
 
-	TownCode, AddressDetail string
+	Address *postaladdr.Address
 
 	AcceptedAgreements  []AgreementAcceptance
 	ClientIP, UserAgent string
@@ -267,7 +268,7 @@ type UpdateProfileInput struct {
 	Description, ContactPhone *string
 
 	ContactName, ContactMobile, SupportEmail *string
-	TownCode, AddressDetail                  *string
+	Address                                  *postaladdr.Address
 	Prize, WebsiteURL                        *string
 
 	LogoToken, CoverToken string

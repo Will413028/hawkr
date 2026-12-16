@@ -258,8 +258,8 @@ const (
 	SellerRequirement_SELLER_REQUIREMENT_STORE_NAME SellerRequirement = 4
 	// 有 logo。
 	SellerRequirement_SELLER_REQUIREMENT_LOGO SellerRequirement = 5
-	// 有鄉鎮市區。
-	SellerRequirement_SELLER_REQUIREMENT_TOWN_CODE SellerRequirement = 6
+	// 有地址。
+	SellerRequirement_SELLER_REQUIREMENT_ADDRESS SellerRequirement = 6
 	// 店家沒有正在隨帳號刪除。
 	SellerRequirement_SELLER_REQUIREMENT_NOT_PENDING_DELETION SellerRequirement = 7
 )
@@ -273,7 +273,7 @@ var (
 		3: "SELLER_REQUIREMENT_ONBOARDING_COMPLETE",
 		4: "SELLER_REQUIREMENT_STORE_NAME",
 		5: "SELLER_REQUIREMENT_LOGO",
-		6: "SELLER_REQUIREMENT_TOWN_CODE",
+		6: "SELLER_REQUIREMENT_ADDRESS",
 		7: "SELLER_REQUIREMENT_NOT_PENDING_DELETION",
 	}
 	SellerRequirement_value = map[string]int32{
@@ -283,7 +283,7 @@ var (
 		"SELLER_REQUIREMENT_ONBOARDING_COMPLETE":  3,
 		"SELLER_REQUIREMENT_STORE_NAME":           4,
 		"SELLER_REQUIREMENT_LOGO":                 5,
-		"SELLER_REQUIREMENT_TOWN_CODE":            6,
+		"SELLER_REQUIREMENT_ADDRESS":              6,
 		"SELLER_REQUIREMENT_NOT_PENDING_DELETION": 7,
 	}
 )
@@ -2109,10 +2109,8 @@ type Store struct {
 	// 店家介紹，最多 2000 字；空字串表示沒有填。
 	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// 商店電話，台灣的手機或市話；空字串表示沒有填。
-	ContactPhone string `protobuf:"bytes,5,opt,name=contact_phone,json=contactPhone,proto3" json:"contact_phone,omitempty"`
-	// 店家地址；不設表示沒有填。送出 KYC 之前要填，申請審核中或已核准時不能清掉。可以只填鄉鎮市區（address_detail 是空字串），有明細就一定有鄉鎮市區代碼。
-	// update_mask 列 address 時整個換成請求的地址，請求沒有 address 就是清掉。
-	Address *v1alpha1.PostalAddress `protobuf:"bytes,6,opt,name=address,proto3" json:"address,omitempty"`
+	ContactPhone string                  `protobuf:"bytes,5,opt,name=contact_phone,json=contactPhone,proto3" json:"contact_phone,omitempty"`
+	Address      *v1alpha1.PostalAddress `protobuf:"bytes,6,opt,name=address,proto3" json:"address,omitempty"`
 	// 聯絡人姓名，最多 50 字；空字串表示沒有填。選填，任何時候都能清掉。
 	ContactName string `protobuf:"bytes,7,opt,name=contact_name,json=contactName,proto3" json:"contact_name,omitempty"`
 	// 聯絡人手機，09 開頭的 10 碼；空字串表示沒有填。選填，任何時候都能清掉。
@@ -2384,8 +2382,7 @@ type ApplyStoreRequest struct {
 	// 聯絡電話，台灣的手機或市話。
 	ContactPhone string `protobuf:"bytes,3,opt,name=contact_phone,json=contactPhone,proto3" json:"contact_phone,omitempty"`
 	// 得獎紀錄，最多 255 字。
-	Prize string `protobuf:"bytes,4,opt,name=prize,proto3" json:"prize,omitempty"`
-	// 店家地址；不設表示沒有填。可以只填鄉鎮市區（address_detail 是空字串）。
+	Prize   string                  `protobuf:"bytes,4,opt,name=prize,proto3" json:"prize,omitempty"`
 	Address *v1alpha1.PostalAddress `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
 	// 賣家同意的文件，剛好是 SELLER_TERMS 一份。缺種類、多出不屬於這個操作的種類、同一種重複或 UNSPECIFIED 回
 	// invalid_argument（field violation 指向 accepted_agreements）；版本不是現行版本回 failed_precondition，
@@ -4769,11 +4766,10 @@ type BusinessKYC struct {
 	CompanyRegisterDate *date.Date `protobuf:"bytes,3,opt,name=company_register_date,json=companyRegisterDate,proto3" json:"company_register_date,omitempty"`
 	CompanyPhone        string     `protobuf:"bytes,4,opt,name=company_phone,json=companyPhone,proto3" json:"company_phone,omitempty"`
 	// 公司文件，最多 10 張，順序就是位置；列進 update_mask 時整個換成請求的清單。
-	CompanyDocuments []*KYCDocument `protobuf:"bytes,5,rep,name=company_documents,json=companyDocuments,proto3" json:"company_documents,omitempty"`
-	// 公司地址；列進 update_mask 時整個換成請求的地址，請求沒有 address 就是清掉。可以只填鄉鎮市區。
-	CompanyAddress *v1alpha1.PostalAddress `protobuf:"bytes,6,opt,name=company_address,json=companyAddress,proto3" json:"company_address,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	CompanyDocuments []*KYCDocument          `protobuf:"bytes,5,rep,name=company_documents,json=companyDocuments,proto3" json:"company_documents,omitempty"`
+	CompanyAddress   *v1alpha1.PostalAddress `protobuf:"bytes,6,opt,name=company_address,json=companyAddress,proto3" json:"company_address,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BusinessKYC) Reset() {
@@ -5892,11 +5888,10 @@ type BusinessRegistration struct {
 	// 設立日期；來源缺漏時不設。
 	SetupDate *date.Date `protobuf:"bytes,4,opt,name=setup_date,json=setupDate,proto3" json:"setup_date,omitempty"`
 	// 組織型態（股份有限公司、有限公司、獨資、合夥……）；判斷不出時是空字串。
-	OrganizationType string `protobuf:"bytes,5,opt,name=organization_type,json=organizationType,proto3" json:"organization_type,omitempty"`
-	// 登記的地址開頭是現行的縣市與鄉鎮市區時，拆出來的鄉鎮市區代碼與其後的地址；拆不出來時不設，client 讓使用者自己選。
-	PostalAddress *v1alpha1.PostalAddress `protobuf:"bytes,6,opt,name=postal_address,json=postalAddress,proto3" json:"postal_address,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	OrganizationType string                  `protobuf:"bytes,5,opt,name=organization_type,json=organizationType,proto3" json:"organization_type,omitempty"`
+	PostalAddress    *v1alpha1.PostalAddress `protobuf:"bytes,6,opt,name=postal_address,json=postalAddress,proto3" json:"postal_address,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BusinessRegistration) Reset() {
@@ -7785,29 +7780,22 @@ func (x *ReplyToInquiryResponse) GetInquiry() *Inquiry {
 	return nil
 }
 
-// PublicStore 是店面頁上的店家資料。逐欄列出前台需要的欄位：沒有聯絡電話、詳細地址與任何版本欄位。
 type PublicStore struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 店家網址的路徑段。
-	StoreCode string `protobuf:"bytes,2,opt,name=store_code,json=storeCode,proto3" json:"store_code,omitempty"`
-	StoreName string `protobuf:"bytes,3,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	// 空字串表示沒有填。
-	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	// 內政部的 8 碼鄉鎮市區代碼（縣市是前 5 碼）；空字串表示沒有填。
-	TownCode string `protobuf:"bytes,5,opt,name=town_code,json=townCode,proto3" json:"town_code,omitempty"`
-	// 得獎紀錄；空字串表示沒有填。
-	Prize string `protobuf:"bytes,6,opt,name=prize,proto3" json:"prize,omitempty"`
-	// 官網；空字串表示沒有填。
-	WebsiteUrl string `protobuf:"bytes,7,opt,name=website_url,json=websiteUrl,proto3" json:"website_url,omitempty"`
-	// 沒有設定時不設。
-	Logo *v1alpha1.Image `protobuf:"bytes,8,opt,name=logo,proto3" json:"logo,omitempty"`
-	// 沒有設定時不設。
-	CoverImage *v1alpha1.Image `protobuf:"bytes,9,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
-	// 公開內容（店名、介紹、鄉鎮市區、得獎、官網、logo、封面）最後一次改變的時間；從沒改過時是開店時間。
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	StoreCode          string                 `protobuf:"bytes,2,opt,name=store_code,json=storeCode,proto3" json:"store_code,omitempty"`
+	StoreName          string                 `protobuf:"bytes,3,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	Description        string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	RegionCode         string                 `protobuf:"bytes,5,opt,name=region_code,json=regionCode,proto3" json:"region_code,omitempty"`
+	AdministrativeArea string                 `protobuf:"bytes,6,opt,name=administrative_area,json=administrativeArea,proto3" json:"administrative_area,omitempty"`
+	Locality           string                 `protobuf:"bytes,7,opt,name=locality,proto3" json:"locality,omitempty"`
+	Prize              string                 `protobuf:"bytes,8,opt,name=prize,proto3" json:"prize,omitempty"`
+	WebsiteUrl         string                 `protobuf:"bytes,9,opt,name=website_url,json=websiteUrl,proto3" json:"website_url,omitempty"`
+	Logo               *v1alpha1.Image        `protobuf:"bytes,10,opt,name=logo,proto3" json:"logo,omitempty"`
+	CoverImage         *v1alpha1.Image        `protobuf:"bytes,11,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
+	UpdateTime         *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PublicStore) Reset() {
@@ -7868,9 +7856,23 @@ func (x *PublicStore) GetDescription() string {
 	return ""
 }
 
-func (x *PublicStore) GetTownCode() string {
+func (x *PublicStore) GetRegionCode() string {
 	if x != nil {
-		return x.TownCode
+		return x.RegionCode
+	}
+	return ""
+}
+
+func (x *PublicStore) GetAdministrativeArea() string {
+	if x != nil {
+		return x.AdministrativeArea
+	}
+	return ""
+}
+
+func (x *PublicStore) GetLocality() string {
+	if x != nil {
+		return x.Locality
 	}
 	return ""
 }
@@ -9255,23 +9257,26 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x04body\x18\x02 \x01(\tB\x03\xe0A\x02R\x04body\x124\n" +
 	"\x16evidence_staged_tokens\x18\x03 \x03(\tR\x14evidenceStagedTokens\"R\n" +
 	"\x16ReplyToInquiryResponse\x128\n" +
-	"\ainquiry\x18\x01 \x01(\v2\x1e.hawkr.seller.v1alpha1.InquiryR\ainquiry\"\x8e\x03\n" +
+	"\ainquiry\x18\x01 \x01(\v2\x1e.hawkr.seller.v1alpha1.InquiryR\ainquiry\"\xdf\x03\n" +
 	"\vPublicStore\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\"\n" +
 	"\n" +
 	"store_code\x18\x02 \x01(\tB\x03\xe0A\x03R\tstoreCode\x12\x1d\n" +
 	"\n" +
 	"store_name\x18\x03 \x01(\tR\tstoreName\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1b\n" +
-	"\ttown_code\x18\x05 \x01(\tR\btownCode\x12\x14\n" +
-	"\x05prize\x18\x06 \x01(\tR\x05prize\x12\x1f\n" +
-	"\vwebsite_url\x18\a \x01(\tR\n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1f\n" +
+	"\vregion_code\x18\x05 \x01(\tR\n" +
+	"regionCode\x12/\n" +
+	"\x13administrative_area\x18\x06 \x01(\tR\x12administrativeArea\x12\x1a\n" +
+	"\blocality\x18\a \x01(\tR\blocality\x12\x14\n" +
+	"\x05prize\x18\b \x01(\tR\x05prize\x12\x1f\n" +
+	"\vwebsite_url\x18\t \x01(\tR\n" +
 	"websiteUrl\x120\n" +
-	"\x04logo\x18\b \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\x04logo\x12=\n" +
-	"\vcover_image\x18\t \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\n" +
+	"\x04logo\x18\n" +
+	" \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\x04logo\x12=\n" +
+	"\vcover_image\x18\v \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\n" +
 	"coverImage\x12@\n" +
-	"\vupdate_time\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"\vupdate_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTime\"\xc3\x01\n" +
 	"\n" +
 	"StoreStats\x12*\n" +
@@ -9355,15 +9360,15 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x1eSELLER_CAPABILITY_NOTIFICATION\x10\n" +
 	"\x12#\n" +
 	"\x1fSELLER_CAPABILITY_ACCOUNT_CLOSE\x10\v\x12$\n" +
-	" SELLER_CAPABILITY_PUBLIC_LISTING\x10\x0f\"\x04\b\f\x10\f\"\x04\b\r\x10\r\"\x04\b\x0e\x10\x0e* SELLER_CAPABILITY_INVOICE_MANAGE*$SELLER_CAPABILITY_INVOICE_TAX_REMEDY* SELLER_CAPABILITY_SHIPPING_SETUP*\xbd\x02\n" +
+	" SELLER_CAPABILITY_PUBLIC_LISTING\x10\x0f\"\x04\b\f\x10\f\"\x04\b\r\x10\r\"\x04\b\x0e\x10\x0e* SELLER_CAPABILITY_INVOICE_MANAGE*$SELLER_CAPABILITY_INVOICE_TAX_REMEDY* SELLER_CAPABILITY_SHIPPING_SETUP*\xbb\x02\n" +
 	"\x11SellerRequirement\x12\"\n" +
 	"\x1eSELLER_REQUIREMENT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fSELLER_REQUIREMENT_STORE_ACTIVE\x10\x01\x12$\n" +
 	" SELLER_REQUIREMENT_NOT_SUSPENDED\x10\x02\x12*\n" +
 	"&SELLER_REQUIREMENT_ONBOARDING_COMPLETE\x10\x03\x12!\n" +
 	"\x1dSELLER_REQUIREMENT_STORE_NAME\x10\x04\x12\x1b\n" +
-	"\x17SELLER_REQUIREMENT_LOGO\x10\x05\x12 \n" +
-	"\x1cSELLER_REQUIREMENT_TOWN_CODE\x10\x06\x12+\n" +
+	"\x17SELLER_REQUIREMENT_LOGO\x10\x05\x12\x1e\n" +
+	"\x1aSELLER_REQUIREMENT_ADDRESS\x10\x06\x12+\n" +
 	"'SELLER_REQUIREMENT_NOT_PENDING_DELETION\x10\a*\xbe\x01\n" +
 	"\n" +
 	"StoreField\x12\x1b\n" +

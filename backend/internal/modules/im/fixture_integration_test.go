@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -278,7 +279,7 @@ func setup(t *testing.T) *fixture {
 			t.Fatal(err)
 		}
 		store, err := f.stores.owner.Apply(context.Background(), seller.ApplyInput{
-			AccountID: accountID, StoreName: fmt.Sprintf("測試店 %d", i+1), ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路一號",
+			AccountID: accountID, StoreName: fmt.Sprintf("測試店 %d", i+1), ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
 			AcceptedAgreements: seller.CurrentApplyAcceptances(),
 		})
 		if err != nil {

@@ -12,13 +12,14 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type Module interface {
@@ -104,18 +105,17 @@ func deref(s *string) string {
 var errNoPrincipal = errors.New("httpapi/seller：ctx 裡沒有呼叫者")
 
 var (
-	applyPaths = rpc.FieldPaths{
+	applyPaths = postal.Merge(rpc.FieldPaths{
 		"StoreName": "store_name", "Description": "description", "ContactPhone": "contact_phone",
-		"TownCode": "address.town_code", "AddressDetail": "address.address_detail", "Prize": "prize",
-		"AcceptedAgreements": "accepted_agreements",
-	}
-	updatePaths = rpc.FieldPaths{
+		"Prize": "prize", "AcceptedAgreements": "accepted_agreements",
+	}, postal.Paths("address", "address"))
+	updatePaths = postal.Merge(rpc.FieldPaths{
 		"StoreName": "store.store_name", "Description": "store.description", "ContactPhone": "store.contact_phone",
 		"ContactName": "store.contact_name", "ContactMobile": "store.contact_mobile", "SupportEmail": "store.support_email",
-		"TownCode": "store.address.town_code", "AddressDetail": "store.address.address_detail", "Prize": "store.prize",
+		"Prize":      "store.prize",
 		"WebsiteURL": "store.website_url",
 		"LogoToken":  "store.logo_staged_token", "CoverToken": "store.cover_staged_token",
-	}
+	}, postal.Paths("address", "store.address"))
 )
 
 func acceptances(in []*pb.AgreementAcceptance) []model.AgreementAcceptance {
@@ -137,11 +137,8 @@ func (h *App) toStore(s model.Store) *pb.Store {
 		Status:              rpc.EnumToProto[pb.StoreStatus](s.Status),
 		CreateTime:          timestamppb.New(s.CreatedAt), UpdateTime: timestamppb.New(s.UpdatedAt), Etag: rpc.Etag(s.Version),
 	}
-	if s.TownCode != nil {
-		out.Address = &commonpb.PostalAddress{
-			TownCode:      *s.TownCode,
-			AddressDetail: deref(s.AddressDetail),
-		}
+	if s.Address != nil {
+		out.Address = postal.ToProto(*s.Address)
 	}
 	if s.LogoKey != nil {
 		out.Logo = h.images.Image(*s.LogoKey)
@@ -158,14 +155,14 @@ func (h *App) ApplyStore(ctx context.Context, req *connect.Request[pb.ApplyStore
 		return nil, errNoPrincipal
 	}
 	msg := req.Msg
-	var townCode, addressDetail string
+	var address *postaladdr.Address
 	if addr := msg.GetAddress(); addr != nil {
-		townCode = addr.GetTownCode()
-		addressDetail = addr.GetAddressDetail()
+		a := postal.FromProto(addr)
+		address = &a
 	}
 	created, err := h.m.Apply(ctx, model.ApplyInput{
 		AccountID: p.ID, StoreName: msg.GetStoreName(), Description: msg.GetDescription(), ContactPhone: msg.GetContactPhone(),
-		Prize: msg.GetPrize(), TownCode: townCode, AddressDetail: addressDetail,
+		Prize: msg.GetPrize(), Address: address,
 		AcceptedAgreements: acceptances(msg.GetAcceptedAgreements()),
 		ClientIP:           rpc.ClientIPFrom(ctx), UserAgent: req.Header().Get("User-Agent"),
 	})
@@ -255,16 +252,8 @@ func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateM
 	text("prize", &in.Prize, msg.GetPrize())
 	text("website_url", &in.WebsiteURL, msg.GetWebsiteUrl())
 	if has("address") {
-		if addr := msg.GetAddress(); addr != nil {
-			townCode := addr.GetTownCode()
-			addressDetail := addr.GetAddressDetail()
-			in.TownCode = &townCode
-			in.AddressDetail = &addressDetail
-		} else {
-			empty := ""
-			in.TownCode = &empty
-			in.AddressDetail = &empty
-		}
+		address := postal.FromProto(msg.GetAddress())
+		in.Address = &address
 	}
 	if has("logo_staged_token") {
 		in.LogoToken = msg.GetLogoStagedToken()

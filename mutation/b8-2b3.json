@@ -1,0 +1,58 @@
+{
+ "mutants": [
+  {
+   "id": "seller-store-region-not-restricted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/db/migrations/20261216142908_b8_2b3_store_kyc_address_international.sql",
+   "old": "\"stores_region_code_check\" CHECK (region_code = 'TW'::text)",
+   "new": "\"stores_region_code_check\" CHECK (region_code IS NOT NULL OR true)",
+   "test": "internal/modules/seller ^TestSchemaConstraints$",
+   "why": "店家 region_code 的 CHECK 拿掉後，非台灣的店家地址能寫進去（A2）"
+  },
+  {
+   "id": "seller-normalize-uses-shipping-policy",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/validation.go",
+   "old": "postaladdr.Normalize(*a, postaladdr.ForSeller(), field)",
+   "new": "postaladdr.Normalize(*a, postaladdr.ForShipping(), field)",
+   "test": "internal/modules/seller/internal/model ^TestNormalizeAddressAppliesTheSellerPolicy$",
+   "why": "賣家地址改用收貨政策，沒有地址行的地址（只到鄉鎮市區）被擋下"
+  },
+  {
+   "id": "registration-compare-plain-string",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/kyc_registration.go",
+   "old": "record(FieldCompanyAddress, text(&detail, strings.Join(reg.Postal.Lines, \"\")))",
+   "new": "record(FieldCompanyAddress, func() int {\n\t\t\tif detail != strings.Join(reg.Postal.Lines, \"\") {\n\t\t\t\treturn cmpMismatch\n\t\t\t}\n\t\t\treturn cmpSame\n\t\t}())",
+   "test": "internal/modules/seller/internal/model ^TestCompareRegistration$",
+   "why": "登記比對退回單純字串比較，台與臺、全形半形的寫法差異變成不一致"
+  },
+  {
+   "id": "registration-split-not-normalized",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/kyc_registration.go",
+   "old": "\tnormalized, err := postaladdr.Normalize(candidate, postaladdr.ForSeller(), \"registration\")\n\tif err != nil {\n\t\tcandidate.Lines = nil",
+   "new": "\tnormalized, err := candidate, error(nil)\n\tif err != nil {\n\t\tcandidate.Lines = nil",
+   "test": "internal/modules/seller/internal/model ^TestNewRegistrationNormalizesTheSplitAddress$",
+   "why": "登記地址拆開後沒有經 Normalize，郵遞區號沒有推導"
+  },
+  {
+   "id": "public-card-omits-locality",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/card.go",
+   "old": "Locality: deref(c.Locality),",
+   "new": "",
+   "test": "internal/httpapi/seller ^TestBatchGetStoresMapsCardsAndLeavesAPurgedNameUnset$",
+   "why": "公開店家卡片少了 locality"
+  },
+  {
+   "id": "address-or-nil-only-when-every-field-empty",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/model/validation.go",
+   "old": "\tif a.AdministrativeArea != \"\" || a.Locality != \"\" {\n\t\treturn a\n\t}\n\tfor _, line := range a.Lines {\n\t\tif strings.TrimSpace(line) != \"\" {\n\t\t\treturn a\n\t\t}\n\t}\n\treturn nil",
+   "new": "\tif a.RegionCode != \"\" || a.PostalCode != \"\" || a.AdministrativeArea != \"\" || a.Locality != \"\" || len(a.Lines) != 0 {\n\t\treturn a\n\t}\n\treturn nil",
+   "test": "internal/modules/seller ^TestAddressWithoutAreaOrLinesIsStoredAsNotFilled$",
+   "why": "未填的判斷改回「所有欄位都空」，只有國家或空白地址行的草稿與店家資料會被拒絕"
+  }
+ ]
+}

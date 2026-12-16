@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
@@ -213,6 +214,13 @@ func Load(ctx context.Context, q *store.Queries, row store.SellerStore, now time
 	return one[0], nil
 }
 
+func StoreAddress(row store.SellerStore) *postaladdr.Address {
+	return model.AddressColumns{
+		RegionCode: row.RegionCode, PostalCode: row.PostalCode, AdministrativeArea: row.AdministrativeArea,
+		Locality: row.Locality, AddressLine1: row.AddressLine1, AddressLine2: row.AddressLine2,
+	}.Address()
+}
+
 func ToStore(row store.SellerStore) model.Store {
 	storeName := ""
 	if row.StoreName != nil {
@@ -226,8 +234,7 @@ func ToStore(row store.SellerStore) model.Store {
 			ContactName:         row.ContactName,
 			ContactMobile:       row.ContactMobile,
 			SupportEmail:        row.SupportEmail,
-			TownCode:            row.TownCode,
-			AddressDetail:       row.AddressDetail,
+			Address:             StoreAddress(row),
 			Prize:               row.Prize,
 			WebsiteURL:          row.WebsiteUrl,
 			OnboardingCompleted: row.OnboardingCompleted,
@@ -261,7 +268,7 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 	for _, r := range rows {
 		byStore[r.StoreID] = model.Conditions{
 			Derived: true, Active: r.Active, NotPendingDeletion: r.NotPendingDeletion, KYCApproved: r.KycApproved, TransfersActive: r.TransfersActive,
-			StoreName: r.HasStoreName, Logo: r.HasLogo, TownCode: r.HasTownCode,
+			StoreName: r.HasStoreName, Logo: r.HasLogo, Address: r.HasAddress,
 		}
 	}
 	for i := range stores {

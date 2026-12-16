@@ -259,7 +259,7 @@ func capabilityStatus(t *testing.T, resp *pb.GetMyStoreResponse, c pb.SellerCapa
 }
 
 func validApply() *pb.ApplyStoreRequest {
-	return &pb.ApplyStoreRequest{StoreName: "範例小農", ContactPhone: "0912345678", Address: &commonpb.PostalAddress{TownCode: "63000050", AddressDetail: "測試路一號"}, AcceptedAgreements: pbAcceptances(seller.CurrentApplyAcceptances())}
+	return &pb.ApplyStoreRequest{StoreName: "範例小農", ContactPhone: "0912345678", Address: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", AddressLines: []string{"測試路一號"}}, AcceptedAgreements: pbAcceptances(seller.CurrentApplyAcceptances())}
 }
 
 func (f *fixture) apply(t *testing.T) *pb.Store {
@@ -366,14 +366,14 @@ func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	wantCode(t, err, connect.CodeAlreadyExists, "")
 }
 
-func TestApplyStoreWithAnInvalidTownCodeCreatesNothing(t *testing.T) {
+func TestApplyStoreWithAnInvalidLocalityCreatesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	bad := validApply()
-	bad.Address.TownCode = "99999999"
+	bad.Address.Locality = "99999999"
 	_, err := f.app.ApplyStore(ctx, connect.NewRequest(bad))
-	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "address.town_code" {
+	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "address.locality" {
 		t.Fatalf("field=%q", field)
 	}
 	if n := f.dbCount(t, "SELECT count(*) FROM seller.stores"); n != 0 {
@@ -445,7 +445,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 	if s.GetStoreName() != "新店名" || s.GetDescription() != "" || s.GetEtag() == created.GetEtag() {
 		t.Fatalf("store=%v", s)
 	}
-	if s.GetContactPhone() != "0912345678" || s.GetAddress().GetTownCode() != "63000050" {
+	if s.GetContactPhone() != "0912345678" || s.GetAddress().GetLocality() != "63000050" {
 		t.Fatalf("欄位不在 mask 內卻被改掉：%v", s)
 	}
 	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
@@ -459,7 +459,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 
 	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
 		Store: &pb.Store{
-			Address: &commonpb.PostalAddress{TownCode: "63000050"},
+			Address: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"},
 			Etag:    s.GetEtag(),
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"address"}},
@@ -468,7 +468,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = resp.Msg.GetStore()
-	if s.GetAddress() == nil || s.GetAddress().GetTownCode() != "63000050" || s.GetAddress().GetAddressDetail() != "" {
+	if s.GetAddress() == nil || s.GetAddress().GetLocality() != "63000050" || s.GetAddress().GetPostalCode() != "100" || len(s.GetAddress().GetAddressLines()) != 0 {
 		t.Fatalf("update address town only failed: %v", s)
 	}
 

@@ -147,7 +147,7 @@ type onboardingCover struct {
 var requirementCovers = map[Requirement]onboardingCover{
 	RequirementStoreName:          {tasks: []OnboardingTaskID{OnboardingProfile}},
 	RequirementLogo:               {tasks: []OnboardingTaskID{OnboardingProfile}},
-	RequirementTownCode:           {tasks: []OnboardingTaskID{OnboardingProfile}},
+	RequirementAddress:            {tasks: []OnboardingTaskID{OnboardingProfile}},
 	RequirementOnboardingComplete: {tasks: []OnboardingTaskID{OnboardingPlatformReview, OnboardingPaymentAccount}},
 	RequirementActive:             {notice: true},
 	RequirementNotSuspended:       {notice: true},

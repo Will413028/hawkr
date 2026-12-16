@@ -172,7 +172,7 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 		},
 		"missing town code": func(t *testing.T, f *fixture) int64 {
 			_, s := f.exposable(t)
-			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET town_code = NULL, address_detail = NULL WHERE store_id = $1", s.StoreID)
+			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET region_code = NULL, postal_code = NULL, administrative_area = NULL, locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1", s.StoreID)
 			must(t, err)
 			cur, err := f.module.Store(ctx, s.StoreID)
 			must(t, err)

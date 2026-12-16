@@ -187,25 +187,29 @@ type SellerIdentityEffectMeasure struct {
 }
 
 type SellerKycApplication struct {
-	ApplicationID        uuid.UUID
-	StoreID              int64
-	Status               string
-	Version              int64
-	SellerType           string
-	ProductType          *string
-	WebsiteUrl           *string
-	CompanyName          *string
-	TaxID                *string
-	CompanyRegisterDate  *time.Time
-	CompanyTownCode      *string
-	CompanyAddressDetail *string
-	CompanyPhone         *string
-	SubmittedAt          *time.Time
-	SubmissionSeq        int64
-	DecidedAt            *time.Time
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
-	PiiPurgedAt          *time.Time
+	ApplicationID             uuid.UUID
+	StoreID                   int64
+	Status                    string
+	Version                   int64
+	SellerType                string
+	ProductType               *string
+	WebsiteUrl                *string
+	CompanyName               *string
+	TaxID                     *string
+	CompanyRegisterDate       *time.Time
+	CompanyRegionCode         *string
+	CompanyPostalCode         *string
+	CompanyAdministrativeArea *string
+	CompanyLocality           *string
+	CompanyAddressLine1       *string
+	CompanyAddressLine2       *string
+	CompanyPhone              *string
+	SubmittedAt               *time.Time
+	SubmissionSeq             int64
+	DecidedAt                 *time.Time
+	CreatedAt                 time.Time
+	UpdatedAt                 time.Time
+	PiiPurgedAt               *time.Time
 }
 
 type SellerKycDocument struct {
@@ -238,8 +242,12 @@ type SellerKycRegistrationCheck struct {
 	TaxID              *string
 	Name               *string
 	AddressText        *string
-	TownCode           *string
-	AddressDetail      *string
+	RegionCode         *string
+	PostalCode         *string
+	AdministrativeArea *string
+	Locality           *string
+	AddressLine1       *string
+	AddressLine2       *string
 	SetupDate          *time.Time
 	OrganizationType   *string
 	Status             *string
@@ -539,8 +547,12 @@ type SellerStore struct {
 	ContactName         *string
 	ContactMobile       *string
 	SupportEmail        *string
-	TownCode            *string
-	AddressDetail       *string
+	RegionCode          *string
+	PostalCode          *string
+	AdministrativeArea  *string
+	Locality            *string
+	AddressLine1        *string
+	AddressLine2        *string
 	Prize               *string
 	WebsiteUrl          *string
 	OnboardingCompleted bool
@@ -576,7 +588,7 @@ type SellerStoreRequirementFlag struct {
 	OnboardingComplete *bool
 	HasStoreName       bool
 	HasLogo            bool
-	HasTownCode        bool
+	HasAddress         bool
 	KycApproved        bool
 	TransfersActive    bool
 }

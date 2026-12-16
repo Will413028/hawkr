@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 func TestEverySellerTableHasASeedDecision(t *testing.T) {
@@ -63,7 +65,7 @@ func TestDevSeedHasNoMeasureSQLOfItsOwn(t *testing.T) {
 }
 
 func TestCheckRefusesAStoreOwnerOutsideTheSeedAccounts(t *testing.T) {
-	st := Store{StoreID: 1009, StoreCode: 9, AccountID: 9, Name: "n", TownCode: "63000050", LogoKey: "k", LogoAssetID: uuid.MustParse("0192a000-0000-7000-8000-00000000000a")}
+	st := Store{StoreID: 1009, StoreCode: 9, AccountID: 9, Name: "n", Address: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}, LogoKey: "k", LogoAssetID: uuid.MustParse("0192a000-0000-7000-8000-00000000000a")}
 	err := check(context.Background(), nil, []Store{st}, []int64{4, 2001}, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "不在種子帳號清單內") {
 		t.Fatalf("擁有者不在種子帳號清單內時應該回錯誤，got %v", err)

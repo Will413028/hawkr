@@ -442,13 +442,13 @@ export type UiTextKey =
 	| "seller.RiskGround.RISK_GROUND_PERSONAL_DATA"
 	| "seller.RiskGround.RISK_GROUND_SECURITY"
 	| "seller.RiskGround.RISK_GROUND_TRANSACTION"
+	| "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME"
-	| "seller.SellerRequirement.SELLER_REQUIREMENT_TOWN_CODE"
 	| "seller.StoreField.STORE_FIELD_ADDRESS"
 	| "seller.StoreField.STORE_FIELD_CONTACT_MOBILE"
 	| "seller.StoreField.STORE_FIELD_CONTACT_NAME"
@@ -1767,7 +1767,7 @@ const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = 
 	3: "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE",
 	4: "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME",
 	5: "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO",
-	6: "seller.SellerRequirement.SELLER_REQUIREMENT_TOWN_CODE",
+	6: "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS",
 	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION",
 };
 

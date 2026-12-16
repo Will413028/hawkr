@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 func accountSeedSQL(t *testing.T) string {
@@ -130,7 +131,7 @@ func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 		buyers[mustInt(t, r[0])] = true
 	}
 	defaults := map[int64]int{}
-	for _, r := range seedTable(t, sql, "seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, town_code, address_detail, is_default)") {
+	for _, r := range seedTable(t, sql, "seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default)") {
 		id, buyer := mustInt(t, r[0]), mustInt(t, r[1])
 		if !buyers[buyer] || id/100 != buyer {
 			t.Errorf("種子地址 %d 的買家 %d 不在種子買家內或不符 address_id = buyer_id * 100 + 序號", id, buyer)
@@ -138,7 +139,11 @@ func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 		if suffix := id % 100; suffix < 1 || suffix > 99 {
 			t.Errorf("種子地址 %d 的序號 %d 不在 1..99", id, suffix)
 		}
-		if r[6] == "true" {
+		normalized, err := postaladdr.Normalize(postaladdr.Address{RegionCode: r[4], PostalCode: r[5], AdministrativeArea: r[6], Locality: r[7], Lines: []string{r[8]}}, postaladdr.ForShipping(), "address")
+		if err != nil || normalized.PostalCode != r[5] {
+			t.Errorf("種子地址 %d 不是 postaladdr 正規化後的值：%+v %v", id, normalized, err)
+		}
+		if r[9] == "true" {
 			defaults[buyer]++
 		}
 	}

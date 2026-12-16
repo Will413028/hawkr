@@ -2278,7 +2278,7 @@ func (t Text) SellerSellerRequirement(v string) (string, bool) {
 		return "店名", true
 	case "LOGO":
 		return "logo", true
-	case "TOWN_CODE":
+	case "ADDRESS":
 		return "所在地", true
 	case "NOT_PENDING_DELETION":
 		return "店家未在刪除中", true

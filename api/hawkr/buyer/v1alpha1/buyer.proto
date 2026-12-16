@@ -223,7 +223,6 @@ message Address {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string receiver_name = 2 [(google.api.field_behavior) = REQUIRED];
   string receiver_phone = 3 [(google.api.field_behavior) = REQUIRED];
-  // 收貨的地點；明細必填（1–255 字）。update_mask 列 postal_address 時整個換成請求的地址。
   hawkr.common.v1alpha1.PostalAddress postal_address = 4 [(google.api.field_behavior) = REQUIRED];
   // 是否為預設地址。
   bool default_address = 5;

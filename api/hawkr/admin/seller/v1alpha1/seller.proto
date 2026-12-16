@@ -165,7 +165,6 @@ message Store {
   google.protobuf.Timestamp close_time = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 關店的紀錄；已關閉的店一定有，沒有關閉時不設。
   Closure closure = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 店家地址（可以只有鄉鎮市區）；沒有填或個資清除之後不設。
   hawkr.common.v1alpha1.PostalAddress address = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 聯絡人姓名；沒有填或個資清除之後是空字串。
   string contact_name = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -347,7 +346,6 @@ message BusinessKYC {
   string tax_id = 2;
   google.type.Date company_register_date = 3;
   string company_phone = 4;
-  // 公司地址；沒有填時不設。
   hawkr.common.v1alpha1.PostalAddress company_address = 5;
 }
 
@@ -404,7 +402,6 @@ message KYCRegistration {
   string name = 2;
   // 來源的地址原文。
   string address = 3;
-  // 地址開頭是現行的「縣市＋鄉鎮市區」時拆出的結果；拆不開（例如科學園區）時不設，只有 address 的原文。
   hawkr.common.v1alpha1.PostalAddress postal_address = 4;
   // 設立日期；來源缺漏時不設。
   google.type.Date setup_date = 5;

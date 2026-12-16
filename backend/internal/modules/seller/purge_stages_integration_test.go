@@ -46,7 +46,7 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 			t.Errorf("退場要清掉公開內容 %s：%v", c, row[c])
 		}
 	}
-	for _, c := range []string{"store_name", "contact_phone", "contact_name", "contact_mobile", "support_email", "town_code", "address_detail"} {
+	for _, c := range []string{"store_name", "contact_phone", "contact_name", "contact_mobile", "support_email", "region_code", "postal_code", "administrative_area", "locality", "address_line1"} {
 		if row[c] == nil {
 			t.Errorf("退場不清註冊資料 %s", c)
 		}
@@ -67,7 +67,7 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 		t.Fatalf("184 天後一秒清個資：n=%d err=%v", n, err)
 	}
 	row = f.row(t, "stores", "store_id", s.StoreID)
-	for _, c := range []string{"store_name", "contact_phone", "contact_name", "contact_mobile", "support_email", "town_code", "address_detail"} {
+	for _, c := range []string{"store_name", "contact_phone", "contact_name", "contact_mobile", "support_email", "region_code", "postal_code", "administrative_area", "locality", "address_line1", "address_line2"} {
 		if row[c] != nil {
 			t.Errorf("第二段要清掉 %s", c)
 		}
@@ -90,7 +90,7 @@ func TestRetirementAndPurgeSchemaConstraints(t *testing.T) {
 	for name, c := range map[string]struct{ constraint, sql string }{
 		"退場沒有清說明":  {"stores_retired_check", "UPDATE seller.stores SET retired_at=now(), logo_key=NULL, logo_asset_id=NULL, cover_key=NULL, cover_asset_id=NULL, prize=NULL, website_url=NULL, description='x' WHERE store_id=$1"},
 		"退場沒有釋放圖片": {"stores_closed_images_check", "UPDATE seller.stores SET retired_at=now(), description=NULL, prize=NULL, website_url=NULL WHERE store_id=$1"},
-		"沒有退場就清個資": {"stores_pii_purged_check", "UPDATE seller.stores SET pii_purged_at=now(), store_name=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, town_code=NULL, address_detail=NULL WHERE store_id=$1"},
+		"沒有退場就清個資": {"stores_pii_purged_check", "UPDATE seller.stores SET pii_purged_at=now(), store_name=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL WHERE store_id=$1"},
 	} {
 		f.wantViolates(t, name, c.constraint, c.sql, s.StoreID)
 	}

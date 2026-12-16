@@ -222,8 +222,8 @@ func (fakeCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard,
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
 		name := "店" + rpc.FormatID(id)
-		logo, cover, town := "logo/"+name, "cover/"+name, "63000010"
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id + 5, Name: &name, Status: seller.CardOpen, LogoKey: &logo, CoverKey: &cover, TownCode: &town}
+		logo, cover, region, area, town := "logo/"+name, "cover/"+name, "TW", "63000", "63000010"
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: id + 5, Name: &name, Status: seller.CardOpen, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &town}
 	}
 	return out, nil
 }

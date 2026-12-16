@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -66,11 +67,8 @@ func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 		Status:              rpc.EnumToProto[pb.StoreStatus](s.Status),
 		CreateTime:          timestamppb.New(s.CreatedAt), UpdateTime: timestamppb.New(s.UpdatedAt),
 	}
-	if s.TownCode != nil {
-		out.Address = &commonpb.PostalAddress{
-			TownCode:      *s.TownCode,
-			AddressDetail: deref(s.AddressDetail),
-		}
+	if s.Address != nil {
+		out.Address = postal.ToProto(*s.Address)
 	}
 	if s.Closure != nil {
 		out.CloseTime = timestamppb.New(s.Closure.ClosedAt)

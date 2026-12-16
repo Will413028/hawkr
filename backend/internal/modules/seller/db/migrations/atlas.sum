@@ -1,4 +1,4 @@
-h1:mx/CbPsfSucdwD05GM0ARSht+5EDWi0uNSyNrLxHpos=
+h1:NKfgruzx0ZecLgAFCEMldRs50aaOV4Fo0Xf7/cMCzHM=
 20261001160141_seller_core.sql h1:CwkU3/EUO63Cv9CPEkza/hwcQmiXl5eJ4Wh3XdVU2HU=
 20261002120004_seller_governance.sql h1:GIKp6kEwNICuLToHkdK1b9yofWozN64VZGxEc4M1NWc=
 20261002133159_seller_kyc.sql h1:w5yEs4F6A5t+cOPHmL3azLI6lrdG8YCZXttjI3B+d/0=
@@ -94,3 +94,6 @@ h1:mx/CbPsfSucdwD05GM0ARSht+5EDWi0uNSyNrLxHpos=
 20261207120001_b4_5g1c_4a_objects.sql h1:waafUlCxWVeQzBkwrvMfbP+A89cEItEvWDPrG72I9Ik=
 20261213100100_b4_6d_drop_store_exposures.sql h1:uKeHmlCpAJxB3noX4EdgjeKQkZ2ZDQ9Gev6Fl/KisyI=
 20261213133825_seller_store_public_updated_at.sql h1:50mJyLVceBXw0mTEbOvMFC6lZVVjq3O7v0UG2dLwN4Y=
+20261216142500_b8_2b3_drop_objects.sql h1:qV5fH8naoAtB8YBmjmYC7Z/JGWIjXsuiwltybhU1aIM=
+20261216142908_b8_2b3_store_kyc_address_international.sql h1:Uut5hriA/JxJuCmixXAy3dth9YtAxx+7mcHncYFXiIQ=
+20261216142909_b8_2b3_objects.sql h1:BHj+ZLWPq8GeaOELPiUfV5RIzdQFcx1l4HdH8EkTXe4=

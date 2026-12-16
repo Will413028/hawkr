@@ -15,7 +15,8 @@ SELECT c.check_id, c.application_id, c.outcome, c.deadline_at, c.submission_seq 
            SELECT 1 FROM seller.kyc_registration_checks newer
            WHERE newer.application_id = c.application_id AND newer.submission_seq = c.submission_seq AND newer.seq > c.seq
        ) AS superseded,
-       a.seller_type, a.tax_id, a.company_name, a.company_town_code, a.company_address_detail,
+       a.seller_type, a.tax_id, a.company_name, a.company_region_code, a.company_postal_code, a.company_administrative_area, a.company_locality,
+       a.company_address_line1, a.company_address_line2,
        a.company_register_date
 FROM seller.kyc_registration_checks c
 JOIN seller.kyc_applications a ON a.application_id = c.application_id
@@ -29,8 +30,12 @@ SET outcome = sqlc.arg(outcome),
     tax_id = sqlc.narg(tax_id),
     name = sqlc.narg(name),
     address_text = sqlc.narg(address_text),
-    town_code = sqlc.narg(town_code),
-    address_detail = sqlc.narg(address_detail),
+    region_code = sqlc.narg(region_code),
+    postal_code = sqlc.narg(postal_code),
+    administrative_area = sqlc.narg(administrative_area),
+    locality = sqlc.narg(locality),
+    address_line1 = sqlc.narg(address_line1),
+    address_line2 = sqlc.narg(address_line2),
     setup_date = sqlc.narg(setup_date),
     organization_type = sqlc.narg(organization_type),
     status = sqlc.narg(status),

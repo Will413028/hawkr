@@ -10,8 +10,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
-	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
 func Text(value string) *string {
@@ -135,20 +135,39 @@ func normalizeContact(p *Profile) error {
 	return nil
 }
 
+func AddressOrNil(a *postaladdr.Address) *postaladdr.Address {
+	if a == nil {
+		return nil
+	}
+	if a.AdministrativeArea != "" || a.Locality != "" {
+		return a
+	}
+	for _, line := range a.Lines {
+		if strings.TrimSpace(line) != "" {
+			return a
+		}
+	}
+	return nil
+}
+
+func NormalizeAddress(a *postaladdr.Address, field string) (*postaladdr.Address, error) {
+	a = AddressOrNil(a)
+	if a == nil {
+		return nil, nil
+	}
+	normalized, err := postaladdr.Normalize(*a, postaladdr.ForSeller(), field)
+	if err != nil {
+		return nil, err
+	}
+	return &normalized, nil
+}
+
 func normalizeAddress(p *Profile) error {
-	if p.TownCode != nil {
-		if _, ok := twaddr.TownByCode(*p.TownCode); !ok {
-			return apperr.InvalidInputOn([]string{"TownCode"}, "鄉鎮市區代碼不合法")
-		}
+	address, err := NormalizeAddress(p.Address, "address")
+	if err != nil {
+		return err
 	}
-	if p.AddressDetail != nil {
-		if p.TownCode == nil {
-			return apperr.InvalidInputOn([]string{"AddressDetail"}, "填寫地址前要先選鄉鎮市區")
-		}
-		if utf8.RuneCountInString(*p.AddressDetail) > 255 {
-			return apperr.InvalidInputOn([]string{"AddressDetail"}, "地址不可超過 255 字")
-		}
-	}
+	p.Address = address
 	return nil
 }
 

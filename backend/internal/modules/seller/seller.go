@@ -219,7 +219,7 @@ const (
 
 	RequirementLogo = model.RequirementLogo
 
-	RequirementTownCode = model.RequirementTownCode
+	RequirementAddress = model.RequirementAddress
 
 	RequirementNotPendingDeletion = model.RequirementNotPendingDeletion
 )

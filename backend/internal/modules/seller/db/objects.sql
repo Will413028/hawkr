@@ -18,7 +18,7 @@ SELECT s.store_id,
        (c.kyc_approved AND c.transfers_active) AS onboarding_complete,
        (s.store_name IS NOT NULL)::boolean AS has_store_name,
        (s.logo_key IS NOT NULL)::boolean AS has_logo,
-       (s.town_code IS NOT NULL)::boolean AS has_town_code,
+       (s.locality IS NOT NULL)::boolean AS has_address,
        c.kyc_approved,
        c.transfers_active
 FROM seller.stores s
@@ -89,7 +89,7 @@ LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT f.store_id
     FROM seller.store_requirement_flags f
-    WHERE f.active AND f.not_pending_deletion AND f.onboarding_complete AND f.has_store_name AND f.has_logo AND f.has_town_code
+    WHERE f.active AND f.not_pending_deletion AND f.onboarding_complete AND f.has_store_name AND f.has_logo AND f.has_address
       AND NOT EXISTS (SELECT 1 FROM seller.effective_measures(at) e WHERE e.account_id = f.account_id);
 END;
 

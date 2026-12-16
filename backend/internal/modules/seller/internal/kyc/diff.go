@@ -35,8 +35,7 @@ var fieldDiffs = map[string]fieldDiff{
 	"business.tax_id":                plain(func(r store.SellerKycApplication) *string { return r.TaxID }),
 	"business.company_register_date": date(func(r store.SellerKycApplication) *time.Time { return r.CompanyRegisterDate }),
 	"business.company_address": func(a, b store.SellerKycApplication) bool {
-		return model.Deref(a.CompanyTownCode) != model.Deref(b.CompanyTownCode) ||
-			model.Deref(a.CompanyAddressDetail) != model.Deref(b.CompanyAddressDetail)
+		return !model.SameAddress(companyAddress(a), companyAddress(b))
 	},
 	"business.company_phone": plain(func(r store.SellerKycApplication) *string { return r.CompanyPhone }),
 }

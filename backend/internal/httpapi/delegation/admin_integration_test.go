@@ -44,7 +44,7 @@ func (liveSeller) Store(_ context.Context, id int64) (seller.Store, error) {
 	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, id+7, "Store", seller.Active, seller.NoSanctions()
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true,
-		StoreName: true, Logo: true, TownCode: true,
+		StoreName: true, Logo: true, Address: true,
 	}
 	return st, nil
 }

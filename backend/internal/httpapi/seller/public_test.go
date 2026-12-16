@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 func testStats(followers FollowerCounts, ratings Ratings) *StatsSource {
@@ -88,8 +89,8 @@ func publicStore() model.PublicStore {
 	logo := "stores/logo"
 	return model.PublicStore{Store: model.Store{
 		Profile: model.Profile{
-			StoreName: "範例小農", Description: text("介紹"), TownCode: text("63000050"), ContactPhone: text("0912345678"),
-			AddressDetail: text("測試路一號"), Prize: text("優良農民"), WebsiteURL: text("https://farm.example.invalid"),
+			StoreName: "範例小農", Description: text("介紹"), ContactPhone: text("0912345678"),
+			Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, Prize: text("優良農民"), WebsiteURL: text("https://farm.example.invalid"),
 		},
 		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Version: 3, Status: model.Active, LogoKey: &logo,
 	}, UpdateTime: publicUpdateTime}
@@ -124,7 +125,7 @@ func TestGetStoreReadsByStoreCodeAndExposesOnlyThePublicFields(t *testing.T) {
 		t.Fatalf("模組收到的 code=%d", m.byCode)
 	}
 	s := got.GetStore()
-	if s.GetId() != "11" || s.GetStoreCode() != "2600000001" || s.GetStoreName() != "範例小農" || s.GetTownCode() != "63000050" ||
+	if s.GetId() != "11" || s.GetStoreCode() != "2600000001" || s.GetStoreName() != "範例小農" || s.GetRegionCode() != "TW" || s.GetAdministrativeArea() != "63000" || s.GetLocality() != "63000050" ||
 		s.GetLogo().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/logo" || s.GetCoverImage() != nil {
 		t.Fatalf("store=%v", s)
 	}
@@ -208,8 +209,9 @@ func isInvalidArgument(err error) bool {
 
 func TestBatchGetStoresMapsCardsAndLeavesAPurgedNameUnset(t *testing.T) {
 	name, logo, cover := "範例小農", "stores/logo", "stores/cover"
+	region, area, locality := "TW", "63000", "63000050"
 	m := &fakePublic{cards: []model.StoreCard{
-		{StoreID: 3, StoreCode: 2600000003, Name: &name, LogoKey: &logo, CoverKey: &cover, Status: model.CardOpen},
+		{StoreID: 3, StoreCode: 2600000003, Name: &name, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &locality, Status: model.CardOpen},
 		{StoreID: 1, StoreCode: 2600000001, Status: model.CardClosed},
 		{StoreID: 2, StoreCode: 2600000002, Name: &name, Status: model.CardPaused},
 	}}
@@ -223,6 +225,7 @@ func TestBatchGetStoresMapsCardsAndLeavesAPurgedNameUnset(t *testing.T) {
 	}
 	got := resp.Msg.GetStores()
 	if len(got) != 3 || got[0].GetId() != "3" || got[0].GetName() != "範例小農" || got[0].GetStatus() != commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN ||
+		got[0].GetRegionCode() != "TW" || got[0].GetAdministrativeArea() != "63000" || got[0].GetLocality() != "63000050" ||
 		got[0].GetLogo().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/logo" ||
 		got[0].GetCoverImage().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/cover" {
 		t.Fatalf("cards=%v", got)

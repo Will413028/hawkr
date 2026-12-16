@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type PublicModule interface {
@@ -95,7 +96,7 @@ func (h *Public) GetStore(ctx context.Context, req *connect.Request[pb.GetStoreR
 func (h *Public) toPublicStore(s model.PublicStore) (*pb.PublicStore, error) {
 	out := &pb.PublicStore{
 		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), StoreName: s.StoreName,
-		Description: deref(s.Description), TownCode: deref(s.TownCode), Prize: deref(s.Prize), WebsiteUrl: deref(s.WebsiteURL),
+		Description: deref(s.Description), RegionCode: regionOf(s.Address), AdministrativeArea: areaOf(s.Address), Locality: localityOf(s.Address), Prize: deref(s.Prize), WebsiteUrl: deref(s.WebsiteURL),
 		UpdateTime: timestamppb.New(s.UpdateTime),
 	}
 	if s.LogoKey != nil {
@@ -179,4 +180,25 @@ func (h *Public) RecordProductView(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	return connect.NewResponse(&pb.RecordProductViewResponse{}), nil
+}
+
+func regionOf(a *postaladdr.Address) string {
+	if a == nil {
+		return ""
+	}
+	return a.RegionCode
+}
+
+func areaOf(a *postaladdr.Address) string {
+	if a == nil {
+		return ""
+	}
+	return a.AdministrativeArea
+}
+
+func localityOf(a *postaladdr.Address) string {
+	if a == nil {
+		return ""
+	}
+	return a.Locality
 }

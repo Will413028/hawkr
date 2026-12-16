@@ -19,7 +19,7 @@ var (
 func conditionsOf(status Status, kyc bool) Conditions {
 	return Conditions{
 		Derived: true, Active: status != Closed, NotPendingDeletion: status != PendingDeletion, KYCApproved: kyc, TransfersActive: kyc,
-		StoreName: true, Logo: true, TownCode: true,
+		StoreName: true, Logo: true, Address: true,
 	}
 }
 
@@ -130,7 +130,7 @@ func TestPublicListingMirrorsMissingExposure(t *testing.T) {
 		fullStore(Active, true), {Status: Active, Sanctions: NoSanctions()}, {Status: PendingDeletion, Sanctions: sanctionsOf(true)},
 	}
 	for _, drop := range []func(*Conditions){
-		func(c *Conditions) { c.StoreName = false }, func(c *Conditions) { c.Logo = false }, func(c *Conditions) { c.TownCode = false },
+		func(c *Conditions) { c.StoreName = false }, func(c *Conditions) { c.Logo = false }, func(c *Conditions) { c.Address = false },
 	} {
 		s := fullStore(Active, false)
 		drop(&s.Conditions)
@@ -143,7 +143,7 @@ func TestPublicListingMirrorsMissingExposure(t *testing.T) {
 			t.Fatalf("store %d: status=%+v MissingExposure=%v", i, st, want)
 		}
 	}
-	if got := MissingExposure(variants[len(variants)-1]); !slices.Equal(got, []Requirement{RequirementTownCode}) {
+	if got := MissingExposure(variants[len(variants)-1]); !slices.Equal(got, []Requirement{RequirementAddress}) {
 		t.Fatalf("missing town code: %v", got)
 	}
 }

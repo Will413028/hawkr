@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"io"
 	"log/slog"
 	"strings"
@@ -145,7 +146,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 		}
 	}
 	created, err := module.Apply(ctx, seller.ApplyInput{
-		AccountID: accountID, StoreName: name, ContactPhone: "0912345678", TownCode: "63000010", AddressDetail: "測試路一號",
+		AccountID: accountID, StoreName: name, ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010", Lines: []string{"測試路一號"}},
 		AcceptedAgreements: seller.CurrentApplyAcceptances(),
 	})
 	if err != nil {

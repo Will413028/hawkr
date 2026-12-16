@@ -25,14 +25,15 @@ ORDER BY s.store_id
 LIMIT sqlc.arg(batch_size)::int;
 
 -- name: ExposableStoresByCounty :many
-SELECT s.store_id, left(s.town_code, 5)::text AS county_code
+SELECT s.store_id, s.administrative_area::text AS county_code
 FROM seller.stores s
 WHERE s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)
-  AND left(s.town_code, 5) = ANY(sqlc.arg(county_codes)::text[])
+  AND s.region_code = 'TW'
+  AND s.administrative_area = ANY(sqlc.arg(county_codes)::text[])
 ORDER BY s.store_id;
 
 -- name: StoreRequirementFlags :many
-SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_town_code
+SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
 FROM seller.store_requirement_flags f
 WHERE f.store_id = ANY(sqlc.arg(store_ids)::bigint[]);
 

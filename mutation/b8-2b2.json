@@ -1,0 +1,40 @@
+{
+ "mutants": [
+  {
+   "id": "buyer-validate-uses-seller-policy",
+   "stack": "go",
+   "file": "backend/internal/modules/buyer/internal/address/address.go",
+   "old": "postaladdr.Normalize(input.Postal, postaladdr.ForShipping(), \"address.postal_address\")",
+   "new": "postaladdr.Normalize(input.Postal, postaladdr.ForSeller(), \"address.postal_address\")",
+   "test": "internal/modules/buyer/internal/address ^TestAddressLinesBounds$",
+   "why": "買家驗證改用賣家政策，0 行地址行的收貨地址會被放行"
+  },
+  {
+   "id": "buyer-validate-keeps-requested-postal",
+   "stack": "go",
+   "file": "backend/internal/modules/buyer/internal/address/address.go",
+   "old": "\tinput.Postal = postal\n\treturn nil",
+   "new": "\t_ = postal\n\treturn nil",
+   "test": "internal/modules/buyer/internal/address ^TestValidateReplacesTheRequestedPostalCodeWithTheDerivedOne$",
+   "why": "買家存請求的郵遞區號與未正規化的欄位，不是推導與正規化後的值"
+  },
+  {
+   "id": "buyer-postal-not-validated",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/address/address.go",
+   "old": "\tpostal, err := postaladdr.Normalize(input.Postal, postaladdr.ForShipping(), \"address.postal_address\")\n\tif err != nil {\n\t\treturn err\n\t}",
+   "new": "\tpostal, _ := postaladdr.Normalize(input.Postal, postaladdr.ForShipping(), \"address.postal_address\")",
+   "test": "internal/modules/buyer ^TestAddAddressRejectsInvalidPostalAddressesWithoutWriting$",
+   "why": "台灣地址缺鄉鎮市區、0 行地址行、國家與縣市不符都不被擋下"
+  },
+  {
+   "id": "buyer-tw-shape-check-relaxed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/db/migrations/20261216142459_b8_2b2_shipping_address_international.sql",
+   "old": "(locality ~ '^[0-9]{8}$'::text)",
+   "new": "(locality ~ '^[0-9]*$'::text)",
+   "test": "internal/modules/buyer ^TestShippingAddressTableChecksTheTaiwanShape$",
+   "why": "DB 的台灣形狀 CHECK 放寬後，非 8 碼的 locality 能寫進去"
+  }
+ ]
+}

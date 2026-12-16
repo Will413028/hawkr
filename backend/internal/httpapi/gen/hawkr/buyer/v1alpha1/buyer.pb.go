@@ -286,11 +286,10 @@ func (x *Profile) GetAvatarStagedToken() string {
 
 // Address 是收貨地址。
 type Address struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ReceiverName  string                 `protobuf:"bytes,2,opt,name=receiver_name,json=receiverName,proto3" json:"receiver_name,omitempty"`
-	ReceiverPhone string                 `protobuf:"bytes,3,opt,name=receiver_phone,json=receiverPhone,proto3" json:"receiver_phone,omitempty"`
-	// 收貨的地點；明細必填（1–255 字）。update_mask 列 postal_address 時整個換成請求的地址。
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Id            string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ReceiverName  string                  `protobuf:"bytes,2,opt,name=receiver_name,json=receiverName,proto3" json:"receiver_name,omitempty"`
+	ReceiverPhone string                  `protobuf:"bytes,3,opt,name=receiver_phone,json=receiverPhone,proto3" json:"receiver_phone,omitempty"`
 	PostalAddress *v1alpha1.PostalAddress `protobuf:"bytes,4,opt,name=postal_address,json=postalAddress,proto3" json:"postal_address,omitempty"`
 	// 是否為預設地址。
 	DefaultAddress bool                   `protobuf:"varint,5,opt,name=default_address,json=defaultAddress,proto3" json:"default_address,omitempty"`

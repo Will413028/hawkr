@@ -9,6 +9,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 func TestValidateAddressAnswersTheDisabledBusinessCode(t *testing.T) {
@@ -30,8 +31,7 @@ func TestAddressConversionAndUnknownCode(t *testing.T) {
 		BuyerID:       201,
 		ReceiverName:  "王小明",
 		ReceiverPhone: "0912345678",
-		TownCode:      "63000050",
-		AddressDetail: "忠孝東路一段 1 號",
+		Postal:        postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"忠孝東路一段 1 號"}},
 		IsDefault:     true,
 	})
 	if err != nil {
@@ -45,10 +45,9 @@ func TestAddressConversionAndUnknownCode(t *testing.T) {
 	}
 
 	_, err = s.address(ctx, buyer.Address{
-		AddressID:     102,
-		BuyerID:       201,
-		TownCode:      "99999999",
-		AddressDetail: "路邊",
+		AddressID: 102,
+		BuyerID:   201,
+		Postal:    postaladdr.Address{RegionCode: "TW", AdministrativeArea: "99999", Locality: "99999999", Lines: []string{"路邊"}},
 	})
 	if err == nil || connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("expected CodeInternal for unknown code, got: %v", err)

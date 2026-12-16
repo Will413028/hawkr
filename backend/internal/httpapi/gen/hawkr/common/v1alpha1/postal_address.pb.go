@@ -22,17 +22,15 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// PostalAddress 是台灣的地址：內政部的 8 碼鄉鎮市區代碼加上其後的明細（ADR 2026-10-04-address-town-code）。
-// 縣市是代碼的前 5 碼，郵遞區號與中文名稱由 client 以同一份代碼表推導，API 不回傳。兩個欄位一起修改，所以 update_mask 的
-// 路徑是持有它的欄位（例如 address），整個換掉。
 type PostalAddress struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 內政部現行的 8 碼鄉鎮市區代碼；不是現行的代碼回 invalid_argument。
-	TownCode string `protobuf:"bytes,1,opt,name=town_code,json=townCode,proto3" json:"town_code,omitempty"`
-	// 縣市與鄉鎮市區之後的地址，最多 255 字。收貨地址一定要有明細（至少 1 字）；店家可以只填鄉鎮市區，沒有明細時是空字串。
-	AddressDetail string `protobuf:"bytes,2,opt,name=address_detail,json=addressDetail,proto3" json:"address_detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	RegionCode         string                 `protobuf:"bytes,1,opt,name=region_code,json=regionCode,proto3" json:"region_code,omitempty"`
+	PostalCode         string                 `protobuf:"bytes,2,opt,name=postal_code,json=postalCode,proto3" json:"postal_code,omitempty"`
+	AdministrativeArea string                 `protobuf:"bytes,3,opt,name=administrative_area,json=administrativeArea,proto3" json:"administrative_area,omitempty"`
+	Locality           string                 `protobuf:"bytes,4,opt,name=locality,proto3" json:"locality,omitempty"`
+	AddressLines       []string               `protobuf:"bytes,5,rep,name=address_lines,json=addressLines,proto3" json:"address_lines,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PostalAddress) Reset() {
@@ -65,28 +63,54 @@ func (*PostalAddress) Descriptor() ([]byte, []int) {
 	return file_hawkr_common_v1alpha1_postal_address_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *PostalAddress) GetTownCode() string {
+func (x *PostalAddress) GetRegionCode() string {
 	if x != nil {
-		return x.TownCode
+		return x.RegionCode
 	}
 	return ""
 }
 
-func (x *PostalAddress) GetAddressDetail() string {
+func (x *PostalAddress) GetPostalCode() string {
 	if x != nil {
-		return x.AddressDetail
+		return x.PostalCode
 	}
 	return ""
+}
+
+func (x *PostalAddress) GetAdministrativeArea() string {
+	if x != nil {
+		return x.AdministrativeArea
+	}
+	return ""
+}
+
+func (x *PostalAddress) GetLocality() string {
+	if x != nil {
+		return x.Locality
+	}
+	return ""
+}
+
+func (x *PostalAddress) GetAddressLines() []string {
+	if x != nil {
+		return x.AddressLines
+	}
+	return nil
 }
 
 var File_hawkr_common_v1alpha1_postal_address_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_postal_address_proto_rawDesc = "" +
 	"\n" +
-	"*hawkr/common/v1alpha1/postal_address.proto\x12\x15hawkr.common.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\"X\n" +
-	"\rPostalAddress\x12 \n" +
-	"\ttown_code\x18\x01 \x01(\tB\x03\xe0A\x02R\btownCode\x12%\n" +
-	"\x0eaddress_detail\x18\x02 \x01(\tR\raddressDetailB\x84\x02\n" +
+	"*hawkr/common/v1alpha1/postal_address.proto\x12\x15hawkr.common.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\"\xc8\x01\n" +
+	"\rPostalAddress\x12$\n" +
+	"\vregion_code\x18\x01 \x01(\tB\x03\xe0A\x02R\n" +
+	"regionCode\x12\x1f\n" +
+	"\vpostal_code\x18\x02 \x01(\tR\n" +
+	"postalCode\x12/\n" +
+	"\x13administrative_area\x18\x03 \x01(\tR\x12administrativeArea\x12\x1a\n" +
+	"\blocality\x18\x04 \x01(\tR\blocality\x12#\n" +
+	"\raddress_lines\x18\x05 \x03(\tR\faddressLinesB\x84\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x12PostalAddressProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (

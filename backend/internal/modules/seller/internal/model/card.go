@@ -25,7 +25,9 @@ func CardStatusOf(status Status, exposable bool) CardStatus {
 type StoreCard struct {
 	StoreID, StoreCode int64
 	Name               *string
-	TownCode           *string
+	RegionCode         *string
+	AdministrativeArea *string
+	Locality           *string
 	LogoKey, CoverKey  *string
 	Status             CardStatus
 }

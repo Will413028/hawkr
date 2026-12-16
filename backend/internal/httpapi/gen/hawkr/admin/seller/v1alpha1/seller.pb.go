@@ -522,8 +522,7 @@ type Store struct {
 	// 關店的時間；沒有關閉時不設。
 	CloseTime *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
 	// 關店的紀錄；已關閉的店一定有，沒有關閉時不設。
-	Closure *Closure `protobuf:"bytes,16,opt,name=closure,proto3" json:"closure,omitempty"`
-	// 店家地址（可以只有鄉鎮市區）；沒有填或個資清除之後不設。
+	Closure *Closure                `protobuf:"bytes,16,opt,name=closure,proto3" json:"closure,omitempty"`
 	Address *v1alpha1.PostalAddress `protobuf:"bytes,17,opt,name=address,proto3" json:"address,omitempty"`
 	// 聯絡人姓名；沒有填或個資清除之後是空字串。
 	ContactName string `protobuf:"bytes,18,opt,name=contact_name,json=contactName,proto3" json:"contact_name,omitempty"`
@@ -1671,15 +1670,14 @@ func (*IndividualKYC) Descriptor() ([]byte, []int) {
 
 // BusinessKYC 是企業賣家專屬的欄位。
 type BusinessKYC struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	CompanyName         string                 `protobuf:"bytes,1,opt,name=company_name,json=companyName,proto3" json:"company_name,omitempty"`
-	TaxId               string                 `protobuf:"bytes,2,opt,name=tax_id,json=taxId,proto3" json:"tax_id,omitempty"`
-	CompanyRegisterDate *date.Date             `protobuf:"bytes,3,opt,name=company_register_date,json=companyRegisterDate,proto3" json:"company_register_date,omitempty"`
-	CompanyPhone        string                 `protobuf:"bytes,4,opt,name=company_phone,json=companyPhone,proto3" json:"company_phone,omitempty"`
-	// 公司地址；沒有填時不設。
-	CompanyAddress *v1alpha1.PostalAddress `protobuf:"bytes,5,opt,name=company_address,json=companyAddress,proto3" json:"company_address,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state               protoimpl.MessageState  `protogen:"open.v1"`
+	CompanyName         string                  `protobuf:"bytes,1,opt,name=company_name,json=companyName,proto3" json:"company_name,omitempty"`
+	TaxId               string                  `protobuf:"bytes,2,opt,name=tax_id,json=taxId,proto3" json:"tax_id,omitempty"`
+	CompanyRegisterDate *date.Date              `protobuf:"bytes,3,opt,name=company_register_date,json=companyRegisterDate,proto3" json:"company_register_date,omitempty"`
+	CompanyPhone        string                  `protobuf:"bytes,4,opt,name=company_phone,json=companyPhone,proto3" json:"company_phone,omitempty"`
+	CompanyAddress      *v1alpha1.PostalAddress `protobuf:"bytes,5,opt,name=company_address,json=companyAddress,proto3" json:"company_address,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *BusinessKYC) Reset() {
@@ -1869,8 +1867,7 @@ type KYCRegistration struct {
 	TaxId string                 `protobuf:"bytes,1,opt,name=tax_id,json=taxId,proto3" json:"tax_id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// 來源的地址原文。
-	Address string `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
-	// 地址開頭是現行的「縣市＋鄉鎮市區」時拆出的結果；拆不開（例如科學園區）時不設，只有 address 的原文。
+	Address       string                  `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
 	PostalAddress *v1alpha1.PostalAddress `protobuf:"bytes,4,opt,name=postal_address,json=postalAddress,proto3" json:"postal_address,omitempty"`
 	// 設立日期；來源缺漏時不設。
 	SetupDate *date.Date `protobuf:"bytes,5,opt,name=setup_date,json=setupDate,proto3" json:"setup_date,omitempty"`

@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -443,7 +444,7 @@ func TestAdminKYCRegistrationCheckOverConnect(t *testing.T) {
 	accountID, _ := f.newSeller(t, "丙店")
 	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{
 		AccountID: accountID, SellerType: ptr(seller.KYCCompany), CompanyName: ptr("範例小農有限公司"), TaxID: ptr("33330333"),
-		CompanyRegisterDate: ptr("2015-03-04"), CompanyTownCode: ptr("63000050"), CompanyAddressDetail: ptr("中山路 2 號"),
+		CompanyRegisterDate: ptr("2015-03-04"), CompanyAddress: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"中山路 2 號"}},
 		ProductType: ptr("蔬果"),
 	})
 	if err != nil {
@@ -488,7 +489,7 @@ func TestAdminKYCRegistrationCheckOverConnect(t *testing.T) {
 	app = f.getKYC(t, sub.ID.String())
 	c := app.GetRegistrationCheck()
 	if app.GetEtag() != "2.1" || c.GetSeq() != 1 || c.GetOutcome() != adminsellerpb.KYCRegistrationOutcome_KYC_REGISTRATION_OUTCOME_FOUND || app.GetPendingRegistrationCheck() != nil ||
-		c.GetRegistration().GetName() != "範例小農有限公司" || c.GetRegistration().GetPostalAddress().GetTownCode() != "63000050" ||
+		c.GetRegistration().GetName() != "範例小農有限公司" || c.GetRegistration().GetPostalAddress().GetLocality() != "63000050" || c.GetRegistration().GetPostalAddress().GetPostalCode() != "100" ||
 		len(c.GetMismatchedFields()) != 0 || len(c.GetUnverifiableFields()) != 0 {
 		t.Fatalf("etag=%q check=%+v", app.GetEtag(), c)
 	}

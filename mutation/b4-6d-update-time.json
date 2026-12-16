@@ -13,8 +13,8 @@
       "id": "update-time-bumps-on-every-save",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
-      "old": "            IS DISTINCT FROM ($1::text, $2, $7, $9, $10)",
-      "new": "            IS NOT DISTINCT FROM ($1::text, $2, $7, $9, $10) OR true",
+      "old": "            IS DISTINCT FROM ($1::text, $2, $7, $9, $10, $13, $14)",
+      "new": "            IS NOT DISTINCT FROM ($1::text, $2, $7, $9, $10, $13, $14) OR true",
       "test": "internal/modules/seller ^TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges$",
       "why": "UpdateProfile 不比對公開欄位，每次儲存都前進 public_updated_at。"
     },
@@ -22,7 +22,7 @@
       "id": "update-time-ignores-public-profile-change",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
-      "old": "        THEN $12 ELSE public_updated_at END",
+      "old": "        THEN $16 ELSE public_updated_at END",
       "new": "        THEN public_updated_at ELSE public_updated_at END",
       "test": "internal/modules/seller ^TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges$",
       "why": "公開欄位改變時 public_updated_at 不前進。"

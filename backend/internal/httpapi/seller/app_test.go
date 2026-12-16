@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -68,10 +69,11 @@ func currentStore() model.Store {
 	text := func(s string) *string { return &s }
 	return model.Store{
 		Profile: model.Profile{
-			StoreName: "範例小農", Description: text("介紹"), TownCode: text("63000050"),
+			StoreName: "範例小農", Description: text("介紹"),
+			Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050"},
 		},
 		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Version: 3, Status: model.Active, Sanctions: model.NoSanctions(),
-		Conditions: model.Conditions{Derived: true, Active: true, NotPendingDeletion: true, StoreName: true, TownCode: true},
+		Conditions: model.Conditions{Derived: true, Active: true, NotPendingDeletion: true, StoreName: true, Address: true},
 	}
 }
 
@@ -86,7 +88,7 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.update
-	if in.StoreID != 11 || in.ExpectedVersion != 3 || in.StoreName == nil || *in.StoreName != "新店名" || in.Description != nil || in.TownCode != nil {
+	if in.StoreID != 11 || in.ExpectedVersion != 3 || in.StoreName == nil || *in.StoreName != "新店名" || in.Description != nil || in.Address != nil {
 		t.Fatalf("input=%+v", in)
 	}
 
@@ -97,13 +99,13 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), req); err != nil {
 		t.Fatal(err)
 	}
-	if in = m.update; in.TownCode == nil || *in.TownCode != "" || in.AddressDetail == nil || *in.AddressDetail != "" {
+	if in = m.update; in.Address == nil || !reflect.DeepEqual(*in.Address, postaladdr.Address{}) {
 		t.Fatalf("clearing address failed: %+v", in)
 	}
 
 	req = connect.NewRequest(&pb.UpdateMyStoreRequest{
 		Store: &pb.Store{
-			Address: &commonpb.PostalAddress{TownCode: "63000050"},
+			Address: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"},
 			Etag:    "3",
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"address"}},
@@ -111,7 +113,7 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), req); err != nil {
 		t.Fatal(err)
 	}
-	if in = m.update; in.TownCode == nil || *in.TownCode != "63000050" || in.AddressDetail == nil || *in.AddressDetail != "" {
+	if in = m.update; in.Address == nil || !reflect.DeepEqual(*in.Address, postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}) {
 		t.Fatalf("town only address failed: %+v", in)
 	}
 }
@@ -181,8 +183,7 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 	req := connect.NewRequest(&pb.ApplyStoreRequest{
 		StoreName: "新店", Description: "介紹", ContactPhone: "0912345678",
 		Address: &commonpb.PostalAddress{
-			TownCode:      "63000050",
-			AddressDetail: "一號",
+			RegionCode: "TW", PostalCode: "999", AdministrativeArea: "63000", Locality: "63000050", AddressLines: []string{"一號"},
 		},
 		Prize: "金牌",
 		AcceptedAgreements: []*pb.AgreementAcceptance{
@@ -194,7 +195,7 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := model.ApplyInput{
-		AccountID: 7, StoreName: "新店", Description: "介紹", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "一號", Prize: "金牌",
+		AccountID: 7, StoreName: "新店", Description: "介紹", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "999", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"一號"}}, Prize: "金牌",
 		AcceptedAgreements: []model.AgreementAcceptance{{Kind: model.AgreementSellerTerms, Version: "2026-10-15"}},
 		ClientIP:           "203.0.113.9", UserAgent: "hk-test/1.0",
 	}
@@ -203,7 +204,7 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 	}
 	fields := (&pb.ApplyStoreRequest{}).ProtoReflect().Descriptor().Fields()
 	inputFields := reflect.TypeFor[model.ApplyInput]().NumField() - 3
-	if fields.Len() != inputFields-1 {
+	if fields.Len() != inputFields {
 		t.Fatalf("ApplyStoreRequest 有 %d 個欄位，ApplyInput 接受 %d 個", fields.Len(), inputFields)
 	}
 }

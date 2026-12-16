@@ -20,7 +20,7 @@ func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) 
 		m := setClause.FindSubmatch(stmt)
 		return len(m) > 1 && updatedAtAssign.Match(m[1])
 	}
-	publicAssign := regexp.MustCompile(`(?i)(^|[\s,])(store_name|description|town_code|prize|website_url|logo_key|cover_key)\s*=`)
+	publicAssign := regexp.MustCompile(`(?i)(^|[\s,])(store_name|description|region_code|administrative_area|locality|prize|website_url|logo_key|cover_key)\s*=`)
 	publicUpdatedAtAssign := regexp.MustCompile(`(?i)(^|[\s,])public_updated_at\s*=`)
 	setsPublicColumn := func(stmt []byte) bool {
 		m := setClause.FindSubmatch(stmt)
