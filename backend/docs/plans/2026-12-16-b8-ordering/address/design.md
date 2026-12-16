@@ -45,16 +45,18 @@
 
 依賴索引的 `exposure.sql`、`purge.sql`、`objects.sql`（公開店家投影）跟著改欄位。
 
-## 4. 運費區（A5，取代 A1 的範圍清單與擋離島）
+## 4. 運送設定檔、區域與幣別（ADR `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md`，取代 A5）
 
-- 新平台套件 `backend/internal/platform/shipzone`：區域是資料。`Resolve(postaladdr.Address) (Zone, bool)` 回傳唯一命中的區域。現在只有 `TW_MAIN`（台灣本島）與 `TW_ISLANDS`（澎湖縣、金門縣、連江縣，加台東縣綠島鄉、蘭嶼鄉，屏東縣琉球鄉），清單是手寫資料檔 `islands.csv`（twaddr 縣市 5 碼或鄉鎮 8 碼），測試斷言每碼都存在於 twaddr。`TW_MAIN` = `TW` 中不在離島清單的地址，兩區互斥是構造保證，不是優先序。區域只對 `EnabledRegions()` 的國家定義；開放新國家時補該國區域資料。
-- seller schema：`shipping_fee_settings` 改成 `shipping_settings(store_id, handling_days, version, …)` 與 `shipping_rates(store_id, zone_code, flat_fee, free_shipping_threshold)`，`PRIMARY KEY (store_id, zone_code)`；`zone_code` 格式 CHECK，成員由 app 層對 `shipzone` 驗證；至少一筆費率（app 層，設定時整組換掉）。免運門檻與固定運費的 CHECK 沿用現行。計價只做固定運費＋免運門檻（無重量資料，REAL；觸發：catalog 有重量時加 rate 類型）。
-- `SetShippingSettings`：請求帶處理天數與 `repeated ShippingRate rates`（`zone`、`flat_fee`、`free_shipping_threshold`），整組換掉，版本號 +1；讀取同形。沒有費率的區域 = 不寄。
-- `QuoteStoreShippingFee(ctx, storeID, subtotal, dest postaladdr.Address)`：`shipzone.Resolve`，該店沒有該區費率時回 `DESTINATION_NOT_SERVED`（新 `ErrorReason`）；回傳運費、命中區域、處理天數、規則版本（N4）。訂單快照存區域代碼與運費。
-- QUOTE 來源（RFQ）訂單不經運費區：收件地址在詢價時確定，賣家在報價裡填運費等於接受該地址（D8）。
-- 購物車預覽：以買家預設收貨地址報價（cart 經 buyer 公開 API 讀預設地址）；沒有地址時預覽回 `address_required`，該店不寄時回 `not_served`。`ShippingFeePreview` 的 oneof 擴充這兩種，畫面先給 Will 看。
-- 凍結的 CodeMeta `ShippingArea` 與舊 order proto 的 `shipping_area` 隨步驟 9 退場，新模型不沿用。
-- 賣家運費設定畫面改版（逐區開關與運費）照 AGENTS.md UI 規則先給 Will 確認。
+- seller schema：`shipping_fee_settings` 刪除，改成 `shipping_profiles(profile_id, store_id, name, is_default, version, …)`、`shipping_zones(zone_id, profile_id, name, is_rest_of_world, handling_days, transit_days_min, transit_days_max)`、`shipping_zone_members(zone_id, region_code, administrative_area, locality)`、`shipping_rates(zone_id, kind, amount, additional_item_amount, free_shipping_threshold, currency)`。每店恰一個預設 profile；同一 profile 內成員不得重疊、至少一個 zone、每 zone 恰一個 rate（app 層驗證，存檔整組換掉，版本號 +1）。處理天數 1–7 個工作日的範圍不變，移到 zone。
+- 解析：`shipzone.Resolve(profile, postaladdr.Address)` 取唯一命中的成員（`locality` > `administrative_area` > `region_code` 只是同一地址可能比對的層級；同 profile 不重疊保證至多一個命中），未命中時用「其他地區」zone，沒有則 `DESTINATION_NOT_SERVED`（新 `ErrorReason`）。平台範本（台灣離島：澎湖、金門、連江三縣與綠島、蘭嶼、琉球三鄉）是 `shipzone` 的資料檔，測試斷言每碼存在於 twaddr。
+- 計價：`FLAT` 每 profile 一次；`PER_ITEM` 第一件＋每多一件；免運門檻以該 profile 商品小計比較（沿用現行「門檻 >0 且運費 >0」規則）。多 profile 各自計價相加。
+- `QuoteStoreShippingFee(ctx, storeID, lines []{product, quantity, subtotal}, dest)` 回傳每 profile 的運費、命中 zone、處理與運送天數、規則版本（N4）與總額；訂單快照存 zone 與運費。
+- catalog 商品加 `shipping_profile_id`（可空＝預設）；上架表單加一欄。
+- 幣別：契約金額改 `google.type.Money`，DB 存最小單位整數加 `currency`；一張訂單單一幣別＝店家結算幣別（現在只有 TWD）。
+- 購物車預覽：以買家預設收貨地址報價（cart 經 buyer 公開 API 讀預設地址）；`ShippingFeePreview` 擴充 `address_required`、`not_served`。
+- 結帳頁明示跨境關稅由買家到貨自付；平台抽成不含運費；運費含稅儲存。
+- QUOTE 來源（RFQ）訂單不經運費設定（D8）。凍結的 CodeMeta `ShippingArea` 與舊 order proto 的 `shipping_area` 隨步驟 9 退場。
+- 畫面（賣家設定檔與 zone 編輯、上架表單的設定檔欄、購物車運費列）照 AGENTS.md UI 規則先給 Will 確認。
 
 ## 5. Client
 
