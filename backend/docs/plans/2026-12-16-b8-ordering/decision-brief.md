@@ -319,14 +319,13 @@ rg -l 'legacy/orderservice"' internal cmd --type go | wc -l
 ## 附：本次執行的量測與查證
 
 ```bash
-cd /Users/will/second-brain/.projects/personal/hawkr/backend
-find services/java/order-service -name '*.java' -path '*main*' | wc -l
-find services/java/aftersales-service -name '*.java' -path '*main*' | wc -l
-rg -l 'legacy/orderservice"' internal cmd --type go | wc -l
-rg -n -i 'abnormal|retry_grant|retryGrant' docs/plans/2026-12-16-b8-ordering/inventory/rest.csv docs/plans/2026-12-16-b8-ordering/inventory/rpc.csv
-sed -n 290,330p internal/modules/payment/internal/charge/service.go
-rg -n '^func \(m \*Module\) [A-Z]' internal/modules/payment/payment.go
-ls internal/platform/bizcalendar
+find backend/services/java/order-service -name '*.java' -path '*main*' | wc -l
+find backend/services/java/aftersales-service -name '*.java' -path '*main*' | wc -l
+rg -l 'legacy/orderservice"' backend/internal backend/cmd --type go | wc -l
+rg -n -i 'abnormal|retry_grant|retryGrant' backend/docs/plans/2026-12-16-b8-ordering/inventory/rest.csv backend/docs/plans/2026-12-16-b8-ordering/inventory/rpc.csv
+sed -n 290,330p backend/internal/modules/payment/internal/charge/service.go
+rg -n '^func \(m \*Module\) [A-Z]' backend/internal/modules/payment/payment.go
+ls backend/internal/platform/bizcalendar
 ```
 
 沒有跑測試、沒有起容器、沒有連 Stripe。標「未驗證」的業界說法要在拍板前補查，或者明確接受它們只是二手資料：蝦皮的期限、Shopify 狀態欄位的拆分、Medusa、Saleor 與 Amazon。

@@ -386,6 +386,7 @@
 		}
 	},
 	"content": {
+		"faqMetaDescription": "Answers to common Hawkr questions in one place: signing up and logging in, ordering and payment, delivery times, returns and after-sales, seller onboarding and account settings. Whether you are buying for the first time or want to list your products, you can get started on the platform faster.",
 		"faqVipQuestion": "How do I mark a customer as VIP?",
 		"faqVipAnswer": "Open Customer Management, select a customer to open the details, and use the category buttons at the top to set Regular or VIP.",
 		"faqVipStepPick": "Use the category buttons at the top to choose Regular / VIP.",

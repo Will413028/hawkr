@@ -1,6 +1,6 @@
 # ordering 模組行為規格（草稿）
 
-本文是單體 `ordering` 模組行為的唯一來源（草稿，B8 計畫步驟 2 的產出；步驟 3 起的實作與契約定稿以本文為準，改規則先改本文）。設計決定見 ADR `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）與 `docs/adr/2026-12-16-invoice-retirement-and-aftersales-into-ordering.md`（發票退場、售後主線併入 ordering）。舊系統盤點見 `backend/docs/plans/2026-12-16-b8-ordering/inventory/`（快照 commit 698fc36f3）；對照關係由同目錄 `check_inventory.py` 檢查。
+本文是單體 `ordering` 模組行為的唯一來源（草稿，B8 計畫步驟 2 的產出；步驟 3 起的實作與契約定稿以本文為準，改規則先改本文）。設計決定見 ADR `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）與 `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（發票退場、售後主線併入 ordering）。舊系統盤點見 `backend/docs/plans/2026-12-16-b8-ordering/inventory/`（快照 commit 698fc36f3）；對照關係由同目錄 `check_inventory.py` 檢查。
 
 標記說明：「未決（D8）」「未決（D12）」是 ADR 留給 Will 的兩題，仍待決定。盤點時發現 SSOT 沒寫的九個取捨（N1–N9）已由 Will 於 2026-12-16 定案，內容併入各節，定案紀錄見 §10。
 

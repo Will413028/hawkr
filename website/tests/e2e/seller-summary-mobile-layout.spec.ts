@@ -640,38 +640,46 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 				rail.getByRole("button", { name: "下一頁", exact: true }),
 			).toBeVisible();
 
-			const geometry = await viewport.evaluate((node) => {
-				const host = node as HTMLElement;
-				const inner = host.firstElementChild as HTMLElement;
-				const hostRect = host.getBoundingClientRect();
-				const controls = Array.from(inner.children) as HTMLElement[];
-				const rects = controls.map((control) =>
-					control.getBoundingClientRect(),
-				);
-				return {
-					clientWidth: host.clientWidth,
-					scrollWidth: host.scrollWidth,
-					firstLeft: rects[0]?.left ?? 0,
-					lastRight: rects.at(-1)?.right ?? 0,
-					hostLeft: hostRect.left,
-					hostRight: hostRect.right,
-					lineCounts: controls.map((control) => {
-						const range = document.createRange();
-						range.selectNodeContents(control);
-						return {
-							label: control.textContent?.trim() ?? "",
-							lines: Array.from(range.getClientRects()).filter(
-								(rect) => rect.width > 0 && rect.height > 0,
-							).length,
-						};
-					}),
-					documentOverflow: Math.max(
-						0,
-						document.documentElement.scrollWidth -
-							document.documentElement.clientWidth,
-					),
-				};
-			});
+			const measure = () =>
+				viewport.evaluate((node) => {
+					const host = node as HTMLElement;
+					const inner = host.firstElementChild as HTMLElement;
+					const hostRect = host.getBoundingClientRect();
+					const controls = Array.from(inner.children) as HTMLElement[];
+					const rects = controls.map((control) =>
+						control.getBoundingClientRect(),
+					);
+					return {
+						clientWidth: host.clientWidth,
+						scrollWidth: host.scrollWidth,
+						firstLeft: rects[0]?.left ?? 0,
+						lastRight: rects.at(-1)?.right ?? 0,
+						hostLeft: hostRect.left,
+						hostRight: hostRect.right,
+						lineCounts: controls.map((control) => {
+							const range = document.createRange();
+							range.selectNodeContents(control);
+							return {
+								label: control.textContent?.trim() ?? "",
+								lines: Array.from(range.getClientRects()).filter(
+									(rect) => rect.width > 0 && rect.height > 0,
+								).length,
+							};
+						}),
+						documentOverflow: Math.max(
+							0,
+							document.documentElement.scrollWidth -
+								document.documentElement.clientWidth,
+						),
+					};
+				});
+			await previous.scrollIntoViewIfNeeded();
+			await expect
+				.poll(async () =>
+					(await measure()).lineCounts.map((label) => label.lines),
+				)
+				.not.toContain(0);
+			const geometry = await measure();
 
 			expect(geometry.firstLeft).toBeGreaterThanOrEqual(geometry.hostLeft - 1);
 			expect(geometry.documentOverflow).toBe(0);

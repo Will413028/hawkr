@@ -270,80 +270,80 @@ IMService,MarkConversationRead,im-service,api: ChatAppService.MarkConversationRe
 IMService,MarkAllRead,im-service,api: ChatAppService.MarkAllRead、MarkAllStoreRead
 IMService,HideMessage,im-service,removed: 沒有呼叫方；訊息的檢舉與封鎖走 moderation 以參照處理（A6-D24）
 IMService,ChatStream,im-service,api: ChatAppService.StreamEvents、StreamStoreEvents
-InvoiceService,ListBuyerInvoiceProfiles,invoice-service,
-InvoiceService,CreateBuyerInvoiceProfile,invoice-service,
-InvoiceService,UpdateBuyerInvoiceProfile,invoice-service,
-InvoiceService,DeleteBuyerInvoiceProfile,invoice-service,
-InvoiceService,SetDefaultBuyerInvoiceProfile,invoice-service,
-InvoiceService,GetOrderInvoice,invoice-service,
-InvoiceService,GetInvoiceDocument,invoice-service,
-InvoiceService,GetInvoiceDocumentFile,invoice-service,
-InvoiceService,ListBuyerInvoiceDocuments,invoice-service,
-InvoiceService,GetBuyerInvoiceDocument,invoice-service,
-InvoiceService,CreateInvoiceCorrection,invoice-service,
-InvoiceService,GetInvoiceCorrection,invoice-service,
-InvoiceService,CreateInvoiceComplaint,invoice-service,
-InvoiceService,ListOrderInvoiceComplaints,invoice-service,
-InvoiceService,GetInvoiceComplaint,invoice-service,
-InvoiceService,RejectInvoiceComplaintResponse,invoice-service,
-InvoiceService,WithdrawInvoiceComplaint,invoice-service,
-InvoiceService,ReopenInvoiceComplaint,invoice-service,
-InvoiceService,GetSellerInvoiceOverview,invoice-service,
-InvoiceService,GetSellerTaxProfile,invoice-service,
-InvoiceService,SaveSellerTaxProfileDraft,invoice-service,
-InvoiceService,SubmitSellerTaxProfile,invoice-service,
-InvoiceService,RequestSellerTaxExtension,invoice-service,
-InvoiceService,GetSelfIssueAttestation,invoice-service,
-InvoiceService,AcceptSelfIssueAttestation,invoice-service,
-InvoiceService,GetSellerProviderAccount,invoice-service,
-InvoiceService,PutSellerProviderCredentials,invoice-service,
-InvoiceService,VerifySellerProviderAccount,invoice-service,
-InvoiceService,ActivateSellerProviderAccount,invoice-service,
-InvoiceService,RotateSellerProviderCredentials,invoice-service,
-InvoiceService,GetSellerReceiptAuthorization,invoice-service,
-InvoiceService,ConfirmSellerReceiptAuthorization,invoice-service,
-InvoiceService,ListSellerInvoiceDocuments,invoice-service,
-InvoiceService,GetSellerInvoiceDocument,invoice-service,
-InvoiceService,ListSellerReceivedInvoiceDocuments,invoice-service,
-InvoiceService,ResendInvoiceNotification,invoice-service,
-InvoiceService,ResendBuyerInvoiceNotification,invoice-service,
-InvoiceService,GetSellerInvoiceJob,invoice-service,
-InvoiceService,ListOrderExternalIssuances,invoice-service,
-InvoiceService,ReportExternalIssuance,invoice-service,
-InvoiceService,ListSellerInvoiceComplaints,invoice-service,
-InvoiceService,GetSellerInvoiceComplaint,invoice-service,
-InvoiceService,RespondSellerInvoiceComplaint,invoice-service,
-InvoiceService,GetInvoiceOverviewForAdmin,invoice-service,
-InvoiceService,ListTaxReviewsForAdmin,invoice-service,
-InvoiceService,GetTaxReviewForAdmin,invoice-service,
-InvoiceService,DecideTaxReviewForAdmin,invoice-service,
-InvoiceService,DecideTaxExtensionForAdmin,invoice-service,
-InvoiceService,ListProviderAccountsForAdmin,invoice-service,
-InvoiceService,GetProviderAccountForAdmin,invoice-service,
-InvoiceService,HealthCheckProviderAccountForAdmin,invoice-service,
-InvoiceService,DeactivateProviderAccountForAdmin,invoice-service,
-InvoiceService,ReactivateProviderAccountForAdmin,invoice-service,
-InvoiceService,RevokeProviderAccountForAdmin,invoice-service,
-InvoiceService,ListProviderCutoversForAdmin,invoice-service,
-InvoiceService,ListInvoiceDocumentsForAdmin,invoice-service,
-InvoiceService,GetInvoiceDocumentForAdmin,invoice-service,
-InvoiceService,ResendInvoiceNotificationForAdmin,invoice-service,
-InvoiceService,ListInvoiceJobsForAdmin,invoice-service,
-InvoiceService,GetInvoiceJobForAdmin,invoice-service,
-InvoiceService,RetryInvoiceJobForAdmin,invoice-service,
-InvoiceService,CancelInvoiceJobForAdmin,invoice-service,
-InvoiceService,ResumeInvoiceDocumentForAdmin,invoice-service,
-InvoiceService,RequestManualUnlockForAdmin,invoice-service,
-InvoiceService,ApproveManualUnlockForAdmin,invoice-service,
-InvoiceService,ReportManualResultForAdmin,invoice-service,
-InvoiceService,CreateManualIssuanceForAdmin,invoice-service,
-InvoiceService,ListInvoiceComplaintsForAdmin,invoice-service,
-InvoiceService,GetInvoiceComplaintForAdmin,invoice-service,
-InvoiceService,ActOnInvoiceComplaintForAdmin,invoice-service,
-InvoiceService,ListInvoiceAuditLogsForAdmin,invoice-service,
-InvoiceService,ResolveOrderInvoiceModeInternal,invoice-service,
-InvoiceService,ValidateOrderInvoiceInputInternal,invoice-service,
-InvoiceService,GetSellerInvoiceCapabilitySimple,invoice-service,
+InvoiceService,ListBuyerInvoiceProfiles,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,UpdateBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DeleteBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,SetDefaultBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetOrderInvoice,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceDocument,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceDocumentFile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListBuyerInvoiceDocuments,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetBuyerInvoiceDocument,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateInvoiceCorrection,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceCorrection,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListOrderInvoiceComplaints,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RejectInvoiceComplaintResponse,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,WithdrawInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReopenInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceOverview,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerTaxProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,SaveSellerTaxProfileDraft,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,SubmitSellerTaxProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RequestSellerTaxExtension,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSelfIssueAttestation,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,AcceptSelfIssueAttestation,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerProviderAccount,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,PutSellerProviderCredentials,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,VerifySellerProviderAccount,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ActivateSellerProviderAccount,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RotateSellerProviderCredentials,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerReceiptAuthorization,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ConfirmSellerReceiptAuthorization,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListSellerInvoiceDocuments,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceDocument,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListSellerReceivedInvoiceDocuments,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResendInvoiceNotification,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResendBuyerInvoiceNotification,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceJob,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListOrderExternalIssuances,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReportExternalIssuance,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListSellerInvoiceComplaints,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RespondSellerInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceOverviewForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListTaxReviewsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetTaxReviewForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DecideTaxReviewForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DecideTaxExtensionForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListProviderAccountsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,HealthCheckProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DeactivateProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReactivateProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RevokeProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListProviderCutoversForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceDocumentsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceDocumentForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResendInvoiceNotificationForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceJobsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceJobForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RetryInvoiceJobForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CancelInvoiceJobForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResumeInvoiceDocumentForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RequestManualUnlockForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ApproveManualUnlockForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReportManualResultForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateManualIssuanceForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceComplaintsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceComplaintForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ActOnInvoiceComplaintForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceAuditLogsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResolveOrderInvoiceModeInternal,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ValidateOrderInvoiceInputInternal,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceCapabilitySimple,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
 LogisticsFinanceService,GetSellerLogisticsFinanceSummary,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
 LogisticsFinanceService,ListSellerLogisticsReceivables,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
 LogisticsFinanceService,ListSellerLogisticsLedgerEntries,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted

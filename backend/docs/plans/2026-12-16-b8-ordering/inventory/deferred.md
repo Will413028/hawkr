@@ -172,7 +172,7 @@
 - docs/adr/2026-09-18-rfq-acceptance-order-atomicity.md:5 — \| 狀態 \| superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 \|
 
 ### docs/adr/index.md
-- docs/adr/index.md:215 — \| 2026-09-18 \| [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) \| superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 \|
+- docs/adr/index.md:215 — \| 2026-09-18 \| [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](/docs/adr/2026-09-18-rfq-acceptance-order-atomicity.md) \| superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 \|
 
 ### docs/adr/2026-11-20-ai-service-a9-execution-decisions.md
 - docs/adr/2026-11-20-ai-service-a9-execution-decisions.md:29 — \| D11 \| 農產命名在新 proto 一次改掉；relay 維持保留事件的 wire 形狀；ordering、catalog 經 `internal/legacy` client。單體沒有指標匯出，`ai_procurement_llm_*` 與 7 條 AI 告警規則刪除，A9 期間以 `llm.Model.Status()` 與 slog 呈現 \| 等 B8 再搬：A9 被 orde
