@@ -68,3 +68,7 @@ Java coupon-service 改寫成單體模組。約束：
 
 - 已移至主計畫 `backend/docs/plans/2026-09-24-go-modular-monolith.md` B8、B9 段：轉接層、consumer、MEMBER 投影的刪除與改寫。
 - website e2e 的 B7 證據在 dev→main 的 PR 由 CI 跑。
+
+## 修訂：補償券退場（2026-12-16，Will 決定）
+
+脈絡：B8 決定賣家取消與售後主線都不發補償券，步驟 9 刪 `couponserver` 後 `IssueCompensation` 沒有呼叫者。決策：刪除 `IssueCompensation`、`SourceAftersalesCase` 與券、活動上的 `source_type`／`source_id` 與 UNIQUE；D4 與 Followup「B9 補償呼叫 `IssueCompensation`」由 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md` D13／D14 取代，D15 的「限店的平台發行只有系統補償」不再成立。原決策段保留歷史。

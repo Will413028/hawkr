@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 163 份 ADR：現行有效 126 份、已取代 37 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 164 份 ADR：現行有效 127 份、已取代 37 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -123,6 +123,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) |  |
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
 | 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) |  |
 | 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) |  |
