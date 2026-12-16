@@ -55,3 +55,8 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 ## Followup
 
 - 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 依本 ADR 重寫。
+
+## 修訂：S4 範圍與換算（Will 2026-12-17）
+
+- 範圍：S4 的「所有金額」照字面，指對外契約裡每一個金額欄位（含 payment、coupon、buyer、crm、review、social、admin 的唯讀投影與價格篩選參數），不只計畫原列的四類；做完後契約不留 `int64` 金額。
+- 換算：平台維護支援幣別表（`backend/internal/platform/money`），每個幣別定小數位；現在只有 TWD，小數位 0（與 Stripe 對 TWD 的處理一致，不照 ISO 4217 的 2 位）。DB 存該幣別最小單位整數加 `currency`；Money 與 DB 互轉依表換算，表外幣別、`nanos` 超出小數位一律拒收（`INVALID_ARGUMENT`）。
