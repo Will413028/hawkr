@@ -11,7 +11,9 @@ import (
 
 type stubLLM struct{}
 
-func (stubLLM) Name() string { return "stub" }
+func (stubLLM) Name() string                        { return "stub" }
+func (stubLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (stubLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	return func(func(*adkmodel.LLMResponse, error) bool) {}
 }

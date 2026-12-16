@@ -105,6 +105,8 @@ type scriptedLLM struct {
 
 func (l *scriptedLLM) Name() string { return "scripted" }
 
+func (*scriptedLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (l *scriptedLLM) GenerateContent(_ context.Context, req *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	l.mu.Lock()
 	idx := len(l.requests)

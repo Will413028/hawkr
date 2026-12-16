@@ -30,6 +30,8 @@ type fakeLLM struct {
 
 func (f *fakeLLM) Name() string { return "fake" }
 
+func (*fakeLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (f *fakeLLM) GenerateContent(ctx context.Context, req *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	n := int(f.calls.Add(1)) - 1
 	f.reqs = append(f.reqs, req)

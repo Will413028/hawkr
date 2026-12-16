@@ -32,6 +32,8 @@ func newGatedLLM() *gatedLLM {
 
 func (g *gatedLLM) Name() string { return "gated" }
 
+func (*gatedLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (g *gatedLLM) GenerateContent(ctx context.Context, _ *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	return func(yield func(*adkmodel.LLMResponse, error) bool) {
 		g.calls.Add(1)
@@ -101,7 +103,9 @@ func TestGuardIsReleasedWhenTheAgentPanics(t *testing.T) {
 
 type panicLLM struct{}
 
-func (panicLLM) Name() string { return "panic" }
+func (panicLLM) Name() string                        { return "panic" }
+func (panicLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (panicLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	panic("boom")
 }

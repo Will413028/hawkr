@@ -229,6 +229,8 @@ type disabledLLM struct{}
 
 func (disabledLLM) Name() string { return "disabled" }
 
+func (disabledLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (disabledLLM) GenerateContent(context.Context, *model.LLMRequest, bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) { yield(nil, ErrDisabled) }
 }

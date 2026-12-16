@@ -96,7 +96,9 @@ type scripted struct {
 	onCall func(ctx context.Context)
 }
 
-func (s *scripted) Name() string { return "fake" }
+func (s *scripted) Name() string                      { return "fake" }
+func (*scripted) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (s *scripted) GenerateContent(ctx context.Context, _ *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	n := int(s.calls.Add(1)) - 1
 	return func(yield func(*adkmodel.LLMResponse, error) bool) {

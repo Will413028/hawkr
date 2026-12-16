@@ -23,6 +23,8 @@ type quietLLM struct{ started chan struct{} }
 
 func (quietLLM) Name() string { return "quiet" }
 
+func (quietLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (l quietLLM) GenerateContent(ctx context.Context, _ *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	return func(func(*adkmodel.LLMResponse, error) bool) {
 		l.started <- struct{}{}
@@ -50,6 +52,8 @@ func TestCancelledTurnWhoseModelStopsQuietlyEndsAsAnError(t *testing.T) {
 type partialThenQuietLLM struct{ started chan struct{} }
 
 func (partialThenQuietLLM) Name() string { return "partial-quiet" }
+
+func (partialThenQuietLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
 
 func (l partialThenQuietLLM) GenerateContent(ctx context.Context, _ *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	return func(yield func(*adkmodel.LLMResponse, error) bool) {
@@ -93,6 +97,8 @@ func TestStreamThatEndsWithoutTheFinalResponseIsNotFinished(t *testing.T) {
 type emptyLLM struct{}
 
 func (emptyLLM) Name() string { return "empty" }
+
+func (emptyLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
 
 func (emptyLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	return func(func(*adkmodel.LLMResponse, error) bool) {}
@@ -412,6 +418,8 @@ type hookLLM struct {
 	n      atomic.Int32
 	onCall func(n int)
 }
+
+func (*hookLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
 
 func (h *hookLLM) GenerateContent(ctx context.Context, req *adkmodel.LLMRequest, stream bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	h.onCall(int(h.n.Add(1)))

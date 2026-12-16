@@ -44,6 +44,8 @@ type stubLLM struct {
 
 func (*stubLLM) Name() string { return "stub" }
 
+func (*stubLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
+
 func (l *stubLLM) GenerateContent(ctx context.Context, _ *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
 	n := int(l.calls.Add(1))
 	return func(yield func(*adkmodel.LLMResponse, error) bool) {
