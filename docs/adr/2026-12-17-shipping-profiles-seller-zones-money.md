@@ -60,3 +60,9 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 
 - 範圍：S4 的「所有金額」照字面，指對外契約裡每一個金額欄位（含 payment、coupon、buyer、crm、review、social、admin 的唯讀投影與價格篩選參數），不只計畫原列的四類；做完後契約不留 `int64` 金額。
 - 換算：平台維護支援幣別表（`backend/internal/platform/money`），每個幣別定小數位；現在只有 TWD，小數位 0（與 Stripe 對 TWD 的處理一致，不照 ISO 4217 的 2 位）。DB 存該幣別最小單位整數加 `currency`；Money 與 DB 互轉依表換算，表外幣別、`nanos` 超出小數位一律拒收（`INVALID_ARGUMENT`）。
+
+## 修訂：幣別來源在店家層（Will 2026-12-17）
+
+- seller `stores.currency` 必填、限平台幣別表內的值，建店時依賣家國別決定（現在只收台灣賣家，為 TWD）。catalog 商品與 SKU 各存幣別副本，寫入時必須等於店家幣別；cart 不存價格，不存副本。
+- 換幣別是「整店換算商品價格」的明確操作，幣別表多於一種時才做。收款帳戶幣別可以不同於店家幣別，付款怎麼換算在計畫步驟 2b5a3 另議。
+- 業界基準與選項：`backend/docs/plans/2026-12-16-b8-ordering/currency-source-brief.md`。
