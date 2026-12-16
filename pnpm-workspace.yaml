@@ -72,6 +72,10 @@ overrides:
   # EXCEEDS-UPSTREAM: miniflare — the override pin is above its exact pin
   # REMOVE-WHEN: requesters-demand >=8.23.0
   ws@^8.0.0: ^8.23.0
+  # REMOVE-WHEN: requesters-demand >=7.8.6
+  semver@^7.0.0: ^7.8.6
+  # REMOVE-WHEN: requesters-demand >=6.3.2
+  semver@^6.0.0: ^6.3.2
 
 allowBuilds:
   "@parcel/watcher": true
