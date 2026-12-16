@@ -25,8 +25,10 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -195,10 +197,12 @@ class SellerOrderFilterIT {
     }
 
     private void item(long id, String orderNo, String productName, String skuName) {
+        UUID productId = UUID.nameUUIDFromBytes(("product-" + id).getBytes(StandardCharsets.UTF_8));
+        UUID skuId = UUID.nameUUIDFromBytes(("sku-" + id).getBytes(StandardCharsets.UTF_8));
         jdbc.update("""
                 INSERT INTO order_items (id, order_no, product_id, product_name, sku_id, sku_name,
                                          quantity, list_price, unit_price, actual_pay_amount)
                 VALUES (?, ?, ?, ?, ?, ?, 1, 100, 100, 100)
-                """, id, orderNo, id, productName, id, skuName);
+                """, id, orderNo, productId, productName, skuId, skuName);
     }
 }
