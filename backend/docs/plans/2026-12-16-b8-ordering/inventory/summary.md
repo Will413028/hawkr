@@ -17,17 +17,21 @@
 
 CSV 第一行是 `#` 開頭的註解（快照 commit 與產生指令），讀取時要略過。
 
-## 需要 Will 決定的取捨（只列改範圍、對外契約、資料模型或成本者）
-1. invoice 模組不在單體：A5 延後到 B8（計畫第 256 行）。選項：先建 invoice 模組再做 B8（ordering 直接呼叫、快照表移交）；或 B8 期間 ordering 經 legacy client 呼叫 Go invoice-service 並以 legacy relay 保留 order.paid／cancelled／refund.finalized 的 RabbitMQ wire。影響範圍與成本最大。
-2. legacy orderserver 轉接層（port 9941）：Java aftersales（B9 才搬）、Go invoice-service 與其他 legacy 呼叫者仍要打訂單 RPC，ordering 需要像 paymentserver 一樣提供轉接，B9／invoice 搬完才刪。
-3. seller_cancellations 歸屬：現在在 ordering 的 gateway 路由（routes_aftersales.go:36），B8 做或留 B9。
+## 需要 Will 決定的取捨（只列改範圍、對外契約、資料模型或成本者；題 1、2、3、7 已由 ADR 2026-12-16 兩份決定，其餘題由 ordering-b8 的 D1、D4、D5、D6、D10、D11 回答（D8 未決），回填留到計畫步驟 12）
+1. 已決（ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D1、D2）：不做台灣電子發票，invoice-service 整個退場，不建 invoice 模組、不移交快照表、不寫 legacy relay；退場是 B8 前的獨立步驟（計畫步驟 1）。
+2. 已決（同 ADR D3、D4）：B8a 同時刪除 Java order-service 與 aftersales-service，不寫 legacy orderserver 轉接；只剩這兩支服務呼叫的 legacy 介面一併刪。
+3. 已決（invoice-retirement ADR D3；賣家取消限未出貨、必填原因、全額退款：`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md` D13）：seller_cancellations 歸 ordering，不經 B9 aftersales。
 4. 結帳模型：維持「先建單再付款」或改伺服器端結帳紀錄（無 Redis）；CheckoutValidate 是否與 Preview 合併；多店結帳與 coupon 以結帳群組鎖。
 5. 銷量（sales_count）口徑：付款即累計（Java 現況）或訂單完成（規格寫法）；影響 catalog 排序資料（D-6）。
 6. 狀態機：54 DELIVERY_FAILED_NO_REFUND 保留或退役；逾期未出貨取消與自動完成的天數；是否保留 aftersales payout hold（撥款前申訴窗）語意。
-7. 政策常數欄（commerce／collection／invoice_model／policy_version）是否刪除：恆為單值（OrderPolicyResolver），本盤點建議刪；刪了會讓 OrderPolicySnapshotPersistenceIT 退役。
+7. 已決（`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md` D7）：fulfillment_mode、commerce、collection、invoice_model、policy_version 全刪，OrderPolicySnapshotPersistenceIT 退役。
 8. ListAbnormalOrdersForAdmin（異常訂單）新定義，以及 refund_total_amount 與後台資金流水改讀 payment 後的後台詳情內容。
 9. order_no 新方案（D-15）與 RFQ 非目錄商品（sku_id NULL）在新 schema 是否仍支援。
 10. 0 元訂單是否由 ordering 直接標為已付款（Java 靠 PaymentMethod ZERO_AMOUNT 事件路徑）。
+
+## aftersales-service 的盤點
+
+在 `aftersales/`（`aftersales/summary.md` 有列數與產生指令），由計畫步驟 2 產出。
 
 ## 未驗證／未查到
 - 未查到：external-systems.csv 無 order-service 列；cart 與 media 的 gRPC server 在單體與 compose 都找不到（outbound.csv 據此標「否」，已用 rg 查，但沒有啟動環境驗證）。

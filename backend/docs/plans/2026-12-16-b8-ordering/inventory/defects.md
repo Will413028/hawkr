@@ -56,12 +56,12 @@
 ## D-11 服務間 RPC 缺少內部呼叫檢查
 - 位置：`J`grpc/OrderGrpcService.java:280（CreateRfqOrder）、:1596（GetOrderInvoiceSnapshotInternal）、:1675（ReviseOrderInvoiceSnapshotInternal）有 GrpcAuthContext.isInternalCall()；其他內部用途 RPC（CancelOrderInternal :1523、HasOrderBetween :1572、GetOrderForPayment :784、GetOrderForAfterSales :1488、GetOrderForReview :830 等）沒有；backend/docker-compose-local.yml:131 INTERNAL_AUTH_MODE 預設寬鬆。
 - 症狀：持有一般使用者身分的呼叫者可以呼叫內部 RPC；正式環境預設值未查到（未驗證）。
-- 處置：接受（B8 後內部 API 為 in-process 方法；對外 Connect 只暴露買家／賣家／後台）。legacy orderserver 轉接層（供 Java aftersales 與 invoice-service）需只綁內部 9941 port。
+- 處置：接受（B8 後內部 API 為 in-process 方法；對外 Connect 只暴露買家／賣家／後台）。不寫 legacy orderserver 轉接層（ADR 2026-12-16 invoice-retirement D4），內部 RPC 隨 B8a 刪除，沒有東西需要補檢查。
 
 ## D-12 refund_requests 沒有寫入者
 - 位置：`J`service/OrderService.java:443（唯讀）；rg 無 insert／updateStatus 呼叫。
 - 症狀：GetAdminOrderDetail 的退款歷史永遠空。
-- 處置：接受（表刪除；退款歷史改讀 payment 與 aftersales）。
+- 處置：接受（表刪除；退款歷史改讀 payment（RefundsByRequestKeys、LatestRefundsByOrderNos））。
 
 ## D-13 優惠券釋放有兩條路徑
 - 位置：`J`service/OrderService.java（enqueueCouponReleaseIfHeld → coupon_consumption_tasks RELEASE）與 grpc/OrderGrpcService.java:335,1551（直接 releaseCouponForOrder）。
